@@ -163,6 +163,8 @@ import { activate } from '../../../extension';
 import { SolutionWebviewProvider } from '../../../webview/providers/SolutionWebviewProvider';
 import { DevCertDebugConfigurationProvider } from '../../../services/debug/devCert/devCertCheck';
 import { featureContext } from '../../../features/loaders';
+import { projectContributors } from '../../../core/projectContributors';
+import { treeNodeContributors } from '../../../activation/contributions/treeNodes';
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../package.json'), 'utf8'));
 const manifestCommands: string[] = packageJson.contributes.commands.map((entry: { command: string }) => entry.command);
@@ -249,6 +251,14 @@ describe('activate', () => {
     it('hands the extension context to the features loaded on first use', () => {
         activateOnce();
         expect(featureContext()?.extensionUri).toBeDefined();
+    });
+
+    // Plan step 8: the tree shows the features' nodes (test projects, Aspire, Connected Services, packages) only when they are registered
+    it('registers the features\' tree nodes, and takes them out again with the extension', () => {
+        activateOnce();
+        expect(projectContributors()).toEqual(Object.values(treeNodeContributors));
+        subscriptions.splice(0).forEach(subscription => subscription.dispose());
+        expect(projectContributors()).toEqual([]);
     });
 
     // #50: F5 runs the launch configuration directly; the HTTPS development certificate is checked when the configuration is resolved

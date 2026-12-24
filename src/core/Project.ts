@@ -2,12 +2,10 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
-import { isOrchestrationCandidate } from '../services/aspire/orchestration';
 import { isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
-import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
-import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
-import { grpcReferenceNodes } from '../services/grpc/grpcNodes';
+import { projectTextWithBuildProps } from '../parsers/buildProps';
+import { firstContributed, ProjectFileText, ProjectMarks, projectContributors } from './projectContributors';
 import { SolutionProject } from '../types/solution';
 import { shouldSkipDirectory, isExcluded, HARD_SKIP_DIRECTORIES } from '../core/constants';
 import { FileNestingService, NestedFile } from '../services/solution/fileNesting';
@@ -28,11 +26,9 @@ import { declaredItems } from '../services/project/items/declaredItems';
 import { inCompileOrder, isFsharpProject, moveAvailability, orderByCompile } from '../services/project/items/fsharpOrder';
 import { changedSince, unlistedEntries } from '../services/project/items/unseenFiles';
 import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
-import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
 import { globLiteral } from '../services/shared/globLiteral';
 import { referencedProjectPaths } from '../services/solution/projectDependencies';
-import { chosenFrameworkReferences, readPackageGraph } from '../services/nuget/packageGraph';
 
 export interface ProjectFileNode {
     name: string;
@@ -42,27 +38,6 @@ export interface ProjectFileNode {
     isLoaded?: boolean; // Track if children have been loaded
     hasChildren?: boolean; // Indicates if the node has children that can be loaded
     itemState?: ItemState; // What the project's items say about it (undefined while unknown)
-}
-
-/**
- * The project file's references with the packages as MSBuild evaluated them: versions from Directory.Packages.props
- * and VersionOverride, global packages, references from props files. Without an evaluation, the parser's list.
- */
-function withEvaluatedPackages(parsed: readonly ProjectDependency[], packages: ProjectPackages | undefined): ProjectDependency[] {
-    if (!packages) {
-        return [...parsed];
-    }
-    return [
-        ...packages.references.map(reference => ({
-            name: reference.id,
-            ...(reference.version ? { version: reference.version } : {}),
-            type: 'PackageReference' as const,
-            versionSource: reference.source,
-            ...(reference.versionFile ? { versionFile: reference.versionFile } : {}),
-            ...(reference.inherited ? { inherited: true as const } : {}),
-        })),
-        ...parsed.filter(dependency => dependency.type !== 'PackageReference'),
-    ];
 }
 
 const log = logger('Project');
@@ -93,11 +68,13 @@ export class Project {
     private _dependencies: ProjectDependency[] = [];
     private _frameworks: string[] = [];
     private _isExecutable = false;
-    private _isTestProject = false;
     private _usesEntityFramework = false;
     private _usesEntityFramework6 = false;
     private _isWebProject = false;
-    private _canAddAspireOrchestration = false;
+    /** What the features read from the project file (core/projectContributors.ts): test project, Aspire orchestration */
+    private _marks: ProjectMarks = {};
+    /** Counts the parses: a feature's late answer for an older one is dropped */
+    private _parses = 0;
     private _isSdkStyle = false;
     private _changeEmitter = new vscode.EventEmitter<void>();
     private _isInitialized = false;
@@ -154,7 +131,7 @@ export class Project {
 
     /** The references; packages as MSBuild evaluated them once it has (Central Package Management versions, global packages) */
     get dependencies(): ProjectDependency[] {
-        return withEvaluatedPackages(this._dependencies, ProjectItemsService.instance.packages(this._projectPath));
+        return firstContributed(contributor => contributor.evaluatedDependencies?.(this._projectPath, this._dependencies)) ?? [...this._dependencies];
     }
 
     /** The project files it references (`ProjectReference`), absolute, as last read from the project file */
@@ -167,7 +144,7 @@ export class Project {
      * Exe (xUnit v3 and Microsoft.Testing.Platform projects are, without Microsoft.NET.Test.Sdk to tell them apart)
      */
     get isExecutable(): boolean {
-        return this._isExecutable && !this._isTestProject;
+        return this._isExecutable && !this.isTestProject;
     }
 
     /** Whether the project references Entity Framework Core (it gets the Entity Framework menu: migrations) */
@@ -182,7 +159,7 @@ export class Project {
 
     /** Whether the project is a web or worker app that can get Add > .NET Aspire Orchestrator Support (not an AppHost or ServiceDefaults) */
     get canAddAspireOrchestration(): boolean {
-        return this._canAddAspireOrchestration;
+        return !!this._marks.canAddAspireOrchestration;
     }
 
     /** Whether the project uses the web SDK (its icon in the tree, as in Visual Studio) */
@@ -203,14 +180,14 @@ export class Project {
         return !this._isUnloaded() && ProjectItemsService.instance.failed(this._projectPath);
     }
 
-    /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
     /** Neither started nor a test project: what Pack makes a NuGet package of */
     get isLibrary(): boolean {
-        return !this._isExecutable && !this._isTestProject;
+        return !this._isExecutable && !this.isTestProject;
     }
 
+    /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
     get isTestProject(): boolean {
-        return this._isTestProject;
+        return !!this._marks.isTestProject;
     }
 
     get frameworks(): string[] {
@@ -435,6 +412,26 @@ export class Project {
         return true;
     }
 
+    /**
+     * The features' marks of the project (test project, Aspire orchestration); a feature's later answer (MSBuild's whether a project with
+     * test packages from a props file is one) replaces its marks unless the project was read again meanwhile
+     */
+    private readMarks(file: ProjectFileText): void {
+        const parse = ++this._parses;
+        const read = projectContributors().flatMap(contributor => contributor.marks ? [contributor.marks(file)] : []);
+        this._marks = Object.assign({}, ...read.map(answer => answer.marks));
+        for (const answer of read) {
+            void answer.confirmed?.then(confirmed => {
+                const marks = { ...this._marks, ...confirmed };
+                const changed = (Object.keys(confirmed) as (keyof ProjectMarks)[]).some(key => marks[key] !== this._marks[key]);
+                if (changed && parse === this._parses && !this._disposed) {
+                    this._marks = marks;
+                    this._changeEmitter.fire();
+                }
+            }, error => log.warn(`Could not confirm the marks of ${this.name}:`, error));
+        }
+    }
+
     private async parseProjectFile(): Promise<void> {
         try {
             const parser = new ProjectFileParser();
@@ -450,20 +447,10 @@ export class Project {
             }
             this._isExecutable = isExecutableProject(projectXml);
             const withProps = projectTextWithBuildProps(this._projectPath);
-            this._isTestProject = isTestProjectCandidate(withProps);
-            if (this._isTestProject && !isTestProjectCandidate(projectXml)) {
-                // The test packages come from a props file, maybe under a condition: MSBuild says whether this project is one
-                void confirmTestProject(this._projectPath).then(confirmed => {
-                    if (!confirmed && this._isTestProject && !this._disposed) {
-                        this._isTestProject = false;
-                        this._changeEmitter.fire();
-                    }
-                });
-            }
+            this.readMarks({ projectPath: this._projectPath, projectXml, withBuildProps: withProps });
             this._usesEntityFramework = usesEntityFramework(withProps);
             this._usesEntityFramework6 = usesEntityFramework6(withProps);
             this._isWebProject = isWebProject(projectXml);
-            this._canAddAspireOrchestration = isOrchestrationCandidate(projectXml);
             this._isSdkStyle = /<Project\b[^>]*\bSdk\s*=/.test(projectXml) || /<Sdk\s+Name\s*=/.test(projectXml);
 
             log.debug(`Parsed project ${this.name}: ${this._dependencies.length} dependencies, ${this._frameworks.length} frameworks`);
@@ -472,11 +459,11 @@ export class Project {
             this._dependencies = [];
             this._frameworks = [];
             this._isExecutable = false;
-            this._isTestProject = false;
+            this._marks = {};
+            this._parses++;
             this._usesEntityFramework = false;
             this._usesEntityFramework6 = false;
             this._isWebProject = false;
-            this._canAddAspireOrchestration = false;
             this._isSdkStyle = false;
         }
     }
@@ -790,16 +777,8 @@ export class Project {
                 }
             }
 
-            // gRPC references and no Connected Services folder shown from disk: Visual Studio's node, at the top
-            const connectedServices = NodeIdService.generateFolderId(path.join(projectDir, CONNECTED_SERVICES));
-            if (!items.some(item => item.nodeId === connectedServices) && grpcReferenceNodes(this._projectPath).length > 0) {
-                items.unshift({
-                    type: 'connectedServices',
-                    name: CONNECTED_SERVICES,
-                    nodeId: NodeIdService.generateConnectedServicesId(this._projectPath),
-                    hasChildren: true
-                });
-            }
+            // The features' nodes at the top (gRPC references without a Connected Services folder on disk: Visual Studio's node)
+            items.unshift(...projectContributors().flatMap(contributor => contributor.rootNodes?.(this._projectPath, items) ?? []));
 
             log.debug(`getRootChildren for ${this.name}: ${items.length} items`);
             return items;
@@ -838,7 +817,7 @@ export class Project {
     private frameworkNames(): string[] {
         // A multi-targeted project: the framework the Packages node shows too (picked, startup's or first), as restore recorded it
         const framework = this.shownFramework();
-        const chosen = framework ? chosenFrameworkReferences(readPackageGraph(this._projectPath, framework), framework) : undefined;
+        const chosen = framework ? firstContributed(contributor => contributor.frameworkReferences?.(this._projectPath, framework)) : undefined;
         if (chosen) {
             return chosen;
         }
@@ -860,9 +839,15 @@ export class Project {
     /**
      * Gets children for a specific folder path within this project
      */
-    /** Marks `Connected Services` and the service reference folders in it for their context menus */
+    /** The context value a feature gives a folder (`Connected Services` and the service reference folders in it, for their menus) */
     private folderContextValue(folderPath: string): string | undefined {
-        return serviceFolderKind(path.dirname(this._projectPath), folderPath);
+        const projectDir = path.dirname(this._projectPath);
+        return firstContributed(contributor => contributor.folderContextValue?.(projectDir, folderPath));
+    }
+
+    /** The nodes the features add to a folder after its files and folders */
+    private contributedFolderNodes(folderPath: string, contextValue: string | undefined): ProjectChild[] {
+        return projectContributors().flatMap(contributor => contributor.folderNodes?.(this._projectPath, folderPath, contextValue) ?? []);
     }
 
     /** A file or folder for the tree; files bring the files nested under them (Index.cshtml.cs under Index.cshtml) */
@@ -886,8 +871,8 @@ export class Project {
             type: node.type,
             name: node.name,
             ...(moves ? { compileOrder: moves } : {}),
-            // Connected Services also lists the gRPC references
-            hasChildren: node.hasChildren || (folderValue === 'connectedServices' && grpcReferenceNodes(this._projectPath).length > 0),
+            // A folder the features add nodes to (Connected Services lists the gRPC references)
+            hasChildren: node.hasChildren || (isFolder && this.contributedFolderNodes(node.path, folderValue).length > 0),
             nodeId: isFolder ? NodeIdService.generateFolderId(node.path, owner) : NodeIdService.generateFileId(node.path, owner),
             contextValue: folderValue ?? itemValue,
             ...(node.itemState === 'excluded' || node.itemState === 'linked' || node.itemState === 'missing' ? { itemState: node.itemState } : {}),
@@ -914,10 +899,8 @@ export class Project {
             for (const child of children) {
                 items.push(this.toProjectChild(child));
             }
-            // The gRPC references, after the service reference folders
-            if (this.folderContextValue(folderPath) === 'connectedServices') {
-                items.push(...grpcReferenceNodes(this._projectPath));
-            }
+            // The features' nodes after the folder's own (the gRPC references after the service reference folders)
+            items.push(...this.contributedFolderNodes(folderPath, this.folderContextValue(folderPath)));
 
             log.debug(`getFolderChildren for ${folderPath}: ${items.length} items`);
             return items;

@@ -8,9 +8,7 @@ import { NodeIdService } from './nodeIdService';
 import { NodeType, ProjectNode } from '../../types';
 import { Project } from '../../core/Project';
 import { NodeIdString } from '../../types/nodeId';
-import { analyzerChildren } from '../diagnostics/analyzerNodes';
-import { packageChildren } from '../nuget/packageNodes';
-import { grpcChildren } from '../grpc/grpcNodes';
+import { contributedChildren } from './treeNodeContributors';
 
 const log = logger('SolutionExpansionService');
 
@@ -69,8 +67,8 @@ export class SolutionExpansionService {
             await updateWebviewCallback();
 
             let children: ProjectNode[] = [];
-            // Analyzers, packages and gRPC references expand to what MSBuild and the last restore report
-            const dependencyNodes = await analyzerChildren(node) ?? packageChildren(node) ?? grpcChildren(node);
+            // The features' nodes (analyzers, packages, gRPC references) expand to what MSBuild and the last restore report
+            const dependencyNodes = await contributedChildren(node);
 
             if (dependencyNodes) {
                 children = SolutionTreeService.convertProjectChildrenToProjectNodes(dependencyNodes);
@@ -629,9 +627,10 @@ export class SolutionExpansionService {
      */
     private static async _refreshExpandedFolders(children: ProjectNode[], project: Project): Promise<void> {
         for (const child of children) {
-            const grpcNodes = child.expanded ? grpcChildren(NodeIdService.parse(child.nodeId)) : undefined;
-            if (grpcNodes) {
-                child.children = SolutionTreeService.convertProjectChildrenToProjectNodes(grpcNodes);
+            // An open node of a feature (the gRPC Connected Services node) asks the feature again
+            const featureNodes = child.expanded && child.type !== 'folder' ? await contributedChildren(NodeIdService.parse(child.nodeId)) : undefined;
+            if (featureNodes) {
+                child.children = SolutionTreeService.convertProjectChildrenToProjectNodes(featureNodes);
                 continue;
             }
             if (child.type === 'folder' && child.expanded && child.children) {
@@ -695,7 +694,7 @@ export class SolutionExpansionService {
 
             let children: ProjectNode[] = [];
             const parsedNode = NodeIdService.parse(nodeId);
-            const dependencyNodes = await analyzerChildren(parsedNode) ?? packageChildren(parsedNode) ?? grpcChildren(parsedNode);
+            const dependencyNodes = await contributedChildren(parsedNode);
 
             if (dependencyNodes) {
                 children = SolutionTreeService.convertProjectChildrenToProjectNodes(dependencyNodes);

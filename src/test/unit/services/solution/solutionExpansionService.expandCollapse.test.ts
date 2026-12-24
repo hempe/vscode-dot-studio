@@ -6,13 +6,15 @@ const mockPackageChildren = jest.fn();
 const mockGrpcChildren = jest.fn();
 const mockGetActiveSolution = jest.fn();
 const mockIsUnloaded = jest.fn();
-jest.mock('../../../../services/diagnostics/analyzerNodes', () => ({ analyzerChildren: (...args: unknown[]) => mockAnalyzerChildren(...args) }));
-jest.mock('../../../../services/nuget/packageNodes', () => ({ packageChildren: (...args: unknown[]) => mockPackageChildren(...args) }));
-jest.mock('../../../../services/grpc/grpcNodes', () => ({ grpcChildren: (...args: unknown[]) => mockGrpcChildren(...args) }));
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockGetActiveSolution() } }));
 jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockIsUnloaded(...args) } }));
 
 import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { registerTreeNodeContributor } from '../../../../services/solution/treeNodeContributors';
+
+// The features' nodes, asked in the order the activation registers them: analyzers, packages, gRPC references
+const unregister = [mockAnalyzerChildren, mockPackageChildren, mockGrpcChildren].map(children => registerTreeNodeContributor({ children }));
+afterAll(() => unregister.forEach(remove => remove()));
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';

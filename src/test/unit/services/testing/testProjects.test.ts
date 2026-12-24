@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { chooseTestFramework, isTestProjectCandidate, msbuildOutput, multiTargetFrameworks, ProjectReadError, parseRuntimeMajors, parseTestProperties, pickTestFramework, projectTextWithBuildProps, testAppCommand, testPackagesNotRestored, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
+import { chooseTestFramework, isTestProjectCandidate, msbuildOutput, multiTargetFrameworks, ProjectReadError, parseRuntimeMajors, parseTestProperties, pickTestFramework, testAppCommand, testPackagesNotRestored, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
+import { projectTextWithBuildProps } from '../../../../parsers/buildProps';
 
 const project = (items: string, properties = '') =>
     `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${properties}</PropertyGroup><ItemGroup>${items}</ItemGroup></Project>`;

@@ -24,6 +24,12 @@ import { Project } from '../../../core/Project';
 import { NodeIdService } from '../../../services/solution/nodeIdService';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 import { ShowAllFiles } from '../../../services/solution/showAllFiles';
+import { registerTreeNodeContributors } from '../../../activation/contributions/treeNodes';
+
+// The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
+let unregisterTreeNodes: () => void;
+beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
+afterAll(() => unregisterTreeNodes());
 
 describe('Project.frameworkNames with the active framework closure', () => {
     let dir: string;

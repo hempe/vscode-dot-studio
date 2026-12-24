@@ -50,6 +50,7 @@ import type { TestExplorer } from './services/testing/testExplorer';
 import { registerLogging } from './activation/logging';
 import { initState } from './activation/state';
 import { registerFeatureCommands } from './activation/contributions';
+import { registerTreeNodeContributors } from './activation/contributions/treeNodes';
 import { registerWatchers } from './activation/watchers';
 import { registerSolutionExplorerLocation } from './activation/solutionExplorerLocation';
 
@@ -76,6 +77,9 @@ export function activate(context: vscode.ExtensionContext) {
 
     // The state stores and storage folders, before anything below uses them
     initState(context);
+    // What the features add to the Solution Explorer's tree (test projects, Aspire, Connected Services, packages), before a solution loads
+    const unregisterTreeNodes = registerTreeNodeContributors();
+    context.subscriptions.push({ dispose: unregisterTreeNodes });
 
     void checkCSharpExtension(context);
     initDevCertCheck(context);

@@ -2,7 +2,11 @@ import { NodeId, NodeIdService } from '../solution/nodeIdService';
 import { ProjectChild } from '../../types';
 import { SolutionService } from '../solution/solutionService';
 import { activeFrameworkOf } from '../project/projectFramework';
-import { packageDependencies, PackageGraph, projectReferenceDependencies, readPackageGraph } from './packageGraph';
+import { chosenFrameworkReferences, packageDependencies, PackageGraph, projectReferenceDependencies, readPackageGraph } from './packageGraph';
+import { ProjectPackages } from './centralPackages';
+import { ProjectItemsService } from '../project/items/projectItemsService';
+import type { ProjectDependency } from '../../core/dependencyNodes';
+import type { TreeNodeContributor } from '../solution/treeNodeContributors';
 import type { PackageUpdateNotes } from './packageUpdateNotes';
 
 const graphOf = (projectPath: string): PackageGraph | undefined => readPackageGraph(projectPath, activeFrameworkOf(projectPath));
@@ -86,3 +90,34 @@ export function packageChildren(node: NodeId): ProjectChild[] | undefined {
     }
     return undefined;
 }
+
+/**
+ * The project file's references with the packages as MSBuild evaluated them: versions from Directory.Packages.props
+ * and VersionOverride, global packages, references from props files. Without an evaluation, the parser's list.
+ */
+export function withEvaluatedPackages(parsed: readonly ProjectDependency[], packages: ProjectPackages | undefined): ProjectDependency[] {
+    if (!packages) {
+        return [...parsed];
+    }
+    return [
+        ...packages.references.map(reference => ({
+            name: reference.id,
+            ...(reference.version ? { version: reference.version } : {}),
+            type: 'PackageReference' as const,
+            versionSource: reference.source,
+            ...(reference.versionFile ? { versionFile: reference.versionFile } : {}),
+            ...(reference.inherited ? { inherited: true as const } : {}),
+        })),
+        ...parsed.filter(dependency => dependency.type !== 'PackageReference'),
+    ];
+}
+
+/**
+ * Dependencies as NuGet sees them: the packages with the versions MSBuild evaluated, the shared frameworks restore recorded for the
+ * framework a multi-targeted project shows, and the packages and projects below Packages and Projects (the last restore's graph)
+ */
+export const packageNodeContributor: TreeNodeContributor = {
+    evaluatedDependencies: (projectPath, parsed) => withEvaluatedPackages(parsed, ProjectItemsService.instance.packages(projectPath)),
+    frameworkReferences: (projectPath, framework) => chosenFrameworkReferences(readPackageGraph(projectPath, framework), framework),
+    children: packageChildren,
+};

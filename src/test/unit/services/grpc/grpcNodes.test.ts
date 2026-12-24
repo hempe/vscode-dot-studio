@@ -18,6 +18,12 @@ import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { parseMsbuildItems } from '../../../../services/project/items/projectItems';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
 import { ShowAllFiles } from '../../../../services/solution/showAllFiles';
+import { registerTreeNodeContributors } from '../../../../activation/contributions/treeNodes';
+
+// The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
+let unregisterTreeNodes: () => void;
+beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
+afterAll(() => unregisterTreeNodes());
 
 describe('gRPC references in the tree', () => {
     let root: string;

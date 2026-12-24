@@ -39,6 +39,12 @@ jest.mock('../../../services/debug/debugConfigService', () => ({
 import { Solution, StartupReader } from '../../../core/Solution';
 import { NodeIdService } from '../../../services/solution/nodeIdService';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
+import { registerTreeNodeContributors } from '../../../activation/contributions/treeNodes';
+
+// The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
+let unregisterTreeNodes: () => void;
+beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
+afterAll(() => unregisterTreeNodes());
 
 beforeEach(() => {
     jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);

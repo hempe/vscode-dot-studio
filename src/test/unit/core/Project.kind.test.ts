@@ -14,6 +14,12 @@ import * as os from 'os';
 import * as path from 'path';
 import { Project } from '../../../core/Project';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
+import { registerTreeNodeContributors } from '../../../activation/contributions/treeNodes';
+
+// The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
+let unregisterTreeNodes: () => void;
+beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
+afterAll(() => unregisterTreeNodes());
 
 // What the menus, the startup choices and Hot Reload offer depends on these: libraries and test projects cannot be started
 describe('Project kind', () => {

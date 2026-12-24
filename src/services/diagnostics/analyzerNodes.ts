@@ -4,6 +4,7 @@ import { ProjectChild } from '../../types';
 import { analyzerAssemblies, generatedFiles, queryAnalyzers, sourceGenerators } from './analyzers';
 import { activeProjectBuild } from '../build/activeBuild';
 import { activeFrameworkOf as frameworkOf } from '../project/projectFramework';
+import type { TreeNodeContributor } from '../solution/treeNodeContributors';
 
 async function generatedDirOf(projectPath: string): Promise<string | undefined> {
     const { configuration, platform } = activeProjectBuild(projectPath);
@@ -45,3 +46,8 @@ export async function analyzerChildren(node: NodeId): Promise<ProjectChild[] | u
     }
     return undefined;
 }
+
+/** Dependencies > Analyzers and below */
+export const analyzerNodeContributor: TreeNodeContributor = {
+    children: analyzerChildren,
+};

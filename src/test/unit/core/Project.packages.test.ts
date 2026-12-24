@@ -16,6 +16,12 @@ import { Project, dependencyLabel } from '../../../core/Project';
 import { parseMsbuildPackages } from '../../../services/nuget/centralPackages';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 import { NodeIdService } from '../../../services/solution/nodeIdService';
+import { registerTreeNodeContributors } from '../../../activation/contributions/treeNodes';
+
+// The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
+let unregisterTreeNodes: () => void;
+beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
+afterAll(() => unregisterTreeNodes());
 
 describe('Project dependencies with Central Package Management', () => {
     let dir: string;

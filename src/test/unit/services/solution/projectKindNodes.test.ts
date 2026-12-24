@@ -31,6 +31,12 @@ import { Solution } from '../../../../core/Solution';
 import { SolutionTreeService } from '../../../../services/solution/solutionTreeService';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
 import { ProjectNode } from '../../../../types';
+import { registerTreeNodeContributors } from '../../../../activation/contributions/treeNodes';
+
+// The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
+let unregisterTreeNodes: () => void;
+beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
+afterAll(() => unregisterTreeNodes());
 
 describe('project kinds in the tree', () => {
     let dir: string;
