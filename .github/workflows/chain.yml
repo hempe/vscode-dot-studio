@@ -108,6 +108,10 @@ jobs:
         env:
           CHAPTERS: ${{ inputs.chapters != '' && inputs.chapters || '1-9,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks' }}
           PW_BUDGET: ${{ inputs.budget }}
+          # The chain's steps are written for the sample's net10.0 (bin/Debug/net10.0, the Publish folder, the side tours' outputs);
+          # without this, frameworks.mjs moves the copies onto the SDK's net11.0 on the runner (Arch here falls back to net10.0), and
+          # every step that waits for an output ran out of budget (run 51673752992). Until the chapters take appFramework() too
+          PW_TFM: net10.0
           PW_LOG: ${{ inputs.log }}
         run: |
           mkdir -p "$CHAIN_OUT" "$CHAIN_CHECKPOINTS"
