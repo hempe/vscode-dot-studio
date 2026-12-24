@@ -6,6 +6,10 @@ As in Visual Studio, the list depends on the project: the **Razor View** scaffol
 
 ![Add New Scaffolded Item on Shop.Web, the page of Razor Pages using Entity Framework (CRUD): Model class Customer (Shop.Web.Models), DbContext class ShopDbContext (Shop.Web.Data), Database provider SQLite (the one the project uses), Reference script libraries and Use a layout page ticked](images/scaffolding.png)
 
+![The list of Add New Scaffolded Item in a web project with MVC and Blazor: the MVC controllers, Razor View - Empty and Razor View, the API controllers, API with read/write endpoints (with and without Entity Framework), the Razor Pages, Razor Component and Razor Components using Entity Framework (CRUD), and Identity; Razor Component selected, its description at the right](images/scaffolding-list.png)
+
+![The page of API with read/write endpoints on Shop.Web: Model class Customer (Shop.Web.Models), Endpoint class CustomerEndpoints, Enable OpenAPI ticked, with Back, Cancel and Add](images/scaffolding-api-endpoints.png)
+
 | Category | Scaffolder | What it asks | What it writes |
 |---|---|---|---|
 | MVC | **MVC Controller - Empty** | Controller name | A controller with an `Index` action |

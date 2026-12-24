@@ -30,6 +30,8 @@ Visual Studio's Error List, in the panel next to Problems, Output and Terminal: 
 
 The status bar shows the Error List's errors and warnings next to Problems' counter, with the same icons: `⊗ 2 ⚠ 3`. A click opens the Error List; the tooltip names the counts and where they come from. It counts what the Error List lists (see [Where the entries come from](#where-the-entries-come-from)): the last build's errors and warnings, with the language server's live ones replacing them for open files. Problems' counter counts VS Code's own list, where the build's and the language server's entries of a file are both listed, so the two can differ. The counts are those of the whole solution, whatever the toggles and the node the list is narrowed to.
 
+![The status bar of the Contoso sample: Problems' counter, then the Error List's entry (0 errors, 2 warnings) with its tooltip: 0 errors, 2 warnings, where the entries come from, and that a click shows the Error List](images/error-list-status-bar.png)
+
 The entry shows where the Error List does (a folder with a solution or project). The setting `shinobi.errorList.statusBar` (`false`) takes it out of the status bar; right-click the status bar to hide it for now.
 
 ## Problems of one node

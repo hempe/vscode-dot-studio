@@ -291,6 +291,8 @@ Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's
 
 Visual Studio's Exception Settings window, in an editor tab: **Ctrl+Alt+E**, **.NET: Exception Settings** in the command palette, or right-click in the Call Stack section while debugging a .NET program.
 
+![The Exception Settings tab with Argument typed into Search: Common Language Runtime Exceptions shows a dash (some types checked), System.ArgumentException, System.ArgumentNullException (checked), System.ArgumentOutOfRangeException and System.ComponentModel.InvalidEnumArgumentException, each with Continue when unhandled in user code under Additional Actions; above them Show only checked, Add, Remove and Restore to Default](images/exception-settings.png)
+
 - **Common Language Runtime Exceptions**: the .NET exception types Visual Studio lists (and some of ASP.NET Core and Entity Framework), each with a **Break When Thrown** checkbox: the debugger stops where the exception is thrown, even if it is caught. The first row sets every type at once; it shows a dash when only some types are checked.
 - **Continue When Unhandled in User Code** (right-click a type, as in Visual Studio): the debugger does not stop when your code lets an exception of that type through to code that is not yours (for example a library or ASP.NET Core that catches it); without it, it stops there (user-unhandled). The **Additional Actions** column shows *Continue when unhandled in user code* for those types; the menu item is checked for them, and choosing it again makes the type stop again. Right-click the Common Language Runtime Exceptions row to set it for every type.
 - **Search** filters the list by name; **Show only checked** leaves the types that stop the debugger.
