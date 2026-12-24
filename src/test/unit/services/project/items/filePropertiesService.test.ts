@@ -267,6 +267,13 @@ describe('FilePropertiesService states', () => {
         expect(state.metadata[0]).toEqual({ name: 'CopyToOutputDirectory', value: 'Always', origin: 'declared', conditioned: true, line: 6 });
     });
 
+    it('a value under a condition that does not hold for the evaluation (another framework or configuration) shows MSBuild\'s value, not the declared one', async () => {
+        const io = fakeIo(project('<None Update="data.json" Condition="\'$(TargetFramework)\' == \'net8.0\'">', '  <CopyToOutputDirectory>Always</CopyToOutputDirectory>', '</None>'));
+        const { run } = fakeMsbuild(() => msbuildJson({ None: [item(data)] }), io);
+        const state = await service(io, run, 'None').evaluate();
+        expect(state.metadata[0]).toMatchObject({ name: 'CopyToOutputDirectory', value: '', origin: 'declared', conditioned: true });
+    });
+
     it('drops an evaluation that started before a change (it read an older project file)', async () => {
         const io = fakeIo(project());
         let answer!: (output: string) => void;

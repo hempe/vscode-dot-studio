@@ -113,7 +113,8 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
     const cwd = path.dirname(project);
     const name = nameOf(project);
     const startupProject = startupOf(values);
-    if (!startupProject && !deps.isExecutable(project)) {
+    // The project picked as its own startup project starts itself, also a library (its design-time factory supplies the context, #135)
+    if (!values.startupProject.trim() && !deps.isExecutable(project)) {
         return { kind: 'error', message: t("Entity Framework runs the startup project's configuration (connection string, services): {0} cannot start. Pick the project that starts your application as startup project.", name) };
     }
     if (!await deps.ensureTool(cwd, project)) {

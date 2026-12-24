@@ -9,14 +9,14 @@
 // - Shop.Web's launchSettings.json open in an editor: a profile typed there (unsaved) shows in the Debug page at once
 // - the tab closes when its project is removed from the solution, and when another solution is opened that does not have the project (a tab of a
 //   project the new solution has stays)
+// - the tooltip of an inherited value's file is its full path as the system writes it (on Windows: drive letter, backslashes)
 // Not covered: VS Code's native context menu (unreachable from the DOM), F5 with the edited profile (debugger), the look in other themes, the file
-// links on macOS and Windows (CI runs this on Windows too, but nobody looked at the tooltips there), a solution closed without opening another
-// (no command closes one).
-import { readFileSync, writeFileSync } from 'node:fs';
+// links on macOS, a solution closed without opening another (no command closes one).
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, findFrame, editorTabs, pickQuick, quickItems,
-    modal, part, check, closeActiveEditor } from './lib.mjs';
+    modal, part, check, closeActiveEditor, samePath } from './lib.mjs';
 
 const slnx = readFileSync(join(import.meta.dirname, '../../../scripts/screenshots/sample/Contoso.slnx'), 'utf8')
     .replace('<Project Path="src/Shop.Core/Shop.Core.csproj" />', '<Project Path="src/Multi/Multi.csproj" />\n    <Project Path="src/Pinned/Pinned.csproj" />\n    <Project Path="src/Shop.Core/Shop.Core.csproj" />');
@@ -144,7 +144,10 @@ try {
         check('it is read only (the dropdown disabled) and shows the value that wins (disable)', await page.locator('#property-Nullable').isDisabled() && /disable/.test(await page.locator('#property-Nullable').innerText()), await page.locator('#property-Nullable').innerText());
         const link = field.getByRole('button', { name: 'Directory.Build.targets', exact: true });
         check('with the file named', await link.count() === 1, await field.innerText());
-        check('its tooltip is the file\'s full path', (await link.getAttribute('title') ?? '').replace(/\\/g, '/').endsWith('src/Multi/Directory.Build.targets'), await link.getAttribute('title'));
+        // the path as the system writes it (Windows: drive letter and backslashes), the folder's real path accepted (a short 8.3 temp folder)
+        const targetsFile = join(ws.folder, 'src', 'Multi', 'Directory.Build.targets');
+        const title = await link.getAttribute('title');
+        check('its tooltip is the file\'s full path, in the system\'s form', samePath(title, targetsFile) || samePath(title, realpathSync.native(targetsFile)), `${title} (expected ${targetsFile})`);
         await link.click();
         check('a click opens Directory.Build.targets', await until(hasTab('Directory.Build.targets')), await tabsText());
         const position = win.locator('.statusbar-item').filter({ hasText: /^Ln \d+, Col \d+/ }).first();

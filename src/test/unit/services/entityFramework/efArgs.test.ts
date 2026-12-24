@@ -12,8 +12,9 @@ describe('Entity Framework tool arguments', () => {
         expect(efStartup('/w/Data.csproj', false, '/w/Web.csproj')).toEqual({ startupProject: '/w/Web.csproj', needed: false });
         // Also for a project that can start: the startup project supplies the configuration
         expect(efStartup('/w/Web.csproj', true, '/w/Other.csproj')).toEqual({ startupProject: '/w/Other.csproj', needed: false });
-        // A library that is the startup project itself (a migrations or DAL project with a design-time factory): its own startup
-        expect(efStartup('/w/Data.csproj', false, '/w/Data.csproj')).toEqual({ needed: false });
+        // A library that is the startup project itself (a migrations or DAL project with a design-time factory): its own startup, which
+        // the form shows picked (not "none", whose Run refuses a library)
+        expect(efStartup('/w/Data.csproj', false, '/w/Data.csproj')).toEqual({ startupProject: '/w/Data.csproj', needed: false });
         expect(efStartup('/w/Web.csproj', true, null)).toEqual({ needed: false });
         expect(efStartup('/w/Data.csproj', false, null)).toEqual({ needed: true });
     });

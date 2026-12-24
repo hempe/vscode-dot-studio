@@ -128,4 +128,22 @@ describe('file Properties against real MSBuild', () => {
         expect([...evaluation.types.keys()]).toEqual(['None']);
         expect(evaluation.types.get('None')!.Link).toBe('Common\\Link.cs');
     }, TIMEOUT);
+    // WPF adds its Build Actions (Page, Resource, ...) only for Visual Studio (`BuildingInsideVisualStudio`), as Microsoft.WinFX.targets
+    // has it: the evaluation asks as Visual Studio does, or the list lacked them
+    withDotnet('a WPF project offers its Build Actions (Page, ApplicationDefinition, Resource)', async () => {
+        setUp(`<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+</Project>
+`, ['MainWindow.xaml']);
+        const evaluation = await evaluateFile(projectPath, at('MainWindow.xaml'), 'Debug');
+        expect(evaluation!.types.has('Page')).toBe(true);
+        expect(evaluation!.available).toEqual(expect.arrayContaining(['Page', 'ApplicationDefinition', 'Resource']));
+    }, TIMEOUT);
 });

@@ -90,6 +90,12 @@ describe('runEfForm with EF Core', () => {
         expect(await runEfForm('listMigrations', values({ project: '/w/Web/Web.csproj', startupProject: '/w/Web/Web.csproj' }), [], deps())).toEqual({ kind: 'started' });
     });
 
+    it('runs a library picked as its own startup project (a design-time factory in it, #135), without --startup-project', async () => {
+        const project = '/w/Data/Data.csproj';
+        expect(await runEfForm('listMigrations', values({ project, startupProject: project }), [], deps())).toEqual({ kind: 'started' });
+        expect(JSON.stringify(calls)).not.toContain('--startup-project');
+    });
+
     it('runs nothing when dotnet-ef is missing and was not installed', async () => {
         expect(await runEfForm('listMigrations', values(), [], deps({ ensureTool: async () => false }))).toEqual({ kind: 'cancelled' });
         expect(calls).toEqual([]);

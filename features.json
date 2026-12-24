@@ -354,7 +354,8 @@
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-file-properties.mjs"
+        "src/test/e2e/check-file-properties.mjs",
+        "src/test/e2e/check-file-properties-more.mjs"
       ]
     },
     "build": {
@@ -715,6 +716,7 @@
       ],
       "checks": [
         "src/test/e2e/check-entity-framework.mjs",
+        "src/test/e2e/check-ef-library-startup.mjs",
         "src/test/e2e/check-ef6*.mjs",
         "src/test/e2e/check-ef-reverse-engineer*.mjs",
         "src/test/e2e/check-ef-servers.mjs",

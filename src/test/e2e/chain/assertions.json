@@ -1035,6 +1035,26 @@
         "drag-opens-target:and the README.md below C shows"
       ]
     },
+    "ef-library-startup": {
+      "file": "src/test/e2e/check-ef-library-startup.mjs",
+      "ids": [
+        "ef-library-startup:the fixture and dotnet-ef restore",
+        "ef-library-startup:(the form ${title}: ${project} opens)",
+        "ef-library-startup:the Startup configuration names Shop.Data",
+        "ef-library-startup:the form starts with Shop.Data as startup project",
+        "ef-library-startup:the DbContext of the library is listed",
+        "ef-library-startup:the command line has no --startup-project (dotnet ef starts the library itself)",
+        "ef-library-startup:Run closes the form (no \"cannot start\")",
+        "ef-library-startup:the migration files appear in Shop.Data",
+        "ef-library-startup:the form keeps Shop.Data as startup project",
+        "ef-library-startup:Run creates the database of the design-time factory (factory.db)",
+        "ef-library-startup:with the migration applied (dotnet ef migrations list)",
+        "ef-library-startup:the form starts with Shop.Data as startup project#2",
+        "ef-library-startup:the command line passes the library as --startup-project",
+        "ef-library-startup:Cancel closes the form",
+        "ef-library-startup:no migration in Shop.Web"
+      ]
+    },
     "ef-reverse-engineer": {
       "file": "src/test/e2e/check-ef-reverse-engineer.mjs",
       "ids": [
@@ -1268,6 +1288,12 @@
         "entity-framework:and the form stays, Run usable again",
         "entity-framework:Drop Database deletes it",
         "entity-framework:the terminal ran dotnet ef database drop --force with the project and the context",
+        "entity-framework:the terminal shows the command line with the password as ***",
+        "entity-framework:and nowhere the password",
+        "entity-framework:the command ran: the migrations are listed, no exit code",
+        "entity-framework:Ctrl+C ends the command before EF listed anything (an exit code that is not 0)",
+        "entity-framework:and what it started (the build, ef) is gone",
+        "entity-framework:a build error: the terminal says the build failed",
         "entity-framework:an unloaded project has no Entity Framework submenu"
       ]
     },
@@ -1589,6 +1615,37 @@
         "file-properties:logo.txt (Do not copy) is not",
         "file-properties:appsettings.json (Do not copy) is not in Shop.Web's output",
         "file-properties:appsettings.Development.json (the SDK's Copy if newer) is"
+      ]
+    },
+    "file-properties-more": {
+      "file": "src/test/e2e/check-file-properties-more.mjs",
+      "ids": [
+        "file-properties-more:the tab opens with Build Action EmbeddedResource",
+        "file-properties-more:Content renames the item in place, the path as written and the metadata kept",
+        "file-properties-more:on the same line, no Remove added",
+        "file-properties-more:the tab shows Content",
+        "file-properties-more:back to EmbeddedResource: the project file as before",
+        "file-properties-more:a globbed .resx is an EmbeddedResource",
+        "file-properties-more:ResXFileCodeGenerator is written into an Update item",
+        "file-properties-more:and the field says Set here",
+        "file-properties-more:Copy to Output Directory shows the Debug value, Copy always",
+        "file-properties-more:with the note that it is set under a condition",
+        "file-properties-more:Show in project file opens Shop.Core.csproj",
+        "file-properties-more:at the line of the conditioned value (${conditionLine} or the value's line below it)",
+        "file-properties-more:Build Action Content",
+        "file-properties-more:another Build Action is refused: the tab says it is included under a condition",
+        "file-properties-more:and the project file is unchanged",
+        "file-properties-more:(Excluded.txt shows with Show All Files)",
+        "file-properties-more:the tab opens for it",
+        "file-properties-more:it says the file is not part of the project",
+        "file-properties-more:only File Name and Full Path: no Build Action",
+        "file-properties-more:MSBuild answers for net10.0;net8.0",
+        "file-properties-more:a value under net10.0 (the first) shows: Copy always",
+        "file-properties-more:a value under net8.0 does not: Do not copy",
+        "file-properties-more:MainWindow.xaml is a Page",
+        "file-properties-more:the list has WPF's ApplicationDefinition, Page, Resource and SplashScreen",
+        "file-properties-more:the tab opens with its header in Chinese",
+        "file-properties-more:the groups, labels and badges are Chinese"
       ]
     },
     "finding-solutions": {
@@ -2995,7 +3052,7 @@
         "project-properties-more:Nullable, declared in Multi.csproj and set again in Directory.Build.targets, is marked Overridden",
         "project-properties-more:it is read only (the dropdown disabled) and shows the value that wins (disable)",
         "project-properties-more:with the file named",
-        "project-properties-more:its tooltip is the file's full path",
+        "project-properties-more:its tooltip is the file's full path, in the system's form",
         "project-properties-more:a click opens Directory.Build.targets",
         "project-properties-more:at the line that sets it (Ln 3)",
         "project-properties-more:Pinned's tab opens",
