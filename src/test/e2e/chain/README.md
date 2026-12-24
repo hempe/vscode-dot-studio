@@ -34,7 +34,10 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
 
 On CI (by hand, for a system we don't have locally): `.github/workflows/chain.yml` runs it in one job per system, chapters 1-9 and
-every side tour by default, and keeps `CHAIN_OUT` (with the run's output) as the artifact `chain-<os>`. Until that file is on master,
+every side tour by default, and keeps `CHAIN_OUT` (with the run's output) as the artifact `chain-<os>`. It sets `PW_TFM=net10.0`: the
+steps name the sample's `net10.0` outputs, and without it `frameworks.mjs` moves the copies onto the runner SDK's `net11.0` (a machine
+whose .NET 11 runtime can't be debugged, such as Arch's, falls back to net10.0 anyway). On Windows it sets the screen to 1920x1080 (at
+1024x768 the Solution Explorer's toolbar hides buttons the steps click). Until that file is on master,
 a branch starts it through the Playwright checks workflow: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
 os=windows-latest` (`checks=chain:3,7` for some chapters). DEVELOPER.md, "CI", has the rest.
 
