@@ -7,7 +7,7 @@ const document = vi.fn();
 const existsSync = vi.fn(() => false);
 
 vi.mock('fs', async () => ({
-    ...(await vi.importActual('fs')),
+    ...(await vi.importActual<typeof import('fs')>('fs')),
     existsSync: (...args: unknown[]) => (existsSync as (...a: unknown[]) => boolean)(...args)
 }));
 vi.mock('vscode', () => ({

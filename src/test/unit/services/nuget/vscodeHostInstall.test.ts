@@ -16,7 +16,7 @@ describe('vscodeHost.install', () => {
 });
 
 describe('cliFailureReason', async () => {
-    const { cliFailureReason } = await vi.importActual('../../../../services/nuget/dotnetCli') as typeof import('../../../../services/nuget/dotnetCli');
+    const { cliFailureReason } = await vi.importActual<typeof import('../../../../services/nuget/dotnetCli')>('../../../../services/nuget/dotnetCli') as typeof import('../../../../services/nuget/dotnetCli');
 
     it('gives the error line of the output: the CLI prints it to stdout, the exception only says "Command failed"', () => {
         const error = Object.assign(new Error('Command failed: dotnet add X.csproj package Acme.RuleSet --no-restore\n'), {

@@ -84,7 +84,7 @@ vi.mock('../../../../services/tools/toolInstallOffer', () => ({
 }));
 const mockReadCommands = vi.fn();
 vi.mock('../../../../services/tools/toolsCatalog', async () => ({
-    ...(await vi.importActual('../../../../services/tools/toolsCatalog')),
+    ...(await vi.importActual<typeof import('../../../../services/tools/toolsCatalog')>('../../../../services/tools/toolsCatalog')),
     readToolsState: async () => ({ tools: [] }),
     readToolCommands: (...args: unknown[]) => mockReadCommands(...args),
     searchTools: async (query: string) => { if (query === 'bad') { throw new Error('feed down'); } return [{ id: query }]; }

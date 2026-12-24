@@ -49,7 +49,7 @@ describe('colours of the NuGet manager and .NET Tools shell', () => {
         vi.resetModules();
         vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) }, l10n: { t: (m: string) => m }, env: { language: 'en' } }));
         const { NuGetWebview } = (await import('../../../webview/providers/views/NuGetWebview'));
-        const html = NuGetWebview.getHtmlForWebview({} as never, { asWebviewUri: () => 'x', cspSource: 'c' } as never, false, view) as string;
+        const html = NuGetWebview.getHtmlForWebview({} as never, { asWebviewUri: () => 'x', cspSource: 'c' } as never, false, view as 'packages' | 'tools') as string;
         const body = /\bbody\s*\{([^}]*)\}/.exec(html)?.[1] ?? '';
         expect(body).toMatch(/(^|[;\s])color:\s*var\(--vscode-foreground, var\(--vscode-editor-foreground\)\)/);
         expect(body).toMatch(/background-color:\s*var\(--vscode-editor-background\)/);

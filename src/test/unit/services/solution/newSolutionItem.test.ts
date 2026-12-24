@@ -44,7 +44,7 @@ vi.mock('child_process', async () => (await import('../../testSupport/dotnetCliH
 
 // The parsers refuse paths under /tmp
 vi.mock('../../../../core/constants', async () => ({
-    ...(await vi.importActual('../../../../core/constants')),
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
     isSystemPath: () => false
 }));
 

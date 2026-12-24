@@ -6,10 +6,11 @@ import { SolutionTree } from '../../../../webview/solution-view/components/Solut
 
 // Every render of a row asks dropRules.isDraggable once (TreeNode is memoized, so it cannot be spied on itself)
 vi.mock('../../../../core/dropRules', async () => {
-    const actual = await vi.importActual('../../../../core/dropRules');
+    const actual = await vi.importActual<typeof import('../../../../core/dropRules')>('../../../../core/dropRules');
     return { ...actual, isDraggable: vi.fn(actual.isDraggable) };
 });
-const isDraggable = (await import('../../../../core/dropRules')).isDraggable as Mock;
+import { isDraggable as mockedIsDraggable } from '../../../../core/dropRules';
+const isDraggable = mockedIsDraggable as Mock;
 
 const projects = [
     { nodeId: 'a', type: 'project', name: 'First', fileName: 'First.csproj', expanded: false, hasChildren: false },

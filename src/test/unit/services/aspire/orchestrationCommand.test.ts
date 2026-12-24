@@ -350,7 +350,7 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
         });
 
         it('cancelling either pick changes nothing', async () => {
-            const vscode = await vi.importMock('vscode');
+            const vscode = await vi.importMock<any>('vscode');
             appHostProject('A.AppHost');
             appHostProject('B.AppHost');
             defaultsProject('A.ServiceDefaults');
@@ -391,7 +391,7 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
 
         await addAspireOrchestratorSupport(web, deps);
 
-        const { showInformationMessage } = (await vi.importMock('vscode')).window;
+        const { showInformationMessage } = (await vi.importMock<any>('vscode')).window;
         expect(showInformationMessage.mock.calls.at(-1)[1].detail)
             .toBe('Creates the project Shop.AppHost with dotnet new and adds it to the solution, registers Shop.Web in the AppHost and references ServiceDefaults from it.');
         expect(commands).toEqual([['new', 'aspire-apphost', '-n', 'Shop.AppHost', '-o', path.join(dir, 'Shop.AppHost')]]);

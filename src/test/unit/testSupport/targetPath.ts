@@ -6,7 +6,7 @@ import type * as TargetFramework from '../../../services/debug/launch/targetFram
  *
  * ```ts
  * vi.mock('<path>/services/debug/launch/targetFramework', async () =>
- *     (await import('<path>/testSupport/targetPath')).withoutMsbuild(await vi.importActual('<path>/services/debug/launch/targetFramework')));
+ *     (await import('<path>/testSupport/targetPath')).withoutMsbuild(await vi.importActual<typeof import('<path>/services/debug/launch/targetFramework')>('<path>/services/debug/launch/targetFramework')));
  * ```
  *
  * it returns the default `bin/<configuration>/<framework>/<project>.dll` at once; a test that checks MSBuild's answer (the

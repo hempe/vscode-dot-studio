@@ -3,7 +3,7 @@ import { fireEvent, render } from '@testing-library/react';
 
 const sent: any[] = [];
 vi.mock('../../../../../webview/shared/backend', async () => ({
-    ...(await vi.importActual('../../../../../webview/shared/backend')),
+    ...(await vi.importActual<typeof import('../../../../../webview/shared/backend')>('../../../../../webview/shared/backend')),
     sendToSolutionBackend: (message: unknown) => sent.push(message)
 }));
 

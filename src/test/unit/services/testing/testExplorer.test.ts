@@ -562,7 +562,7 @@ describe('TestExplorer', () => {
             (tests as any).deps.startVsTest = async (_project: unknown, port: number) => {
                 const socket = net.connect(port, '127.0.0.1');
                 const reader = new VsTestReader();
-                const say = (message: unknown) => socket.write(encode(message));
+                const say = (message: unknown) => socket.write(encode(message as object));
                 socket.on('connect', () => say({ MessageType: 'TestSession.Connected', Payload: null }));
                 socket.on('data', (chunk: Buffer) => {
                     for (const message of reader.push(chunk) as any[]) {
@@ -1279,7 +1279,7 @@ describe('TestExplorer follows changes to test project files without a build', (
                 const { encode, VsTestReader } = (await import('../../../../services/testing/vstestClient'));
                 const socket = net.connect(port, '127.0.0.1');
                 const reader = new VsTestReader();
-                const say = (message: unknown) => socket.write(encode(message));
+                const say = (message: unknown) => socket.write(encode(message as object));
                 socket.on('connect', () => say({ MessageType: 'TestSession.Connected', Payload: null }));
                 socket.on('data', (chunk: Buffer) => {
                     for (const message of reader.push(chunk) as any[]) {

@@ -76,7 +76,7 @@ vi.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTar
 
 const mockRun = vi.fn();
 vi.mock('../../../../services/scaffolding/scaffoldService', async () => ({
-    ...(await vi.importActual('../../../../services/scaffolding/scaffoldService')),
+    ...(await vi.importActual<typeof import('../../../../services/scaffolding/scaffoldService')>('../../../../services/scaffolding/scaffoldService')),
     runScaffold: (...args: unknown[]) => mockRun(...args)
 }));
 

@@ -1,6 +1,6 @@
 const mockHttpsGet = vi.fn();
 vi.mock('https', async () => ({
-    ...(await vi.importActual('https')),
+    ...(await vi.importActual<typeof import('https')>('https')),
     get: (...args: unknown[]) => mockHttpsGet(...args)
 }));
 

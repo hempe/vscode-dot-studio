@@ -46,7 +46,7 @@ describe('PackageSharedService.enrichWithBrowseMetadata', () => {
     afterEach(() => vi.restoreAllMocks());
 
     it('passes on the versions of each source, for the Package source of Installed', async () => {
-        const { PackageSharedService } = await vi.importActual('../../../../services/nuget/packageSharedService');
+        const { PackageSharedService } = await vi.importActual<typeof import('../../../../services/nuget/packageSharedService')>('../../../../services/nuget/packageSharedService');
         vi.spyOn(PackageBrowseService, 'getPackageDetails').mockResolvedValue({
             id: 'Serilog', currentVersion: '3.0.0', versions: ['3.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'birs'],
             sourceVersions: { 'nuget.org': ['3.0.0'], birs: ['2.0.0'] },

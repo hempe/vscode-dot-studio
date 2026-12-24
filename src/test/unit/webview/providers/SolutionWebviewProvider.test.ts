@@ -450,7 +450,7 @@ describe('Sync with Active Document', () => {
     it('uses the file of the active custom editor tab', async () => {
         mockExpansion.revealPath.mockResolvedValue(fileA);
         const { provider, view } = await loaded();
-        const vscode = await vi.importMock('vscode');
+        const vscode = await vi.importMock<any>('vscode');
         mockActiveTab.input = new vscode.TabInputCustom({ fsPath: '/repo/App/A.resx', scheme: 'file' });
         await provider.syncWithActiveDocument();
         expect(mockExpansion.revealPath).toHaveBeenCalledWith('/repo/App/A.resx', expect.anything(), expect.anything());

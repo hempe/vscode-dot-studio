@@ -41,7 +41,7 @@ vi.mock('../../../../../services/debug/blazor/chromiumBrowser', () => ({
 }));
 
 vi.mock('../../../../../services/debug/run/runWithoutDebugger', async () => ({
-    ...(await vi.importActual('../../../../../services/debug/run/runWithoutDebugger')),
+    ...(await vi.importActual<typeof import('../../../../../services/debug/run/runWithoutDebugger')>('../../../../../services/debug/run/runWithoutDebugger')),
     debuggerIsNetcoredbg: () => env.netcoredbg
 }));
 
@@ -54,7 +54,7 @@ vi.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-vi.mock('../../../../../services/debug/launch/targetFramework', async () => (await import('../../../testSupport/targetPath')).withoutMsbuild(await vi.importActual('../../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../../services/debug/launch/targetFramework', async () => (await import('../../../testSupport/targetPath')).withoutMsbuild(await vi.importActual<typeof import('../../../../../services/debug/launch/targetFramework')>('../../../../../services/debug/launch/targetFramework')));
 
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
 import { startupState } from '../../../../../services/debug/startupState';

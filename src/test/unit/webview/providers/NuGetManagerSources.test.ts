@@ -5,7 +5,7 @@ vi.mock('../../../../services/solution/solutionService', () => ({ SolutionServic
 vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
 vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
 vi.mock('../../../../services/nuget/nugetManagerService', async () => {
-    const { PackageBrowseService } = await vi.importActual('../../../../services/nuget/packageBrowseService');
+    const { PackageBrowseService } = await vi.importActual<typeof import('../../../../services/nuget/packageBrowseService')>('../../../../services/nuget/packageBrowseService');
     return {
         NuGetManagerService: {
             getSolutionNuGetData: vi.fn(async () => ({ installedPackages: [], outdatedPackages: [], transitivePackages: [], consolidatePackages: [], projects: [] })),

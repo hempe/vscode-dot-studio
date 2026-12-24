@@ -85,7 +85,7 @@ describe('SolutionService switching solutions', () => {
     });
 
     it('two openings at once (the .slnf watcher and Rename Solution): the last one is the solution, every other one built is disposed (review of PR #30)', async () => {
-        const { Solution } = await vi.importActual('../../../../core/Solution') as typeof import('../../../../core/Solution');
+        const { Solution } = await vi.importActual<typeof import('../../../../core/Solution')>('../../../../core/Solution') as typeof import('../../../../core/Solution');
         const built: unknown[] = [];
         const disposed = new Set<unknown>();
         const proto = Solution.prototype as any;

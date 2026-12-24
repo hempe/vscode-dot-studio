@@ -7,7 +7,7 @@ const mockWindow = vi.hoisted(() => ({
 }));
 vi.mock('vscode', () => ({ window: mockWindow, workspace: { workspaceFolders: [] }, ProgressLocation: { Notification: 15 } }));
 vi.mock('../../../../services/tools/dotnetTools', async () => ({
-    ...(await vi.importActual('../../../../services/tools/dotnetTools')),
+    ...(await vi.importActual<typeof import('../../../../services/tools/dotnetTools')>('../../../../services/tools/dotnetTools')),
     restoreTools: vi.fn(),
     isToolRestored: vi.fn()
 }));

@@ -2,8 +2,8 @@
 // multi-project startup profile; the write reads the startup state back itself (architecture findings #1, #2)
 vi.mock('vscode', () => ({}));
 
-const mockUpdate = vi.fn<Promise<boolean>, [string, string | undefined, boolean, string | undefined]>();
-const mockChooseSingle = vi.fn<Promise<void>, [string]>();
+const mockUpdate = vi.fn<(a: string, b: string | undefined, c: boolean, d: string | undefined) => Promise<boolean>>();
+const mockChooseSingle = vi.fn<(a: string) => Promise<void>>();
 vi.mock('../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: { updateStartupConfiguration: (...args: [string, string | undefined, boolean, string | undefined]) => mockUpdate(...args) },
 }));

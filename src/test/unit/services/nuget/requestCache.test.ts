@@ -96,7 +96,7 @@ describe('the request cache of the NuGet V3 client', () => {
     });
 
     it.each([401, 403])('a rejected token (%i) is reported and not remembered, so a new token is tried at once', async status => {
-        const { reportRejectedCredentials } = await vi.importMock('../../../../services/nuget/feedAuth');
+        const { reportRejectedCredentials } = await vi.importMock<any>('../../../../services/nuget/feedAuth');
         reportRejectedCredentials.mockClear();
         const http = vi.spyOn(service, '_makeHttpRequestWithETag')
             .mockResolvedValueOnce({ body: '', statusCode: status })

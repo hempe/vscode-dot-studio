@@ -25,14 +25,14 @@ vi.mock('vscode', () => {
     };
 });
 vi.mock('../../../../services/nuget/dotnetCli', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/dotnetCli')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/dotnetCli')>('../../../../services/nuget/dotnetCli')),
     execDotnet: vi.fn()
 }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: vi.fn() } }));
 vi.mock('../../../../services/debug/startupState', () => ({ startupState: { project: vi.fn(() => null) } }));
 vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: vi.fn(() => undefined) }));
 vi.mock('../../../../services/entityFramework/efToolVersion', async () => ({
-    ...(await vi.importActual('../../../../services/entityFramework/efToolVersion')),
+    ...(await vi.importActual<typeof import('../../../../services/entityFramework/efToolVersion')>('../../../../services/entityFramework/efToolVersion')),
     ensureEfTool: vi.fn(async () => true)
 }));
 vi.mock('../../../../services/tools/toolInstallOffer', () => ({ ensureTool: vi.fn(), showFailure: vi.fn(), toolsOutput: vi.fn() }));

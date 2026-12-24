@@ -2,7 +2,7 @@ vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, comm
 const mockRead = vi.fn();
 const whole = (advisories: unknown, complete = true) => ({ advisories, complete });
 vi.mock('../../../../services/nuget/packageAdvisories', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/packageAdvisories')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/packageAdvisories')>('../../../../services/nuget/packageAdvisories')),
     readTargetAdvisories: (...args: unknown[]) => mockRead(...args)
 }));
 const mockUnloaded = vi.fn();

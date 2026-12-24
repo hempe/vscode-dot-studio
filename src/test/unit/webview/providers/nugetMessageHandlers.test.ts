@@ -21,7 +21,7 @@ vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
     changePackageVersions: vi.fn(), consolidatePackages: vi.fn(), uninstallPackages: vi.fn(),
 }));
 vi.mock('../../../../services/nuget/sourceManagement', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/sourceManagement')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/sourceManagement')>('../../../../services/nuget/sourceManagement')),
     listManagedSources: vi.fn(async () => { throw new Error('no dotnet'); }),
     setSourceEnabled: vi.fn(async () => { throw new Error('locked config'); })
 }));

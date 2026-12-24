@@ -33,7 +33,7 @@ vi.mock('child_process', () => ({
 
 const mockDownload = vi.fn();
 vi.mock('../../../../services/grpc/download', async () => {
-    const actual = await vi.importActual('../../../../services/grpc/download');
+    const actual = await vi.importActual<typeof import('../../../../services/grpc/download')>('../../../../services/grpc/download');
     return { ...actual, download: (...args: unknown[]) => mockDownload(...args) };
 });
 
@@ -174,7 +174,7 @@ describe('ensureMonoDebugging installs Mono Debug', () => {
     });
 
     it('stays quiet when the download is cancelled', async () => {
-        const { DownloadCancelled } = await vi.importActual('../../../../services/grpc/download');
+        const { DownloadCancelled } = await vi.importActual<typeof import('../../../../services/grpc/download')>('../../../../services/grpc/download');
         mockDownload.mockRejectedValue(new DownloadCancelled());
         expect(await ensureMonoDebugging()).toBe(false);
         expect(mockShowError).not.toHaveBeenCalled();

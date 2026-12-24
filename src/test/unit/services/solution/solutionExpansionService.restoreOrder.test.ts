@@ -19,7 +19,7 @@ const cssId = NodeIdService.generateFolderId(css, projectPath);
 
 vi.mock('../../../../services/solution/solutionService', async () => {
     const child = (type: string, name: string, nodeId: string, hasChildren = false) => ({ type, name, nodeId, hasChildren });
-    const { NodeIdService: Ids } = await vi.importActual('../../../../services/solution/nodeIdService');
+    const { NodeIdService: Ids } = await vi.importActual<typeof import('../../../../services/solution/nodeIdService')>('../../../../services/solution/nodeIdService');
     const project = {
         getRootChildren: async () => [child('folder', 'wwwroot', Ids.generateFolderId('/ws/src/Web/wwwroot', '/ws/src/Web/Web.csproj'), true), child('file', 'Program.cs', Ids.generateFileId('/ws/src/Web/Program.cs', '/ws/src/Web/Web.csproj'))],
         getFolderChildren: async (folder: string) => folder === '/ws/src/Web/wwwroot'

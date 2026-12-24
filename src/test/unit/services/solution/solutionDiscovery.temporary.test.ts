@@ -91,7 +91,7 @@ describe('SolutionDiscovery.discover', () => {
     // #52: the discovery waited for the answer, and the tree's updates (a solution created or opened meanwhile) waited behind it
     it('does not wait for the answer to the offer, and offers once while it is open', async () => {
         touch('readme.txt');
-        const vscode = await vi.importMock('vscode');
+        const vscode = await vi.importMock<any>('vscode');
         let answer: (choice: string | undefined) => void = () => undefined;
         const shown = vi.spyOn(vscode.window, 'showInformationMessage').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
         try {

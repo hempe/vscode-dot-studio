@@ -51,7 +51,7 @@ vi.mock('vscode', () => {
 });
 
 vi.mock('../../../../core/constants', async () => ({
-    ...(await vi.importActual('../../../../core/constants')),
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
     isSystemPath: () => false
 }));
 

@@ -54,8 +54,8 @@ describe('WCF service references', () => {
     let projectPath: string;
     let connectedServices: string;
 
-    const generated = () => (generateServiceReference as Mock).mock.calls.map(([options]: [GenerateOptions]) => options);
-    const inputBoxes = () => mockWindow.showInputBox.mock.calls.map(([options]: [InputOptions]) => options);
+    const generated = () => (generateServiceReference as Mock).mock.calls.map(([options]) => options as GenerateOptions);
+    const inputBoxes = () => mockWindow.showInputBox.mock.calls.map(([options]) => options as InputOptions);
 
     beforeEach(() => {
         vi.clearAllMocks();

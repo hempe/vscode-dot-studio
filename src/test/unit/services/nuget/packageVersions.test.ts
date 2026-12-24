@@ -138,9 +138,9 @@ describe('withVersionSources (project context: dotnet list, marked from the eval
 
         // and the project's manager lists it so
         vi.spyOn(PackageInstalledService, 'getProjectPackages').mockResolvedValue(listed);
-        const { ProjectItemsService } = await vi.importActual('../../../../services/project/items/projectItemsService');
+        const { ProjectItemsService } = await vi.importActual<typeof import('../../../../services/project/items/projectItemsService')>('../../../../services/project/items/projectItemsService');
         vi.spyOn(ProjectItemsService.instance, 'evaluatePackages').mockResolvedValue(evaluated);
-        const { PackageSharedService } = await vi.importActual('../../../../services/nuget/packageSharedService');
+        const { PackageSharedService } = await vi.importActual<typeof import('../../../../services/nuget/packageSharedService')>('../../../../services/nuget/packageSharedService');
         vi.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => packages);
         expect((await PackageInstalledService.getProjectPackagesWithMetadata(legacy))[0].currentVersion).toBe('[8.0.0]');
     });

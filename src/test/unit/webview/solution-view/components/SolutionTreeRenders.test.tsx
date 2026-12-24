@@ -9,10 +9,11 @@ import { ProjectNode } from '../../../../../types';
 import { mergeTreeData } from '../../../../../webview/solution-view/hooks/useVsCodeApi';
 
 vi.mock('../../../../../core/dropRules', async () => {
-    const actual = await vi.importActual('../../../../../core/dropRules');
+    const actual = await vi.importActual<typeof import('../../../../../core/dropRules')>('../../../../../core/dropRules');
     return { ...actual, isDraggable: vi.fn(actual.isDraggable) };
 });
-const isDraggable = (await import('../../../../../core/dropRules')).isDraggable as Mock;
+import { isDraggable as mockedIsDraggable } from '../../../../../core/dropRules';
+const isDraggable = mockedIsDraggable as Mock;
 
 const id = (s: string) => s as NodeIdString;
 /** A solution with 10 open solution folders of 20 projects, the first project open with 5 files: 217 rows */

@@ -28,20 +28,20 @@ vi.mock('vscode', () => {
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
 vi.mock('../../../../core/constants', async () => ({
-    ...(await vi.importActual('../../../../core/constants')),
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
     isSystemPath: () => false
 }));
 
 // MSBuild's answer whether a project whose test packages come from a props file is a test project
-const mockConfirm = vi.fn<Promise<boolean>, [string]>();
+const mockConfirm = vi.fn<(a: string) => Promise<boolean>>();
 vi.mock('../../../../services/testing/testProjects', async () => ({
-    ...(await vi.importActual('../../../../services/testing/testProjects')),
+    ...(await vi.importActual<typeof import('../../../../services/testing/testProjects')>('../../../../services/testing/testProjects')),
     confirmTestProject: (projectPath: string) => mockConfirm(projectPath)
 }));
 
 // MSBuild's list of analyzers
 vi.mock('../../../../services/diagnostics/analyzers', async () => ({
-    ...(await vi.importActual('../../../../services/diagnostics/analyzers')),
+    ...(await vi.importActual<typeof import('../../../../services/diagnostics/analyzers')>('../../../../services/diagnostics/analyzers')),
     queryAnalyzers: async () => ({ analyzers: ['Microsoft.CodeAnalysis.NetAnalyzers'], generatedDir: undefined })
 }));
 

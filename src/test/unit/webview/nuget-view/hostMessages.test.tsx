@@ -22,7 +22,7 @@ vi.mock('vscrui', () => {
 
 const mockSent: { type: string }[] = [];
 vi.mock('../../../../webview/shared/backend', async () => ({
-    ...(await vi.importActual('../../../../webview/shared/backend')),
+    ...(await vi.importActual<typeof import('../../../../webview/shared/backend')>('../../../../webview/shared/backend')),
     sendToNuGetBackend: (message: { type: string }) => { mockSent.push(message); }
 }));
 

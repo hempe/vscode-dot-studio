@@ -29,7 +29,7 @@ vi.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
 }));
 vi.mock('../../../../../services/code/namespaceService', async () => ({
     NamespaceService: {
-        parseNamespaceFromContent: (await vi.importActual('../../../../../services/code/namespaceService')).NamespaceService?.parseNamespaceFromContent,
+        parseNamespaceFromContent: (await vi.importActual<typeof import('../../../../../services/code/namespaceService')>('../../../../../services/code/namespaceService')).NamespaceService?.parseNamespaceFromContent,
         calculateExpectedNamespace: vi.fn().mockResolvedValue('Demo'),
     }
 }));
@@ -82,7 +82,7 @@ describe('runSyncNamespaces', () => {
 });
 
 describe('syncFileNamespace', async () => {
-    const vscode = await vi.importMock('vscode');
+    const vscode = await vi.importMock<any>('vscode');
     const changeNamespace = { title: "Change namespace to 'Demo'", edit: { entries: () => [] } };
 
     beforeEach(() => vscode.workspace.applyEdit.mockResolvedValue(true));

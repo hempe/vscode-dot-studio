@@ -45,7 +45,7 @@ vi.mock('vscode', () => {
             get textDocuments() { return mockWorkspace.textDocuments; },
             openTextDocument: (uri: { fsPath: string }) => mockWorkspace.openTextDocument(uri),
             applyEdit: (edit: unknown) => mockWorkspace.applyEdit(edit),
-            fs: { readFile: async (uri: { fsPath: string }) => (await vi.importActual('fs') as typeof import('fs')).readFileSync(uri.fsPath) },
+            fs: { readFile: async (uri: { fsPath: string }) => (await vi.importActual<typeof import('fs')>('fs') as typeof import('fs')).readFileSync(uri.fsPath) },
         },
     };
 });
@@ -182,7 +182,7 @@ describe('ResxEditorProvider save of the culture files', () => {
         const de = documents[dePath];
         mockWorkspace.textDocuments = Object.values(documents);
         mockWorkspace.openTextDocument = async uri => documents[uri.fsPath];
-        const vscode = await vi.importMock('vscode') as { TabInputText: new (uri: unknown) => unknown };
+        const vscode = await vi.importMock<any>('vscode') as { TabInputText: new (uri: unknown) => unknown };
         mockWorkspace.tabs = [{ input: new vscode.TabInputText(de.uri) }];
         const panel = {
             webview: { options: {}, html: '', postMessage: vi.fn(async () => true), onDidReceiveMessage: () => ({ dispose: () => undefined }), asWebviewUri: () => ({}) },

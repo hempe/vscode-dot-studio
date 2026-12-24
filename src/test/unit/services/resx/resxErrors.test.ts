@@ -49,7 +49,7 @@ describe('resxErrorReason', () => {
         for (const problem of problems) {
             const spy = vi.spyOn((await import('vscode')).l10n, 't');
             resxErrorReason(new ResxError(problem));
-            keys.push(spy.mock.calls[0][0] as string);
+            keys.push(spy.mock.calls[0][0] as unknown as string);
             spy.mockRestore();
         }
         for (const key of keys) {

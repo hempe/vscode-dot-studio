@@ -3,7 +3,7 @@
 vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
 const mockGraphs = vi.fn();
 vi.mock('../../../../services/nuget/packageGraph', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/packageGraph')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/packageGraph')>('../../../../services/nuget/packageGraph')),
     readPackageGraphs: (...args: unknown[]) => mockGraphs(...args)
 }));
 

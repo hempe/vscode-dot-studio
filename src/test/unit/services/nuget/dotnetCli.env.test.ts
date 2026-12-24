@@ -41,9 +41,9 @@ describe('execDotnet keeps the home folder', () => {
 
 describe('the extension\'s processes keep the home folder', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const fs = await vi.importActual('fs') as typeof import('fs');
+    const fs = await vi.importActual<typeof import('fs')>('fs') as typeof import('fs');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const path = await vi.importActual('path') as typeof import('path');
+    const path = await vi.importActual<typeof import('path')>('path') as typeof import('path');
     const src = path.resolve(__dirname, '../../../..');
 
     /** Calls that start a process with an `env: {...}` that does not start from process.env (so HOME and USERPROFILE would be gone) */

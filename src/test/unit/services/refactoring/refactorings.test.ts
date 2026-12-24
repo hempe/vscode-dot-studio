@@ -23,7 +23,7 @@ vi.mock('../../../../services/refactoring/typeRefactoring', () => ({
     },
 }));
 vi.mock('../../../../services/refactoring/extractMethodChecked', async () => {
-    const actual = await vi.importActual('../../../../services/refactoring/extractMethodChecked');
+    const actual = await vi.importActual<typeof import('../../../../services/refactoring/extractMethodChecked')>('../../../../services/refactoring/extractMethodChecked');
     return {
         ...actual,
         ExtractMethodChecked: class {

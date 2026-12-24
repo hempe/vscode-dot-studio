@@ -94,7 +94,7 @@ describe('ToolCommandsCache', () => {
 
     it('does not keep a failed read (no commands, or an error): the next question reads again', async () => {
         const cache = new ToolCommandsCache();
-        const load = vi.fn<Promise<string[]>, []>()
+        const load = vi.fn<() => Promise<string[]>>()
             .mockResolvedValueOnce([])
             .mockRejectedValueOnce(new Error('offline'))
             .mockResolvedValueOnce(['dotnet-ef']);

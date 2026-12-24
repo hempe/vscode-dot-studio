@@ -86,7 +86,7 @@ describe('NuGetV3Service.getPackageDetails', () => {
 });
 
 describe('NuGetV3Service.getPackageDetails: what is logged', async () => {
-    const { setLogSink } = await vi.importActual('../../../../core/logger') as typeof import('../../../../core/logger');
+    const { setLogSink } = await vi.importActual<typeof import('../../../../core/logger')>('../../../../core/logger') as typeof import('../../../../core/logger');
     let lines: [string, string][];
     beforeEach(() => {
         lines = [];
@@ -300,9 +300,9 @@ describe('NuGetV3Service.getPackageDetails: the cache knows which sources were a
 });
 
 describe('NuGetV3Service: a 404 is remembered', async () => {
-    const fs = await vi.importActual('fs') as typeof import('fs');
-    const os = await vi.importActual('os') as typeof import('os');
-    const path = await vi.importActual('path') as typeof import('path');
+    const fs = await vi.importActual<typeof import('fs')>('fs') as typeof import('fs');
+    const os = await vi.importActual<typeof import('os')>('os') as typeof import('os');
+    const path = await vi.importActual<typeof import('path')>('path') as typeof import('path');
     let dir: string;
     let requests: string[];
     let now: MockInstance;

@@ -9,7 +9,7 @@ vi.mock('vscode', () => ({
 }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/templates/templateCache', async () => ({
-    ...(await vi.importActual('../../../../services/templates/templateCache')),
+    ...(await vi.importActual<typeof import('../../../../services/templates/templateCache')>('../../../../services/templates/templateCache')),
     readTemplates: async () => []
 }));
 

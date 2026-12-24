@@ -1,6 +1,6 @@
 vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }));
 vi.mock('../../../../services/nuget/dotnetCli', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/dotnetCli')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/dotnetCli')>('../../../../services/nuget/dotnetCli')),
     execDotnet: vi.fn()
 }));
 

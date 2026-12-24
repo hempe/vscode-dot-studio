@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 
 const mockSent: unknown[] = [];
 vi.mock('../../../../webview/shared/backend', async () => ({
-    ...(await vi.importActual('../../../../webview/shared/backend')),
+    ...(await vi.importActual<typeof import('../../../../webview/shared/backend')>('../../../../webview/shared/backend')),
     sendToNuGetBackend: (message: unknown) => { mockSent.push(message); }
 }));
 import ProjectList from '../../../../webview/nuget-view/components/ProjectList';

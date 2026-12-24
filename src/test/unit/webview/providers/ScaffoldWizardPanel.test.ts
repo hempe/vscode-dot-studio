@@ -57,7 +57,7 @@ vi.mock('../../../../services/debug/debugConfigService', () => ({}));
 
 let mockFinish: ((outcome: unknown) => void) | undefined;
 vi.mock('../../../../services/scaffolding/scaffoldService', async () => ({
-    ...(await vi.importActual('../../../../services/scaffolding/scaffoldService')),
+    ...(await vi.importActual<typeof import('../../../../services/scaffolding/scaffoldService')>('../../../../services/scaffolding/scaffoldService')),
     runScaffold: () => new Promise(resolve => { mockFinish = resolve; })
 }));
 

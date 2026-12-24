@@ -8,8 +8,8 @@ import { applyCommandContributions, buildCommandNls, commandManifest } from '../
 
 vi.mock('vscode', () => ({ commands: { registerCommand: () => ({ dispose: () => undefined }) } }));
 
-// After the mock: the registry's modules import vscode
-const { featureCommands } = (await import('../../../activation/contributions'));
+// After the mock (vi.mock is hoisted above the imports): the registry's modules import vscode
+import { featureCommands } from '../../../activation/contributions';
 
 const root = path.join(__dirname, '../../../..');
 const readJson = (file: string) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));

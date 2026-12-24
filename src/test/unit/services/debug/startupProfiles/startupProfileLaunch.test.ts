@@ -37,7 +37,7 @@ vi.mock('vscode', () => ({
 }));
 
 vi.mock('../../../../../services/debug/monoDebug', async () => ({
-    ...(await vi.importActual('../../../../../services/debug/monoDebug')),
+    ...(await vi.importActual<typeof import('../../../../../services/debug/monoDebug')>('../../../../../services/debug/monoDebug')),
     ensureMonoDebugging: async () => env.monoOk
 }));
 vi.mock('../../../../../services/build/buildConfiguration', () => ({
@@ -55,7 +55,7 @@ vi.mock('../../../../../services/solution/unloadedProjects', () => ({
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-vi.mock('../../../../../services/debug/launch/targetFramework', async () => (await import('../../../testSupport/targetPath')).withoutMsbuild(await vi.importActual('../../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../../services/debug/launch/targetFramework', async () => (await import('../../../testSupport/targetPath')).withoutMsbuild(await vi.importActual<typeof import('../../../../../services/debug/launch/targetFramework')>('../../../../../services/debug/launch/targetFramework')));
 
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
 import { startupState } from '../../../../../services/debug/startupState';

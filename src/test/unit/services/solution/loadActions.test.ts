@@ -38,7 +38,7 @@ vi.mock('../../../../services/solution/solutionService', () => ({
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
 vi.mock('../../../../core/constants', async () => ({
-    ...(await vi.importActual('../../../../core/constants')),
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
     isSystemPath: () => false
 }));
 

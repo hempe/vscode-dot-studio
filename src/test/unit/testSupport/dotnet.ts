@@ -14,7 +14,7 @@ export const fastRun = process.env.SHINOBI_TEST_FAST === '1';
 export const hasDotnet = !fastRun && spawnSync('dotnet', ['--version']).status === 0;
 
 /** `test`, or `test.skip` without dotnet or in the fast run */
-export const withDotnet: typeof test = hasDotnet ? test : test.skip;
+export const withDotnet = (hasDotnet ? test : test.skip) as typeof test;
 
 /** `describe`, or `describe.skip` without dotnet or in the fast run */
-export const describeWithDotnet: typeof describe = hasDotnet ? describe : describe.skip;
+export const describeWithDotnet = (hasDotnet ? describe : describe.skip) as typeof describe;

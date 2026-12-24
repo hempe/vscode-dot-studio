@@ -65,7 +65,7 @@ vi.mock('../../../../webview/providers/ScaffoldWizardPanel', () => ({ scaffoldDe
 
 const mockReverseEngineer = vi.fn();
 vi.mock('../../../../services/entityFramework/reverseEngineer', async () => ({
-    ...(await vi.importActual('../../../../services/entityFramework/reverseEngineer')),
+    ...(await vi.importActual<typeof import('../../../../services/entityFramework/reverseEngineer')>('../../../../services/entityFramework/reverseEngineer')),
     reverseEngineer: (...args: unknown[]) => mockReverseEngineer(...args)
 }));
 

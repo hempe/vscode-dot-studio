@@ -104,7 +104,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('Block Updates (right-click a package row) blocks it in the solution\'s projects of the manager in front, then shows the new data', async () => {
-        const { setUpdatesBlocked } = await vi.importMock('../../../../services/nuget/centralPackageOperations');
+        const { setUpdatesBlocked } = await vi.importMock<any>('../../../../services/nuget/centralPackageOperations');
         const provider = new NuGetCustomEditorProvider({} as any, {} as any);
         const { webview } = await openEditor(provider);
         installedVersion = '[1.0.0]';
@@ -116,8 +116,8 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('a failed Block Updates says why', async () => {
-        const { setUpdatesBlocked } = await vi.importMock('../../../../services/nuget/centralPackageOperations');
-        const { window } = await vi.importMock('vscode');
+        const { setUpdatesBlocked } = await vi.importMock<any>('../../../../services/nuget/centralPackageOperations');
+        const { window } = await vi.importMock<any>('vscode');
         setUpdatesBlocked.mockResolvedValueOnce({ cancelled: false, results: [{ success: false, message: 'Error installing Serilog: offline' }] });
         await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
 

@@ -55,7 +55,7 @@ describe('deleteToTrash', () => {
 
     describe('another failure than a missing trash: its own message, no offer to delete permanently (review of PR #30)', () => {
         const failing = async (error: Error, run: () => Promise<void>) => {
-            const { workspace } = await vi.importMock('vscode');
+            const { workspace } = await vi.importMock<any>('vscode');
             const original = workspace.fs.delete;
             workspace.fs.delete = async () => { throw error; };
             try {
@@ -92,7 +92,7 @@ describe('deleteToTrash', () => {
     it('passes on an error of the permanent delete', async () => {
         noTrash = true;
         answer = 'Delete Permanently';
-        const { workspace } = await vi.importMock('vscode');
+        const { workspace } = await vi.importMock<any>('vscode');
         const original = workspace.fs.delete;
         workspace.fs.delete = async () => { throw new Error('EACCES'); };
         try {

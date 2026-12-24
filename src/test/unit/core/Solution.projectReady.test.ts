@@ -26,7 +26,7 @@ vi.mock('vscode', () => {
 });
 
 vi.mock('../../../core/constants', async () => ({
-    ...(await vi.importActual('../../../core/constants')),
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
     isSystemPath: () => false
 }));
 
@@ -34,7 +34,7 @@ vi.mock('../../../core/constants', async () => ({
 const pending = new Map<string, { resolve(): void; reject(error: Error): void }>();
 
 vi.mock('../../../core/Project', async () => {
-    const { EventEmitter } = await vi.importMock('vscode');
+    const { EventEmitter } = await vi.importMock<any>('vscode');
     class Project {
         readonly ready: Promise<void>;
         isInitialized = false;
