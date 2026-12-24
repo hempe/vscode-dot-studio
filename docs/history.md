@@ -435,5 +435,6 @@ Fixed (the bugs reported after 1.6.0; each with its unit tests and its Playwrigh
 - [x] [#145](https://github.com/hempe/vscode-dot-studio/issues/145) to [#149](https://github.com/hempe/vscode-dot-studio/issues/149), the Configuration Manager and Test Explorer audit (5406b481, ff2a04d3, d4f5ce7c, 6e33ae1a; check-configuration-grid, check-broken-build, check-test-explorer)
 - [x] [#154](https://github.com/hempe/vscode-dot-studio/issues/154), [#155](https://github.com/hempe/vscode-dot-studio/issues/155), [#156](https://github.com/hempe/vscode-dot-studio/issues/156) from the Contoso tour (16e9590e, 0cdf373a, c9f70256; merge 651ad8e4)
 - [x] [#129](https://github.com/hempe/vscode-dot-studio/issues/129) and the 1.5 review's nit 19 (887e1191, b7cae10c)
+- [x] [#185](https://github.com/hempe/vscode-dot-studio/issues/185) a selection made right after a drop stays (found by the gate's Windows run; fixed on 1.8, 35cf66fc, picked into 1.7)
 
 Moved to 1.8: the images of the 1.7 features that have none yet (no capture scene for them).
