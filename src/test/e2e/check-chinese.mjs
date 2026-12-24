@@ -164,12 +164,18 @@ try {
         await win.keyboard.press('Control+Shift+b');
         const dll = join(ws.folder, `src/Shop.Core/bin/Debug/${tfm}/Shop.Core.dll`);
         await until(() => existsSync(dll), 240);
-        // The name of a row with problems carries them in its aria-label (the hint shows them when the mouse rests on it)
-        const row = rowByName(tree, 'Shop.Core').locator('.node-name');
+        // A row with problems is read with them: its name, then a visually hidden ", 2 个警告" (#94; the hint shows them when the mouse
+        // rests on it)
+        const row = rowByName(tree, 'Shop.Core');
         // The warnings arrive one by one after the build (the row says 1 个警告 for a moment): wait for both
         const expected = `Shop.Core, ${zh('{0} warnings', 2)}`;
         let label = '';
-        await until(async () => { label = await row.getAttribute('aria-label', { timeout: 1000 }).catch(() => '') ?? ''; return label === expected; }, 90);
+        await until(async () => {
+            const name = await row.locator('.node-name').textContent({ timeout: 1000 }).catch(() => '') ?? '';
+            const problems = await row.locator('.visually-hidden').first().textContent({ timeout: 1000 }).catch(() => '') ?? '';
+            label = `${name.trim()}${problems}`;
+            return label === expected;
+        }, 90);
         check(`the row of Shop.Core says "${zh('{0} warnings', 2)}" (its name stays English)`, label === expected, label);
         await row.hover();
         const hint = tree.locator('.diagnostics-hint');
