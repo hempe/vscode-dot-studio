@@ -24,7 +24,7 @@ VS Code has no Build, Debug, Test or Tools menu for .NET. The commands Visual St
 | Set as Startup Project | The same, on projects that can be started; the startup project is shown in the status bar, a click picks another. It is stored in `.vscode/launch.json` (see below). [Run & Debug](run-and-debug.md#startup-project) | Project context menu, status bar |
 | Solution Properties > Configure Startup Projects | The **Configure Startup Projects** tab, with Visual Studio's `.slnLaunch` file. [Startup profiles](run-and-debug.md#startup-profiles-several-startup-projects) | Right-click the solution, or **.NET: Configure Startup Projects...** |
 | Debug > Start Debugging / Start Without Debugging | F5 and Ctrl+F5; **Debug** > **Start New Instance** on a project. A Blazor WebAssembly app (standalone, or a Blazor Web App's server) is debugged in the browser as in Visual Studio, with a Chromium-based browser. [Blazor WebAssembly](run-and-debug.md#blazor-webassembly) | F5, Ctrl+F5, the ▷ Start button, the project's Debug submenu |
-| Hot Reload | **Start with dotnet watch (Hot Reload)**, without the debugger. [Hot Reload](run-and-debug.md#hot-reload) | The arrow next to ▷ Start, a project's Debug submenu, or the command palette |
+| Hot Reload | **Start with dotnet watch (Hot Reload)**, without the debugger; when `dotnet watch` crashes on a file added under `wwwroot` (a .NET SDK bug), a notification says so and **Start Again** starts it again. [Hot Reload](run-and-debug.md#hot-reload) | The arrow next to ▷ Start, a project's Debug submenu, or the command palette |
 | Debug > Attach to Process (Ctrl+Alt+P) | A picker of the running .NET programs; no key. [Attach to Process](run-and-debug.md#attach-to-process) | **.NET: Attach to Process...**, or the arrow next to ▷ Start |
 | Locals, Watch, Call Stack, Breakpoints, Immediate window | VS Code's **Run and Debug** view (Variables, Watch, Call Stack, Breakpoints) and the **Debug Console** for the Immediate window, from the C# extension's debugger | Ctrl+Shift+D, Ctrl+Shift+Y |
 | Debug > Windows > Exception Settings | The **Exception Settings** tab: Common Language Runtime Exceptions with Break When Thrown. [Exception Settings](run-and-debug.md#exception-settings) | Ctrl+Alt+E, **.NET: Exception Settings**, or right-click in the Call Stack while debugging |
@@ -52,8 +52,6 @@ VS Code has no Build, Debug, Test or Tools menu for .NET. The commands Visual St
 | Tools > Options | **.NET: Options...** shows this extension's settings on Visual Studio's Tools > Options pages; VS Code's own options are in its Settings editor (Ctrl+,). [Settings](settings.md) | Command palette, or the Solution Explorer's `...` menu |
 | Git Changes | VS Code's **Source Control** view | Ctrl+Shift+G |
 | SQL Server Object Explorer | Not part of this extension: Microsoft's SQL Server (mssql) extension | |
-
-<!-- TODO before 2.0: when #152 (branch feature/1.9-152-watch-restart) is merged, add to the Hot Reload row: when dotnet watch ends with its Hot Reload crash, the extension says so and offers to start it again. -->
 
 ## Keys
 
