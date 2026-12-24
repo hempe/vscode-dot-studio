@@ -4,7 +4,7 @@
 
 **A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, project templates and Publish.** For .NET developers who want to leave Visual Studio (and Windows) behind without relearning their daily work: a tree and context menus modelled on Visual Studio's, and Visual Studio's keys where they do not clash with VS Code's.
 
-**Why:** free and MIT licensed, for any team size, and no C# Dev Kit needed. [C# Dev Kit's license](https://aka.ms/vs/csdevkit/license) allows it only in Microsoft's VS Code (and vscode.dev and Codespaces), and organizations with more than 250 PCs or users or USD 1 million revenue need a Visual Studio subscription for it. This extension runs in VS Code and VSCodium, and should run in the other editors that install extensions from Open VSX, such as Cursor and Windsurf\*, where a Solution Explorer, NuGet manager and Test Explorer need nothing but the open source C# extension.
+**Why:** free and MIT licensed, for any team size, and no C# Dev Kit needed. [C# Dev Kit's license](https://aka.ms/vs/csdevkit/license) allows it only in Microsoft's VS Code (and vscode.dev and Codespaces), and organizations with more than 250 PCs or users or USD 1 million revenue need a Visual Studio subscription for it. This extension runs in VS Code, VSCodium and Positron, and should run in the other editors that install extensions from Open VSX, such as Cursor and Windsurf\*, where a Solution Explorer, NuGet manager and Test Explorer need nothing but the open source C# extension.
 
 <sub>\* Not tried past their login screens: both need an account. The extension loads in both (Cursor 3.29, Windsurf 3.12, November 2026). If you use one, an [issue](https://github.com/hempe/vscode-dot-studio/issues) saying what works is welcome.</sub>
 
@@ -167,7 +167,7 @@ Sync Namespaces like Visual Studio's: right-click a project or folder > Sync Nam
 
 ### Publish
 
-A Publish tab like Visual Studio's for publishing to a folder or a container registry (the image built by the .NET SDK, no Dockerfile; pushed, loaded into Docker or Podman, or saved as a `.tar.gz`), with the same `.pubxml` profiles, so teammates on Visual Studio see the same ones.
+A Publish tab like Visual Studio's for publishing to a folder, a container registry (the image built by the .NET SDK, no Dockerfile; pushed, loaded into Docker or Podman, or saved as a `.tar.gz`) or Azure App Service (an existing Windows or Linux app, signed in with VS Code's Microsoft account or the Azure CLI, zip deploy), with the same `.pubxml` profiles, so teammates on Visual Studio see the same ones and the Azure profiles they made publish here.
 
 ![The Publish tab](docs/images/publish.png)
 
@@ -201,7 +201,7 @@ Send the requests of a `.http` file with the **Send request** link above each on
 
 ### Connected Services
 
-Add, update and remove WCF/SOAP service references, compatible with the ones Visual Studio made, and gRPC references from `.proto` files or URLs (client, server or both, with the packages).
+Add, update and remove WCF/SOAP service references, compatible with the ones Visual Studio made, gRPC references from `.proto` files or URLs (client, server or both, with the packages), and OpenAPI references from a URL or file, with Visual Studio's dialog (namespace, class name, options) and NSwag generating the client at build.
 
 [Connected Services](docs/connected-services.md)
 
@@ -215,9 +215,9 @@ The Visual Studio and Rider refactorings the C# language server lacks, in the sa
 
 ## Requirements
 
-- VS Code 1.106 or later, or VSCodium or another Open VSX editor (Cursor and Windsurf should work, see above)
+- VS Code 1.106 or later, or VSCodium, Positron or another Open VSX editor (Cursor and Windsurf should work, see above)
 - The .NET SDK 8.0 or later; `.slnx` solutions need 9.0.200 or later
-- Linux, Windows and macOS: the automated tests run on all three in CI; the editor features themselves are tried in VS Code on Linux and Windows, so macOS is covered by the automated tests only
+- Linux, Windows and macOS: the unit tests run on all three; the checks in the real VS Code all run on Linux and Windows, and on macOS (Apple silicon) a set for what differs there: keys, paths, the keychain, the debugger ([which ones](docs/README.md#tested-systems))
 - A C# extension, for editing C# and debugging: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [its open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`, with the netcoredbg debugger) in VSCodium, Cursor, Windsurf and other Open VSX editors: the license of Microsoft's C# extension and its debugger allows them only in Visual Studio Code and Visual Studio. C# Dev Kit isn't needed.
 
 ## Getting started
@@ -245,7 +245,7 @@ File nesting, Track Active Item, where the Solution Explorer sits, which diagnos
 
 ## Privacy
 
-The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages (the same sources answer the completion of packages and the newer versions in project files), and the gRPC references, which download `.proto` files from the URL you enter and look up package versions in the same sources. The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
+The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages (the same sources answer the completion of packages and the newer versions in project files; a package's icon and README come from the source it was found on, never from nuget.org for a private feed's package), and the gRPC and OpenAPI references, which download `.proto` files and OpenAPI documents from the URL you enter and look up package versions in the same sources. The .NET Tools tab asks the same sources for tools. Sending a request from an `.http` file sends it where the file says. **Publish** to Azure App Service talks to Azure (management.azure.com and the app's Kudu site), signed in with VS Code's Microsoft account or the Azure CLI, only when you pick Azure or publish an Azure profile. Entity Framework commands connect to the database in the connection string you give them. **Install ms-vscode.mono-debug**, when installing it by its ID fails, downloads that extension's `.vsix` from open-vsx.org (a pinned version, checked against its SHA-256). The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
 
 After two weeks and five days of real use, the extension asks once whether you would write a review, in the store your editor installs from (the Visual Studio Marketplace in VS Code, Open VSX in VSCodium, Cursor and Windsurf); **Later** asks once more two months later at the earliest, **Don't Ask Again** ends it. That count stays on your machine.
 

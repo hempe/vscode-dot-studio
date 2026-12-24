@@ -93,6 +93,28 @@ describe('BuildConfiguration', () => {
         BuildConfiguration.setAvailable(['Dev', 'Prod']);
         expect(BuildConfiguration.active).toBe('Dev');
     });
+
+    it('keeps a renamed configuration active, as Visual Studio does (not back to Debug)', async () => {
+        await BuildConfiguration.set('Release');
+
+        BuildConfiguration.renamed('Release', 'Prod');
+        expect(BuildConfiguration.active).toBe('Prod');
+        expect(BuildConfiguration.available).toEqual(['Debug', 'Prod']);
+        // the solution file read again
+        BuildConfiguration.setAvailable(['Debug', 'Prod']);
+
+        expect(BuildConfiguration.active).toBe('Prod');
+        expect(contexts['shinobi.solution.configuration']).toBe('Prod');
+        expect(changes).toEqual(['Release', 'Prod']);
+    });
+
+    it('leaves the active configuration alone when another one is renamed', async () => {
+        BuildConfiguration.renamed('Release', 'Prod');
+        BuildConfiguration.setAvailable(['Debug', 'Prod']);
+
+        expect(BuildConfiguration.active).toBe('Debug');
+        expect(changes).toEqual([]);
+    });
 });
 
 describe('solutionPlatforms', () => {
@@ -162,6 +184,28 @@ describe('BuildConfiguration platform', () => {
 
     it('does not fire when the available platforms change nothing', () => {
         BuildConfiguration.setAvailablePlatforms(['Any CPU', 'x64']);
+        expect(changes).toEqual([]);
+    });
+
+    it('keeps a renamed platform active, as Visual Studio does (not back to Any CPU)', async () => {
+        BuildConfiguration.setAvailablePlatforms(['Any CPU', 'x64']);
+        await BuildConfiguration.setPlatform('x64');
+        changes.length = 0;
+
+        BuildConfiguration.renamedPlatform('x64', 'Win64');
+        BuildConfiguration.setAvailablePlatforms(['Any CPU', 'Win64']);
+
+        expect(BuildConfiguration.activePlatform).toBe('Win64');
+        expect(contexts['shinobi.solution.platform']).toBe('Win64');
+        expect(changes).toEqual(['Debug']);
+    });
+
+    it('leaves the active platform alone when another one is renamed', () => {
+        BuildConfiguration.setAvailablePlatforms(['Any CPU', 'x64']);
+        BuildConfiguration.renamedPlatform('x64', 'Win64');
+        BuildConfiguration.setAvailablePlatforms(['Any CPU', 'Win64']);
+
+        expect(BuildConfiguration.activePlatform).toBe('Any CPU');
         expect(changes).toEqual([]);
     });
 

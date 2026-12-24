@@ -67,7 +67,9 @@ export class PackageSharedService {
                     source: metadata.source,
                     sourceName: metadata.sourceName,
                     sourceNames: metadata.sourceNames,
-                    sourceVersions: metadata.sourceVersions
+                    sourceVersions: metadata.sourceVersions,
+                    // from a folder source: the icon is in iconUrl, the README is read from the package
+                    ...(metadata.folderSource ? { folderSource: true } : {}),
                 };
             }
             return pkg;

@@ -22,6 +22,8 @@ export const COMMAND_PREFIX = 'shinobi.solutionExplorer.';
 
 /** package.nls key of a menu command's title (package.json holds `%key%`) */
 export const commandTitleNlsKey = (action: MenuCommandAction | string) => `command.${COMMAND_PREFIX}${action}.title`;
+/** package.nls key of a command's title by its full id (the Error List's row menu) */
+const titleNlsKeyOf = (command: string) => `command.${command}.title`;
 /** package.nls key of a submenu's label */
 export const submenuLabelNlsKey = (id: SubmenuId | string) => `submenu.${COMMAND_PREFIX}${id}.label`;
 
@@ -34,6 +36,12 @@ export const STARTUP_PROJECT = 'startup';
 export const STARTUP_PROJECT_WITH_PROFILES = 'startupWithProfiles';
 /** `contextValue` of class libraries, which can be packed into a NuGet package */
 export const LIBRARY_PROJECT = 'library';
+/** `contextValue` of a class library that is the startup project (Visual Studio lets any project be it; F5 then refuses to start it) */
+export const STARTUP_LIBRARY = 'startupLibrary';
+/** `contextValue` of a loaded .NET project that is neither an application nor a library (a test project): it can be the startup project */
+export const NOT_STARTABLE_PROJECT = 'notStartable';
+/** `contextValue` of such a project that is the startup project */
+export const STARTUP_NOT_STARTABLE = 'startupNotStartable';
 /** `contextValue` of projects the user unloaded: their menu has no build, add or run items */
 export const UNLOADED_PROJECT = 'unloaded';
 /** A project whose file is missing on disk (Visual Studio: "unavailable") */
@@ -53,8 +61,8 @@ export const EXCLUDED_ITEM = 'excluded';
 export const LINKED_ITEM = 'linked';
 /** A file the project lists that is missing on disk (Visual Studio: the item with a warning) */
 export const MISSING_ITEM = 'missing';
-/** `contextValue` of gRPC references added from a URL: they can be updated */
-export const GRPC_URL_REFERENCE = 'url';
+/** `contextValue` of gRPC and OpenAPI references added from a URL: they can be updated */
+export const URL_REFERENCE = 'url';
 /** Key of project rows that reference Entity Framework Core, set in their `data-vscode-context` */
 export const ENTITY_FRAMEWORK_PROJECT = 'usesEntityFramework';
 /** Key of project rows that reference Entity Framework 6 (`EntityFramework`): Enable Migrations, migrations with ef6 */
@@ -104,7 +112,7 @@ export const menuCommands = {
     saveAsSolutionFilter: { title: 'Save As Solution Filter...', description: 'Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those.' },
     addSolutionItem: { title: 'Existing Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio\'s Add > Existing Item... on the solution.', key: 'shift+alt+a' },
     addFile: { title: 'New File', description: 'Creates an empty file; type its name in the tree.' },
-    addNewItem: { title: 'New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
+    addNewItem: { title: 'New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
     addExistingItem: { title: 'Existing Item...', description: 'Copies files from anywhere into the project or folder; asks before replacing a file with the same name.', key: 'shift+alt+a' },
     addExistingItemAsLink: { title: 'Existing Item As Link...', description: "Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include=\"..\\Shared\\X.cs\" Link=\"X.cs\" />`)." },
     addNewItemAbove: { title: 'New Item...', description: 'F# projects: opens the Add New Item wizard (F# source, signature and script files and the `dotnet new` item templates) for the folder of the file; the new file goes right above it in the compile order (its `<Compile Include>` is written above the clicked one).' },
@@ -123,17 +131,21 @@ export const menuCommands = {
     convertToCentralPackageManagement: { title: 'Convert to Central Package Management...', description: "Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already." },
     restoreNugets: { title: 'Restore NuGet Packages', description: 'Restores the NuGet packages of the solution (`dotnet restore`).' },
     restoreDependencies: { title: 'Restore Dependencies', description: 'Restores the NuGet packages of the project (`dotnet restore`).' },
-    setStartupProject: { title: 'Set as Startup Project', description: 'Makes the project the one F5 and Ctrl+F5 start; asks for the launch profile if it has several. Writes the `Startup` configuration to `.vscode/launch.json`.' },
+    setStartupProject: { title: 'Set as Startup Project', description: "Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing." },
     chooseLaunchProfile: { title: 'Set Launch Profile...', description: 'Picks another launch profile (`Properties/launchSettings.json`) of the startup project.' },
     openLaunchSettings: { title: 'Open Launch Settings', description: "Opens the project's `Properties/launchSettings.json` (URLs, environment variables, command line arguments of its launch profiles); creates it with the default profiles first if it has none." },
     addAspireOrchestratorSupport: { title: '.NET Aspire Orchestrator Support...', description: "Visual Studio's Add > .NET Aspire Orchestrator Support on web and worker projects: creates the AppHost and ServiceDefaults projects with `dotnet new` when the solution has none (offers to install the Aspire templates when they are missing), registers the project in the AppHost, references ServiceDefaults from it and adds `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` to its `Program.cs`. A new AppHost becomes the startup project." },
-    addServiceReference: { title: 'Add Service Reference...', description: 'Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds.' },
+    addServiceReference: { title: 'Add Service Reference...', description: 'Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. OpenAPI: Visual Studio\'s OpenAPI dialog in an editor tab (a URL or file, namespace, class name, language, options): the document goes into `OpenAPIs/`, the `<OpenApiReference>` item and NSwag\'s packages into the project; NSwag generates the client when the project builds.' },
     addScaffoldedItem: { title: 'New Scaffolded Item...', description: "Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor views (with MVC), minimal API endpoints, Razor pages (empty, Entity Framework CRUD), Razor components (with Blazor) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs." },
     updateServiceReference: { title: 'Update Service Reference', description: "Regenerates the service reference from its WSDL, for the project's current target framework." },
     configureServiceReference: { title: 'Configure Service Reference...', description: "Visual Studio's Configure WCF Web Service Reference: changes the address (a URL or a WSDL file), the namespace, the data type options (message contracts, collection and dictionary types, reusing types from all or the selected referenced packages and projects) and the client options (access level of the generated classes, synchronous operations), then generates the client again with `dotnet-svcutil` and keeps the options in `ConnectedService.json`." },
     removeServiceReference: { title: 'Remove Service Reference', description: 'Removes the service reference: deletes its folder after asking; the WCF packages stay.' },
     updateGrpcReference: { title: 'Update gRPC Reference', description: 'Downloads the `.proto` file again from the URL it was added from (`SourceUrl`) and replaces the local file only when it changed.' },
     removeGrpcReference: { title: 'Remove gRPC Reference', description: 'Removes the `<Protobuf>` item from the project file after asking; the `.proto` file and the gRPC packages stay.' },
+    updateOpenApiReference: { title: 'Update OpenAPI Reference', description: 'Downloads the OpenAPI document again from the URL it was added from (`SourceUri`), replaces the local file only when it changed and says which operations and schemas changed; Show Changes opens the diff.' },
+    configureOpenApiReference: { title: 'Configure OpenAPI Reference...', description: "Visual Studio's Edit of an OpenAPI reference: the namespace, class name, code generation language and NSwag options of the `<OpenApiReference>` item, changed where the project file writes them." },
+    viewOpenApiGeneratedCode: { title: 'View Generated Code', description: 'Opens the client NSwag generated at the last build (`obj/<file>Client.cs`, or the `OutputPath` of the item).' },
+    removeOpenApiReference: { title: 'Remove OpenAPI Reference', description: "Removes the `<OpenApiReference>` item after asking; a document downloaded from a URL is deleted, and NSwag's packages are removed when no other OpenAPI reference uses them (Newtonsoft.Json stays)." },
     startNewInstance: { title: 'Start New Instance', description: 'Builds the project and starts it in the debugger next to whatever already runs, without making it the startup project.' },
     startWithoutDebugging: { title: 'Start Without Debugging', description: 'Builds the project and runs it without the debugger, without making it the startup project.' },
     startWithHotReload: { title: 'Start with dotnet watch (Hot Reload)', description: 'Runs the project with `dotnet watch` in a terminal named `<project> (watch)`, without the debugger: saved code changes are applied to the running app, changes it cannot apply restart it. Starting it again restarts it; closing the terminal stops it.' },
@@ -142,7 +154,7 @@ export const menuCommands = {
     build: { title: 'Build', description: 'Builds the solution or project as a task (`dotnet build`); errors go to the Error List.' },
     rebuild: { title: 'Rebuild', description: 'Builds everything again, ignoring what is up to date (`dotnet build --no-incremental`).' },
     clean: { title: 'Clean', description: 'Deletes the build output (`dotnet clean`).' },
-    addMigration: { title: 'Add Migration...', description: 'Opens the Add Migration form (Visual Studio\'s `Add-Migration`): the name, the output folder and namespace (EF Core) or Re-scaffold and Ignore model changes (EF6), the DbContext project, the startup project and the DbContext, prefilled with the values used last; Run runs `dotnet ef migrations add` (EF Core, needs the `dotnet-ef` tool; the extension offers to install it) or `ef6 migrations add` (EF6) and the form shows the command line first.' },
+    addMigration: { title: 'Add Migration...', description: 'Opens the Add Migration form (Visual Studio\'s `Add-Migration`): the name, the output folder and namespace (EF Core) or Re-scaffold and Ignore model changes (EF6), the DbContext project, the startup project and the DbContext, prefilled with the values used last; Run runs `dotnet ef migrations add` (EF Core, needs the `dotnet-ef` tool; the extension offers to install it) or `ef6 migrations add` (EF6) and the form shows the command line first. When it succeeded the new migration opens in the editor, as with Add-Migration in Visual Studio.' },
     enableMigrations: { title: 'Enable Migrations...', description: 'EF6 projects: opens the Enable Migrations form (`Enable-Migrations`): the DbContext, the migrations folder and whether automatic migrations are on; Run builds the project and runs `ef6 migrations enable`, which writes `Migrations/Configuration.cs`.' },
     updateDatabase: { title: 'Update Database...', description: 'Opens the Update Database form (`Update-Database`): the target migration (the last one, an earlier one to go back, or "(initial)" to revert them all; the list shows which are applied) and an optional connection string; Run runs `dotnet ef database update` or `ef6 database update`. Going back asks first: the Down methods of the later migrations run and their data may be lost.' },
     generateScript: { title: 'Generate SQL Script...', description: 'Opens the Generate SQL Script form (`Script-Migration`, EF6: `Update-Database -Script`): From (default "(initial)", the empty database), To (default the last migration), idempotent, and an output file (empty: the script opens in an unsaved SQL editor), for deployments.' },
@@ -182,6 +194,37 @@ export const menuCommands = {
 } as const satisfies Partial<Record<MenuActionType, MenuCommand>>;
 
 export type MenuCommandAction = keyof typeof menuCommands;
+
+// The Error List's row menu: its rows carry `data-vscode-context` with this section (see ErrorListRowContext in types/errorList.ts)
+/** The Error List's view id, its `webviewId` */
+export const ERROR_LIST_VIEW_ID = 'shinobi.errorList';
+export const ERROR_LIST_COMMAND_PREFIX = 'shinobi.errorList.';
+export const ERROR_LIST_ROW_SECTION = 'errorListRow';
+/** Key of Error List rows whose code has a help link (Show Error Help) */
+export const ERROR_LIST_HAS_HELP = 'errorListHasHelp';
+
+/** A command of the Error List's row menu; `shownKey` is the key the page handles itself, for the reference only (no key binding) */
+export interface ErrorListMenuCommand {
+    readonly title: string;
+    readonly description: string;
+    readonly shownKey?: string;
+    readonly shownMac?: string;
+    /** Context keys of the row that must hold */
+    readonly flags?: readonly string[];
+}
+
+export const errorListMenuCommands = {
+    copy: { title: 'Copy', description: "Copies the selected text when text is selected; otherwise the row, as Visual Studio copies it: a line with the column names (Severity, Code, Description, Project, File, Line), then the row, separated by tabs, with the file's full path.", shownKey: 'ctrl+c', shownMac: 'cmd+c' },
+    showErrorHelp: { title: 'Show Error Help', description: "Opens the help page of the code in the browser (Microsoft Learn for CS, IDE, CA and NETSDK codes, or the analyzer's own link). Only on rows whose code has one.", flags: [ERROR_LIST_HAS_HELP] },
+    goToLocation: { title: 'Go To Location', description: 'Opens the file at the line and column, as a double-click or Enter does.' },
+} satisfies Record<string, ErrorListMenuCommand>;
+
+export type ErrorListMenuAction = keyof typeof errorListMenuCommands;
+
+/** The Error List's row menu, in groups */
+export const errorListMenu: readonly (readonly ErrorListMenuAction[])[] = [['copy', 'showErrorHelp'], ['goToLocation']];
+
+const errorListCommandIds = () => (Object.keys(errorListMenuCommands) as ErrorListMenuAction[]).map(action => ERROR_LIST_COMMAND_PREFIX + action);
 
 /**
  * An entry of a submenu: a command, or a command shown only while all `flags` of the row's `data-vscode-context` hold, or under
@@ -288,7 +331,8 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['copyFullPath', 'revealInExplorer', 'openInTerminal'],
         ['properties'], // last, as in Visual Studio
     ],
-    // Only projects that can be started; libraries and test projects can't be.
+    // Launch settings and Debug only on projects that can be started; libraries and test projects can't be.
+    // Set as Startup Project on every project but the startup project, as in Visual Studio (F5 refuses a library, #135).
     // The empty groups keep the items in their slot in the project menu.
     [`project.${EXECUTABLE_PROJECT}`]: [
         [], [], [],
@@ -304,8 +348,19 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     // Libraries can be packed; the empty groups keep the item in its slot in the project menu
     [`project.${LIBRARY_PROJECT}`]: [
+        [], [], [],
+        ['setStartupProject'],
+        [], [], [], [],
+        ['pack'],
+    ],
+    [`project.${STARTUP_LIBRARY}`]: [
         [], [], [], [], [], [], [], [],
         ['pack'],
+    ],
+    // A test project: it can be the startup project (F5 says what Visual Studio says for a library)
+    [`project.${NOT_STARTABLE_PROJECT}`]: [
+        [], [], [],
+        ['setStartupProject'],
     ],
     // Only what works without loading the project
     [`project.${UNLOADED_PROJECT}`]: [
@@ -333,7 +388,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     'folder.serviceReference': [
         ['updateServiceReference', 'configureServiceReference', 'removeServiceReference'],
     ],
-    // Connected Services of a project with gRPC references and no such folder on disk
+    // Connected Services of a project with gRPC or OpenAPI references and no such folder on disk
     connectedServices: [
         ['addServiceReference'],
     ],
@@ -342,8 +397,17 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         [], // updateGrpcReference on references added from a URL
         ['removeGrpcReference'],
     ],
-    [`grpcReference.${GRPC_URL_REFERENCE}`]: [
+    [`grpcReference.${URL_REFERENCE}`]: [
         [], ['updateGrpcReference'],
+    ],
+    openApiReference: [
+        ['openFile'],
+        [], // updateOpenApiReference on references added from a URL
+        ['configureOpenApiReference', 'viewOpenApiGeneratedCode'],
+        ['removeOpenApiReference'],
+    ],
+    [`openApiReference.${URL_REFERENCE}`]: [
+        [], ['updateOpenApiReference'],
     ],
     // In the empty slot of the file and folder menus: own group above Rename and Delete, as in Visual Studio
     [`file.${INCLUDED_ITEM}`]: [[], [], [], ['excludeFromProject']],
@@ -498,8 +562,9 @@ const nodeTypeNames: Readonly<Partial<Record<NodeType, string>>> = {
     project: 'Project',
     folder: 'Folder',
     file: 'File',
-    connectedServices: 'Connected Services (of a project with gRPC references and no such folder on disk)',
+    connectedServices: 'Connected Services (of a project with gRPC or OpenAPI references and no such folder on disk)',
     grpcReference: 'gRPC reference (in Connected Services)',
+    openApiReference: 'OpenAPI reference (in Connected Services)',
     dependencies: 'Dependencies',
     dependencyCategory: 'Analyzers, Frameworks, Packages, Projects, Assemblies (under Dependencies)',
     dependency: 'Package, project or assembly reference',
@@ -516,6 +581,8 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`solution.${UNSAVED_SOLUTION}`]: 'On a temporary solution (a folder or project opened without a solution, not saved yet)',
     [`project.${EXECUTABLE_PROJECT}`]: 'On projects that can be started',
     [`project.${LIBRARY_PROJECT}`]: 'On class libraries',
+    [`project.${STARTUP_LIBRARY}`]: 'On a class library that is the startup project',
+    [`project.${NOT_STARTABLE_PROJECT}`]: 'On test projects (neither an application nor a library)',
     [`project.${UNLOADED_PROJECT}`]: 'On an unloaded project (instead of the menu above)',
     [`project.${UNAVAILABLE_PROJECT}`]: 'On an unavailable project: its file is missing (instead of the menu above)',
     [`project.${MSBUILD_PROJECT}`]: 'On an MSBuild project that is not a C#, Visual Basic or F# project (`.sqlproj`, `.esproj`, `.shproj`, `.dcproj`, `.vcxproj`...), instead of the menu above',
@@ -529,7 +596,8 @@ const conditionNames: Readonly<Record<string, string>> = {
     [`file.${MISSING_ITEM}`]: 'On a file the project lists that is missing on disk (instead of the file menu)',
     'folder.connectedServices': 'On the Connected Services folder',
     'folder.serviceReference': 'On a service reference (a folder in Connected Services)',
-    [`grpcReference.${GRPC_URL_REFERENCE}`]: 'On a gRPC reference added from a URL',
+    [`grpcReference.${URL_REFERENCE}`]: 'On a gRPC reference added from a URL',
+    [`openApiReference.${URL_REFERENCE}`]: 'On an OpenAPI reference added from a URL',
     'dependencyCategory.packages': 'On Packages',
     'dependency.package': 'On a package reference',
     'dependencyCategory.projects': 'On Projects',
@@ -581,13 +649,29 @@ export function buildMenuReference(): string {
         return `## ${nodeTypeNames[nodeType]}\n\n${parts.join('\n\n')}\n`;
     });
 
+    const errorList = [
+        '| Command | Key | What it does |',
+        '|---|---|---|',
+        ...errorListMenu.flat().map(action => {
+            const command: ErrorListMenuCommand = errorListMenuCommands[action];
+            const key = command.shownKey ? keyName(command.shownKey) + (command.shownMac ? ` (macOS: ${keyName(command.shownMac)})` : '') : '';
+            return `| ${command.title} | ${key} | ${command.description} |`;
+        }),
+    ].join('\n');
+
     return [
         '<!-- Generated from src/core/contextMenus.ts by `npm run generate:menus`; edit the descriptions there. -->',
-        '# Solution Explorer Context Menus',
+        '# Context Menus',
         '',
-        'What each right-click menu of the Solution Explorer offers, by node. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.',
+        'What each right-click menu of the Solution Explorer offers, by node, and the menu of the [Error List](error-list.md)\'s rows. Keys work while the node has focus in the tree. With several nodes selected, Delete, Remove, Copy, Cut, Build, Rebuild and Clean act on all of them.',
         '',
         ...sections,
+        '## Error List',
+        '',
+        'On a row of the Error List. VS Code\'s own Cut, Copy and Paste are not in it.',
+        '',
+        errorList,
+        '',
     ].join('\n');
 }
 
@@ -718,6 +802,18 @@ export function buildMenuContributions() {
         })),
     ]));
 
+    const errorListWhen = `webviewId == '${ERROR_LIST_VIEW_ID}' && webviewSection == '${ERROR_LIST_ROW_SECTION}'`;
+    const errorListCommands = errorListCommandIds().map(command => ({ command, title: `%${titleNlsKeyOf(command)}%`, category: '.NET' }));
+    const errorListContext = errorListMenu.flatMap((group, groupIndex) => group.map((action, index) => {
+        const { flags = [] } = errorListMenuCommands[action] as ErrorListMenuCommand;
+        return {
+            command: ERROR_LIST_COMMAND_PREFIX + action,
+            when: errorListWhen + flags.map(flag => ` && ${flag}`).join(''),
+            group: `${String(groupIndex + 1).padStart(2, '0')}_group@${index + 1}`,
+        };
+    }));
+    commands.push(...errorListCommands);
+
     const commandPalette = commands.map(({ command }) => ({ command, when: 'false' }));
 
     const keybindings = actions.flatMap(action => {
@@ -733,7 +829,7 @@ export function buildMenuContributions() {
         }];
     });
 
-    return { commands, webviewContext: webviewContextEntries, submenus: generatedSubmenus, submenuItems, commandPalette, keybindings };
+    return { commands, webviewContext: [...webviewContextEntries, ...errorListContext] as WebviewContextEntry[], submenus: generatedSubmenus, submenuItems, commandPalette, keybindings };
 }
 
 /** English strings of the generated command titles and submenu labels, for package.nls.json */
@@ -748,13 +844,18 @@ export function buildMenuNls(): Record<string, string> {
     for (const alias of submenuAliasCommands()) {
         entries[commandTitleNlsKey(alias.command)] = alias.title;
     }
+    for (const action of Object.keys(errorListMenuCommands) as ErrorListMenuAction[]) {
+        entries[titleNlsKeyOf(ERROR_LIST_COMMAND_PREFIX + action)] = errorListMenuCommands[action].title;
+    }
     return entries;
 }
 
 /** Returns a copy of package.json with the context menu contributions replaced by freshly generated ones */
 export function applyMenuContributions<T extends { contributes: any }>(pkg: T): T {
     const generated = buildMenuContributions();
-    const isGenerated = (entry: { command: string }) => entry.command.startsWith(COMMAND_PREFIX);
+    const errorListIds = new Set(errorListCommandIds());
+    const isGeneratedId = (id: string) => id.startsWith(COMMAND_PREFIX) || errorListIds.has(id);
+    const isGenerated = (entry: { command: string }) => isGeneratedId(entry.command);
     const contributes = pkg.contributes;
     const otherMenus = Object.fromEntries(Object.entries(contributes.menus ?? {}).filter(([id]) => !id.startsWith(COMMAND_PREFIX)));
 
@@ -770,7 +871,7 @@ export function applyMenuContributions<T extends { contributes: any }>(pkg: T): 
                 commandPalette: [...(contributes.menus?.commandPalette ?? []).filter((c: any) => !isGenerated(c)), ...generated.commandPalette],
                 // Entries for other webviews (the NuGet manager's package rows) are written in package.json by hand and kept
                 'webview/context': [...generated.webviewContext,
-                    ...(contributes.menus?.['webview/context'] ?? []).filter((entry: any) => !(entry.command ?? entry.submenu ?? '').startsWith(COMMAND_PREFIX))],
+                    ...(contributes.menus?.['webview/context'] ?? []).filter((entry: any) => !isGeneratedId(entry.command ?? entry.submenu ?? ''))],
             },
             keybindings: [...(contributes.keybindings ?? []).filter((c: any) => !isGenerated(c)), ...generated.keybindings],
         },

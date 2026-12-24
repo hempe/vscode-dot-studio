@@ -18,7 +18,7 @@ import { assertNever } from '../../core/assertNever';
 import type { NuGetViewData } from '../../types/nugetManager';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 
-import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost } from './nuget/nugetMessageHandlers';
+import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost, pickSourceFolder } from './nuget/nugetMessageHandlers';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import type { NugetOpenAtCmd } from '../../types/nugetManager';
@@ -209,6 +209,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                         log.warn('Could not read the vulnerabilities and deprecations:', error);
                         return known ?? {};
                     }) : {};
+                    log.debug(`advisories read: ${Object.keys(advisories).length} entries`);
                     if (advisories !== known) {
                         sendToNuGetUi(webview, { type: 'packageAdvisories', payload: { advisories } });
                     }
@@ -227,6 +228,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                 case 'removeSource':
                 case 'setSourceEnabled':
                     await handleSources(message, webview);
+                    break;
+
+                case 'pickSourceFolder':
+                    await pickSourceFolder(webview);
                     break;
 
                 case 'getConsolidatePackages':
@@ -250,16 +255,16 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     break;
 
                 case 'getPackageIcon':
-                    const { packageId, version } = message.payload;
+                    const { packageId, version, source } = message.payload;
                     if (packageId && version) {
-                        await getPackageIcon(packageId, version, webview);
+                        await getPackageIcon(packageId, version, webview, source);
                     }
                     break;
 
                 case 'getPackageReadme':
                     const readmePayload = message.payload;
                     if (readmePayload.packageId && readmePayload.version) {
-                        await getPackageReadme(readmePayload.packageId, readmePayload.version, webview);
+                        await getPackageReadme(readmePayload.packageId, readmePayload.version, webview, readmePayload.source);
                     }
                     break;
 
@@ -336,6 +341,40 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         }
     }
 
+    /** How many times each webview was sent new lists: the transitive packages' details of older lists are not sent after newer ones */
+    private readonly _listsSent = new WeakMap<vscode.Webview, number>();
+
+    /** The feeds' details of the transitive packages the lists went out without, once the feeds gave them */
+    private async _sendTransitiveDetails(
+        webview: vscode.Webview, context: { type: 'project' | 'solution', target: string }, cacheKey: string, lists: NuGetViewData, sent: number) {
+        const transitive = lists.transitivePackages ?? [];
+        if (transitive.length === 0) {
+            return;
+        }
+        try {
+            // After the vulnerabilities and deprecations the manager asks for next: their `dotnet list package` reads the feeds too, and
+            // the labels matter more than these descriptions (at most 30 s, a big solution's read can take minutes)
+            await NuGetManagerService.advisoryReadSettled(context);
+            if (this._listsSent.get(webview) !== sent) {
+                return;
+            }
+            const started = Date.now();
+            log.debug(`transitive details: looking up ${transitive.length} packages`);
+            const packages = await NuGetManagerService.transitiveDetails(transitive);
+            log.debug(`transitive details: done in ${Date.now() - started} ms`);
+            if (this._listsSent.get(webview) !== sent) {
+                return;
+            }
+            sendToNuGetUi(webview, { type: 'transitiveDetails', payload: { packages } });
+            // The lists of the last time (shown at once when the manager opens again) with them
+            if (this._lastData.get(cacheKey) === lists) {
+                this._lastData.set(cacheKey, { ...lists, transitivePackages: packages });
+            }
+        } catch (error) {
+            log.warn('Could not read the details of the transitive packages:', error);
+        }
+    }
+
     private async _sendData(
         webview: vscode.Webview,
         context: { type: 'project' | 'solution', target: string },
@@ -346,15 +385,18 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         try {
             // The sources as they are now (a nuget.config changed since the last load, #63); the lookups of this load share the one read
             PackageBrowseService.invalidateSources();
-            // Get NuGet data based on context (project vs solution)
-            const nugetData = await getNuGetData(context, includePrerelease);
+            // Get NuGet data based on context (project vs solution); the feeds' details of the transitive packages (one lookup per
+            // package, ~100 on a restored solution: 16-20 s with an empty cache) are not waited for, they follow (transitiveDetails)
+            const nugetData = await getNuGetData(context, includePrerelease, { transitiveDetails: false });
             // The dropdown of Browse; a feed that cannot be listed must not keep the lists away
             const sources = await Promise.resolve().then(() => NuGetManagerService.getEnabledSources()).catch(() => []);
+            // The feeds that failed while the lists were read: said above the lists, or an empty Updates looks like "all up to date"
+            const sourceProblems = await Promise.resolve().then(() => NuGetManagerService.sourceProblems()).catch(() => []);
 
             const manageSources = Settings.nugetPackageSources();
             const sourceMapping = manageSources ? readSourceMapping(configStartDir()) : undefined;
 
-            const fresh = { ...nugetData, sources, manageSources, sourceMapping };
+            const fresh = { ...nugetData, sources, manageSources, sourceMapping, sourceProblems };
             const cache = this._lastData;
             cache.delete(cacheKey);
             cache.set(cacheKey, fresh);
@@ -363,8 +405,12 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                 cache.delete(cache.keys().next().value!);
             }
             sendToNuGetUi(webview, { type: 'nugetData', payload: fresh });
+            log.debug('the lists went out');
+            const sent = (this._listsSent.get(webview) ?? 0) + 1;
+            this._listsSent.set(webview, sent);
             // New lists went out (perhaps before the script listened: then its own request brings them again): no old ones after them
             this._showedData.add(webview);
+            void this._sendTransitiveDetails(webview, context, cacheKey, fresh, sent);
 
         } catch (error) {
             log.error('Error updating NuGet webview:', error);

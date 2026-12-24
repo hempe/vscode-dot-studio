@@ -7,9 +7,13 @@
 // Orders' name says "1 warning", a click on it narrows the list to CS0168 with the chip Orders and the toggles' count 1 Warning, the chip
 // shows the whole solution again; an error from a build (CS0029): the toolbar's 1 Error, the panel tab's badge 1, the Errors toggle hides it
 // and the badge, and brings it back.
+// Issues #137 and #138 (1.8): the code is a link with its help page as href, reachable with Tab, Enter on it opens the page; a URL in a
+// description (a #warning in Broken.cs) is a link; a right-click on a row shows the Error List's own menu (Copy, Show Error Help, Go To
+// Location; no Cut or Paste), Copy and Ctrl+C put the row with the column names on the clipboard, Ctrl+C with selected text the text;
+// Show Error Help opens the help page, Go To Location the file at the line.
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal, contextMenuOn } from './lib.mjs';
 import { recordOpenedUrls, openedUrls } from './lib-refactor.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -80,6 +84,9 @@ try {
     // Code link: the documentation, opened in the browser
     const link = await el.locator('tbody tr.row a', { hasText: 'CS0168' }).getAttribute('title');
     check('the code is linked to its documentation', /learn\.microsoft\.com.*cs0168/i.test(link ?? ''), String(link));
+    // #138: a real link (Tab reaches it), its help page as href
+    const href = await el.locator('tbody tr.row a', { hasText: 'CS0168' }).getAttribute('href', { timeout: 5000 }).catch(() => null);
+    check('the code is a link with the help page as its href', /^https:\/\/learn\.microsoft\.com\/.*cs0168$/i.test(href ?? ''), String(href));
     await el.locator('tbody tr.row a', { hasText: 'CS0168' }).click();
     // VS Code asks before it opens a website that is not a trusted domain (in the page: window.dialogStyle custom)
     const ask = await modal(win, 5);
@@ -146,7 +153,8 @@ try {
     check('a click on the chip shows the whole solution again', await waitFor(async () => (await codes()).length === 2 && await chip.count() === 0, 15), JSON.stringify(await codes()));
 
     // An error: the toolbar counts it, the panel's tab shows the number, the Errors toggle hides it
-    writeFileSync(join(ws.folder, 'src/Shop.Core/Broken.cs'), 'namespace Shop.Core;\n\npublic static class Broken\n{\n    public static int Value() => "not a number";\n}\n');
+    // the #warning (CS1030) has a URL in its description (#138)
+    writeFileSync(join(ws.folder, 'src/Shop.Core/Broken.cs'), '#warning see https://example.com/help\nnamespace Shop.Core;\n\npublic static class Broken\n{\n    public static int Value() => "not a number";\n}\n');
     await win.locator('.part.editor').first().click();
     await win.keyboard.press('Control+Shift+b');
     check('after a build the error CS0029 is listed', await waitFor(async () => (await codes()).includes('CS0029'), 240), JSON.stringify(await codes()));
@@ -163,9 +171,85 @@ try {
         items.map(i => `${i.querySelector('.action-label')?.getAttribute('aria-label')}:${i.querySelector('.badge-content')?.textContent ?? ''}`)));
     check('the Error List\'s tab shows 1', await waitFor(async () => await badgeText() === '1', 15), await panelTabs());
     await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
-    check('Errors off: CS0029 is hidden, the warnings stay', await waitFor(async () => !(await codes()).includes('CS0029') && (await codes()).length === 2, 10), JSON.stringify(await codes()));
+    check('Errors off: CS0029 is hidden, the warnings stay', await waitFor(async () => !(await codes()).includes('CS0029') && (await codes()).length === 3, 10), JSON.stringify(await codes()));
     // the tab is in the bar and has no number (not: the tab is missing)
     check('and the tab shows no number', await waitFor(async () => await tab.count() === 1 && !await badgeText(), 10), await panelTabs());
     await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
     check('Errors on again: CS0029 is back', await waitFor(async () => (await codes()).includes('CS0029'), 10), JSON.stringify(await codes()));
+
+    // #137: the rows' own context menu (in the page: window.menuStyle custom)
+    const rowOf = code => el.locator('tbody tr.row', { hasText: code });
+    const clipboardText = () => app.evaluate(({ clipboard }) => clipboard.readText());
+    const clearClipboard = () => app.evaluate(({ clipboard }) => clipboard.writeText('nothing yet'));
+    const HEADER = 'Severity\tCode\tDescription\tProject\tFile\tLine';
+    await rowOf('CS0168').locator('td:nth-child(6)').click({ button: 'right' });
+    const shownMenu = win.locator('.context-view .monaco-menu:visible');
+    await shownMenu.first().waitFor({ timeout: 8000 }).catch(() => {});
+    const labels = (await shownMenu.last().locator('.action-label').allTextContents().catch(() => [])).map(label => label.trim()).filter(Boolean);
+    check('a right-click on a row shows the Error List\'s menu: Copy, Show Error Help, Go To Location (no Cut, no Paste)',
+        JSON.stringify(labels) === JSON.stringify(['Copy', 'Show Error Help', 'Go To Location']), JSON.stringify(labels));
+    await win.keyboard.press('Escape');
+    await win.waitForTimeout(300); // deliberate: the menu's closing animation, before the next right-click
+
+    // Copy of the menu: the row with the column names, tab-separated, the file with its full path
+    await clearClipboard();
+    await contextMenuOn(win, rowOf('CS0168').locator('td:nth-child(6)'), ['Copy']);
+    const rowCopied = text => {
+        const [header, line] = text.split('\n');
+        return header === HEADER && /^Warning\tCS0168\t[^\t]+\tShop\.Core\t[^\t]*Order\.cs\t15$/.test(line ?? '');
+    };
+    await checkEventually('Copy puts the row with the column names on the clipboard', clipboardText, rowCopied, { timeout: 10000 });
+
+    // Ctrl+C on the focused row (VS Code runs the page's copy)
+    await clearClipboard();
+    await rowOf('CS8602').locator('td:nth-child(6)').click();
+    await win.keyboard.press('Control+c');
+    await checkEventually('Ctrl+C on a focused row copies it the same way', clipboardText,
+        text => text.split('\n')[0] === HEADER && /^Warning\tCS8602\t/.test(text.split('\n')[1] ?? ''), { timeout: 10000 });
+
+    // Ctrl+C with selected text: the text (better than Visual Studio)
+    await clearClipboard();
+    const selected = await rowOf('CS8602').locator('td:nth-child(3)').evaluate(cell => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        return getSelection().toString();
+    });
+    await win.keyboard.press('Control+c');
+    await checkEventually('Ctrl+C with selected text copies the text', clipboardText, text => text === selected && selected.length > 0, { timeout: 10000 });
+    await rowOf('CS8602').locator('td:nth-child(6)').click();
+
+    // Show Error Help: the code's help page, in the browser
+    const openedCount = (await openedUrls(app)).length;
+    const pressOpen = async () => { const ask = await modal(win, 5); if (ask) await ask.press('Open'); };
+    const openedSince = async () => (await openedUrls(app)).slice(openedCount);
+    await contextMenuOn(win, rowOf('CS0168').locator('td:nth-child(6)'), ['Show Error Help']);
+    await pressOpen();
+    await checkEventually('Show Error Help opens the code\'s help page', openedSince, urls => urls.length === 1 && /learn\.microsoft\.com.*cs0168/i.test(urls[0]), { timeout: 10000 });
+
+    // #138: Tab from the focused row reaches its code link, Enter on it opens the page (not the file)
+    await rowOf('CS8602').locator('td:nth-child(6)').click();
+    await win.keyboard.press('Tab');
+    const focused = await el.evaluate(() => document.activeElement?.getAttribute('href') ?? document.activeElement?.tagName);
+    check('Tab from a row reaches its code link', /learn\.microsoft\.com.*cs8602/i.test(focused ?? ''), String(focused));
+    await win.keyboard.press('Enter');
+    await pressOpen();
+    await checkEventually('Enter on the code link opens its help page', openedSince, urls => urls.length === 2 && /cs8602/i.test(urls[1]), { timeout: 10000 });
+
+    // #138: a URL in a description is a link
+    const descriptionLink = rowOf('CS1030').locator('td:nth-child(3) a');
+    const descriptionHref = await descriptionLink.getAttribute('href', { timeout: 5000 }).catch(() => null);
+    check('the URL in the #warning\'s description is a link', descriptionHref === 'https://example.com/help',
+        `${descriptionHref} | ${await rowOf('CS1030').innerText({ timeout: 2000 }).catch(() => '(no CS1030 row)')}`);
+    if (descriptionHref) {
+        await descriptionLink.click();
+        await pressOpen();
+        await checkEventually('a click on it opens it in the browser', openedSince, urls => urls.length === 3 && /^https:\/\/example\.com\/help\/?$/.test(urls[2]), { timeout: 10000 });
+    }
+
+    // Go To Location: the file at the line
+    await contextMenuOn(win, rowOf('CS0029').locator('td:nth-child(6)'), ['Go To Location']);
+    check('Go To Location opens Broken.cs', await waitFor(async () => await win.locator('.tab[aria-label*="Broken.cs"]').count() > 0, 15), JSON.stringify(await win.locator('.tab').allInnerTexts()));
+    check('at line 6', await waitFor(async () => await win.locator('.statusbar').getByText(/Ln 6,/).count() > 0, 10), await win.locator('.statusbar').innerText().then(t => t.replace(/\s+/g, ' ').slice(0, 200)));
 } finally { await app.close(); }

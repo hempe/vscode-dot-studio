@@ -29,7 +29,7 @@ The tree follows changes on disk: new, deleted and renamed files, edited project
 
 **Preview Selected Items** (the toolbar button with the preview icon, on by default as in Visual Studio): the file the focus rests on, by a click or the arrow keys, shows in the preview tab while the focus stays in the tree, so you can look through files with the arrow keys. Double-click or Enter opens it for editing. Turn it off with the button or `shinobi.solutionExplorer.previewSelectedItems`.
 
-The buttons are one row above the tree, like Visual Studio's Solution Explorer toolbar; the view's title bar has no buttons of its own. The row wraps when the view is narrow (the secondary side bar, for example), where VS Code would hide the icons of a title bar. Every button is also a command in the command palette.
+The buttons are one row above the tree, like Visual Studio's Solution Explorer toolbar; the view's title bar has no buttons of its own. The row stays one line at any width, like a Visual Studio toolbar with its overflow chevron (VS Code would hide the icons of a narrow title bar instead). When the view gets narrow (a narrow side bar, the secondary side bar) the two dropdowns shrink first, down to a few letters with `...` (their tooltip shows the whole value); then the buttons move into the row's **...** menu, the least used first: Preview Selected Items, Sync with Active Document, Refresh, Show All Files, Collapse All, and Start last (in the menu with Start Without Debugging, Start with dotnet watch and Attach to Process...). In the menu they have their names, the switches (Show All Files, Preview Selected Items) a check mark while on, and the arrow keys reach them like the menu's own entries; widen the view and they come back into the row. Every button is also a command in the command palette.
 
 On the left, two dropdowns for what is built and run, like Visual Studio's: the **configuration** (Debug or Release, with the platform when there are several) and the **framework or startup profile** (Auto when the project picks it). On the right, one **Start** button and the buttons of the tree.
 
@@ -53,7 +53,7 @@ The toolbar's Show All Files button works like Visual Studio's. It is off by def
 
 - Off: the tree shows only what the project contains. Files hidden by `<Compile Remove>`, `DefaultItemExcludes` and the like are not listed.
 - On: the files the project does not contain, and the `bin` and `obj` folders, appear greyed out.
-- A file the project lists that is missing on disk (deleted or renamed outside, still in the project file) shows with a warning badge, as in Visual Studio; its menu has **Remove from Project**, which takes the item out of the project file, and Copy Full Path. A deleted file that the project only includes through a wildcard (any file of an SDK-style project) leaves the tree once the project is evaluated again, a moment after the deletion.
+- A file the project lists that is missing on disk (deleted or renamed outside, still in the project file) shows with a warning badge, as in Visual Studio; its menu has **Remove from Project**, which takes the item out of the project file, and Copy Full Path. A deleted file that the project only includes through a wildcard (any file of an SDK-style project) leaves the tree once the project is evaluated again, a moment after the deletion; also when no watcher told the extension (a folder that wasn't open, or changes so many at once that the system dropped some): showing the folder evaluates the project again.
 - Linked files (`<Compile Include="..\x.cs" Link="x.cs" />`) appear under their link path, with a small link badge on the icon. **Add** > **Existing Item As Link...** on a project or folder adds files from outside the project that way (Visual Studio's Add As Link): they stay where they are, for example a `Version.cs` shared by several projects; Remove Link takes them out again.
 
 The tree is drawn from the disk first and corrected as soon as MSBuild has evaluated the project, which takes a moment on big solutions. Evaluating needs the .NET SDK. A multi-targeted project (`<TargetFrameworks>net48;net10.0</TargetFrameworks>`) shows what its first target framework contains, like Visual Studio's active framework. Changing a `Directory.Build.props` or `Directory.Build.targets` re-evaluates the projects.
@@ -118,7 +118,7 @@ Sync Namespaces, on projects and folders, is described in [Sync Namespaces](sync
 
 ## Drag and drop
 
-Drag nodes to move them, as in Visual Studio. The row a drop would go into is highlighted; where a drop is not possible the pointer says so. Hovering a collapsed folder or solution folder for a moment opens it. After the drop the node it went into is open and the moved nodes are selected, so they stay in sight (a moved file is selected once its project has been evaluated again, a moment later).
+Drag nodes to move them, as in Visual Studio. The row a drop would go into is highlighted; where a drop is not possible the pointer says so. Hovering a collapsed folder or solution folder for a moment opens it. After the drop the node it went into is open and the moved nodes are selected, so they stay in sight (a moved file is selected once its project has been evaluated again, a moment later; if you select something else before that, your selection stays).
 
 | Drag | Onto | Does | With the copy key |
 |---|---|---|---|
@@ -163,9 +163,19 @@ The markers come from the same place as the Error List's entries: the last build
 
 ## Opening solutions
 
-The extension opens the solution of the folder you opened: a `.sln` or `.slnx` directly in it, or else one in its subfolders (up to three levels down, skipping `bin`, `obj`, `node_modules` and hidden folders). With several, you pick one, and the choice is remembered for the workspace.
+The extension opens the solution of the folder you opened: a `.sln` or `.slnx` directly in it. With several there, you pick one, and the choice is remembered for the workspace. A folder whose solutions are all in its subfolders (a repository root with `src/App.sln`, or several solutions side by side) opens as a plain folder: no solution opens, nothing is asked, and the Solution Explorer shows **Open Solution...** and **Create New Project...**. The solution you open from there is the one that opens next time. Such a folder still counts as a .NET folder: the Error List, the Endpoints Explorer and the extension's Ctrl+F5 are on (in a folder with neither solutions nor projects they are not).
 
-In a **multi-root workspace**, every folder is searched; the folder that holds the solution is where its `.vscode/launch.json`, tasks and tool manifests go.
+| The folder you open has | What opens |
+|---|---|
+| one `.sln` or `.slnx` directly in it | that solution |
+| several directly in it | the one you pick, once; it is remembered |
+| solutions only in its subfolders (up to three levels down) | nothing; the Solution Explorer offers **Open Solution...** |
+| no solution anywhere, but project files in it or its subfolders | the projects as a [temporary solution](#without-a-solution) |
+| neither | nothing, and no notification |
+
+The search below the folder goes three levels down and skips `bin`, `obj`, `node_modules` and hidden folders.
+
+In a **multi-root workspace**, the rule applies to each folder: a solution directly in any of them opens (with several, you pick one); the projects of the folders without any solution open as a temporary solution; a folder with solutions only in its subfolders adds nothing. The folder that holds the solution is where its `.vscode/launch.json`, tasks and tool manifests go.
 
 **Options...** in the toolbar's `...` menu opens the extension's settings on Visual Studio's Tools > Options pages ([Settings](settings.md#the-options-tab)).
 
@@ -175,13 +185,19 @@ In Visual Studio one solution is open for everything; in VS Code the C# language
 
 ### Without a solution
 
-A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution opens like Visual Studio's temporary solution: the Solution Explorer shows a solution named after the folder with all of its projects (up to three levels down), marked **(not saved)**. Build, F5, tests and the NuGet manager work as with any solution. Nothing is written into your folder until you change the solution itself (add or remove a project, a solution folder or a solution item, rename a project, Configuration Manager): then it asks to save it first, and **Save...** lets you choose where and whether `.slnx` or `.sln` (next to the projects by default). **Cancel** changes nothing. **Save Solution As...** on the solution's context menu saves it without a change. A folder without any project still offers **Open Solution...** and **Create New Project...**, in a notification and as the Solution Explorer's empty state; a solution created in the folder (by the wizard or `dotnet new sln`) opens by itself, and only then do the Error List and the extension's Ctrl+F5 come on (before, Ctrl+F5 and F5 stay VS Code's).
+A folder with projects (`.csproj`, `.vbproj`, `.fsproj`) and no solution, neither in it nor in its subfolders, opens like Visual Studio's temporary solution: the Solution Explorer shows a solution named after the folder with all of its projects (up to three levels down), marked **(not saved)**. Build, F5, tests and the NuGet manager work as with any solution. Nothing is written into your folder until you change the solution itself (add or remove a project, a solution folder or a solution item, rename a project, Configuration Manager): then it asks to save it first, and **Save...** lets you choose where and whether `.slnx` or `.sln` (next to the projects by default). **Cancel** changes nothing. **Save Solution As...** on the solution's context menu saves it without a change. A folder without any project or solution shows no notification; the Solution Explorer's empty state offers **Open Solution...** and **Create New Project...**. A solution made with the wizard opens at once, one made directly in the folder with `dotnet new sln` opens by itself, and only then do the Error List and the extension's Ctrl+F5 come on (before, Ctrl+F5 and F5 stay VS Code's).
 
 ![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](images/temporary-solution.png)
 
 ### Opening a solution or project file
 
-A `.sln`, `.slnx`, `.slnf` or project file opened in VS Code without a folder (a double-click in your file manager, `code App.slnx`, or File > Open File... in an empty window) reopens the window on the file's folder and opens it there: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project. Reopening the window closes its editors: when one has unsaved changes, you are asked first. The setting `shinobi.solution.openFolderOfFile` turns this off (the file then opens as text); without a folder, **Show Error List** and **Focus Solution Explorer** then say they need one, with a button that opens the file's folder.
+A `.sln`, `.slnx`, `.slnf` or project file opened in VS Code (a double-click in your file manager, `code App.slnx`, or File > Open File...) opens in the Solution Explorer on the file's folder: a solution as it is (also when the folder has others), a project, as in Visual Studio, with the solution in its folder or the folder above that lists it (the window then opens on the solution's folder), else as a temporary solution with exactly that project. Where it opens:
+
+- **A window without a folder** reopens on the file's folder. Reopening the window closes its editors: when one has unsaved changes, you are asked first.
+- **A window with another folder or solution** (VS Code puts a file you open into the window you used last) stays as it is, and a new window opens on the file's folder with that solution, as Visual Studio opens a new instance for each solution (since version 1.7.0; before, the file opened there as text). The file's text tab that VS Code opened in the running window is closed.
+- **A file in the window's own folder**, the solution that is open and its projects (Edit Project File of a project outside the folder) open as text, as a click in VS Code's Explorer does; to switch to another solution of the folder, use **Open in Solution Explorer** (below) or **Open Solution**.
+
+The setting `shinobi.solution.openFolderOfFile` turns this off (the file then opens as text); without a folder, **Show Error List** and **Focus Solution Explorer** then say they need one, with a button that opens the file's folder.
 
 In a window that is already open, right-click a `.sln`, `.slnx` or project file in VS Code's Explorer > **Open in Solution Explorer**: the Solution Explorer switches to it the same way (a project with the solution that lists it, else as a temporary solution), without reloading the window.
 
@@ -189,7 +205,7 @@ For the double-click, tell your system to open these files with VS Code (or VSCo
 
 - **Windows**: right-click a `.sln` > Open with > Choose another app > Visual Studio Code, with *Always use this app*; the same for `.slnx` and `.csproj`.
 - **macOS**: select a `.sln` > Get Info > Open with: Visual Studio Code > Change All...; the same for `.slnx` and `.csproj`.
-- **Linux**: file managers see these files as plain text, so give them types of their own: a solution and a C#, Visual Basic and F# project, each with the icon the Solution Explorer shows ([file-icons](file-icons/README.md)), opened in a new window (with an editor already running, a plain `code` would open the file as text in the window you have open). Run this in a terminal, with `codium` or `code-oss` in the first line for VSCodium or Code - OSS:
+- **Linux**: file managers see these files as plain text, so give them types of their own: a solution and a C#, Visual Basic and F# project, each with the icon the Solution Explorer shows ([file-icons](file-icons/README.md)), opened in a new window (with an editor already running, a plain `code` gives the file to the window you have open, which then opens a new window on it). Run this in a terminal, with `codium` or `code-oss` in the first line for VSCodium or Code - OSS:
 
   ```bash
   editor=code
@@ -249,7 +265,7 @@ There is no offer when a `.slnx` of the same name already exists.
 
 ## Unload and reload projects
 
-**Unload Project** on a project (like Visual Studio's) leaves it out of solution builds: the project stays in the tree, greyed out as "(unloaded)", collapsed and without files, and its menu shrinks to Reload Project, Edit Project File, Remove, Delete and the path commands. Build, Rebuild, Clean and Restore on the solution (and Ctrl+Shift+B) then run through a solution filter of the other projects, which the extension writes to your temp folder. **Reload Project** takes it back.
+**Unload Project** on a project (like Visual Studio's) leaves it out of solution builds: the project stays in the tree, greyed out as "(unloaded)", collapsed and without files, and its menu shrinks to Reload Project, Edit Project File, Remove, Delete and the path commands. Build, Rebuild, Clean and Restore on the solution (and Ctrl+Shift+B) then run through a solution filter of the other projects, which the extension writes to your temp folder. **Reload Project** takes it back and, as in Visual Studio, reads it again: the project file, MSBuild's list of its files and the open folders, so files changed outside VS Code show as they are on disk.
 
 ![Unload Project on two projects at once (Ctrl+click): the question about the unsaved file in Shop.Worker, Don't Save, both greyed out as (unloaded); then Reload Project](images/unload-reload.gif)
 
@@ -282,6 +298,32 @@ A solution filter (`.slnf`, Visual Studio's) opens a solution with only some of 
 A folder with a solution and a filter still opens the solution: as in Visual Studio, a filter opens only when you choose it.
 
 ![A solution filter open: "Contoso Shop (2 of 9 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](images/solution-filter.png)
+
+## Large solutions
+
+Measured on a generated solution of 500 SDK-style class libraries in 20 nested solution folders, 20,000 files (40 per project), project references and three packages from a private feed (`scripts/big-solution/generate.mjs` writes it, `.sln` and `.slnx`; `src/test/e2e/probe-big-solution.mjs` measures it in VS Code). A laptop with 16 threads and 30 GB of memory, VS Code under Xvfb without a GPU, without a C# extension (the language server's load is its own):
+
+| What | Time |
+|---|---|
+| The tree's first row after the window opened | 2–3 s (the solution node; it opens with its 20 folders in 0.3 s) |
+| MSBuild reads every project (in the background, the tree works meanwhile) | 29 s (`.slnx`) to 39 s (`.sln`); 8 `dotnet msbuild` at once, about 210–270 s of their CPU |
+| Open a solution folder, 560 rows showing | 45 ms |
+| Click a row, or move with the arrow keys, 560 to 850 rows showing | 13–27 ms (one or two frames) |
+| Type-to-find (typing a project's name) | 14 ms for the last key |
+| Open a project (40 files), a folder in it | 60–80 ms |
+| Show All Files on a project, on and off | 0.2–0.5 s |
+| Sync with Active Document (a file of a closed project) | 0.2 s |
+| NuGet manager for the solution: Installed, Updates | 0.15–0.6 s, 0.15–0.25 s |
+| `dotnet build` of the whole solution (`-m:6`) | 27 s |
+
+The extension host stays at 230–330 MB, the whole window (VS Code with its processes, the 8 MSBuild processes at their peak) at 2.5 GB.
+
+What to know with a solution of this size:
+
+- **MSBuild reads every project once after opening**, at most half the processor's threads at a time; a project's tree shows its files from disk until then. A changed project file, or a props file it imports, is read again; a `Directory.Build.props` that every project imports makes MSBuild read all of them again, the same half minute in the background; [unloading projects](#unload-and-reload-projects) or opening a [solution filter](#solution-filters) leaves them out.
+- **Every visible row is in the page** (no virtualization): a click or a key renders only the rows it changes, but each row is still laid out by the page, so many thousands of open rows (hundreds of projects open with their folders) make scrolling and opening slower; close what you don't need (**Collapse All** in the toolbar).
+- **The search in the tree** is Visual Studio's type-to-find (type the start of a name); for files by name use VS Code's Go to File (Ctrl+P), which is not slowed by the solution.
+- The NuGet manager reads packages from feeds; a local folder as a package source is used by restore but not listed in the manager ([NuGet](nuget.md)).
 
 ## Moving the Solution Explorer
 

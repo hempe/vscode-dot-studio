@@ -44,7 +44,7 @@ try {
         await win.keyboard.type(title);
         await pickQuick(win, new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
     };
-    const ctrlClick = async name => { await rowByName(tree, name).click({ modifiers: ['Control'] }); await win.waitForTimeout(300); };
+    const ctrlClick = async name => { await rowByName(tree, name).click({ modifiers: ['ControlOrMeta'] }); await win.waitForTimeout(300); };
 
     await part('open a filter', async () => {
         await palette('.NET: Open Solution...');
@@ -253,7 +253,7 @@ await part('with the C# extension', async () => {
             for (let attempt = 1; attempt <= 6 && !landed; attempt++) {
                 await cursorOnName(win, ws, 'src/Shop.Web/UsesCore.cs', 'public ProductDto? Dto', 'ProductDto');
                 await win.keyboard.press('F12');
-                landed = await until(async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim() === 'Product.cs', 10);
+                landed = await until(async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim() === 'Product.cs', 10);
                 if (!landed) await win.waitForTimeout(5000); // deliberate: the pause of the retry loop above (the server may still be loading)
             }
             check('C#: F12 on ProductDto in Shop.Web opens Shop.Core\'s Product.cs', landed, JSON.stringify(await editorTabs(win)));

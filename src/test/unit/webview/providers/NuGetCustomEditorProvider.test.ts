@@ -146,7 +146,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         jest.advanceTimersByTime(1000);
         await flush();
         expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledTimes(1);
-        expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true);
+        expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true, { transitiveDetails: false });
         expect(installedVersions(webview)).toEqual(['2.0.0']);
     });
 
@@ -226,7 +226,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         await Promise.all([first, ...others]);
         // The running refresh and one more for the four that came meanwhile, with the last one's choice
         expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledTimes(2);
-        expect((NuGetManagerService.getSolutionNuGetData as jest.Mock).mock.calls[1]).toEqual(['/repo/App.sln', true]);
+        expect((NuGetManagerService.getSolutionNuGetData as jest.Mock).mock.calls[1]).toEqual(['/repo/App.sln', true, { transitiveDetails: false }]);
         expect(webview.postMessage.mock.calls.filter(([message]) => message.type === 'nugetData')).toHaveLength(2);
     });
 

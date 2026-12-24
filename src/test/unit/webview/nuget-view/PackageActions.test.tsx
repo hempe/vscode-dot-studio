@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 // vscrui ships ES modules only: plain stand-ins for the controls these components use
 jest.mock('vscrui', () => {
     const React = require('react');
@@ -10,7 +10,7 @@ jest.mock('vscrui', () => {
 });
 
 import { PackageActions } from '../../../../webview/nuget-view/components/PackageActions';
-import { installAction } from '../../../../webview/nuget-view/versionLabels';
+import { installAction, installTargets, uninstallTargets } from '../../../../webview/nuget-view/versionLabels';
 
 const entry = (project: string, id: string, currentVersion: string) =>
     ({ id, currentVersion, projectPath: `${project}.csproj`, projectName: project });
@@ -58,5 +58,80 @@ describe('the details pane\'s install button (#125)', () => {
         render(actions(['Tests.csproj'], '13.0.3'));
         expect(primary().textContent).toBe('Install');
         expect(primary().disabled).toBe(false);
+    });
+});
+
+// #150: as in Visual Studio, Uninstall is for the selected projects that have the package; Install leaves out the projects
+// that already have the selected version
+describe('the details pane\'s Uninstall and Install targets (#150)', () => {
+    test('uninstallTargets: only the selected projects that reference the package', () => {
+        expect(uninstallTargets(newtonsoft, projects, new Set(['Tests.csproj']))).toEqual([]);
+        expect(uninstallTargets(newtonsoft, projects, new Set(['App.csproj', 'Tests.csproj']))).toEqual(['App.csproj']);
+        expect(uninstallTargets({ ...newtonsoft, id: 'NEWTONSOFT.JSON' }, projects, new Set(['App.csproj', 'Lib.csproj']))).toEqual(['App.csproj', 'Lib.csproj']);
+        expect(uninstallTargets(newtonsoft, projects, new Set())).toEqual([]);
+    });
+
+    test('uninstallTargets: without the projects\' packages (not read yet) the selection as it is', () => {
+        expect(uninstallTargets(newtonsoft, undefined, new Set(['App.csproj']))).toEqual(['App.csproj']);
+    });
+
+    test('installTargets: the selected projects without the selected version', () => {
+        expect(installTargets(newtonsoft, projects, new Set(['App.csproj', 'Tests.csproj']), '13.0.1')).toEqual(['Tests.csproj']);
+        expect(installTargets(newtonsoft, projects, new Set(['App.csproj', 'Tests.csproj']), '13.0.3')).toEqual(['App.csproj', 'Tests.csproj']);
+        expect(installTargets(newtonsoft, projects, new Set(['App.csproj', 'Lib.csproj']), '13.0.1')).toEqual([]);
+        expect(installTargets(newtonsoft, undefined, new Set(['App.csproj']), '13.0.1')).toEqual(['App.csproj']);
+    });
+
+    const onUninstall = jest.fn();
+    const onInstallUpdate = jest.fn();
+    beforeEach(() => { onUninstall.mockReset(); onInstallUpdate.mockReset(); });
+    const actions = (selected: string[], version: string | null, total = 3) => (
+        <PackageActions selectedPackage={newtonsoft} selectedVersion={version} selectedProjects={new Set(selected)} initializing={false} projects={projects}
+            totalProjects={total} onVersionChange={jest.fn()} onInstallUpdate={onInstallUpdate} onUninstall={onUninstall} getVersionOptions={() => []} />
+    );
+    const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+
+    test('a package the selected project does not have: Install enabled, Uninstall disabled', () => {
+        render(actions(['Tests.csproj'], '13.0.3', 1));
+        expect(button('Install').disabled).toBe(false);
+        expect(button('Uninstall').disabled).toBe(true);
+        fireEvent.click(button('Uninstall'));
+        expect(onUninstall).not.toHaveBeenCalled();
+    });
+
+    test('an installed package: Uninstall enabled', () => {
+        render(actions(['App.csproj'], null, 1));
+        expect(button('Uninstall').disabled).toBe(false);
+    });
+
+    test('several projects, only some with the package: Uninstall enabled, removes it from those that have it', () => {
+        render(actions(['App.csproj', 'Tests.csproj'], null));
+        expect(button('Uninstall').disabled).toBe(false);
+        fireEvent.click(button('Uninstall'));
+        expect(onUninstall).toHaveBeenCalledWith(newtonsoft, ['App.csproj']);
+    });
+
+    test('several projects, none with the package: Uninstall disabled', () => {
+        render(actions(['Tests.csproj'], '13.0.3'));
+        expect(button('Uninstall').disabled).toBe(true);
+    });
+
+    test('several projects, one already with the selected version: Install enabled, installs into the others only', () => {
+        render(actions(['App.csproj', 'Tests.csproj'], '13.0.1'));
+        expect(button('Install').disabled).toBe(false);
+        fireEvent.click(button('Install'));
+        expect(onInstallUpdate).toHaveBeenCalledWith(newtonsoft, ['Tests.csproj'], '13.0.1');
+    });
+
+    test('every selected project with the selected version: Update disabled, Uninstall enabled', () => {
+        render(actions(['App.csproj', 'Lib.csproj'], '13.0.1'));
+        expect(button('Update').disabled).toBe(true);
+        expect(button('Uninstall').disabled).toBe(false);
+    });
+
+    test('no project selected: both disabled', () => {
+        render(actions([], '13.0.3'));
+        expect(button('Install').disabled).toBe(true);
+        expect(button('Uninstall').disabled).toBe(true);
     });
 });

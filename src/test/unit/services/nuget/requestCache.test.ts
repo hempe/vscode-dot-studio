@@ -8,6 +8,7 @@ import { waitFor } from '@testing-library/react';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 import { setExtensionStoragePath } from '../../../../core/extensionStorage';
+import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
 
 const service = NuGetV3Service as any;
 
@@ -103,6 +104,21 @@ describe('the request cache of the NuGet V3 client', () => {
         expect(reportRejectedCredentials).toHaveBeenCalledWith('https://feed/private', status);
         expect((await service.makeRequest('https://feed/private', 'old')).body).toBe('ok');
         expect(http).toHaveBeenCalledTimes(2);
+    });
+
+    it('a 401 is tried once more with what the credential plugins give; only a second rejection is reported', async () => {
+        const { reportRejectedCredentials } = jest.requireMock('../../../../services/nuget/feedAuth');
+        reportRejectedCredentials.mockClear();
+        const ask = jest.spyOn(NuGetCredentialManager, 'tokenAfterRejection').mockResolvedValueOnce('from-plugin').mockResolvedValueOnce('rejected-too');
+        const http = jest.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (...args: unknown[]) =>
+            args[1] === 'from-plugin' ? { body: 'ok', statusCode: 200 } : { body: '', statusCode: 401 });
+        expect((await service.makeRequest('https://feed/signed', undefined)).body).toBe('ok');
+        expect(ask).toHaveBeenCalledWith('https://feed/signed', undefined);
+        expect(http.mock.calls.map(call => call[1])).toEqual([undefined, 'from-plugin']);
+        expect(reportRejectedCredentials).not.toHaveBeenCalled();
+
+        expect((await service.makeRequest('https://feed/other', undefined)).statusCode).toBe(401);
+        expect(reportRejectedCredentials).toHaveBeenCalledWith('https://feed/other', 401);
     });
 
     it('a disk entry older than five minutes answers at once and is refreshed in the background', async () => {

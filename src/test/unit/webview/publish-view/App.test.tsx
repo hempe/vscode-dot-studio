@@ -11,7 +11,7 @@ const settings = {
 const init = (overrides: Partial<PublishInit> = {}): PublishInit => ({
     projectName: 'Shop.Web',
     profiles: [
-        { name: 'Azure', target: 'ZipDeploy', settings, publishFolder: '/repo/Web/x' },
+        { name: 'Ftp', target: 'FTP', settings, publishFolder: '/repo/Web/x' },
         { name: 'FolderProfile', target: 'Folder', settings, publishFolder: '/repo/Web/bin/Release/net10.0/publish' },
     ],
     selected: 'FolderProfile',
@@ -67,10 +67,10 @@ describe('Publish tab', () => {
     });
 
     it('explains profiles of other targets instead of publishing them', () => {
-        setup(init({ selected: 'Azure' }));
+        setup(init({ selected: 'Ftp' }));
 
         expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
-        expect(screen.getByText(/ZipDeploy/).textContent).toMatch(/not supported yet/);
+        expect(screen.getByText(/FTP/).textContent).toMatch(/not supported yet/);
     });
 
     describe('container registry profiles', () => {
@@ -201,6 +201,94 @@ describe('Publish tab', () => {
         });
     });
 
+    describe('Azure App Service profiles', () => {
+        const SUB = 'sub-1';
+        const ID = `/subscriptions/${SUB}/resourceGroups/shop-rg/providers/Microsoft.Web/sites/shop`;
+        const azure = {
+            resourceId: ID, subscriptionId: SUB, resourceGroup: 'shop-rg', appName: 'shop', linux: true, method: 'ZipDeploy',
+            siteUrl: 'https://shop.azurewebsites.net', launchSite: true, scmHost: 'shop.scm.azurewebsites.net',
+        };
+        const azureProfile = (overrides: object = {}) => ({ name: 'shop - Zip Deploy', target: 'Azure', settings: { ...settings, publishDir: '' }, publishFolder: '/repo/Web', azure, ...overrides });
+        const send = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+        const apps = [
+            { id: ID, name: 'shop', subscriptionId: SUB, resourceGroup: 'shop-rg', linux: true, defaultHostName: 'shop.azurewebsites.net' },
+            { id: ID.replace('shop-rg', 'old-rg').replace(/shop$/, 'legacy'), name: 'legacy', subscriptionId: SUB, resourceGroup: 'old-rg', linux: false, defaultHostName: 'legacy.azurewebsites.net' },
+            { id: ID.replace(/shop$/, 'admin'), name: 'admin', subscriptionId: SUB, resourceGroup: 'shop-rg', linux: true, defaultHostName: 'admin.azurewebsites.net' },
+        ];
+
+        it('shows the app and publishes it; the end names the site with Open site', () => {
+            const sent = setup(init({ profiles: [azureProfile()], selected: 'shop - Zip Deploy' }));
+            expect(summary()).toEqual(expect.objectContaining({
+                'Target': 'Azure App Service (Linux)', 'App': 'shop', 'Resource group': 'shop-rg', 'Subscription': SUB,
+                'Site URL': 'https://shop.azurewebsites.net', 'Deploy with': 'Zip deploy', 'Configuration': 'Release',
+            }));
+            fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+            expect(last(sent)).toEqual({ type: 'publish', profile: 'shop - Zip Deploy' });
+            send({ type: 'publishing', profile: 'shop - Zip Deploy', step: 'Deploying to shop...' });
+            expect(screen.getByText('Deploying to shop...')).toBeTruthy();
+            send({ type: 'published', profile: 'shop - Zip Deploy', succeeded: true, siteUrl: 'https://shop.azurewebsites.net' });
+            expect(screen.getByText(/Published to https:\/\/shop\.azurewebsites\.net\./)).toBeTruthy();
+            fireEvent.click(screen.getByText('Open site'));
+            expect(last(sent)).toEqual({ type: 'openSite', profile: 'shop - Zip Deploy' });
+        });
+
+        it('a Web Deploy profile (Windows) says it is zip-deployed here; a failure shows its reason', () => {
+            setup(init({ profiles: [azureProfile({ azure: { ...azure, linux: false, method: 'MSDeploy', slot: 'staging' } })], selected: 'shop - Zip Deploy' }));
+            expect(summary()).toEqual(expect.objectContaining({ 'Target': 'Azure App Service (Windows)', 'App': 'shop (slot staging)', 'Deploy with': 'Zip deploy (the profile names Web Deploy, which Visual Studio uses)' }));
+            send({ type: 'published', profile: 'shop - Zip Deploy', succeeded: false, reason: 'Azure refused it: no role.' });
+            expect(screen.getByText(/Azure refused it: no role\./)).toBeTruthy();
+        });
+
+        it('edits the build settings of the profile (no folder, no file options)', () => {
+            const sent = setup(init({ profiles: [azureProfile()], selected: 'shop - Zip Deploy' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Show all settings' }));
+            expect(screen.queryByLabelText('Target location')).toBeNull();
+            expect(screen.queryByLabelText('Produce single file')).toBeNull();
+            choose('Configuration', 'Debug');
+            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+            expect(last(sent)).toEqual({ type: 'saveAzureSettings', profile: 'shop - Zip Deploy', settings: { configuration: 'Debug', targetFramework: 'net10.0', selfContained: false, runtimeIdentifier: undefined } });
+        });
+
+        it('a new profile: sign in, subscription, OS, resource group and app, then Finish', () => {
+            const sent = setup(init());
+            fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
+            choose('Target', 'azure');
+            expect(screen.getByRole('heading', { name: 'Publish to Azure App Service' })).toBeTruthy();
+            expect(last(sent)).toEqual({ type: 'azureSignIn', interactive: false });
+            send({ type: 'azureAccount', subscriptions: [] });
+            fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+            expect(last(sent)).toEqual({ type: 'azureSignIn', interactive: true });
+            send({ type: 'azureAccount', account: 'ana@contoso.com', source: 'vscode', subscriptions: [{ id: SUB, name: 'Production' }] });
+            expect(screen.getByText(/Signed in as ana@contoso\.com/)).toBeTruthy();
+            expect(last(sent)).toEqual({ type: 'azureApps', subscriptionId: SUB });
+            expect(screen.getByRole('button', { name: 'Finish' })).toHaveProperty('disabled', true);
+            send({ type: 'azureApps', subscriptionId: SUB, apps });
+            // Linux first, like Visual Studio's list; the first group with an app of it, and its first app
+            expect(screen.getByLabelText('Resource group').textContent).toBe('shop-rg');
+            expect(screen.getByLabelText('App').textContent).toBe('admin');
+            choose('App', 'shop');
+            choose('Configuration', 'Debug');
+            fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+            expect(last(sent)).toEqual({ type: 'createAzureProfile', app: apps[0], configuration: 'Debug' });
+
+            choose('Operating system', 'windows');
+            expect(screen.getByLabelText('Resource group').textContent).toBe('old-rg');
+            expect(screen.getByLabelText('App').textContent).toBe('legacy');
+        });
+
+        it('says when the subscription has no app of that system, and Azure\'s errors', () => {
+            setup(init());
+            fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
+            choose('Target', 'azure');
+            send({ type: 'azureAccount', account: 'ana@contoso.com', source: 'azureCli', subscriptions: [{ id: SUB, name: 'Production' }] });
+            expect(screen.getByText(/\(Azure CLI\)/)).toBeTruthy();
+            send({ type: 'azureApps', subscriptionId: SUB, apps: [apps[1]] });
+            expect(screen.getByText(/No App Service \(Linux\) app in this subscription/)).toBeTruthy();
+            send({ type: 'azureApps', subscriptionId: SUB, apps: [], error: 'The access token is from the wrong issuer.' });
+            expect(screen.getByText(/wrong issuer/)).toBeTruthy();
+        });
+    });
+
     it('starts with a new Folder profile when the project has none', () => {
         const sent = setup(init({ profiles: [], selected: undefined }));
 
@@ -255,6 +343,11 @@ describe('the contract with PublishPanel', () => {
         openFolder: { type: 'openFolder', profile: 'FolderProfile' },
         copyImageName: { type: 'copyImageName', profile: 'Container' },
         browseFolder: { type: 'browseFolder', current: 'bin/publish' },
+        azureSignIn: { type: 'azureSignIn', interactive: true },
+        azureApps: { type: 'azureApps', subscriptionId: 'sub-1' },
+        createAzureProfile: { type: 'createAzureProfile', app: { id: '/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Web/sites/shop', name: 'shop', subscriptionId: 'sub-1', resourceGroup: 'rg', linux: true, defaultHostName: 'shop.azurewebsites.net' }, configuration: 'Release' },
+        saveAzureSettings: { type: 'saveAzureSettings', profile: 'shop - Zip Deploy', settings: { configuration: 'Release', selfContained: false } },
+        openSite: { type: 'openSite', profile: 'shop - Zip Deploy' },
     });
     pageContract<PublishMessage>({
         init: { type: 'init', payload: init() },
@@ -262,5 +355,7 @@ describe('the contract with PublishPanel', () => {
         published: { type: 'published', profile: init().profiles[0]?.name ?? 'FolderProfile', succeeded: true },
         folderPicked: { type: 'folderPicked', path: '/repo/out' },
         error: { type: 'error', message: 'The profile could not be written.' },
+        azureAccount: { type: 'azureAccount', account: 'alex@contoso.com', source: 'vscode', subscriptions: [{ id: 'sub-1', name: 'Contoso' }] },
+        azureApps: { type: 'azureApps', subscriptionId: 'sub-1', apps: [] },
     }, () => { setup(init()); });
 });

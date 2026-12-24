@@ -49,6 +49,20 @@ describe('NuGet manager', () => {
         expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
     });
 
+    it('says it is loading until the first data comes, not "No packages installed" or "No updates available"', () => {
+        render(<App />);
+        expect(screen.getByText('Loading installed packages...')).toBeTruthy();
+        expect(screen.queryByText('No packages installed')).toBeNull();
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.getByText('Checking for updates...')).toBeTruthy();
+        expect(screen.queryByText('No updates available')).toBeNull();
+
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [] } });
+        expect(screen.getByText('No updates available')).toBeTruthy();
+        fireEvent.click(screen.getByRole('tab', { name: 'Installed' }));
+        expect(screen.getByText('No packages installed')).toBeTruthy();
+    });
+
     it('data that comes while Updates is open does not show the details of an installed package that has no update', () => {
         render(<App />);
         fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
@@ -159,6 +173,23 @@ describe('NuGet manager: refresh and package source', () => {
             sent.length = 0;
             fireEvent.click(screen.getAllByRole('button').find(candidate => candidate.parentElement?.getAttribute('title') === 'Refresh')!);
             expect(sent.some(message => message.type === 'refreshNuGet')).toBe(true);
+        }
+    });
+
+    // check-ui-polish on Windows (run 51445313762): the Updates row was 715 px in a 678 px editor and ran out of it
+    it('the row with the package source wraps on every tab, so a narrow editor or a long feed name does not overflow it', () => {
+        render(<App />);
+        // two projects: Consolidate is shown
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project, { ...project, name: 'Q', path: 'Q.csproj' }], searchResults: [], sources: [{ name: 'nuget.org' }, { name: 'birs' }] } });
+        for (const tab of ['Browse', 'Installed', 'Updates', 'Consolidate']) {
+            fireEvent.click(screen.getByRole('tab', { name: tab }));
+            const select = screen.getByLabelText(tab === 'Browse' ? 'Package source' : 'Package source filter');
+            const rows: HTMLElement[] = [];
+            for (let el = select.parentElement; el && !el.style.borderBottom; el = el.parentElement) {
+                if (el.tagName === 'DIV' && el.style.display === 'flex') rows.push(el);
+            }
+            expect(rows.length).toBeGreaterThan(0);
+            for (const row of rows) expect([tab, row.style.flexWrap]).toEqual([tab, 'wrap']);
         }
     });
 
@@ -712,10 +743,55 @@ describe('NuGet manager: Sources tab', () => {
         expect(mockSent).toContainEqual({ type: 'addSource', payload: { name: 'Mirror', url: 'https://mirror.example.org/index.json', location: 'user' } });
     });
 
+    it('Browse... next to the address asks the host for a folder and puts the picked one in the address', () => {
+        open(true);
+        fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
+        fireEvent.click(screen.getByText('Browse...'));
+        expect(mockSent).toContainEqual({ type: 'pickSourceFolder' });
+        post({ type: 'sourceFolderPicked', payload: { path: '/home/u/packages' } });
+        expect((screen.getByPlaceholderText(/index.json or a folder/) as HTMLInputElement).value).toBe('/home/u/packages');
+        fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Local' } });
+        fireEvent.click(screen.getByText('Add'));
+        expect(mockSent).toContainEqual({ type: 'addSource', payload: { name: 'Local', url: '/home/u/packages', location: 'user' } });
+    });
+
     it('shows what went wrong with a change', () => {
         open(true);
         fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
         post({ type: 'packageSources', payload: { sources: [], error: 'A source named Mirror exists' } });
         expect(screen.getByRole('alert').textContent).toContain('A source named Mirror exists');
+    });
+});
+
+describe('NuGet manager: packages of a local folder source', () => {
+    const icon = 'data:image/png;base64,iVBORw0KGgo=';
+    const local = { ...pkg('Contoso.Core', 'Core helpers'), source: 'Local', iconUrl: icon, folderSource: true };
+
+    it('shows the icon read from the package and asks the host for its README, not nuget.org for its icon', () => {
+        mockSent.length = 0;
+        const { container } = openBrowse();
+        post({ type: 'searchResults', payload: { searchResults: [local] } });
+        expect(container.querySelector('img[alt="Contoso.Core icon"]')?.getAttribute('src')).toBe(icon);
+        expect(mockSent.some(m => m.type === 'getPackageIcon' && m.payload.packageId === 'Contoso.Core')).toBe(false);
+        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Contoso.Core', version: '1.0.0', source: 'Local' } });
+    });
+
+    it('asks the host for the icon and README of another feed\'s package from that feed (#200), and shows the icon it reads', () => {
+        mockSent.length = 0;
+        const { container } = openBrowse();
+        post({ type: 'searchResults', payload: { searchResults: [{ ...pkg('Company.Core'), source: 'Company Feed', iconUrl: 'https://nuget.org.example/never.png' }] } });
+        expect(mockSent).toContainEqual({ type: 'getPackageIcon', payload: { packageId: 'Company.Core', version: '1.0.0', source: 'Company Feed' } });
+        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Company.Core', version: '1.0.0', source: 'Company Feed' } });
+        // Until the host answers, no icon: not the search result's address, never nuget.org's
+        expect(container.querySelector('img[alt="Company.Core icon"]')).toBeNull();
+        post({ type: 'packageIcon', payload: { packageId: 'Company.Core', version: '1.0.0', iconUri: 'data:image/png;base64,iVBORw0KGgo=' } });
+        expect(container.querySelector('img[alt="Company.Core icon"]')?.getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=');
+    });
+
+    it('asks the host for an installed package\'s icon without a source: the host finds where it came from', () => {
+        mockSent.length = 0;
+        openBrowse();
+        post({ type: 'searchResults', payload: { searchResults: [pkg('Company.Other')] } });
+        expect(mockSent).toContainEqual({ type: 'getPackageIcon', payload: { packageId: 'Company.Other', version: '1.0.0' } });
     });
 });

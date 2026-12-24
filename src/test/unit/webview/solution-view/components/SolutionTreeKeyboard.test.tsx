@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { SolutionTree } from '../../../../../webview/solution-view/components/SolutionTree';
 import { NodeIdString } from '../../../../../types/nodeId';
 import { ProjectNode } from '../../../../../types';
@@ -79,5 +79,36 @@ describe('SolutionTree keyboard', () => {
         expect(press(key, { altKey: true })).toBe(true); // not cancelled
         expect(focused()).toBe('Api');
         expect(expanded('Program.cs')).toBe(true);
+    });
+    // #197: a click expands a row after 250 ms (it waits for a double click); Right pressed in that time expanded it already,
+    // and the extension's answer came before the click's timer, which then collapsed the row again
+    it('Right right after a click expands the solution, and the click\'s delayed toggle does not collapse it again', () => {
+        const collapsed: ProjectNode[] = [{ type: 'solution', name: 'Contoso', nodeId: 'Contoso' as NodeIdString, hasChildren: true }];
+        const opened: ProjectNode[] = [{ ...collapsed[0], expanded: true, children: [{ type: 'solutionFolder', name: 'src', nodeId: 'src' as NodeIdString }] }];
+        const onExpandNode = jest.fn();
+        const onCollapseNode = jest.fn();
+        const tree = (projects: ProjectNode[]) => <SolutionTree projects={projects} onProjectAction={() => { }} onExpandNode={onExpandNode} onCollapseNode={onCollapseNode} />;
+        const { container, rerender } = render(tree(collapsed));
+        const row = container.querySelector('.tree-node')!;
+
+        fireEvent.click(row);
+        fireEvent.keyDown(container.querySelector('.solution-tree')!, { key: 'ArrowRight' });
+        expect(onExpandNode).toHaveBeenCalledWith('Contoso');
+        // The extension's tree with the solution open, before the click's 250 ms are over
+        act(() => rerender(tree(opened)));
+        act(() => { jest.advanceTimersByTime(300); });
+
+        expect(onCollapseNode).not.toHaveBeenCalled();
+        expect([...container.querySelectorAll('.tree-node')].map(node => node.textContent)).toContain('src');
+    });
+
+    it('a click on a collapsed row still expands it after the double-click wait', () => {
+        const collapsed: ProjectNode[] = [{ type: 'solution', name: 'Contoso', nodeId: 'Contoso' as NodeIdString, hasChildren: true }];
+        const onExpandNode = jest.fn();
+        const { container } = render(<SolutionTree projects={collapsed} onProjectAction={() => { }} onExpandNode={onExpandNode} />);
+        fireEvent.click(container.querySelector('.tree-node')!);
+        expect(onExpandNode).not.toHaveBeenCalled();
+        act(() => { jest.advanceTimersByTime(300); });
+        expect(onExpandNode).toHaveBeenCalledWith('Contoso');
     });
 });

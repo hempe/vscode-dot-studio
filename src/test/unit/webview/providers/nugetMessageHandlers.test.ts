@@ -14,7 +14,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => mockSolution.folder }));
 jest.mock('../../../../services/nuget/nugetManagerService', () => ({
     NuGetManagerService: {
-        getSolutionNuGetData: jest.fn(), getProjectNuGetData: jest.fn(), searchPackages: jest.fn(), usesNuGetOrg: jest.fn(),
+        getSolutionNuGetData: jest.fn(), getProjectNuGetData: jest.fn(), searchPackages: jest.fn(), packageIcon: jest.fn(), packageReadme: jest.fn(),
     },
 }));
 jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
@@ -34,7 +34,7 @@ import {
     handleGetConsolidatePackages, handleInstallPackage, handleSearchPackages, handleSources, handleUninstallPackage,
 } from '../../../../webview/providers/nuget/nugetMessageHandlers';
 
-const manager = NuGetManagerService as unknown as Record<'getSolutionNuGetData' | 'getProjectNuGetData' | 'searchPackages' | 'usesNuGetOrg', jest.Mock>;
+const manager = NuGetManagerService as unknown as Record<'getSolutionNuGetData' | 'getProjectNuGetData' | 'searchPackages' | 'packageIcon' | 'packageReadme', jest.Mock>;
 const discover = SolutionService.discoverAndInitializeSolution as jest.Mock;
 const change = changePackageVersions as jest.Mock;
 const consolidate = consolidatePackages as jest.Mock;
@@ -96,7 +96,7 @@ describe('getNuGetData', () => {
 
         const result = await getNuGetData(solution, true);
 
-        expect(manager.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true);
+        expect(manager.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true, {});
         expect(result.installedPackages).toEqual([{ id: 'Serilog', currentVersion: '3.0.0', version: '3.0.0' }]);
         expect(result.updatesAvailable).toEqual(data.outdatedPackages);
         expect(result.transitivePackages).toEqual(data.transitivePackages);
@@ -108,7 +108,7 @@ describe('getNuGetData', () => {
 
         const result = await getNuGetData(project, false);
 
-        expect(manager.getProjectNuGetData).toHaveBeenCalledWith('/repo/App/App.csproj', false);
+        expect(manager.getProjectNuGetData).toHaveBeenCalledWith('/repo/App/App.csproj', false, {});
         expect(result.projectPath).toBe('/repo/App/App.csproj');
         expect(result.installedPackages?.[0]).toMatchObject({ version: '3.0.0' });
     });
@@ -191,6 +191,15 @@ describe('handleInstallPackage', () => {
         expect(lastSent('installComplete').payload.success).toBe(true);
     });
 
+    it('says why the install failed when the result says (a feed that cannot be reached names itself)', async () => {
+        const why = 'Error installing Serilog: NU1301: Unable to load the service index for source http://feed/v3/index.json.';
+        change.mockResolvedValue({ cancelled: false, results: [{ success: false, message: why }, { success: false, message: why }] });
+
+        await handleInstallPackage(install(['/repo/A.csproj', '/repo/B.csproj']), webview as any, solution, host);
+
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith(`Failed to install Serilog in 2 project(s): ${why}`);
+    });
+
     it('changes nothing and refreshes nothing when the user cancels', async () => {
         change.mockResolvedValue({ cancelled: true, results: [] });
 
@@ -231,6 +240,12 @@ describe('handleUninstallPackage', () => {
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to uninstall Serilog from 1 project(s). Check logs for details.');
         expect(host.update).toHaveBeenCalledWith(webview, solution, true);
         expect(lastSent('uninstallComplete').payload).toEqual({ success: true, packageId: 'Serilog' });
+    });
+
+    it('says why the uninstall failed when the result says', async () => {
+        uninstall.mockResolvedValue({ cancelled: false, results: [{ success: false, message: 'Error uninstalling Serilog: the project file is read-only' }] });
+        await handleUninstallPackage(remove(['/repo/A.csproj']), webview as any, solution, host);
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to uninstall Serilog from 1 project(s): Error uninstalling Serilog: the project file is read-only');
     });
 
     it('changes nothing when the user cancels', async () => {
@@ -307,6 +322,15 @@ describe('handleBulkUpdatePackages', () => {
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to update all 2 packages');
     });
 
+    it('says why updates failed when the results say', async () => {
+        change.mockResolvedValueOnce({ cancelled: false, results: [{ success: true }, { success: false, message: 'NU1301: Company did not answer' }] })
+            .mockResolvedValueOnce({ cancelled: false, results: [{ success: false, message: 'NU1301: Company did not answer' }, { success: false, message: 'NU1301: Company did not answer' }] });
+        await handleBulkUpdatePackages(update([serilog]), webview as any, solution, host);
+        await handleBulkUpdatePackages(update([serilog]), webview as any, solution, host);
+        expect(mockWindow.showWarningMessage).toHaveBeenCalledWith('Updated 1 packages, 1 failed: NU1301: Company did not answer');
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to update all 2 packages: NU1301: Company did not answer');
+    });
+
     it('refreshes nothing when the user cancels', async () => {
         change.mockResolvedValue({ cancelled: true, results: [] });
         await handleBulkUpdatePackages(update([serilog]), webview as any, solution, host);
@@ -367,6 +391,12 @@ describe('handleBulkConsolidatePackages', () => {
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to consolidate all 1 packages');
     });
 
+    it('says why consolidating failed when the results say', async () => {
+        consolidate.mockResolvedValueOnce({ cancelled: false, results: [{ success: false, message: 'NU1301: Company did not answer' }] });
+        await handleBulkConsolidatePackages(consolidateCmd([serilog]), webview as any, solution, host);
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to consolidate all 1 packages: NU1301: Company did not answer');
+    });
+
     it('does not refresh the Installed tab when the user cancels', async () => {
         consolidate.mockResolvedValue({ cancelled: true, results: [] });
         await handleBulkConsolidatePackages(consolidateCmd([serilog]), webview as any, solution, host);
@@ -383,19 +413,22 @@ describe('handleBulkConsolidatePackages', () => {
 });
 
 describe('package icon and README', () => {
-    it('point at nuget.org, in lower case, when nuget.org is a source', async () => {
-        manager.usesNuGetOrg.mockResolvedValue(true);
+    it('send what the manager reads from the package\'s source, with the source a search result names', async () => {
+        manager.packageIcon.mockResolvedValue('https://api.nuget.org/v3-flatcontainer/serilog/4.0.0/icon');
+        manager.packageReadme.mockResolvedValue('data:text/markdown;charset=utf-8;base64,IyBIaQ==');
 
-        await getPackageIcon('Serilog', '4.0.0', webview as any);
-        await getPackageReadme('Serilog', '4.0.0', webview as any);
+        await getPackageIcon('Serilog', '4.0.0', webview as any, 'nuget.org');
+        await getPackageReadme('Company.Core', '1.0.0', webview as any);
 
+        expect(manager.packageIcon).toHaveBeenCalledWith('Serilog', '4.0.0', 'nuget.org');
+        expect(manager.packageReadme).toHaveBeenCalledWith('Company.Core', '1.0.0', undefined);
         expect(lastSent('packageIcon').payload).toEqual({ packageId: 'Serilog', version: '4.0.0', iconUri: 'https://api.nuget.org/v3-flatcontainer/serilog/4.0.0/icon' });
-        expect(lastSent('packageReadme').payload).toEqual({ packageId: 'Serilog', version: '4.0.0', readmeUrl: 'https://api.nuget.org/v3-flatcontainer/serilog/4.0.0/readme' });
+        expect(lastSent('packageReadme').payload).toEqual({ packageId: 'Company.Core', version: '1.0.0', readmeUrl: 'data:text/markdown;charset=utf-8;base64,IyBIaQ==' });
     });
 
-    it('are not shown when nuget.org is not a source, or the sources cannot be read', async () => {
-        manager.usesNuGetOrg.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
-            .mockRejectedValueOnce(new Error('broken config')).mockRejectedValueOnce(new Error('broken config'));
+    it('are none when the source has none, or the sources cannot be read', async () => {
+        manager.packageIcon.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('broken config'));
+        manager.packageReadme.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('broken config'));
 
         for (let i = 0; i < 2; i++) {
             await getPackageIcon('Company.Core', '1.0.0', webview as any);

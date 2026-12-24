@@ -353,6 +353,8 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 await quickOpen(ctx, 'src/Shop.Core/Orders/Order.cs');
+                // the editor as a person sees it once the C# server has the file: its CodeLens (references) above the members
+                if (!await ctx.waitFor(async () => await ctx.win.locator('.editor-group-container.active .codelens-decoration').count() > 0, 120)) ctx.note('no CodeLens in Order.cs');
                 await openToSrc(ctx, await ctx.tree());
                 const entry = ctx.win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: ctx.win.locator('.action-label', { hasText: /^Manage NuGet Packages\.\.\.$/ }) }).first();
                 await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear', menu: { row: 'Shop.Web', x: 420 }, hover: entry });

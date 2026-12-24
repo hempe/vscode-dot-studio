@@ -5,10 +5,11 @@
 // - a test project whose build takes long (a target that sleeps 97 s before the build): Run All, wait until `dotnet build` of it runs
 //   (the process list), press the Testing view's Cancel: the `dotnet build` process and the sleep under it are gone within 10 s, and no
 //   test gets a result after Cancel (a Microsoft.Testing.Platform project built before the slow one has run already and keeps its results)
+// - the same Cancel for a run started with Run Tests in the Solution Explorer's menu (#147)
 import { execFileSync } from 'node:child_process';
 import { rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, expandPath, contextMenu } from './lib.mjs';
 import { testingView, brief } from './lib-testing.mjs';
 
 const windows = process.platform === 'win32';
@@ -109,6 +110,34 @@ try {
         const leaves = t.leaves(await t.walk());
         const results = leaves.filter(e => !['unset', '', 'skipped'].includes(e.state) && resultsBefore.get(e.key) !== e.state);
         check('no test got a result after Cancel (passed, failed or errored)', leaves.length >= 9 && results.length === 0, brief(results.length ? results : leaves));
+    });
+
+    // The 1.7 audit (#147): a run started with Run Tests in the Solution Explorer's menu had no token the Testing view's Cancel reached:
+    // the view showed the run as ended, the build (and its sleep) went on and the tests ran. The slow project of the part above.
+    await part('Cancel of Run Tests from the Solution Explorer stops dotnet build', async () => {
+        const mine = line => line.includes(ws.folder) || line.includes('Shop.Core.XUnit2Tests');
+        const builds = () => processes().filter(line => /dotnet(\.exe)?["]?\s+build\b/.test(line) && mine(line));
+        const sleeps = () => processes().filter(line => windows ? /ping(\.exe)?\s+-n 98 127\.0\.0\.1/.test(line) : /(^|\s|\/)sleep 97\b/.test(line));
+        check('no sleep of an earlier run is running', await t.waitFor(async () => sleeps().length === 0, 15), JSON.stringify(sleeps()));
+        await t.clearResults();
+        const tree = await openSolutionExplorer(win);
+        await expandPath(win, tree, ['Contoso', 'tests']);
+        await contextMenu(win, tree, 'Shop.Core.XUnit2Tests', ['Run Tests']);
+        const sleeping = await t.waitFor(async () => sleeps().length > 0, 180);
+        check('the slow build of the project runs', sleeping, JSON.stringify(builds()));
+        if (!sleeping) return;
+        await t.show();
+        const cancel = win.locator('.part.sidebar .pane-header .action-label[aria-label^="Cancel Test Run"], .part.sidebar .codicon-testing-cancel-icon').first();
+        const visible = await cancel.waitFor({ timeout: 10000 }).then(() => true, () => false);
+        check('the Testing view shows Cancel Test Run for the Solution Explorer\'s run', visible);
+        if (visible) await cancel.click(); else await runCommand(win, 'Test: Cancel Test Run');
+        let after;
+        const gone = await t.waitFor(async () => { after = { builds: builds(), sleeps: sleeps() }; return after.builds.length === 0 && after.sleeps.length === 0; }, 10);
+        check('within 10 s of Cancel dotnet build and its sleep are gone (#147: they ran on)', gone, JSON.stringify(after));
+        await win.waitForTimeout(3000); // deliberate: no test may get a result after Cancel; a late one would come within this
+        const leaves = t.leaves(await t.walk(), 'Shop.Core.XUnit2Tests >');
+        const results = leaves.filter(e => !['unset', '', 'skipped'].includes(e.state));
+        check('no test of the project got a result after Cancel', leaves.length >= 4 && results.length === 0, brief(results.length ? results : leaves));
     });
 } finally {
     await app.close();

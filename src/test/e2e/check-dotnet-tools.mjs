@@ -34,8 +34,6 @@ const ws = prepareWorkspace();
 const home = isolateHome(ws);
 process.env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
 process.env.DOTNET_NOLOGO = '1';
-delete process.env.DOTNET_CLI_HOME;
-delete process.env.NUGET_PACKAGES;
 
 // The tools, packed into the feed's folder (demo-tool in two versions, demo-other), and a library that Browse must not list
 const feedDir = join(ws.work, 'feed');
@@ -88,7 +86,7 @@ const globalVersion = async () => /^demo-tool\s+(\S+)/m.exec(await sh(ws, 'dotne
 if (process.env.TOOLS_THEME_VSIX) await installExtension(ws, process.env.TOOLS_THEME_VSIX);
 const { app, win } = await launch(ws);
 try {
-    const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
+    const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await win.waitForTimeout(500); } return false; };
     const toastText = async () => JSON.stringify(await win.locator('.notification-toast').allInnerTexts());
     const tree = await openSolutionExplorer(win);
     await settle(win, tree);
@@ -125,7 +123,7 @@ try {
         check('Installed has the section of the repository\'s tools and the one of the global tools', /Repository tools \(tool manifest\) \(1\)/.test(body) && /Global tools \(for me only\) \(0\)/.test(body), body.slice(0, 600));
         check('it names the manifest of the repository', samePath(shown, manifestPath), `${shown} vs ${manifestPath}`);
         const row = manager.locator('[role="option"]').filter({ hasText: 'demo-tool' }).first();
-        check('Installed lists demo-tool as the repository\'s (restored now)', await until(async () => /Repository \(tool manifest\)(?!, not restored)/.test(await row.innerText().catch(() => '')), 60), await row.innerText().catch(() => ''));
+        check('Installed lists demo-tool as the repository\'s (restored now)', await until(async () => /Repository \(tool manifest\)(?!, not restored)/.test(await row.innerText({ timeout: 1000 }).catch(() => '')), 60), await row.innerText().catch(() => ''));
         await row.click();
         check('its details show the command as it is typed', await until(async () => await manager.getByText('dotnet demo-tool', { exact: true }).count() > 0, 20));
     });
@@ -168,7 +166,7 @@ try {
             const theme = colors ? `${name} with a black badge text` : name;
             writeFileSync(settingsPath, JSON.stringify({ ...JSON.parse(readFileSync(settingsPath, 'utf8')), 'workbench.colorTheme': name, 'workbench.colorCustomizations': colors ?? {} }, null, 2));
             const workbench = win.locator('.monaco-workbench');
-            for (let i = 0; i < 40 && !kind.test(await workbench.getAttribute('class') ?? ''); i++) await win.waitForTimeout(250);
+            for (let i = 0; i < 40 && !kind.test(await workbench.getAttribute('class', { timeout: 1000 }).catch(() => '') ?? ''); i++) await win.waitForTimeout(250);
             await win.waitForTimeout(1500); // deliberate: the webview's colours follow the theme class a moment later, and there is no state that says they did
             const seen = [];
             for (const tab of ['Installed', 'Browse']) {
@@ -190,11 +188,11 @@ try {
         if (!manager) return;
         await manager.getByRole('tab', { name: 'Updates', exact: true }).click();
         const row = manager.locator('[role="option"]').filter({ hasText: 'demo-tool' }).first();
-        check('Updates offers demo-tool 1.0.0 -> 1.1.0', await until(async () => /v1\.0\.0 → v1\.1\.0/.test(await row.innerText().catch(() => '')), 60), await manager.locator('body').innerText());
+        check('Updates offers demo-tool 1.0.0 -> 1.1.0', await until(async () => /v1\.0\.0 → v1\.1\.0/.test(await row.innerText({ timeout: 1000 }).catch(() => '')), 60), await manager.locator('body').innerText());
         await row.click();
         await manager.getByRole('button', { name: 'Update', exact: true }).click();
         check('Update writes 1.1.0 into the manifest', await until(async () => manifestVersion() === '1.1.0', 120), String(manifestVersion()));
-        check('and Updates is empty again', await until(async () => /All \.NET tools are up to date/.test(await manager.locator('body').innerText()), 60));
+        check('and Updates is empty again', await until(async () => /All \.NET tools are up to date/.test(await manager.locator('body').innerText({ timeout: 1000 })), 60));
     });
 
     await part('browse and install globally', async () => {
@@ -278,7 +276,7 @@ try {
         check('an older version makes the button Update', await button('Update').isEnabled().catch(() => false));
         await button('Update').click();
         check('the downgrade writes 1.0.0 into the manifest', await until(async () => manifestVersion() === '1.0.0', 120), String(manifestVersion()));
-        check('Installed shows 1.0.0', await until(async () => /1\.0\.0/.test(await options().filter({ hasText: 'Repository (tool manifest)' }).first().innerText().catch(() => '')), 30), (await body()).slice(0, 600));
+        check('Installed shows 1.0.0', await until(async () => /1\.0\.0/.test(await options().filter({ hasText: 'Repository (tool manifest)' }).first().innerText({ timeout: 1000 }).catch(() => '')), 30), (await body()).slice(0, 600));
         await options().filter({ hasText: 'Repository (tool manifest)' }).first().click();
         await button('Uninstall').click();
         check('Uninstall takes it out of the manifest (the file stays)', await until(async () => manifestTools() !== undefined && !manifestVersion(), 120), JSON.stringify(manifestTools()));
@@ -299,11 +297,11 @@ try {
         await button('Install').click();
         check('Install for the repository creates the manifest in that folder', await until(async () => manifestFiles().length === 1, 120), JSON.stringify(manifestFiles()));
         check('with the version picked, 1.0.0', await until(async () => manifestVersion() === '1.0.0', 30), JSON.stringify(manifestTools()));
-        check('the header names the new manifest', await until(async () => samePath((await manager.locator('a').filter({ hasText: 'dotnet-tools.json' }).first().innerText().catch(() => '')).trim(), manifestFiles()[0]), 30), (await body()).slice(0, 400));
+        check('the header names the new manifest', await until(async () => samePath((await manager.locator('a').filter({ hasText: 'dotnet-tools.json' }).first().innerText({ timeout: 1000 }).catch(() => '')).trim(), manifestFiles()[0]), 30), (await body()).slice(0, 400));
         check('dotnet demo-tool runs from it', /demo-tool ran/.test(await sh(ws, 'dotnet demo-tool 2>&1')), await sh(ws, 'dotnet demo-tool 2>&1'));
         await tab('Updates');
         const row = options().filter({ hasText: 'demo-tool' }).first();
-        check('Updates offers the repository\'s 1.0.0 -> 1.1.0', await until(async () => /v1\.0\.0 → v1\.1\.0/.test(await row.innerText().catch(() => '')), 60), (await body()).slice(0, 600));
+        check('Updates offers the repository\'s 1.0.0 -> 1.1.0', await until(async () => /v1\.0\.0 → v1\.1\.0/.test(await row.innerText({ timeout: 1000 }).catch(() => '')), 60), (await body()).slice(0, 600));
         await row.click();
         await button('Update').click();
         check('Update writes 1.1.0', await until(async () => manifestVersion() === '1.1.0', 120), JSON.stringify(manifestTools()));
@@ -353,7 +351,7 @@ try {
         check('without Include prerelease the repository\'s 1.1.0 has no update', await until(async () => /All \.NET tools are up to date/.test(await body()), 30), (await body()).slice(0, 600));
         await prerelease().click();
         const row = options().filter({ hasText: 'demo-tool' }).first();
-        check('with it Updates offers 1.1.0 -> 1.2.0-beta.1', await until(async () => /v1\.1\.0 → v1\.2\.0-beta\.1/.test(await row.innerText().catch(() => '')), 30), (await body()).slice(0, 600));
+        check('with it Updates offers 1.1.0 -> 1.2.0-beta.1', await until(async () => /v1\.1\.0 → v1\.2\.0-beta\.1/.test(await row.innerText({ timeout: 1000 }).catch(() => '')), 30), (await body()).slice(0, 600));
         await row.click();
         const withPre = await versionList();
         check('and the Version list has the prerelease', withPre.includes('1.2.0-beta.1') && withPre.includes('1.1.0'), JSON.stringify(withPre));
@@ -385,7 +383,7 @@ try {
             await failed?.getByRole('button', { name: 'Show Output' }).click();
             const output = async () => (await win.locator('.part.panel .view-lines').allInnerTexts().catch(() => [])).join('\n').replace(/\u00a0/g, ' ');
             check('Show Output opens the .NET Tools output with dotnet\'s message about demo-other', await until(async () => /demo-other/i.test(await output()), 20), (await output()).slice(-1200));
-            check('the output is the .NET Tools one', await until(async () => /\.NET Tools/.test(await win.locator('.part.panel').innerText().catch(() => '')), 10), (await win.locator('.part.panel').innerText().catch(() => '')).slice(0, 400));
+            check('the output is the .NET Tools one', await until(async () => /\.NET Tools/.test(await win.locator('.part.panel').innerText({ timeout: 1000 }).catch(() => '')), 10), (await win.locator('.part.panel').innerText().catch(() => '')).slice(0, 400));
         } finally {
             failingDownload = undefined;
             await clearToasts(win);

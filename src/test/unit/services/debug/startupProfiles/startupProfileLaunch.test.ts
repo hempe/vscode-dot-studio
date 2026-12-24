@@ -391,4 +391,30 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
         expect(defaultStartupProject(solution)).toBe(at('Worker'));
         expect(defaultStartupProject({ ...solution, configurationProjects: [{ path: 'Lib/Lib.csproj' }] })).toBeUndefined();
     });
+
+    it('finds the startable projects of a big solution without comparing every project with every other one', () => {
+        // 500 libraries: each project was looked up by normalizing every project path (250,000 normalizations, 17 s of the
+        // extension host while a 500-project solution opened, since the status bar asks after every project change)
+        const names = Array.from({ length: 500 }, (_, i) => `Lib${i}`);
+        const at = (name: string) => path.join(env.workspacePath, name, `${name}.csproj`);
+        type Startable = { isExecutable: boolean; isTestProject: boolean };
+        // Counts the entries read from the project map
+        let read = 0;
+        class CountingMap extends Map<string, Startable> {
+            override *[Symbol.iterator](): MapIterator<[string, Startable]> {
+                for (const entry of super[Symbol.iterator]()) { read++; yield entry; }
+            }
+            override entries(): MapIterator<[string, Startable]> {
+                return this[Symbol.iterator]();
+            }
+        }
+        const solution = {
+            solutionPath,
+            configurationProjects: [...names, 'App'].map(name => ({ path: `${name}/${name}.csproj` })),
+            projects: new CountingMap([...names.map(name => [at(name), { isExecutable: false, isTestProject: false }] as const), [at('App'), { isExecutable: true, isTestProject: false }] as const]),
+        };
+        env.unloaded = [];
+        expect(defaultStartupProject(solution)).toBe(at('App'));
+        expect(read).toBeLessThan(5 * 501);
+    });
 });

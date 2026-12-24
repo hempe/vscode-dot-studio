@@ -37,7 +37,7 @@ export const App: React.FC = () => {
         () => initialNuGetState(document.getElementById('root')?.dataset.includePrerelease === 'true'));
     const {
         data, searchTerm, hasSearched, loading, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
-        activeTab, advisories, managedSources, sourcesError, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
+        activeTab, advisories, managedSources, sourcesError, pickedFolder, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
         selectedPackage, selectedIndex, filterTerm, selectedProjects, selectedVersion, packageIcons, requestedIcons, failedIcons,
         packageReadmes, requestedReadmes, listSource,
     } = state;
@@ -130,8 +130,10 @@ export const App: React.FC = () => {
         searchResults: toReducer,
         error: toReducer,
         packageSources: toReducer,
+        sourceFolderPicked: toReducer,
         packageAdvisories: toReducer,
         packageSourceVersions: toReducer,
+        transitiveDetails: toReducer,
         packageIcon: toReducer,
         packageReadme: toReducer,
         installComplete: toReducer,
@@ -241,11 +243,15 @@ export const App: React.FC = () => {
 
     // Helper function to get package icon URL
     const getPackageIconUrl = (pkg: LocalNuGetPackage): string => {
+        // A package of a local folder source carries the icon read from the .nupkg
+        if (pkg.iconUrl?.startsWith('data:image/')) {
+            return pkg.iconUrl;
+        }
         const packageKey = pkg.id.toLowerCase();
         return packageIcons.get(packageKey) || '';
     };
 
-    // Helper function to request package icon from backend
+    // The icon of a package: the host reads it from the source the package was found on, never from another one (#200)
     const requestPackageIcon = (pkg: LocalNuGetPackage): void => {
         const packageKey = pkg.id.toLowerCase();
 
@@ -253,7 +259,8 @@ export const App: React.FC = () => {
         if (packageIcons.has(packageKey) ||
             requestedIcons.has(packageKey) ||
             failedIcons.has(packageKey) ||
-            !isNuGetOrgPackage(pkg)) {
+            // a folder source's package carries its own icon (or none)
+            pkg.folderSource) {
             return;
         }
 
@@ -264,19 +271,19 @@ export const App: React.FC = () => {
             type: 'getPackageIcon',
             payload: {
                 packageId: pkg.id,
-                version: pkg.currentVersion
+                version: pkg.currentVersion,
+                // a search result names the source it came from
+                ...(pkg.source ? { source: pkg.source } : {}),
             }
         });
     };
 
-    // Helper function to request package README from backend
+    // The README of a package, from the source it was found on (the host reads a private feed's from the package)
     const requestPackageReadme = (pkg: LocalNuGetPackage): void => {
         const packageKey = pkg.id.toLowerCase();
 
         // Skip if we already have the README or already requested it
-        if (packageReadmes.has(packageKey) ||
-            requestedReadmes.has(packageKey) ||
-            !isNuGetOrgPackage(pkg)) {
+        if (packageReadmes.has(packageKey) || requestedReadmes.has(packageKey)) {
             return;
         }
 
@@ -287,30 +294,10 @@ export const App: React.FC = () => {
             type: 'getPackageReadme',
             payload: {
                 packageId: pkg.id,
-                version: pkg.currentVersion
+                version: pkg.currentVersion,
+                ...(pkg.source ? { source: pkg.source } : {}),
             }
         });
-    };
-
-    // Helper function to determine if package is from NuGet.org
-    const isNuGetOrgPackage = (pkg: LocalNuGetPackage): boolean => {
-        // Check if source information is available
-        if (pkg.source) {
-            // Check for NuGet.org URLs (both V2 and V3)
-            const nugetOrgUrls = [
-                'https://api.nuget.org/v3/index.json',
-                'https://www.nuget.org/api/v2',
-                'https://api.nuget.org/v3',
-                'nuget.org'
-            ];
-
-            const source = pkg.source.toLowerCase();
-            return nugetOrgUrls.some(url => source.includes(url.toLowerCase()));
-        }
-
-        // Fallback: assume NuGet.org if no source information
-        // Most packages without explicit source info are likely from NuGet.org
-        return true;
     };
 
     // Helper function to get version options for dropdown
@@ -662,7 +649,8 @@ export const App: React.FC = () => {
                     getAdvisory={advisoryOf}
                     includePrerelease={includePrerelease}
                     packages={filteredPackages}
-                    loading={loading}
+                    // Until the first data comes (Initializing...) the list is loading, not empty
+                    loading={loading || initializing}
                     emptyMessage={t('No packages installed')}
                     loadingMessage={t('Loading installed packages...')}
                     selectedIndex={selectedIndex}
@@ -768,8 +756,9 @@ export const App: React.FC = () => {
                         {selectedUpdatesCount > 0 ? t('Update Selected ({0})', selectedUpdatesCount) : t('Update Selected')}
                     </Button>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {/* wraps as on Installed: a narrow editor or a long feed name moves Select all to the next line instead of past the edge */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         {listSourceSelect}
                         <LabelledCheckbox checked={includePrerelease} onChange={setIncludePrerelease} disabled={initializing}>{t('Include prerelease')}</LabelledCheckbox>
                     {refreshButton}
@@ -799,7 +788,8 @@ export const App: React.FC = () => {
                     getAdvisory={advisoryOf}
                     includePrerelease={includePrerelease}
                     packages={filteredUpdates}
-                    loading={loading}
+                    // Until the first data comes (Initializing...) the list is loading, not empty
+                    loading={loading || initializing}
                     emptyMessage={t('No updates available')}
                     loadingMessage={t('Checking for updates...')}
                     selectedIndex={selectedIndex}
@@ -997,7 +987,7 @@ export const App: React.FC = () => {
                         {selectedConsolidateCount > 0 ? t('Consolidate ({0})', selectedConsolidateCount) : t('Consolidate')}
                     </Button>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', flexWrap: 'wrap' }}>
                     {listSourceSelect}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <Checkbox
@@ -1067,6 +1057,8 @@ export const App: React.FC = () => {
             onAdd={(name, url, location) => sendToNuGetBackend({ type: 'addSource', payload: { name, url, location } })}
             onRemove={name => sendToNuGetBackend({ type: 'removeSource', payload: { name } })}
             onSetEnabled={(name, enabled) => sendToNuGetBackend({ type: 'setSourceEnabled', payload: { name, enabled } })}
+            onPickFolder={() => sendToNuGetBackend({ type: 'pickSourceFolder' })}
+            pickedFolder={pickedFolder}
         />
     );
 
@@ -1103,6 +1095,20 @@ export const App: React.FC = () => {
                 }}>
                     <span style={{ flex: 1 }}>{errorMessage}</span>
                     <Button onClick={() => dispatch({ type: 'errorDismissed' })} appearance="secondary">{t('Dismiss')}</Button>
+                </div>
+            )}
+            {(data.sourceProblems?.length ?? 0) > 0 && !initializing && (
+                // A feed that is down, slow or refusing: the lists may lack its versions and updates (an empty Updates is not "up to date")
+                <div role="alert" data-testid="source-problems" style={{
+                    display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', fontSize: '12px',
+                    background: 'var(--vscode-inputValidation-warningBackground)', border: '1px solid var(--vscode-inputValidation-warningBorder)',
+                    color: 'var(--vscode-foreground)'
+                }}>
+                    <span style={{ flex: 1 }}>
+                        {t('Some package sources could not be read; the lists may lack their versions and updates:')}{' '}
+                        {data.sourceProblems!.map(problem => `${problem.source} ${problem.problem}`).join('; ')}
+                    </span>
+                    <Button onClick={refresh} disabled={loading} appearance="secondary">{t('Refresh')}</Button>
                 </div>
             )}
             <TabPanels tabs={tabs} views={views} activeTab={activeTab} onTabChange={setActiveTab} />

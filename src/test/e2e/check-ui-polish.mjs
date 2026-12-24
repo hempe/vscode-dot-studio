@@ -12,7 +12,7 @@
 // rules the views agree on are checked (the primary button is the right-most of its row, the dialog buttons use the theme's button colours).
 // Sessions: Contoso (Solution Explorer, NuGet, .NET Tools, Error List, Project Properties, Configuration Manager, Startup Projects, Publish,
 // Options, Configure Service Reference, Add New Project, Add New Item, Add New Scaffolded Item and its pages, Reverse Engineer and its three pages
-// (a SQLite database made here; efcpt restored from the copy's tool manifest), the resx editor, Exception Settings), src/__fixtures__/endpoints (Endpoints
+// (a SQLite database made here; efcpt restored from the copy's tool manifest), the resx editor, File Properties, Exception Settings), src/__fixtures__/endpoints (Endpoints
 // Explorer and a .http response), src/__fixtures__/refactorings with the C# extension (the refactoring forms; UI_POLISH_CSHARP=0 skips it).
 // Screenshots of every view, page and theme go to UI_POLISH_RESULTS (default: a new folder under the temp folder), with report.json.
 // SESSIONS=contoso,endpoints,refactorings and VIEWS=a,b (substrings of the view names) narrow a run; THEMES=dark,light,... the themes.
@@ -178,7 +178,7 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
                 if (await button.count()) await button.click(); else await f.getByText(tab, { exact: true }).first().click().catch(() => {});
                 await win.waitForTimeout(tab === 'Browse' ? 4000 : 1500);
                 // the lists are loaded (a small window's run reached the tab while it still said Initializing...)
-                for (let i = 0; i < 120 && /Initializing\.\.\./.test(await f.locator('body').innerText().catch(() => '')); i++) await win.waitForTimeout(500);
+                for (let i = 0; i < 120 && /Initializing\.\.\./.test(await f.locator('body').innerText({ timeout: 1000 }).catch(() => '')); i++) await win.waitForTimeout(500);
                 // the first package: its details
                 await f.locator('.package-item, [role=option]').first().click({ timeout: 3000 }).catch(() => {});
                 await win.waitForTimeout(800);
@@ -194,7 +194,7 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
                 const button = f.getByRole('tab', { name: new RegExp(`^${tab}`) }).first();
                 if (await button.count()) await button.click(); else await f.getByText(tab, { exact: true }).first().click().catch(() => {});
                 await win.waitForTimeout(tab === 'Browse' ? 4000 : 1500);
-                for (let i = 0; i < 120 && /Initializing\.\.\./.test(await f.locator('body').innerText().catch(() => '')); i++) await win.waitForTimeout(500);
+                for (let i = 0; i < 120 && /Initializing\.\.\./.test(await f.locator('body').innerText({ timeout: 1000 }).catch(() => '')); i++) await win.waitForTimeout(500);
                 await f.locator('.package-item, [role=option]').first().click({ timeout: 3000 }).catch(() => {});
                 await win.waitForTimeout(800);
             }]),
@@ -325,6 +325,16 @@ if (wanted(process.env.SESSIONS, 'contoso')) {
         await auditView('contoso', ws, win, 'Resource editor', async () => {
             await rowByName(tree, 'Strings.resx').dblclick();
             return remember(await newFrame(win, /Neutral value/, known, 30));
+        });
+        await closeEditors(win);
+
+        // File Properties (F4) of a .resx, once MSBuild has answered (the fields enabled, the badges there)
+        await auditView('contoso', ws, win, 'File Properties', async () => {
+            await contextMenu(win, tree, 'Strings.resx', ['Properties']);
+            const f = remember(await newFrame(win, /Strings\.resx\s+Project: Shop\.Web/, known, 30));
+            for (let i = 0; i < 180 && !(await f.locator('#item-type').isEnabled({ timeout: 1000 }).catch(() => false)
+                && await f.getByText('Asking MSBuild', { exact: false }).count() === 0); i++) await win.waitForTimeout(500);
+            return f;
         });
         await closeEditors(win);
 

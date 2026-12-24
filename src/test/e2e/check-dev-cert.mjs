@@ -17,7 +17,6 @@
 // - `dotnet` missing from VS Code's PATH: Ctrl+F5 shows nothing about the certificate
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { prepareWorkspace, repo, launch, openSolutionExplorer, settle, check, part, runCommand, toasts, waitForToast, clearToasts,
     terminalText, contextMenu, expandPath, pickQuick, screenshotFailure } from './lib.mjs';
@@ -35,8 +34,8 @@ const launchSettings = () => {
     settings.profiles.http.applicationUrl = HTTP_URL;
     return JSON.stringify(settings, null, 2);
 };
-// The real package folder: the isolated HOME would otherwise download every package again
-const packages = process.env.NUGET_PACKAGES ?? join(homedir(), '.nuget', 'packages');
+// The package cache lib.mjs gives the checks (shared by them, never the user's): a cache in each run's HOME would download every package again
+const packages = process.env.NUGET_PACKAGES;
 
 /** A copy of the sample with Shop.Web on `profile`, and the environment of its own certificate store */
 function workspace(profile, settings = {}) {

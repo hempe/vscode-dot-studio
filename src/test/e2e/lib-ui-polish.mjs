@@ -66,7 +66,9 @@ export function auditPage({ base, scope, contrastOnly }) {
     // a disabled control and the text of its label (WCAG exempts inactive controls)
     const disabled = el => !!el.closest(':disabled, [aria-disabled=true], [disabled]') || !!el.closest('label')?.querySelector('input:disabled, select:disabled');
     const isIcon = el => el.classList.contains('codicon') || /codicon/i.test(getComputedStyle(el).fontFamily) || el.classList.contains('theme-glyph');
-    const norm = family => family.replace(/["']/g, '').split(',').map(f => f.trim().toLowerCase()).filter(Boolean).join(',');
+    // BlinkMacSystemFont is Chromium's old name of system-ui: the computed style of an element says "system-ui" where the variable of
+    // VS Code's font on macOS says BlinkMacSystemFont (run 51485170793: 40 "font" findings per theme, the same font)
+    const norm = family => family.replace(/["']/g, '').split(',').map(f => f.trim().toLowerCase()).filter(Boolean).map(f => f === 'blinkmacsystemfont' ? 'system-ui' : f).join(',');
     const uiFont = norm(rootStyle.getPropertyValue('--vscode-font-family'));
     const editorFont = norm(rootStyle.getPropertyValue('--vscode-editor-font-family'));
     const snippet = el => (ownText(el) || el.value || el.getAttribute('aria-label') || el.className || '').toString().slice(0, 40);

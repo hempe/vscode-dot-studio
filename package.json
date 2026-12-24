@@ -997,6 +997,26 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.updateOpenApiReference",
+        "title": "%command.shinobi.solutionExplorer.updateOpenApiReference.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.configureOpenApiReference",
+        "title": "%command.shinobi.solutionExplorer.configureOpenApiReference.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.viewOpenApiGeneratedCode",
+        "title": "%command.shinobi.solutionExplorer.viewOpenApiGeneratedCode.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.removeOpenApiReference",
+        "title": "%command.shinobi.solutionExplorer.removeOpenApiReference.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.startNewInstance",
         "title": "%command.shinobi.solutionExplorer.startNewInstance.title%",
         "category": ".NET"
@@ -1224,6 +1244,21 @@
       {
         "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
         "title": "%command.shinobi.solutionExplorer.addToProject.addServiceReference.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.copy",
+        "title": "%command.shinobi.errorList.copy.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.showErrorHelp",
+        "title": "%command.shinobi.errorList.showErrorHelp.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.errorList.goToLocation",
+        "title": "%command.shinobi.errorList.goToLocation.title%",
         "category": ".NET"
       }
     ],
@@ -1509,9 +1544,24 @@
           "group": "04_group@2"
         },
         {
+          "command": "shinobi.solutionExplorer.setStartupProject",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'library'",
+          "group": "04_group@1"
+        },
+        {
           "command": "shinobi.solutionExplorer.pack",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'library'",
           "group": "09_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.pack",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'startupLibrary'",
+          "group": "09_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.setStartupProject",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue == 'notStartable'",
+          "group": "04_group@1"
         },
         {
           "command": "shinobi.solutionExplorer.reloadProject",
@@ -1666,6 +1716,31 @@
         {
           "command": "shinobi.solutionExplorer.updateGrpcReference",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'grpcReference' && contextValue == 'url'",
+          "group": "02_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.openFile",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference'",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.configureOpenApiReference",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference'",
+          "group": "03_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.viewOpenApiGeneratedCode",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference'",
+          "group": "03_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeOpenApiReference",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference'",
+          "group": "04_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.updateOpenApiReference",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'openApiReference' && contextValue == 'url'",
           "group": "02_group@1"
         },
         {
@@ -2004,6 +2079,21 @@
           "group": "02_group@2"
         },
         {
+          "command": "shinobi.errorList.copy",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow'",
+          "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.errorList.showErrorHelp",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow' && errorListHasHelp",
+          "group": "01_group@2"
+        },
+        {
+          "command": "shinobi.errorList.goToLocation",
+          "when": "webviewId == 'shinobi.errorList' && webviewSection == 'errorListRow'",
+          "group": "02_group@1"
+        },
+        {
           "command": "shinobi.nuget.blockUpdates",
           "when": "webviewId == 'shinobi.nugetPackageManager' && webviewSection == 'nugetPackage' && !nugetUpdatesBlocked",
           "group": "01_updates@1"
@@ -2325,6 +2415,22 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.updateOpenApiReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.configureOpenApiReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.viewOpenApiGeneratedCode",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeOpenApiReference",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.startNewInstance",
           "when": "false"
         },
@@ -2506,6 +2612,18 @@
         },
         {
           "command": "shinobi.solutionExplorer.addToProject.addServiceReference",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.copy",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.showErrorHelp",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.errorList.goToLocation",
           "when": "false"
         }
       ],

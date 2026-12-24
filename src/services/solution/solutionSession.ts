@@ -129,8 +129,8 @@ export class SolutionSession {
 
     /**
      * Discovers and selects the solution to use based on workspace contents
-     * Implements the new discovery logic: single solution auto-selected,
-     * multiple solutions prompt user selection, no solution offers creation
+     * (SolutionDiscovery.discover): a solution directly in the folder, several asked for once, projects without any solution as a
+     * temporary solution; else nothing (#142)
      */
     async discoverAndInitializeSolution(): Promise<Solution | null> {
         // A solution or filter is being opened (Save As Solution Filter, Open Solution...): that one, not the remembered one. A tree

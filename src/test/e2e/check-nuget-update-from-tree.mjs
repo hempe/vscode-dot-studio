@@ -30,7 +30,7 @@ try {
         let note = '';
         for (let i = 0; i < 90 && !note; i++) {
             await win.waitForTimeout(1000);
-            note = (await rowByName(tree, 'Serilog (4.2.0)').locator('.node-note').innerText().catch(() => '')).trim();
+            note = (await rowByName(tree, 'Serilog (4.2.0)').locator('.node-note').innerText({ timeout: 1000 }).catch(() => '')).trim();
         }
         check('Serilog (4.2.0) notes a newer version, muted ("x.y.z available")', /^\d+\.\d+\.\d+ available$/.test(note), note);
     });

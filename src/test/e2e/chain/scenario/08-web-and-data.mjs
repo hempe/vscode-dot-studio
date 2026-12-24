@@ -3,16 +3,20 @@
 // forms (Add Migration, Update Database). Each image of capture.sh's chapter 8 scenes is the `capture` of the step that reaches its state
 // (1.9 plan, section 4; CM3): publish.png (8.2), publish-container.png (8.3), resx-editor.png (8.4), http-files.png (8.5),
 // scaffolding.png (8.7), grpc.gif (8.8), entity-framework-add-migration.png (8.11), entity-framework.gif (8.12),
-// entity-framework-update-database.png (8.13). EF6's form (entity-framework-6-enable-migrations.png) is the side tour S-ef6 (its own folder).
+// entity-framework-update-database.png (8.13); CM5: publish-azure.png and publish-azure-published.png (8.17, 8.18), scaffolding-list.png
+// and scaffolding-api-endpoints.png (8.20, 8.21), openapi-add.png and openapi-connected-services.png (8.23, 8.24),
+// service-reference-config.png (8.26), ef-reverse-engineer-connection/-objects/-options.png (8.28-8.30), dev-cert.gif (8.33). EF6's form (entity-framework-6-enable-migrations.png) is the side tour S-ef6 (its own folder).
 //
 // A HOME of its own (`ownHome`, runner/fixtures.mjs): the user's NuGet.Config is never read; dotnet-ef comes from the sample's tool manifest.
 //
 // Fixtures -> how they enter the chain: chapter 2's checkpoint (Contoso as the sample). Shop.Api for the .http file runs outside VS Code on
 // port 5280 (its http profile, as capture.sh), started and stopped by the steps. The gRPC reference of 8.8 and the model change and
 // migration of 8.10-8.13 are taken out again by a clean-up step, so the chapters after this one see the plain sample.
-import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { buildContoso, collapseAll, CONTOSO_OUTPUTS, doNotDisturb, expandUnder, frameWith, fresh, homeEnv, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
@@ -37,7 +41,7 @@ function projectAsSample(ctx, project) {
     const sample = join(ctx.L.repo, SAMPLE, project);
     for (const path of filesOf(sample)) if (read(ctx, `${project}/${path}`) !== readFileSync(join(sample, path), 'utf8')) writeFileSync(ctx.at(project, path), readFileSync(join(sample, path)));
     for (const path of filesOf(ctx.at(project))) if (!existsSync(join(sample, path))) rmSync(ctx.at(project, path), { force: true });
-    for (const dir of ['Protos']) if (existsSync(ctx.at(project, dir)) && !existsSync(join(sample, dir))) rmSync(ctx.at(project, dir), { recursive: true, force: true });
+    for (const dir of ['Protos', 'OpenAPIs', 'Views', 'Connected Services']) if (existsSync(ctx.at(project, dir)) && !existsSync(join(sample, dir))) rmSync(ctx.at(project, dir), { recursive: true, force: true });
 }
 const projectIsSample = (ctx, project) => {
     const sample = join(ctx.L.repo, SAMPLE, project);
@@ -69,6 +73,155 @@ const endpointsHeader = ctx => ctx.win.locator('.pane-header', { hasText: 'Endpo
 const endpointRows = ctx => ctx.win.locator('.pane', { has: endpointsHeader(ctx) }).locator('.monaco-list-row').evaluateAll(all => all.map(row =>
     [row.querySelector('.label-name'), row.querySelector('.label-description')].map(part => part?.textContent.trim()).filter(Boolean).join(' '))).catch(() => []);
 
+/**
+ * Publish to Azure App Service against a stand-in (as check-publish.mjs and capture.sh): Azure Resource Manager and the apps' Kudu on one
+ * local server with invented subscriptions and apps, the Azure CLI's sign-in by a stand-in `az` first in VS Code's PATH, a stand-in
+ * xdg-open for the site (the desktop's browser must not open). VS Code gets the addresses at its start (the chapter's launch), so the port
+ * and the folder are fixed for the run; the server and `az` are made by the step that needs them.
+ */
+const AZURE_PORT = 41000 + (process.pid % 2000);
+const AZURE_URL = `http://127.0.0.1:${AZURE_PORT}`;
+const FAKE_BIN = join(tmpdir(), `shinobi-chain-fake-az-${process.pid}`);
+const AZURE_ENV = {
+    SHINOBI_AZURE_ARM_URL: `${AZURE_URL}/arm`, SHINOBI_AZURE_KUDU_URL: `${AZURE_URL}/kudu/{host}`,
+    PATH: `${FAKE_BIN}${delimiter}${process.env.PATH}`, ...(process.platform === 'linux' ? { BROWSER: join(FAKE_BIN, 'xdg-open') } : {}),
+};
+const PROD = 'b3f6a1c2-4d5e-4f60-9a7b-1c2d3e4f5a6b';
+const DEV = 'e7c1d2b3-8a9f-4e10-b2c3-d4e5f6a7b8c9';
+const azureSite = (sub, group, name, kind) => ({
+    id: `/subscriptions/${sub}/resourceGroups/${group}/providers/Microsoft.Web/sites/${name}`, name, kind, location: 'West Europe',
+    properties: { resourceGroup: group, defaultHostName: `${name}.azurewebsites.net`, hostNameSslStates: [
+        { name: `${name}.azurewebsites.net`, hostType: 'Standard' }, { name: `${name}.scm.azurewebsites.net`, hostType: 'Repository' }] },
+});
+const AZURE_SITES = {
+    [PROD]: [azureSite(PROD, 'contoso-shop-rg', 'contoso-shop', 'app,linux'), azureSite(PROD, 'contoso-shop-rg', 'contoso-shop-staging', 'app,linux'),
+        azureSite(PROD, 'contoso-shop-rg', 'contoso-shop-jobs', 'functionapp,linux'), azureSite(PROD, 'contoso-tools-rg', 'contoso-status', 'app,linux'),
+        azureSite(PROD, 'contoso-legacy-rg', 'contoso-intranet', 'app')],
+    [DEV]: [azureSite(DEV, 'contoso-dev-rg', 'contoso-shop-dev', 'app,linux')],
+};
+let azure;
+/** The stand-in for Azure (ARM and Kudu) and the stand-in `az` (signed in as alex.morgan@contoso.com); { deployed } counts the zip deploys */
+async function startAzure() {
+    if (azure) return azure;
+    mkdirSync(FAKE_BIN, { recursive: true });
+    const token = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ upn: 'alex.morgan@contoso.com' })).toString('base64url')}.sig`;
+    const answer = JSON.stringify({ accessToken: token, subscription: PROD, tenant: 't', tokenType: 'Bearer' });
+    if (process.platform === 'win32') writeFileSync(join(FAKE_BIN, 'az.cmd'), `@echo ${answer}\r\n`);
+    else {
+        writeFileSync(join(FAKE_BIN, 'az'), `#!/bin/sh\necho '${answer}'\n`, { mode: 0o755 });
+        writeFileSync(join(FAKE_BIN, 'xdg-open'), `#!/bin/sh\necho "$@" >> '${join(FAKE_BIN, 'opened-urls.log')}'\n`, { mode: 0o755 });
+    }
+    const state = { deployed: 0, polls: 0 };
+    const server = createServer((req, res) => {
+        const url = new URL(req.url, 'http://x');
+        const send = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
+        if (url.pathname === '/arm/subscriptions') return send(200, { value: [
+            { subscriptionId: PROD, displayName: 'Contoso Production', state: 'Enabled', tenantId: 't' },
+            { subscriptionId: DEV, displayName: 'Contoso Sandbox', state: 'Enabled', tenantId: 't' }] });
+        const list = /^\/arm\/subscriptions\/([^/]+)\/providers\/Microsoft\.Web\/sites$/.exec(url.pathname);
+        if (list) return send(200, { value: AZURE_SITES[list[1]] ?? [] });
+        const found = Object.values(AZURE_SITES).flat().find(site => url.pathname === `/arm${site.id}`);
+        if (found) return send(200, found);
+        const deploy = /^\/kudu\/([^/]+)\/api\/zipdeploy$/.exec(url.pathname);
+        if (deploy && req.method === 'POST') {
+            req.resume();
+            req.on('end', () => { state.polls = 0; send(202, {}, { Location: `${AZURE_URL}/kudu/${deploy[1]}/api/deployments/latest` }); });
+            return undefined;
+        }
+        if (/^\/kudu\/[^/]+\/api\/deployments\/latest$/.test(url.pathname)) {
+            if (++state.polls < 3) return send(202, { complete: false, status: 1, progress: 'Extracting the zip' });
+            state.deployed++;
+            return send(200, { complete: true, status: 4, status_text: '' });
+        }
+        return send(404, { error: { code: 'NotFound', message: `no ${url.pathname}` } });
+    });
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(AZURE_PORT, '127.0.0.1', resolve); });
+    azure = { state, close: () => { server.close(); azure = undefined; } };
+    return azure;
+}
+process.once('exit', () => { azure?.close(); rmSync(FAKE_BIN, { recursive: true, force: true }); });
+const PROFILES = 'src/Shop.Web/Properties/PublishProfiles';
+
+/** OpenAPI: the catalog of Shop.Api as a document, served on Shop.Api's port by the run (as capture.sh's stand-in) */
+const CATALOG_OPENAPI = {
+    openapi: '3.0.1',
+    info: { title: 'Shop.Api | catalog', version: '1.0.0' },
+    paths: {
+        '/api/products': { get: { tags: ['Products'], operationId: 'GetProducts', responses: { 200: { description: 'OK', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Product' } } } } } } } },
+        '/api/prices/{product}': {
+            get: {
+                tags: ['Prices'], operationId: 'GetPrice',
+                parameters: [
+                    { name: 'product', in: 'path', required: true, schema: { type: 'string' } },
+                    { name: 'quantity', in: 'query', schema: { type: 'integer', format: 'int32', default: 1 } },
+                ],
+                responses: { 200: { description: 'OK', content: { 'application/json': { schema: { $ref: '#/components/schemas/Quote' } } } } },
+            },
+        },
+    },
+    components: {
+        schemas: {
+            Product: { type: 'object', properties: { name: { type: 'string' }, price: { type: 'number', format: 'double' } } },
+            Quote: { type: 'object', properties: { net: { type: 'number', format: 'double' }, discount: { type: 'number', format: 'double' }, total: { type: 'number', format: 'double' } } },
+        },
+    },
+};
+const CATALOG_URL = `${API_URL}/openapi/catalog.json`;
+let openapi;
+async function startOpenApi() {
+    if (openapi) return;
+    const server = createServer((req, res) => {
+        if (req.url === '/openapi/catalog.json') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(CATALOG_OPENAPI, null, 2)); return; }
+        res.writeHead(404); res.end();
+    });
+    // (localhost: IPv4 and IPv6, whichever the extension's download takes)
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(5280, resolve); });
+    openapi = server;
+}
+function stopOpenApi() { openapi?.close(); openapi = undefined; }
+process.once('exit', stopOpenApi);
+
+/** A WCF reference as Visual Studio makes it (check-service-reference-config's WSDL): Connected Services/CatalogService of Shop.Web */
+const SERVICE_REFERENCE = 'src/Shop.Web/Connected Services/CatalogService';
+const CONNECTED_SERVICE_JSON = `{
+  "ProviderId": "Microsoft.VisualStudio.ConnectedService.Wcf",
+  "Version": "15.0.40203.910",
+  "GettingStartedDocument": {
+    "Uri": "https://go.microsoft.com/fwlink/?linkid=858517"
+  },
+  "ExtendedData": {
+    "inputs": [
+      "https://catalog.contoso.com/CatalogService.svc?wsdl"
+    ],
+    "collectionTypes": [
+      "System.Collections.Generic.List\`1",
+      "System.Collections.Generic.Dictionary\`2"
+    ],
+    "namespaceMappings": [
+      "*, Shop.Web.CatalogService"
+    ],
+    "outputFile": "Reference.cs",
+    "targetFramework": "net10.0",
+    "typeReuseMode": "All"
+  }
+}
+`;
+
+/** Entity Framework > Reverse Engineer...: a SQLite database of the workspace (as check-ef-reverse-engineer and capture.sh) */
+const SHOP_DB = 'shop.db';
+const SHOP_DB_SQL = `CREATE TABLE Customers (Id INTEGER PRIMARY KEY, Name TEXT NOT NULL, Email TEXT);
+CREATE TABLE Orders (Id INTEGER PRIMARY KEY, CustomerId INTEGER NOT NULL REFERENCES Customers(Id), Total REAL NOT NULL);
+CREATE TABLE Products (Id INTEGER PRIMARY KEY, Name TEXT NOT NULL, Price REAL NOT NULL);
+CREATE TABLE AuditLog (Id INTEGER PRIMARY KEY, Text TEXT);
+CREATE VIEW BigOrders AS SELECT Id, Total FROM Orders WHERE Total > 100;`;
+const TOOLS = '.config/dotnet-tools.json';
+/** The Reverse Engineer wizard (its first page has the provider) */
+const reverseEngineer = (ctx, seconds = 60) => frameWith(ctx, /Database provider/, seconds);
+
+/** The HTTPS development certificate notification (docs/run-and-debug.md): Shop.Web's launch configuration on its https profile */
+const LAUNCH = '.vscode/launch.json';
+const CERT_TOAST = /HTTPS development certificate/;
+
 /** gRPC: the proto file of grpc-dotnet's Greeter example */
 const GITHUB_PROTO = 'https://raw.githubusercontent.com/grpc/grpc-dotnet/master/examples/Greeter/Proto/greet.proto';
 const WEB_PROJECT = 'src/Shop.Web/Shop.Web.csproj';
@@ -97,7 +250,7 @@ export default {
     id: 8, title: 'Web and data', from: 'checkpoint-2',
     leaves: 'Contoso built (Debug), as the sample: no gRPC reference, no model change or migration, nothing running; dotnet-ef restored',
     // (the C# extension's "not part of the open workspace" notification came now and then over the NuGet manager's custom editor)
-    launch: { csharp: true, ownHome: true, userSettings: { 'dotnet.server.suppressMiscellaneousFilesToasts': true } },
+    launch: { csharp: true, ownHome: true, env: AZURE_ENV, userSettings: { 'dotnet.server.suppressMiscellaneousFilesToasts': true } },
     steps: [
         {
             id: '8.1', title: 'Build Solution builds every project; dotnet-ef restored from the tool manifest', budget: 900,
@@ -168,6 +321,84 @@ export default {
                 file: 'docs/images/publish-container.png', panel: 'closed',
                 shows: async ctx => [{ name: 'the container settings', locator: ctx.state.publish.getByText('Publish to a container registry') }],
             },
+        },
+        {
+            id: '8.17', title: 'Target > Azure App Service: signed in through the Azure CLI, the subscription\'s Linux apps by resource group, the App list open', budget: 150,
+            tour: {
+                do: 'Pick **Azure App Service** as the **Target**; open the **App** list.',
+                expect: 'Signed in as alex.morgan@contoso.com (Azure CLI), Subscription Contoso Production, Operating system Linux, Resource group contoso-shop-rg; the App list: contoso-shop and contoso-shop-staging.',
+                doc: 'docs/publish.md',
+            },
+            run: async ctx => {
+                await startAzure();
+                const form = ctx.state.publish ?? await publishForm(ctx);
+                ctx.state.publish = form;
+                await pick(form, 'new-target', 'Azure App Service');
+                await ctx.waitFor(async () => /Signed in as alex\.morgan@contoso\.com \(Azure CLI\)/.test(await body(form)), 60);
+                await form.locator('#azure-app').click();
+                await form.getByRole('option', { name: 'contoso-shop', exact: true }).waitFor({ timeout: 30000 });
+                ctx.state.apps = (await form.getByRole('option').allInnerTexts()).map(t => t.trim());
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [
+                { id: '8.17/signed-in', check: async ctx => { const text = await body(ctx.state.publish); return { ok: /Signed in as alex\.morgan@contoso\.com \(Azure CLI\)/.test(text) && /Contoso Production/.test(text), detail: text.slice(0, 600) }; } },
+                { id: '8.17/apps', check: async ctx => ({ ok: json(ctx.state.apps) === json(['contoso-shop', 'contoso-shop-staging']), detail: json(ctx.state.apps) }) },
+            ],
+            capture: {
+                file: 'docs/images/publish-azure.png', box: { x: 0, y: 0, width: 1600, height: 600 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the App list', locator: ctx.state.publish.getByRole('option', { name: 'contoso-shop', exact: true }) }],
+            },
+        },
+        {
+            id: '8.18', title: 'contoso-shop, Finish, Publish: zip deployed to the stand-in; "Published to https://contoso-shop.azurewebsites.net."', budget: 420,
+            tour: {
+                do: 'Pick **contoso-shop**; click **Finish**, then **Publish**; answer VS Code\'s question to open the site with **Cancel**.',
+                expect: 'The profile contoso-shop - Zip Deploy is written and selected; the tab says "Published to https://contoso-shop.azurewebsites.net." with Open site and the profile\'s summary.',
+                doc: 'docs/publish.md',
+            },
+            run: async ctx => {
+                const form = ctx.state.publish ?? await publishForm(ctx);
+                const stand = await startAzure();
+                await form.getByRole('option', { name: 'contoso-shop', exact: true }).click();
+                await form.getByRole('button', { name: 'Finish' }).click();
+                await ctx.waitFor(async () => /Target Azure App Service \(Linux\)/.test(await body(form)), 30);
+                const before = stand.state.deployed;
+                await form.getByRole('button', { name: 'Publish', exact: true }).click();
+                await ctx.waitFor(async () => /Published to https:\/\/contoso-shop\.azurewebsites\.net\./.test(await body(form)), 360, 1000);
+                ctx.state.deployed = stand.state.deployed - before;
+                // VS Code's question before it opens the site (LaunchSiteAfterPublish): Cancel
+                const ask = await ctx.L.modal(ctx.win, 20);
+                ctx.state.ask = ask?.text ?? '';
+                if (ask) await ask.press(ask.buttons.find(b => /Cancel/.test(b)) ?? ask.buttons.at(-1));
+                // the publish's terminal (dotnet publish) is done: closed, it no longer covers the summary
+                await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [
+                { id: '8.18/published', check: async ctx => { const text = await body(ctx.state.publish); return { ok: /Published to https:\/\/contoso-shop\.azurewebsites\.net\./.test(text) && ctx.state.deployed === 1, detail: `${ctx.state.deployed} deploy(s); ${text.slice(0, 600)}` }; } },
+                {
+                    id: '8.18/profile',
+                    check: async ctx => {
+                        const files = existsSync(ctx.at(PROFILES)) ? readdirSync(ctx.at(PROFILES)) : [];
+                        return { ok: files.some(f => /Zip Deploy\.pubxml$/.test(f)) && /contoso-shop\.azurewebsites\.net/.test(ctx.state.ask), detail: `${json(files)} | ${ctx.state.ask}` };
+                    },
+                },
+            ],
+            capture: {
+                file: 'docs/images/publish-azure-published.png', box: { x: 0, y: 0, width: 1600, height: 520 }, panel: 'closed',
+                shows: async ctx => [{ name: 'Published to', locator: ctx.state.publish.getByText(/Published to https:\/\/contoso-shop/).first() }],
+            },
+        },
+        {
+            id: '8.19', title: 'Clean-up: the Zip Deploy profile deleted, the stand-in for Azure stopped', budget: 60,
+            tour: { do: '(the sample as it was: the tab closed, PublishProfiles deleted)', expect: 'Shop.Web has no publish profile.' },
+            run: async ctx => {
+                await fresh(ctx);
+                rmSync(ctx.at(PROFILES), { recursive: true, force: true });
+                azure?.close();
+            },
+            expect: [{ id: '8.19/no-profile', check: async ctx => ({ ok: !existsSync(ctx.at(PROFILES)), detail: PROFILES }) }],
         },
         {
             id: '8.4', title: 'Labels.resx opens in the resource editor: a column per culture, the missing German value marked', budget: 120,
@@ -276,7 +507,7 @@ export default {
         {
             id: '8.7', title: 'Add > New Scaffolded Item...: Razor Pages using Entity Framework (CRUD) on Customer and the sample\'s DbContext', budget: 150,
             tour: {
-                do: 'Right-click **Shop.Web** > **Add** > **New Scaffolded Item...**; double-click **Razor Pages using Entity Framework (CRUD)**; pick **Customer** as the model class.',
+                do: 'Right-click **Shop.Web** > **Add** > **New Scaffolded Item...**; select **Razor Pages using Entity Framework (CRUD)** and click **Add**; pick **Customer** as the model class.',
                 expect: 'The page offers the classes of Shop.Web; Customer is the model, ShopDbContext the DbContext, SQLite the provider (fixed by the project).',
                 doc: 'docs/scaffolding.md',
             },
@@ -289,7 +520,8 @@ export default {
                 const wiz = ctx.state.wiz = await frameWith(ctx, /Add New Scaffolded Item/, 60);
                 if (!wiz) throw new Error('the scaffolding tab did not open');
                 await ctx.pose({ panel: 'closed', toasts: 'clear' });
-                await wiz.getByRole('option', { name: 'Razor Pages using Entity Framework (CRUD)', exact: true }).dblclick();
+                await wiz.getByRole('option', { name: 'Razor Pages using Entity Framework (CRUD)', exact: true }).click();
+                await wiz.getByRole('button', { name: 'Add', exact: true }).click();
                 await wiz.getByRole('heading', { name: 'Add Razor Pages using Entity Framework (CRUD)' }).waitFor({ timeout: 30000 });
                 await wiz.locator('#model').click();
                 ctx.state.models = await wiz.getByRole('option').allInnerTexts();
@@ -315,6 +547,85 @@ export default {
                 file: 'docs/images/scaffolding.png', panel: 'closed',
                 shows: async ctx => [{ name: 'the Razor Pages page', locator: ctx.state.wiz.getByRole('heading', { name: 'Add Razor Pages using Entity Framework (CRUD)' }) }],
             },
+        },
+        {
+            id: '8.20', title: 'Shop.Web with MVC views and Razor components: the scaffolders\' list has every category; Razor Component selected', budget: 150,
+            tour: {
+                do: 'Add **Views/Home/Index.cshtml** and `builder.Services.AddRazorComponents();` to **Program.cs** of Shop.Web; right-click **Shop.Web** > **Add** > **New Scaffolded Item...**; select **Razor Component**.',
+                expect: 'The list as Visual Studio\'s for such a project: the MVC controllers, Razor View - Empty and Razor View, the API controllers, API with read/write endpoints (with and without Entity Framework), the Razor Pages, Razor Component and Razor Components using Entity Framework (CRUD), and Identity; Razor Component\'s description at the right.',
+                doc: 'docs/scaffolding.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                mkdirSync(ctx.at('src/Shop.Web/Views/Home'), { recursive: true });
+                writeFileSync(ctx.at('src/Shop.Web/Views/Home/Index.cshtml'), '<h1>Home</h1>\n');
+                const program = read(ctx, 'src/Shop.Web/Program.cs');
+                writeFileSync(ctx.at('src/Shop.Web/Program.cs'), program.replace(/^var app = builder\.Build\(\);/m, 'builder.Services.AddRazorComponents();\nvar app = builder.Build();'));
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Add', 'New Scaffolded Item...']);
+                const wiz = ctx.state.wiz = await frameWith(ctx, /Add New Scaffolded Item/, 60);
+                if (!wiz) throw new Error('the scaffolding tab did not open');
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await wiz.getByRole('option', { name: 'Razor View', exact: true }).waitFor({ timeout: 30000 });
+                await wiz.getByRole('option', { name: 'Razor Component', exact: true }).click();
+                ctx.state.scaffolders = (await wiz.getByRole('listbox', { name: 'Scaffolders' }).getByRole('option').allInnerTexts()).map(t => t.split('\n')[0].trim());
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '8.20/every-category',
+                check: async ctx => {
+                    const list = ctx.state.scaffolders ?? [];
+                    const wanted = ['Razor View - Empty', 'Razor View', 'API with read/write endpoints', 'Razor Component', 'Razor Components using Entity Framework (CRUD)'];
+                    return { ok: wanted.every(name => list.includes(name)), detail: json(list) };
+                },
+            }],
+            capture: {
+                file: 'docs/images/scaffolding-list.png', box: { x: 0, y: 0, width: 1600, height: 720 }, panel: 'closed',
+                shows: async ctx => [{ name: 'Razor Component', locator: ctx.state.wiz.getByRole('option', { name: 'Razor Component', exact: true }) }],
+            },
+        },
+        {
+            id: '8.21', title: 'API with read/write endpoints, Add: its page with Customer as the model class, CustomerEndpoints, Enable OpenAPI', budget: 120,
+            tour: {
+                do: 'Select **API with read/write endpoints**, click **Add**; pick **Customer** as the model class.',
+                expect: 'Model class Customer (Shop.Web.Models), Endpoint class CustomerEndpoints, Enable OpenAPI ticked, with Back, Cancel and Add.',
+                doc: 'docs/scaffolding.md',
+            },
+            run: async ctx => {
+                const wiz = ctx.state.wiz ?? await frameWith(ctx, /Add New Scaffolded Item/, 60);
+                await wiz.getByRole('option', { name: 'API with read/write endpoints', exact: true }).click();
+                await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+                await wiz.getByRole('heading', { name: 'Add API with read/write endpoints' }).waitFor({ timeout: 30000 });
+                await wiz.locator('#model').click();
+                await wiz.getByRole('option', { name: /^Customer \(/ }).first().click();
+                await ctx.waitFor(async () => await wiz.locator('#name').inputValue().catch(() => '') === 'CustomerEndpoints', 15, 250);
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '8.21/customer-endpoints',
+                check: async ctx => {
+                    const wiz = ctx.state.wiz;
+                    const model = (await wiz.locator('#model').innerText().catch(() => '')).trim();
+                    const name = await wiz.locator('#name').inputValue().catch(() => '');
+                    const openApi = await wiz.locator('#openapi').isChecked().catch(() => false);
+                    return { ok: /^Customer \(Shop\.Web\.Models\)/.test(model) && name === 'CustomerEndpoints' && openApi, detail: `${model} | ${name} | ${openApi}` };
+                },
+            }],
+            capture: {
+                file: 'docs/images/scaffolding-api-endpoints.png', box: { x: 0, y: 0, width: 1600, height: 560 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the endpoint class', locator: ctx.state.wiz.locator('#name') }],
+            },
+        },
+        {
+            id: '8.22', title: 'Clean-up: Shop.Web as in the sample (no Views, Program.cs back)', budget: 60,
+            tour: { do: '(the sample as it was: the tab closed, Views deleted, Program.cs put back)', expect: 'Shop.Web is as in the sample.' },
+            run: async ctx => {
+                await fresh(ctx);
+                projectAsSample(ctx, 'src/Shop.Web');
+            },
+            expect: [{ id: '8.22/sample-again', check: async ctx => ({ ok: projectIsSample(ctx, 'src/Shop.Web'), detail: json(filesOf(ctx.at('src/Shop.Web')).filter(f => !existsSync(join(ctx.L.repo, SAMPLE, 'src/Shop.Web', f)))) }) }],
         },
         {
             // (a GIF is recorded from its step's start: the step before it sets its first frame)
@@ -410,6 +721,142 @@ export default {
                 ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', 'Contoso.slnx', '-v', 'q', '-nologo'], { seconds: 600 });
             },
             expect: [{ id: '8.9/sample-again', check: async ctx => ({ ok: projectIsSample(ctx, 'src/Shop.Web') && ctx.state.restore?.code === 0, detail: ctx.state.restore?.out?.slice(-600) }) }],
+        },
+        {
+            id: '8.23', title: 'Add > Service Reference... > OpenAPI: the form filled with the catalog of Shop.Api (a URL), its namespace and class name', budget: 150,
+            tour: {
+                do: 'Serve Shop.Api\'s catalog document on port 5280; right-click **Shop.Web** > **Add** > **Service Reference...**, pick **OpenAPI**; type the URL, namespace **Shop.Web.Catalog** and class name **CatalogClient**.',
+                expect: 'Add OpenAPI Reference: Shop.Web: From a URL, http://localhost:5280/openapi/catalog.json, Shop.Web.Catalog, CatalogClient, language C#, Cancel and Finish.',
+                doc: 'docs/connected-services.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                await startOpenApi();
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Add', 'Service Reference...']);
+                await ctx.L.pickQuick(ctx.win, /^OpenAPI/);
+                const form = ctx.state.openapi = await frameWith(ctx, /Add OpenAPI Reference[\s\S]*Code generation language/, 60);
+                if (!form) throw new Error('the OpenAPI form did not open');
+                await form.locator('#namespace').waitFor({ timeout: 15000 });
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await form.locator('#source').fill(CATALOG_URL);
+                await form.locator('#namespace').fill('Shop.Web.Catalog');
+                await form.locator('#class-name').fill('CatalogClient');
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '8.23/filled',
+                check: async ctx => {
+                    const form = ctx.state.openapi;
+                    const values = [await form.locator('#source').inputValue(), await form.locator('#namespace').inputValue(), await form.locator('#class-name').inputValue()];
+                    const served = /Shop\.Api \| catalog/.test(await fetchText(CATALOG_URL) ?? '');
+                    return { ok: json(values) === json([CATALOG_URL, 'Shop.Web.Catalog', 'CatalogClient']) && served, detail: `${json(values)} served ${served}` };
+                },
+            }],
+            capture: {
+                file: 'docs/images/openapi-add.png', box: { x: 0, y: 0, width: 1600, height: 540 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the class name', locator: ctx.state.openapi.locator('#class-name') }],
+            },
+        },
+        {
+            id: '8.24', title: 'Finish: catalog.json under Connected Services with its menu (Update, Configure, View Generated Code, Remove)', budget: 420,
+            tour: {
+                do: 'Click **Finish**; expand **Shop.Web** > **Connected Services**; right-click **catalog.json (OpenAPI)**.',
+                expect: 'The document is in OpenAPIs, NSwag\'s packages and the OpenApiReference item in Shop.Web.csproj; the menu: Open, Update OpenAPI Reference, Configure OpenAPI Reference..., View Generated Code, Remove OpenAPI Reference.',
+                doc: 'docs/connected-services.md',
+            },
+            run: async ctx => {
+                const form = ctx.state.openapi ?? await frameWith(ctx, /Add OpenAPI Reference/, 30);
+                await form.getByRole('button', { name: 'Finish', exact: true }).click();
+                // the download, NSwag's packages and their restore
+                await ctx.file(WEB_PROJECT, /NSwag\.ApiDescription\.Client/, 240);
+                await ctx.waitFor(async () => !(await ctx.L.editorTabs(ctx.win)).some(t => /OpenAPI/.test(t)), 60);
+                await fresh(ctx);
+                const tree = await ctx.tree();
+                await expandUnder(ctx, tree, ['Shop.Web', 'Connected Services']);
+                await ctx.waitFor(async () => (await rowNames(tree)).includes('catalog.json (OpenAPI)'), 60);
+                await ctx.L.rowByName(tree, 'catalog.json (OpenAPI)').locator('.node-name').first().click();
+                await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear', menu: { row: 'catalog.json (OpenAPI)', x: 400 } });
+                ctx.state.menu = (await ctx.win.locator('.context-view .monaco-menu:visible .action-label').allTextContents()).map(t => t.trim()).filter(Boolean);
+            },
+            expect: [
+                {
+                    id: '8.24/project-item',
+                    check: async ctx => {
+                        const xml = read(ctx, WEB_PROJECT);
+                        return { ok: /<OpenApiReference Include="OpenAPIs[\\/]catalog\.json"/.test(xml) && existsSync(ctx.at('src/Shop.Web/OpenAPIs/catalog.json')), detail: xml };
+                    },
+                },
+                {
+                    id: '8.24/menu',
+                    check: async ctx => ({ ok: ['Update OpenAPI Reference', 'Configure OpenAPI Reference...', 'View Generated Code', 'Remove OpenAPI Reference'].every(l => (ctx.state.menu ?? []).includes(l)), detail: json(ctx.state.menu) }),
+                },
+            ],
+            capture: {
+                file: 'docs/images/openapi-connected-services.png', box: { x: 0, y: 0, width: 1600, height: 600 }, allow: ['menu'], panel: 'closed',
+                shows: async ctx => [{ name: 'the reference\'s menu', locator: ctx.win.locator('.context-view .monaco-menu .action-label', { hasText: /^Update OpenAPI Reference$/ }) }],
+            },
+        },
+        {
+            id: '8.25', title: 'Clean-up: Shop.Web as in the sample (no OpenAPI reference), restored; the document no longer served', budget: 420,
+            tour: { do: '(the sample as it was: Shop.Web.csproj put back, OpenAPIs deleted, `dotnet restore`)', expect: 'Shop.Web is as in the sample.' },
+            run: async ctx => {
+                await ctx.win.keyboard.press('Escape');
+                stopOpenApi();
+                await fresh(ctx);
+                projectAsSample(ctx, 'src/Shop.Web');
+                ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', 'Contoso.slnx', '-v', 'q', '-nologo'], { seconds: 600 });
+            },
+            expect: [{ id: '8.25/sample-again', check: async ctx => ({ ok: projectIsSample(ctx, 'src/Shop.Web') && ctx.state.restore?.code === 0, detail: ctx.state.restore?.out?.slice(-600) }) }],
+        },
+        {
+            id: '8.26', title: "A WCF reference made in Visual Studio; its menu > Configure Service Reference... shows what it stores", budget: 150,
+            tour: {
+                do: 'Add Visual Studio\'s Connected Services/CatalogService (ConnectedService.json and the WSDL) to Shop.Web; expand **Shop.Web** > **Connected Services**; right-click **CatalogService** > **Configure Service Reference...**.',
+                expect: 'Configure Service Reference: CatalogService: the address https://catalog.contoso.com/CatalogService.svc?wsdl, the namespace Shop.Web.CatalogService, List`1 and Dictionary`2 as collection types, types reused from all referenced assemblies, Public, no synchronous operations.',
+                doc: 'docs/connected-services.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                mkdirSync(ctx.at(SERVICE_REFERENCE), { recursive: true });
+                copyFileSync(join(ctx.L.repo, 'src/__fixtures__/service-reference-config/Client/Connected Services/Catalog/Catalog.wsdl'), ctx.at(SERVICE_REFERENCE, 'Catalog.wsdl'));
+                writeFileSync(ctx.at(SERVICE_REFERENCE, 'ConnectedService.json'), CONNECTED_SERVICE_JSON);
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await expandUnder(ctx, tree, ['Contoso', 'src', 'Shop.Web', 'Connected Services']);
+                await ctx.waitFor(async () => (await rowNames(tree)).includes('CatalogService'), 60);
+                await ctx.L.contextMenu(ctx.win, tree, 'CatalogService', ['Configure Service Reference...']);
+                const form = ctx.state.wcf = await frameWith(ctx, /Configure Service Reference: CatalogService[\s\S]*Client Options/, 60);
+                if (!form) throw new Error('Configure Service Reference did not open');
+                await form.locator('#address').waitFor({ timeout: 15000 });
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '8.26/stored-values',
+                check: async ctx => {
+                    const form = ctx.state.wcf;
+                    const address = await form.locator('#address').inputValue();
+                    const namespace = await form.locator('#namespace').inputValue();
+                    const collection = await form.locator('#collection-type').innerText().catch(() => '');
+                    return { ok: address === 'https://catalog.contoso.com/CatalogService.svc?wsdl' && namespace === 'Shop.Web.CatalogService' && /List`1/.test(collection), detail: `${address} | ${namespace} | ${collection}` };
+                },
+            }],
+            capture: {
+                file: 'docs/images/service-reference-config.png', box: { x: 0, y: 0, width: 1600, height: 700 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the address', locator: ctx.state.wcf.locator('#address') }],
+            },
+        },
+        {
+            id: '8.27', title: 'Clean-up: no Connected Services folder in Shop.Web', budget: 60,
+            tour: { do: '(the sample as it was: the tab closed, Connected Services deleted)', expect: 'Shop.Web is as in the sample.' },
+            run: async ctx => {
+                await fresh(ctx);
+                projectAsSample(ctx, 'src/Shop.Web');
+            },
+            expect: [{ id: '8.27/sample-again', check: async ctx => ({ ok: projectIsSample(ctx, 'src/Shop.Web') && !existsSync(ctx.at('src/Shop.Web/Connected Services')), detail: SERVICE_REFERENCE }) }],
         },
         {
             id: '8.10', title: "Shop.Web's model gets an Orders table; Shop.Web builds", budget: 300,
@@ -550,6 +997,167 @@ export default {
                 ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', 'Contoso.slnx', '-v', 'q', '-nologo'], { seconds: 600 });
             },
             expect: [{ id: '8.14/sample-again', check: async ctx => ({ ok: projectIsSample(ctx, 'src/Shop.Web') && ctx.state.restore?.code === 0, detail: ctx.state.restore?.out?.slice(-600) }) }],
+        },
+        {
+            id: '8.28', title: 'Entity Framework > Reverse Engineer... on Shop.Core: SQLite and the connection string of a database of the workspace', budget: 180,
+            tour: {
+                do: 'Make **shop.db** (Customers, Orders, Products, AuditLog and the view BigOrders); right-click **Shop.Core** > **Entity Framework** > **Reverse Engineer...**; pick **SQLite**; type `Data Source=` and the path of shop.db.',
+                expect: 'Reverse Engineer: Shop.Core, the first page: Database provider SQLite, the connection string with Browse..., Cancel and Next.',
+                doc: 'docs/entity-framework.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                ctx.state.tools = read(ctx, TOOLS);
+                rmSync(ctx.at(SHOP_DB), { force: true });
+                // (node:sqlite in a node of its own: the run's node need not have it)
+                ctx.state.db = spawnSync(process.execPath, ['-e', `const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec(${JSON.stringify(SHOP_DB_SQL)}); db.close();`, ctx.at(SHOP_DB)], { encoding: 'utf8' });
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Core', ['Entity Framework', 'Reverse Engineer...']);
+                const wiz = ctx.state.re = await reverseEngineer(ctx);
+                if (!wiz) throw new Error('Reverse Engineer did not open');
+                await wiz.getByRole('heading', { name: 'Reverse Engineer' }).waitFor({ timeout: 30000 });
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await wiz.locator('#provider').click();
+                await wiz.getByRole('option', { name: 'SQLite', exact: true }).click();
+                await wiz.locator('#connection').fill(`Data Source=${ctx.at(SHOP_DB)}`);
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '8.28/sqlite-connection',
+                check: async ctx => {
+                    const wiz = ctx.state.re;
+                    const provider = await wiz.locator('#provider').innerText().catch(() => '');
+                    const next = await wiz.getByRole('button', { name: 'Next', exact: true }).isEnabled().catch(() => false);
+                    return { ok: ctx.state.db?.status === 0 && /SQLite/.test(provider) && await wiz.getByRole('button', { name: 'Browse...' }).isVisible() && next, detail: `${provider} next ${next} ${ctx.state.db?.stderr ?? ''}` };
+                },
+            }],
+            capture: {
+                file: 'docs/images/ef-reverse-engineer-connection.png', box: { x: 0, y: 0, width: 1600, height: 520 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the connection string', locator: ctx.state.re.locator('#connection') }],
+                // the work folder's random name is in the path
+                volatile: async ctx => [ctx.state.re.locator('#connection')],
+            },
+        },
+        {
+            id: '8.29', title: 'Next: efcpt installed for the repository (the question), then Choose Database Objects with AuditLog unticked', budget: 600,
+            tour: {
+                do: 'Click **Next**; answer **Install for this Repository**; untick **AuditLog**.',
+                expect: 'efcpt is added to the tool manifest; the tables AuditLog (unticked), Customers, Orders and Products and the view BigOrders, the filter, Select all and "4 of 5 selected".',
+                doc: 'docs/entity-framework.md',
+            },
+            run: async ctx => {
+                const wiz = ctx.state.re ?? await reverseEngineer(ctx);
+                await wiz.getByRole('button', { name: 'Next', exact: true }).click();
+                const tool = await ctx.L.modal(ctx.win, 120);
+                ctx.state.question = tool?.text ?? '';
+                if (tool) await tool.press('Install for this Repository');
+                await wiz.getByRole('heading', { name: 'Choose Database Objects' }).waitFor({ timeout: 420000 });
+                await wiz.getByLabel('AuditLog', { exact: true }).uncheck();
+                await ctx.waitFor(async () => /4 of 5 selected/.test(await wiz.locator('.status').innerText().catch(() => '')), 15, 250);
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [
+                { id: '8.29/efcpt-for-the-repository', check: async ctx => ({ ok: /efcpt/.test(ctx.state.question) && /efcorepowertools/i.test(read(ctx, TOOLS)), detail: `${ctx.state.question} | ${read(ctx, TOOLS)}` }) },
+                {
+                    id: '8.29/objects',
+                    check: async ctx => {
+                        const wiz = ctx.state.re;
+                        const status = await wiz.locator('.status').innerText().catch(() => '');
+                        const items = await wiz.locator('ul.checklist li').allInnerTexts().catch(() => []);
+                        return { ok: /4 of 5 selected/.test(status) && ['Customers', 'Orders', 'Products', 'BigOrders'].every(n => items.some(i => i.includes(n))), detail: `${status} ${json(items)}` };
+                    },
+                },
+            ],
+            capture: {
+                file: 'docs/images/ef-reverse-engineer-objects.png', box: { x: 0, y: 0, width: 1600, height: 700 }, panel: 'closed',
+                shows: async ctx => [{ name: 'AuditLog', locator: ctx.state.re.getByLabel('AuditLog', { exact: true }) }],
+            },
+        },
+        {
+            id: '8.30', title: 'Next: the Options page (ShopContext, Shop.Core, Models, what to generate, the naming options)', budget: 90,
+            tour: {
+                do: 'Click **Next**.',
+                expect: 'DbContext name ShopContext (from shop.db), namespace Shop.Core, entity types folder Models, What to generate DbContext and entity types, pluralize and nullable reference types ticked, Back, Cancel and Generate.',
+                doc: 'docs/entity-framework.md',
+            },
+            run: async ctx => {
+                const wiz = ctx.state.re ?? await reverseEngineer(ctx);
+                await wiz.getByRole('button', { name: 'Next', exact: true }).click();
+                await wiz.getByRole('heading', { name: 'Options' }).waitFor({ timeout: 30000 });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '8.30/options',
+                check: async ctx => {
+                    const wiz = ctx.state.re;
+                    const values = [await wiz.locator('#contextName').inputValue().catch(() => ''), await wiz.locator('#rootNamespace').inputValue().catch(() => '')];
+                    return { ok: json(values) === json(['ShopContext', 'Shop.Core']) && await wiz.getByRole('button', { name: 'Generate', exact: true }).isEnabled(), detail: json(values) };
+                },
+            }],
+            capture: {
+                file: 'docs/images/ef-reverse-engineer-options.png', box: { x: 0, y: 0, width: 1600, height: 700 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the DbContext name', locator: ctx.state.re.locator('#contextName') }],
+            },
+        },
+        {
+            id: '8.31', title: 'Clean-up: the wizard cancelled; no shop.db or efpt.config.json, the tool manifest as in the sample', budget: 60,
+            tour: { do: '(the sample as it was: **Cancel**, shop.db and efpt.config.json deleted, the tool manifest put back)', expect: 'Shop.Core and the tool manifest are as in the sample.' },
+            run: async ctx => {
+                await ctx.win.keyboard.press('Escape');
+                await fresh(ctx);
+                rmSync(ctx.at(SHOP_DB), { force: true });
+                rmSync(ctx.at('src/Shop.Core/efpt.config.json'), { force: true });
+                if (read(ctx, TOOLS) !== sampleFile(ctx, TOOLS)) writeFileSync(ctx.at(TOOLS), sampleFile(ctx, TOOLS));
+            },
+            expect: [{ id: '8.31/sample-again', check: async ctx => ({ ok: !existsSync(ctx.at(SHOP_DB)) && !existsSync(ctx.at('src/Shop.Core/efpt.config.json')) && read(ctx, TOOLS) === sampleFile(ctx, TOOLS), detail: read(ctx, TOOLS) }) }],
+        },
+        {
+            id: '8.32', title: "Shop.Web's launch configuration on its https profile; no editor, the panel closed (before the certificate)", budget: 90,
+            tour: { do: 'Set `"launchSettingsProfile": "https"` in **.vscode/launch.json**; close the editors and the panel.', expect: 'Shop.Web starts with its https profile.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await fresh(ctx);
+                writeFileSync(ctx.at(LAUNCH), sampleFile(ctx, LAUNCH).replace('"launchSettingsProfile": "http"', '"launchSettingsProfile": "https"'));
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear' });
+            },
+            expect: [{ id: '8.32/https', check: async ctx => ({ ok: /"launchSettingsProfile": "https"/.test(read(ctx, LAUNCH)), detail: read(ctx, LAUNCH) }) }],
+        },
+        {
+            id: '8.33', title: 'Start Without Debugging on https: the notification offers to trust the HTTPS development certificate', budget: 240,
+            tour: {
+                do: 'Run **Debug: Start Without Debugging**.',
+                expect: 'Shop.Web starts; a notification says the HTTPS development certificate is missing or not trusted, with Trust Certificate, Not Now and Don\'t Ask Again.',
+                doc: 'docs/run-and-debug.md',
+            },
+            run: async ctx => {
+                await ctx.hold(1);
+                await ctx.L.runCommand(ctx.win, 'Debug: Start Without Debugging');
+                ctx.state.cert = await ctx.waitFor(async () => await ctx.win.locator('.notification-toast').filter({ hasText: CERT_TOAST }).count() > 0, 120);
+                ctx.state.certText = (await ctx.win.locator('.notification-toast').filter({ hasText: CERT_TOAST }).first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+                await ctx.win.mouse.move(1000, 600);
+                await ctx.hold(4);
+            },
+            expect: [{ id: '8.33/notification', check: async ctx => ({ ok: !!ctx.state.cert && /Trust Certificate/.test(ctx.state.certText), detail: ctx.state.certText }) }],
+            capture: {
+                file: 'docs/images/dev-cert.gif', allow: ['toast', 'debug'],
+                shows: async ctx => [{ name: 'the notification', locator: ctx.win.locator('.notification-toast').filter({ hasText: CERT_TOAST }).first() }],
+            },
+        },
+        {
+            id: '8.34', title: 'Clean-up: Shop.Web stopped, launch.json as in the sample', budget: 90,
+            tour: { do: '(**Shift+F5**; launch.json put back)', expect: 'Nothing runs; launch.json is as in the sample.' },
+            run: async ctx => {
+                await ctx.L.runCommand(ctx.win, 'Debug: Stop').catch(() => {});
+                await ctx.win.locator('.debug-toolbar').waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {});
+                await fresh(ctx);
+                await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals').catch(() => {});
+                writeFileSync(ctx.at(LAUNCH), sampleFile(ctx, LAUNCH));
+            },
+            expect: [{ id: '8.34/sample-again', check: async ctx => ({ ok: read(ctx, LAUNCH) === sampleFile(ctx, LAUNCH) && !await ctx.win.locator('.debug-toolbar').isVisible().catch(() => false), detail: read(ctx, LAUNCH) }) }],
         },
     ],
 };

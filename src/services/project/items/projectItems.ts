@@ -1,4 +1,5 @@
 import * as path from 'path';
+import type { OpenApiItem } from '../../openapi/openApiReferences';
 
 /**
  * Item types whose files belong to the project. A file in none of them counts as excluded, so the list
@@ -16,7 +17,7 @@ export const FRAMEWORK_ITEM_TYPE = 'FrameworkReference';
 
 export const ITEM_TYPES = [
     'Compile', 'None', 'Content', 'EmbeddedResource', 'Page', 'Resource', 'ApplicationDefinition', 'SplashScreen',
-    'AdditionalFiles', 'RazorComponent', 'RazorGenerate', 'Protobuf',
+    'AdditionalFiles', 'RazorComponent', 'RazorGenerate', 'Protobuf', 'OpenApiReference',
     'CodeAnalysisDictionary', 'DesignData', 'DesignDataWithDesignTimeCreatableTypes', 'EntityDeploy', 'Fakes', 'Shadow',
     'XamlAppDef', 'TypeScriptCompile',
     'MauiXaml', 'MauiCss', 'MauiImage', 'MauiIcon', 'MauiSplashScreen', 'MauiFont', 'MauiAsset', 'PRIResource',
@@ -88,10 +89,17 @@ export class ProjectItems {
     /** The project's `FrameworkReference` items (the shared frameworks it uses), implicit ones included */
     readonly frameworks: readonly FrameworkReferenceItem[];
 
-    constructor(readonly projectDir: string, entries: readonly Entry[], protobuf: readonly ProtobufItem[] = [], frameworks: readonly FrameworkReferenceItem[] = []) {
+    /** The project's `OpenApiReference` items (OpenAPI references, Connected Services) in document order */
+    readonly openApi: readonly OpenApiItem[];
+
+    constructor(
+        readonly projectDir: string, entries: readonly Entry[], protobuf: readonly ProtobufItem[] = [], frameworks: readonly FrameworkReferenceItem[] = [],
+        openApi: readonly OpenApiItem[] = [],
+    ) {
         this.entries = entries;
         this.protobuf = protobuf;
         this.frameworks = frameworks;
+        this.openApi = openApi;
         this.fullKeys = entries.map(entry => key(entry.fullPath));
         this.virtualKeys = entries.map(entry => key(entry.virtualPath));
         entries.forEach((entry, index) => {
@@ -107,7 +115,7 @@ export class ProjectItems {
         }
     }
 
-    /** Whether both list the same entries in the same order, and the same `Protobuf` items with the same metadata */
+    /** Whether both list the same entries in the same order, and the same `Protobuf` and `OpenApiReference` items with the same metadata */
     equals(other: ProjectItems): boolean {
         return this.projectDir === other.projectDir && this.entries.length === other.entries.length
             && this.entries.every((entry, index) => {
@@ -122,7 +130,9 @@ export class ProjectItems {
                 const theirs = other.protobuf[index];
                 return item.include === theirs.include && item.fullPath === theirs.fullPath && item.link === theirs.link
                     && item.grpcServices === theirs.grpcServices && item.sourceUrl === theirs.sourceUrl && item.definedIn === theirs.definedIn;
-            });
+            })
+            && this.openApi.length === other.openApi.length
+            && this.openApi.every((item, index) => JSON.stringify(item) === JSON.stringify(other.openApi[index]));
     }
 
     isIncluded(fullPath: string): boolean {
@@ -182,6 +192,11 @@ export class ProjectItems {
         return this.entries.filter(entry => entry.itemType === 'Compile').map(entry => entry.virtualPath);
     }
 
+    /** Every file the project lists, once each, at its own path (a linked file where it lives, not at its link path) */
+    files(): string[] {
+        return [...this.byFullPath.values()].map(entries => entries[0].fullPath);
+    }
+
     /** Every linked file: the file on disk (outside the project folder) and where the tree shows it */
     linkedEntries(): LinkedItem[] {
         const seen = new Set<string>();
@@ -237,6 +252,13 @@ interface MsbuildItem {
     Visible?: string;
     GrpcServices?: string;
     SourceUrl?: string;
+    /** OpenApiReference: Visual Studio writes SourceUri, `dotnet openapi` SourceUrl */
+    SourceUri?: string;
+    CodeGenerator?: string;
+    Namespace?: string;
+    ClassName?: string;
+    Options?: string;
+    OutputPath?: string;
     DefiningProjectFullPath?: string;
     IsImplicitlyDefined?: string;
 }
@@ -277,6 +299,7 @@ export function parseMsbuildItems(output: string, projectDir: string): ProjectIt
     }
     const entries: Entry[] = [];
     const protobuf: ProtobufItem[] = [];
+    const openApi: OpenApiItem[] = [];
     const frameworks: FrameworkReferenceItem[] = (parsed.Items?.[FRAMEWORK_ITEM_TYPE] ?? [])
         .filter(item => item.Identity)
         .map(item => ({ name: item.Identity!, implicit: String(item.IsImplicitlyDefined).toLowerCase() === 'true' }));
@@ -312,7 +335,23 @@ export function parseMsbuildItems(output: string, projectDir: string): ProjectIt
                     ...(item.DefiningProjectFullPath ? { definedIn: path.normalize(item.DefiningProjectFullPath) } : {}),
                 });
             }
+            if (itemType === 'OpenApiReference') {
+                const metadata = (value: string | undefined) => value?.trim() || undefined;
+                const sourceUri = metadata(item.SourceUri) ?? metadata(item.SourceUrl);
+                openApi.push({
+                    include: item.Identity ?? '',
+                    fullPath: path.normalize(fullPath),
+                    ...(metadata(item.Link) ? { link: metadata(item.Link) } : {}),
+                    ...(metadata(item.CodeGenerator) ? { codeGenerator: metadata(item.CodeGenerator) } : {}),
+                    ...(metadata(item.Namespace) ? { namespace: metadata(item.Namespace) } : {}),
+                    ...(metadata(item.ClassName) ? { className: metadata(item.ClassName) } : {}),
+                    ...(metadata(item.Options) ? { options: metadata(item.Options) } : {}),
+                    ...(metadata(item.OutputPath) ? { outputPath: metadata(item.OutputPath) } : {}),
+                    ...(sourceUri ? { sourceUri } : {}),
+                    ...(item.DefiningProjectFullPath ? { definedIn: path.normalize(item.DefiningProjectFullPath) } : {}),
+                });
+            }
         }
     }
-    return new ProjectItems(projectDir, entries, protobuf, frameworks);
+    return new ProjectItems(projectDir, entries, protobuf, frameworks, openApi);
 }

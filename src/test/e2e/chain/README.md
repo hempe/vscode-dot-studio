@@ -109,8 +109,8 @@ restores `checkpoint-<N-1>` from there; the first build after a restore rebuilds
 
 ## Captures
 
-The screenshots and GIFs of the docs and the site come from the steps (1.9: they replace `scripts/screenshots/capture.sh` chapter by
-chapter). A step's image is a photograph of the state its assertions have just proved: it is taken only after `run` and every
+The screenshots and GIFs of the docs and the site come from the steps (1.9: they replaced `scripts/screenshots/capture.sh`, the
+xdotool script with pixel positions that took them before, chapter by chapter; it was deleted with CM5). A step's image is a photograph of the state its assertions have just proved: it is taken only after `run` and every
 `expect` passed (`runner/capture.mjs`, the pure rules in `runner/capture-rules.mjs`, tested by `src/test/unit/e2e/chainCapture.test.ts`).
 
 ```js
@@ -161,7 +161,7 @@ run without one).
 **GIFs** are recorded with ffmpeg from the run's own X display (x11grab, 15 fps, no pointer: Playwright's input does not move the X
 pointer), written as `capture.sh` did (8 fps, 960 px, 128 colours, bayer). While recording:
 
-- every input call (click, press, type, fill, hover, drag, mouse click) is followed by pacing.sh's pacing: the screen settles (small
+- every input call (click, press, type, fill, hover, drag, mouse click) is followed by capture.sh's pacing (its pacing.sh): the screen settles (small
   grabs of the display 0.1 s apart until three in a row are the same, at most 4 s), then 0.2 s; `keyboard.type` types 30 ms per key;
 - `ctx.hold(s)` is a pause for the viewer (a result to read), always its full time, and nothing outside a recording;
 - a `ctx.waitFor` or `ctx.file` that waits longer than 4 s (a build, a restore) is cut out of the GIF but for its last 0.2 s, so a
@@ -184,7 +184,7 @@ CAPTURE=1 CHAPTERS=1-2,S-any-project-types,S-temporary-solution,S-fsharp-order P
 ```
 
 `src/test/unit/build/docsImagesCaptured.test.ts` checks that every image of the README, the docs and the site has exactly one source:
-one step's `capture.file` (the smoke chapter does not count) or a scene still in capture.sh.
+one step's `capture.file` (the smoke chapter does not count).
 
 ## Chapters 3 and 7 (CM2)
 
@@ -236,6 +236,28 @@ here (where it is, the step makes the built project ask for .NET 99.0, and the i
 
 ```bash
 CAPTURE=1 CHAPTERS=5,6,9,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
+```
+
+## capture.sh's last scenes (CM5)
+
+The scenes 1.7 and 1.8 added to capture.sh became steps of the chapters that reach their state, and capture.sh went (with its
+`scenes.sh`, `pacing.sh` and `budgets.json`): chapter 3 error-list-status-bar.png (3.17, the item's tooltip) and the project platforms of
+the Configuration Manager, configuration-manager-project-platform.png, -new-project-platform.png, -edit-project-platforms.png and
+-edit-platforms.png (3.18-3.21, clean-up 3.22); chapter 4 a folder of packages as a source, nuget-local-folder.png and nuget-sources.png
+(4.19-4.22: three packages packed from `fixtures/contoso-packages`'s icons, a nuget.config with `<clear />`); chapter 5 file-properties.png
+(5.10, F4 on Labels.resx); chapter 7 exception-settings.png (7.21, the search and the ticked type; 7.22 unticks it, the choice is the
+workspace's); chapter 8 publish-azure.png and publish-azure-published.png (8.17-8.19, against a stand-in for Azure Resource Manager and
+Kudu and a stand-in `az`, whose addresses the chapter's `launch.env` gives VS Code: the port is fixed per run), scaffolding-list.png and
+scaffolding-api-endpoints.png (8.20-8.22), openapi-add.png and openapi-connected-services.png (8.23-8.25, the catalog document served by
+the run on Shop.Api's port 5280), service-reference-config.png (8.26-8.27), the three ef-reverse-engineer-*.png (8.28-8.31, a SQLite
+database made with `node:sqlite`, efcpt installed for the repository) and dev-cert.gif (8.32-8.34, the https profile; chapter 8 has a
+HOME of its own, so the certificate store is never the user's). Chapter 3's 3.7 keeps "Create new project platforms" ticked as 1.7 does
+and 3.8 puts the project files back; 8.7 opens its scaffolder with Add.
+
+The release run, every image of the README, the docs and the site:
+
+```bash
+CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=1-9,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=300 ./run.sh chain/run.mjs
 ```
 
 ## The smoke chapter

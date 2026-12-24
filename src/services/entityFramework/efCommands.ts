@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { privateTempDir } from '../../core/privateTemp';
 import { cliFailureReason, execDotnet } from '../nuget/dotnetCli';
 import { SolutionService } from '../solution/solutionService';
@@ -16,9 +16,14 @@ import { ProjectItemsService } from '../project/items/projectItemsService';
 import { PackageBrowseService } from '../nuget/packageBrowseService';
 import { featureContext } from '../../features/loaders';
 import { EfToolDeps, efCoreVersion, ensureEfTool } from './efToolVersion';
-import { Ef6Invocation, ef6Args, efCoreArgs } from './efCommandLine';
+import { Ef6Invocation, connectionInArgs, ef6Args, efCoreArgs, maskedCommandLine } from './efCommandLine';
+import { processTerminal } from './processTerminal';
 import { EfFormCommand, EfFormValues, INITIAL, efFormProblems } from '../../types/efForm';
-import { EF6_PROPERTIES, Ef6Properties, ef6Errors, ef6Invocation, ef6PackageFolder, ef6Tool, packageFolders, parseEf6Script, runtimeConfigText, startupConfigFile } from './ef6Tool';
+import {
+    EF6_HOST, EF6_PROPERTIES, Ef6Properties, ef6Errors, ef6HostDeps, ef6HostProject, ef6Invocation, ef6NetFrameworkHostInvocation, ef6OnDotnet, ef6PackageFolder,
+    ef6StagedFile, ef6Tool, needsMigrationResourceConvention, packageFolders, parseEf6Script, RESOURCE_CONVENTION, runtimeConfigText, startupConfigFile,
+} from './ef6Tool';
+import { isRefusal, setProperty } from '../../parsers/projectPropertyWriter';
 import { queryProperties } from '../project/properties/msbuildProperties';
 import { runTask } from '../build/runTask';
 
@@ -33,8 +38,14 @@ export interface EfDeps {
     /** The `--framework` for the project and its startup project (undefined: the tools' default), see `efFramework` */
     framework(project: string, startupProject: string | undefined): string | undefined;
     confirm(message: string, button: string): Promise<boolean>;
-    /** Runs the command in a task (its output in the terminal) */
-    run(file: string, args: string[], cwd: string, label: string): Promise<void>;
+    /** Runs the command in a task (its output in the terminal); resolves with its exit code once it ends (undefined: it did not start) */
+    run(file: string, args: string[], cwd: string, label: string): Promise<number | undefined>;
+    /** The migration file (not its Designer file) `migrations add` wrote under `folder` since `since` (ms), see findNewMigration */
+    findMigration(folder: string, migrationName: string, since: number): Promise<string | undefined>;
+    /** Opens a file in the editor */
+    open(file: string): Promise<void>;
+    /** The time now (ms) */
+    now(): number;
     scriptPath(fileName: string): string;
     /** `dotnet ef migrations script` into `file`; `open`: the file is the one asked for (else a temp file: an unsaved editor) */
     script(args: string[], cwd: string, file: string, keep: boolean): Promise<void>;
@@ -47,6 +58,11 @@ export interface EfDeps {
     isRestored(project: string): boolean;
     /** `dotnet restore` of the projects (shows the failure); false when it failed */
     restore(projects: string[]): Promise<boolean>;
+    /**
+     * EF6, before the build: an SDK-style .NET Framework project gets EmbeddedResourceUseDependentUponConvention, without which its
+     * migrations' resources cannot be found (needsMigrationResourceConvention); says so, or why it could not be written
+     */
+    migrationResources(project: string, framework: string | undefined): Promise<void>;
     /** EF6: builds the project in a task (errors to the Error List); false when it failed */
     build(project: string, framework: string | undefined): Promise<boolean>;
     /** EF6: how ef6 runs for the project (after its build), or why it cannot */
@@ -97,7 +113,8 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
     const cwd = path.dirname(project);
     const name = nameOf(project);
     const startupProject = startupOf(values);
-    if (!startupProject && !deps.isExecutable(project)) {
+    // The project picked as its own startup project starts itself, also a library (its design-time factory supplies the context, #135)
+    if (!values.startupProject.trim() && !deps.isExecutable(project)) {
         return { kind: 'error', message: t("Entity Framework runs the startup project's configuration (connection string, services): {0} cannot start. Pick the project that starts your application as startup project.", name) };
     }
     if (!await deps.ensureTool(cwd, project)) {
@@ -119,7 +136,7 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
             if (!await confirmRevert(values, migrations, deps)) {
                 return { kind: 'cancelled' };
             }
-            await deps.run('dotnet', efCoreArgs(command, values, extras), cwd, to ? t('Update Database to {0} ({1})', migrationLabel(migrations, to), name) : t('Update Database ({0})', name));
+            start(deps, 'dotnet', efCoreArgs(command, values, extras), cwd, to ? t('Update Database to {0} ({1})', migrationLabel(migrations, to), name) : t('Update Database ({0})', name));
             return { kind: 'started' };
         }
         case 'dropDatabase': {
@@ -139,7 +156,7 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
             if (!await deps.confirm(question, t('Drop Database'))) {
                 return { kind: 'cancelled' };
             }
-            await deps.run('dotnet', efCoreArgs(command, values, extras), cwd, t('Drop Database ({0})', name));
+            start(deps, 'dotnet', efCoreArgs(command, values, extras), cwd, t('Drop Database ({0})', name));
             return { kind: 'started' };
         }
         case 'generateScript': {
@@ -160,7 +177,7 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
                 bundleMigrations: t('Bundle Migrations ({0})', name),
                 optimizeDbContext: t('Optimize DbContext ({0})', name),
             };
-            await deps.run('dotnet', efCoreArgs(command, values, extras), cwd, labels[command] ?? name);
+            start(deps, 'dotnet', efCoreArgs(command, values, extras), cwd, labels[command] ?? name, command === 'addMigration' ? values.name.trim() : undefined);
             return { kind: 'started' };
         }
     }
@@ -174,6 +191,7 @@ async function runEf6(command: EfFormCommand, values: EfFormValues, migrations: 
         return { kind: 'cancelled' };
     }
     const framework = deps.framework(project, undefined);
+    await deps.migrationResources(project, framework);
     // As Visual Studio's Package Manager Console: the project is built first, ef6 loads its assembly
     if (!await deps.build(project, framework)) {
         return { kind: 'error', message: t('{0} did not build; the errors are in the Error List.', name) };
@@ -197,8 +215,66 @@ async function runEf6(command: EfFormCommand, values: EfFormValues, migrations: 
         updateDatabase: values.target.trim() ? t('Update Database to {0} ({1})', migrationLabel(migrations, values.target.trim()), name) : t('Update Database ({0})', name),
         listMigrations: t('List Migrations ({0})', name),
     };
-    await deps.run(invocation.file, args, invocation.cwd, labels[command] ?? name);
+    start(deps, invocation.file, args, invocation.cwd, labels[command] ?? name, command === 'addMigration' ? values.name.trim() : undefined, path.dirname(project));
     return { kind: 'started' };
+}
+
+/**
+ * Starts the command in a task; Run's tab closes without waiting for it. With `migrationName` (Add Migration) the new migration
+ * opens once the task ended well, like Visual Studio's Add-Migration, to review its Up and Down (#157)
+ */
+function start(deps: EfDeps, file: string, args: string[], cwd: string, label: string, migrationName?: string, projectFolder = cwd): void {
+    const started = deps.now();
+    const ended = deps.run(file, args, cwd, label);
+    if (!migrationName) {
+        return;
+    }
+    void ended.then(async exitCode => {
+        if (exitCode !== 0) {
+            return;
+        }
+        const migration = await deps.findMigration(projectFolder, migrationName, started);
+        if (migration) {
+            await deps.open(migration);
+        }
+    });
+}
+
+/** Folders `dotnet ef` never writes a migration into */
+const NOT_MIGRATION_FOLDERS = new Set(['bin', 'obj', 'node_modules']);
+
+/**
+ * The file of the migration `migrations add <name>` just wrote: `<timestamp>_<name>.cs` (`.vb` with the Visual Basic
+ * design package), not its `.Designer.cs` or the model snapshot, anywhere under the project folder (Migrations/ by default, the
+ * folder of the existing migrations or `--output-dir` else), changed since `since`. The newest when there are several.
+ */
+export async function findNewMigration(folder: string, migrationName: string, since: number): Promise<string | undefined> {
+    const pattern = new RegExp(`^\\d+_${migrationName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.(cs|vb)$`, 'i');
+    const found: Array<{ file: string; time: number }> = [];
+    const walk = async (dir: string): Promise<void> => {
+        let entries: fs.Dirent[];
+        try {
+            entries = await fs.promises.readdir(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (!entry.name.startsWith('.') && !NOT_MIGRATION_FOLDERS.has(entry.name.toLowerCase())) {
+                    await walk(full);
+                }
+            } else if (pattern.test(entry.name)) {
+                const time = await fs.promises.stat(full).then(stat => stat.mtimeMs, () => 0);
+                // The file system's clock can round down to the second (or two on FAT)
+                if (time >= since - 2000) {
+                    found.push({ file: full, time });
+                }
+            }
+        }
+    };
+    await walk(folder);
+    return found.sort((a, b) => b.time - a.time || b.file.localeCompare(a.file))[0]?.file;
 }
 
 /**
@@ -219,6 +295,44 @@ export async function readGeneratedScript(file: string, generate: () => Promise<
     }
 }
 
+/** The host of ef6.dll for .NET Framework builds (`ef6HostProject`), built once per EntityFramework version and .NET SDK */
+async function ef6Host(project: string, entityFrameworkVersion: string): Promise<{ deps: string; runtimeConfig: string; packageFolders: string[] } | string> {
+    try {
+        // The SDK of the project's folder (global.json) builds the host for its own .NET
+        const sdk = (await execDotnet(['--version'], { cwd: path.dirname(project), timeout: 60000 })).stdout.trim();
+        const targetFramework = `net${sdk.split('.')[0]}.0`;
+        const dir = privateTempDir('ef6-host', `${entityFrameworkVersion}-${targetFramework}`);
+        const output = path.join(dir, 'bin', 'Debug', targetFramework);
+        const depsFile = path.join(output, `${EF6_HOST}.deps.json`);
+        const runtimeConfig = path.join(output, `${EF6_HOST}.runtimeconfig.json`);
+        if (!fs.existsSync(depsFile) || !fs.existsSync(runtimeConfig)) {
+            const csproj = path.join(dir, `${EF6_HOST}.csproj`);
+            fs.writeFileSync(csproj, ef6HostProject(entityFrameworkVersion, targetFramework));
+            await execDotnet(['build', csproj, '-nologo', '-v', 'q'], { cwd: dir, timeout: 600000 });
+        }
+        const assets = fs.readFileSync(path.join(dir, 'obj', 'project.assets.json'), 'utf8');
+        return { deps: ef6HostDeps(fs.readFileSync(depsFile, 'utf8'), EF6_HOST), runtimeConfig, packageFolders: packageFolders(assets) };
+    } catch (error) {
+        return t('Preparing ef6 on .NET for {0} failed: {1}', nameOf(project), cliFailureReason(error));
+    }
+}
+
+/**
+ * A copy of the .NET Framework build without its net45 EntityFramework assemblies, with the host's deps.json, in a private temp folder
+ * of the project (made again for each command: the build changes)
+ */
+function stageBuild(project: string, targetDir: string, deps: string): string {
+    const dir = privateTempDir('ef6-stage', createHash('sha256').update(project).digest('hex').slice(0, 16));
+    for (const entry of fs.readdirSync(dir)) {
+        fs.rmSync(path.join(dir, entry), { recursive: true, force: true });
+    }
+    if (fs.existsSync(targetDir)) {
+        fs.cpSync(targetDir, dir, { recursive: true, filter: source => ef6StagedFile(path.basename(source)) });
+    }
+    fs.writeFileSync(path.join(dir, `${EF6_HOST}.deps.json`), deps);
+    return dir;
+}
+
 /**
  * How ef6 runs for a project after its build: MSBuild's properties of the project, the EntityFramework package it restored
  * (project.assets.json), the ef6 of that package for its framework; the startup project's App.config / Web.config and App_Data
@@ -236,22 +350,37 @@ export async function ef6InvocationFor(project: string, startupProject: string |
         return t('{0} is not restored (no project.assets.json); build it first.', name);
     }
     const packageFolder = ef6PackageFolder(assets, fs.existsSync);
-    const tool = packageFolder && ef6Tool(packageFolder, {
-        identifier: props.TargetFrameworkIdentifier, version: props.TargetFrameworkVersion, platformTarget: props.PlatformTarget ?? '',
-    }, { exists: fs.existsSync, listDir: dir => { try { return fs.readdirSync(dir); } catch { return []; } } });
-    if (!tool) {
+    const listDir = (dir: string) => { try { return fs.readdirSync(dir); } catch { return []; } };
+    // .NET Framework outside Windows: the package's ef6.dll on .NET against the build (Mono cannot run ef6.exe, see ef6OnDotnet)
+    const onDotnet = ef6OnDotnet(props.TargetFrameworkIdentifier, process.platform);
+    const tool = packageFolder && ef6Tool(packageFolder, onDotnet
+        ? { identifier: '.NETCoreApp', version: 'v6.0', platformTarget: '' }
+        : { identifier: props.TargetFrameworkIdentifier, version: props.TargetFrameworkVersion, platformTarget: props.PlatformTarget ?? '' },
+    { exists: fs.existsSync, listDir });
+    if (!packageFolder || !tool) {
         return t('The EntityFramework package of {0} has no ef6 for {1} (EF6 6.3 or later has it).', name, `${props.TargetFrameworkIdentifier} ${props.TargetFrameworkVersion}`);
     }
-    const invocation = ef6Invocation(project, props as unknown as Ef6Properties, tool, {
-        packageFolders: packageFolders(assets),
-        exists: fs.existsSync,
-        runtimeConfig: version => {
-            const file = path.join(privateTempDir('ef6'), `net${version}.runtimeconfig.json`);
-            fs.writeFileSync(file, runtimeConfigText(version));
-            return file;
-        },
-        platform: process.platform,
-    });
+    let invocation: Omit<Ef6Invocation, 'config' | 'dataDir'>;
+    if (onDotnet) {
+        const host = await ef6Host(project, path.basename(packageFolder));
+        if (typeof host === 'string') {
+            return host;
+        }
+        const stageDir = stageBuild(project, props.TargetDir, host.deps);
+        invocation = ef6NetFrameworkHostInvocation(project, props as unknown as Ef6Properties, tool.file, {
+            stageDir, depsFile: path.join(stageDir, `${EF6_HOST}.deps.json`), runtimeConfig: host.runtimeConfig, packageFolders: host.packageFolders,
+        });
+    } else {
+        invocation = ef6Invocation(project, props as unknown as Ef6Properties, tool, {
+            packageFolders: packageFolders(assets),
+            exists: fs.existsSync,
+            runtimeConfig: version => {
+                const file = path.join(privateTempDir('ef6'), `net${version}.runtimeconfig.json`);
+                fs.writeFileSync(file, runtimeConfigText(version));
+                return file;
+            },
+        });
+    }
     const startupDir = path.dirname(startupProject ?? project);
     const config = startupConfigFile(startupDir, (() => { try { return fs.readdirSync(startupDir); } catch { return []; } })());
     const isWeb = SolutionService.getActiveSolution()?.getProject(startupProject ?? project)?.isWebProject ?? false;
@@ -319,10 +448,23 @@ export const vscodeDeps: EfDeps = {
     isExecutable: project => SolutionService.getActiveSolution()?.getProject(project)?.isExecutable ?? false,
     framework: frameworkOf,
     confirm: async (message, button) => (await vscode.window.showWarningMessage(message, { modal: true }, button)) === button,
-    run: async (file, args, cwd, label) => {
-        await vscode.tasks.executeTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
-            label, 'shinobi-dotnet', new vscode.ProcessExecution(file, args, { cwd }), '$msCompile'));
+    run: (file, args, cwd, label) => {
+        if (!connectionInArgs(args)) {
+            return runTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
+                label, 'shinobi-dotnet', new vscode.ProcessExecution(file, args, { cwd }), '$msCompile'));
+        }
+        // VS Code echoes a process task's command line at the top of its terminal, where a connection string's password would stay
+        // in the scrollback: with one, the terminal runs the process itself and shows the line with the secrets masked
+        return new Promise<number | undefined>(resolve => {
+            const execution = new vscode.CustomExecution(async () => processTerminal(file, args, cwd, maskedCommandLine(file, args, process.platform), undefined, resolve));
+            const task = new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace, label, 'shinobi-dotnet', execution, '$msCompile');
+            task.presentationOptions = { echo: false };
+            vscode.tasks.executeTask(task).then(undefined, () => resolve(undefined));
+        });
     },
+    findMigration: findNewMigration,
+    open: async file => { await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false }); },
+    now: () => Date.now(),
     scriptPath: efScriptPath,
     // Like Visual Studio's Script-Migration, the script opens in an editor: unsaved unless a file was asked for
     script: (args, cwd, file, keep) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Generating the SQL script...') }, async () => {
@@ -355,6 +497,29 @@ export const vscodeDeps: EfDeps = {
         return await runTask(task) === 0;
     },
     ef6: ef6InvocationFor,
+    migrationResources: async (project, framework) => {
+        const props = await queryProperties(project, { tags: ['TargetFrameworkIdentifier', RESOURCE_CONVENTION], configuration: 'Debug', framework });
+        let text: string;
+        try {
+            text = await fs.promises.readFile(project, 'utf8');
+        } catch {
+            return;
+        }
+        if (!props || !needsMigrationResourceConvention(props.TargetFrameworkIdentifier ?? '', props[RESOURCE_CONVENTION], text)) {
+            return;
+        }
+        const written = setProperty(text, RESOURCE_CONVENTION, 'true', { insertOnly: true });
+        if (isRefusal(written.outcome)) {
+            void vscode.window.showWarningMessage(t('{0} needs <{1}>true</{1}> for the migrations\' resources (an SDK-style .NET Framework project), and it cannot be written ({2}). Add it to the project file yourself.',
+                nameOf(project), RESOURCE_CONVENTION, written.outcome));
+            return;
+        }
+        if (written.outcome !== 'unchanged') {
+            await fs.promises.writeFile(project, written.text);
+            void vscode.window.showInformationMessage(t('{0}: added <{1}>true</{1}>. Without it an SDK-style .NET Framework project embeds the migrations\' .resx files under their file names, and Update Database cannot find them.',
+                nameOf(project), RESOURCE_CONVENTION));
+        }
+    },
     runProcess: (file, args, cwd) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Generating the SQL script...') },
         () => runProcess(file, args, cwd, { DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1' }))),
     showScript: async (sql, file) => {

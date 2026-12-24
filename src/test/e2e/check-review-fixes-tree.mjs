@@ -261,9 +261,9 @@ const library = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <Ta
             await settle(win, tree);
             await (await deepest(tree, 'MyCore')).click();
             await win.waitForTimeout(500);
-            await win.keyboard.down('Control');
+            await win.keyboard.down('ControlOrMeta');
             await (await deepest(tree, 'MyLegacy')).click();
-            await win.keyboard.up('Control');
+            await win.keyboard.up('ControlOrMeta');
             await expect(tree.locator('.tree-node.selected')).toHaveCount(2);
             // Remove from the menu of a selected row acts on the selection (the Delete key needs the webview to have reported its focus,
             // which Playwright's clicks after a menu do not always bring about)

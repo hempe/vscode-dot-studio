@@ -41,7 +41,7 @@ jest.mock('vscode', () => ({
 jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 const mockTemplates = {
     createItem: jest.fn(), createNewSolution: jest.fn(), createProject: jest.fn(),
-    newItemWizard: jest.fn(), newProjectWizard: jest.fn(), newSolutionWizard: jest.fn(),
+    newItemWizard: jest.fn(), newProjectWizard: jest.fn(), newSolutionWizard: jest.fn(), rememberProjectLanguage: jest.fn(),
 };
 jest.mock('../../../../services/templates/templateService', () => ({
     createItem: (...args: unknown[]) => mockTemplates.createItem(...args),
@@ -50,6 +50,7 @@ jest.mock('../../../../services/templates/templateService', () => ({
     newItemWizard: (...args: unknown[]) => mockTemplates.newItemWizard(...args),
     newProjectWizard: (...args: unknown[]) => mockTemplates.newProjectWizard(...args),
     newSolutionWizard: (...args: unknown[]) => mockTemplates.newSolutionWizard(...args),
+    rememberProjectLanguage: (...args: unknown[]) => mockTemplates.rememberProjectLanguage(...args),
 }));
 let mockSolution: any;
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution } }));
@@ -146,6 +147,15 @@ describe('Add New Project', () => {
         expect(mockTemplates.createProject).toHaveBeenCalledWith('console', 'App', 'src/App', {}, 'src/libs');
     });
 
+    it('remembers the language filter of a created project for the next wizard, not of a failed one (#195)', async () => {
+        mockTemplates.createProject.mockResolvedValueOnce('dotnet new failed').mockResolvedValueOnce(undefined);
+        await openNewProjectWizard(ctx);
+        await lastPanel().receive(createRequest({ language: 'F#' }));
+        expect(mockTemplates.rememberProjectLanguage).not.toHaveBeenCalled();
+        await lastPanel().receive(createRequest({ language: 'F#' }));
+        expect(mockTemplates.rememberProjectLanguage).toHaveBeenCalledWith('F#');
+    });
+
     it('uses the name as the location when none is given', async () => {
         mockTemplates.createProject.mockResolvedValue(undefined);
         await openNewProjectWizard(ctx);
@@ -215,5 +225,13 @@ describe('Create a New Project', () => {
         await lastPanel().receive(createRequest());
         expect(mockTemplates.createNewSolution).toHaveBeenCalledWith(expect.objectContaining({ templateId: 'console' }));
         expect(lastPanel().disposed).toBe(true);
+    });
+
+    it('remembers the language filter before the solution opens, maybe in another window (#195)', async () => {
+        mockTemplates.createNewSolution.mockResolvedValue(undefined);
+        openNewSolutionWizard(ctx);
+        await lastPanel().receive(createRequest({ language: 'VB' }));
+        expect(mockTemplates.rememberProjectLanguage).toHaveBeenCalledWith('VB');
+        expect(mockTemplates.rememberProjectLanguage.mock.invocationCallOrder[0]).toBeLessThan(mockTemplates.createNewSolution.mock.invocationCallOrder[0]);
     });
 });
