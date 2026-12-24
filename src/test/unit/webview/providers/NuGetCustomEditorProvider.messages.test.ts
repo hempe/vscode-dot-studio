@@ -28,7 +28,7 @@ jest.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => ({
     getPackageReadme: jest.fn(async () => undefined),
 }));
 jest.mock('../../../../services/nuget/nugetManagerService', () => ({
-    NuGetManagerService: { getEnabledSources: jest.fn(async () => [{ name: 'nuget.org' }]), getCachedAdvisories: jest.fn(), getAdvisories: jest.fn() },
+    NuGetManagerService: { getEnabledSources: jest.fn(async () => [{ name: 'nuget.org' }]), getCachedAdvisories: jest.fn(), getAdvisories: jest.fn(), transitiveDetails: jest.fn(), advisoryReadSettled: jest.fn(async () => undefined) },
 }));
 jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: jest.fn() } }));
 jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined) }));
@@ -132,7 +132,7 @@ describe('NuGet manager messages', () => {
         mocked(handlers.getNuGetData).mockImplementation(async () => data('2.0.0'));
         await editor.send({ type: 'refreshNuGet', payload: { includePrerelease: true } });
         expect(mocked(invalidateNuGetCaches).mock.invocationCallOrder[0]).toBeLessThan(mocked(handlers.getNuGetData).mock.invocationCallOrder[1]);
-        expect(handlers.getNuGetData).toHaveBeenLastCalledWith({ type: 'solution', target: '/repo/App.sln' }, true);
+        expect(handlers.getNuGetData).toHaveBeenLastCalledWith({ type: 'solution', target: '/repo/App.sln' }, true, { transitiveDetails: false });
         expect(editor.sent('nugetData').pop().payload).toMatchObject({ installedPackages: [{ currentVersion: '2.0.0' }], sources: [{ name: 'nuget.org' }] });
     });
 
@@ -223,6 +223,91 @@ describe('NuGet manager messages', () => {
             await asked;
             expect(staleSent()).toBe(stale);
         }
+    });
+});
+
+// Opening the manager on a restored solution waited for the feeds' details of every transitive package (~100: 16-20 s with an empty
+// cache, 30-90 s on a busy machine) with "Initializing..." and no Consolidate tab: the lists go out first, the details follow
+describe("the transitive packages' details", () => {
+    const bare = { id: 'Deep.Dep', currentVersion: '2.0.0' };
+    const detailed = { ...bare, description: 'from the feed' };
+    let pending: ((packages: unknown[]) => void)[];
+
+    beforeEach(() => {
+        pending = [];
+        mocked(handlers.getNuGetData).mockImplementation(async () => ({ ...data('1.0.0'), transitivePackages: [bare] }));
+        mocked(NuGetManagerService.transitiveDetails).mockImplementation(() => new Promise(resolve => pending.push(resolve)));
+        mocked(NuGetManagerService.advisoryReadSettled).mockImplementation(async () => undefined);
+    });
+
+    it('the lists go out without waiting for them; they follow as transitiveDetails', async () => {
+        const editor = await openEditor();
+        expect(handlers.getNuGetData).toHaveBeenCalledWith({ type: 'solution', target: '/repo/App.sln' }, false, { transitiveDetails: false });
+        expect(editor.sent('nugetData')[0].payload.transitivePackages).toEqual([bare]);
+        await waitFor(() => expect(pending).toHaveLength(1));
+        expect(NuGetManagerService.transitiveDetails).toHaveBeenCalledWith([bare]);
+        expect(editor.sent('transitiveDetails')).toEqual([]);
+        pending[0]([detailed]);
+        await waitFor(() => expect(editor.sent('transitiveDetails')).toEqual([{ type: 'transitiveDetails', payload: { packages: [detailed] } }]));
+    });
+
+    it('a manager opened again shows the lists of the last time with the details', async () => {
+        const first = await openEditor();
+        await waitFor(() => expect(pending).toHaveLength(1));
+        pending[0]([detailed]);
+        await waitFor(() => expect(first.sent('transitiveDetails')).toHaveLength(1));
+        first.close();
+        mocked(handlers.getNuGetData).mockImplementation(() => new Promise(() => undefined));
+        const second = await openEditor(undefined, true, false);
+        // Its own lists never come here: the old ones are what it shows
+        void second.send({ type: 'getNuGetData', payload: { includePrerelease: false } });
+        await waitFor(() => expect(second.sent('nugetData')[0]?.payload).toEqual(expect.objectContaining({ stale: true, transitivePackages: [detailed] })));
+    });
+
+    it('not after newer lists went out (they bring their own)', async () => {
+        const editor = await openEditor();
+        await waitFor(() => expect(pending).toHaveLength(1));
+        await editor.send({ type: 'refreshNuGet', payload: { includePrerelease: false } });
+        await waitFor(() => expect(pending).toHaveLength(2));
+        pending[0]([{ ...bare, description: 'old' }]);
+        pending[1]([detailed]);
+        await waitFor(() => expect(editor.sent('transitiveDetails')).toEqual([{ type: 'transitiveDetails', payload: { packages: [detailed] } }]));
+    });
+
+    // The ~100 lookups ran beside `dotnet list package --vulnerable/--deprecated` (the feeds again): the labels come first
+    it('are looked up after the read of the vulnerabilities and deprecations of this manager', async () => {
+        let advisoriesRead: () => void = () => undefined;
+        mocked(NuGetManagerService.advisoryReadSettled).mockImplementation(() => new Promise<void>(resolve => { advisoriesRead = resolve; }));
+        const editor = await openEditor();
+        expect(editor.sent('nugetData')).toHaveLength(1);
+        await waitFor(() => expect(NuGetManagerService.advisoryReadSettled).toHaveBeenCalledWith({ type: 'solution', target: '/repo/App.sln' }));
+        expect(NuGetManagerService.transitiveDetails).not.toHaveBeenCalled();
+        advisoriesRead();
+        await waitFor(() => expect(pending).toHaveLength(1));
+        pending[0]([detailed]);
+        await waitFor(() => expect(editor.sent('transitiveDetails')).toHaveLength(1));
+    });
+
+    it('newer lists while waiting for the advisories: only theirs are looked up', async () => {
+        const reads: (() => void)[] = [];
+        mocked(NuGetManagerService.advisoryReadSettled).mockImplementation(() => new Promise<void>(resolve => { reads.push(resolve); }));
+        const editor = await openEditor();
+        await waitFor(() => expect(reads).toHaveLength(1));
+        await editor.send({ type: 'refreshNuGet', payload: { includePrerelease: false } });
+        await waitFor(() => expect(reads).toHaveLength(2));
+        reads.forEach(read => read());
+        await waitFor(() => expect(pending).toHaveLength(1));
+        pending[0]([detailed]);
+        await waitFor(() => expect(editor.sent('transitiveDetails')).toHaveLength(1));
+        expect(NuGetManagerService.transitiveDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it('nothing to look up: no transitiveDetails', async () => {
+        mocked(handlers.getNuGetData).mockImplementation(async () => data('1.0.0'));
+        const editor = await openEditor();
+        await editor.send({ type: 'refreshNuGet', payload: { includePrerelease: false } });
+        expect(NuGetManagerService.transitiveDetails).not.toHaveBeenCalled();
+        expect(editor.sent('transitiveDetails')).toEqual([]);
     });
 });
 

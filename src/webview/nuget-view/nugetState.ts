@@ -274,6 +274,23 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
                 selectedPackage: state.selectedPackage ? withLateSources([state.selectedPackage], late)[0] : state.selectedPackage,
             };
         }
+        case 'transitiveDetails': {
+            // The lists came without the feeds' details of the transitive packages (they took the longest): here they are
+            const details = new Map(message.payload.packages.map(entry => [entry.id.toLowerCase(), entry] as const));
+            const late = [...state.lateSources.values()];
+            const transitive = state.data.transitivePackages;
+            const withDetails = (entry: LocalNuGetPackage): LocalNuGetPackage => {
+                const found = details.get(entry.id.toLowerCase());
+                return found ? withLateSources([{ ...entry, ...found }], late)[0] : entry;
+            };
+            const selected = state.selectedPackage;
+            const selectedIsTransitive = !!selected && !!transitive?.some(entry => entry.id.toLowerCase() === selected.id.toLowerCase());
+            return {
+                ...state,
+                data: { ...state.data, transitivePackages: transitive?.map(withDetails) ?? transitive },
+                selectedPackage: selected && selectedIsTransitive ? withDetails(selected) : selected,
+            };
+        }
         case 'packageIcon': {
             const { packageId, version, iconUri } = message.payload;
             if (!packageId || !version) {

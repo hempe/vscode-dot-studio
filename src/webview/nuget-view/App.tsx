@@ -132,6 +132,7 @@ export const App: React.FC = () => {
         packageSources: toReducer,
         packageAdvisories: toReducer,
         packageSourceVersions: toReducer,
+        transitiveDetails: toReducer,
         packageIcon: toReducer,
         packageReadme: toReducer,
         installComplete: toReducer,

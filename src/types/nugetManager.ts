@@ -217,6 +217,14 @@ export declare type PackageSourceVersionsCmd = {
     }
 }
 
+/** The feeds' details (description, authors, versions) of the transitive packages the last lists were sent without */
+export declare type TransitiveDetailsCmd = {
+    readonly type: 'transitiveDetails',
+    readonly payload: {
+        readonly packages: readonly LocalNuGetPackage[]
+    }
+}
+
 export declare type PackageSourcesCmd = {
     readonly type: 'packageSources',
     readonly payload: {
@@ -320,4 +328,5 @@ export declare type NuGetUiCmd =
     DependencyPathsCmd |
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
+    TransitiveDetailsCmd |
     PackageSourcesCmd;

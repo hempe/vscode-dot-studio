@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Settings } from '../../../services/shared/settings';
 import { addSource, listManagedSources, removeSource, setSourceEnabled, sourceProblem } from '../../../services/nuget/sourceManagement';
-import { NuGetManagerService } from '../../../services/nuget/nugetManagerService';
+import { NuGetDataOptions, NuGetManagerService } from '../../../services/nuget/nugetManagerService';
 import { SolutionService } from '../../../services/solution/solutionService';
 import { logger } from '../../../core/logger';
 import { LocalNuGetPackage } from '../../../types/nuget';
@@ -78,7 +78,8 @@ export async function handleSources(message: NuGetSourcesCmd, webview: vscode.We
  */
 export async function getNuGetData(
     context: { type: 'project' | 'solution', target: string } | null | undefined,
-    includePrerelease: boolean): Promise<NuGetViewData> {
+    includePrerelease: boolean,
+    options: NuGetDataOptions = {}): Promise<NuGetViewData> {
     if (!context) {
         return {
             projects: [],
@@ -93,7 +94,7 @@ export async function getNuGetData(
 
         if (context.type === 'solution') {
             // Return solution-wide NuGet data
-            const solutionData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease);
+            const solutionData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease, options);
             return {
                 updatesAvailable: solutionData.outdatedPackages,
                 installedPackages: solutionData.installedPackages?.map(x => ({
@@ -107,7 +108,7 @@ export async function getNuGetData(
             };
         } else {
             // Return project-specific NuGet data
-            const projectData = await NuGetManagerService.getProjectNuGetData(context.target, includePrerelease);
+            const projectData = await NuGetManagerService.getProjectNuGetData(context.target, includePrerelease, options);
             return {
                 updatesAvailable: projectData.outdatedPackages,
                 installedPackages: projectData.installedPackages?.map(x => ({
@@ -161,7 +162,8 @@ export async function handleGetConsolidatePackages(
     try {
         if (context.type === 'solution') {
             // Lazy load consolidation data
-            const consolidationData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease);
+            // Only its consolidate list is used: the transitive packages' details from the feeds are not waited for
+            const consolidationData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease, { transitiveDetails: false });
             sendToNuGetUi(webview, {
                 type: 'consolidatePackages',
                 payload: {

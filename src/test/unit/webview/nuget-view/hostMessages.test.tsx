@@ -150,6 +150,17 @@ const recorded: { [K in NuGetUiCmd['type']]: Recorded<Extract<NuGetUiCmd, { type
         },
         shows: () => expect(shownRow('Serilog')).toContain('v2.0.0'),
     },
+    transitiveDetails: {
+        message: { type: 'transitiveDetails', payload: { packages: [{ ...pkg('Acme.Core', '2.0.0'), authors: ['Acme Corp'], projects: [] }] } },
+        loaded: true,
+        before: () => {
+            // The lists came without the transitive packages' details from the feeds
+            post({ ...data, payload: { ...data.payload, transitivePackages: [{ id: 'Acme.Core', currentVersion: '2.0.0', projects: [] }] } });
+            fireEvent.click(screen.getByText(/Transitive packages/));
+            expect(shownRow('Acme.Core')).not.toContain('Acme Corp');
+        },
+        shows: () => expect(shownRow('Acme.Core')).toContain('Acme Corp'),
+    },
     packageSources: {
         message: { type: 'packageSources', payload: { sources: [{ name: 'Company Feed', url: 'https://pkgs.example.org/index.json', enabled: true, file: '/repo/nuget.config' }] } },
         loaded: true,

@@ -96,7 +96,7 @@ describe('getNuGetData', () => {
 
         const result = await getNuGetData(solution, true);
 
-        expect(manager.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true);
+        expect(manager.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true, {});
         expect(result.installedPackages).toEqual([{ id: 'Serilog', currentVersion: '3.0.0', version: '3.0.0' }]);
         expect(result.updatesAvailable).toEqual(data.outdatedPackages);
         expect(result.transitivePackages).toEqual(data.transitivePackages);
@@ -108,7 +108,7 @@ describe('getNuGetData', () => {
 
         const result = await getNuGetData(project, false);
 
-        expect(manager.getProjectNuGetData).toHaveBeenCalledWith('/repo/App/App.csproj', false);
+        expect(manager.getProjectNuGetData).toHaveBeenCalledWith('/repo/App/App.csproj', false, {});
         expect(result.projectPath).toBe('/repo/App/App.csproj');
         expect(result.installedPackages?.[0]).toMatchObject({ version: '3.0.0' });
     });
