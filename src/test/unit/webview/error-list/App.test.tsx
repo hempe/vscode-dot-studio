@@ -103,6 +103,30 @@ describe('Error List', () => {
         expect(document.activeElement).toBe(first);
     });
 
+    it('the rows are one Tab stop (#202): the first row, then the row last moved to; links only in that row, after it', () => {
+        renderList();
+        const tabStops = () => [...document.querySelectorAll<HTMLElement>('tbody tr, tbody a')].filter(element => element.tabIndex >= 0)
+            .map(element => element.tagName === 'A' ? `link ${element.textContent}` : within(element).getAllByRole('cell')[1].textContent);
+        expect(tabStops()).toEqual(['CS0103', 'link CS0103']);
+        const [, first, second, third] = screen.getAllByRole('row');
+        first.focus();
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        expect(tabStops()).toEqual(['CS0168', 'link CS0168']);
+        act(() => third.focus());
+        expect(tabStops()).toEqual(['IDE0090']);
+        expect(second.tabIndex).toBe(-1);
+    });
+
+    it('Page Down and Page Up move a page of rows, stopping at the ends', () => {
+        renderList();
+        const [, first, , , last] = screen.getAllByRole('row');
+        first.focus();
+        fireEvent.keyDown(first, { key: 'PageDown' });
+        expect(document.activeElement).toBe(last);
+        fireEvent.keyDown(last, { key: 'PageUp' });
+        expect(document.activeElement).toBe(first);
+    });
+
     it('a row\'s severity icon has a name, not only its colour', () => {
         renderList();
         expect(screen.getAllByRole('img').map(icon => icon.getAttribute('aria-label'))).toEqual(['Error', 'Warning', 'Message', 'Warning']);

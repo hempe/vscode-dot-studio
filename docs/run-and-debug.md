@@ -298,6 +298,7 @@ Visual Studio's Exception Settings window, in an editor tab: **Ctrl+Alt+E**, **.
 - **Search** filters the list by name; **Show only checked** leaves the types that stop the debugger.
 - **Add** adds a type of your own (its full name, such as `MyApp.OrderNotFoundException`; nested types as `Outer+Inner`); as in Visual Studio it is checked for Break When Thrown. **Remove** (or the Delete key, or **Delete** in a row's context menu) removes the types you added. Clicking a checkbox of a selected row sets every selected row (Ctrl+click, Shift+click select several), and the context menu acts on every selected row too; Space toggles Break When Thrown of the focused row.
 - **Restore to Default** clears every choice and the types you added, after asking.
+- **By keyboard** the list is one Tab stop, a tree as in Visual Studio: Up/Down move, Right and Left open and close the category, Space ticks Break When Thrown, Delete removes added types, and typing the start of a name jumps to it ([Accessibility](accessibility.md#keyboard)).
 
 The settings are kept per workspace and apply to the next debug session and to the ones running (no restart). An unhandled exception that ends the program always stops, whatever the window says.
 

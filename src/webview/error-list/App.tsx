@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ERROR_LIST_ROW_SECTION, ErrorListFilter, ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext, ErrorListSummary } from '../../types/errorList';
 import { t } from '../shared/i18n';
 import { useHostMessages } from '../shared/useHostMessages';
+import { useRovingTabIndex } from '../shared/rovingFocus';
 import { messageParts, rowsAsText } from './errorListText';
 
 export interface ErrorListApi {
@@ -143,6 +144,9 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     const [excluded, setExcluded] = useState<Partial<Record<FilterColumn, Set<string>>>>({});
     /** The rows shown, for Copy (read by the listeners, which are added once) */
     const rowsRef = useRef<ErrorListRow[]>([]);
+    /** The rows are one Tab stop (the current row; its links after it), Up/Down/Home/End/Page Up/Page Down move between them (#202) */
+    const body = useRef<HTMLTableSectionElement>(null);
+    const rowKeys = useRovingTabIndex(body, { items: 'tr.row', innerControls: true });
 
     useHostMessages<ErrorListMessage>({
         rows: ({ rows, filter, summary, hasSolution, scope }) => setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) }),
@@ -218,17 +222,10 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
         const { [column]: _removed, ...rest } = current;
         return rest;
     });
-    /** Enter opens the row's place; Up and Down move to the row before or after (Home and End: the first and last), as in a list */
+    /** Enter opens the row's place (the list's keys move between the rows: `rowKeys`) */
     const rowKey = (e: React.KeyboardEvent<HTMLTableRowElement>, row: ErrorListRow) => {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && e.target === e.currentTarget) {
             open(row);
-            return;
-        }
-        const target = e.key === 'ArrowDown' ? e.currentTarget.nextElementSibling : e.key === 'ArrowUp' ? e.currentTarget.previousElementSibling
-            : e.key === 'Home' ? e.currentTarget.parentElement?.firstElementChild : e.key === 'End' ? e.currentTarget.parentElement?.lastElementChild : undefined;
-        if (target instanceof HTMLElement && e.target === e.currentTarget) {
-            e.preventDefault();
-            target.focus();
         }
     };
     const sortBy = (column: Column) => setSort(current => current?.column === column ? { column, descending: !current.descending } : { column, descending: false });
@@ -278,9 +275,9 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
                         ))}
                     </tr>
                 </thead>
-                <tbody>
+                <tbody ref={body} onKeyDown={rowKeys}>
                     {rows.map(row => (
-                        <tr key={row.id} className="row" tabIndex={0} data-row-id={row.id} data-vscode-context={rowContext(row)}
+                        <tr key={row.id} className="row" data-row-id={row.id} data-vscode-context={rowContext(row)}
                             onDoubleClick={() => open(row)} onKeyDown={e => rowKey(e, row)} onContextMenu={contextMenu}>
                             <td><span className={`codicon codicon-${ICONS[row.severity]} ${row.severity}`} role="img" aria-label={SEVERITY_NAMES[row.severity]()} /></td>
                             <td>{row.code && row.codeUrl ? <Link url={row.codeUrl} api={api}>{row.code}</Link> : row.code}</td>

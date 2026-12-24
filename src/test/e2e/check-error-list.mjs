@@ -223,6 +223,19 @@ try {
     await checkEventually('Ctrl+C with selected text copies the text', clipboardText, text => text === selected && selected.length > 0, { timeout: 10000 });
     await rowOf('CS8602').locator('td:nth-child(6)').click();
 
+    // #202: the rows are one Tab stop (the row last focused); Home and End move the focus and the stop
+    const rowStops = () => el.evaluate(() => [...document.querySelectorAll('tbody tr.row')].filter(r => r.tabIndex >= 0).map(r => r.getAttribute('data-row-id')));
+    const focusedRow = () => el.evaluate(() => document.activeElement?.closest('tr.row')?.getAttribute('data-row-id') ?? null);
+    const rowIds = await el.evaluate(() => [...document.querySelectorAll('tbody tr.row')].map(r => r.getAttribute('data-row-id')));
+    const clickedId = await rowOf('CS8602').getAttribute('data-row-id', { timeout: 2000 });
+    await checkEventually('the rows are one Tab stop: the clicked row', rowStops, ids => ids.length === 1 && ids[0] === clickedId);
+    await win.keyboard.press('End');
+    await checkEventually('End: the last row has the focus and the Tab stop', async () => ({ focus: await focusedRow(), stops: await rowStops() }),
+        v => v.focus === rowIds.at(-1) && v.stops.length === 1 && v.stops[0] === v.focus);
+    await win.keyboard.press('Home');
+    await checkEventually('Home: the first row', focusedRow, id => id === rowIds[0]);
+    await rowOf('CS8602').locator('td:nth-child(6)').click();
+
     // Show Error Help: the code's help page, in the browser
     const openedCount = (await openedUrls(app)).length;
     const pressOpen = async () => { const ask = await modal(win, 5); if (ask) await ask.press('Open'); };

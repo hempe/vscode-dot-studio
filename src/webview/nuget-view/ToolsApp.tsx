@@ -13,6 +13,7 @@ import { TwoPanel } from './components/TwoPanel';
 import NugetHeader from './components/NugetHeader';
 import NugetDetails from './components/NugetDetails';
 import { LabelledCheckbox } from './components/LabelledCheckbox';
+import { moveIndex, pageSize } from '../shared/rovingFocus';
 import { installationsOf, matchesFilter, newestVersion, toolAction, toolUpdates } from './toolsView';
 import { sendToolsRequest } from './toolsHost';
 
@@ -130,13 +131,19 @@ export const ToolsApp: React.FC = () => {
         setSelectedIndex(-1);
     };
 
+    /** The list is one Tab stop: Up/Down move the selection (round), Home/End and Page Up/Page Down too (#202) */
     const onKeyDown = (event: React.KeyboardEvent) => {
-        if (list.length === 0 || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) {
+        if (list.length === 0 || event.altKey) {
             return;
         }
-        event.preventDefault();
-        const next = event.key === 'ArrowDown' ? (selectedIndex + 1) % list.length : (selectedIndex - 1 + list.length) % list.length;
-        select(list[next], next);
+        const selectedRow = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[role=option][aria-selected=true]');
+        const next = event.key === 'ArrowDown' ? (selectedIndex + 1) % list.length
+            : event.key === 'ArrowUp' ? (selectedIndex - 1 + list.length) % list.length
+                : moveIndex(event.key, selectedIndex, list.length, pageSize(event.currentTarget as HTMLElement, selectedRow));
+        if (next !== undefined) {
+            event.preventDefault();
+            select(list[next], next);
+        }
     };
 
     // Details: the full row (versions, description) of the selected tool

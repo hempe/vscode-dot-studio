@@ -55,6 +55,25 @@ describe('scaffold wizard', () => {
         expect(screen.getByText(/Create, Delete, Details, Edit, Index/)).toBeInTheDocument();
     });
 
+    it('the list is one Tab stop (#202): the arrows, Home/End and type-to-find move and select', () => {
+        renderWizard();
+        const options = () => within(screen.getByRole('listbox', { name: 'Scaffolders' })).getAllByRole('option');
+        const stops = () => options().filter(option => option.tabIndex >= 0).map(option => option.textContent);
+        const selected = () => options().filter(option => option.getAttribute('aria-selected') === 'true').map(option => option.textContent);
+        expect(stops()).toHaveLength(1);
+        const first = options()[0];
+        first.focus();
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(options()[1]);
+        expect(selected()).toEqual([options()[1].textContent]);
+        expect(stops()).toEqual(selected());
+        fireEvent.keyDown(options()[1], { key: 'End' });
+        expect(selected()).toEqual([options()[options().length - 1].textContent]);
+        fireEvent.keyDown(document.activeElement!, { key: 'i' });
+        expect(selected()).toEqual(['Identity']);
+        expect(stops()).toEqual(['Identity']);
+    });
+
     it('MVC controller with views: model, existing DbContext (its provider fixed), views options, the name following the model', () => {
         const { sent } = renderWizard();
         choose('MVC Controller with views, using Entity Framework');
