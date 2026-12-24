@@ -117,3 +117,14 @@ Sources:
 - The Enter key is "Entrar" (L's refactoring pages); "Intro" is what Spanish keyboards print.
 - Counted words: "{0} información" / "{0} informaciones" for infos reads awkwardly; "{0} mensajes informativos" may be better. Sentences built from English pieces ("{0} {1}s, also in the Solution Explorer", "Code Cleanup finished: {0} {1} changed") cannot agree in gender and number; as for German, the code should pass whole sentences there.
 - Scaffolder names from memory: "Controlador de API: en blanco", "Controlador de MVC: en blanco" (VS may write "vacío").
+
+## Added with 1.7–1.9 (2026-12-24), doubts for the review
+
+- Error List context menu: Go To Location "Ir a la ubicación", Show Error Help "Mostrar ayuda sobre el error" (from memory; VS may write "Mostrar ayuda del error"), Copy "Copiar".
+- OpenAPI: OpenAPI Reference "Referencia de OpenAPI" (as "Referencia de servicio"), View Generated Code "Ver código generado", operation / schema "operación" / "esquema".
+- Configuration Manager: `<New...>` / `<Edit...>` / `<Empty>` "<Nuevo...>" / "<Editar...>" / "<Vacío>"; Create new project configurations "Crear nuevas configuraciones de proyecto" (VS's check box, from memory).
+- Azure publish: Subscription "Suscripción", Resource group "Grupo de recursos", deploy "implementar" (Azure's Spanish docs), Zip deploy "Implementación zip", Web Deploy unchanged, slot "ranura" (Azure's word for deployment slots), roles "Colaborador del sitio web" / "Colaborador" (Azure's Spanish role names, from memory), Azure CLI "CLI de Azure", Azure portal "Azure Portal".
+- App "Aplicación" everywhere (also the label of the App Service app picker).
+- Credential provider "proveedor de credenciales"; a feed "fuente"; Sign In "Iniciar sesión"; Fix It "Corregir"; Start Again "Volver a iniciar"; Learn More "Más información"; OK "Aceptar"; Browser "explorador" (Microsoft's word; "navegador" is the everyday one).
+- Severity "Gravedad" (VS's Error List column as remembered; .editorconfig docs also write "gravedad").
+- Language of code generation and of templates: "lenguaje" (programming language), not "idioma".
