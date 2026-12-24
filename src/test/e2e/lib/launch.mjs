@@ -135,6 +135,11 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
                     : { PATH: `${noBrowser}:${path}`, BROWSER: join(noBrowser, 'xdg-open') };
             })() : {}),
         },
+        // VS Code (and so the extension host and every process it starts without a folder of its own, such as the extension's
+        // `dotnet list package`) works in the check's temp folder, not in the folder the check was started from (src/test/e2e): a
+        // `dotnet` still starting when the check ended and lib/home.mjs deleted HOME found no home folder, and NuGet wrote its
+        // .local/share/NuGet/Migrations relative to that working folder, into the repository (2026-12-24)
+        cwd: work,
         timeout: 60000,
     });
     const win = await app.firstWindow();

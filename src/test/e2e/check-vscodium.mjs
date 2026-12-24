@@ -67,6 +67,7 @@ async function start(folder, { disable = [] } = {}) {
             '--disable-workspace-trust', '--new-window', folder,
         ],
         env: { ...baseEnv, VSCODE_PORTABLE: dir },
+        cwd: dir, // the temp folder, not src/test/e2e (see launch() in lib/launch.mjs)
         timeout: 60000,
     });
     const win = await app.firstWindow();

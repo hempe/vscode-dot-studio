@@ -133,6 +133,24 @@ function libCopy(): string {
     return dir;
 }
 
+/** The files with an `electron.launch(...)` whose options name no `cwd` */
+function launchesWithoutCwd(files: Map<string, string>): string[] {
+    const offenders: string[] = [];
+    for (const [name, text] of files) {
+        for (const match of text.matchAll(/\belectron\.launch\s*\(/g)) {
+            let depth = 1;
+            let end = match.index + match[0].length;
+            while (end < text.length && depth > 0) {
+                if (text[end] === '(') depth++;
+                else if (text[end] === ')') depth--;
+                end++;
+            }
+            if (!/\bcwd\s*:/.test(text.slice(match.index, end))) offenders.push(name);
+        }
+    }
+    return offenders;
+}
+
 describe('Playwright checks run with a HOME of their own', () => {
     const files = e2eFiles();
     const lib = files.get('lib.mjs') ?? '';
@@ -243,6 +261,14 @@ process.stdout.write('RESULT ' + JSON.stringify({ home: process.env.HOME, homedi
         const ownHome = fixtures.slice(fixtures.indexOf('export function ownHomeEnv('));
         expect(ownHome).toMatch(/HOME: home, DOTNET_CLI_HOME: home, NUGET_PACKAGES: chainNuGetPackages\(\)/);
         expect(ownHome).toMatch(/USERPROFILE: home, APPDATA: .*LOCALAPPDATA: /);
+    });
+
+    // The extension host works in the folder VS Code was started in, and so does every process the extension starts without a folder of
+    // its own (its `dotnet list package`): started in src/test/e2e, a dotnet still starting when the check ended (lib/home.mjs deletes its
+    // HOME at exit) found no home folder and NuGet wrote .local/share/NuGet/Migrations below src/test/e2e, into the repository (2026-12-24)
+    it('every VS Code a check starts works in a temp folder (cwd), not in src/test/e2e', () => {
+        expect(launchesWithoutCwd(files)).toEqual([]);
+        expect(launchesWithoutCwd(new Map([['check-fake.mjs', "const app = await electron.launch({ args: [f(x)], env: {} });\n"]]))).toEqual(['check-fake.mjs']);
     });
 
     it('the guard finds a check that restores without lib.mjs, and one that looks at the real package cache', () => {
