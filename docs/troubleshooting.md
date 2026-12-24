@@ -71,6 +71,15 @@ Checked on 2026-12-19 with ReSharper 2026.3.2 and C# 11.10.7, without ReSharper'
 
 **"dotnet-svcutil is not installed".** Install it when asked (for the repository or globally). It needs .NET 9 or later. See [Connected Services](connected-services.md).
 
+## A folder opened through a link
+
+A folder opened through a symbolic link (`ln -s`), a junction, or a temp folder under macOS's `/var`, which is a link to `/private/var`: the build tools resolve the link for some paths and not for others, and report the real path, while VS Code has the files open under the link. Since 1.9 the extension's builds (Build, Rebuild, Ctrl+Shift+B, the Testing view's) run by the real path, and what the tools report is put under the folder you opened: the Error List lists problems in their project and file, the Solution Explorer marks their nodes, and the Testing view's gutter icons show in the files you open (before, the problems were in "Miscellaneous Files" and the tests had no gutter icons). What the tools under the extension still don't do through a link:
+
+- **Breakpoints don't stop.** VS Code gives the debugger the path you opened, the debugger knows the file by its real path. Seen with the Open VSX C# extension's debugger (netcoredbg) on Linux, where `sourceFileMap` in `launch.json` doesn't help either, and with Microsoft's on macOS.
+- **A build that runs through the link** (`dotnet build` in a terminal inside the linked folder, a task of your own in `tasks.json`, F5's pre-build) can fail: CS0234 in a Blazor project's `_Imports.razor` ("The type or namespace name 'Layout' does not exist in the namespace ...", the Razor compiler's), or a restore error "The file ...nuget.g.props already exists" (MSBuild restores a project under both paths at once).
+
+For these, open the real folder instead: **File > Open Folder...** and pick the folder the link points to (`realpath <folder>` in a terminal prints it; on macOS `/private/var/...` for `/var/...`).
+
 ## Reporting a problem
 
 Questions go to [Discussions](https://github.com/hempe/vscode-dot-studio/discussions), bugs to [issues](https://github.com/hempe/vscode-dot-studio/issues/new?template=bug.md).

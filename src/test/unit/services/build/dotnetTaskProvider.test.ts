@@ -37,6 +37,9 @@ jest.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; }, get activePlatform() { return env.platform; } },
 }));
 
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { createDotnetTask, dotnetTaskArgs, DotnetTaskDefinition, DotnetTaskProvider, DOTNET_TASK_TYPE } from '../../../../services/build/dotnetTaskProvider';
 
 describe('dotnetTaskArgs', () => {
@@ -95,6 +98,22 @@ describe('createDotnetTask mapping', () => {
         const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/All.sln' }) as any;
         expect(task.execution.options.env).toEqual({ MSBUILDTERMINALLOGGER: 'off' });
         expect(task.execution.args).toContain('-consoleLoggerParameters:NoSummary;ForceNoAlign');
+    });
+
+    test('a solution opened through a linked folder builds by its real path (#190: MSBuild would restore projects under both spellings)', () => {
+        const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-link-')));
+        try {
+            fs.mkdirSync(path.join(root, 'real'));
+            fs.writeFileSync(path.join(root, 'real', 'All.sln'), '');
+            fs.symlinkSync(path.join(root, 'real'), path.join(root, 'link'), 'junction');
+            const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: path.join(root, 'link', 'All.sln') }) as any;
+            expect(task.execution.args[1]).toBe(path.join(root, 'real', 'All.sln'));
+            expect(task.execution.options.cwd).toBe(path.join(root, 'real'));
+            // the task itself is still the solution's as it is open
+            expect(task.definition.target).toBe(path.join(root, 'link', 'All.sln'));
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
     });
 
     test('a solution target passes the active platform', () => {

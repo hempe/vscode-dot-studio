@@ -11,6 +11,7 @@ import { UnloadedProjects } from '../solution/unloadedProjects';
 import { platformProperty } from './configurationManager/configurationManager';
 import { activeProjectBuild } from './activeBuild';
 import { BUILD_ENV } from './buildEnvironment';
+import { realFilePath } from '../shared/linkedFolders';
 
 export const DOTNET_TASK_TYPE = 'shinobi-dotnet';
 
@@ -84,7 +85,9 @@ export function createDotnetTask(
         scope,
         definition.profile ? `${action} ${targetName} (${definition.profile})` : `${action} ${targetName}`,
         DOTNET_TASK_TYPE,
-        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true, definition.azure === true), { cwd: path.dirname(target), env: BUILD_ENV }),
+        // By the real path: through a linked folder MSBuild would see some projects under both spellings (#190); what it reports
+        // is spelled back as the folder is open (DiagnosticsService)
+        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, realFilePath(buildTarget), action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true, definition.azure === true), { cwd: path.dirname(realFilePath(target)), env: BUILD_ENV }),
         action === 'restore' ? [] : ['$msCompile']
     );
     if (action !== 'publish' && action !== 'pack') {
