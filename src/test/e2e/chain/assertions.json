@@ -4037,6 +4037,39 @@
         "unload-language-server:without the Reload Window notification"
       ]
     },
+    "update-path": {
+      "file": "src/test/e2e/check-update-path.mjs",
+      "ids": [
+        "update-path:${label}: launch.json has no configuration twice",
+        "update-path:${label}: launch.json has no compound twice",
+        "update-path:${label}: tasks.json has no task twice",
+        "update-path:${version}: Set as Startup Project writes launch.json for Shop.Worker",
+        "update-path:${version}: the profile writes the Startup compound",
+        "update-path:${version}: Build of the solution builds",
+        "update-path:${version}: Show All Files shows bin",
+        "update-path:${version}: Shop.Api unloaded",
+        "update-path:${version}: the configuration is Release",
+        "update-path:${version}: the NuGet manager's Browse lists packages",
+        "update-path:${version}: ${EXCEPTION} breaks when thrown",
+        "update-path:${label}: ${version} is installed",
+        "update-path:${label}: the same rows are open",
+        "update-path:${label}: fileNesting off still applies (appsettings.Development.json not nested)",
+        "update-path:${label}: Show All Files is still on (bin)",
+        "update-path:${label}: Shop.Api is still unloaded",
+        "update-path:${label}: the configuration is still Release",
+        "update-path:${label}: the startup profile is still active (the view's title names it)",
+        "update-path:${label}: launch.json is unchanged",
+        "update-path:${label}: tasks.json is unchanged",
+        "update-path:${label}: ${EXCEPTION} still breaks when thrown",
+        "update-path:${label}: the NuGet manager's Browse lists packages (with the older request cache)",
+        "update-path:${label}: Single: Shop.Worker writes the single Startup configuration",
+        "update-path:${label}: the profile again writes the Startup compound",
+        "update-path:${label}: no workspace state key of ${before.version} is lost",
+        "update-path:${label}: the workspace state keeps its values",
+        "update-path:${label}: no global state key of ${before.version} is lost",
+        "update-path:${label}: no error in the extension's log"
+      ]
+    },
     "vs-basics": {
       "file": "src/test/e2e/check-vs-basics.mjs",
       "ids": [
