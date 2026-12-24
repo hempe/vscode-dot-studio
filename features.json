@@ -557,7 +557,8 @@
       ],
       "jest": [],
       "checks": [
-        "src/test/e2e/check-http-client.mjs"
+        "src/test/e2e/check-http-client.mjs",
+        "src/test/e2e/check-http-first-lens.mjs"
       ]
     },
     "endpoints": {

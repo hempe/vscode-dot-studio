@@ -23,6 +23,8 @@ const NO_ENVIRONMENT = '';
 export interface HttpClientFeature {
     sendRequest(uri?: vscode.Uri, line?: number): Promise<void>;
     selectEnvironment(): Promise<void>;
+    /** The "Send request" lens above each request (none on a response tab) */
+    provideCodeLenses(document: vscode.TextDocument): vscode.CodeLens[];
 }
 
 export function activateHttpClient(context: vscode.ExtensionContext): HttpClientFeature {
@@ -197,6 +199,15 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         }
     };
 
+    // entry.ts registers the provider at activation (a stand-in that loads this code and asks here): registered only after the load,
+    // the first .http file of a window sometimes got no lenses (#182)
+    const provideCodeLenses = (document: vscode.TextDocument): vscode.CodeLens[] => document.uri.scheme === RESPONSE_SCHEME ? [] : parseHttpFile(document.getText()).requests.map(request =>
+        new vscode.CodeLens(new vscode.Range(request.line, 0, request.line, 0), {
+            title: t('Send request'),
+            command: 'shinobi.http.sendRequest',
+            arguments: [document.uri, request.line],
+        }));
+
     context.subscriptions.push(
         diagnostics,
         environmentStatus,
@@ -204,14 +215,6 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         vscode.workspace.registerTextDocumentContentProvider(RESPONSE_SCHEME, {
             onDidChange: responseChanged.event,
             provideTextDocumentContent: uri => responses.get(uri.toString()) ?? '',
-        }),
-        vscode.languages.registerCodeLensProvider({ language: HTTP_LANGUAGE }, {
-            provideCodeLenses: document => document.uri.scheme === RESPONSE_SCHEME ? [] : parseHttpFile(document.getText()).requests.map(request =>
-                new vscode.CodeLens(new vscode.Range(request.line, 0, request.line, 0), {
-                    title: t('Send request'),
-                    command: 'shinobi.http.sendRequest',
-                    arguments: [document.uri, request.line],
-                })),
         }),
         vscode.window.onDidChangeActiveTextEditor(updateStatus),
         vscode.workspace.onDidOpenTextDocument(updateDiagnostics),
@@ -236,5 +239,5 @@ export function activateHttpClient(context: vscode.ExtensionContext): HttpClient
         show: (message, ...buttons) => Promise.resolve(vscode.window.showInformationMessage(message, ...buttons)),
         openExtension: async id => { await vscode.commands.executeCommand('extension.open', id); },
     });
-    return { sendRequest: send, selectEnvironment };
+    return { sendRequest: send, selectEnvironment, provideCodeLenses };
 }
