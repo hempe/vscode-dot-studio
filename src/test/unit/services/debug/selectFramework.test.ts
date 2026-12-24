@@ -34,7 +34,7 @@ describe('Select Framework (#86)', () => {
     it('with a solution whose projects name no target framework says so instead of an empty pick', async () => {
         const frameworks = service([]);
         await selectFramework(frameworks);
-        expect(mockInfo).toHaveBeenCalledWith('No project of the solution names a target framework.');
+        expect(mockInfo).toHaveBeenCalledWith('No project in this solution specifies a target framework.');
         expect(mockQuickPick).not.toHaveBeenCalled();
     });
 

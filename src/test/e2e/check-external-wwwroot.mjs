@@ -10,14 +10,17 @@
 // afterwards shows too (its folder is watched again), Show All Files keeps its state, the window answers, the app still runs (the same process, or a restart noted) and serves the new files: /css/site.css and the moved-in
 // /ui/version.txt (a file the app's build never saw: MapStaticAssets may not serve it, which is noted, not failed). A 404 while the folder is
 // replaced is noted. At the end, the app stopped: a build lists an error written from outside into Shop.Web, and after the fix no error.
+// The dotnet watch part first adds one file to wwwroot alone. dotnet watch (SDK 10.0.405, Windows) crashes on an added file in wwwroot
+// (docs/roadmap.md, "Upstream fixes we can contribute"): exactly that crash is an XFAIL line, not a failure; any other end fails.
 // FILES=500 makes the moved folder bigger, ROUNDS=5 the rounds more. PW_LOG=shinobi.dotnet-studio=trace keeps the extension's log.
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText } from './lib.mjs';
-import { treeMatchesDisk, openErrorList } from './lib-external-changes.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText, solutionToolbar } from './lib.mjs';
+import { treeMatchesDisk, openErrorList, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
+import { knownWatchCrash } from './upstream-crashes.mjs';
 
 const FILES = Number(process.env.FILES ?? 300);
 const ROUNDS = Number(process.env.ROUNDS ?? 3);
@@ -140,13 +143,18 @@ const appStarted = async (urls, seconds) => until(async () => {
 }, seconds);
 
 let tree;
-const button = () => tree.getByRole('button', { name: 'Show All Files' });
+// Show All Files from the toolbar's row or its `...` menu (a narrow side bar moves it there, #141)
+const pressed = () => solutionToolbar(win, tree).pressed('Show All Files');
+const toggleShowAllFiles = () => solutionToolbar(win, tree).click('Show All Files');
 
-/** The rounds while the app runs, and what the tree, the window and the app do after them */
-async function rounds(mode, { showAllFiles }) {
+/**
+ * The rounds while the app runs, and what the tree, the window and the app do after them. `whenDown`: asked when the app no longer
+ * answers after the rounds; a known upstream crash it returns (upstream-crashes.mjs) ends the rounds' checks and is returned
+ */
+async function rounds(mode, { showAllFiles, whenDown }) {
     await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'wwwroot', 'css']);
-    if ((await button().getAttribute('aria-pressed')) !== String(showAllFiles)) await button().click();
-    await checkEventually(`[${mode}] Show All Files is ${showAllFiles ? 'on' : 'off'}`, () => button().getAttribute('aria-pressed'), pressed => pressed === String(showAllFiles));
+    if ((await pressed()) !== String(showAllFiles)) await toggleShowAllFiles();
+    await checkEventually(`[${mode}] Show All Files is ${showAllFiles ? 'on' : 'off'}`, pressed, state => state === String(showAllFiles));
     const first = await page();
     const statuses = [];
     // The app's answers during the rounds: a status per request, every 200 ms
@@ -176,13 +184,16 @@ async function rounds(mode, { showAllFiles }) {
     // The new wwwroot is watched: a file written into it afterwards shows
     writeFileSync(join(wwwroot, 'late.txt'), 'late\n');
     await treeMatchesDisk(tree, `[${mode}] a file written into the new wwwroot afterwards shows`, ['Shop.Web', 'wwwroot'], wwwroot, 30000);
-    await checkEventually(`[${mode}] Show All Files is still ${showAllFiles ? 'on' : 'off'}`, () => button().getAttribute('aria-pressed'), pressed => pressed === String(showAllFiles));
+    await checkEventually(`[${mode}] Show All Files is still ${showAllFiles ? 'on' : 'off'}`, pressed, state => state === String(showAllFiles));
     // The window answers (the extension host did: it showed late.txt); and how long the rounds took it to answer
     const asked = Date.now();
     const answered = await Promise.race([win.evaluate(() => document.title).then(() => true), sleep(10000).then(() => false)]); // deliberate: a deadline for the answer, not a wait
     check(`[${mode}] the window answers`, answered, `no answer in ${Date.now() - asked} ms`);
 
     const now = await page();
+    // dotnet watch may have ended on the file written above (a known upstream crash), and the app with it
+    const crash = !now.pid && whenDown ? await whenDown() : null;
+    if (crash) return crash;
     check(`[${mode}] the app still runs and answers`, !!now.pid, JSON.stringify({ first, now }));
     if (now.pid && first.pid && now.pid !== first.pid) console.log(`NOTE  [${mode}] the app restarted during the rounds: pid ${first.pid} -> ${now.pid}`);
     await checkEventually(`[${mode}] it serves the new /css/site.css`, () => fetchText(`${base}/css/site.css`), answer => answer.status === 200 && answer.text.includes(`round ${last}`),
@@ -219,12 +230,51 @@ try {
     });
 
     await part('dotnet watch (Hot Reload)', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ['Debug', 'Start with dotnet watch (Hot Reload)']);
-        try {
+        const start = async () => {
+            await expandPath(win, tree, ['Contoso', 'src', 'Shop.Web']); // shown also when the part runs alone (PARTS=watch)
+            await contextMenu(win, tree, 'Shop.Web', ['Debug', 'Start with dotnet watch (Hot Reload)']);
             if (!await appStarted([profileUrl], 300)) { await screenshotFailure(win); throw new Error(`the app did not start with dotnet watch: ${(await terminalText(win)).slice(-800)}`); }
-            await rounds('dotnet watch', { showAllFiles: false });
+        };
+        /** dotnet watch's whole terminal buffer (the rows on the screen are only the end of a stack trace) */
+        const buffer = async () => {
+            await win.locator('.terminal-wrapper.active .xterm-screen').first().click().catch(() => {});
+            await runCommand(win, 'Terminal: Select All').catch(() => {});
+            await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
+            return (await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')) || terminalText(win);
+        };
+        /** Our terminal's line once dotnet watch has ended (within `seconds`) */
+        const ended = seconds => until(async () => /dotnet watch exited with code/.test(await terminalText(win)), seconds);
+        const overflow = text => /Too many changes at once/.test(text.replace(/\s+/g, ' ')) ? 'after the watcher\'s "Too many changes at once"' : 'without "Too many changes at once" before it';
+        /** The known upstream crash in dotnet watch's output, printed as XFAIL; anything else that ended it fails */
+        const judgeEnd = async when => {
+            const all = await buffer();
+            const crash = knownWatchCrash(all);
+            if (crash) console.log(`XFAIL [dotnet watch] ${when}: ${crash.name}, ${overflow(all)} (known upstream crash, not ours: ${crash.entry})`);
+            else check(`[dotnet watch] ${when}: dotnet watch runs on`, false, all.split(/\r?\n/).slice(-40).join('\n'));
+            return crash;
+        };
+        try {
+            await start();
+            // One file added to wwwroot first, before the rounds: whether dotnet watch's crash on an added file needs the rounds (on
+            // Windows its watcher reports "Too many changes at once" during them) or one added file is enough
+            await sleep(10000); // deliberate: dotnet watch loses a change saved right after the app first answers (check-dotnet-watch.mjs)
+            writeFileSync(join(wwwroot, 'early.txt'), 'early\n');
+            const reported = await until(async () => /early\.txt/.test(await terminalText(win)), 20);
+            if (await ended(10)) {
+                if (!await judgeEnd('a single file added to wwwroot, before the rounds')) return;
+                await start(); // again, for the rounds (it closes the ended terminal)
+            } else {
+                console.log(`NOTE  [dotnet watch] a single file added to wwwroot, before the rounds: ${reported ? 'reported' : 'not reported'} by dotnet watch, which runs on`);
+            }
+            const crash = await rounds('dotnet watch', { showAllFiles: false, whenDown: async () => await ended(10) ? judgeEnd('after the rounds and late.txt') : null });
+            if (crash) return;
             const output = await terminalText(win);
             console.log(`NOTE  [dotnet watch] its last lines: ${output.trim().split('\n').slice(-6).join(' | ').slice(0, 600)}`);
+            if (/exited with code|Exception/.test(output)) {
+                const all = (await buffer()).split(/\r?\n/);
+                const first = all.findIndex(line => /Exception|Unhandled|error/i.test(line));
+                console.log(`NOTE  [dotnet watch] it ended; its output from the first error on:\n${all.slice(Math.max(0, first - 5), first + 40).map(line => `        ${line}`).join('\n')}`);
+            }
         } finally {
             await clearToasts(win);
             const tab = win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first();
@@ -243,7 +293,8 @@ try {
         writeFileSync(broken, 'namespace Shop.Web.Services;\n\npublic class Broken\n{\n    public int Value = 42;\n}\n');
         const dll = join(web, 'bin/Debug/net10.0/Shop.Web.dll');
         const before = existsSync(dll) ? statSync(dll).mtimeMs : 0;
-        await win.keyboard.press('Control+Shift+b');
+        // the first build may still run (it lists its errors before it ends): startBuild presses again until it builds
+        if (!await startBuild(win, 240)) throw new Error('the build before did not end within 240 s: Ctrl+Shift+B asks which instance to terminate');
         await checkEventually('the build after the fix succeeds (Shop.Web.dll written)', () => existsSync(dll) && statSync(dll).mtimeMs > before, Boolean, { timeout: 240000 });
         // (Shop.Core is up to date, so its two warnings may or may not be listed again)
         await checkEventually('and the Error List lists no error, nothing of Broken.cs', listed, rows => !rows.some(r => /^CS0029|Broken\.cs/.test(r)), { timeout: 60000 });

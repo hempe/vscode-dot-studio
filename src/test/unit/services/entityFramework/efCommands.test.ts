@@ -1,306 +1,234 @@
 jest.mock('vscode', () => ({}), { virtual: true });
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
 
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { EfDeps, findNewMigration, runEfAction } from '../../../../services/entityFramework/efCommands';
+import { EfDeps, findNewMigration, runEfForm, startupOf } from '../../../../services/entityFramework/efCommands';
+import { Ef6Invocation } from '../../../../services/entityFramework/efCommandLine';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
 
 const calls: string[] = [];
-const migrationsJson = [
-    'info:    Build started...',
-    'data:    [',
-    'data:      { "id": "1_Initial", "name": "Initial", "safeName": "Initial", "applied": true },',
-    'data:      { "id": "2_AddTitle", "name": "AddTitle", "safeName": "AddTitle", "applied": true },',
-    'data:      { "id": "3_AddRating", "name": "AddRating", "safeName": "AddRating", "applied": false }',
-    'data:    ]',
-].join('\n');
+const ef6: Ef6Invocation = { file: 'dotnet', prefix: ['exec', 'ef6.dll'], assembly: '/w/Data/bin/Data.dll', projectDir: '/w/Data', language: 'C#', cwd: '/w/Data/bin' };
 const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     ensureTool: async () => true,
     isExecutable: project => project.endsWith('Web.csproj'),
-    solutionStartup: () => '/w/Web/Web.csproj',
     framework: () => undefined,
-    listContexts: async () => 'Build succeeded.\nShop.ShopContext\n',
-    askName: async () => 'AddOrders',
-    pick: async items => items[1],
-    confirm: async () => true,
-    run: async (args, cwd, label) => { calls.push(`run ${label} in ${cwd}: ${args.join(' ')}`); return 0; },
+    confirm: async message => { calls.push(`confirm ${message}`); return true; },
+    run: async (file, args, cwd, label) => { calls.push(`run ${label} in ${cwd}: ${file} ${args.join(' ')}`); return 0; },
     findMigration: async () => undefined,
     open: async file => { calls.push(`open ${file}`); },
     now: () => 1000,
-    warn: message => { calls.push(`warn ${message}`); },
-    listMigrations: async args => { calls.push(`list ${args.join(' ')}`); return migrationsJson; },
-    pickItem: async (items, placeHolder) => { calls.push(`pick ${placeHolder}: ${items.map(i => i.label).join(', ')}`); return items[0].value; },
     scriptPath: fileName => `/tmp/ef/${fileName}`,
-    script: async (args, cwd, file) => { calls.push(`script ${file} in ${cwd}: ${args.join(' ')}`); },
+    script: async (args, cwd, file, keep) => { calls.push(`script ${file}${keep ? ' (kept)' : ''} in ${cwd}: ${args.join(' ')}`); },
     fail: (message, error) => { calls.push(`fail ${message} ${String(error)}`); },
     runtime: () => 'linux-x64',
-    askBundlePath: async fileName => { calls.push(`save ${fileName}`); return `/w/${fileName}`; },
+    contextInfo: async args => { calls.push(`info ${args.join(' ')}`); return 'data: { "providerName": "Microsoft.EntityFrameworkCore.Sqlite", "databaseName": "main", "dataSource": "/w/Web/shop.db" }'; },
     isRestored: () => true,
     restore: async projects => { calls.push(`restore ${projects.join(' ')}`); return true; },
+    build: async (project, framework) => { calls.push(`build ${project}${framework ? ` ${framework}` : ''}`); return true; },
+    ef6: async (project, startup) => { calls.push(`ef6 ${project} ${startup ?? '-'}`); return ef6; },
+    runProcess: async (file, args, cwd) => { calls.push(`process ${cwd}: ${file} ${args.join(' ')}`); return { code: 0, output: 'info:    x\ndata:    CREATE TABLE A\n' }; },
+    showScript: async (sql, file) => { calls.push(`show ${file ?? 'untitled'}: ${sql.trim()}`); },
     ...overrides,
 });
+const values = (over: Partial<EfFormValues> = {}): EfFormValues => ({ ...EMPTY_VALUES, project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj', ...over });
+const migrations = [{ id: '1_Initial', name: 'Initial', applied: true }, { id: '2_AddTitle', name: 'AddTitle', applied: true }, { id: '3_AddRating', name: 'AddRating', applied: false }];
 beforeEach(() => { calls.length = 0; });
 
-describe('runEfAction', () => {
-    it('runs nothing when dotnet-ef is missing and was not installed', async () => {
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ ensureTool: async (cwd, project) => { calls.push(`ensure in ${cwd} for ${project}`); return false; } }));
-        expect(calls).toEqual(['ensure in /w/Data for /w/Data/Data.csproj']);
-    });
-
-    it('goes on once dotnet-ef is there (found, restored or just installed)', async () => {
-        await runEfAction('updateDatabase', '/w/Web/Web.csproj', deps({ ensureTool: async cwd => { calls.push(`ensure in ${cwd}`); return true; } }));
-        expect(calls).toEqual(['ensure in /w/Web', 'run Update Database (Web) in /w/Web: ef database update --project /w/Web/Web.csproj']);
-    });
-
-    it('restores the project and its startup project first when they were never restored (a fresh clone: dotnet ef needs project.assets.json)', async () => {
-        await runEfAction('listMigrations', '/w/Data/Data.csproj', deps({ isRestored: () => false }));
-        expect(calls).toEqual([
-            'restore /w/Data/Data.csproj /w/Web/Web.csproj',
-            'run List Migrations (Data) in /w/Data: ef migrations list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
-        ]);
-    });
-
-    it('restores only what was never restored, and runs nothing when the restore fails', async () => {
-        await runEfAction('listMigrations', '/w/Data/Data.csproj', deps({ isRestored: project => project.endsWith('Web.csproj'), restore: async projects => { calls.push(`restore ${projects.join(' ')}`); return false; } }));
-        expect(calls).toEqual(['restore /w/Data/Data.csproj']);
-    });
-
-    it('adds a migration in a library with the solution startup project', async () => {
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps());
-        expect(calls).toEqual(['run Add Migration AddOrders (Data) in /w/Data: ef migrations add AddOrders --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
+describe('runEfForm with EF Core', () => {
+    it('runs the command of the form in a task, with the startup project', async () => {
+        expect(await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps())).toEqual({ kind: 'started' });
+        expect(calls).toEqual(['run Add Migration AddOrders (Data) in /w/Data: dotnet ef migrations add AddOrders --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
     });
 
     it('opens the new migration once dotnet ef migrations add succeeded, like Add-Migration in Visual Studio (#157)', async () => {
         const looked: string[] = [];
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({
-            now: () => 5000,
-            findMigration: async (folder, name, since) => { looked.push(`${folder} ${name} ${since}`); return '/w/Data/Migrations/20261223120000_AddOrders.cs'; },
-        }));
+        let end: (code: number | undefined) => void = () => undefined;
+        const opened = new Promise<void>(resolve => {
+            void runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({
+                now: () => 5000,
+                run: () => new Promise(resolveRun => { end = resolveRun; }),
+                findMigration: async (folder, name, since) => { looked.push(`${folder} ${name} ${since}`); return '/w/Data/Migrations/20261223120000_AddOrders.cs'; },
+                open: async file => { calls.push(`open ${file}`); resolve(); },
+            })).then(outcome => {
+                // The tab closes when the task started, not when it ended
+                expect(outcome).toEqual({ kind: 'started' });
+                expect(looked).toEqual([]);
+                end(0);
+            });
+        });
+        await opened;
         expect(looked).toEqual(['/w/Data AddOrders 5000']);
-        expect(calls[calls.length - 1]).toBe('open /w/Data/Migrations/20261223120000_AddOrders.cs');
+        expect(calls).toEqual(['open /w/Data/Migrations/20261223120000_AddOrders.cs']);
     });
 
-    it('opens nothing when Add Migration failed, or the file is not found', async () => {
+    it('opens nothing when Add Migration failed, or the file is not found, or after the other commands', async () => {
         const findMigration = jest.fn(async () => '/w/Data/Migrations/1_AddOrders.cs');
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ run: async () => 1, findMigration }));
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ run: async () => undefined, findMigration }));
+        await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => 1, findMigration }));
+        await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => undefined, findMigration }));
+        await runEfForm('updateDatabase', values(), [], deps({ findMigration }));
+        await runEfForm('removeMigration', values(), [], deps({ findMigration }));
+        await new Promise(resolve => setImmediate(resolve));
         expect(findMigration).not.toHaveBeenCalled();
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps());
+        await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps());
+        await new Promise(resolve => setImmediate(resolve));
         expect(calls.filter(call => call.startsWith('open'))).toEqual([]);
     });
 
-    it('opens nothing after the other actions', async () => {
-        const findMigration = jest.fn(async () => '/w/Web/Migrations/1_X.cs');
-        await runEfAction('updateDatabase', '/w/Web/Web.csproj', deps({ findMigration }));
-        await runEfAction('removeMigration', '/w/Web/Web.csproj', deps({ findMigration }));
-        expect(findMigration).not.toHaveBeenCalled();
-    });
-
-    it('uses a project that can start as its own startup project', async () => {
-        await runEfAction('updateDatabase', '/w/Web/Web.csproj', deps());
-        expect(calls).toEqual(['run Update Database (Web) in /w/Web: ef database update --project /w/Web/Web.csproj']);
-    });
-
-    it('asks which DbContext when there are several, and stops when none is picked', async () => {
-        const several = deps({ listContexts: async () => 'Shop.ShopContext\nShop.AuditContext\n' });
-        await runEfAction('addMigration', '/w/Data/Data.csproj', several);
-        expect(calls[0]).toContain('--context Shop.AuditContext');
-
-        calls.length = 0;
-        await runEfAction('addMigration', '/w/Data/Data.csproj', { ...several, pick: async () => undefined });
+    it('refuses what the form would refuse (a name that is no class name), and runs nothing', async () => {
+        expect(await runEfForm('addMigration', values({ name: 'Add Orders' }), [], deps())).toMatchObject({ kind: 'error' });
         expect(calls).toEqual([]);
     });
 
-    it('goes on without a context when listing them fails', async () => {
-        await runEfAction('removeMigration', '/w/Web/Web.csproj', deps({ listContexts: async () => { throw new Error('build failed'); } }));
-        expect(calls).toEqual(['run Remove Migration (Web) in /w/Web: ef migrations remove --project /w/Web/Web.csproj']);
+    it('says a startup project is needed when the project cannot start and none is picked', async () => {
+        const outcome = await runEfForm('listMigrations', values({ startupProject: '' }), [], deps());
+        expect(outcome).toMatchObject({ kind: 'error', message: expect.stringContaining('Data cannot start') });
+        expect(await runEfForm('listMigrations', values({ project: '/w/Web/Web.csproj', startupProject: '/w/Web/Web.csproj' }), [], deps())).toEqual({ kind: 'started' });
     });
 
-    it('asks before changing the database or removing a migration, and does nothing when declined', async () => {
-        const asked: string[] = [];
-        const declining = deps({ confirm: async message => { asked.push(message); return false; } });
-        await runEfAction('updateDatabase', '/w/Web/Web.csproj', declining);
-        await runEfAction('removeMigration', '/w/Web/Web.csproj', declining);
-        expect(calls).toEqual([]);
-        expect(asked[0]).toContain('Apply the pending migrations of Web');
-        expect(asked[1]).toContain('Remove the last migration of Web');
-    });
-
-    it("uses the solution's startup project for a project that can start too, as Visual Studio's Package Manager Console (#135)", async () => {
-        await runEfAction('updateDatabase', '/w/Api/Api.csproj', deps({ isExecutable: () => true }));
-        expect(calls).toEqual(['run Update Database (Api) in /w/Api: ef database update --project /w/Api/Api.csproj --startup-project /w/Web/Web.csproj']);
-    });
-
-    it('a library that is the startup project itself is its own startup project (#135)', async () => {
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({ solutionStartup: () => '/w/Data/Data.csproj' }));
-        expect(calls).toEqual(['run Add Migration AddOrders (Data) in /w/Data: ef migrations add AddOrders --project /w/Data/Data.csproj']);
-    });
-
-    it('says a startup project is needed when the project cannot start and none is set', async () => {
-        await runEfAction('updateDatabase', '/w/Data/Data.csproj', deps({ solutionStartup: () => null }));
-        expect(calls).toHaveLength(1);
-        expect(calls[0]).toMatch(/^warn Entity Framework runs the startup project/);
-    });
-
-    it('stops when no name is entered', async () => {
-        await runEfAction('addMigration', '/w/Web/Web.csproj', deps({ askName: async () => undefined }));
+    it('runs nothing when dotnet-ef is missing and was not installed', async () => {
+        expect(await runEfForm('listMigrations', values(), [], deps({ ensureTool: async () => false }))).toEqual({ kind: 'cancelled' });
         expect(calls).toEqual([]);
     });
 
-    it('passes the framework of a multi-targeted project to dbcontext list and the command (EF Core 10 needs --framework)', async () => {
-        const asked: string[] = [];
-        await runEfAction('addMigration', '/w/Data/Data.csproj', deps({
-            framework: (project, startupProject) => { asked.push(`${project} ${startupProject}`); return 'net10.0'; },
-            listContexts: async args => { calls.push(`contexts ${args.join(' ')}`); return 'Shop.ShopContext\n'; },
-        }));
-        expect(asked).toEqual(['/w/Data/Data.csproj /w/Web/Web.csproj']);
-        expect(calls).toEqual([
-            'contexts ef dbcontext list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj --framework net10.0',
-            'run Add Migration AddOrders (Data) in /w/Data: ef migrations add AddOrders --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj --framework net10.0',
-        ]);
-    });
-});
-
-describe('Generate SQL Script...', () => {
-    it('scripts from the empty database to the last migration by default, without asking the database', async () => {
-        await runEfAction('generateScript', '/w/Data/Data.csproj', deps());
-        expect(calls).toEqual([
-            'list ef migrations list --json --prefix-output --no-connect --no-build --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
-            'pick From which migration? (the script starts after it): (initial), Initial, AddTitle, AddRating',
-            'pick To which migration? (the script ends with it): AddRating, AddTitle, Initial',
-            'pick Idempotent script?: No, Yes',
-            'script /tmp/ef/Data-0-3_AddRating.sql in /w/Data: ef migrations script 0 3_AddRating --output /tmp/ef/Data-0-3_AddRating.sql --no-build --prefix-output --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
-        ]);
-    });
-
-    it('scripts between the picked migrations, idempotent when chosen', async () => {
-        const answers = ['1_Initial', '2_AddTitle', 'idempotent'];
-        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ pickItem: async () => answers.shift() }));
-        expect(calls[calls.length - 1]).toBe('script /tmp/ef/Web-1_Initial-2_AddTitle.sql in /w/Web: ef migrations script 1_Initial 2_AddTitle --idempotent --output /tmp/ef/Web-1_Initial-2_AddTitle.sql --no-build --prefix-output --project /w/Web/Web.csproj');
-    });
-
-    it('builds while listing when the DbContexts could not be listed (the build error shows)', async () => {
-        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ listContexts: async () => { throw new Error('build failed'); } }));
-        expect(calls[0]).toBe('list ef migrations list --json --prefix-output --no-connect --project /w/Web/Web.csproj');
-    });
-
-    it('stops when a pick is cancelled', async () => {
-        for (const cancelAt of [0, 1, 2]) {
-            calls.length = 0;
-            let n = 0;
-            await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ pickItem: async items => n++ === cancelAt ? undefined : items[0].value }));
-            expect(calls.filter(c => c.startsWith('script'))).toEqual([]);
-        }
-    });
-
-    it('says when the project has no migrations', async () => {
-        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ listMigrations: async () => 'data:    []' }));
-        expect(calls).toEqual(['warn Web has no migrations.']);
-    });
-
-    it('reports a failing list or script with the reason', async () => {
-        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ listMigrations: async () => { throw new Error('Build failed.'); } }));
-        expect(calls).toEqual(['fail Could not read the migrations of Web. Error: Build failed.']);
-
+    it('restores what was never restored first (a fresh clone), and runs nothing when that fails', async () => {
+        await runEfForm('listMigrations', values(), [], deps({ isRestored: project => project.endsWith('Web.csproj') }));
+        expect(calls[0]).toBe('restore /w/Data/Data.csproj');
         calls.length = 0;
-        await runEfAction('generateScript', '/w/Web/Web.csproj', deps({ script: async () => { throw new Error('No DbContext'); } }));
-        expect(calls[calls.length - 1]).toBe('fail Generate SQL Script failed for Web. Error: No DbContext');
+        expect(await runEfForm('listMigrations', values(), [], deps({ isRestored: () => false, restore: async () => false }))).toEqual({ kind: 'cancelled' });
+        expect(calls).toEqual([]);
     });
-});
 
-describe('Update Database to Migration...', () => {
-    it('lists the migrations with the database (applied or not) and updates forward without asking again', async () => {
-        const answer = deps({ pickItem: async (items, placeHolder) => { calls.push(`pick ${placeHolder}: ${items.map(i => `${i.label} [${i.description}]`).join(', ')}`); return '3_AddRating'; } });
-        await runEfAction('updateDatabaseToMigration', '/w/Data/Data.csproj', answer);
+    it('passes the framework of a multi-targeted project (EF Core 10 needs --framework)', async () => {
+        await runEfForm('removeMigration', values({ force: true }), [], deps({ framework: () => 'net10.0' }));
+        expect(calls).toEqual(['run Remove Migration (Data) in /w/Data: dotnet ef migrations remove --force --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj --framework net10.0']);
+    });
+
+    it('Update Database forward runs without a question; back to an earlier migration asks, and Cancel runs nothing', async () => {
+        await runEfForm('updateDatabase', values({ target: '' }), migrations, deps());
+        await runEfForm('updateDatabase', values({ target: '3_AddRating', connection: 'Data Source=x.db' }), migrations, deps());
         expect(calls).toEqual([
-            'list ef migrations list --json --prefix-output --no-build --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
-            'pick Update the database of Data to which migration?: (initial) [remove all migrations], Initial [applied], AddTitle [applied], AddRating [not applied]',
-            'run Update Database to AddRating (Data) in /w/Data: ef database update 3_AddRating --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+            'run Update Database (Data) in /w/Data: dotnet ef database update --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+            'run Update Database to AddRating (Data) in /w/Data: dotnet ef database update 3_AddRating --connection Data Source=x.db --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
         ]);
-    });
-
-    it('asks before going back, and does nothing when declined', async () => {
-        const asked: string[] = [];
-        await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({
-            pickItem: async () => '1_Initial',
-            confirm: async message => { asked.push(message); return false; },
-        }));
-        expect(asked).toEqual(['This reverts the database to Initial; the data of later migrations may be lost. Continue?']);
-        expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
-
         calls.length = 0;
-        await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({ pickItem: async () => '0' }));
-        expect(calls[calls.length - 1]).toBe('run Update Database to (initial) (Web) in /w/Web: ef database update 0 --project /w/Web/Web.csproj');
+        const outcome = await runEfForm('updateDatabase', values({ target: '0' }), migrations, deps({ confirm: async message => { calls.push(`confirm ${message}`); return false; } }));
+        expect(outcome).toEqual({ kind: 'cancelled' });
+        expect(calls).toEqual(['confirm This reverts the database to (initial); the data of later migrations may be lost. Continue?']);
     });
 
-    it('does nothing when no migration is picked', async () => {
-        const asked: string[] = [];
-        await runEfAction('updateDatabaseToMigration', '/w/Web/Web.csproj', deps({
-            pickItem: async () => undefined,
-            confirm: async message => { asked.push(message); return true; },
-        }));
-        expect(asked).toEqual([]);
-        expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
-    });
-});
-
-describe('List Migrations and Optimize DbContext', () => {
-    it('lists the migrations in a task, with the startup project of a library', async () => {
-        await runEfAction('listMigrations', '/w/Data/Data.csproj', deps());
-        expect(calls).toEqual(['run List Migrations (Data) in /w/Data: ef migrations list --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
-    });
-
-    it('generates the compiled model of the picked DbContext in a task', async () => {
-        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ listContexts: async () => 'Shop.ShopContext\nShop.AuditContext\n', pick: async items => items[0] }));
-        expect(calls).toEqual(['run Optimize DbContext (Web) in /w/Web: ef dbcontext optimize --output-dir CompiledModels --project /w/Web/Web.csproj --context Shop.ShopContext']);
-    });
-
-    it('makes sure dotnet-ef is there first, and runs nothing when it is not installed', async () => {
-        const ensureTool = async (cwd: string) => { calls.push(`ensure in ${cwd}`); return false; };
-        await runEfAction('optimizeDbContext', '/w/Web/Web.csproj', deps({ ensureTool }));
-        await runEfAction('listMigrations', '/w/Web/Web.csproj', deps({ ensureTool }));
-        await runEfAction('bundleMigrations', '/w/Web/Web.csproj', deps({ ensureTool }));
-        expect(calls).toEqual(['ensure in /w/Web', 'ensure in /w/Web', 'ensure in /w/Web']);
-    });
-});
-
-describe('Bundle Migrations...', () => {
-    const picking = (...answers: string[]) => deps({
-        pickItem: async (items, placeHolder) => { calls.push(`pick ${placeHolder}: ${items.map(i => i.label).join(', ')}`); return answers.shift(); },
-    });
-
-    it('asks the runtime (this machine first), self-contained or not, and where; then bundles in a task', async () => {
-        await runEfAction('bundleMigrations', '/w/Data/Data.csproj', picking('', 'no'));
+    it('Generate SQL Script: into an unsaved editor through a temp file, or into the file asked for', async () => {
+        await runEfForm('generateScript', values({ from: '0', to: '2_AddTitle', idempotent: true }), [], deps());
+        await runEfForm('generateScript', values({ from: '1_Initial', output: '/w/deploy.sql' }), [], deps());
         expect(calls).toEqual([
-            'pick For which runtime?: This machine (linux-x64), linux-x64, linux-arm64, linux-musl-x64, win-x64, win-arm64, osx-arm64, osx-x64',
-            'pick Include the .NET runtime (self-contained)?: No, Yes',
-            'save efbundle',
-            'run Bundle Migrations (Data) in /w/Data: ef migrations bundle --output /w/efbundle --force --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+            'script /tmp/ef/Data-0-2_AddTitle.sql in /w/Data: ef migrations script 0 2_AddTitle --idempotent --output /tmp/ef/Data-0-2_AddTitle.sql --prefix-output --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+            'script /w/deploy.sql (kept) in /w/Data: ef migrations script 1_Initial --output /w/deploy.sql --prefix-output --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
         ]);
     });
 
-    it('bundles for another runtime, self-contained, with .exe for Windows', async () => {
-        await runEfAction('bundleMigrations', '/w/Web/Web.csproj', picking('win-x64', 'yes'));
-        expect(calls.slice(-2)).toEqual([
-            'save efbundle.exe',
-            'run Bundle Migrations (Web) in /w/Web: ef migrations bundle --output /w/efbundle.exe --force --self-contained --target-runtime win-x64 --project /w/Web/Web.csproj',
+    it('Generate SQL Script that fails: the reason goes to the form', async () => {
+        const outcome = await runEfForm('generateScript', values(), [], deps({ script: async () => { throw Object.assign(new Error('x'), { stdout: 'error: SQLite does not support idempotent' }); } }));
+        expect(outcome).toMatchObject({ kind: 'error', message: expect.stringContaining('Generate SQL Script failed for Data.') });
+    });
+
+    it('Drop Database asks, naming the database, then drops it; Cancel drops nothing', async () => {
+        await runEfForm('dropDatabase', values(), [], deps());
+        expect(calls).toEqual([
+            'info ef dbcontext info --json --prefix-output --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+            'confirm Drop the database /w/Web/shop.db of Data? All its data is lost.',
+            'run Drop Database (Data) in /w/Data: dotnet ef database drop --force --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+        ]);
+        calls.length = 0;
+        expect(await runEfForm('dropDatabase', values(), [], deps({ confirm: async () => false }))).toEqual({ kind: 'cancelled' });
+        expect(calls.some(call => call.startsWith('run'))).toBe(false);
+    });
+
+    it('Drop Database: an unreadable database is an error in the form', async () => {
+        expect(await runEfForm('dropDatabase', values(), [], deps({ contextInfo: async () => 'Build failed.' }))).toMatchObject({ kind: 'error', message: 'Could not read the database of Data.' });
+    });
+
+    it('Bundle Migrations self-contained for this machine', async () => {
+        await runEfForm('bundleMigrations', values({ output: '/w/efbundle', selfContained: true }), [], deps());
+        expect(calls).toEqual(['run Bundle Migrations (Data) in /w/Data: dotnet ef migrations bundle --output /w/efbundle --force --self-contained --target-runtime linux-x64 --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
+    });
+});
+
+describe('runEfForm with EF6', () => {
+    const v6 = (over: Partial<EfFormValues> = {}) => values({ tool: 'ef6', connectionProvider: 'System.Data.SqlClient', ...over });
+
+    it('builds the project, then runs ef6 in its output folder (no dotnet-ef needed)', async () => {
+        const outcome = await runEfForm('addMigration', v6({ name: 'Initial' }), [], deps({ ensureTool: async () => { throw new Error('not for EF6'); } }));
+        expect(outcome).toEqual({ kind: 'started' });
+        expect(calls).toEqual([
+            'build /w/Data/Data.csproj',
+            'ef6 /w/Data/Data.csproj /w/Web/Web.csproj',
+            'run Add Migration Initial (Data) in /w/Data/bin: dotnet exec ef6.dll migrations add Initial --assembly /w/Data/bin/Data.dll --project-dir /w/Data --language C#',
         ]);
     });
 
-    it('names this machine\'s runtime when the bundle is self-contained (the SDK needs one)', async () => {
-        await runEfAction('bundleMigrations', '/w/Web/Web.csproj', picking('', 'yes'));
-        expect(calls[calls.length - 1]).toContain('--self-contained --target-runtime linux-x64 ');
+    it('opens the new migration from the project folder (not ef6\'s output folder) once it was added (#157)', async () => {
+        const looked: string[] = [];
+        await new Promise<void>(resolve => {
+            void runEfForm('addMigration', v6({ name: 'Initial' }), [], deps({
+                findMigration: async (folder, name) => { looked.push(`${folder} ${name}`); return '/w/Data/Migrations/202612231200000_Initial.cs'; },
+                open: async file => { calls.push(`open ${file}`); resolve(); },
+            }));
+        });
+        expect(looked).toEqual(['/w/Data Initial']);
+        expect(calls[calls.length - 1]).toBe('open /w/Data/Migrations/202612231200000_Initial.cs');
     });
 
-    it('stops when a question is cancelled', async () => {
-        for (const answers of [[], [''], ['', 'no']]) {
-            calls.length = 0;
-            await runEfAction('bundleMigrations', '/w/Web/Web.csproj', { ...picking(...answers), askBundlePath: async () => undefined });
-            expect(calls.filter(c => c.startsWith('run'))).toEqual([]);
-        }
+    it('a library needs no startup project (ef6 reads only its configuration file)', async () => {
+        expect(await runEfForm('enableMigrations', v6({ startupProject: '' }), [], deps())).toEqual({ kind: 'started' });
+        expect(calls[1]).toBe('ef6 /w/Data/Data.csproj -');
+    });
+
+    it('a failed build or a missing ef6 is an error in the form, nothing runs', async () => {
+        expect(await runEfForm('listMigrations', v6(), [], deps({ build: async () => false }))).toMatchObject({ kind: 'error', message: expect.stringContaining('did not build') });
+        expect(await runEfForm('listMigrations', v6(), [], deps({ ef6: async () => 'no ef6' }))).toEqual({ kind: 'error', message: 'no ef6' });
+        expect(calls.some(call => call.startsWith('run'))).toBe(false);
+    });
+
+    it('Generate SQL Script: ef6 database update --script, the data lines into an editor or the file', async () => {
+        await runEfForm('generateScript', v6({ from: '0' }), [], deps());
+        expect(calls.slice(2)).toEqual([
+            'process /w/Data/bin: dotnet exec ef6.dll database update --script --source 0 --assembly /w/Data/bin/Data.dll --project-dir /w/Data --language C# --no-color --prefix-output',
+            'show untitled: CREATE TABLE A',
+        ]);
+        calls.length = 0;
+        await runEfForm('generateScript', v6({ from: '0', output: '/w/deploy.sql' }), [], deps());
+        expect(calls[3]).toBe('show /w/deploy.sql: CREATE TABLE A');
+    });
+
+    it('Generate SQL Script that fails: ef6\'s error lines go to the form', async () => {
+        const outcome = await runEfForm('generateScript', v6(), [], deps({ runProcess: async () => ({ code: 1, output: 'error:   The specified target migration \'x\' does not exist.' }) }));
+        expect(outcome).toEqual({ kind: 'error', message: "Generate SQL Script failed for Data. The specified target migration 'x' does not exist." });
+    });
+
+    it('Update Database to an earlier migration asks first (EF6 does not say which are applied), and Cancel builds nothing', async () => {
+        const local = [{ id: '1_Initial', name: 'Initial' }, { id: '2_AddTitle', name: 'AddTitle' }];
+        const outcome = await runEfForm('updateDatabase', v6({ target: '1_Initial' }), local, deps({ confirm: async message => { calls.push(`confirm ${message}`); return false; } }));
+        expect(outcome).toEqual({ kind: 'cancelled' });
+        expect(calls).toEqual(['confirm This reverts the database to Initial; the data of later migrations may be lost. Continue?']);
+        calls.length = 0;
+        await runEfForm('updateDatabase', v6({ target: '2_AddTitle' }), local, deps());
+        expect(calls.some(call => call.startsWith('confirm'))).toBe(false);
+    });
+
+    it('Update Database to (initial) with a connection string and its provider', async () => {
+        await runEfForm('updateDatabase', v6({ target: '0', connection: 'Server=.;Database=Shop' }), [], deps());
+        expect(calls[2]).toBe('run Update Database to (initial) (Data) in /w/Data/bin: dotnet exec ef6.dll database update --target 0 --assembly /w/Data/bin/Data.dll --project-dir /w/Data --language C# --connection-string Server=.;Database=Shop --connection-provider System.Data.SqlClient');
+    });
+});
+
+describe('startupOf', () => {
+    it('is none when empty or the project itself', () => {
+        expect(startupOf(values({ startupProject: '' }))).toBeUndefined();
+        expect(startupOf(values({ startupProject: '/w/Data/Data.csproj' }))).toBeUndefined();
+        expect(startupOf(values())).toBe('/w/Web/Web.csproj');
     });
 });
 

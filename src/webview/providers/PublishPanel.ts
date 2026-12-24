@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { PublishInit, PublishMessage, PublishRequest } from '../../types/publish';
@@ -15,12 +16,31 @@ import { DebugConfigService } from '../../services/debug/debugConfigService';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../services/build/dotnetTaskProvider';
 import { runTask } from '../../services/build/runTask';
 import { t } from '../../core/i18n';
+import { applyAzureBuildSettings, azureProfileName, azureProfileXml } from '../../services/build/publish/azureProfiles';
+import { AzureClient, AzureError, getSite, listSubscriptions, listWebApps } from '../../services/build/publish/azureArm';
+import { azureToken } from '../../services/build/publish/azureAuth';
+import { armUrl, kuduUrl } from '../../services/build/publish/azureEndpoints';
+import { authDeps, azureHttp } from '../../services/build/publish/azureServices';
+import { deployZip } from '../../services/build/publish/kuduDeploy';
+import { zipFolder } from '../../services/build/publish/zipFolder';
 
 const log = logger('PublishPanel');
 
 /** Target runtimes Visual Studio offers for Folder profiles, besides "Portable" */
 const RUNTIMES = ['win-x64', 'win-x86', 'win-arm64', 'osx-x64', 'osx-arm64', 'linux-x64', 'linux-arm64', 'linux-musl-x64', 'linux-musl-arm64'];
 const LAST_PUBLISHED_KEY = 'shinobi.publish.lastPublished';
+
+/** What an Azure error means for the user: Azure's own message, and what to do for a refused sign-in or a missing role */
+function azureProblem(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error);
+    if (error instanceof AzureError && error.status === 401) {
+        return t('Azure refused the sign-in: {0} Sign in again (az login, or sign out of the Microsoft account under Accounts in VS Code and publish again).', message);
+    }
+    if (error instanceof AzureError && error.status === 403) {
+        return t('Azure refused it: {0} Deploying needs the Website Contributor or Contributor role on the app.', message);
+    }
+    return message;
+}
 
 /** This machine's runtime identifier, e.g. linux-x64 */
 function hostRuntime(): string {
@@ -34,6 +54,8 @@ export class PublishPanel {
     /** Workspace state: when each profile was last published */
     static state: vscode.Memento | undefined;
     private static readonly open = new Map<string, PublishPanel>();
+    /** How long to wait between two asks for the state of a deployment (tests: 0) */
+    static pollDelay = 2000;
 
     /** Opens (or shows) the Publish tab of a project */
     static show(projectPath: string): void {
@@ -165,6 +187,7 @@ export class PublishPanel {
                     lastPublished: lastPublished[profile.path],
                     ...(profile.container ? { container: profile.container, image: containerImageName(profile.container, defaultRepository) } : {}),
                     ...(archiveFile ? { archiveFile } : {}),
+                    ...(profile.azure ? { azure: profile.azure } : {}),
                 };
             }),
             selected,
@@ -188,6 +211,10 @@ export class PublishPanel {
 
             case 'publish': {
                 const profile = this.profile(request.profile);
+                if (profile.target === 'Azure') {
+                    await this.publishToAzure(profile);
+                    break;
+                }
                 if (profile.target === 'Dockerfile') {
                     throw new Error(t('This profile builds the image from a Dockerfile with Visual Studio\'s container tools, which dotnet publish can\'t do. Publish it from Visual Studio, or build the image with docker build or podman build.'));
                 }
@@ -309,6 +336,59 @@ export class PublishPanel {
                 break;
             }
 
+            case 'azureSignIn': {
+                const signedIn = await azureToken(authDeps, { interactive: request.interactive });
+                if (!signedIn) {
+                    await this.post({ type: 'azureAccount', subscriptions: [] });
+                    break;
+                }
+                try {
+                    const subscriptions = await listSubscriptions(this.azureClient(signedIn.token));
+                    await this.post({ type: 'azureAccount', account: signedIn.account, source: signedIn.source, subscriptions });
+                } catch (error) {
+                    await this.post({ type: 'azureAccount', account: signedIn.account, source: signedIn.source, subscriptions: [], error: azureProblem(error) });
+                }
+                break;
+            }
+
+            case 'azureApps': {
+                const signedIn = await azureToken(authDeps, { interactive: false, subscriptionId: request.subscriptionId });
+                try {
+                    if (!signedIn) {
+                        throw new Error(t('Not signed in to Azure.'));
+                    }
+                    await this.post({ type: 'azureApps', subscriptionId: request.subscriptionId, apps: await listWebApps(this.azureClient(signedIn.token), request.subscriptionId) });
+                } catch (error) {
+                    await this.post({ type: 'azureApps', subscriptionId: request.subscriptionId, apps: [], error: azureProblem(error) });
+                }
+                break;
+            }
+
+            case 'createAzureProfile': {
+                const name = azureProfileName(request.app, listProfiles(this.projectPath).map(p => p.name));
+                const folder = profilesFolder(this.projectPath);
+                await fs.promises.mkdir(folder, { recursive: true });
+                await fs.promises.writeFile(path.join(folder, `${name}.pubxml`), azureProfileXml(request.app, request.configuration), 'utf8');
+                await this.init(name);
+                break;
+            }
+
+            case 'saveAzureSettings': {
+                const profile = this.profile(request.profile);
+                const xml = await fs.promises.readFile(profile.path, 'utf8');
+                await fs.promises.writeFile(profile.path, applyAzureBuildSettings(xml, request.settings), 'utf8');
+                await this.init(profile.name);
+                break;
+            }
+
+            case 'openSite': {
+                const siteUrl = this.profile(request.profile).azure?.siteUrl;
+                if (siteUrl) {
+                    await vscode.env.openExternal(vscode.Uri.parse(siteUrl));
+                }
+                break;
+            }
+
             case 'browseFolder': {
                 const [picked] = await vscode.window.showOpenDialog({
                     canSelectFiles: false,
@@ -327,6 +407,79 @@ export class PublishPanel {
                 }
                 break;
             }
+        }
+    }
+
+    private azureClient(token: string): AzureClient {
+        return { arm: armUrl(), token, http: azureHttp };
+    }
+
+    /**
+     * Publishes an Azure App Service profile: signs in, finds the app's Kudu, builds with dotnet publish into a temporary
+     * folder, zips it and zip-deploys it (also for Web Deploy profiles: msdeploy.exe is Windows only and needs the password
+     * Visual Studio keeps encrypted), then opens the site when the profile says so
+     */
+    private async publishToAzure(profile: PublishProfile): Promise<void> {
+        const azure = profile.azure;
+        if (!azure) {
+            return;
+        }
+        const step = (text: string) => this.post({ type: 'publishing', profile: profile.name, step: text });
+        const fail = async (reason?: string) => {
+            await this.init(profile.name);
+            await this.post({ type: 'published', profile: profile.name, succeeded: false, ...(reason ? { reason } : {}) });
+        };
+        await step(t('Signing in to Azure...'));
+        const signedIn = await azureToken(authDeps, { interactive: true, subscriptionId: azure.subscriptionId });
+        if (!signedIn) {
+            await fail(t('Not signed in to Azure. Sign in with the Microsoft account VS Code asks for, or with az login in a terminal, then publish again.'));
+            return;
+        }
+        let scmHost = azure.scmHost;
+        let siteUrl = azure.siteUrl;
+        if (azure.resourceId) {
+            try {
+                const site = await getSite(this.azureClient(signedIn.token), azure.resourceId);
+                scmHost = site.scmHost ?? scmHost;
+                siteUrl = site.defaultHostName ? `https://${site.defaultHostName}` : siteUrl;
+            } catch (error) {
+                await fail(azureProblem(error));
+                return;
+            }
+        }
+        if (!scmHost) {
+            await fail(t('The profile names no App Service app (no ResourceId, MSDeployServiceURL or DeployIisAppPath).'));
+            return;
+        }
+        const folder = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'shinobi-publish-'));
+        try {
+            await step(t('Building...'));
+            const xml = await fs.promises.readFile(profile.path, 'utf8');
+            const configuration = publishConfiguration(xml);
+            const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, publishDir: folder, azure: true, ...(configuration ? { configuration } : {}) }));
+            if (exitCode !== 0) {
+                await fail();
+                return;
+            }
+            await step(t('Deploying to {0}...', azure.slot ? `${azure.appName}/${azure.slot}` : azure.appName));
+            const zip = await zipFolder(folder);
+            await deployZip({
+                http: azureHttp, token: signedIn.token, kudu: kuduUrl(scmHost), zip,
+                sleep: () => new Promise(resolve => setTimeout(resolve, PublishPanel.pollDelay)),
+                onProgress: text => void step(text),
+            });
+        } catch (error) {
+            log.warn(`Publishing ${profile.name} to Azure failed:`, error);
+            await fail(azureProblem(error));
+            return;
+        } finally {
+            await fs.promises.rm(folder, { recursive: true, force: true });
+        }
+        await PublishPanel.state?.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
+        await this.init(profile.name);
+        await this.post({ type: 'published', profile: profile.name, succeeded: true, ...(siteUrl ? { siteUrl } : {}) });
+        if (siteUrl && azure.launchSite) {
+            await vscode.env.openExternal(vscode.Uri.parse(siteUrl));
         }
     }
 }

@@ -13,6 +13,7 @@ import { reportRejectedCredentials } from './feedAuth';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 
 import { errorReason } from '../../core/errorReason';
+import { clearFolderCaches, folderPackageDetails, localSourcePath } from './localFolderSource';
 
 const log = logger('NuGetV3Service');
 
@@ -89,6 +90,8 @@ export class NuGetV3Service {
         // The details of a package (its versions) and the feeds' service indexes are kept for minutes: Refresh must not keep serving them
         this.packageCache.clear();
         this.serviceIndexCache.clear();
+        // A folder source's listing (a package dropped into it shows after Refresh; a package file is read again only when it changed)
+        clearFolderCaches({ keepPackages: true });
         this.initializeCache();
         await this.persistentCache?.clear();
     }
@@ -293,8 +296,13 @@ export class NuGetV3Service {
     /** The package from one source: null when the source does not have it (or no answer, then `outcomeOf` says why) */
     private static async getDetailsFromSource(packageId: string, packageSource: PackageSource, outcomeOf: Map<PackageSource, string>): Promise<NuGetPackage | null> {
         {
-            // A folder of packages has no registration service: skipping it saves three tries and their waits
-            if (!packageSource.enabled || packageSource.isLocal) return null;
+            if (!packageSource.enabled) return null;
+            if (packageSource.isLocal) {
+                // A folder of packages: the nuspecs of its files, read from disk (no registration service, no retries)
+                const details = await folderPackageDetails(localSourcePath(packageSource.url) ?? packageSource.url, packageId);
+                if (!details) outcomeOf.set(packageSource, 'not found');
+                return details;
+            }
             const accessToken = await NuGetCredentialManager.getSourceToken(packageSource);
             let outcome = 'no answer';
 

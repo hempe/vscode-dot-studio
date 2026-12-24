@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { classesIn, folderNamespace, newDbContextName, projectSources, scanProjectTypes, usesRazorPages } from '../../../../services/scaffolding/projectTypes';
+import { classesIn, folderNamespace, newDbContextName, projectFeatures, projectSources, scanProjectTypes, usesRazorPages } from '../../../../services/scaffolding/projectTypes';
 
 describe('classesIn', () => {
     it('finds classes and records with their namespace (file-scoped and block) and tells DbContexts apart', () => {
@@ -150,5 +150,32 @@ describe('usesRazorPages', () => {
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
+    });
+});
+
+describe('projectFeatures', () => {
+    const withFiles = (files: Record<string, string>, test: (dir: string) => void) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-features-'));
+        try {
+            for (const [file, text] of Object.entries(files)) {
+                fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+                fs.writeFileSync(path.join(dir, file), text);
+            }
+            test(dir);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    };
+    it('a minimal API: neither MVC nor Blazor', () => withFiles({ 'Program.cs': 'app.MapGet("/", () => "x");\n// builder.Services.AddControllersWithViews();' },
+        dir => expect(projectFeatures(dir)).toEqual({ mvc: false, blazor: false })));
+    it('MVC: controllers with views registered, or a Views folder', () => {
+        withFiles({ 'Program.cs': 'builder.Services.AddControllersWithViews();' }, dir => expect(projectFeatures(dir)).toEqual({ mvc: true, blazor: false }));
+        withFiles({ 'Startup.cs': 'services.AddMvc();' }, dir => expect(projectFeatures(dir).mvc).toBe(true));
+        withFiles({ 'Program.cs': 'app.MapControllerRoute(name: "default", pattern: "{controller=Home}");' }, dir => expect(projectFeatures(dir).mvc).toBe(true));
+        withFiles({ 'Program.cs': '', 'Views/Home/Index.cshtml': '<h1>Home</h1>' }, dir => expect(projectFeatures(dir).mvc).toBe(true));
+    });
+    it('Blazor: Razor components or Blazor Server registered', () => {
+        withFiles({ 'Program.cs': 'builder.Services.AddRazorComponents().AddInteractiveServerComponents();' }, dir => expect(projectFeatures(dir)).toEqual({ mvc: false, blazor: true }));
+        withFiles({ 'Program.cs': 'app.MapBlazorHub();' }, dir => expect(projectFeatures(dir).blazor).toBe(true));
     });
 });

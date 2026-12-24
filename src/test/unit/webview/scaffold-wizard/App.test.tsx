@@ -38,7 +38,7 @@ describe('scaffold wizard', () => {
 
     it('lists the scaffolders like Add New Item lists templates: search box, category, an icon per entry, the description of the selected one', () => {
         renderWizard();
-        expect(scaffolderNames()).toHaveLength(9);
+        expect(scaffolderNames()).toHaveLength(SCAFFOLDERS.length);
         expect(screen.getByLabelText('Search scaffolders')).toBeInTheDocument();
         expect(within(screen.getByRole('listbox', { name: 'Scaffolders' })).getAllByRole('option').every(o => o.querySelector('.codicon'))).toBe(true);
         expect(document.querySelector('.templates.fill')).not.toBeNull();
@@ -144,6 +144,91 @@ describe('scaffold wizard', () => {
         expect(screen.getByText(/MapRazorPages\(\)/)).toBeInTheDocument();
     });
 
+    const created = (sent: ScaffoldWizardRequest[]) => (sent.pop() as Extract<ScaffoldWizardRequest, { type: 'create' }>).request;
+
+    it('only the scaffolders the extension offers for the project', () => {
+        renderWizard({ ...init, scaffolders: SCAFFOLDERS.filter(s => !s.requires) });
+        expect(scaffolderNames()).not.toContain('Razor View');
+        expect(scaffolderNames()).not.toContain('Razor Component');
+        expect(scaffolderNames()).toContain('API with read/write endpoints');
+    });
+
+    it('Razor View like Visual Studio\'s dialog: name, template, model, an optional DbContext, then the options; the name follows the template', () => {
+        const { sent } = renderWizard();
+        choose('Razor View');
+        const order = ['name', 'template', 'model', 'context', 'partial', 'scripts', 'use-layout', 'layout'].map(id => document.getElementById(id));
+        expect(order.every(Boolean)).toBe(true);
+        for (let i = 1; i < order.length; i++) {
+            expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+        expect(screen.getByLabelText('View name')).toHaveValue('Create');
+        fireEvent.click(screen.getByLabelText('Template'));
+        fireEvent.click(screen.getByRole('option', { name: 'List' }));
+        expect(screen.getByLabelText('View name')).toHaveValue('Index');
+        expect(screen.queryByLabelText('New DbContext name')).toBeNull();
+        fireEvent.click(screen.getByLabelText('Create as a partial view'));
+        expect(screen.getByLabelText('Use a layout page')).toBeDisabled();
+        expect(screen.getByLabelText('Layout page')).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        expect(created(sent)).toEqual({ scaffolder: 'razorView', name: 'Index', template: 'List', model: 'Shop.Web.Category', partialView: true, referenceScripts: true, useLayout: true, layout: '' });
+    });
+
+    it('Razor View with a DbContext passes it with the project\'s provider', () => {
+        const { sent } = renderWizard();
+        choose('Razor View');
+        fireEvent.click(screen.getByLabelText('DbContext class'));
+        fireEvent.click(screen.getByRole('option', { name: 'ShopContext (Shop.Web)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        expect(created(sent)).toMatchObject({ dbContext: 'Shop.Web.ShopContext', provider: 'sqlite' });
+    });
+
+    it('Razor View - Empty: name and the layout options, no model or script libraries', () => {
+        const { sent } = renderWizard();
+        choose('Razor View - Empty');
+        expect(screen.queryByLabelText('Model class')).toBeNull();
+        expect(screen.queryByLabelText('Reference script libraries')).toBeNull();
+        fireEvent.change(screen.getByLabelText('View name'), { target: { value: 'About' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        expect(created(sent)).toEqual({ scaffolder: 'razorViewEmpty', name: 'About', partialView: false, referenceScripts: false, useLayout: true, layout: '' });
+    });
+
+    it('API with read/write endpoints: model, endpoint class following it, Enable OpenAPI (on)', () => {
+        const { sent } = renderWizard();
+        choose('API with read/write endpoints');
+        expect(screen.getByLabelText('Endpoint class')).toHaveValue('CategoryEndpoints');
+        fireEvent.click(screen.getByLabelText('Model class'));
+        fireEvent.click(screen.getByRole('option', { name: 'Product (Shop.Web)' }));
+        expect(screen.getByLabelText('Endpoint class')).toHaveValue('ProductEndpoints');
+        expect(screen.getByLabelText('Enable OpenAPI')).toBeChecked();
+        expect(screen.queryByLabelText('DbContext class')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        expect(created(sent)).toEqual({ scaffolder: 'minimalApi', name: 'ProductEndpoints', model: 'Shop.Web.Product', openApi: true });
+    });
+
+    it('API with read/write endpoints, using Entity Framework: also the DbContext and provider', () => {
+        const { sent } = renderWizard();
+        choose('API with read/write endpoints, using Entity Framework');
+        fireEvent.click(screen.getByLabelText('Enable OpenAPI'));
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        expect(created(sent)).toMatchObject({ scaffolder: 'minimalApiEf', name: 'CategoryEndpoints', model: 'Shop.Web.Category', dbContext: 'Shop.Web.ShopContext', provider: 'sqlite', openApi: false });
+    });
+
+    it('Razor Components using Entity Framework (CRUD): template (CRUD first), model, DbContext; Razor Component: a name starting uppercase', () => {
+        const { sent, receive } = renderWizard();
+        choose('Razor Components using Entity Framework (CRUD)');
+        expect(screen.getByLabelText('Template')).toHaveTextContent('CRUD');
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        expect(created(sent)).toMatchObject({ scaffolder: 'razorComponentsEf', template: 'CRUD', model: 'Shop.Web.Category', dbContext: 'Shop.Web.ShopContext' });
+        receive({ type: 'busy', busy: false });
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+        choose('Razor Component');
+        fireEvent.change(screen.getByLabelText('Component name'), { target: { value: 'banner' } });
+        expect(screen.getByText("A component's name must start with an uppercase letter.")).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Component name'), { target: { value: 'Banner' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        expect(created(sent)).toEqual({ scaffolder: 'razorComponentEmpty', name: 'Banner' });
+    });
+
     it('busy while it runs, the error of a failed run, Back to the list', () => {
         const { sent, receive } = renderWizard();
         choose('MVC Controller - Empty');
@@ -154,7 +239,7 @@ describe('scaffold wizard', () => {
         receive({ type: 'busy', busy: false });
         expect(screen.getByRole('alert')).toHaveTextContent('Scaffolding failed: boom');
         fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-        expect(scaffolderNames()).toHaveLength(9);
+        expect(scaffolderNames()).toHaveLength(SCAFFOLDERS.length);
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(sent.pop()).toEqual({ type: 'cancel' });
     });

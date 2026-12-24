@@ -2,7 +2,7 @@
 // extension. Windows creates such a file empty first and writes its content afterwards, and refuses to open it while it is being
 // written (EBUSY or EPERM: opened without sharing; CI runs 50408482202, 50830041918). Never read one once after an action: wait until it
 // exists and has what the check expects. No Playwright here, so the unit tests can load it (src/test/unit/e2e/files.test.ts).
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 /** Errors that mean "not there yet" or "still being written" */
 const NOT_YET = new Set(['ENOENT', 'EBUSY', 'EPERM']);
@@ -47,4 +47,20 @@ export async function waitForJsonFile(file, expected = () => true, options = {})
         return expected(json);
     }, options);
     return { ok, text, json: ok ? json : undefined };
+}
+
+/** Writes a file the check changes while VS Code, MSBuild or the language server may have it open: Windows refuses the write then
+ *  (EBUSY or EPERM, check-net-framework-clr on CI); retried until it goes through or `seconds` have passed (then the error is thrown).
+ *  Other errors are thrown at once. `write` stands for writeFileSync in the unit tests */
+export async function writeFileWhenFree(file, text, { seconds = 30, interval = 250, write = writeFileSync } = {}) {
+    const end = Date.now() + seconds * 1000;
+    for (;;) {
+        try {
+            write(file, text);
+            return;
+        } catch (error) {
+            if (!['EBUSY', 'EPERM'].includes(error?.code) || Date.now() >= end) throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, interval));
+    }
 }

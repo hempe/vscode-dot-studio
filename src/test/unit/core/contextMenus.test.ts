@@ -163,6 +163,18 @@ describe('contextMenus', () => {
         expect(when('removeServiceReference')).toEqual([expect.stringContaining("contextValue == 'serviceReference'")]);
     });
 
+    it('offers Configure Service Reference... only on WCF reference folders, between Update and Remove, titled in English and Chinese', () => {
+        const { webviewContext } = buildMenuContributions();
+        const entries = webviewContext.filter(e => e.command === 'shinobi.solutionExplorer.configureServiceReference');
+        expect(entries.map(e => e.when.replace(/^.*webviewSection == 'node' && /, ''))).toEqual(["nodeType == 'folder' && contextValue == 'serviceReference'"]);
+        expect(entries.every(e => !/connectedServices|grpcReference/.test(e.when))).toBe(true);
+        const order = webviewContext.filter(e => e.when.includes("contextValue == 'serviceReference'")).map(e => (e.command ?? '').replace('shinobi.solutionExplorer.', ''));
+        expect(order.indexOf('configureServiceReference')).toBe(order.indexOf('updateServiceReference') + 1);
+        expect(order.indexOf('removeServiceReference')).toBe(order.indexOf('configureServiceReference') + 1);
+        const zh = require('../../../../package.nls.zh-cn.json');
+        expect(zh['command.shinobi.solutionExplorer.configureServiceReference.title']).toBe('配置服务引用...');
+    });
+
     it('offers Open and Remove on gRPC references, Update only on those added from a URL, Add on the Connected Services node', () => {
         const { webviewContext } = buildMenuContributions();
         const when = (command: string) => webviewContext.filter(e => e.command === `shinobi.solutionExplorer.${command}`).map(e => e.when.replace(/^.*webviewSection == 'node' && /, ''));
@@ -193,20 +205,24 @@ describe('contextMenus', () => {
         expect(webviewContext.some(entry => entry.command === 'shinobi.solutionExplorer.startWithHotReload')).toBe(false);
     });
 
-    it('offers the Entity Framework submenu on loaded projects that reference Entity Framework Core', () => {
+    it('offers the Entity Framework submenu on loaded projects that reference Entity Framework Core or 6 or can be reverse engineered (C#)', () => {
         const { webviewContext, submenuItems } = buildMenuContributions();
         const entries = webviewContext.filter(entry => entry.submenu === 'shinobi.solutionExplorer.entityFramework');
         expect(entries).toHaveLength(1);
-        expect(entries[0].when).toContain("nodeType == 'project' && usesEntityFramework && contextValue != 'unloaded'");
-        expect(submenuItems['shinobi.solutionExplorer.entityFramework'].map(item => item.command)).toEqual([
-            'shinobi.solutionExplorer.addMigration',
-            'shinobi.solutionExplorer.listMigrations',
-            'shinobi.solutionExplorer.updateDatabase',
-            'shinobi.solutionExplorer.updateDatabaseToMigration',
-            'shinobi.solutionExplorer.generateScript',
-            'shinobi.solutionExplorer.bundleMigrations',
-            'shinobi.solutionExplorer.removeMigration',
-            'shinobi.solutionExplorer.optimizeDbContext',
+        expect(entries[0].when).toContain("nodeType == 'project' && hasEntityFrameworkMenu && contextValue != 'unloaded'");
+        const items = submenuItems['shinobi.solutionExplorer.entityFramework'];
+        expect(items.map(item => [item.command.replace('shinobi.solutionExplorer.', ''), item.when, item.group])).toEqual([
+            ['reverseEngineer', 'canReverseEngineer', '01_group@1'],
+            ['refreshFromDatabase', 'canReverseEngineer && hasEfptConfig', '01_group@2'],
+            ['addMigration', 'hasMigrations', '02_group@3'],
+            ['listMigrations', 'hasMigrations', '02_group@4'],
+            ['updateDatabase', 'hasMigrations', '02_group@5'],
+            ['generateScript', 'hasMigrations', '02_group@6'],
+            ['enableMigrations', 'usesEntityFramework6', '02_group@7'],
+            ['bundleMigrations', 'usesEntityFramework', '02_group@8'],
+            ['removeMigration', 'usesEntityFramework', '02_group@9'],
+            ['optimizeDbContext', 'usesEntityFramework', '03_group@10'],
+            ['dropDatabase', 'usesEntityFramework', '03_group@11'],
         ]);
     });
 
@@ -570,5 +586,30 @@ describe('MSBuild projects that are not .NET projects (.sqlproj, .esproj, .shpro
     test('Rename is on them, as on every project in Visual Studio, and F2 gets through', () => {
         expect(commandsFor(MSBUILD_PROJECT)).toContain('rename');
         expect(msbuildProjectOffers('rename')).toBe(true);
+    });
+});
+
+describe('file Properties (F4)', () => {
+    const entries = () => buildMenuContributions().webviewContext.filter(entry => entry.command === 'shinobi.solutionExplorer.fileProperties');
+
+    test('is the last entry of the menu of a file, not of a missing one nor of other nodes', () => {
+        expect(entries().map(entry => entry.when)).toEqual([
+            "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && contextValue != 'missing'",
+        ]);
+        const fileGroups = buildMenuContributions().webviewContext
+            .filter(entry => entry.when.includes("nodeType == 'file'") && entry.when.includes("contextValue != 'missing'") && !/inTestProject|inCompileOrder|canMove/.test(entry.when))
+            .map(entry => entry.group);
+        expect(fileGroups[fileGroups.length - 1]).toBe(entries()[0].group);
+        expect(fileGroups.every(group => group <= entries()[0].group)).toBe(true);
+    });
+
+    test('F4 acts only on a focused file; Alt+Enter on a project still opens the project Properties', () => {
+        const bindings = buildMenuContributions().keybindings;
+        expect(bindings.filter(binding => binding.key === 'f4')).toEqual([
+            { command: 'shinobi.solutionExplorer.fileProperties', key: 'f4', when: 'shinobi.solutionExplorer.focusedNodeType =~ /^(file)$/' },
+        ]);
+        expect(bindings.filter(binding => binding.key === 'alt+enter')).toEqual([
+            { command: 'shinobi.solutionExplorer.properties', key: 'alt+enter', when: 'shinobi.solutionExplorer.focusedNodeType =~ /^(project)$/' },
+        ]);
     });
 });

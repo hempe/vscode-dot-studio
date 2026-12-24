@@ -3,7 +3,13 @@
 // extension.js: webviewBundle.test.ts checks the built bundle, dependencyRules.test.ts the imports. Add new ones here.
 export const lazyFeatures: string[] = [
     'webview/providers/PublishPanel.ts',
+    // Publish to Azure App Service: sign-in, ARM, the zip and Kudu
+    'services/build/publish/azureServices.ts',
+    'services/build/publish/azureArm.ts',
+    'services/build/publish/kuduDeploy.ts',
+    'services/build/publish/zipFolder.ts',
     'webview/providers/ProjectPropertiesPanel.ts',
+    'webview/providers/FilePropertiesPanel.ts',
     'webview/providers/ConfigurationManagerPanel.ts',
     'webview/providers/StartupProjectsPanel.ts',
     'webview/providers/DotnetToolsPanel.ts',
@@ -25,9 +31,23 @@ export const lazyFeatures: string[] = [
     'services/code/codeCleanup/codeCleanup.ts',
     'services/code/namespaceSync/runSyncNamespaces.ts',
     'services/entityFramework/efCommands.ts',
+    'webview/providers/EfFormPanel.ts',
+    'services/entityFramework/efCommandLine.ts',
+    'services/entityFramework/ef6Tool.ts',
+    'services/entityFramework/efFormMemory.ts',
+    'webview/providers/ReverseEngineerPanel.ts',
+    'services/entityFramework/reverseEngineer.ts',
+    // The tree only asks whether a project has efpt.config.json (efptConfigFiles.ts)
+    'types/efptConfig.ts',
     'services/serviceReferences/serviceReferenceService.ts',
     'services/grpc/grpcReferenceService.ts',
+    'services/openapi/openApiReferenceService.ts',
+    'webview/providers/OpenApiReferencePanel.ts',
+    'webview/providers/ServiceReferenceConfigPanel.ts',
     'services/nuget/convertToCentralCommand.ts',
     'services/debug/attach/attachToProcess.ts',
     'services/debug/hotReload/startWithHotReload.ts',
+    'webview/providers/ExceptionSettingsPanel.ts',
+    'services/debug/exceptionSettings/exceptionSettingsCommands.ts',
+    'services/debug/exceptionSettings/exceptionCatalog.ts',
 ];

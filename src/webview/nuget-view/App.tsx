@@ -68,6 +68,8 @@ export const App: React.FC = () => {
     // The Sources tab (setting shinobi.nuget.packageSources)
     const [managedSources, setManagedSources] = useState<readonly ManagedSource[] | undefined>(undefined);
     const [sourcesError, setSourcesError] = useState<string | undefined>(undefined);
+    // The folder Browse... picked for a new source's address (a new object each time, so the same folder picked twice fills it again)
+    const [pickedFolder, setPickedFolder] = useState<{ path: string } | undefined>(undefined);
     const [advisoryFilter, setAdvisoryFilter] = useState({ vulnerable: false, deprecated: false });
     const advisoryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const mappedSourcesOf = (pkg: LocalNuGetPackage | null | undefined): string[] | undefined =>
@@ -276,6 +278,9 @@ export const App: React.FC = () => {
                     setSourcesError(message.payload.error);
                     // The dropdown of Browse follows
                     setData(prev => ({ ...prev, sources: message.payload.sources.filter(source => source.enabled).map(source => ({ name: source.name })) }));
+                    break;
+                case 'sourceFolderPicked':
+                    setPickedFolder({ path: message.payload.path });
                     break;
                 case 'packageAdvisories':
                     setAdvisories(message.payload.advisories);
@@ -489,6 +494,10 @@ export const App: React.FC = () => {
 
     // Helper function to get package icon URL
     const getPackageIconUrl = (pkg: LocalNuGetPackage): string => {
+        // A package of a local folder source carries the icon read from the .nupkg
+        if (pkg.iconUrl?.startsWith('data:image/')) {
+            return pkg.iconUrl;
+        }
         const packageKey = pkg.id.toLowerCase();
         return packageIcons.get(packageKey) || '';
     };
@@ -501,6 +510,8 @@ export const App: React.FC = () => {
         if (packageIcons.has(packageKey) ||
             requestedIcons.has(packageKey) ||
             failedIcons.has(packageKey) ||
+            // a folder source's package has its own icon (or none): never nuget.org's of the same id
+            pkg.folderSource ||
             !isNuGetOrgPackage(pkg)) {
             return;
         }
@@ -524,7 +535,8 @@ export const App: React.FC = () => {
         // Skip if we already have the README or already requested it
         if (packageReadmes.has(packageKey) ||
             requestedReadmes.has(packageKey) ||
-            !isNuGetOrgPackage(pkg)) {
+            // a folder source's package: the host reads the README from the .nupkg
+            !(isNuGetOrgPackage(pkg) || pkg.folderSource)) {
             return;
         }
 
@@ -978,7 +990,8 @@ export const App: React.FC = () => {
                     getAdvisory={advisoryOf}
                     includePrerelease={includePrerelease}
                     packages={filteredPackages}
-                    loading={loading}
+                    // Until the first data comes (Initializing...) the list is loading, not empty
+                    loading={loading || initializing}
                     emptyMessage={t('No packages installed')}
                     loadingMessage={t('Loading installed packages...')}
                     selectedIndex={selectedIndex}
@@ -1116,7 +1129,8 @@ export const App: React.FC = () => {
                     getAdvisory={advisoryOf}
                     includePrerelease={includePrerelease}
                     packages={filteredUpdates}
-                    loading={loading}
+                    // Until the first data comes (Initializing...) the list is loading, not empty
+                    loading={loading || initializing}
                     emptyMessage={t('No updates available')}
                     loadingMessage={t('Checking for updates...')}
                     selectedIndex={selectedIndex}
@@ -1384,6 +1398,8 @@ export const App: React.FC = () => {
             onAdd={(name, url, location) => sendToBackend({ type: 'addSource', payload: { name, url, location } })}
             onRemove={name => sendToBackend({ type: 'removeSource', payload: { name } })}
             onSetEnabled={(name, enabled) => sendToBackend({ type: 'setSourceEnabled', payload: { name, enabled } })}
+            onPickFolder={() => sendToBackend({ type: 'pickSourceFolder' })}
+            pickedFolder={pickedFolder}
         />
     );
 

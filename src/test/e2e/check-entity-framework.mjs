@@ -1,33 +1,33 @@
-// manual-testing.md, "Entity Framework menu" and "Entity Framework > Generate SQL Script... and Update Database to Migration...", on a copy of
-// src/__fixtures__/entity-framework: Shop.Web (a web project with SQLite and two DbContexts), Shop.Data (a library with a third DbContext that
-// configures itself) and Shop.Plain (no Entity Framework). SQLite, no database server; dotnet-ef is a local tool in the copy's tool manifest
-// (installed through the question, Install for this Repository, into the check's throwaway HOME, nothing global).
-// - the submenu: on Shop.Web and Shop.Data, not on Shop.Plain, not on an unloaded project
-// - without dotnet-ef: the question to install dotnet-ef 10.x (the project's EF Core major, not the newest 11) for the repository or
-//   globally (Cancel installs nothing); Install for this Repository writes 10.x into the tool manifest and the command goes on (the name
-//   is asked); names that are no class names are refused (#85: through the translation)
+// docs/entity-framework.md, the forms of the Entity Framework commands with EF Core, on a copy of src/__fixtures__/entity-framework: Shop.Web
+// (a web project with SQLite and two DbContexts), Shop.Data (a library with a third DbContext that configures itself) and Shop.Plain (no
+// Entity Framework). SQLite, no database server; dotnet-ef is a local tool in the copy's tool manifest (installed through the question,
+// Install for this Repository, into the check's throwaway HOME, nothing global). EF6: check-ef6.mjs.
+// - the submenu: on Shop.Web and Shop.Data, every command with "..." (it opens a form), no Enable Migrations (EF6 only), not on Shop.Plain
+//   (Reverse Engineer... only), not on an unloaded project
+// - without dotnet-ef: the form opens and, looking for the DbContexts, asks to install dotnet-ef 10.x (the project's EF Core major) for the
+//   repository or globally; Cancel installs nothing and the form says so; Install for this Repository writes 10.x into the tool manifest and
+//   the form lists the two DbContexts; the name is checked in the form (no class name: refused, Run disabled)
 // - dotnet-ef 9 in the tool manifest (put there by the check): the note that the project uses EF Core 10; Update to 10.x writes 10.x
-// - the solution builds with the generated migrations; Generate SQL Script... of a context without migrations says so
-// - a manifest whose dotnet-ef is not restored on this machine (a fresh clone): List Migrations restores it first
-// - the library without a startup project: the message to set one
-// - Add Migration... asks the name, the DbContext (a picker with two), the terminal runs `dotnet ef migrations add` and the files appear;
-//   the new migration opens in the editor, not its Designer file (#157);
-//   on the library with the web project as startup project the command has --startup-project
-// - Update Database asks, then the .db file exists; Remove Last Migration asks, fails with EF's message on an applied migration, deletes an unapplied one
-// - three migrations: Generate SQL Script... ("Reading the migrations...", From with (initial) first, To with the last first): No gives an
-//   untitled SQL editor with CREATE TABLE, Yes fails with EF's "not currently supported for SQLite" and Show Output
-// - Update Database to Migration... lists applied / not applied, goes forward without asking, asks before going back (Cancel does nothing)
-// - List Migrations: `dotnet ef migrations list` in the terminal, "(Pending)" after the migrations the database does not have
-// - Bundle Migrations...: runtime (This machine first), self-contained No/Yes, the save dialog; the efbundle file runs and applies the
-//   migrations to a new database
-// - Optimize DbContext: `dotnet ef dbcontext optimize` writes CompiledModels/ShopContextModel.cs
+// - the library without a startup project: Run says to pick one; picking Shop.Web in the form lists the DbContexts again, the command line
+//   shows --startup-project, Run adds the migration (the files appear, the terminal ran the line the form showed)
+// - Add Migration on Shop.Web: the command line follows the DbContext picked (--context), Run adds it and the new migration opens, not its Designer file (#157); opened again, the form has the
+//   DbContext and the startup project used last
+// - Update Database... (last migration: no question, the .db file exists); Remove Last Migration...: EF's message on an applied migration,
+//   an unapplied one goes; the solution builds with the migrations
+// - Generate SQL Script...: From (initial), To the migrations, Run: an untitled SQL editor with CREATE TABLE; Idempotent on SQLite: EF's
+//   message in the form; a DbContext without migrations: the form says it found none
+// - a manifest whose dotnet-ef is not restored on this machine (a fresh clone): the form restores it; List Migrations... runs in the terminal
+// - Update Database... with a target: the list says applied / not applied, forward without a question, back asks (Cancel does nothing)
+// - Bundle Migrations...: This machine, the file prefilled next to the solution; Run writes efbundle, which applies the migrations
+// - Optimize DbContext...: CompiledModels prefilled, a folder outside the project refused in the form; Compiled + namespace: the model there
+// - Drop Database...: Run asks, naming shop.db; Cancel keeps it (the form stays), Run again and Drop Database deletes it
 // Needs the .NET 10 SDK; restores from nuget.org.
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, pickQuick, quickItems, quickInput, answerInputBox, waitForInputPrompt, answerFileDialog,
-    modal, waitForToast, clearToasts, terminalText, rowByName, isolateHome, sh, settle, part, check, editorTabs, DOTNET_IN_TERMINAL,
+    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, clearToasts, terminalText, isolateHome, sh, settle, part, check,
+    DOTNET_IN_TERMINAL, samePath, editorTabs,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -55,7 +55,6 @@ const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
     const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
-    const toastText = async () => JSON.stringify(await win.locator('.notification-toast').allInnerTexts());
     /** The terminal text on one line: long commands wrap */
     const terminal = async () => (await terminalText(win)).replace(/\s*\n\s*/g, '');
     /**
@@ -66,7 +65,6 @@ try {
         const seen = new Set();
         let on = true;
         const read = async () => { for (const line of (await terminalText(win)).split('\n')) seen.add(line); };
-        // ends with the window too (a part that failed before it asked for the text)
         const loop = (async () => { try { while (on) { await read(); await win.waitForTimeout(300); } } catch { /* window closed */ } })();
         return async () => { on = false; await loop; await read(); return [...seen].join('').replace(/\s+/g, ''); };
     };
@@ -74,23 +72,44 @@ try {
     const DOTNET_NO_SPACE = String.raw`dotnet(?:\.exe)?`;
     const taskEnded = async () => /Terminal will be reused|press any key to close/i.test(await terminalText(win));
     const ef = path => ['Entity Framework', ...path];
+
+    // ---- the form ----
+    /** Opens Entity Framework > <item> of the project; the form's frame once its title is there */
+    const openForm = async (project, item, title) => {
+        await contextMenu(win, tree, project, ef([item]));
+        const form = await findFrame(win, new RegExp(`${title}: ${project.replace(/\./g, '\\.')}`), 60);
+        check(`(the form ${title}: ${project} opens)`, !!form);
+        return form;
+    };
+    const formText = form => form.locator('body').innerText({ timeout: 2000 }).catch(() => '');
+    /** Until the DbContexts are listed (dotnet ef dbcontext list builds the project) */
+    const contextsListed = async (form, seconds = 240) => until(async () => !/Looking for DbContexts/.test(await formText(form)) && /DbContext/.test(await formText(form)), seconds);
+    const commandLine = form => form.locator('#command-line').innerText({ timeout: 2000 }).catch(() => '');
+    const choose = async (form, id, option) => {
+        await form.locator(`#${id}`).click();
+        await form.getByRole('option', { name: option, exact: true }).click();
+    };
+    const selected = (form, id) => form.locator(`#${id}`).innerText({ timeout: 2000 }).catch(() => '');
+    const runButton = form => form.getByRole('button', { name: 'Run', exact: true });
+    /** Until the form's tab is gone (Run started the command) */
+    const closed = async (title, seconds = 60) => until(async () => !(await findFrame(win, new RegExp(title), 1)), seconds);
+
     await expandPath(win, tree, ['Shop']);
     await settle(win, tree);
 
     await part('without dotnet-ef', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
+        const form = await openForm('Shop.Web', 'Add Migration...', 'Add Migration');
         // The same install as every tool (Manage .NET Tools): for the repository's tool manifest or globally; Cancel installs nothing
-        // after MSBuild's evaluation of the project, which says its EF Core version
         const question = await modal(win, 120);
-        // The newest dotnet-ef of the project's EF Core major (10.0.16 here), not the newest of all (11.x)
-        check('a question says Entity Framework needs dotnet-ef and names the version of the project\'s EF Core major',
-            !!question && /need dotnet-ef\. Install dotnet-ef 10\.(\d+\.\d+|x) \(matches the project's EF Core 10\)\?/.test(question.text), question?.text ?? await toastText());
+        check('looking for the DbContexts, a question says Entity Framework needs dotnet-ef and names the version of the project\'s EF Core major',
+            !!question && /need dotnet-ef\. Install dotnet-ef 10\.(\d+\.\d+|x) \(matches the project's EF Core 10\)\?/.test(question.text), question?.text ?? '');
         check('and offers to install it for the repository or globally', !!question && ['Install for this Repository', 'Install Globally'].every(b => question.buttons.includes(b)), JSON.stringify(question?.buttons));
         if (question) await question.press('Cancel');
         check('nothing is installed (no tool manifest)', !existsSync(join(ws.folder, 'dotnet-tools.json')) && !existsSync(join(ws.folder, '.config', 'dotnet-tools.json')));
+        await checkEventually('the form says dotnet-ef is not installed', () => formText(form), text => /dotnet-ef is not installed/.test(text), { timeout: 10000 });
+        await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+        check('Cancel closes the form', await closed('Add Migration: Shop\\.Web', 15));
         await clearToasts(win);
-        const quick = await quickInput(win, 1);
-        check('no name is asked', !quick, quick ? await quick.innerText() : '');
     });
 
     const manifestVersion = () => {
@@ -98,87 +117,122 @@ try {
         try { return file && JSON.parse(readFileSync(file, 'utf8')).tools['dotnet-ef'].version; } catch { return undefined; }
     };
 
-    await part('install for this repository, then the command goes on; the name is checked', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
+    await part('install for this repository, then the form lists the DbContexts; the name is checked', async () => {
+        const form = await openForm('Shop.Web', 'Add Migration...', 'Add Migration');
         const question = await modal(win, 120);
-        check('the question to install dotnet-ef 10.x again', !!question && /Install dotnet-ef 10\./.test(question.text), question?.text ?? await toastText());
+        check('the question to install dotnet-ef 10.x again', !!question && /Install dotnet-ef 10\./.test(question.text), question?.text ?? '');
         await question?.press('Install for this Repository');
-        check('Add Migration goes on after the install: it asks for the name', await waitForInputPrompt(win, /Name of the migration/, 240), await toastText());
-        const manifestNow = [join(ws.folder, '.config', 'dotnet-tools.json'), join(ws.folder, 'dotnet-tools.json')].find(f => existsSync(f));
-        check('dotnet-ef 10.x is in the tool manifest the install created (the project\'s EF Core major)', !!manifestNow && /^10\./.test(manifestVersion() ?? ''), manifestNow ? readFileSync(manifestNow, 'utf8') : 'no manifest');
-        const input = win.locator('.quick-input-widget .quick-input-box input');
-        const message = async () => (await win.locator('.quick-input-widget .quick-input-message').innerText().catch(() => '')).trim();
-        await input.fill('Add Orders');
-        check('a name with a space is refused: it becomes a class name', await until(async () => /Use letters, digits and underscores, not starting with a digit/.test(await message()), 10), await message());
-        await input.fill('1Orders');
-        check('a name starting with a digit is refused', await until(async () => /not starting with a digit/.test(await message()), 10), await message());
-        await input.fill('AddOrders');
-        check('a class name is taken', await until(async () => !/Use letters/.test(await message()), 10), await message());
-        await win.keyboard.press('Escape');
-        await win.waitForTimeout(1000); // deliberate: Escape must add NO migration; one would be written within this
-        check('Escape: no migration', migrations().length === 0, JSON.stringify(migrations()));
-        await clearToasts(win);
+        check('the form lists the two DbContexts of Shop.Web after the install', await contextsListed(form, 300) && await form.locator('#context').count() === 1, await formText(form));
+        check('dotnet-ef 10.x is in the tool manifest the install created (the project\'s EF Core major)', /^10\./.test(manifestVersion() ?? ''), String(manifestVersion()));
+        check('the name is asked first and Run waits for it', /Enter a name/.test(await formText(form)) && await runButton(form).isDisabled(), await formText(form));
+        await form.locator('#name').fill('Add Orders');
+        await checkEventually('a name with a space is refused: it becomes a class name', () => formText(form), text => /Use letters, digits and underscores, not starting with a digit/.test(text));
+        await form.locator('#name').fill('1Orders');
+        check('a name starting with a digit is refused, Run stays disabled', await runButton(form).isDisabled());
+        await form.locator('#name').fill('AddOrders');
+        await checkEventually('a class name is taken', () => runButton(form).isEnabled({ timeout: 1000 }));
+        await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await closed('Add Migration: Shop\\.Web', 15);
+        check('Cancel: no migration', migrations().length === 0, JSON.stringify(migrations()));
     });
 
     await part('menus', async () => {
-        // The focus back in the tree first: right after the input box was closed with Escape, a right-click opened no menu (twice)
-        await rowByName(tree, 'Shop.Web').click();
-        await win.waitForTimeout(800); // deliberate: lets the focus come back to the tree before the right-click (input; menuLabels waits for the menu)
         const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
-        check('Shop.Web has the Entity Framework submenu with its eight items',
-            ['Add Migration...', 'List Migrations', 'Update Database', 'Update Database to Migration...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration', 'Optimize DbContext']
-                .every(l => webMenu.includes(l)), JSON.stringify(webMenu));
-        const plain = await menuLabels(win, tree, 'Shop.Plain');
-        check('Shop.Plain (no Entity Framework package) has no such submenu', plain.length > 0 && !plain.includes('Entity Framework'), JSON.stringify(plain));
+        check('Shop.Web has the Entity Framework submenu with Reverse Engineer... and the eight dotnet ef commands, each opening a form (...)',
+            ['Reverse Engineer...', 'Add Migration...', 'List Migrations...', 'Update Database...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration...', 'Optimize DbContext...', 'Drop Database...']
+                .every(l => webMenu.includes(l)) && !webMenu.includes('Refresh from Database'), JSON.stringify(webMenu));
+        check('no Update Database to Migration... (Update Database... has the target) and no Enable Migrations... (EF6)',
+            !webMenu.includes('Update Database to Migration...') && !webMenu.includes('Enable Migrations...'), JSON.stringify(webMenu));
+        const plain = await menuLabels(win, tree, 'Shop.Plain', 'Entity Framework');
+        check('Shop.Plain (C#, no Entity Framework package) has the submenu with Reverse Engineer... only', JSON.stringify(plain) === JSON.stringify(['Reverse Engineer...']), JSON.stringify(plain));
         const data = await menuLabels(win, tree, 'Shop.Data');
         check('Shop.Data (the library with the package) has it', data.includes('Entity Framework'), JSON.stringify(data));
     });
-    await win.waitForTimeout(1500); // deliberate: lets the last menu close before the tool manifest changes (no check of the window follows)
 
     // Then dotnet-ef of another major than the project's EF Core in the manifest the install wrote (a repository that kept an old one)
     const downgrade = await sh(ws, 'dotnet tool update dotnet-ef --version 9.0.* --allow-downgrade 2>&1');
     check('(dotnet-ef 9 is put into the tool manifest)', /successfully|was reinstalled|downgraded/i.test(downgrade), downgrade.slice(-800));
 
-    await part('library without a startup project', async () => {
-        await contextMenu(win, tree, 'Shop.Data', ef(['Add Migration...']));
+    await part('the library: the startup project in the form', async () => {
+        const form = await openForm('Shop.Data', 'Add Migration...', 'Add Migration');
         // dotnet-ef 9 in the manifest, EF Core 10 in the project: the note once per workspace, Update writes the newest 10.x into the manifest
         const note = await modal(win, 120);
         check('a note says the installed dotnet-ef has another major than the project\'s EF Core',
-            !!note && /dotnet-ef 9\.0\.\d+ is installed; the project uses EF Core 10\./.test(note.text), note?.text ?? await toastText());
+            !!note && /dotnet-ef 9\.0\.\d+ is installed; the project uses EF Core 10\./.test(note.text), note?.text ?? '');
         check('with Update to 10.x and Not Now', !!note && ['Update to 10.x', 'Not Now'].every(b => note.buttons.includes(b)), JSON.stringify(note?.buttons));
         if (note) await note.press('Update to 10.x');
         check('Update writes dotnet-ef 10 into the tool manifest', await until(() => /^10\./.test(manifestVersion() ?? ''), 180), String(manifestVersion()));
-        check('the library asks to set a startup project first', !!await waitForToast(win, /Set the project that starts your application as startup project first/, 60), await toastText());
-        await clearToasts(win);
+        await contextsListed(form);
+        check('no startup project in the solution: the form starts with none', /\(none: the DbContext project starts itself\)/.test(await selected(form, 'startupProject')), await selected(form, 'startupProject'));
+        await form.locator('#name').fill('Inventory');
+        await runButton(form).click();
+        await checkEventually('Run says the library cannot start and to pick a startup project', () => formText(form),
+            text => /Shop\.Data cannot start\. Pick the project that starts your application as startup project\./.test(text), { timeout: 60000 });
+        await choose(form, 'startupProject', 'Shop.Web');
+        await checkEventually('the command line has --startup-project now', () => commandLine(form), text => /--startup-project \S*Shop\.Web\.csproj/.test(text), { timeout: 30000 });
+        await contextsListed(form);
+        // The startup project's services have the web project's contexts; the library's own is found in its assembly
+        if (await form.locator('#context').count()) await choose(form, 'context', 'Shop.Data.InventoryContext');
+        await checkEventually('and the DbContext picked', () => commandLine(form), text => /--context Shop\.Data\.InventoryContext/.test(text), { timeout: 15000 });
+        const shown = (await commandLine(form)).replace(/\s+/g, '');
+        await runButton(form).click();
+        check('Run closes the form', await closed('Add Migration: Shop\\.Data', 120));
+        check('the library\'s migration files appear', await until(() => !!migrationFile('Inventory', 'Shop.Data'), 180), JSON.stringify(migrations('Shop.Data')));
+        await until(taskEnded, 60);
+        const text = (await terminal()).replace(/\s+/g, '');
+        check('the terminal ran the command line the form showed', text.includes(shown.replace(/^dotnet/, '')) && new RegExp(String.raw`efmigrationsaddInventory--project\S*Shop\.Data\.csproj--startup-project\S*Shop\.Web\.csproj--contextShop\.Data\.InventoryContext`).test(text),
+            `${shown}\n${text.slice(-800)}`);
     });
 
-    await part('add migration', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
-        check('Add Migration asks for the name', await waitForInputPrompt(win, /Name of the migration/, 60));
-        await answerInputBox(win, 'Initial');
-        await until(async () => (await quickItems(win)).some(i => /Context/.test(i)), 180);
-        const contexts = await quickItems(win);
-        check('a picker with the two DbContexts of Shop.Web', contexts.length === 2 && contexts.some(i => /ShopContext/.test(i)) && contexts.some(i => /AuditContext/.test(i)), JSON.stringify(contexts));
-        await pickQuick(win, /ShopContext/);
+    /** Add Migration on Shop.Web with ShopContext, through the form */
+    const addMigration = async name => {
+        const form = await openForm('Shop.Web', 'Add Migration...', 'Add Migration');
+        await contextsListed(form);
+        if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
+        await form.locator('#name').fill(name);
+        await form.locator('#name').press('Enter');
+        await closed('Add Migration: Shop\\.Web', 120);
+        check(`(migration ${name} is added)`, await until(() => !!migrationFile(name), 180), JSON.stringify(migrations()));
+        await until(taskEnded, 60);
+    };
+
+    await part('add migration: the DbContext picked, then remembered', async () => {
+        const form = await openForm('Shop.Web', 'Add Migration...', 'Add Migration');
+        await contextsListed(form);
+        await form.locator('#name').fill('Initial');
+        await choose(form, 'context', 'Shop.Web.AuditContext');
+        await checkEventually('the command line follows the DbContext picked', () => commandLine(form), text => /--context Shop\.Web\.AuditContext/.test(text), { timeout: 15000 });
+        await choose(form, 'context', 'Shop.Web.ShopContext');
+        await checkEventually('(and back)', () => commandLine(form), text => /ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext/.test(text), { timeout: 15000 });
+        check('a web project is its own startup project (no --startup-project), although Shop.Web was the startup project used last', !/--startup-project/.test(await commandLine(form)), await commandLine(form));
+        await form.locator('#name').press('Enter');
+        check('Enter runs it: the form closes', await closed('Add Migration: Shop\\.Web', 120));
         check('the migration files appear', await until(() => !!migrationFile('Initial') && migrations().some(f => /ShopContextModelSnapshot\.cs$/.test(f)), 180), JSON.stringify(migrations()));
         await until(taskEnded, 60);
         const text = await terminal();
         check('the terminal ran dotnet ef migrations add with the project and the context', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
-        check('a web project is its own startup project (no --startup-project)', !/migrations add Initial[^*]*--startup-project/.test(text), text.slice(-800));
         // Like Visual Studio's Add-Migration (#157): the new migration opens, not its Designer file
         await checkEventually('the new migration opens in the editor (the active tab), not its .Designer.cs',
             async () => (await win.locator('.editor-group-container.active .tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim(),
             tab => tab === migrationFile('Initial'), { timeout: 30000 });
         check('no tab of the Designer file', !(await editorTabs(win)).some(t => /\.Designer\.cs$/.test(t)), JSON.stringify(await editorTabs(win)));
-        await clearToasts(win);
+
+        const again = await openForm('Shop.Web', 'Add Migration...', 'Add Migration');
+        await contextsListed(again);
+        check('opened again: the DbContext used last is prefilled, the name is empty', /Shop\.Web\.ShopContext/.test(await selected(again, 'context')) && await again.locator('#name').inputValue() === '',
+            `${await selected(again, 'context')} / ${await again.locator('#name').inputValue()}`);
+        check('and the startup project used last in the solution', /Shop\.Web/.test(await selected(again, 'startupProject')), await selected(again, 'startupProject'));
+        await again.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await closed('Add Migration: Shop\\.Web', 15);
     });
 
     await part('update database', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ef(['Update Database']));
-        await pickQuick(win, /ShopContext/, 180);
-        const ask = await modal(win, 30);
-        check('Update Database asks', !!ask && /Apply the pending migrations of Shop\.Web to the database\?/.test(ask.text), ask?.text);
-        await ask?.press('Update Database');
+        const form = await openForm('Shop.Web', 'Update Database...', 'Update Database');
+        await contextsListed(form);
+        check('the target is the last migration', /\(last migration\)/.test(await selected(form, 'target')), await selected(form, 'target'));
+        await runButton(form).click();
+        const ask = await modal(win, 5);
+        check('forward: no question', !ask, ask?.text);
         check('then the database exists', await until(() => existsSync(join(web, 'shop.db')), 180), readdirSync(web).join(', '));
         await until(taskEnded, 60);
         const list = await efList();
@@ -186,41 +240,21 @@ try {
     });
 
     await part('remove last migration', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ef(['Remove Last Migration']));
-        await pickQuick(win, /ShopContext/, 180);
-        const ask = await modal(win, 30);
-        check('Remove Last Migration asks', !!ask && /Remove the last migration of Shop\.Web\?/.test(ask.text), ask?.text);
-        await ask?.press('Remove Migration');
+        const form = await openForm('Shop.Web', 'Remove Last Migration...', 'Remove Migration');
+        await contextsListed(form);
+        check('Force is off', !await form.locator('#force').isChecked());
+        await runButton(form).click();
         check('an applied migration: EF\'s message in the terminal', await until(async () => /has already been applied to the database/.test(await terminal()), 180), (await terminal()).slice(-800));
         check('and its files stay', !!migrationFile('Initial'), JSON.stringify(migrations()));
 
         // A migration that is not applied goes
-        await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
-        await waitForInputPrompt(win, /Name of the migration/, 60);
-        await answerInputBox(win, 'Unwanted');
-        await pickQuick(win, /ShopContext/, 180);
-        check('(a second migration is added)', await until(() => !!migrationFile('Unwanted'), 180), JSON.stringify(migrations()));
-        await until(taskEnded, 60);
-        await contextMenu(win, tree, 'Shop.Web', ef(['Remove Last Migration']));
-        await pickQuick(win, /ShopContext/, 180);
-        await (await modal(win, 30))?.press('Remove Migration');
+        await addMigration('Unwanted');
+        const again = await openForm('Shop.Web', 'Remove Last Migration...', 'Remove Migration');
+        await contextsListed(again);
+        await runButton(again).click();
         check('Remove Last Migration deletes a migration that is not applied', await until(() => !migrationFile('Unwanted'), 180), JSON.stringify(migrations()));
         check('the applied one stays', !!migrationFile('Initial'), JSON.stringify(migrations()));
         await until(taskEnded, 60);
-    });
-
-    await part('library with the web project as startup project', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ['Set as Startup Project']);
-        await win.waitForTimeout(2000);
-        await contextMenu(win, tree, 'Shop.Data', ef(['Add Migration...']));
-        check('Add Migration asks for the name', await waitForInputPrompt(win, /Name of the migration/, 60));
-        await answerInputBox(win, 'Inventory');
-        // The startup project's services have the web project's contexts; the library's own is found in its assembly
-        await pickQuick(win, /InventoryContext/, 180);
-        check('the library\'s migration files appear', await until(() => !!migrationFile('Inventory', 'Shop.Data'), 180), JSON.stringify(migrations('Shop.Data')));
-        await until(taskEnded, 60);
-        const text = await terminal();
-        check('the command names the web project as --startup-project', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Inventory --project \S*Shop\.Data\.csproj --startup-project \S*Shop\.Web\.csproj --context Shop\.Data\.InventoryContext`).test(text), text.slice(-800));
     });
 
     await part('the generated migrations build', async () => {
@@ -228,37 +262,29 @@ try {
         check('dotnet build of the solution with the migrations of Shop.Web and Shop.Data', /Build succeeded/.test(out) && /\b0 Error\(s\)|0 error/.test(out), out.slice(-1500));
     });
 
-    // Three migrations of ShopContext for the next parts: Initial (applied), AddPrice and AddStock (not applied)
-    const addMigration = async (name, property) => {
+    /** A property more in Product, so the next migration has something to do */
+    const changeModel = property => {
         const file = join(web, 'ShopContext.cs');
         writeFileSync(file, readFileSync(file, 'utf8').replace('    public string Name { get; set; } = "";\n', `    public string Name { get; set; } = "";\n    public int ${property} { get; set; }\n`));
-        await contextMenu(win, tree, 'Shop.Web', ef(['Add Migration...']));
-        await waitForInputPrompt(win, /Name of the migration/, 60);
-        await answerInputBox(win, name);
-        await pickQuick(win, /ShopContext/, 180);
-        check(`(migration ${name} is added)`, await until(() => !!migrationFile(name), 180), JSON.stringify(migrations()));
-        await until(taskEnded, 60);
     };
 
     await part('generate SQL script', async () => {
-        await addMigration('AddPrice', 'Price');
-        await addMigration('AddStock', 'Stock');
+        changeModel('Price');
+        await addMigration('AddPrice');
+        changeModel('Stock');
+        await addMigration('AddStock');
         await clearToasts(win);
-        await contextMenu(win, tree, 'Shop.Web', ef(['Generate SQL Script...']));
-        await pickQuick(win, /ShopContext/, 180);
-        check('it shows "Reading the migrations..."', !!await waitForToast(win, /Reading the migrations/, 30), await toastText());
-        await until(async () => (await quickItems(win)).some(i => /^\(initial\)/.test(i)), 180);
-        const from = await quickItems(win);
-        check('From: (initial) first, then the migrations oldest first', /^\(initial\)/.test(from[0] ?? '') && /^Initial/.test(from[1] ?? '') && /^AddStock/.test(from[3] ?? ''), JSON.stringify(from));
-        await pickQuick(win, /^\(initial\)/);
-        await until(async () => (await quickItems(win)).some(i => /^AddStock/.test(i)) && !(await quickItems(win)).some(i => /^\(initial\)/.test(i)), 15);
-        const to = await quickItems(win);
-        check('To: the last migration first', /^AddStock/.test(to[0] ?? '') && /^Initial/.test(to.at(-1) ?? ''), JSON.stringify(to));
-        await pickQuick(win, /^AddStock/);
-        await until(async () => (await quickItems(win)).some(i => /^No/.test(i)), 15);
-        const idempotent = await quickItems(win);
-        check('Idempotent: No and Yes', /^No/.test(idempotent[0] ?? '') && /^Yes/.test(idempotent[1] ?? ''), JSON.stringify(idempotent));
-        await pickQuick(win, /^No/);
+        const form = await openForm('Shop.Web', 'Generate SQL Script...', 'Generate SQL Script');
+        await contextsListed(form);
+        check('the migrations are listed', await until(async () => !/Reading the migrations/.test(await formText(form)), 180), await formText(form));
+        check('From: (initial) to start with', /\(initial: the empty database\)/.test(await selected(form, 'from')), await selected(form, 'from'));
+        await form.locator('#to').click();
+        const toOptions = await form.getByRole('option').allInnerTexts();
+        check('To: the last migration first, then the migrations oldest first', toOptions[0] === '(last migration)' && toOptions[1] === 'Initial' && toOptions.at(-1) === 'AddStock', JSON.stringify(toOptions));
+        await form.getByRole('option', { name: 'AddStock', exact: true }).click();
+        check('not idempotent to start with; no output file (an unsaved editor)', !await form.locator('#idempotent').isChecked() && await form.locator('#output').inputValue() === '');
+        await checkEventually('the command line', () => commandLine(form), text => new RegExp(`ef migrations script 0 ${migrationId('AddStock')} --project`).test(text), { timeout: 15000 });
+        await runButton(form).click();
         const editor = win.locator('.editor-instance .view-lines').first();
         // Monaco draws spaces as no-break spaces
         const editorText = () => editor.innerText().then(text => text.replace(/\u00a0/g, ' '), () => '');
@@ -275,49 +301,32 @@ try {
         await win.keyboard.press('w');
         await (await modal(win, 3))?.press("Don't Save");
 
-        // Idempotent on SQLite: EF refuses
-        await contextMenu(win, tree, 'Shop.Web', ef(['Generate SQL Script...']));
-        await pickQuick(win, /ShopContext/, 180);
-        await pickQuick(win, /^\(initial\)/, 180);
-        await pickQuick(win, /^AddStock/);
-        await pickQuick(win, /^Yes/);
-        const failed = await waitForToast(win, /Generate SQL Script failed for Shop\.Web/, 180);
-        check('Yes on SQLite fails with EF\'s message', !!failed && /not currently supported for SQLite/.test(await failed.innerText()), await toastText());
-        check('with Show Output', !!failed && await failed.getByRole('button', { name: 'Show Output' }).count() === 1);
-        if (failed) {
-            await failed.getByRole('button', { name: 'Show Output' }).click();
-            const output = async () => (await win.locator('.part.panel .view-lines').allInnerTexts().catch(() => [])).join('\n').replace(/\u00a0/g, ' ');
-            // The output shows its end (a stack trace): read it from the top, a page at a time
-            await until(async () => /Generate SQL Script failed|contextType|Exception/.test(await output()), 15);
-            await win.locator('.part.panel .monaco-editor').first().click();
-            await win.keyboard.press('Control+Home');
-            let seen = '';
-            for (let i = 0; i < 40 && !/not currently supported for SQLite/.test(seen); i++) {
-                await win.waitForTimeout(250);
-                seen += `\n${await output()}`;
-                await win.keyboard.press('PageDown');
-            }
-            check('Show Output shows the tool\'s output with the message', /Generate SQL Script failed for Shop\.Web/.test(seen) && /not currently supported for SQLite/.test(seen), seen.slice(0, 1200));
-        }
-        await clearToasts(win);
-    });
+        // Idempotent on SQLite: EF refuses, the form says why
+        const again = await openForm('Shop.Web', 'Generate SQL Script...', 'Generate SQL Script');
+        await contextsListed(again);
+        await again.locator('#idempotent').check();
+        await runButton(again).click();
+        await checkEventually('Idempotent on SQLite: EF\'s message in the form', () => again.getByRole('alert').innerText({ timeout: 1000 }).catch(() => ''),
+            text => /Generate SQL Script failed for Shop\.Web/.test(text) && /not currently supported for SQLite/.test(text), { timeout: 180000 });
 
-    await part('a context without migrations', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ef(['Generate SQL Script...']));
-        await pickQuick(win, /AuditContext/, 180);
-        check('Generate SQL Script... on AuditContext says it has no migrations', !!await waitForToast(win, /Shop\.Web has no migrations\./, 180), await toastText());
-        const quick = await quickInput(win, 1);
-        check('and asks nothing more', !quick, quick ? await quick.innerText() : '');
+        // A DbContext without migrations
+        await choose(again, 'context', 'Shop.Web.AuditContext');
+        await checkEventually('AuditContext: the form found no migrations', () => formText(again), text => /No migrations found yet/.test(text), { timeout: 180000 });
+        await again.getByRole('button', { name: 'Cancel', exact: true }).click();
         await clearToasts(win);
     });
 
     await part('list migrations', async () => {
-        // A fresh clone: the manifest lists dotnet-ef but this machine has not restored it; the command restores it first
+        // A fresh clone: the manifest lists dotnet-ef but this machine has not restored it; the form restores it first
         const toolFolder = join(process.env.HOME, '.nuget', 'packages', 'dotnet-ef');
         if (existsSync(toolFolder)) renameSync(toolFolder, `${toolFolder}.moved`);
-        await contextMenu(win, tree, 'Shop.Web', ef(['List Migrations']));
+        const form = await openForm('Shop.Web', 'List Migrations...', 'List Migrations');
+        await contextsListed(form);
+        check('dotnet-ef was restored from the tool manifest first (not installed again)', existsSync(toolFolder), existsSync(join(process.env.HOME, '.nuget', 'packages')) ? readdirSync(join(process.env.HOME, '.nuget', 'packages')).filter(d => /ef/.test(d)).join(', ') : 'no packages folder');
+        if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
+        check('a connection string can be given (optional)', await form.locator('#connection').inputValue() === '');
         const recorded = recordTerminal();
-        await pickQuick(win, /ShopContext/, 180);
+        await runButton(form).click();
         // Initial is applied, AddPrice and AddStock are not
         const listed = await until(async () => new RegExp(`${migrationId('AddStock')} \\(Pending\\)`).test(await terminal()), 180);
         await until(taskEnded, 60);
@@ -325,19 +334,20 @@ try {
         const all = await recorded();
         check('the terminal ran dotnet ef migrations list with the project and the context',
             new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationslist--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(all), all.slice(-800));
-        check('dotnet-ef was restored from the tool manifest first (not installed again)', existsSync(toolFolder), existsSync(join(process.env.HOME, '.nuget', 'packages')) ? readdirSync(join(process.env.HOME, '.nuget', 'packages')).filter(d => /ef/.test(d)).join(', ') : 'no packages folder');
         check('and lists the migrations, (Pending) after those the database does not have',
             listed && new RegExp(`${migrationId('Initial')}(?! \\(Pending)`).test(text) && new RegExp(`${migrationId('AddPrice')} \\(Pending\\)`).test(text), text.slice(-800));
     });
 
-    await part('update database to migration', async () => {
-        await contextMenu(win, tree, 'Shop.Web', ef(['Update Database to Migration...']));
-        await pickQuick(win, /ShopContext/, 180);
-        await until(async () => (await quickItems(win)).some(i => /^\(initial\)/.test(i)), 180);
-        const items = await quickItems(win);
-        check('lists (initial) and the migrations, applied / not applied',
-            /^\(initial\)/.test(items[0] ?? '') && /^Initial applied/.test(items[1] ?? '') && /^AddPrice not applied/.test(items[2] ?? '') && /^AddStock not applied/.test(items[3] ?? ''), JSON.stringify(items));
-        await pickQuick(win, /^AddStock/);
+    await part('update database to a migration', async () => {
+        const form = await openForm('Shop.Web', 'Update Database...', 'Update Database');
+        await contextsListed(form);
+        check('the migrations are read with the database', await until(async () => !/Reading the migrations/.test(await formText(form)), 180), await formText(form));
+        await form.locator('#target').click();
+        const items = await form.getByRole('option').allInnerTexts();
+        check('lists the last migration, the migrations applied / not applied and (initial)',
+            items[0] === '(last migration)' && items[1] === 'Initial (applied)' && items[2] === 'AddPrice (not applied)' && items[3] === 'AddStock (not applied)' && /^\(initial/.test(items.at(-1) ?? ''), JSON.stringify(items));
+        await form.getByRole('option', { name: 'AddStock (not applied)', exact: true }).click();
+        await runButton(form).click();
         const ask = await modal(win, 3);
         check('forward: no question', !ask, ask?.text);
         await ask?.press('Cancel');
@@ -347,34 +357,41 @@ try {
         const text = await terminal();
         check('in the terminal: dotnet ef database update <migration>', new RegExp(`${DOTNET_IN_TERMINAL} ef database update ${migrationId('AddStock')} --project`).test(text), text.slice(-800));
 
-        // Back: asks; Cancel does nothing
-        await contextMenu(win, tree, 'Shop.Web', ef(['Update Database to Migration...']));
-        await pickQuick(win, /ShopContext/, 180);
-        await pickQuick(win, /^Initial/, 180);
-        const back = await modal(win, 30);
-        check('back: asks "This reverts the database to Initial"', !!back && /This reverts the database to Initial/.test(back.text), back?.text);
-        await back?.press('Cancel');
+        // Back: asks; Cancel does nothing and the form stays
+        const back = await openForm('Shop.Web', 'Update Database...', 'Update Database');
+        await contextsListed(back);
+        await until(async () => !/Reading the migrations/.test(await formText(back)), 180);
+        await choose(back, 'target', 'Initial (applied)');
+        await runButton(back).click();
+        const question = await modal(win, 60);
+        check('back: asks "This reverts the database to Initial"', !!question && /This reverts the database to Initial/.test(question.text), question?.text);
+        await question?.press('Cancel');
         await win.waitForTimeout(5000); // deliberate: Cancel must run NO update; it would show within this
         check('Cancel does nothing (still at AddStock)', (await applied()).length === 3, JSON.stringify(await efList()).slice(0, 800));
         check('and no update to Initial ran', !new RegExp(`database update ${migrationId('Initial')}`).test(await terminal()), (await terminal()).slice(-600));
+        check('the form stays open', !!await findFrame(win, /Update Database: Shop\.Web/, 5));
+        await back.getByRole('button', { name: 'Cancel', exact: true }).click();
     });
 
     await part('bundle migrations', async () => {
         const rid = `${platform === 'win32' ? 'win' : platform === 'darwin' ? 'osx' : 'linux'}-${arch}`;
         const bundle = join(ws.folder, platform === 'win32' ? 'efbundle.exe' : 'efbundle');
-        await contextMenu(win, tree, 'Shop.Web', ef(['Bundle Migrations...']));
-        await pickQuick(win, /ShopContext/, 180);
-        await until(async () => (await quickItems(win)).some(i => /^This machine/.test(i)), 30);
-        const runtimes = await quickItems(win);
-        check(`the runtime: This machine (${rid}) first, then the usual ones`, runtimes[0]?.startsWith(`This machine (${rid})`) && runtimes.includes('linux-x64') && runtimes.includes('win-x64'), JSON.stringify(runtimes));
-        await pickQuick(win, /^This machine/);
-        await until(async () => (await quickItems(win)).some(i => /^Yes/.test(i)), 15);
-        const contained = await quickItems(win);
-        check('self-contained: No and Yes', /^No/.test(contained[0] ?? '') && /^Yes/.test(contained[1] ?? ''), JSON.stringify(contained));
-        await pickQuick(win, /^No/);
+        const form = await openForm('Shop.Web', 'Bundle Migrations...', 'Bundle Migrations');
+        await contextsListed(form);
+        check(`the runtime: This machine (${rid})`, (await selected(form, 'runtime')).includes(`This machine (${rid})`), await selected(form, 'runtime'));
+        await form.locator('#runtime').click();
+        const runtimes = await form.getByRole('option').allInnerTexts();
+        check('and the usual ones', runtimes.includes('linux-x64') && runtimes.includes('win-x64'), JSON.stringify(runtimes));
+        await win.keyboard.press('Escape');
+        // the form shows VS Code's path (c:\... on Windows), node's is C:\...: samePath ignores the drive letter's case
+        const selfContained = await form.locator('#selfContained').isChecked();
+        const output = await form.locator('#output').inputValue();
+        check('not self-contained; the file next to the solution', !selfContained && samePath(output.replace(/\\/g, '/'), bundle.replace(/\\/g, '/')),
+            `selfContained=${selfContained}, ${output} vs ${bundle}`);
+        if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
         const recorded = recordTerminal();
-        await answerFileDialog(win, bundle);
-        check('the bundle is written where the save dialog said', await until(() => existsSync(bundle), 300), readdirSync(ws.folder).join(', '));
+        await runButton(form).click();
+        check('the bundle is written', await until(() => existsSync(bundle), 300), readdirSync(ws.folder).join(', '));
         await until(taskEnded, 60);
         const text = await recorded();
         check('the terminal ran dotnet ef migrations bundle with the output, --force, the project and the context',
@@ -385,15 +402,53 @@ try {
     });
 
     await part('optimize dbcontext', async () => {
-        const model = join(web, 'CompiledModels', 'ShopContextModel.cs');
-        await contextMenu(win, tree, 'Shop.Web', ef(['Optimize DbContext']));
+        const folder = join(web, 'Compiled');
+        const model = join(folder, 'ShopContextModel.cs');
+        const form = await openForm('Shop.Web', 'Optimize DbContext...', 'Optimize DbContext');
+        await contextsListed(form);
+        check('the folder: CompiledModels to start with', await form.locator('#outputDir').inputValue() === 'CompiledModels', await form.locator('#outputDir').inputValue());
+        await form.locator('#outputDir').fill('../Outside');
+        await checkEventually('a folder outside the project is refused, Run waits', async () => /Enter a folder inside the project/.test(await formText(form)) && await runButton(form).isDisabled({ timeout: 1000 }), Boolean, { timeout: 10000 });
+        await form.locator('#outputDir').fill('Compiled');
+        await form.locator('#namespace').fill('Shop.Web.Compiled');
+        if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
         const recorded = recordTerminal();
-        await pickQuick(win, /ShopContext/, 180);
-        check('the compiled model is written to CompiledModels/', await until(() => existsSync(model), 240), existsSync(join(web, 'CompiledModels')) ? readdirSync(join(web, 'CompiledModels')).join(', ') : 'no CompiledModels');
+        await form.locator('#namespace').press('Enter');
+        // Windows writes a file empty first: wait for its namespace line
+        const namespaceOf = () => { try { return /^\s*namespace\s+([\w.]+)/m.exec(readFileSync(model, 'utf8'))?.[1]; } catch { return undefined; } };
+        check('the compiled model is written to Compiled/ in the namespace Shop.Web.Compiled', await until(() => namespaceOf() === 'Shop.Web.Compiled', 240),
+            existsSync(folder) ? `${readdirSync(folder).join(', ')}: ${namespaceOf()}` : 'no Compiled folder');
         await until(taskEnded, 60);
         const text = await recorded();
-        check('the terminal ran dotnet ef dbcontext optimize with the project and the context',
-            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--output-dirCompiledModels--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
+        check('the terminal ran dotnet ef dbcontext optimize with the folder, the namespace, the project and the context',
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextoptimize--output-dirCompiled--namespaceShop\.Web\.Compiled--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
+        const build = await sh(ws, `dotnet build "${join(web, 'Shop.Web.csproj')}" 2>&1`);
+        check('Shop.Web builds with the compiled model', /Build succeeded/.test(build) && !/\berror\b/i.test(build.replace(/0 Error\(s\)/, '')), build.slice(-1200));
+    });
+
+    await part('drop database', async () => {
+        const db = join(web, 'shop.db');
+        check('the database is there before', existsSync(db), readdirSync(web).join(', '));
+        const form = await openForm('Shop.Web', 'Drop Database...', 'Drop Database');
+        await contextsListed(form);
+        if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
+        await runButton(form).click();
+        const ask = await modal(win, 180);
+        check('Run asks, naming the database: Drop the database shop.db of Shop.Web?', !!ask && /Drop the database \S*shop\.db of Shop\.Web\? All its data is lost\./.test(ask.text)
+            && ask.buttons.includes('Drop Database'), JSON.stringify(ask));
+        await ask?.press('Cancel');
+        await win.waitForTimeout(3000); // deliberate: after Cancel nothing may drop the database; a wrongly started drop would delete it within this
+        check('Cancel keeps it', existsSync(db));
+        await checkEventually('and the form stays, Run usable again', () => runButton(form).isEnabled({ timeout: 1000 }), Boolean, { timeout: 10000 });
+        await runButton(form).click();
+        const again = await modal(win, 180);
+        const recorded = recordTerminal();
+        await again?.press('Drop Database');
+        check('Drop Database deletes it', await until(() => !existsSync(db), 180), readdirSync(web).join(', '));
+        await until(taskEnded, 60);
+        const text = await recorded();
+        check('the terminal ran dotnet ef database drop --force with the project and the context',
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efdatabasedrop--force--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(0, 1500));
     });
 
     await part('unloaded project', async () => {

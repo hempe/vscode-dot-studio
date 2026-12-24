@@ -198,6 +198,9 @@ export function linkMonoDebug({ work }) {
  *  later runs start from a copy of it and need no dialog (about 10 s less). { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
  *  a `folder` of null starts an empty window (args can name a file to open instead). */
 export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
+    // run-check.mjs: what names this folder belongs to the run, killed with it when the budget ends (also what left the check's process
+    // tree, as Aspire's DCP and its services)
+    try { process.send?.({ type: 'work-folder', path: work }); } catch { /* channel gone */ }
     if (csharp) linkCSharp({ work }, csharp, { microsoftOnly });
     if (monoDebug) linkMonoDebug({ work });
     const warm = existsSync(template);
@@ -326,12 +329,131 @@ export async function openSolutionExplorer(win) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
             await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
+            // PW_NARROW_SIDEBAR=1: the side bar at its narrowest, so the toolbar's buttons are in its `...` menu (solutionToolbar's menu path)
+            if (process.env.PW_NARROW_SIDEBAR && await sideBar.isVisible()) await narrowSideBar(win, frame);
             return frame;
         }
         await win.waitForTimeout(500);
     }
     await win.screenshot({ path: join(shotsDir, 'pw-fail.png') });
     throw new Error('the Solution Explorer did not show any rows');
+}
+
+/**
+ * The Solution Explorer's toolbar (#141): it stays one line, and on a narrow side bar its buttons move into its `...` (More) menu (Windows'
+ * Segoe UI is wider: on CI's side bar Show All Files was in the menu, run 51428063327). Every check that uses one of its buttons goes
+ * through this, so it works in the row and in the menu. `name` is the button's accessible name (its aria-label), which is also its
+ * entry's label in the menu: 'Start Debugging', 'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items',
+ * 'Collapse All'. `PW_NARROW_SIDEBAR=1` makes openSolutionExplorer narrow the side bar, so a check runs the menu path.
+ */
+export function solutionToolbar(win, frame) {
+    const row = frame.locator('[role=toolbar]');
+    // By place, not by name: the names are translated (check-chinese.mjs), and "More" also matched "More ways to start" (Windows CI run
+    // 51431289004). The `...` button always stays in the row; Start's arrow is the button with a menu in Start's place
+    const more = row.locator('[data-overflow=more] button');
+    const startArrow = row.locator('[data-overflow=start] button[aria-haspopup]');
+    const menu = frame.locator('[role=menu]');
+    const button = name => row.getByRole('button', { name, exact: true });
+    const entry = name => menu.getByRole('menuitem', { name, exact: true })
+        .or(menu.getByRole('menuitemcheckbox', { name, exact: true })).or(menu.getByRole('menuitemradio', { name, exact: true }));
+    const closeMenu = async () => {
+        if (!await menu.isVisible().catch(() => false)) return;
+        await win.keyboard.press('Escape');
+        await menu.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+    };
+    const openMore = async () => {
+        await closeMenu();
+        await more.click({ timeout: 15000 });
+        await menu.waitFor({ timeout: 5000 });
+    };
+    /** 'row' when the button is in the row, else 'menu' (the `...` button, always there, waited for first: the toolbar is drawn) */
+    const where = async name => {
+        await more.waitFor({ timeout: 15000 });
+        return await button(name).isVisible() ? 'row' : 'menu';
+    };
+    const toolbar = {
+        where,
+        /** Clicks the button, in the row or in the `...` menu */
+        async click(name) {
+            if (await where(name) === 'row') return button(name).click({ timeout: 5000 });
+            await openMore();
+            await entry(name).click({ timeout: 5000 });
+        },
+        /** A switch's state (Show All Files, Preview Selected Items): 'true' or 'false'; '' when it shows nowhere */
+        async pressed(name) {
+            if (await where(name).catch(() => '') === 'row') return button(name).getAttribute('aria-pressed', { timeout: 1000 }).then(value => value ?? '', () => '');
+            try {
+                await openMore();
+                return (await entry(name).getAttribute('aria-checked', { timeout: 1000 })) ?? '';
+            } catch {
+                return '';
+            } finally {
+                await closeMenu();
+            }
+        },
+        /** The `...` menu's entries (opened and closed again; a check mark as `✓ `) */
+        async moreEntries() {
+            await openMore();
+            try {
+                return await menu.locator('[role^=menuitem]').evaluateAll(items => items.map(item => `${item.getAttribute('aria-checked') === 'true' ? '✓ ' : ''}${item.textContent}`));
+            } finally {
+                await closeMenu();
+            }
+        },
+        /** The names of the buttons in the row (with the dropdowns, Start's arrow and `...`) and of the `...` menu's entries */
+        async names() {
+            await more.waitFor({ timeout: 15000 });
+            const inRow = await row.locator('button[aria-label]').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-label')));
+            return [...inRow, ...(await toolbar.moreEntries()).map(entry => entry.replace(/^✓ /, ''))];
+        },
+        /** One of the other ways to start (Start Without Debugging, Attach to Process...): Start's arrow, or the `...` menu when Start moved there */
+        async start(item) {
+            await more.waitFor({ timeout: 15000 });
+            if (await startArrow.isVisible()) {
+                await closeMenu();
+                await startArrow.click({ timeout: 5000 });
+                await menu.waitFor({ timeout: 5000 });
+            } else {
+                await openMore();
+            }
+            await entry(item).click({ timeout: 5000 });
+        },
+    };
+    return toolbar;
+}
+
+/** The side bar's width in px */
+export const sideBarWidth = win => win.locator('.part.sidebar').evaluate(element => element.getBoundingClientRect().width);
+
+/** Drags the sash between the side bar and the editor so the side bar's right edge goes to x (within VS Code's limits) */
+export async function dragSideBarTo(win, x) {
+    const sash = await win.evaluate(() => {
+        const right = document.querySelector('.part.sidebar').getBoundingClientRect().right;
+        const found = [...document.querySelectorAll('.monaco-sash.vertical')].map(element => element.getBoundingClientRect())
+            .find(r => r.height > 100 && Math.abs(r.left + r.width / 2 - right) < 6);
+        return found && { x: found.left + found.width / 2, y: found.top + found.height / 2 };
+    });
+    if (!sash) throw new Error('no sash at the side bar\'s right edge');
+    await win.mouse.move(sash.x, sash.y);
+    await win.mouse.down();
+    await win.mouse.move((sash.x + x) / 2, sash.y, { steps: 5 });
+    await win.mouse.move(x, sash.y, { steps: 5 });
+    await win.mouse.up();
+}
+
+/**
+ * The side bar at its narrowest (VS Code stops it at 170 px; dragged much further it snaps closed), and the Solution Explorer's
+ * toolbar with its buttons in the `...` menu (Show All Files among them)
+ */
+export async function narrowSideBar(win, frame) {
+    const left = await win.locator('.part.sidebar').evaluate(element => element.getBoundingClientRect().left);
+    await dragSideBarTo(win, left + 140);
+    const toolbar = solutionToolbar(win, frame);
+    for (let i = 0; i < 40; i++) {
+        if (await sideBarWidth(win) < 200 && await toolbar.where('Show All Files').catch(() => '') === 'menu') return;
+        await win.waitForTimeout(250);
+    }
+    throw new Error(`the side bar did not narrow so far that Show All Files moved into the toolbar's ... menu (${await sideBarWidth(win)}px)`);
 }
 
 const firstLine = error => String(error?.message ?? error).split('\n')[0];
@@ -398,6 +520,17 @@ export async function closeHint(win, frame) {
 export async function mouseOffTree(win, frame) {
     const box = await (await frame.frameElement()).boundingBox();
     if (box) await win.mouse.move(box.x + box.width - 4, box.y + 2, { steps: 5 }); else await win.mouse.move(1, 1);
+}
+
+/**
+ * Closes a workbench hover the mouse left open: after openSolutionExplorer's click the mouse rests on the activity bar, whose items move
+ * while the extensions start, and the hover of the one now under it ("Testing") covers the tree's chevrons next to it (a click on one
+ * waited for it, check-nested-projects). The mouse goes to the status bar's middle, in the window's own page (in the tree's frame the
+ * hover stays). Not done in openSolutionExplorer for every check: a mouse moved there changed what Ctrl+. listed in check-refactor-forms
+ */
+export async function closeWorkbenchHover(win) {
+    const status = await win.locator('.part.statusbar').boundingBox().catch(() => null);
+    if (status) await win.mouse.move(status.x + status.width / 2, status.y + status.height / 2).catch(() => {});
 }
 
 /** Expands the rows on a path of names from the top (each name is searched among the visible rows; a collapsed one is opened with Right). */
@@ -700,6 +833,19 @@ async function pickMenuItems(win, path) {
         await win.waitForTimeout(600);
         await item.hover({ timeout: 8000 });
         await win.waitForTimeout(i < path.length - 1 ? 600 : 200);
+        if (i < path.length - 1) {
+            // A submenu: until it is open, as menuLabels does (a hover alone left Entity Framework's closed, locally and on Windows CI run
+            // 50932481970): off the item and back, then the right arrow
+            const menus = win.locator('.context-view .monaco-menu:visible');
+            for (let attempt = 0; attempt < 3 && await menus.count() < i + 2; attempt++) {
+                const box = await item.boundingBox();
+                if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
+                await win.waitForTimeout(300);
+                await item.hover();
+                await win.keyboard.press('ArrowRight');
+                for (let j = 0; j < 20 && await menus.count() < i + 2; j++) await win.waitForTimeout(150);
+            }
+        }
         if (i === path.length - 1) {
             const box = await item.boundingBox();
             await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -707,10 +853,28 @@ async function pickMenuItems(win, path) {
     }
 }
 
+/**
+ * Right-clicks the row until its context menu shows. On the Linux CI runner a right-click now and then selected the row and opened
+ * no menu (runs 51129189356: Shop.Data in check-ef-reverse-engineer, Catalog in check-service-reference-config): the right-click
+ * again, not a longer wait
+ */
+export async function openContextMenu(win, row) {
+    const menu = win.locator('.context-view .monaco-menu:visible').first();
+    for (let attempt = 1; ; attempt++) {
+        await row.click({ button: 'right' });
+        try {
+            await menu.waitFor({ timeout: 5000 });
+            return;
+        } catch (e) {
+            if (attempt >= 3) throw e;
+            await win.keyboard.press('Escape');
+        }
+    }
+}
+
 /** The labels of the row's context menu (separators left out); the menu is closed again */
 export async function menuLabels(win, frame, name, submenu) {
-    await rowByName(frame, name).click({ button: 'right' });
-    await win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
+    await openContextMenu(win, rowByName(frame, name));
     const menus = win.locator('.context-view .monaco-menu:visible');
     if (submenu) {
         // The label exactly, the last match as pickMenu takes it (Windows CI: the first one never opened Shop.Worker's Add), and until
@@ -837,7 +1001,7 @@ export async function answerInputBox(win, text, seconds = 15) {
 export async function waitForInputPrompt(win, pattern, seconds = 15) {
     const widget = win.locator('.quick-input-widget');
     for (let i = 0; i < seconds * 4; i++) {
-        if (await widget.isVisible().catch(() => false) && pattern.test(await widget.innerText().catch(() => ''))) return true;
+        if (await widget.isVisible().catch(() => false) && pattern.test(await widget.innerText({ timeout: 1000 }).catch(() => ''))) return true;
         await win.waitForTimeout(250);
     }
     return false;
@@ -875,8 +1039,9 @@ export async function clearToasts(win) {
 export async function modal(win, seconds = 15) {
     const box = win.locator('.monaco-dialog-box');
     for (let i = 0; i < seconds * 4; i++) {
-        if (await box.isVisible().catch(() => false)) {
-            const text = (await box.innerText()).replace(/\s+/g, ' ').trim();
+        const shown = await box.isVisible().catch(() => false) ? await box.innerText({ timeout: 1000 }).catch(() => undefined) : undefined;
+        if (shown !== undefined) { // undefined: no dialog, or it closed between the two calls (the next round looks again)
+            const text = shown.replace(/\s+/g, ' ').trim();
             const buttons = (await box.locator('.dialog-buttons-row .monaco-button').allInnerTexts().catch(() => [])).map(label => label.trim()).filter(Boolean);
             return { text, buttons, press: async label => { await box.getByRole('button', { name: label, exact: true }).click(); await win.waitForTimeout(500); } };
         }
@@ -983,7 +1148,7 @@ export async function rowsNamed(frame, name) {
 export async function contextMenuOn(win, row, path) {
     // A menu that closed or moved between opening and the click (an editor taking the focus, a slow machine) is opened once more
     for (let attempt = 1; ; attempt++) {
-        await row.click({ button: 'right' });
+        await openContextMenu(win, row);
         try {
             await pickMenu(win, path);
             return;
@@ -1047,7 +1212,7 @@ export async function runAndFetch(cwd, args, url, env = {}) {
 export async function recordDragEvents(frame) {
     await frame.evaluate(() => {
         if (window.__drag) return;
-        window.__drag = { over: [], starts: 0 };
+        window.__drag = { over: [], starts: 0, started: [] };
         // #185: the tree's own drag log (SolutionTree.tsx) and, captured before the tree sees them, the page's mouse and drag events
         window.__shinobiDragLog = [];
         const rowName = t => (t instanceof Element ? t.closest('.tree-node')?.querySelector('.node-name')?.textContent.trim() : undefined) ?? String(t?.nodeName ?? t);
@@ -1056,7 +1221,11 @@ export async function recordDragEvents(frame) {
                 ...(e.buttons !== undefined && { buttons: e.buttons }), ...(e.ctrlKey && { ctrl: true }),
                 ...(e.dataTransfer && { effect: e.dataTransfer.dropEffect, allowed: e.dataTransfer.effectAllowed }) }), true);
         }
-        document.addEventListener('dragstart', () => { window.__drag.starts++; });
+        // the row the drag started on: Chromium takes the element under the press when the mouse has moved far enough, not the one pressed
+        document.addEventListener('dragstart', e => {
+            window.__drag.starts++;
+            window.__drag.started.push((e.target instanceof Element ? e.target.closest('.tree-node') : null)?.querySelector('.node-name')?.textContent.trim());
+        });
         document.addEventListener('dragover', e => {
             const row = e.target instanceof Element ? e.target.closest('.tree-node') : null;
             const name = row?.querySelector('.node-name')?.textContent.trim();
@@ -1065,9 +1234,21 @@ export async function recordDragEvents(frame) {
     });
 }
 
-/** What `recordDragEvents` saw since the last call (and forgets it): { starts, over: [{ name, effect }] } */
+/** What `recordDragEvents` saw since the last call (and forgets it): { starts, started: [row names the drags started on], over: [{ name, effect }] } */
 export async function takeDragEvents(frame) {
-    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, over: window.__drag.over }; window.__drag = { over: [], starts: 0 }; return taken; });
+    return frame.evaluate(() => { const taken = { starts: window.__drag.starts, started: window.__drag.started, over: window.__drag.over }; window.__drag = { over: [], starts: 0, started: [] }; return taken; });
+}
+
+/**
+ * Prints what the page and the tree logged for the last drag (#185: on the Windows runner a drop sometimes never reached the extension),
+ * one line, and forgets it; `label` names the drag; `frame`: the tree's frame or a locator in it. dragover is logged by the tree only when its row or effect changes.
+ */
+export async function printDragLog(frame, label) {
+    const entries = await frame.evaluate(() => { const taken = window.__shinobiDragLog; if (taken) window.__shinobiDragLog = []; return taken; }).catch(e => [{ error: String(e) }]);
+    if (!entries) return; // recordDragEvents was not called in that frame
+    const t0 = entries[0]?.t ?? 0;
+    const text = entries.map(({ t, page, event, ...rest }) => `${(t ?? t0) - t0} ${page ? `page:${page}` : `tree:${event}`} ${JSON.stringify(rest)}`).join(' | ');
+    console.log(`  (drag log, ${label}: ${text || 'nothing'})`);
 }
 
 /**

@@ -12,6 +12,8 @@ import { checkEventually, expect, passes } from './expect.mjs';
 const files = {};
 for (const n of ['a', 'b', 'c', 'd']) files[`src/Shop.Web/Docs/${n}.txt`] = n;
 files['src/Shop.Web/Target/keep.txt'] = 'keep';
+/** The names of the selected rows (without the icon font's glyph) */
+const selectedRows = async tree => (await tree.locator('.tree-node.selected').allTextContents()).map(text => text.replace(/[^\x20-\x7E]/g, '').trim());
 const rowOf = tree => name => tree.locator('.tree-node').filter({ has: tree.locator(`xpath=.//*[normalize-space(.)="${name}"]`) }).first();
 
 await part('refusals, auto-expand, selection', async () => {
@@ -43,6 +45,8 @@ await part('refusals, auto-expand, selection', async () => {
         let ownSubfolderHighlighted;
         await drag('Pages', 'Shared', { atTarget: async () => { ownSubfolderHighlighted = await row('Shared').evaluate(e => e.classList.contains('drop-target')); } });
         events = await takeDragEvents(tree);
+        // Windows runner (1.6): Shared, not Pages, was selected afterwards; a drag selects the row it starts on (when not selected): which was it
+        console.log(`  (the drag started on ${JSON.stringify(events.started)}; selected after it: ${JSON.stringify(await selectedRows(tree))})`);
         check('a folder dropped on its own subfolder stays', at('Pages/Shared') && !at('Pages/Shared/Pages'), String(at('Pages/Shared/Pages')));
         check('over its own subfolder the pointer is not-allowed, no highlight', JSON.stringify(effectsOver(events, 'Shared')) === '["none"]' && ownSubfolderHighlighted === false, `${JSON.stringify(effectsOver(events, 'Shared'))} highlighted ${ownSubfolderHighlighted}`);
 
@@ -65,7 +69,7 @@ await part('refusals, auto-expand, selection', async () => {
         // The click on a.txt must have selected it (and only it) before Control goes down: on the Windows runner (runs 51203784118,
         // 51205485618) Pages/Shared, which no step clicks, moved into Target with b and c, a.txt stayed; Ctrl+click only adds to the
         // selection, so Shared was still the selection, and "one row selected" passed on it. The rows selected before are printed.
-        const selected = async () => (await tree.locator('.tree-node.selected').allTextContents()).map(text => text.replace(/[^\x20-\x7E]/g, '').trim()); // without the icon font's glyph
+        const selected = () => selectedRows(tree);
         console.log(`  (selected before the click on a.txt: ${JSON.stringify(await selected())})`);
         await passes('a click on a.txt selects it alone', async () => {
             if (JSON.stringify(await selected()) !== '["a.txt"]') await row('a.txt').click();
@@ -115,12 +119,12 @@ await part('unselected row, rename', async () => {
         const box = await input.boundingBox();
         const y = box.y + box.height / 2;
         await win.mouse.click(box.x + box.width - 4, y);
-        await checkEventually('the click put the caret in the input (nothing selected)', () => input.evaluate(e => [e.selectionStart, e.selectionEnd]), caret => caret[0] === caret[1]);
+        await checkEventually('the click put the caret in the input (nothing selected)', () => input.evaluate(e => [e.selectionStart, e.selectionEnd], undefined, { timeout: 1000 }), caret => caret[0] === caret[1]);
         await win.mouse.move(box.x + box.width - 4, y);
         await win.mouse.down();
         await win.mouse.move(box.x + 3, y, { steps: 10 });
         await win.mouse.up();
-        await checkEventually('the mouse drag selected text in the input', () => input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value]), selected => selected[0] !== selected[1] && selected[0] === 0);
+        await checkEventually('the mouse drag selected text in the input', () => input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value], undefined, { timeout: 1000 }), selected => selected[0] !== selected[1] && selected[0] === 0);
         const events = await takeDragEvents(tree);
         check('and started no drag of the row', events.starts === 0 && events.over.length === 0, JSON.stringify(events));
         check('the input is still open', await input.isVisible());

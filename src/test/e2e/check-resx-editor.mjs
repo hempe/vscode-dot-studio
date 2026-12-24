@@ -80,7 +80,7 @@ const { app, win } = await launch(ws);
 
 async function until(fn, seconds = 10) {
     for (let i = 0; i < seconds * 4; i++) {
-        if (await fn()) return true;
+        if (await Promise.resolve().then(fn).catch(() => false)) return true; // a read that timed out: not yet
         await win.waitForTimeout(250);
     }
     return false;
@@ -180,12 +180,12 @@ try {
         await cell.fill('Au revoir');
         await cell.press('Enter');
         check('a culture cell alone marks the tab dirty (#106)', await until(async () => await dirty() > 0));
-        check('the editor says Strings.fr.resx is saved with Strings.resx', await until(async () => (await editor.locator('.rx-unsaved').innerText().catch(() => '')).includes('Strings.fr.resx')));
+        check('the editor says Strings.fr.resx is saved with Strings.resx', await until(async () => (await editor.locator('.rx-unsaved').innerText({ timeout: 1000 }).catch(() => '')).includes('Strings.fr.resx')));
         await save();
         // File: Save on Strings.resx (its text unchanged) saves the culture files changed here
         check('Strings.fr.resx has Bye, saved with Strings.resx', await saved('Strings.fr.resx', text => text.includes('  <data name="Bye" xml:space="preserve">\n    <value>Au revoir</value>\n  </data>\n</root>')), read('Strings.fr.resx'));
         check('the editor no longer says it is unsaved', await until(async () => await editor.locator('.rx-unsaved').count() === 0));
-        check('no longer missing', await until(async () => !(await editor.getByTestId('value-Bye-fr').getAttribute('class') ?? '').includes('rx-missing')));
+        check('no longer missing', await until(async () => !(await editor.getByTestId('value-Bye-fr').getAttribute('class', { timeout: 1000 }) ?? '').includes('rx-missing')));
     });
 
     await part('a comment edited and cleared', async () => {
@@ -213,7 +213,7 @@ try {
         const before = read('Strings.resx');
         await cell.fill('Typed, then Escape');
         await cell.press('Escape');
-        check('Escape: the cell shows the value again', await until(async () => await cell.inputValue() === 'Welcome back\nSecond line'), await cell.inputValue());
+        check('Escape: the cell shows the value again', await until(async () => await cell.inputValue({ timeout: 1000 }) === 'Welcome back\nSecond line'), await cell.inputValue());
         await win.waitForTimeout(500); // deliberate: Escape must write nothing; a write would come within this
         check('Escape: nothing written, not dirty', read('Strings.resx') === before && await dirty() === 0);
     });
@@ -222,7 +222,7 @@ try {
         const cell = editor.getByTestId('value-Bye-de');
         await cell.fill('');
         await cell.press('Enter');
-        check('the cell is marked missing', await until(async () => (await cell.getAttribute('class') ?? '').includes('rx-missing')));
+        check('the cell is marked missing', await until(async () => (await cell.getAttribute('class', { timeout: 1000 }) ?? '').includes('rx-missing')));
         await save();
         check('Strings.de.resx has no Bye', await saved('Strings.de.resx', text => text.includes('</root>') && !text.includes('"Bye"')), read('Strings.de.resx'));
         check('Strings.de.resx keeps Hello', read('Strings.de.resx').includes('<data name="Hello" xml:space="preserve">\n    <value>Hallo</value>'), read('Strings.de.resx'));
@@ -281,12 +281,12 @@ try {
         await win.waitForTimeout(2500); // deliberate: the tab would come within this; checks that none stays
         check('no second tab for Strings.de.resx (#158)', !(await editorTabs(win)).includes('Strings.de.resx'), JSON.stringify(await editorTabs(win)));
         await runCommand(win, 'Undo');
-        check('Undo in the tab undoes the de change', await until(async () => await cell().inputValue() === shown), await cell().inputValue());
+        check('Undo in the tab undoes the de change', await until(async () => await cell().inputValue({ timeout: 1000 }) === shown), await cell().inputValue());
         check('and the tab is clean again', await until(async () => await dirty() === 0));
 
         check('changed again: dirty', await change());
         await runCommand(win, 'File: Revert File');
-        check('Revert File: the de cell shows the saved value again', await until(async () => await cell().inputValue() === shown), await cell().inputValue());
+        check('Revert File: the de cell shows the saved value again', await until(async () => await cell().inputValue({ timeout: 1000 }) === shown), await cell().inputValue());
         check('the tab is clean, Strings.de.resx on disk as it was', await until(async () => await dirty() === 0 && read('Strings.de.resx') === deBefore), read('Strings.de.resx'));
 
         check('changed again: dirty', await change());
@@ -298,7 +298,7 @@ try {
         check("Don't Save: Strings.de.resx on disk as it was", read('Strings.de.resx') === deBefore, read('Strings.de.resx'));
         await rowByName(tree, 'Strings.resx').dblclick();
         editor = await editorFor('Strings.resx');
-        check("reopened after Don't Save: the de cell shows the saved value (no unsaved change left behind)", await until(async () => await cell().inputValue() === shown), await cell().inputValue());
+        check("reopened after Don't Save: the de cell shows the saved value (no unsaved change left behind)", await until(async () => await cell().inputValue({ timeout: 1000 }) === shown), await cell().inputValue());
 
         check('changed again: dirty', await change());
         await closeActiveEditor(win);
@@ -322,15 +322,15 @@ try {
         await name.fill('greeting');
         await name.press('Enter');
         const alert = editor.getByRole('alert');
-        check('refused with a message', await until(async () => (await alert.innerText().catch(() => '')).includes('There is already a resource named greeting.')), await alert.innerText().catch(() => ''));
-        check('the name cell is back to Bye', await until(async () => await editor.getByTestId('name-Bye').inputValue() === 'Bye'));
+        check('refused with a message', await until(async () => (await alert.innerText({ timeout: 1000 }).catch(() => '')).includes('There is already a resource named greeting.')), await alert.innerText().catch(() => ''));
+        check('the name cell is back to Bye', await until(async () => await editor.getByTestId('name-Bye').inputValue({ timeout: 1000 }) === 'Bye'));
         await editor.getByLabel('New name').fill('  ');
         await editor.getByRole('button', { name: 'Add', exact: true }).click();
-        check('an empty name is refused', await until(async () => (await alert.innerText().catch(() => '')).includes('A resource needs a name.')));
+        check('an empty name is refused', await until(async () => (await alert.innerText({ timeout: 1000 }).catch(() => '')).includes('A resource needs a name.')));
         await editor.getByLabel('New name').fill('bye');
         await editor.getByLabel('New value').fill('typed value');
         await editor.getByRole('button', { name: 'Add', exact: true }).click();
-        check('adding a name the table has is refused', await until(async () => (await alert.innerText().catch(() => '')).includes('bye')), await alert.innerText().catch(() => ''));
+        check('adding a name the table has is refused', await until(async () => (await alert.innerText({ timeout: 1000 }).catch(() => '')).includes('bye')), await alert.innerText().catch(() => ''));
         check('a refused add keeps the typed name and value', await editor.getByLabel('New name').inputValue() === 'bye' && await editor.getByLabel('New value').inputValue() === 'typed value');
         await editor.getByLabel('New name').fill('');
         await editor.getByLabel('New value').fill('');
@@ -354,7 +354,7 @@ try {
     <value>Waise</value>
   </data>
 </root>`));
-        check('the table shows the new de value', await until(async () => await editor.getByTestId('value-Greeting-de').inputValue() === 'Grüezi', 15));
+        check('the table shows the new de value', await until(async () => await editor.getByTestId('value-Greeting-de').inputValue({ timeout: 1000 }) === 'Grüezi', 15));
         check('the row Orphan shows, marked "Not in the neutral file"', await until(async () => await editor.getByTestId('row-Orphan').count() === 1, 15)
             && await editor.getByTestId('value-Orphan-neutral').getAttribute('placeholder') === 'Not in the neutral file');
         const cell = editor.getByTestId('value-Orphan-neutral');
@@ -424,9 +424,9 @@ try {
         const toast = win.locator('.notification-toast').filter({ hasText: "Failed to save 'Strings.fr.resx'" });
         check('VS Code says Strings.fr.resx is read-only', await until(async () => await toast.count() > 0, 15), JSON.stringify(await win.locator('.notification-toast').allInnerTexts()));
         check('the file on disk is unchanged', read('Strings.fr.resx') === before, read('Strings.fr.resx'));
-        check('the editor still says Strings.fr.resx is unsaved', await until(async () => (await editor.locator('.rx-unsaved').innerText().catch(() => '')).includes('Strings.fr.resx')), await editor.locator('.rx-unsaved').innerText().catch(() => 'no unsaved note'));
+        check('the editor still says Strings.fr.resx is unsaved', await until(async () => (await editor.locator('.rx-unsaved').innerText({ timeout: 1000 }).catch(() => '')).includes('Strings.fr.resx')), await editor.locator('.rx-unsaved').innerText().catch(() => 'no unsaved note'));
         if (await toast.count()) await toast.getByRole('button', { name: 'Revert' }).click();
-        check('Revert: the cell shows the file\'s value again (none)', await until(async () => await cell.inputValue() === ''), await cell.inputValue());
+        check('Revert: the cell shows the file\'s value again (none)', await until(async () => await cell.inputValue({ timeout: 1000 }) === ''), await cell.inputValue());
         check('Revert: no toast left', await until(async () => await toast.count() === 0));
         chmodSync(file('Strings.fr.resx'), 0o644);
     });

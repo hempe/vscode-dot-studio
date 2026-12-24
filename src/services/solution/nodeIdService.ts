@@ -122,7 +122,7 @@ export declare type GeneratedFileNodeId = {
     readonly path: string;
 }
 
-/** Connected Services of a project that has gRPC references but no `Connected Services` folder on disk */
+/** Connected Services of a project that has gRPC or OpenAPI references but no `Connected Services` folder on disk */
 export declare type ConnectedServicesNodeId = {
     readonly type: 'connectedServices';
     /** The project */
@@ -133,6 +133,14 @@ export declare type ConnectedServicesNodeId = {
 export declare type GrpcReferenceNodeId = {
     readonly type: 'grpcReference';
     /** The `.proto` file (Open opens it) */
+    readonly path: string;
+    readonly project: string;
+}
+
+/** An OpenAPI reference (an `OpenApiReference` item) in Connected Services */
+export declare type OpenApiReferenceNodeId = {
+    readonly type: 'openApiReference';
+    /** The OpenAPI document (Open opens it) */
     readonly path: string;
     readonly project: string;
 }
@@ -163,6 +171,7 @@ export declare type NodeId =
     TransitiveProjectNodeId |
     ConnectedServicesNodeId |
     GrpcReferenceNodeId |
+    OpenApiReferenceNodeId |
     FrameworkReferenceNodeId;
 
 /**
@@ -334,6 +343,10 @@ export class NodeIdService {
 
     static generateGrpcReferenceId(projectPath: string, protoPath: string): NodeIdString {
         return this.encode({ type: 'grpcReference', path: protoPath, project: projectPath });
+    }
+
+    static generateOpenApiReferenceId(projectPath: string, documentPath: string): NodeIdString {
+        return this.encode({ type: 'openApiReference', path: documentPath, project: projectPath });
     }
 
     /**

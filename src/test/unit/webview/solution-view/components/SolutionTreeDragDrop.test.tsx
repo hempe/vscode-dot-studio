@@ -127,6 +127,25 @@ describe('SolutionTree drag & drop', () => {
         }
     });
 
+    // check-drag-drop.mjs on the Windows runner (1.6) found Shared selected after the refused "Pages onto Shared". As in Visual Studio
+    // the dragged row stays selected: neither the dragover, the refused drop nor the dragend selects the row under the pointer
+    it('a refused drop leaves the dragged row selected, not the target', () => {
+        const tree = [node('solution', 'App', [node('project', 'Web', [
+            node('folder', 'Pages', [node('folder', 'Shared', undefined, { hasChildren: true }), node('file', 'Index.cshtml')], { expanded: true }),
+            node('file', 'appsettings.json'),
+        ], { expanded: true })], { expanded: true })];
+        const { row, drag, moves } = setup(tree);
+        const selected = () => [...document.querySelectorAll('.tree-node.selected')].map(el => el.textContent);
+        fireEvent.click(row('appsettings.json'));
+        drag('dragStart', 'Pages');
+        expect(selected()).toEqual(['Pages']);
+        expect(drag('dragOver', 'Shared').defaultPrevented).toBe(false);
+        drag('drop', 'Shared');
+        drag('dragEnd', 'Pages');
+        expect(moves()).toEqual([]);
+        expect(selected()).toEqual(['Pages']);
+    });
+
     it('highlights a valid target and takes the drop; an invalid one keeps the not-allowed cursor', () => {
         const { drag, transfer, highlighted, moves } = setup();
         drag('dragStart', 'A.cs');

@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, editorTabs, modal, contextMenu,
-    answerFileDialog, runCommand, pickQuick, terminalText, isolateHome, samePath, DOTNET_IN_TERMINAL,
+    answerFileDialog, runCommand, pickQuick, terminalText, isolateHome, samePath, DOTNET_IN_TERMINAL, solutionToolbar,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -71,7 +71,7 @@ try {
         await pickQuick(win, /^Trace/);
         await win.waitForTimeout(1000);
         // Something that logs: the tree is read again
-        await tree.locator('button[aria-label="Refresh"], button[title^="Refresh"]').first().click().catch(() => {});
+        await solutionToolbar(win, tree).click('Refresh').catch(() => {});
         await runCommand(win, '.NET: Show Log');
         check('Set Log Level > Trace adds [debug] or [trace] lines', await until(async () => /\[(debug|trace)\]/.test(await outputText()), 30), (await outputText()).slice(-400));
         await win.keyboard.press('Control+j'); // the panel closes again
@@ -82,7 +82,7 @@ try {
         await expandPath(win, tree, ['Contoso', 'tests', 'Shop.Core.Tests']);
         await settle(win, tree, 1000);
         check('before: Pages and Shop.Core.Tests are open', (await visible()).includes('Index.cshtml') && (await visible()).includes('Catalog'), JSON.stringify(await visible()));
-        await tree.locator('button[aria-label="Collapse All"]').click();
+        await solutionToolbar(win, tree).click('Collapse All');
         await settle(win, tree, 1000);
         const top = await visible();
         check('Collapse All leaves the solution and its top rows only', JSON.stringify(top) === JSON.stringify(['Contoso', 'Solution Items', 'src', 'tests']), JSON.stringify(top));
@@ -108,14 +108,14 @@ try {
         console.log(`      status bar between the two keys: ${JSON.stringify(between.replace(/\s+/g, ' ').slice(0, 200))}`);
 
         // The toolbar's Sync button does the same after another Collapse All
-        await tree.locator('button[aria-label="Collapse All"]').click();
+        await solutionToolbar(win, tree).click('Collapse All');
         await settle(win, tree, 1000);
         await openFile('src/Shop.Web/Pages/Index.cshtml.cs');
-        await tree.locator('button[aria-label^="Sync with Active Document"]').click();
+        await solutionToolbar(win, tree).click('Sync with Active Document');
         check('the toolbar\'s Sync with Active Document reveals the nested Index.cshtml.cs', await until(async () => (await selected()).includes('Index.cshtml.cs'), 15), JSON.stringify(await selected()));
 
         // And the palette's .NET: Sync with Active Document, from the editor
-        await tree.locator('button[aria-label="Collapse All"]').click();
+        await solutionToolbar(win, tree).click('Collapse All');
         await settle(win, tree, 1000);
         await openFile('src/Shop.Worker/Worker.cs');
         await runCommand(win, '.NET: Sync with Active Document');
@@ -124,7 +124,7 @@ try {
     });
 
     await part('type-to-find, Home and End', async () => {
-        await tree.locator('button[aria-label="Collapse All"]').click();
+        await solutionToolbar(win, tree).click('Collapse All');
         await settle(win, tree, 1000);
         await expandPath(win, tree, ['Contoso', 'src']);
         await settle(win, tree, 1000);
@@ -192,7 +192,7 @@ try {
     await part('Open in Terminal', async () => {
         await contextMenu(win, tree, 'Catalog', ['Open in Terminal']);
         const tab = win.locator('.terminal-tabs-entry, .single-terminal-tab, .terminal-tab').filter({ hasText: 'Catalog' });
-        const named = await until(async () => await tab.count() > 0 || /Catalog/.test(await win.locator('.part.panel .composite.title, .part.panel').first().innerText().catch(() => '')), 20);
+        const named = await until(async () => await tab.count() > 0 || /Catalog/.test(await win.locator('.part.panel .composite.title, .part.panel').first().innerText({ timeout: 1000 }).catch(() => '')), 20);
         check('Open in Terminal on Catalog opens a terminal named Catalog', named);
         const xterm = win.locator('.terminal-wrapper.active .xterm').first();
         await xterm.waitFor({ timeout: 15000 });
@@ -280,7 +280,7 @@ try {
     });
 
     await part('multi-select: Build two projects', async () => {
-        await tree.locator('button[aria-label="Collapse All"]').click();
+        await solutionToolbar(win, tree).click('Collapse All');
         await settle(win, tree, 1000);
         await expandPath(win, tree, ['Contoso', 'src']);
         await settle(win, tree, 1000);

@@ -3,11 +3,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
 import { isOrchestrationCandidate } from '../services/aspire/orchestration';
-import { isExecutableProject, isWebProject, usesEntityFramework, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
+import { isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
 import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
-import { grpcReferenceNodes } from '../services/grpc/grpcNodes';
+import { referenceNodes } from '../services/serviceReferences/referenceNodes';
 import { SolutionProject } from '../types/solution';
 import { shouldSkipDirectory, isExcluded, HARD_SKIP_DIRECTORIES } from '../core/constants';
 import { FileNestingService, NestedFile } from '../services/solution/fileNesting';
@@ -96,6 +96,7 @@ export class Project {
     private _isExecutable = false;
     private _isTestProject = false;
     private _usesEntityFramework = false;
+    private _usesEntityFramework6 = false;
     private _isWebProject = false;
     private _canAddAspireOrchestration = false;
     private _isSdkStyle = false;
@@ -163,6 +164,11 @@ export class Project {
     /** Whether the project references Entity Framework Core (it gets the Entity Framework menu: migrations) */
     get usesEntityFramework(): boolean {
         return this._usesEntityFramework;
+    }
+
+    /** Whether the project references Entity Framework 6 (the `EntityFramework` package): migrations with ef6 */
+    get usesEntityFramework6(): boolean {
+        return this._usesEntityFramework6;
     }
 
     /** Whether the project is a web or worker app that can get Add > .NET Aspire Orchestrator Support (not an AppHost or ServiceDefaults) */
@@ -432,6 +438,7 @@ export class Project {
                 });
             }
             this._usesEntityFramework = usesEntityFramework(withProps);
+            this._usesEntityFramework6 = usesEntityFramework6(withProps);
             this._isWebProject = isWebProject(projectXml);
             this._canAddAspireOrchestration = isOrchestrationCandidate(projectXml);
             this._isSdkStyle = /<Project\b[^>]*\bSdk\s*=/.test(projectXml) || /<Sdk\s+Name\s*=/.test(projectXml);
@@ -444,6 +451,7 @@ export class Project {
             this._isExecutable = false;
             this._isTestProject = false;
             this._usesEntityFramework = false;
+            this._usesEntityFramework6 = false;
             this._isWebProject = false;
             this._canAddAspireOrchestration = false;
             this._isSdkStyle = false;
@@ -760,9 +768,9 @@ export class Project {
                 }
             }
 
-            // gRPC references and no Connected Services folder shown from disk: Visual Studio's node, at the top
+            // gRPC or OpenAPI references and no Connected Services folder shown from disk: Visual Studio's node, at the top
             const connectedServices = NodeIdService.generateFolderId(path.join(projectDir, CONNECTED_SERVICES));
-            if (!items.some(item => item.nodeId === connectedServices) && grpcReferenceNodes(this._projectPath).length > 0) {
+            if (!items.some(item => item.nodeId === connectedServices) && referenceNodes(this._projectPath).length > 0) {
                 items.unshift({
                     type: 'connectedServices',
                     name: CONNECTED_SERVICES,
@@ -843,8 +851,8 @@ export class Project {
             type: node.type,
             name: node.name,
             ...(moves ? { compileOrder: moves } : {}),
-            // Connected Services also lists the gRPC references
-            hasChildren: node.hasChildren || (folderValue === 'connectedServices' && grpcReferenceNodes(this._projectPath).length > 0),
+            // Connected Services also lists the gRPC and OpenAPI references
+            hasChildren: node.hasChildren || (folderValue === 'connectedServices' && referenceNodes(this._projectPath).length > 0),
             nodeId: isFolder ? NodeIdService.generateFolderId(node.path, owner) : NodeIdService.generateFileId(node.path, owner),
             contextValue: folderValue ?? itemValue,
             ...(node.itemState === 'excluded' || node.itemState === 'linked' || node.itemState === 'missing' ? { itemState: node.itemState } : {}),
@@ -871,9 +879,9 @@ export class Project {
             for (const child of children) {
                 items.push(this.toProjectChild(child));
             }
-            // The gRPC references, after the service reference folders
+            // The gRPC and OpenAPI references, after the service reference folders
             if (this.folderContextValue(folderPath) === 'connectedServices') {
-                items.push(...grpcReferenceNodes(this._projectPath));
+                items.push(...referenceNodes(this._projectPath));
             }
 
             log.debug(`getFolderChildren for ${folderPath}: ${items.length} items`);

@@ -53,13 +53,15 @@ export function placeToOpen(input: {
     if (input.workspaceFolders.length === 0) {
         return 'thisWindow';
     }
+    // The path rules of the given platform, not the host's (path.relative compares case-insensitively on a Windows host)
+    const paths = platform === 'win32' ? path.win32 : path.posix;
     const key = (file: string) => {
-        const normalized = path.resolve(file);
+        const normalized = paths.resolve(file);
         return platform === 'win32' || platform === 'darwin' ? normalized.toLowerCase() : normalized;
     };
     const inside = (file: string, folder: string) => {
-        const relative = path.relative(key(folder), key(file));
-        return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+        const relative = paths.relative(key(folder), key(file));
+        return relative === '' || (relative !== '..' && !relative.startsWith(`..${paths.sep}`) && !paths.isAbsolute(relative));
     };
     const active = input.activeSolution;
     if (input.workspaceFolders.some(folder => inside(input.file, folder) || key(folder) === key(input.folder))

@@ -26,6 +26,12 @@ Visual Studio's Error List, in the panel next to Problems, Output and Terminal: 
 - The tab badge shows the number of errors the list shows: those of the node it is narrowed to (see below), and none while Errors is toggled off.
 - The Error List is there only in a folder with a solution or project file. **Show Error List** elsewhere (no folder, or a folder without `.sln`, `.slnx` or project files) says why, with a button to open a folder.
 
+## In the status bar
+
+The status bar shows the Error List's errors and warnings next to Problems' counter, with the same icons: `⊗ 2 ⚠ 3`. A click opens the Error List; the tooltip names the counts and where they come from. It counts what the Error List lists (see [Where the entries come from](#where-the-entries-come-from)): the last build's errors and warnings, with the language server's live ones replacing them for open files. Problems' counter counts VS Code's own list, where the build's and the language server's entries of a file are both listed, so the two can differ. The counts are those of the whole solution, whatever the toggles and the node the list is narrowed to.
+
+The entry shows where the Error List does (a folder with a solution or project). The setting `shinobi.errorList.statusBar` (`false`) takes it out of the status bar; right-click the status bar to hide it for now.
+
 ## Problems of one node
 
 Rest the mouse on the name of a node with a squiggle in the Solution Explorer and click the text of the box that opens ("1 error, 3 infos"): the Error List opens with only the problems of the files that node's marker adds up (a file, a folder, a project, a solution folder). A chip with the node's name appears in the toolbar; click it to show the whole solution again. The toggles' counts and the tab badge then are the node's.

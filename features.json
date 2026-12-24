@@ -215,7 +215,11 @@
         "src/types/projectProperties.ts",
         "src/types/propertyStatus.ts",
         "src/types/launchSettings.ts",
-        "src/types/framework.ts"
+        "src/types/framework.ts",
+        "src/webview/file-properties-view/**",
+        "src/webview/providers/FilePropertiesPanel.ts",
+        "src/types/fileProperties.ts",
+        "src/types/fileMetadataCatalog.ts"
       ],
       "jest": [
         "src/test/unit/services/project/**",
@@ -225,7 +229,9 @@
         "src/test/unit/core/addOtherProjectTypes.test.ts",
         "src/test/unit/parsers/project*.test.ts",
         "src/test/unit/parsers/anyProjectTypes.test.ts",
-        "src/test/unit/parsers/targetFrameworks.test.ts"
+        "src/test/unit/parsers/targetFrameworks.test.ts",
+        "src/test/unit/webview/file-properties-view/**",
+        "src/test/unit/webview/providers/FilePropertiesPanel.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-project-properties*.mjs",
@@ -235,9 +241,11 @@
         "src/test/e2e/check-failed-evaluation.mjs",
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
+        "src/test/e2e/upstream-crashes.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/check-any-project-types.mjs",
-        "src/test/e2e/check-project-rename.mjs"
+        "src/test/e2e/check-project-rename.mjs",
+        "src/test/e2e/check-file-properties.mjs"
       ]
     },
     "build": {
@@ -286,12 +294,18 @@
         "src/services/debug/**",
         "src/webview/startup-view/**",
         "src/webview/providers/StartupProjectsPanel.ts",
-        "src/types/startupProjects.ts"
+        "src/types/startupProjects.ts",
+        "src/webview/exception-settings/**",
+        "src/webview/providers/ExceptionSettingsPanel.ts",
+        "src/types/exceptionSettings.ts",
+        "src/types/exceptionFilters.ts"
       ],
       "jest": [
         "src/test/unit/services/debug/**",
         "src/test/unit/webview/startup-view/**",
-        "src/test/unit/webview/providers/StartupProjectsPanel.test.ts"
+        "src/test/unit/webview/providers/StartupProjectsPanel.test.ts",
+        "src/test/unit/webview/exception-settings/**",
+        "src/test/unit/webview/providers/ExceptionSettingsPanel.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-attach*.mjs",
@@ -308,7 +322,8 @@
         "src/test/e2e/check-net-framework*.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/probe-blazor-wasm.mjs",
-        "src/test/e2e/probe-severity-inline-values.mjs"
+        "src/test/e2e/probe-severity-inline-values.mjs",
+        "src/test/e2e/check-exception-settings.mjs"
       ]
     },
     "aspire": {
@@ -342,7 +357,8 @@
         "src/test/e2e/lib-error-list-live.mjs",
         "src/test/e2e/check-emit-generated.mjs",
         "src/test/e2e/check-external-*.mjs",
-        "src/test/e2e/lib-external-changes.mjs"
+        "src/test/e2e/lib-external-changes.mjs",
+        "src/test/e2e/upstream-crashes.mjs"
       ]
     },
     "code": {
@@ -480,7 +496,7 @@
         "src/test/unit/webview/providers/ScaffoldWizardPanel*.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-scaffolding.mjs"
+        "src/test/e2e/check-scaffolding*.mjs"
       ]
     },
     "options": {
@@ -519,13 +535,25 @@
     },
     "entity-framework": {
       "files": [
-        "src/services/entityFramework/**"
+        "src/services/entityFramework/**",
+        "src/webview/ef-reverse-engineer/**",
+        "src/webview/ef-command/**",
+        "src/webview/providers/ReverseEngineerPanel.ts",
+        "src/webview/providers/EfFormPanel.ts",
+        "src/types/reverseEngineer.ts",
+        "src/types/efptConfig*.ts"
       ],
       "jest": [
-        "src/test/unit/services/entityFramework/**"
+        "src/test/unit/services/entityFramework/**",
+        "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts",
+        "src/test/unit/webview/providers/EfFormPanel.test.ts",
+        "src/test/unit/webview/ef-command/**",
+        "src/test/unit/types/efForm.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-entity-framework.mjs"
+        "src/test/e2e/check-entity-framework.mjs",
+        "src/test/e2e/check-ef6.mjs",
+        "src/test/e2e/check-ef-reverse-engineer*.mjs"
       ]
     },
     "grpc": {
@@ -539,16 +567,39 @@
         "src/test/e2e/check-grpc.mjs"
       ]
     },
+    "openapi": {
+      "files": [
+        "src/services/openapi/**",
+        "src/webview/openapi-view/**",
+        "src/webview/providers/OpenApiReferencePanel.ts",
+        "src/types/openApiReference.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/openapi/**",
+        "src/test/unit/webview/openapi-view/**",
+        "src/test/unit/webview/providers/OpenApiReferencePanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-openapi.mjs"
+      ]
+    },
     "service-references": {
       "files": [
-        "src/services/serviceReferences/**"
+        "src/services/serviceReferences/**",
+        "src/webview/service-reference-view/**",
+        "src/webview/providers/ServiceReferenceConfigPanel.ts",
+        "src/types/serviceReferenceConfig.ts",
+        "src/types/serviceReferenceOptions.ts"
       ],
       "jest": [
         "src/test/unit/services/serviceReferences/**",
-        "src/test/unit/parsers/projectFileEditor.wcf.test.ts"
+        "src/test/unit/parsers/projectFileEditor.wcf.test.ts",
+        "src/test/unit/webview/service-reference-view/**",
+        "src/test/unit/webview/providers/ServiceReferenceConfigPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-service-references.mjs"
+        "src/test/e2e/check-service-references.mjs",
+        "src/test/e2e/check-service-reference-config.mjs"
       ]
     },
     "http-client": {

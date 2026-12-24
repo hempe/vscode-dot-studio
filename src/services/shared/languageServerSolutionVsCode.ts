@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { CSHARP_EXTENSIONS } from './csharpExtensionCheck';
+import { csharpExtensionInUse } from './csharpExtensionCheck';
 import { SolutionDiscovery } from '../solution/solutionDiscovery';
 import { syncLanguageServerSolution } from './languageServerSolution';
 import { languageServerFilterPath, unloadSetting } from './languageServerUnload';
@@ -82,7 +82,7 @@ export async function writeDefaultSolution(folder: string, relative: string | un
 export async function offerLanguageServerSolution(solutionPath: string, projectPaths: readonly string[]): Promise<void> {
     try {
         const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
-        const extension = Object.values(CSHARP_EXTENSIONS).map(id => vscode.extensions.getExtension(id)).find(found => !!found);
+        const extension = csharpExtensionInUse();
         await syncLanguageServerSolution(solutionPath, {
             csharpExtension: !!extension,
             useOmnisharp: vscode.workspace.getConfiguration('dotnet').get<boolean>('server.useOmnisharp', false),
@@ -118,7 +118,7 @@ export async function offerLanguageServerSolution(solutionPath: string, projectP
  */
 export async function applyUnloadedToLanguageServer(solutionPath: string, projectPaths: readonly string[]): Promise<void> {
     try {
-        const extension = Object.values(CSHARP_EXTENSIONS).map(id => vscode.extensions.getExtension(id)).find(found => !!found);
+        const extension = csharpExtensionInUse();
         if (!extension || vscode.workspace.getConfiguration('dotnet').get<boolean>('server.useOmnisharp', false)) {
             return;
         }

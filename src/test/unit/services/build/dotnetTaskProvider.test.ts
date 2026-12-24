@@ -63,6 +63,12 @@ describe('dotnetTaskArgs', () => {
         expect(dotnetTaskArgs('publish', '/repo/Cli/Cli.csproj', 'Release', 'ContainerProfile', true, undefined, undefined, [], true).slice(0, 4)).toEqual(
             ['publish', '/repo/Cli/Cli.csproj', '-property:PublishProfile=ContainerProfile', '-target:PublishContainer']);
         expect(dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Debug', 'FolderProfile')).not.toContain('-target:PublishContainer');
+        // An Azure App Service profile builds into a folder: its Web Deploy (msdeploy.exe) or Zip Deploy (a password) step is turned off
+        const azure = dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Release', 'shop - Zip Deploy', true, undefined, '/tmp/pub', [], false, true);
+        const sep = require('path').sep;
+        expect(azure.slice(0, 5)).toEqual(['publish', '/repo/Web/Web.csproj', '-property:PublishProfile=shop - Zip Deploy', '-property:WebPublishMethod=FileSystem', `-property:PublishUrl=/tmp/pub${sep}`]);
+        expect(azure).toContain(`-property:PublishDir=/tmp/pub${sep}`);
+        expect(dotnetTaskArgs('publish', '/repo/Web/Web.csproj', 'Debug', 'FolderProfile').join(' ')).not.toContain('WebPublishMethod');
     });
 });
 
@@ -116,6 +122,13 @@ describe('createDotnetTask mapping', () => {
         env.platform = 'x64';
         const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj', configuration: 'Release' }) as any;
         expect(task.execution.args.slice(2, 4)).toEqual(['--configuration', 'Release']);
+    });
+
+    test('a build with more properties: the F5 build of a .NET Framework app for x64 (#134)', () => {
+        env.solution = undefined;
+        const args = (createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj', properties: ['-property:RuntimeIdentifier=win-x64'] }) as any).execution.args as string[];
+        expect(args).toContain('-property:RuntimeIdentifier=win-x64');
+        expect((createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: '/repo/Api/Api.csproj' }) as any).execution.args).not.toContain('-property:RuntimeIdentifier=win-x64');
     });
 });
 

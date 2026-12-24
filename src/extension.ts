@@ -10,6 +10,7 @@ import { IconThemeService } from './services/shared/iconThemeService';
 import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTaskProvider';
 import type { DiagnosticScope } from './services/diagnostics/diagnosticsRollup';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
+import { ErrorListStatusBar } from './services/diagnostics/errorListStatusBar';
 import { ERROR_LIST_COMMAND_PREFIX } from './core/contextMenus';
 import type { ErrorListRowContext } from './types/errorList';
 import { registerNativeContextMenuCommands } from './webview/providers/nativeContextMenu';
@@ -17,7 +18,7 @@ import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuge
 import { OwnWrites } from './services/shared/ownWrites';
 import { isExcludedProjectFile } from './core/constants';
 import { logger as loggerFn, setLogSink } from './core/logger';
-import { checkCSharpExtension } from './services/shared/csharpExtensionCheck';
+import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
 import { BuildConfiguration } from './services/build/buildConfiguration';
 import { activeProjectBuild } from './services/build/activeBuild';
 import { SlnxMigration } from './services/solution/slnxMigration';
@@ -38,10 +39,13 @@ import { registerRenameSync } from './services/code/renameSync';
 import { setFeedSources } from './services/nuget/feedAuth';
 import { setExtensionStoragePath } from './core/extensionStorage';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
+import { dotnetFound } from './services/shared/dotnetPresence';
 import { initializeMonoVsTest } from './services/testing/monoVsTest';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck, trustDevCertificate } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
+import { ExceptionBreakpoints } from './services/debug/exceptionSettings/exceptionBreakpointsTracker';
+import type { ExceptionRowContext } from './types/exceptionSettings';
 import { EditorConfigHint } from './services/code/editorConfigHint';
 import { initAspireHints, showMissingCliAfterFailedBuild } from './services/debug/aspire/aspireHints';
 import { isAspireAppHostFile } from './services/debug/aspire/aspireAppHost';
@@ -54,6 +58,8 @@ import { explainNoDotnetFiles, explainNoFolder, registerOpenWithoutFolder } from
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { NotStartableStartupProvider } from './services/debug/notStartable';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
+import { ClrArchitectureTrackerFactory, ClrStartupProvider } from './services/debug/clrArchitecture';
+import { STARTUP_PREBUILD_NO_DEBUG } from './services/debug/launch/x64Debug';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
@@ -112,9 +118,12 @@ export function activate(context: vscode.ExtensionContext) {
     );
     logger.info('.NET Extension is now active!');
 
-    void checkCSharpExtension(context);
+    // Not in a folder without .NET (an .xml or .http file activates us anywhere): with the first .NET file or C# document (#144)
+    checkCSharpExtensionWhenDotnet(context);
     initDevCertCheck(context);
     registerInlineValues(context);
+    // Exception Settings: applied to every .NET debug session; the window loads on first use (features.exceptionSettings)
+    ExceptionBreakpoints.register(context);
     // .http files and Endpoints Explorer: their code loads with the first .http file or when the view opens (import() in entry.ts)
     registerHttpClient(context);
     registerEndpointsExplorer(context);
@@ -150,6 +159,10 @@ export function activate(context: vscode.ExtensionContext) {
 
         // Let the solution provider handle the specific file change
         solutionWebviewProvider.handleFileChange(filePath, changeType);
+        // The startup project's file: F5 of a .NET Framework app may now build it for x64, or no longer (#134)
+        if (changeType === 'changed') {
+            DebugConfigService.startupProjectFileChanged(filePath);
+        }
         // A test project file changed (TargetFrameworks, its test packages): the Test Explorer looks at it again, without a build
         testExplorer?.projectFilesChanged([filePath]);
     };
@@ -159,6 +172,12 @@ export function activate(context: vscode.ExtensionContext) {
     const updateDotnetContext = async () => {
         const has = await workspaceHasDotnetFiles((vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath));
         await vscode.commands.executeCommand('setContext', 'shinobi.workspaceHasDotnetFiles', has);
+        // The Error List's counts in the status bar: where the Error List view is (after the await: made by then, see below)
+        errorListStatusBar.setDotnetWorkspace(has);
+        if (has) {
+            // What waits for a .NET window starts now: the C# extension check, the rename relay's wait for the C# server (#144)
+            dotnetFound();
+        }
         // The Testing view lists the tests also while the Solution Explorer is closed: its code loads after the activation, not in it
         // (after the await above: activate() has made loadTestExplorer by then)
         if (has) {
@@ -166,6 +185,8 @@ export function activate(context: vscode.ExtensionContext) {
         }
     };
     void updateDotnetContext();
+    // A folder added to the workspace may bring the .NET files
+    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => void updateDotnetContext()));
 
     BuildConfiguration.initialize(context.workspaceState);
     // The tree evaluates each project in the configuration it builds in for the toolbar's solution configuration
@@ -212,6 +233,10 @@ export function activate(context: vscode.ExtensionContext) {
     // Test projects added to or removed from the solution come and go in the Test Explorer
     let solutionParseListener: vscode.Disposable | undefined;
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        // A solution opened from outside the folder (Open Solution...) makes this a .NET window too
+        if (SolutionService.getActiveSolution()) {
+            dotnetFound();
+        }
         solutionParseListener?.dispose();
         solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
@@ -231,6 +256,8 @@ export function activate(context: vscode.ExtensionContext) {
         errorList,
         vscode.window.registerWebviewViewProvider(ERROR_LIST_VIEW, errorList, { webviewOptions: { retainContextWhenHidden: true } })
     );
+    const errorListStatusBar = new ErrorListStatusBar(diagnosticsService);
+    context.subscriptions.push(errorListStatusBar);
 
     const iconThemeService = new IconThemeService();
     context.subscriptions.push(iconThemeService);
@@ -446,6 +473,14 @@ export function activate(context: vscode.ExtensionContext) {
             solutionWebviewProvider.refresh();
         }),
         vscode.commands.registerCommand('shinobi.debug.attachToProcess', async () => (await features.attach()).attachToProcess()),
+        vscode.commands.registerCommand('shinobi.debug.exceptionSettings', async () => (await features.exceptionSettings()).ExceptionSettingsPanel.show()),
+        // The Exception Settings tab's context menu (the tab is open, so its code is loaded)
+        vscode.commands.registerCommand('shinobi.debug.exceptionSettings.continueWhenUnhandled', async (row?: Partial<ExceptionRowContext>) =>
+            (await features.exceptionSettings()).ExceptionSettingsPanel.continueWhenUnhandled(row)),
+        vscode.commands.registerCommand('shinobi.debug.exceptionSettings.delete', async (row?: Partial<ExceptionRowContext>) =>
+            (await features.exceptionSettings()).ExceptionSettingsPanel.deleteTypes(row)),
+        vscode.commands.registerCommand('shinobi.debug.breakWhenThrown', async () => (await features.exceptionSettings()).breakWhenThrown()),
+        vscode.commands.registerCommand('shinobi.debug.dontBreakOnType', async () => (await features.exceptionSettings()).dontBreakOnType()),
         vscode.commands.registerCommand('shinobi.debug.startWithHotReload', async () => (await features.hotReload()).startWithHotReload()),
         vscode.commands.registerCommand('shinobi.debug.trustDevCertificate', () => trustDevCertificate()),
         vscode.commands.registerCommand('shinobi.solution.selectStartupProfile', () => selectStartupProfile()),
@@ -470,6 +505,11 @@ export function activate(context: vscode.ExtensionContext) {
         // A class library as startup project (#135): F5 and Ctrl+F5 say Visual Studio's message before anything is built (any debug type: clr, mono too)
         vscode.debug.registerDebugConfigurationProvider('*', new NotStartableStartupProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
+        // F5 on a .NET Framework app that runs as a 32-bit or ARM64 process: the clr debugger debugs x64 only, we say why and what to change (#134)
+        vscode.debug.registerDebugAdapterTrackerFactory('clr', new ClrArchitectureTrackerFactory(folder => DebugConfigService.retryStartupForX64(folder))),
+        // Ctrl+F5 when F5 builds a .NET Framework app for x64: the normal build, as before; F5 on an x86 or Prefer32Bit the user
+        // chose: our message before the build, no session (#134)
+        vscode.debug.registerDebugConfigurationProvider('clr', new ClrStartupProvider({ startupBuild: () => DebugConfigService.startupBuild() })),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
         vscode.commands.registerCommand('shinobi.solution.focusSolutionExplorer', async () => {
@@ -581,13 +621,13 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.tasks.onDidEndTaskProcess(event => {
             const task = event.execution.task;
             if ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action))
-                || task.name === 'StartupPreBuild') {
+                || task.name === 'StartupPreBuild' || task.name === STARTUP_PREBUILD_NO_DEBUG) {
                 solutionWebviewProvider.refresh();
             }
             // A failed restore or build with a .nuget/NuGet.Config next to the solution: dotnet does not read it
             const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
             if (solutionPath && event.exitCode !== undefined && event.exitCode !== 0
-                && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild')) {
+                && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild' || task.name === STARTUP_PREBUILD_NO_DEBUG)) {
                 void offerLegacyConfigMove(solutionPath, 'restoreFailed');
             }
             // F5 on an Aspire 17 AppHost without the Aspire CLI: the build fails with ASPIRE009, say what to install

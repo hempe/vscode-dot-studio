@@ -370,7 +370,7 @@ Before the release:
 - [x] **The release** (2026-12-22): PR [#117](https://github.com/hempe/vscode-dot-studio/pull/117) into master, the GitHub release v1.5.0 (pre-release), Open VSX and the Marketplace (1.5.0 listed on both, checked 2026-12-22)
 - The 1.5 entries of [manual-testing.md](manual-testing.md) that only a person can do (Visual Studio opening our container profiles, container publish to Docker Hub and with Podman only, the Aspire install command on Windows, Blazor WebAssembly in Edge or Chrome on Windows and macOS, ReSharper with a JetBrains account) did not hold the pre-release; they stay there until a person ticks or removes them
 
-## Released in 1.6.0 (stable, done 2026-12-22)
+## Released in 1.6.0 (stable, done 2026-12-22, released 2026-12-23)
 
 The stable release after the 1.5.0 pre-release: no new features, the fixes for what came up in 1.5 (each in the [changelog](../CHANGELOG.md#160), with its issue) and the tests that make the next fix cheaper. Checked item by item on 2026-12-22 against the commits of the `1.6` branch, the CHANGELOG and the open issues; what was not done moved to 1.8 in the [roadmap](roadmap.md) with the reason.
 
@@ -404,3 +404,39 @@ Tests:
 Website:
 
 - [x] **The website brought up to 1.6** (832009f1): the 1.5 features, the numbers (5,003 Jest tests in 472 files, 172 C# tests, 135 checks with 2,962 `check(` calls), nine of the ten `site-*` images retaken with the scenes' positions fixed. `hotreload.gif` is retaken before the release (roadmap, 1.6.0)
+
+Release (2026-12-23):
+
+- [x] **CI on the pull request** ([#133](https://github.com/hempe/vscode-dot-studio/pull/133), merged 2026-12-23): all 11 checks green, the unit tests on Linux, Windows and macOS (also the proof for [#74](https://github.com/hempe/vscode-dot-studio/issues/74))
+- [x] The release: v1.6.0 on GitHub (2026-12-23), Open VSX, the Marketplace
+
+## Released in 1.7.0 (pre-release, done 2026-12-24)
+
+The next Visual Studio parity step after 1.5 (planned 2026-12-20). What changed for users is in the [changelog](../CHANGELOG.md#170). Checked item by item on 2026-12-23 and 2026-12-24 against the commits of the `1.7` branch, the CHANGELOG and the issues; the gate: typecheck, lint, the full Jest suite, `build:dev`, the full Playwright run on Linux (locally) and on Windows (first run 51445313762 with its reruns; on the final code run 51522476065, its three failures again in 51532290384 and 51534296564).
+
+Features:
+
+- [x] **Properties per file (F4)** (merge af699bde, 2026-12-21; [file-properties.md](file-properties.md), `check-file-properties.mjs`): Build Action, Copy to Output Directory, Custom Tool and Custom Tool Namespace in a tab, written as Visual Studio writes them (an `Update` item for globbed files)
+- [x] **Exception Settings window** (merge 47cc9ab4, 2026-12-22, fixes 0dd76f95 and b0491bf5; [run-and-debug.md](run-and-debug.md#exception-settings), `check-exception-settings.mjs` with vsdbg and netcoredbg): Visual Studio's list of exception types with Break When Thrown and Continue When Unhandled in User Code, Ctrl+Alt+E, the Call Stack section's Break When This Exception Type Is Thrown / Don't Break; #156 (one line per type) fixed from the tour
+- [x] **Configure Service Reference** (merges 684ecf29 and 216769ed, 2026-12-21; [connected-services.md](connected-services.md#wcf-configure), `check-service-reference-config.mjs`): address, namespace, data type options, type reuse, access level and synchronous operations, regenerated with `dotnet-svcutil`
+- [x] **Error List in the status bar** (merge 81947262, 2026-12-21; [error-list.md](error-list.md#in-the-status-bar), `check-error-list-status-bar.mjs`)
+- [x] **The scaffolders Visual Studio has and we didn't** (merge ceb953bc, 2026-12-21; [scaffolding.md](scaffolding.md), `check-scaffolding-more.mjs`): Razor View, API with read/write endpoints (with and without Entity Framework), Razor Component and Razor Components using Entity Framework (CRUD)
+- [x] **OpenAPI client under Connected Services** (`feature/1.7-openapi`, f4224256, 2026-12-23; [connected-services.md](connected-services.md#openapi), `check-openapi.mjs`, a real-dotnet test with NSwag on net10.0)
+- [x] **Entity Framework like EF Core Power Tools** (merge 734cc0e6, 2026-12-22; [entity-framework.md](entity-framework.md#reverse-engineer-database-first), `check-ef-reverse-engineer.mjs`): Reverse Engineer with `efcpt` and Power Tools' `efpt.config.json`, Refresh from Database, Drop Database, Optimize DbContext's folder and namespace
+- [x] **Entity Framework forms and EF6** (`feature/1.7-ef-forms`, 6bfb695e, 2026-12-23; [entity-framework.md](entity-framework.md#the-forms), `check-entity-framework.mjs`, `check-ef6.mjs`, a real-dotnet EF6 6.5.1 test)
+- [x] **Publish to Azure App Service** (`feature/1.7-publish-azure`, 7014c728, 2026-12-23; [publish.md](publish.md#azure-app-service), `check-publish.mjs` against a local ARM and Kudu stand-in): a publish with a real Azure account is a [manual check](manual-testing.md) after the release; not in 1.7: creating apps, slots in the list, Functions and container apps
+- [x] **Local folders as NuGet sources browsed in the manager** (`feature/1.7-local-nuget-sources`, 7337a07f, 2026-12-23; [nuget.md](nuget.md#local-folders-as-package-sources), part `folder` of `check-nuget-feeds.mjs`)
+- [x] **Configuration Manager: a project's own configurations and platforms** ([#143](https://github.com/hempe/vscode-dot-studio/issues/143); merge abe25a7b, 2026-12-23; [configuration-manager.md](configuration-manager.md#a-projects-own-configurations-and-platforms), `check-configuration-grid.mjs`); the gate's Windows run found the tab breaking after its dialogs closed ("destroy is not a function", fdcc019d)
+
+Fixed (the bugs reported after 1.6.0; each with its unit tests and its Playwright check):
+
+- [x] [#135](https://github.com/hempe/vscode-dot-studio/issues/135), [#136](https://github.com/hempe/vscode-dot-studio/issues/136) (merge 22c64f57; check-status-bar-startup, check-open-solution-file), [#137](https://github.com/hempe/vscode-dot-studio/issues/137), [#138](https://github.com/hempe/vscode-dot-studio/issues/138) (merge 02a67b03; check-error-list), [#140](https://github.com/hempe/vscode-dot-studio/issues/140) (merge ff2ad88e; check-external-changes), [#141](https://github.com/hempe/vscode-dot-studio/issues/141) (merge 600baefe, 8ef815a2; check-explorer-location), [#142](https://github.com/hempe/vscode-dot-studio/issues/142) (merge fff1b187; check-finding-solutions), [#144](https://github.com/hempe/vscode-dot-studio/issues/144) (merge b7b282e0; check-activation)
+- [x] [#134](https://github.com/hempe/vscode-dot-studio/issues/134) F5 of a .NET Framework app built for x86 (merge 28389487; the gate added `-nodeReuse:false` to its MSBuild evaluation, 713f3303)
+- [x] [#145](https://github.com/hempe/vscode-dot-studio/issues/145) to [#149](https://github.com/hempe/vscode-dot-studio/issues/149), the Configuration Manager and Test Explorer audit (5406b481, ff2a04d3, d4f5ce7c, 6e33ae1a; check-configuration-grid, check-broken-build, check-test-explorer)
+- [x] [#154](https://github.com/hempe/vscode-dot-studio/issues/154), [#155](https://github.com/hempe/vscode-dot-studio/issues/155), [#156](https://github.com/hempe/vscode-dot-studio/issues/156) from the Contoso tour (16e9590e, 0cdf373a, c9f70256; merge 651ad8e4)
+- [x] [#129](https://github.com/hempe/vscode-dot-studio/issues/129) and the 1.5 review's nit 19 (887e1191, b7cae10c)
+- [x] [#185](https://github.com/hempe/vscode-dot-studio/issues/185) a selection made right after a drop stays (found by the gate's Windows run; fixed on 1.8, 35cf66fc, picked into 1.7)
+
+Also picked from 1.8: Debug Test waits for the debugger before VSTest runs (10a136a9), and `check-dotnet-watch.mjs` reports #114 (dotnet watch holding the source generator on Windows) as an expected failure (cac7e017). Found by the gate and fixed: the Configuration Manager tab breaking after its project dialogs closed (fdcc019d), the C# extension in use when both are installed, `-nodeReuse:false` on F5's x64 evaluation.
+
+Moved to 1.8: the images of the 1.7 features that have none yet (no capture scene for them), and the capture scenes that came out wrong at the gate (see 1.8).

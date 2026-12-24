@@ -12,8 +12,18 @@ import { ShowAllFiles } from './showAllFiles';
 import { projectsNeedingUnloaded } from './projectDependencies';
 import { DebugConfigService } from '../debug/debugConfigService';
 import { NodeIdString } from '../../types/nodeId';
+import { configFileNames } from '../../types/efptConfigFiles';
 
 const log = logger('SolutionTreeService');
+
+/** Whether a project folder has an EF Core Power Tools configuration (`efpt.config.json`, `efpt.<name>.config.json`) */
+function hasEfptConfig(projectDir: string): boolean {
+    try {
+        return configFileNames(fs.readdirSync(projectDir)).length > 0;
+    } catch {
+        return false;
+    }
+}
 
 /**
  * Service responsible for building and managing solution tree structures
@@ -204,6 +214,10 @@ export class SolutionTreeService {
                         itemNode.isTestProject = projectInstance.isTestProject;
                         itemNode.isWebProject = projectInstance.isWebProject;
                         itemNode.usesEntityFramework = projectInstance.usesEntityFramework;
+                        itemNode.usesEntityFramework6 = projectInstance.usesEntityFramework6;
+                        // Reverse Engineer generates C#; Refresh from Database once it saved its configuration
+                        itemNode.canReverseEngineer = /\.csproj$/i.test(absolutePath);
+                        itemNode.hasEfptConfig = itemNode.canReverseEngineer && hasEfptConfig(path.dirname(absolutePath));
                         itemNode.canAddAspireOrchestration = projectInstance.canAddAspireOrchestration;
                         if (projectInstance.kind !== 'dotnet') {
                             // An MSBuild project that is not a .NET project: its files and Build, nothing per type (their #327)
@@ -213,6 +227,9 @@ export class SolutionTreeService {
                             itemNode.isTestProject = false;
                             itemNode.isWebProject = false;
                             itemNode.usesEntityFramework = false;
+                            itemNode.usesEntityFramework6 = false;
+                            itemNode.canReverseEngineer = false;
+                            itemNode.hasEfptConfig = false;
                             itemNode.canAddAspireOrchestration = false;
                             if (projectInstance.filesFromDisk) {
                                 itemNode.filesFromDisk = true;

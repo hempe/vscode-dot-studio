@@ -22,6 +22,6 @@ for (const on of [true, false]) {
         let box;
         for (let i = 0; i < 60 && !(box = await findBox()); i++) await win.waitForTimeout(500);
         if (!box) { await win.screenshot({ path: '/tmp/pw-nuget.png' }); check('the NuGet manager shows "Include prerelease"', false); continue; }
-        await checkEventually(`"Include prerelease" is ${on ? 'checked' : 'unchecked'}`, () => box.isChecked(), checked => checked === on);
+        await checkEventually(`"Include prerelease" is ${on ? 'checked' : 'unchecked'}`, () => box.isChecked({ timeout: 1000 }), checked => checked === on);
     } finally { await app.close(); }
 }

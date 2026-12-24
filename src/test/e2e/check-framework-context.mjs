@@ -47,7 +47,7 @@ const openFile = async name => {
     await win.keyboard.type(name);
     await win.waitForTimeout(1200);
     await win.keyboard.press('Enter');
-    await until(async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim() === name.split('/').pop(), 10);
+    await until(async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim() === name.split('/').pop(), 10);
 };
 /** The C# project context of the active editor, from the language status hover (the `{}` item in the status bar) */
 const projectContext = async () => {
@@ -90,7 +90,7 @@ try {
         // the Dependencies row can be rebuilt while it opens (the project's evaluation arrives): tried again until its categories show
         for (let attempt = 1; attempt <= 5 && !(await libRows()).includes('Frameworks'); attempt++) {
             const appChevron = rowByName(tree, 'App').locator('.expand-icon').first();
-            if (await appChevron.evaluate(e => e.style.transform.includes('rotate(90deg)')).catch(() => false)) { await appChevron.click(); await win.waitForTimeout(800); }
+            if (await appChevron.evaluate(e => e.style.transform.includes('rotate(90deg)'), undefined, { timeout: 1000 }).catch(() => false)) { await appChevron.click(); await win.waitForTimeout(800); }
             await expandPath(win, tree, ['Fw', 'Lib', 'Dependencies']).catch(() => {});
             await win.waitForTimeout(2000);
         }

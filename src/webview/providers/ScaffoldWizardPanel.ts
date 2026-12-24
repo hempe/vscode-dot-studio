@@ -5,8 +5,8 @@ import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
 import { TemplateWizardWebview } from './views/TemplateWizardWebview';
-import { CODEGENERATOR_TOOL, IDENTITY_FILES, SCAFFOLDERS, providerOf } from '../../services/scaffolding/scaffolders';
-import { folderNamespace, newDbContextName, projectSources, scanProjectTypes, usesRazorPages } from '../../services/scaffolding/projectTypes';
+import { CODEGENERATOR_TOOL, IDENTITY_FILES, availableScaffolders, providerOf } from '../../services/scaffolding/scaffolders';
+import { folderNamespace, newDbContextName, projectFeatures, projectSources, scanProjectTypes, usesRazorPages } from '../../services/scaffolding/projectTypes';
 import { findUnregisteredIdentityContext } from '../../services/scaffolding/identityRegistration';
 import { NamespaceService } from '../../services/code/namespaceService';
 import { ScaffoldDeps, relativeFolder, runScaffold } from '../../services/scaffolding/scaffoldService';
@@ -110,6 +110,14 @@ export const scaffoldDeps: ScaffoldDeps = {
     dotnet: (args, cwd) => runProcess('dotnet', args, cwd, { DOTNET_CLI_TELEMETRY_OPTOUT: '1' }),
     log: text => { if (text.trim()) { scaffoldingOutput().appendLine(text.trimEnd()); } },
     exists: file => fs.existsSync(file),
+    readText: file => { try { return fs.readFileSync(file, 'utf8'); } catch { return undefined; } },
+    writeText: async (file, text) => { await fs.promises.writeFile(file, text, 'utf8'); },
+    move: async (from, to) => {
+        await fs.promises.mkdir(path.dirname(to), { recursive: true });
+        await fs.promises.rename(from, to);
+        // The generator's folder, empty once its files moved
+        await fs.promises.rmdir(path.dirname(from)).catch(() => undefined);
+    },
     open: async file => { await vscode.window.showTextDocument(vscode.Uri.file(file)); },
     refresh: async projectPath => {
         const project = SolutionService.getActiveSolution()?.getProject(projectPath);
@@ -141,7 +149,7 @@ async function wizardInit(projectPath: string, folder: string): Promise<Scaffold
     return {
         projectName: path.basename(projectPath, path.extname(projectPath)),
         folder: relativeFolder(projectPath, folder),
-        scaffolders: SCAFFOLDERS,
+        scaffolders: availableScaffolders(projectFeatures(path.dirname(projectPath))),
         models: types.models,
         dbContexts: types.dbContexts,
         newDbContextName: newDbContextName(projectPath, content),

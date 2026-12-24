@@ -120,14 +120,20 @@ describe('PackageBrowseService.getPackageSources', () => {
   <packageSources>
     <add key="Company" value="https://pkgs.company/index.json" />
     <add value="./local-packages" key="Local" />
+    <add key="Off" value="https://off/index.json" />
   </packageSources>
+  <disabledPackageSources>
+    <add key="Off" value="true" />
+  </disabledPackageSources>
 </configuration>`);
 
         const sources = await PackageBrowseService.getPackageSources();
 
+        // a folder's relative path is resolved against the config's folder, as NuGet does; disabledPackageSources is read
         expect(sources).toEqual([
             { name: 'Company', url: 'https://pkgs.company/index.json', enabled: true, isLocal: false },
-            { name: 'Local', url: './local-packages', enabled: true, isLocal: true },
+            { name: 'Local', url: path.join(dir, 'local-packages'), enabled: true, isLocal: true },
+            { name: 'Off', url: 'https://off/index.json', enabled: false, isLocal: false },
         ]);
     });
 

@@ -70,7 +70,7 @@ try {
     await manager.getByRole('tab', { name: 'Installed' }).click();
     await manager.getByText(/Top-level packages \(\d+\)/).waitFor({ timeout: 60000 });
 
-    const waitFor = async (re, seconds = 60) => { for (let i = 0; i < seconds; i++) { if (re.test(await manager.locator('body').innerText())) return true; await win.waitForTimeout(1000); } return false; };
+    const waitFor = async (re, seconds = 60) => { for (let i = 0; i < seconds; i++) { if (re.test(await manager.locator('body').innerText({ timeout: 1000 }).catch(() => ''))) return true; await win.waitForTimeout(1000); } return false; };
     // Authors
     await waitFor(/Serilogby /);
     const item = id => manager.locator('div').filter({ hasText: new RegExp(`^${id.replace('.', '\\.')}by `) }).last();
@@ -88,7 +88,7 @@ try {
     check('the details of Newtonsoft.Json list the advisory links', await until(win, async () => await links() > 0, 15), (await manager.locator('body').innerText()).slice(-800));
     await manager.getByText('WindowsAzure.Storage', { exact: true }).first().click();
     const replacementNamed = details => /(use|instead)[\s\S]{0,80}Azure\.Storage|Azure\.Storage\.Common/i.test(details) && /deprecated/i.test(details);
-    check('the details of WindowsAzure.Storage name the replacement', await until(win, async () => replacementNamed(await manager.locator('body').innerText()), 15), (await manager.locator('body').innerText()).slice(-800));
+    check('the details of WindowsAzure.Storage name the replacement', await until(win, async () => replacementNamed(await manager.locator('body').innerText({ timeout: 1000 })), 15), (await manager.locator('body').innerText()).slice(-800));
 
     // The filter checkboxes
     const countItems = async () => (await manager.getByText(/Top-level packages \((\d+)\)/).first().innerText()).match(/\d+/)[0];
@@ -123,7 +123,7 @@ try {
         await win.waitForTimeout(800);
         for (const id of ['System.Net.Http', 'System.Text.RegularExpressions']) {
             const row = packageRow(manager, id);
-            const labelled = await until(win, async () => /vulnerable: high/.test(await row.innerText()), 60);
+            const labelled = await until(win, async () => /vulnerable: high/.test(await row.innerText({ timeout: 1000 })), 60);
             check(`${id} (4.3.0) is listed as transitive and labelled "vulnerable: high"`, labelled, await row.innerText().catch(e => e.message));
         }
         await transitive.click();
@@ -133,7 +133,7 @@ try {
         const measure = async () => {
             const row = packageRow(manager, 'Microsoft.AspNetCore.TestHost');
             await row.waitFor({ timeout: 60000 });
-            await until(win, async () => /github\.com\/dotnet\/\w+\/tree\//.test(await row.innerText()), 30);
+            await until(win, async () => /github\.com\/dotnet\/\w+\/tree\//.test(await row.innerText({ timeout: 1000 })), 30);
             const list = await listScroll(row);
             return row.evaluate((e, listWidth) => {
                 const description = [...e.querySelectorAll('div')].find(d => getComputedStyle(d).webkitLineClamp === '2');

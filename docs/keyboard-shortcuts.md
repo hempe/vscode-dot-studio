@@ -9,6 +9,7 @@ Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does 
 | Ctrl+F5 | Start Without Debugging: runs the startup project without the debugger | Anywhere, while not debugging |
 | Ctrl+[, S | Sync with Active Document: selects the active editor's file in the Solution Explorer (macOS: Cmd+[, S) | Not in a text editor or the terminal (Ctrl+[ is VS Code's Outdent Line there; use the ⇄ button or the command palette) |
 | Ctrl+K, Ctrl+E | Code Cleanup of the open C# file (macOS: Cmd+K, Cmd+E) | C# editor |
+| Ctrl+Alt+E | Exception Settings: the exception types the debugger breaks on ([Exception Settings](run-and-debug.md#exception-settings)) | In a .NET workspace |
 | Ctrl+Alt+L | Focus Solution Explorer. Some Linux desktops (XFCE, KDE) lock the screen with it; rebind one or the other | Anywhere |
 | Ctrl+C | Copy the file or folder (macOS: Cmd+C) | Solution Explorer |
 | Ctrl+X | Cut the file or folder (Paste moves it) (macOS: Cmd+X) | Solution Explorer |
@@ -20,6 +21,7 @@ Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does 
 | Shift+Alt+A | Add > Existing Item... | Solution Explorer, on a project or folder |
 | Shift+Alt+A | Add > Existing Item... on the solution or a solution folder: an existing file as a solution item | Solution Explorer, on the solution or a solution folder |
 | Alt+Enter | Properties of the project: its Properties tab (Application, Build, Package, Debug) | Solution Explorer, on a project |
+| F4 | Properties of the file: Build Action, Copy to Output Directory, Custom Tool ([File Properties](file-properties.md)) | Solution Explorer, on a file |
 | Alt+Up | Move Up: one place up in the F# compile order ([F# compile order](solution-explorer.md#f-compile-order)) | Solution Explorer, on a file or folder of an F# project |
 | Alt+Down | Move Down: one place down in the F# compile order | Solution Explorer, on a file or folder of an F# project |
 
