@@ -10,8 +10,15 @@
   "startup-projects-tab:the table lists every project of the solution": "step:7.5/a-profile-of-every-project",
   "startup-projects-tab:\"Unsaved changes\" shows for the new profile": "step:7.5/unsaved",
   "startup-projects-tab:the profile is active: launch.json has the Startup compound with both projects": "step:7.7/active",
+  "startup-projects-tab:Apply writes it to Contoso.slnLaunch.user": "step:7.7/profile-written",
   "dotnet-watch:the startup project is \"Shop.Web: http\"": "step:7.1/startup-item",
   "dotnet-watch:a terminal \"Shop.Web (watch)\" with the flame icon": "step:7.13/watch-terminal",
+  "dotnet-watch:the app answers on the profile's ${url}": "step:7.13/watch-terminal",
   "dotnet-watch:a Razor edit: the page shows \"Razor two\"": "step:7.13/edit-applied",
-  "dotnet-watch:the terminal says the edit was applied (\"Hot reload succeeded\" or \"changes applied\")": "step:7.13/edit-applied"
+  "dotnet-watch:the terminal says the edit was applied (\"Hot reload succeeded\" or \"changes applied\")": "step:7.13/edit-applied",
+  "dotnet-watch:port ${httpPort} is free again": "step:7.14/stopped",
+  "attach:typing the port ${dllPort} leaves its process only": "step:7.10/filters",
+  "exception-settings:${label}: Ctrl+Alt+E opens the Exception Settings tab": "step:7.17/columns-and-note",
+  "exception-settings:${label}: Visual Studio's columns (Break When Thrown, Exception, Additional Actions)": "step:7.17/columns-and-note",
+  "exception-settings:${label}: the root row shows the dash (some types checked)": "step:7.21/ticked-and-dash"
 }
