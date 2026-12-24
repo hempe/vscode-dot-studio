@@ -4,6 +4,8 @@ import { parseToolSettingsCommands } from './dotnetTools';
 const END_OF_CENTRAL_DIRECTORY = 0x06054b50;
 const CENTRAL_ENTRY = 0x02014b50;
 const LOCAL_HEADER = 0x04034b50;
+/** A real DotnetToolSettings.xml has a few hundred bytes */
+const MAX_SETTINGS_BYTES = 1024 * 1024;
 const SETTINGS = /^tools\/[^/]+\/[^/]+\/DotnetToolSettings\.xml$/i;
 
 /**
@@ -36,7 +38,11 @@ export function toolCommandsFromNupkg(nupkg: Buffer): string[] {
             if (SETTINGS.test(name) && nupkg.readUInt32LE(localOffset) === LOCAL_HEADER) {
                 const start = localOffset + 30 + nupkg.readUInt16LE(localOffset + 26) + nupkg.readUInt16LE(localOffset + 28);
                 const data = nupkg.subarray(start, start + size);
-                const xml = (method === 8 ? zlib.inflateRawSync(data) : data).toString('utf8');
+                if (method !== 8 && data.length > MAX_SETTINGS_BYTES) {
+                    return [];
+                }
+                // A package from a feed: a settings file that unzips to more is no real one (a zip bomb fails here)
+                const xml = (method === 8 ? zlib.inflateRawSync(data, { maxOutputLength: MAX_SETTINGS_BYTES }) : data).toString('utf8');
                 return parseToolSettingsCommands(xml);
             }
             at += 46 + nameLength + extraLength + commentLength;

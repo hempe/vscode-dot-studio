@@ -1,4 +1,4 @@
-// import React, { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { formatAuthors } from "../shared";
 import { LocalNuGetPackage, PackageAdvisory } from "../../../types/nuget";
 import { t } from "../../shared/i18n";
@@ -7,6 +7,15 @@ interface NugetDetailProps {
     selectedPackage: LocalNuGetPackage;
     advisory?: PackageAdvisory;
     mappedSources?: string[];
+}
+
+const LINK_STYLE: CSSProperties = { color: 'var(--vscode-textLink-foreground)', textDecoration: 'none' };
+
+/** A URL from the feed (written by whoever published the package): a link only for http(s), else text (no vscode:, command: or file: links) */
+function FeedLink({ url, style }: { url: string; style?: CSSProperties }) {
+    return /^https?:\/\//i.test(url)
+        ? <a href={url} target="_blank" rel="noopener noreferrer" style={style}>{url}</a>
+        : <span>{url}</span>;
 }
 
 export default function NugetDetail({ selectedPackage, advisory, mappedSources }: NugetDetailProps) {
@@ -24,7 +33,7 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                     </div>
                     {advisory.vulnerabilities.map(vulnerability => (
                         <div key={vulnerability.url}>
-                            {vulnerability.severity}: <a href={vulnerability.url}>{vulnerability.url}</a>
+                            {vulnerability.severity}: <FeedLink url={vulnerability.url} />
                         </div>
                     ))}
                 </div>
@@ -245,17 +254,7 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                                 padding: '8px 12px',
                                 color: 'var(--vscode-foreground)'
                             }}>
-                                <a
-                                    href={selectedPackage.projectUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{
-                                        color: 'var(--vscode-textLink-foreground)',
-                                        textDecoration: 'none'
-                                    }}
-                                >
-                                    {selectedPackage.projectUrl}
-                                </a>
+                                <FeedLink url={selectedPackage.projectUrl} style={LINK_STYLE} />
                             </div>
                         </div>
                     )}
@@ -284,17 +283,7 @@ export default function NugetDetail({ selectedPackage, advisory, mappedSources }
                                 padding: '8px 12px',
                                 color: 'var(--vscode-foreground)'
                             }}>
-                                <a
-                                    href={selectedPackage.licenseUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{
-                                        color: 'var(--vscode-textLink-foreground)',
-                                        textDecoration: 'none'
-                                    }}
-                                >
-                                    {selectedPackage.licenseUrl}
-                                </a>
+                                <FeedLink url={selectedPackage.licenseUrl} style={LINK_STYLE} />
                             </div>
                         </div>
                     )}
