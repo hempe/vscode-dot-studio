@@ -116,3 +116,13 @@ Sources:
 - "Trim unused code" / "Trimmed": "Cortar código não utilizado" / "Cortado"; the .NET pt-br docs may say "corte" or keep "trimming".
 - Sentences built from English fragments: "{0} {1}s, also in the Solution Explorer" ({1} a severity word) became `{0}: todos do tipo "{1}", também no Gerenciador de Soluções`, as in German.
 - Keys in prose: "Ctrl+F5", "Ctrl+." stay as written (the Brazilian keyboard says Ctrl).
+
+## Added with 1.7–1.9 (2026-12-24), doubts for the review
+
+- Error List context menu: Go To Location "Ir para Local", Show Error Help "Mostrar Ajuda do Erro", Copy "Copiar" (from memory of VS's pt-br Error List).
+- OpenAPI: OpenAPI Reference "Referência de OpenAPI" (as "Referência de Serviço"), View Generated Code "Exibir Código Gerado", operation / schema "operação" / "esquema", tag "marca" (as for container tags above).
+- Configuration Manager: `<New...>` / `<Edit...>` / `<Empty>` "<Novo...>" / "<Editar...>" / "<Vazio>"; Create new project configurations "Criar novas configurações de projeto" (VS's check box, from memory).
+- Azure publish: App Service "Serviço de Aplicativo do Azure" (Azure's pt-br product name; developers may expect "Azure App Service"), App "Aplicativo", Subscription "Assinatura", Resource group "Grupo de recursos", deploy "implantar", Zip deploy "Implantação zip", Web Deploy unchanged, slot "slot", roles "Colaborador do Site" / "Colaborador" (from memory), Azure CLI "CLI do Azure", Azure portal "portal do Azure".
+- Sign in "Entrar", signed in "Conectado" (Microsoft's pt-br); credential provider "provedor de credenciais" in running text, the product "Azure Artifacts Credential Provider" stays English.
+- Fix It "Corrigir"; Start Again "Iniciar Novamente"; Learn More "Saiba Mais"; Browser "Navegador".
+- Language of code generation and of templates: "linguagem" (programming language), not "idioma".
