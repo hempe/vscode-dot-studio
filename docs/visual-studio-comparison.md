@@ -118,7 +118,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 ## Planned, and what changes it
 
 - **Planned:** per-framework packages for multi-targeted projects ([the roadmap](roadmap.md#per-framework-packages-hard-and-error-prone-so-last)), only if the team's real project files need it.
-- **To be built when someone opens an issue:** Solution Explorer search, Docker profiles, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
+- **To be built when someone opens an issue:** Solution Explorer search, Docker profiles, refactorings the Roslyn server lacks, accessibility of the views.
 - **Not possible today:** Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it); running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
 
 ## How the pieces fit together
