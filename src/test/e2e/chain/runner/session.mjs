@@ -77,6 +77,9 @@ export class Session {
         }
         const { app, win } = await L.launch(this.ws, {
             ...options, userSettings: { ...chainProfile(), ...(options.userSettings ?? {}), ...userSettings }, env,
+            // no OS keyring on CI's Linux runner (no desktop's secret service): without this VS Code's "An OS keyring couldn't be
+            // identified" dialog covered the Publish tab at the first secret (8.17, run 51665817193); the refactoring checks do the same
+            args: ['--password-store=basic', ...(options.args ?? [])],
             // a capture run as capture.sh: with the C# extension (its CodeLens and no hint that one is missing)
             ...(this.capture ? { extensionPath: null, csharp: options.csharp ?? true } : {}),
         });
