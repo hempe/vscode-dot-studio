@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { SolutionTreeProps } from '../types';
-import { TreeNode } from './TreeNode/TreeNode';
+import { TreeNode, treeRowId } from './TreeNode/TreeNode';
 import { LoadingBar } from '../../shared/LoadingBar';
 import { logger } from '../../shared/logger';
 import { nodeIdToKey, keyToNodeId } from '../../shared/nodeIdUtils';
@@ -15,6 +15,7 @@ import { DiagnosticsHint } from './DiagnosticsHint';
 import { describeMarker } from './TreeNode/diagnosticMarker';
 import { isCopyDrag } from '../../shared/dragCopyKey';
 import { CLIPBOARD_NODE_TYPES } from './clipboardEvents';
+import { t } from '../../shared/i18n';
 
 const log = logger('SolutionTree');
 /** The extension's messages the tree handles itself; useVsCodeApi handles the others */
@@ -508,6 +509,9 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                     const currentNode = flatNodes[currentIndex].node;
                     if ((currentNode.children || currentNode.hasChildren) && !currentNode.expanded) {
                         handleToggleExpand(currentNode.nodeId, currentNode.type);
+                    } else if (currentNode.expanded && flatNodes[currentIndex + 1]?.level === flatNodes[currentIndex].level + 1) {
+                        // Open already: to its first child (VS Code's and Visual Studio's trees)
+                        setFocusedNodeId(flatNodes[currentIndex + 1].node.nodeId);
                     }
                     break;
                 case 'ArrowLeft':
@@ -677,6 +681,11 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
             ref={treeRef}
             className="solution-tree"
             tabIndex={0}
+            // VS Code's tree: the focus stays on the tree, the focused row is its active descendant (screen readers read that row)
+            role="tree"
+            aria-label={t('Solution Explorer')}
+            aria-multiselectable={true}
+            aria-activedescendant={focusedNodeId && flatNodes.some(item => item.node.nodeId === focusedNodeId) ? treeRowId(focusedNodeId) : undefined}
             data-vscode-context={JSON.stringify({ preventDefaultContextMenuItems: true })}
             onMouseOver={e => {
                 // Below the last row: no row is hovered (a row's own handler sets it)
@@ -691,6 +700,18 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
             }}
             onMouseLeave={() => setHoveredNodeId(undefined)}
             onScroll={() => setHint(undefined)}
+            onContextMenu={e => {
+                // The menu key or Shift+F10: the browser opens the context menu on the focused element, the tree itself, whose menu is
+                // empty. It goes to the focused row instead (its menu, at the row), as a right-click on the row would
+                const row = e.target === e.currentTarget && focusedNodeId ? document.getElementById(treeRowId(focusedNodeId)) : null;
+                if (!row) {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                const box = row.getBoundingClientRect();
+                row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 24, clientY: box.top + box.height / 2 }));
+            }}
             onDragLeave={e => {
                 // Leaving the tree, not just moving from one row to the next
                 if (!treeRef.current?.contains(e.relatedTarget as Node | null)) {
@@ -700,11 +721,13 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
             }}
         >
             <LoadingBar visible={showLoadingBar} />
-            {treeNodes.map((node) => (
+            {treeNodes.map((node, index) => (
                 <TreeNode
                     key={nodeIdToKey(node.nodeId)}
                     node={node}
                     level={0}
+                    posInSet={index + 1}
+                    setSize={treeNodes.length}
                     onProjectAction={stable.projectAction}
                     onToggleExpand={stable.toggleExpand}
                     onNodeClick={stable.nodeClick}

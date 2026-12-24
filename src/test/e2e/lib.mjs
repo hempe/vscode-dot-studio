@@ -32,6 +32,8 @@ export { contextMenu, contextMenuOn, menuLabels, openContextMenu, pickMenu, rena
 export { dragRow, effectsOver, printDragLog, recordDragEvents, startRowDrag, takeDragEvents } from './lib/drag.mjs';
 // The palette, Quick Open, quick picks, input boxes, the file dialog, notifications, dialogs, editor tabs, webview frames
 export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, modal, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForToast } from './lib/workbench.mjs';
+// axe-core in a webview's frame (accessibility)
+export { AXE_TAGS, runAxe } from './lib/axe.mjs';
 // Terminals
 export { DOTNET_IN_TERMINAL, terminalText } from './lib/terminal.mjs';
 // The checks' Ctrl shortcuts spelled for macOS (Cmd there)

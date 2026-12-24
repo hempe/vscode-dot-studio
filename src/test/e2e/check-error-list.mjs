@@ -60,9 +60,9 @@ try {
     // Column filters: the filter icon of Code, Project and File opens its list of values; unticking one hides its rows
     // (File is relative to the project, with the system's separator: Orders\Order.cs on Windows, as Visual Studio writes it)
     const filterButton = column => el.getByRole('button', { name: `Filter ${column}`, exact: true });
-    const menu = el.locator('.menu[role=menu]');
+    const menu = el.locator('.menu[role=group]');
     const closeMenu = async () => { await el.getByLabel('Search Error List').click(); await menu.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {}); };
-    for (const [column, value, left] of [['code', 'CS0168', ['CS8602']], ['file', join('Orders', 'Order.cs'), ['CS8602']], ['project', undefined, []]]) {
+    for (const [column, value, left] of [['Code', 'CS0168', ['CS8602']], ['File', join('Orders', 'Order.cs'), ['CS8602']], ['Project', undefined, []]]) {
         await filterButton(column).click();
         const values = (await menu.locator('label').allInnerTexts()).map(v => v.trim());
         check(`the filter of ${column} lists its values`, values[0] === '(Select all)' && values.length >= 2 && (!value || values.includes(value)), JSON.stringify(values));

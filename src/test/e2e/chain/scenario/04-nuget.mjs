@@ -694,8 +694,8 @@ export default {
                 await ctx.hold(2);
                 // Shop.Core.XUnit2Tests ticked, the newest version, Set for This Project Only: a VersionOverride in that project, no question
                 // (vscrui's checkbox: a label drawn over a hidden input)
-                const row = manager.locator('div').filter({ has: manager.getByText('Shop.Core.XUnit2Tests', { exact: true }) }).filter({ has: manager.locator('label.vscrui-checkbox') }).last();
-                await row.locator('label.vscrui-checkbox').first().click();
+                const row = manager.locator('div').filter({ has: manager.getByText('Shop.Core.XUnit2Tests', { exact: true }) }).filter({ has: manager.locator('label.checkbox') }).last();
+                await row.locator('label.checkbox').first().click();
                 await ctx.waitFor(() => row.getByRole('checkbox').first().isChecked(), 10, 200);
                 await versionDropdown(manager).locator('.vscrui-checkbox__trigger').click();
                 const newest = versionDropdown(manager).locator('.vscrui-checkbox__listbox__item').first();

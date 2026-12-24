@@ -41,7 +41,7 @@ try {
     await closeHint(win, tree);
     let page;
     const pick = async (label, option) => {
-        await page.getByRole('button', { name: label, exact: true }).click();
+        await page.getByRole('combobox', { name: label, exact: true }).click();
         await page.getByRole('option', { name: option, exact: true }).click();
     };
     const apply = page => page.getByRole('button', { name: 'Apply', exact: true });
