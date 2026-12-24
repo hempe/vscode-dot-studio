@@ -1,5 +1,5 @@
 // docs/entity-framework.md, "Reverse Engineer (database-first)" against database servers: SQL Server and PostgreSQL, each in a throwaway
-// Docker container (mcr.microsoft.com/mssql/server:2022-latest, postgres:17-alpine; named shinobi-check-*, on a free port Docker picks,
+// Docker container (lib-db-servers.mjs: mcr.microsoft.com/mssql/server:2022-latest, postgres:17-alpine; named shinobi-check-*, on a free port Docker picks,
 // removed at the end, also when the check fails or is ended). Needs Docker with Linux containers: without it (Windows runners) the check
 // says SKIP and passes. On a copy of src/__fixtures__/reverse-engineer-servers (Shop.SqlServer and Shop.Postgres: C# libraries without
 // Entity Framework), with a throwaway HOME (efcpt goes into the copy's tool manifest through the question).
@@ -15,53 +15,22 @@
 // Restores from nuget.org; pulls the images when they are not there.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { platform } from 'node:process';
-import { spawnSync } from 'node:child_process';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, findFrame, modal, editorTabs, waitForToast, clearToasts, isolateHome, sh, settle, part, check, rowByName,
 } from './lib.mjs';
+import { CONTAINERS, PASSWORD, dockerWorks, removeContainers, removeStaleContainers, startContainer } from './lib-db-servers.mjs';
 
-const docker = (...args) => spawnSync('docker', args, { encoding: 'utf8', timeout: 600000 });
-const dockerWorks = () => {
-    if (platform === 'win32') return false;
-    const info = docker('info', '--format', '{{.OSType}}');
-    return info.status === 0 && info.stdout.trim() === 'linux';
-};
 if (!dockerWorks()) {
     console.log('SKIP  Reverse Engineer against SQL Server and PostgreSQL: no Docker with Linux containers here (Windows runners have none)');
     process.exit(0);
 }
-
-// Containers of an earlier run that was killed (its time budget ends the process without its exit handler)
-for (const stale of docker('ps', '-a', '--filter', 'name=shinobi-check-', '--format', '{{.Names}}').stdout.split('\n').filter(Boolean)) {
-    const pid = Number(/^shinobi-check-(?:sqlserver|postgres)-(\d+)-/.exec(stale)?.[1]);
-    let alive = false;
-    try { process.kill(pid, 0); alive = true; } catch { /* gone */ }
-    if (pid && !alive) docker('rm', '-f', stale);
-}
-
-/** The containers this check started: removed at the end, also when it fails or is ended (its time budget) */
-const containers = [];
-const removeContainers = () => { for (const name of containers.splice(0)) docker('rm', '-f', name); };
-process.on('exit', removeContainers);
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { removeContainers(); process.exit(1); });
-
-const PASSWORD = 'Shinobi_Check_9f3!';
-/** Starts a container with the port published on a free port of 127.0.0.1; returns its name and that port */
-function startContainer(kind, image, port, env) {
-    const name = `shinobi-check-${kind}-${process.pid}-${Date.now()}`;
-    containers.push(name);
-    const run = docker('run', '-d', '--name', name, '-p', `127.0.0.1::${port}`, ...Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]), image);
-    if (run.status !== 0) throw new Error(`docker run ${image} failed: ${run.stderr}`);
-    const published = docker('port', name, `${port}/tcp`).stdout.trim().split('\n')[0];
-    return { name, port: Number(published.split(':').pop()) };
-}
+removeStaleContainers();
 
 const SERVERS = [
     {
         key: 'sqlserver', project: 'Shop.SqlServer', providerLabel: 'SQL Server', image: 'mcr.microsoft.com/mssql/server:2022-latest', port: 1433,
         env: { ACCEPT_EULA: 'Y', MSSQL_SA_PASSWORD: PASSWORD, MSSQL_MEMORY_LIMIT_MB: '1024' },
-        query: (name, sql, database = 'Shop') => docker('exec', name, '/opt/mssql-tools18/bin/sqlcmd', '-C', '-b', '-S', 'localhost', '-U', 'sa', '-P', PASSWORD, '-d', database, '-Q', sql),
+        query: (name, sql, database = 'Shop') => CONTAINERS.sqlserver.query(name, sql, database),
         create: c => {
             c.query('CREATE DATABASE Shop', 'master');
             return c.query(`CREATE TABLE dbo.Customers (Id int PRIMARY KEY, Name nvarchar(50) NOT NULL);
@@ -81,7 +50,7 @@ const SERVERS = [
     {
         key: 'postgres', project: 'Shop.Postgres', providerLabel: 'PostgreSQL', image: 'postgres:17-alpine', port: 5432,
         env: { POSTGRES_PASSWORD: PASSWORD, POSTGRES_DB: 'shop' },
-        query: (name, sql) => docker('exec', name, 'psql', '-U', 'postgres', '-d', 'shop', '-v', 'ON_ERROR_STOP=1', '-c', sql),
+        query: (name, sql) => CONTAINERS.postgres.query(name, sql, 'shop'),
         create: c => c.query(`CREATE TABLE customers (id int PRIMARY KEY, name text NOT NULL);
             CREATE TABLE orders (id int PRIMARY KEY, customer_id int NOT NULL REFERENCES customers(id), total numeric(10,2) NOT NULL);
             CREATE VIEW big_orders AS SELECT id, total FROM orders WHERE total > 100;
@@ -99,10 +68,6 @@ const SERVERS = [
 
 // The servers first (pulling SQL Server's image takes a while on a fresh runner), while nothing else runs
 for (const server of SERVERS) {
-    if (docker('image', 'inspect', server.image).status !== 0) {
-        const pull = docker('pull', '-q', server.image);
-        if (pull.status !== 0) throw new Error(`docker pull ${server.image} failed: ${pull.stderr}`);
-    }
     Object.assign(server, startContainer(server.key, server.image, server.port, server.env));
     server.query = server.query.bind(null, server.name);
 }

@@ -706,8 +706,10 @@
       ],
       "checks": [
         "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef6.mjs",
-        "src/test/e2e/check-ef-reverse-engineer*.mjs"
+        "src/test/e2e/check-ef6*.mjs",
+        "src/test/e2e/check-ef-reverse-engineer*.mjs",
+        "src/test/e2e/check-ef-servers.mjs",
+        "src/test/e2e/lib-db-servers.mjs"
       ]
     },
     "grpc": {

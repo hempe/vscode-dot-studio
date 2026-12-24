@@ -1001,6 +1001,27 @@
         "ef-reverse-engineer-servers:${server.providerLabel}: ${server.project} still builds"
       ]
     },
+    "ef-servers": {
+      "file": "src/test/e2e/check-ef-servers.mjs",
+      "ids": [
+        "ef-servers:the fixture restores (EF Core 10 with the SQL Server and the Npgsql provider)",
+        "ef-servers:(the form ${title}: ${project} opens)",
+        "ef-servers:dotnet-ef is missing: the question installs it for the repository",
+        "ef-servers:${label}: the form lists ShopContext",
+        "ef-servers:${label}: Enter runs it, the form closes",
+        "ef-servers:${label}: the migration files appear",
+        "ef-servers:${label}: the migrations are read with the database (it does not exist yet)",
+        "ef-servers:${label}: the target is the last migration",
+        "ef-servers:${label}: forward, no question",
+        "ef-servers:${label}: the database ${database} has the Products table and the migrations history",
+        "ef-servers:${label}: with Initial applied (${migrationId(project, 'Initial')})",
+        "ef-servers:${label}: the migrations are listed",
+        "ef-servers:${label}: Idempotent: an unsaved SQL editor with CREATE TABLE ${table} inside the check of __EFMigrationsHistory",
+        "ef-servers:${label}: the database is there before",
+        "ef-servers:${label}: Run asks, naming the database and its server",
+        "ef-servers:${label}: Drop Database deletes it on the server"
+      ]
+    },
     "ef6": {
       "file": "src/test/e2e/check-ef6.mjs",
       "ids": [
@@ -1027,6 +1048,29 @@
         "ef6:with EF Core: dotnet ef",
         "ef6:EF6: its fields and the ef6 command line",
         "ef6:no output folder with EF6"
+      ]
+    },
+    "ef6-servers": {
+      "file": "src/test/e2e/check-ef6-servers.mjs",
+      "ids": [
+        "ef6-servers:the fixture restores (EntityFramework 6.5.1 for net10.0 and net48)",
+        "ef6-servers:(the form ${title}: ${project} opens)",
+        "ef6-servers:(no other question)",
+        "ef6-servers:${project}: the form finds the DbContext",
+        "ef6-servers:${project}: the command line of the package's ef6",
+        "ef6-servers:${project}: Run closes the form",
+        "ef6-servers:${project}: the build, then ef6: Migrations/Configuration.cs",
+        "ef6-servers:${project}: the migrations configuration found",
+        "ef6-servers:${project}: Enter runs it, the form closes",
+        "ef6-servers:${project}: the migration's .cs, .Designer.cs and .resx",
+        "ef6-servers:${project}: the provider of the connection string is System.Data.SqlClient",
+        "ef6-servers:${project}: the command line passes it (--connection-string, --connection-provider)",
+        "ef6-servers:${project}: Run closes the form (the last migration: no question)",
+        "ef6-servers:${project}: the database ${db} has the Blogs table and __MigrationHistory",
+        "ef6-servers:${project}: with Initial applied (${migrationId(project, 'Initial')})",
+        "ef6-servers:net48 outside Windows: the command line runs ef6.dll on .NET with the host's deps.json against a copy of the build",
+        "ef6-servers:the project got EmbeddedResourceUseDependentUponConvention (an SDK-style .NET Framework project needs it for the migrations' .resx)",
+        "ef6-servers:ef6.exe under Mono still fails in ForwardingProxy (when this fails, Mono runs it now)"
       ]
     },
     "emit-generated": {
