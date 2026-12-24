@@ -1,5 +1,5 @@
 import {
-    BUILTIN_ITEMS, builtinItemContent, itemBaseName, namespaceSegment, projectLanguage, replaceNamespace,
+    BUILTIN_ITEMS, VB_ITEMS, builtinItemContent, itemBaseName, namespaceSegment, projectLanguage, replaceNamespace, vbItemContent,
 } from '../../../../services/templates/itemTemplates';
 
 describe('built-in items', () => {
@@ -12,6 +12,21 @@ describe('built-in items', () => {
     it('writes a file-scoped namespace and an empty type', () => {
         expect(builtinItemContent('record', 'Customer', 'Demo.Models')).toBe('namespace Demo.Models;\n\npublic record Customer\n{\n}\n');
         expect(builtinItemContent('interface', 'IRepository', 'Demo', '\r\n')).toBe('namespace Demo;\r\n\r\npublic interface IRepository\r\n{\r\n}\r\n');
+    });
+});
+
+describe('Visual Basic items (#195)', () => {
+    it('offers Visual Studio\'s Class, Interface, Module and Code File with its default names', () => {
+        expect(VB_ITEMS.map(item => [item.label, item.defaultName])).toEqual([
+            ['Class', 'Class1.vb'], ['Interface', 'Interface1.vb'], ['Module', 'Module1.vb'], ['Code File', 'CodeFile1.vb'],
+        ]);
+    });
+
+    it('writes the type as Visual Studio does: no namespace (the project\'s root namespace applies), an empty body', () => {
+        expect(vbItemContent('vbClass', 'Customer')).toBe('Public Class Customer\n\nEnd Class\n');
+        expect(vbItemContent('vbInterface', 'IRepository', '\r\n')).toBe('Public Interface IRepository\r\n\r\nEnd Interface\r\n');
+        expect(vbItemContent('vbModule', 'Helpers')).toBe('Module Helpers\n\nEnd Module\n');
+        expect(vbItemContent('vbCodeFile', 'Anything')).toBe('');
     });
 });
 

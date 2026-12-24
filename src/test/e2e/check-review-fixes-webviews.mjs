@@ -43,6 +43,8 @@ try {
     let tree = await openSolutionExplorer(win);
 
     await part('(2) Alt alone', async () => {
+        // macOS has no menu bar in the window (the system's menu bar at the top of the screen), nothing Alt could open
+        if (process.platform === 'darwin') { console.log('SKIP  Alt alone: macOS has no menu bar in the window'); return; }
         // The control: Alt in the workbench (the empty editor area) focuses the menu bar
         await win.locator('.part.editor').click();
         await win.keyboard.press('Alt');
@@ -109,13 +111,13 @@ try {
         await until(win, async () => (await header()).length > 0, 20);
         const first = (await header()).trim();
         await win.keyboard.press('ArrowDown');
-        await checkEventually('Down selects the next row', () => rows.nth(1).getAttribute('aria-selected'), selectedNow => selectedNow === 'true',
+        await checkEventually('Down selects the next row', () => rows.nth(1).getAttribute('aria-selected', { timeout: 1000 }), selectedNow => selectedNow === 'true',
             { detail: () => 'the selected row is another one' });
-        await checkEventually('and the details show its package', async () => ({ second: (await header()).trim(), row: await rows.nth(1).innerText() }),
+        await checkEventually('and the details show its package', async () => ({ second: (await header()).trim(), row: await rows.nth(1).innerText({ timeout: 1000 }) }),
             ({ second, row }) => second !== first && row.includes(second), { detail: ({ second }) => `${first} -> ${second}` });
         await win.keyboard.press('ArrowUp');
         await checkEventually('Up selects the row before again, the details follow',
-            async () => ({ selectedNow: await rows.nth(0).getAttribute('aria-selected'), shown: (await header()).trim() }),
+            async () => ({ selectedNow: await rows.nth(0).getAttribute('aria-selected', { timeout: 1000 }), shown: (await header()).trim() }),
             ({ selectedNow, shown }) => selectedNow === 'true' && shown === first);
 
         // README: five packages clicked fast, the README tab shows the last one's
@@ -152,7 +154,7 @@ try {
         const csproj = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
         check(`Install adds ${id} to Shop.Core`, await until(win, async () => readFileSync(csproj, 'utf8').includes(`Include="${id}"`), 180), readFileSync(csproj, 'utf8'));
         await checkEventually('after the install Browse still lists the same results',
-            async () => ({ after: await ids(), browse: await manager.getByRole('tab', { name: 'Browse', exact: true }).getAttribute('aria-selected') }),
+            async () => ({ after: await ids(), browse: await manager.getByRole('tab', { name: 'Browse', exact: true }).getAttribute('aria-selected', { timeout: 1000 }) }),
             ({ after, browse }) => JSON.stringify(after) === JSON.stringify(before) && browse === 'true',
             { timeout: 10000, detail: ({ after }) => JSON.stringify({ before: before.slice(0, 6), after: after.slice(0, 6) }) });
     });
@@ -166,7 +168,7 @@ try {
         manager = await openNuGetManager(win);
         if (!manager) throw new Error('the NuGet manager did not open again');
         await manager.getByRole('tab', { name: 'Browse', exact: true }).click();
-        const source = manager.getByRole('button', { name: 'Package source', exact: true });
+        const source = manager.getByRole('combobox', { name: 'Package source', exact: true });
         await until(win, async () => await source.isEnabled({ timeout: 1000 }), 60);
         await source.click();
         await manager.getByRole('option', { name: 'Unreachable', exact: true }).click();

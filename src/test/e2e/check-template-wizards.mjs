@@ -4,6 +4,8 @@
 // Visual Studio makes it); the second Add New Project lists the template used before under "Recently used"; a category shows only its templates;
 // the solution builds with everything the wizards added.
 // #124: Add New Item into the collapsed folder "Admin Tools" opens it and selects the new file, as Visual Studio does.
+// #195: the language filter (C# at first, then the language used last), an F# console app and a Visual Basic class library from the wizard, an F# source
+// file added above Program.fs (the .fsproj's compile order), the Visual Basic Class and Module items; they build with the rest.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -66,11 +68,17 @@ try {
         check('the tree shows the new files in Admin Tools', await until(async () => (await Promise.all(['IThing.cs', 'Price.cs', 'Size.cs', 'Point.cs'].map(name => rowInfo(tree, name)))).every(Boolean)));
     });
 
-    const addProject = async (node, template, name, framework, inspect) => {
+    // The wizard starts on the language used last (#195), which the profile template of an earlier run can keep: each call picks its language
+    const pickLanguage = async (wiz, label) => {
+        await wiz.locator('[aria-haspopup=listbox][aria-label="Language"]').click();
+        await wiz.getByRole('listbox', { name: 'Language' }).getByRole('option', { name: label, exact: true }).click();
+    };
+    const addProject = async (node, template, name, framework, inspect, language = 'C#') => {
         await contextMenu(win, tree, node, ['Add', 'New Project...']);
         const wiz = await findFrame(win, /Add New Project/, 60);
         await win.waitForTimeout(1000);
         if (inspect) await inspect(wiz);
+        await pickLanguage(wiz, language);
         await wiz.getByPlaceholder('Search templates').fill(template);
         await win.waitForTimeout(800);
         await wiz.locator('[role=listbox] [role=option]').filter({ hasText: new RegExp(`^${template}`) }).first().click();
@@ -116,6 +124,64 @@ try {
         check('inside src in the solution file', await until(() => /<Folder Name="\/src\/">[^]*?Tool2\.csproj[^]*?<\/Folder>/.test(slnx()), 30), slnx());
     });
 
+    await part('F# and Visual Basic projects (#195)', async () => {
+        const language = async (wiz, pick) => {
+            const shown = (await wiz.locator('[aria-haspopup=listbox][aria-label="Language"]').innerText()).trim();
+            if (pick) await pickLanguage(wiz, pick);
+            return shown;
+        };
+        const consoleLanguages = async wiz => {
+            const list = wiz.getByRole('listbox', { name: 'Templates' });
+            return (await list.locator('[role=option]').filter({ hasText: /^Console App/ }).locator('.meta').allInnerTexts()).map(meta => meta.split(' · ')[0]);
+        };
+        const fsLocation = await addProject('Contoso', 'Console App', 'FsTool', undefined, async wiz => {
+            await until(async () => (await wiz.getByRole('listbox', { name: 'Templates' }).getByRole('option').count()) > 3, 30);
+            // C# was the language of the projects made before (in a fresh profile it is also the first one)
+            check('the language filter starts on C#, the language used last, and Console App is listed in C# only', await language(wiz) === 'C#' && JSON.stringify(await consoleLanguages(wiz)) === '["C#"]', `${await language(wiz)} ${JSON.stringify(await consoleLanguages(wiz))}`);
+            await language(wiz, 'All languages');
+            const all = await consoleLanguages(wiz);
+            check('All languages lists Console App in C#, F# and Visual Basic', ['C#', 'F#', 'Visual Basic'].every(l => all.includes(l)), JSON.stringify(all));
+            await language(wiz, 'F#');
+            check('F# lists the F# Console App only', JSON.stringify(await consoleLanguages(wiz)) === '["F#"]', JSON.stringify(await consoleLanguages(wiz)));
+        }, 'F#');
+        const fsproj = join(ws.folder, fsLocation, 'FsTool.fsproj');
+        check('Add New Project makes the F# console app FsTool.fsproj', await until(() => existsSync(fsproj), 120), `${fsLocation} ${existsSync(fsproj)}`);
+        check('and adds it to the solution', await until(() => /FsTool\.fsproj/.test(slnx()), 30), slnx());
+        await settle(win, tree);
+
+        const vbLocation = await addProject('Contoso', 'Class Library', 'VbLib', undefined, async wiz => {
+            await until(async () => (await wiz.getByRole('listbox', { name: 'Templates' }).getByRole('option').count()) > 0, 30);
+            check('the next wizard starts on F#, the language used last', await language(wiz) === 'F#', await language(wiz));
+        }, 'Visual Basic');
+        const vbproj = join(ws.folder, vbLocation, 'VbLib.vbproj');
+        check('Add New Project makes the Visual Basic class library VbLib.vbproj', await until(() => existsSync(vbproj), 120), `${vbLocation} ${existsSync(vbproj)}`);
+        check('and adds it to the solution', await until(() => /VbLib\.vbproj/.test(slnx()), 30), slnx());
+        await settle(win, tree);
+
+        // F#: Add Above on Program.fs writes the new file's <Compile> above it (an F# console app's entry point stays last)
+        await expandPath(win, tree, ['FsTool']);
+        await settle(win, tree);
+        await contextMenu(win, tree, 'Program.fs', ['Add Above', 'New Item...']);
+        const fsWiz = await findFrame(win, /Add New Item to/, 60);
+        await fsWiz.getByPlaceholder('Search templates').fill('Source File');
+        await fsWiz.locator('[role=listbox] [role=option]').filter({ hasText: /^Source File/ }).first().click();
+        await fsWiz.locator('#name').fill('Helpers');
+        await fsWiz.getByRole('button', { name: 'Add', exact: true }).click();
+        const helpersFs = join(ws.folder, fsLocation, 'Helpers.fs');
+        check('Source File writes Helpers.fs as a module', await until(() => /^module Helpers/.test(read(helpersFs))), read(helpersFs) || 'no file');
+        check('the .fsproj compiles Helpers.fs before Program.fs', await until(() => /Include="Helpers\.fs"[^]*Include="Program\.fs"/.test(read(fsproj))), read(fsproj));
+
+        // Visual Basic: Visual Studio's Class and Module
+        await expandPath(win, tree, ['VbLib']);
+        await settle(win, tree);
+        const vbDir = join(ws.folder, vbLocation);
+        await addItem('VbLib', 'Class', 'Customer');
+        check('Add New Item > Class in VbLib writes Customer.vb', await until(() => /^Public Class Customer\b/m.test(read(join(vbDir, 'Customer.vb')))), read(join(vbDir, 'Customer.vb')) || JSON.stringify(readdirSync(vbDir)));
+        await addItem('VbLib', 'Module', 'Helpers');
+        check('Add New Item > Module in VbLib writes Helpers.vb', await until(() => /^Module Helpers\b/m.test(read(join(vbDir, 'Helpers.vb')))), read(join(vbDir, 'Helpers.vb')) || JSON.stringify(readdirSync(vbDir)));
+        check('the tree shows Customer.vb and Helpers.vb', await until(async () => !!await rowInfo(tree, 'Customer.vb') && !!await rowInfo(tree, 'Helpers.vb')));
+    });
+
     await part('rename with nested files', async () => {
         const pages = join(ws.folder, 'src/Shop.Web/Pages');
         await renameRow(win, tree, 'Privacy.cshtml', 'Policy.cshtml');
@@ -127,6 +193,6 @@ try {
     await part('builds', async () => {
         let ok = true, out = '';
         try { out = execFileSync('dotnet', ['build', 'Contoso.slnx', '-nologo', '-v', 'q', '-clp:NoSummary;ErrorsOnly'], { cwd: ws.folder, encoding: 'utf8' }); } catch (e) { ok = false; out = `${e.stdout ?? ''}${e.stderr ?? ''}`; }
-        check('the solution builds with what the wizards added (Lib2, Tool2, the C# types, the controller, the renamed page)', ok, out.slice(-1500));
+        check('the solution builds with what the wizards added (Lib2, Tool2, FsTool, VbLib and their items, the C# types, the controller, the renamed page)', ok, out.slice(-1500));
     });
 } finally { await app.close(); }

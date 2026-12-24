@@ -31,6 +31,11 @@ describe('startupStatusBarState', () => {
         expect(startupStatusBarState(base)).toEqual({ visible: true, text: '$(play) Set Startup Project', tooltip: 'No startup project — click to choose one' });
     });
 
+    it('shows a class library that is the startup project by name, like Visual Studio\'s start button, also when no project can start (#135)', () => {
+        const state = startupStatusBarState({ ...base, hasStartableProject: false, startupProject: '/s/Data/Data.csproj' });
+        expect(state).toEqual({ visible: true, text: '$(play) Data', tooltip: 'Startup project: Data — click to change' });
+    });
+
     it('is hidden when no project can start and none is set', () => {
         expect(startupStatusBarState({ ...base, hasStartableProject: false }).visible).toBe(false);
     });

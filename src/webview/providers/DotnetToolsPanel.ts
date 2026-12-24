@@ -10,9 +10,11 @@ import { invalidateNuGetCaches } from '../../services/nuget/nugetCaches';
 import { NuGetCredentialManager } from '../../services/nuget/nugetCredentialManager';
 import { installTool, isToolRestored, listGlobalTools, ProcessResult, uninstallTool, updateTool } from '../../services/tools/dotnetTools';
 import { restoreWithProgress, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
+import { abortSignalOf } from '../../core/abortSignal';
 import { readToolCommands, readToolsState, searchTools, ToolCommandsCache, ToolsCatalogDeps } from '../../services/tools/toolsCatalog';
 import { DotnetToolsMessage, DotnetToolsRequest, dotnetToolsRequests } from '../../types/dotnetTools';
 import { NuGetWebview } from './views/NuGetWebview';
+import { sourcePackageIcon, sourcePackageReadme } from '../../services/nuget/packageAssetsHost';
 import { OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
 import { assertNever } from '../../core/assertNever';
@@ -27,6 +29,10 @@ const catalogDeps: ToolsCatalogDeps = {
     download: (url, id, version, token) => NuGetV3Service.downloadPackage(url, id, version, token),
     token: source => NuGetCredentialManager.getSourceToken(source),
     restored: (id, version) => isToolRestored(id, version),
+    assets: async (id, version, sourceName) => {
+        const [icon, readme] = await Promise.all([sourcePackageIcon(id, version, sourceName), sourcePackageReadme(id, version, sourceName)]);
+        return { icon, readme };
+    },
 };
 
 /**
@@ -99,12 +105,14 @@ export class DotnetToolsPanel {
     }
 
     /** A `dotnet tool` command with a progress notification; its output goes to the .NET Tools output */
-    private async change(title: string, failure: string, run: () => Promise<ProcessResult>): Promise<void> {
+    private async change(title: string, failure: string, run: (signal: AbortSignal) => Promise<ProcessResult>): Promise<void> {
         await this.post({ type: 'busy', busy: true });
         try {
-            const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, run);
+            // Cancellable: an install or update waits for the feed, which may accept and never answer
+            const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title, cancellable: true },
+                (_progress, token) => run(abortSignalOf(token)));
             toolsOutput().appendLine(result.output);
-            if (result.code !== 0) {
+            if (result.code !== 0 && !result.cancelled) {
                 void showFailure(failure);
             }
         } finally {
@@ -145,11 +153,11 @@ export class DotnetToolsPanel {
             }
             case 'install':
                 await this.change(t('Installing {0}...', request.id), t('Installing {0} failed.', request.id),
-                    () => installTool(request.id, request.scope, { cwd, manifestDir: folders.repository, version: request.version }));
+                    signal => installTool(request.id, request.scope, { cwd, manifestDir: folders.repository, version: request.version, signal }));
                 break;
             case 'update':
                 await this.change(t('Updating {0}...', request.id), t('Updating {0} failed.', request.id),
-                    () => updateTool(request.id, request.scope, { cwd, version: request.version, from: request.from }));
+                    signal => updateTool(request.id, request.scope, { cwd, version: request.version, from: request.from, signal }));
                 break;
             case 'uninstall':
                 await this.change(t('Uninstalling {0}...', request.id), t('Uninstalling {0} failed.', request.id),

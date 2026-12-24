@@ -168,7 +168,9 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
                         </button>
                     ))}
                 </div>
-                <div role="tabpanel" id={`page-${shown.id}`} aria-labelledby={`tab-${shown.id}`} tabIndex={0}>
+                {/* Not a stop of its own for Tab (it showed no focus): Tab goes from the page list to the page's first field (ARIA's tabs
+                    pattern for a panel with fields) */}
+                <div role="tabpanel" id={`page-${shown.id}`} aria-labelledby={`tab-${shown.id}`}>
                     {renderPage(shown)}
                 </div>
             </div>}

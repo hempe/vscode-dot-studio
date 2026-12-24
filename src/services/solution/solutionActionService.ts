@@ -388,6 +388,32 @@ export class SolutionActionService {
                 }
                 break;
 
+            case 'updateOpenApiReference':
+                if (nodeId.type === 'openApiReference') {
+                    await (await features.openApiReferences()).updateOpenApiReference(nodeId.project, nodeId.path);
+                }
+                break;
+
+            case 'configureOpenApiReference': {
+                const extensionUri = features.featureContext()?.extensionUri;
+                if (nodeId.type === 'openApiReference' && extensionUri) {
+                    await (await features.openApiForm()).openOpenApiForm(extensionUri, nodeId.project, nodeId.path);
+                }
+                break;
+            }
+
+            case 'viewOpenApiGeneratedCode':
+                if (nodeId.type === 'openApiReference') {
+                    await (await features.openApiReferences()).viewGeneratedCode(nodeId.project, nodeId.path);
+                }
+                break;
+
+            case 'removeOpenApiReference':
+                if (nodeId.type === 'openApiReference') {
+                    await (await features.openApiReferences()).removeOpenApiReference(nodeId.project, nodeId.path);
+                }
+                break;
+
             case 'excludeFromProject':
             case 'includeInProject':
                 await handleItemMembership(nodeId, cmd.action === 'excludeFromProject');

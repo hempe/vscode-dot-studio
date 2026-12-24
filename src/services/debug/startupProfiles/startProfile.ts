@@ -112,13 +112,17 @@ export function defaultStartupProject(solution: StartableProjects): string | und
 /** The projects that can be started (not a library, a test project or an unloaded project), in the solution file's order */
 export function startableProjects(solution: StartableProjects): string[] {
     const solutionDir = path.dirname(solution.solutionPath);
-    const same = (a: string, b: string) => process.platform === 'win32' || process.platform === 'darwin'
-        ? path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase()
-        : path.normalize(a) === path.normalize(b);
+    const key = (p: string) => process.platform === 'win32' || process.platform === 'darwin' ? path.normalize(p).toLowerCase() : path.normalize(p);
+    // One lookup table, not every project compared with every other one (a 500-project solution: 250,000 comparisons per call)
+    const byKey = new Map<string, { readonly isExecutable: boolean; readonly isTestProject: boolean }>();
+    for (const [candidate, project] of solution.projects) {
+        const k = key(candidate);
+        if (!byKey.has(k)) byKey.set(k, project);
+    }
     const startable: string[] = [];
     for (const entry of solution.configurationProjects) {
         const projectPath = path.resolve(solutionDir, entry.path);
-        const project = [...solution.projects].find(([candidate]) => same(candidate, projectPath))?.[1];
+        const project = byKey.get(key(projectPath));
         if (project?.isExecutable && !project.isTestProject && !UnloadedProjects.isUnloaded(solution.solutionPath, projectPath)) {
             startable.push(projectPath);
         }

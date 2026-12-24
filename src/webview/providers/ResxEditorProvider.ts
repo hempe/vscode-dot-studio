@@ -90,6 +90,17 @@ class ResxEditorSession {
                     this.scheduleRefresh();
                 }
             }),
+            // VS Code opens a text file that stays dirty without an editor in a background tab of its own, in the default editor of
+            // .resx: this one (#158). A culture file changed here is saved with the opened file and needs no tab, as in Visual Studio's
+            // resource editor; the tab, opened but not shown yet, is not dirty and closes without a question
+            vscode.window.tabGroups.onDidChangeTabs(event => {
+                for (const tab of event.opened) {
+                    if (!tab.isActive && tab.input instanceof vscode.TabInputCustom && tab.input.viewType === ResxEditorProvider.viewType
+                        && this.edited.has(tab.input.uri.toString())) {
+                        void Promise.resolve(vscode.window.tabGroups.close(tab, true)).catch(error => log.error('Closing the tab of a culture file failed:', error));
+                    }
+                }
+            }),
             vscode.workspace.onDidSaveTextDocument(saved => {
                 if (saved.uri.toString() === this.document.uri.toString()) {
                     this.saves++;

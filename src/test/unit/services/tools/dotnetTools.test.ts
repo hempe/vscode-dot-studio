@@ -224,5 +224,32 @@ describe('dotnet tools', () => {
             expect(result.code).not.toBe(0);
             expect(result.output).toMatch(/ENOENT/);
         });
+
+        it('stops the process when the signal aborts (Cancel while a feed does not answer) and says it was cancelled', async () => {
+            const controller = new AbortController();
+            const started = Date.now();
+            const running = runProcess(node, ['-e', 'setTimeout(() => {}, 30000)'], os.tmpdir(), {}, controller.signal);
+            controller.abort();
+            const result = await running;
+            expect(result.cancelled).toBe(true);
+            expect(result.code).not.toBe(0);
+            expect(Date.now() - started).toBeLessThan(10000);
+        });
+
+        it('a process stopped at its time limit failed, also when it exits with 0 (dotnet cancels cleanly on SIGTERM), and says so', async () => {
+            const script = 'process.on("SIGTERM", () => process.exit(0)); setTimeout(() => {}, 30000);';
+            const result = await runProcess(node, ['-e', script], os.tmpdir(), {}, undefined, 500);
+            expect(result.code).not.toBe(0);
+            expect(result.cancelled).toBeUndefined();
+            expect(result.output).toContain('did not finish in time and was stopped');
+        });
+
+        it('an update passes the signal to the command that reaches the feed', async () => {
+            const signals: (AbortSignal | undefined)[] = [];
+            const run: ToolRunner = async (_args, _cwd, signal) => { signals.push(signal); return { code: 0, output: '' }; };
+            const controller = new AbortController();
+            await updateTool('dotnet-ef', 'global', { cwd: '/r', from: '8.0.0', version: '9.0.0', run, signal: controller.signal });
+            expect(signals).toEqual([controller.signal]);
+        });
     });
 });

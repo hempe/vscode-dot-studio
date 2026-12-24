@@ -5,7 +5,7 @@
 // Not covered: the C# language server question (needs the C# extension and two solutions: unit tests and manual-testing.md).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels, sh, rowInfo, renameRow } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels, sh, rowInfo, renameRow, solutionToolbar } from './lib.mjs';
 import { expect } from './expect.mjs';
 
 const ws = prepareWorkspace({});
@@ -115,12 +115,12 @@ try {
             await win.locator('.tabs-container .tab', { hasText: 'Privacy.cshtml' }).evaluate(e => e.outerHTML.slice(0, 600)).catch(() => ''));
         const inTree = await tree.evaluate(() => document.hasFocus() && !!document.activeElement?.closest('.solution-tree, [data-vscode-context]')).catch(() => false);
         check('the keyboard focus stays in the tree', inTree);
-        await tree.locator('[aria-label="Preview Selected Items"]').click();
+        await solutionToolbar(win, tree).click('Preview Selected Items'); // in the row or its ... menu (#141)
         await win.waitForTimeout(500);
         await rowByName(tree, 'Error.cshtml').click();
         await win.waitForTimeout(1000); // deliberate: the click must open NOTHING, nothing to wait for
         check('turned off with the toolbar button, a click opens nothing', !(await editorTabs(win)).includes('Error.cshtml'), JSON.stringify(await editorTabs(win)));
-        await tree.locator('[aria-label="Preview Selected Items"]').click();
+        await solutionToolbar(win, tree).click('Preview Selected Items');
         await win.locator('.tabs-container .tab', { hasText: 'Privacy.cshtml' }).locator('.codicon-close').click().catch(() => undefined);
     });
 
@@ -185,7 +185,7 @@ try {
     await part('Refresh', async () => {
         // The button runs end to end (what it reads again is in the unit tests; a file in a closed folder would show without it too)
         writeFileSync(join(ws.folder, 'src/Shop.Core/Catalog/Refreshed.cs'), 'namespace Shop.Core.Catalog;\npublic class Refreshed { }\n');
-        await tree.locator('[aria-label="Refresh"]').click();
+        await solutionToolbar(win, tree).click('Refresh');
         await settle(win, tree);
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Catalog']);
         let found = 0;

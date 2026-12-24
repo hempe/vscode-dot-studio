@@ -9,7 +9,7 @@ import { NamespaceService } from '../code/namespaceService';
 import { extractTargetFrameworks } from '../debug/launch/targetFramework';
 import { TemplateInfo, WizardInit, WizardTemplate } from '../../types/templateWizard';
 import { cliLanguageEnv, optionArgs, readTemplates } from './templateCache';
-import { BUILTIN_ITEMS, FSHARP_ITEMS, builtinItemContent, fsharpItemContent, itemBaseName, projectLanguage, replaceNamespace } from './itemTemplates';
+import { BUILTIN_ITEMS, FSHARP_ITEMS, VB_ITEMS, builtinItemContent, fsharpItemContent, itemBaseName, projectLanguage, replaceNamespace, vbItemContent } from './itemTemplates';
 import { PLAIN_FILES, plainFileName, solutionItemFile, solutionItemTemplates } from './solutionItemTemplates';
 import { defaultProjectLocation, findProjectFile, isValidProjectName, mostCommonFramework, solutionLayout } from './newProject';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
@@ -21,6 +21,7 @@ import { upperCaseDrive } from '../../core/windowsPath';
 
 const log = logger('Templates');
 const RECENT_PROJECT_TEMPLATES = 'shinobi.recentProjectTemplates';
+const PROJECT_LANGUAGE = 'shinobi.newProjectLanguage';
 const BUILTIN_PREFIX = 'builtin:';
 
 let globalState: vscode.Memento | undefined;
@@ -89,16 +90,16 @@ function wizardTemplate(template: TemplateInfo, recent = false): WizardTemplate 
     };
 }
 
-/** One template per short name: the C# one where there are several languages */
-function preferLanguage(templates: TemplateInfo[], language: string): TemplateInfo[] {
-    const byShortName = new Map<string, TemplateInfo>();
-    for (const template of templates) {
-        const current = byShortName.get(template.shortName);
-        if (!current || (current.language !== language && template.language === language)) {
-            byShortName.set(template.shortName, template);
-        }
+/** The language filter a new project wizard starts with: the one used last, C# at first as in Visual Studio; '' for all */
+function projectLanguageFilter(): string {
+    return globalState?.get<string>(PROJECT_LANGUAGE) ?? 'C#';
+}
+
+/** Remembers the language filter of a project the wizard created, for the next wizard (#195) */
+export async function rememberProjectLanguage(language: string | undefined): Promise<void> {
+    if (language !== undefined) {
+        await globalState?.update(PROJECT_LANGUAGE, language);
     }
-    return [...byShortName.values()];
 }
 
 let cachedTemplates: TemplateInfo[] = [];
@@ -117,7 +118,8 @@ export async function newProjectWizard(solutionFolderPath?: string): Promise<Wiz
     const projectPaths = [...(solution?.projects.keys() ?? [])];
     const recent = globalState?.get<string[]>(RECENT_PROJECT_TEMPLATES) ?? [];
 
-    const projectTemplates = preferLanguage((await templates()).filter(t => t.type === 'project'), 'C#')
+    // Each language's template is its own entry (console in C#, F# and Visual Basic); the wizard filters them by language (#195)
+    const projectTemplates = (await templates()).filter(t => t.type === 'project')
         .map(template => wizardTemplate(template, recent.includes(template.identity)))
         .sort((a, b) => (recent.indexOf(a.id) + 1 || Infinity) - (recent.indexOf(b.id) + 1 || Infinity) || a.name.localeCompare(b.name));
 
@@ -128,6 +130,7 @@ export async function newProjectWizard(solutionFolderPath?: string): Promise<Wiz
         templates: projectTemplates,
         location: defaultProjectLocation(solutionDir, projectPaths, ''),
         preferredValues: framework ? { framework } : {},
+        language: projectLanguageFilter(),
     };
 }
 
@@ -140,7 +143,7 @@ export async function newSolutionWizard(): Promise<WizardInit> {
     const solutionTemplates = installed.filter(t => t.type === 'solution' && t.shortName === 'sln')
         .map(template => wizardTemplate(template))
         .sort((a, b) => a.name.localeCompare(b.name));
-    const projectTemplates = preferLanguage(installed.filter(t => t.type === 'project'), 'C#')
+    const projectTemplates = installed.filter(t => t.type === 'project')
         .map(template => wizardTemplate(template, recent.includes(template.identity)))
         .sort((a, b) => (recent.indexOf(a.id) + 1 || Infinity) - (recent.indexOf(b.id) + 1 || Infinity) || a.name.localeCompare(b.name));
     return {
@@ -150,6 +153,7 @@ export async function newSolutionWizard(): Promise<WizardInit> {
         location: upperCaseDrive(solutionWorkspaceFolder()?.uri.fsPath ?? os.homedir()),
         preferredValues: {},
         newSolution: true,
+        language: projectLanguageFilter(),
     };
 }
 
@@ -190,7 +194,7 @@ export async function newItemWizard(folder: string, projectPath: string): Promis
             tags: ['Code'], defaultName: item.defaultName, needsName: true, options: [],
         }))
         : language === 'F#' ? fsharpBuiltins()
-        : [];
+        : vbBuiltins();
     const builtinKinds = new Set<string>(BUILTIN_ITEMS.map(item => item.kind));
     const itemTemplates = (await templates())
         .filter(t => t.type === 'item' && (!t.language || t.language === language) && !builtinKinds.has(t.shortName))
@@ -216,6 +220,21 @@ function fsharpBuiltins(): WizardTemplate[] {
     };
     return FSHARP_ITEMS.map(item => ({
         id: `${BUILTIN_PREFIX}${item.kind}`, ...shown[item.kind], language: 'F#',
+        tags: ['Code'], defaultName: item.defaultName, needsName: true, options: [],
+    }));
+}
+
+/** Visual Studio's Visual Basic items: Class, Interface, Module, Code File (#195) */
+function vbBuiltins(): WizardTemplate[] {
+    // Class, Interface and Module are Visual Basic keywords, kept as the C# items keep theirs
+    const shown = {
+        vbClass: { name: 'Class', description: t('An empty {0}', 'class') },
+        vbInterface: { name: 'Interface', description: t('An empty {0}', 'interface') },
+        vbModule: { name: 'Module', description: t('An empty {0}', 'module') },
+        vbCodeFile: { name: t('Code File'), description: t('An empty Visual Basic file') },
+    };
+    return VB_ITEMS.map(item => ({
+        id: `${BUILTIN_PREFIX}${item.kind}`, ...shown[item.kind], language: 'VB',
         tags: ['Code'], defaultName: item.defaultName, needsName: true, options: [],
     }));
 }
@@ -434,6 +453,24 @@ export async function createItem(
             return { error: t('{0} already exists.', fileName) };
         }
         await fs.promises.writeFile(filePath, fsharpItemContent(fsharp.kind, path.parse(fileName).name));
+        return { file: filePath, files: [filePath] };
+    }
+    const vb = VB_ITEMS.find(item => `${BUILTIN_PREFIX}${item.kind}` === templateId);
+    if (vb) {
+        const fileName = name.toLowerCase().endsWith(vb.extension) ? name : `${name}${vb.extension}`;
+        const typeName = path.parse(fileName).name;
+        const problem = itemNameProblem(fileName);
+        if (problem) {
+            return { error: problem };
+        }
+        if (vb.kind !== 'vbCodeFile' && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(typeName)) {
+            return { error: t("'{0}' is not a valid type name.", typeName) };
+        }
+        const filePath = path.join(folder, fileName);
+        if (fs.existsSync(filePath)) {
+            return { error: t('{0} already exists.', fileName) };
+        }
+        await fs.promises.writeFile(filePath, vbItemContent(vb.kind, typeName));
         return { file: filePath, files: [filePath] };
     }
     if (templateId.startsWith(BUILTIN_PREFIX)) {

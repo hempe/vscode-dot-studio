@@ -2,6 +2,8 @@
 
 Visual Studio's Properties window (F4) for a file of a project, in an editor tab: the Build Action and the item metadata Visual Studio shows for the file. Changes go into the project file the way Visual Studio writes them, without disturbing its formatting.
 
+![F4 on Labels.resx in the Solution Explorer opens Labels.resx Properties beside the resource editor: Advanced with Build Action EmbeddedResource, Copy to Output Directory Do not copy (Default), Custom Tool and Custom Tool Namespace empty (Default), each with what it does; Misc with the File Name and the Full Path](images/file-properties.png)
+
 ## Open it
 
 - Right-click a **file** in the Solution Explorer > **Properties** (the last entry of its menu).

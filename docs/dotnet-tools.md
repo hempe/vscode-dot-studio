@@ -34,7 +34,7 @@ The details of a tool show where it is installed and in which version, **Install
 | **Update** | `dotnet tool update <id> [-g] --version <v>`; to an older version, `dotnet tool uninstall` and `dotnet tool install` (the .NET 8 SDK has no `--allow-downgrade`) |
 | **Uninstall** | `dotnet tool uninstall <id> [-g]`: for the repository it is removed from the manifest |
 
-The commands run with a progress notification; their output goes to the output **Shinobi .NET Studio: .NET Tools**, and a failure says so with a **Show Output** button. The lists are read again afterwards, and also when `dotnet-tools.json` changes (edited by hand, or `dotnet tool` in a terminal).
+The commands run with a progress notification; their output goes to the output **Shinobi .NET Studio: .NET Tools**, and a failure says so with a **Show Output** button. Install, update and restore wait for the feed: their notification has **Cancel**, which stops `dotnet` (a feed that accepts and never answers would hold it for minutes); a cancelled update keeps the old version. The lists are read again afterwards, and also when `dotnet-tools.json` changes (edited by hand, or `dotnet tool` in a terminal).
 
 ## After a clone: Restore Tools
 

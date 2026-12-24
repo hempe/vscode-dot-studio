@@ -67,7 +67,7 @@ export default {
                 // the template fills in its default name a moment after the click: typed over only once it is there
                 await ctx.waitFor(async () => (await name.inputValue().catch(() => '')) !== '', 10, 200);
                 await name.click();
-                await name.press('Control+a');
+                await name.press(ctx.L.key('Control+a'));
                 await name.pressSequentially('Shapes.fs', { delay: 30 });
                 if (await name.inputValue() !== 'Shapes.fs') { ctx.note(`the name box read "${await name.inputValue()}": filled in`); await name.fill('Shapes.fs'); }
                 await wizard.getByRole('button', { name: 'Add', exact: true }).click();

@@ -35,7 +35,10 @@ const mirror = await startFeed(mirrorDir);
 writeFileSync(solutionConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Priv" value="${server.url}" allowInsecureConnections="true" />\n    <add key="Mirror" value="${mirror.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
 // The machine-wide config: NuGet reads <NUGET_COMMON_APPLICATION_DATA or /etc/opt>/NuGet/Config/*.config, on Windows %ProgramFiles(x86)%\\NuGet\\Config
 // (no variable there: the check writes into it on CI only, where the runner is an administrator, and removes its file afterwards)
-const machineWide = process.platform !== 'win32' ? join(ws.work, 'machine-wide') : process.env.CI ? process.env['ProgramFiles(x86)'] : undefined;
+// macOS: NuGet reads only /Library/Application Support (no variable; src/services/nuget/nugetCredentials.ts), root's: the part is left out
+const machineWide = process.platform === 'darwin' ? undefined
+    : process.platform !== 'win32' ? join(ws.work, 'machine-wide') : process.env.CI ? process.env['ProgramFiles(x86)'] : undefined;
+if (process.platform === 'darwin') console.log('SKIP  the machine-wide source on macOS: NuGet reads only /Library/Application Support/NuGet/Config there, which the check does not write');
 const machineDir = machineWide && join(machineWide, 'NuGet', 'Config');
 const machineConfig = machineDir && join(machineDir, 'ShinobiCheck.config');
 const machineSource = join(ws.work, 'mwsrc');
@@ -60,7 +63,7 @@ try {
     await openSolutionExplorer(win);
     const manager = await openNuGetManager(win);
     const tab = name => manager.getByRole('tab', { name, exact: true });
-    const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
+    const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await win.waitForTimeout(500); } return false; };
     const body = () => manager.locator('body').innerText();
     const options = async label => { await manager.getByLabel(label, { exact: true }).click(); const l = await manager.locator('[role=option]').allTextContents(); await win.keyboard.press('Escape'); return l.map(x => x.trim()); };
     await tab('Sources').click();
@@ -152,11 +155,11 @@ try {
     await manager.getByLabel('Package source filter').click();
     await manager.getByRole('option', { name: 'nuget.org', exact: true }).click();
     // the row turns from 2.0.0 to 1.0.0 once nuget.org has answered: wait for that, then the count must not have changed
-    check('nuget.org does not have PrivLib: only its installed 1.0.0', await until(async () => /v1\.0\.0/.test(await privRow().innerText()) && !/v2\.0\.0/.test(await privRow().innerText()), 10), await privRow().innerText());
+    check('nuget.org does not have PrivLib: only its installed 1.0.0', await until(async () => /v1\.0\.0/.test(await privRow().innerText({ timeout: 1000 })) && !/v2\.0\.0/.test(await privRow().innerText({ timeout: 1000 })), 10), await privRow().innerText());
     check('nuget.org: every package stays listed, PrivLib too', await installedCount() === allInstalled && await privRow().count() === 1, `${allInstalled} -> ${await installedCount()}`);
     await manager.getByLabel('Package source filter').click();
     await manager.getByRole('option', { name: 'Priv', exact: true }).click();
-    check('Priv: PrivLib shows 2.0.0 again', await until(async () => /v2\.0\.0/.test(await privRow().innerText()), 10), await privRow().innerText());
+    check('Priv: PrivLib shows 2.0.0 again', await until(async () => /v2\.0\.0/.test(await privRow().innerText({ timeout: 1000 })), 10), await privRow().innerText());
     await tab('Updates').click();
     check('the choice holds on Updates: filtered to Priv, only PrivLib', await until(async () => await updatesCount() === 1, 10), String(await updatesCount()));
     await manager.getByLabel('Package source filter').click();
@@ -165,20 +168,20 @@ try {
     // #10: selected is selected, a filter does not change what was ticked (nothing is updated here, only the button is read)
     const updateButton = () => manager.getByRole('button', { name: /^Update Selected/ });
     await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());
-    check('ticking PrivLib counts it on the button', await until(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    check('ticking PrivLib counts it on the button', await until(async () => /Update Selected \(1\)/.test(await updateButton().innerText({ timeout: 1000 })), 10), await updateButton().innerText());
     await manager.getByLabel('Package source filter').click();
     await manager.getByRole('option', { name: 'nuget.org', exact: true }).click();
     check('PrivLib is hidden by the source filter', await until(async () => await updatesCount() === nugetOrgUpdates, 10), String(await updatesCount()));
     check('the hidden tick still counts and enables Update Selected (1)', /Update Selected \(1\)/.test(await updateButton().innerText()) && await updateButton().isEnabled(), await updateButton().innerText());
     await manager.getByText('Select all', { exact: true }).click();
-    check(`Select all ticks only what is shown: ${nugetOrgUpdates} + the hidden one`, await until(async () => updateButton().innerText().then(t => t.includes(`Update Selected (${nugetOrgUpdates + 1})`)), 10), await updateButton().innerText());
+    check(`Select all ticks only what is shown: ${nugetOrgUpdates} + the hidden one`, await until(async () => updateButton().innerText({ timeout: 1000 }).then(t => t.includes(`Update Selected (${nugetOrgUpdates + 1})`)), 10), await updateButton().innerText());
     await manager.getByText('Select all', { exact: true }).click();
-    check('Select all again unticks what is shown, the hidden tick stays', await until(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10), await updateButton().innerText());
+    check('Select all again unticks what is shown, the hidden tick stays', await until(async () => /Update Selected \(1\)/.test(await updateButton().innerText({ timeout: 1000 })), 10), await updateButton().innerText());
     await manager.getByLabel('Package source filter').click();
     await manager.getByRole('option', { name: 'All', exact: true }).click();
     await until(async () => await updatesCount() === nugetOrgUpdates + 1, 10);
     await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());
-    check('unticking PrivLib by hand ends the selection', await until(async () => (await updateButton().innerText()).trim() === 'Update Selected' && !(await updateButton().isEnabled()), 10), await updateButton().innerText());
+    check('unticking PrivLib by hand ends the selection', await until(async () => (await updateButton().innerText({ timeout: 1000 })).trim() === 'Update Selected' && !(await updateButton().isEnabled({ timeout: 1000 })), 10), await updateButton().innerText());
     await pack('3.0.0');
     await manager.locator('span[title="Refresh"] button').click();
     check('after Refresh the new version shows', await until(async () => /3\.0\.0/.test(await body()), 40), (await body()).slice(0, 400));
@@ -221,7 +224,7 @@ try {
     await tab('Updates').click();
     await chooseSource('Mirror');
     await manager.getByText('PrivLib').first().locator('xpath=ancestor::div[contains(@style,"cursor: pointer")][1]').getByRole('checkbox').evaluate(e => e.click());
-    await until(async () => /Update Selected \(1\)/.test(await updateButton().innerText()), 10);
+    await until(async () => /Update Selected \(1\)/.test(await updateButton().innerText({ timeout: 1000 })), 10);
     await updateButton().click();
     const coreProject = () => readFileSync(join(ws.folder, 'src/Shop.Core/Shop.Core.csproj'), 'utf8');
     check('Update Selected with Mirror chosen writes Mirror\'s newest, PrivLib 2.0.0', await until(async () => /Include="PrivLib" Version="2\.0\.0"/.test(coreProject()), 120), coreProject());
@@ -271,7 +274,7 @@ try {
             check('a source of a read-only machine-wide file is listed with it', /Config[\\/]Locked\.config/.test(await named('Locked').innerText().catch(() => '')), (await body()).slice(0, 600));
             await named('Locked').getByRole('button', { name: 'Remove' }).click();
             await (await modal(win))?.press('Remove');
-            check('Remove says that it needs administrator rights', await until(async () => /Locked[\s\S]*Locked\.config[\s\S]*administrator/.test(await manager.getByRole('alert').innerText().catch(() => '')), 15), (await body()).slice(0, 600));
+            check('Remove says that it needs administrator rights', await until(async () => /Locked[\s\S]*Locked\.config[\s\S]*administrator/.test(await manager.getByRole('alert').innerText({ timeout: 1000 }).catch(() => '')), 15), (await body()).slice(0, 600));
             check('the read-only file is unchanged and the source still listed', readFileSync(lockedConfig, 'utf8') === locked && await named('Locked').count() > 0);
             chmodSync(lockedConfig, 0o644);
         }

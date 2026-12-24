@@ -4,7 +4,8 @@
 // a solution with Central Package Management (an override, a global package, Set for This Project Only, Consolidate). Each image of
 // capture.sh's chapter 4 scenes is the `capture` of the step that reaches its state (1.9 plan, section 4; CM3): dependencies.png (4.2),
 // nuget.gif (4.3), nuget-block-updates.png (4.4), the site's nuget.png (4.5), nuget-in-project-files.gif (4.7), the site's csproj.gif
-// (4.8), dotnet-tools.png (4.10), convert-cpm.gif (4.11), central-packages.gif (4.14).
+// (4.8), dotnet-tools.png (4.10), convert-cpm.gif (4.11), central-packages.gif (4.14); CM5: nuget-local-folder.png (4.20) and
+// nuget-sources.png (4.21), a folder of packages as a source.
 //
 // The chapter has a HOME of its own (`ownHome`, runner/fixtures.mjs): the user's NuGet.Config (credentials, private feeds) is never read,
 // the manager lists nuget.org only. The versions nuget.org offers change; the steps assert what holds for any newer version.
@@ -12,7 +13,7 @@
 // Fixtures -> how they enter the chain: chapter 2's checkpoint (Contoso as the sample). Serilog 4.1.0 in Shop.Core.csproj (4.6), the
 // conversion of 4.11 and capture.sh's Central Package Management setup of 4.13 are written by the steps and taken out again by a clean-up
 // step, so the chapters after this one see the plain sample.
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildContoso, collapseAll, CONTOSO_OUTPUTS, doNotDisturb, editorText, expandUnder, frameWith, fresh, isOpen, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
 
@@ -142,6 +143,40 @@ const PROPS = `<Project>
 `;
 const NUNIT = 'tests/Shop.Core.NUnitTests/Shop.Core.NUnitTests.csproj';
 const XUNIT2 = 'tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj';
+
+/** A folder of packages as a source (4.19-4.22): three Contoso packages with icons and READMEs, packed into the workspace's packages/ */
+const LOCAL_PACKAGES = [
+    { id: 'Contoso.Pricing', versions: ['2.0.0', '2.1.0'], description: 'Price rules, bulk discounts and currency rounding shared by the Contoso shop services.' },
+    { id: 'Contoso.Telemetry', versions: ['1.4.2'], description: 'OpenTelemetry setup and log enrichment for the Contoso services.' },
+    { id: 'Contoso.Testing.Fakes', versions: ['1.0.0'], description: 'Test data builders and in-memory fakes for the Contoso domain types.' },
+];
+const packageProject = ({ id, description }) => `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>${id}</PackageId>
+    <Authors>Contoso Platform Team</Authors>
+    <Description>${description}</Description>
+    <PackageTags>contoso internal</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="icon.png" Pack="true" PackagePath="\\" />
+    <None Include="README.md" Pack="true" PackagePath="\\" />
+  </ItemGroup>
+</Project>
+`;
+/** Visual Studio's nuget.config next to the solution: nuget.org and the folder only (<clear />: nothing of this machine's config shows) */
+const LOCAL_NUGET_CONFIG = `<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+    <add key="Contoso Packages" value="packages" />
+  </packageSources>
+</configuration>
+`;
+const SETTINGS = '.vscode/settings.json';
 
 /** dotnet restore of the solution (the chapter's HOME) */
 const restore = ctx => runIn(ctx, 'dotnet', ['restore', 'Contoso.slnx', '-v', 'q', '-nologo'], { seconds: 600 });
@@ -659,8 +694,8 @@ export default {
                 await ctx.hold(2);
                 // Shop.Core.XUnit2Tests ticked, the newest version, Set for This Project Only: a VersionOverride in that project, no question
                 // (vscrui's checkbox: a label drawn over a hidden input)
-                const row = manager.locator('div').filter({ has: manager.getByText('Shop.Core.XUnit2Tests', { exact: true }) }).filter({ has: manager.locator('label.vscrui-checkbox') }).last();
-                await row.locator('label.vscrui-checkbox').first().click();
+                const row = manager.locator('div').filter({ has: manager.getByText('Shop.Core.XUnit2Tests', { exact: true }) }).filter({ has: manager.locator('label.checkbox') }).last();
+                await row.locator('label.checkbox').first().click();
                 await ctx.waitFor(() => row.getByRole('checkbox').first().isChecked(), 10, 200);
                 await versionDropdown(manager).locator('.vscrui-checkbox__trigger').click();
                 const newest = versionDropdown(manager).locator('.vscrui-checkbox__listbox__item').first();
@@ -737,6 +772,139 @@ export default {
             expect: [{
                 id: '4.15/sample-again',
                 check: async ctx => ({ ok: isSample(ctx) && ctx.state.restore?.code === 0 && !await doNotDisturb(ctx), detail: ctx.state.restore?.out?.slice(-800) }),
+            }],
+        },
+        {
+            id: '4.19', title: 'A folder of packages: three Contoso packages packed into packages/, a nuget.config naming it, the Sources tab on', budget: 420,
+            tour: {
+                do: 'Pack Contoso.Pricing (2.0.0, 2.1.0), Contoso.Telemetry and Contoso.Testing.Fakes into **packages/**; add a **nuget.config** with nuget.org and **Contoso Packages** (`packages`); set `shinobi.nuget.packageSources` in the workspace settings.',
+                expect: 'packages/ holds four .nupkg files; Contoso Packages is a source of the solution.',
+                doc: 'docs/nuget.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                ctx.state.settings = existsSync(ctx.at(SETTINGS)) ? readFileSync(ctx.at(SETTINGS), 'utf8') : undefined;
+                ctx.state.packed = [];
+                for (const pkg of LOCAL_PACKAGES) {
+                    const dir = ctx.at('..', 'contoso-packages-src', pkg.id);
+                    mkdirSync(dir, { recursive: true });
+                    writeFileSync(join(dir, `${pkg.id}.csproj`), packageProject(pkg));
+                    writeFileSync(join(dir, 'README.md'), `# ${pkg.id}\n\n${pkg.description}\n\n## Usage\n\n\`\`\`csharp\nservices.Add${pkg.id.replace(/^Contoso\./, '').replace(/\./g, '')}();\n\`\`\`\n`);
+                    writeFileSync(join(dir, 'Marker.cs'), `namespace ${pkg.id}; public static class Marker { }\n`);
+                    copyFileSync(join(ctx.L.repo, 'src/test/e2e/chain/fixtures/contoso-packages', `${pkg.id}.png`), join(dir, 'icon.png'));
+                    for (const version of pkg.versions) {
+                        const packed = await runIn(ctx, 'dotnet', ['pack', join(dir, `${pkg.id}.csproj`), '-c', 'Release', '-nologo', '-v', 'q', `-p:Version=${version}`, '-o', ctx.at('packages')], { seconds: 240 });
+                        ctx.state.packed.push(`${pkg.id} ${version}: ${packed.code}`);
+                    }
+                }
+                writeFileSync(ctx.at('nuget.config'), LOCAL_NUGET_CONFIG);
+                const settings = ctx.state.settings ? JSON.parse(ctx.state.settings) : {};
+                mkdirSync(ctx.at('.vscode'), { recursive: true });
+                writeFileSync(ctx.at(SETTINGS), `${JSON.stringify({ ...settings, 'shinobi.nuget.packageSources': true }, null, 2)}\n`);
+            },
+            expect: [{
+                id: '4.19/packed',
+                check: async ctx => {
+                    const files = existsSync(ctx.at('packages')) ? readdirSync(ctx.at('packages')).filter(name => name.endsWith('.nupkg')).sort() : [];
+                    return { ok: json(files) === json(['Contoso.Pricing.2.0.0.nupkg', 'Contoso.Pricing.2.1.0.nupkg', 'Contoso.Telemetry.1.4.2.nupkg', 'Contoso.Testing.Fakes.1.0.0.nupkg']), detail: `${json(files)} ${json(ctx.state.packed)}` };
+                },
+            }],
+        },
+        {
+            id: '4.20', title: "Shop.Web's manager on Browse with the folder as the source: the three packages with their icons, Contoso.Pricing's details", budget: 240,
+            tour: {
+                do: 'Right-click **Shop.Web** > **Manage NuGet Packages...**; **Browse**; **Package source** > **Contoso Packages**; search **Contoso**; click **Contoso.Pricing**.',
+                expect: 'Contoso.Pricing, Contoso.Telemetry and Contoso.Testing.Fakes with the icons from their packages; the details of Contoso.Pricing (2.1.0, its description and README).',
+                doc: 'docs/nuget.md',
+            },
+            run: async ctx => {
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Manage NuGet Packages...']);
+                const manager = ctx.state.manager = await nugetManager(ctx);
+                if (!manager) throw new Error('the NuGet manager did not open');
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await openTab(ctx, manager, 'Browse', /Browse/);
+                await manager.getByLabel('Package source', { exact: true }).click();
+                await manager.getByRole('option', { name: 'Contoso Packages', exact: true }).click();
+                const search = manager.getByPlaceholder('Search for packages...');
+                await search.click();
+                await search.pressSequentially('Contoso', { delay: 30 });
+                await search.press('Enter');
+                await ctx.waitFor(async () => { const ids = await listedIds(manager); return ['Contoso.Pricing', 'Contoso.Telemetry', 'Contoso.Testing.Fakes'].every(id => ids.includes(id)); }, 60);
+                await packageRow(manager, 'Contoso.Pricing').click();
+                await ctx.waitFor(async () => /Price rules, bulk discounts/.test(await body(manager)) && await manager.getByText('Version:', { exact: true }).count() > 0, 60);
+                // the icons from the packages (an image each, loaded)
+                await ctx.waitFor(() => manager.locator('[role="option"] img').evaluateAll(images => images.length >= 3 && images.every(i => i.complete && i.naturalWidth > 0)).catch(() => false), 30);
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [
+                {
+                    id: '4.20/folder-packages',
+                    check: async ctx => {
+                        const ids = await listedIds(ctx.state.manager);
+                        return { ok: json([...ids].sort()) === json(['Contoso.Pricing', 'Contoso.Telemetry', 'Contoso.Testing.Fakes']), detail: json(ids) };
+                    },
+                },
+                {
+                    id: '4.20/icons',
+                    check: async ctx => {
+                        const icons = await ctx.state.manager.locator('[role="option"] img').evaluateAll(images => images.map(i => `${i.complete && i.naturalWidth > 0}`)).catch(() => []);
+                        return { ok: icons.length === 3 && icons.every(i => i === 'true'), detail: json(icons) };
+                    },
+                },
+                { id: '4.20/details', check: async ctx => { const text = await body(ctx.state.manager); return { ok: /Price rules, bulk discounts/.test(text) && /2\.1\.0/.test(text), detail: text.slice(0, 600) }; } },
+            ],
+            capture: {
+                file: 'docs/images/nuget-local-folder.png', panel: 'closed',
+                shows: async ctx => [{ name: 'Contoso.Pricing', locator: packageRow(ctx.state.manager, 'Contoso.Pricing') }],
+            },
+        },
+        {
+            id: '4.21', title: 'The Sources tab: nuget.org and Contoso Packages with the nuget.config that defines them; Add with Browse... for a folder', budget: 120,
+            tour: {
+                do: 'Click the **Sources** tab.',
+                expect: 'nuget.org and Contoso Packages (a folder), each with the nuget.config that defines it and Remove; below, Add a package source with Name, the address, Browse..., where to save it and Add.',
+                doc: 'docs/nuget.md',
+            },
+            run: async ctx => {
+                const manager = ctx.state.manager ?? await nugetManager(ctx);
+                await manager.getByRole('tab', { name: 'Sources', exact: true }).click();
+                await ctx.waitFor(async () => /Contoso Packages[\s\S]*nuget\.config/.test(await body(manager)), 30);
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '4.21/sources',
+                check: async ctx => {
+                    const manager = ctx.state.manager;
+                    const text = await body(manager);
+                    const rows = await manager.locator('tr').filter({ hasText: /nuget\.org|Contoso Packages/ }).count();
+                    return { ok: rows >= 2 && /nuget\.config/.test(text) && await manager.getByRole('button', { name: 'Browse...' }).count() > 0, detail: text.slice(0, 600) };
+                },
+            }],
+            capture: {
+                file: 'docs/images/nuget-sources.png', box: { x: 0, y: 0, width: 1600, height: 340 }, panel: 'closed',
+                shows: async ctx => [{ name: 'Contoso Packages', locator: ctx.state.manager.locator('tr').filter({ hasText: 'Contoso Packages' }).first() }],
+                // the folder's path has the work folder's random name
+                volatile: async ctx => [ctx.state.manager.locator('tr').filter({ hasText: 'Contoso Packages' }).locator('td').nth(2)],
+            },
+        },
+        {
+            id: '4.22', title: 'Clean-up: no packages folder, nuget.config or Sources setting; restored', budget: 420,
+            tour: { do: '(the sample as it was: packages/, nuget.config and the setting gone, `dotnet restore`)', expect: 'The solution restores from nuget.org.' },
+            run: async ctx => {
+                await fresh(ctx);
+                rmSync(ctx.at('packages'), { recursive: true, force: true });
+                rmSync(ctx.at('nuget.config'), { force: true });
+                rmSync(ctx.at('..', 'contoso-packages-src'), { recursive: true, force: true });
+                if (ctx.state.settings === undefined) rmSync(ctx.at(SETTINGS), { force: true });
+                else writeFileSync(ctx.at(SETTINGS), ctx.state.settings);
+                ctx.state.restore = await restore(ctx);
+            },
+            expect: [{
+                id: '4.22/sample-again',
+                check: async ctx => ({ ok: !existsSync(ctx.at('packages')) && !existsSync(ctx.at('nuget.config')) && ctx.state.restore?.code === 0, detail: ctx.state.restore?.out?.slice(-800) }),
             }],
         },
     ],

@@ -14,7 +14,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     launch, prepareWorkspace, displayLanguage, uiLanguage, translations, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput,
-    quickInput, waitForToast, closeHint, mouseOffTree, part, check, screenshotFailure } from './lib.mjs';
+    quickInput, waitForToast, closeHint, mouseOffTree, part, check, screenshotFailure, solutionToolbar } from './lib.mjs';
 
 const code = process.env.PW_LANG ?? 'zh-cn';
 const { name: languageName } = uiLanguage(code);
@@ -126,7 +126,8 @@ try {
     });
 
     await part('webview: tree toolbar', async () => {
-        const buttons = await tree.locator('button[title], button[aria-label]').evaluateAll(l => l.map(b => b.getAttribute('aria-label') || b.getAttribute('title')));
+        // The row's buttons and the ... menu's entries (a narrow side bar moves buttons into the menu, #141)
+        const buttons = await solutionToolbar(win, tree).names();
         for (const key of ['Show All Files', 'Collapse All', 'Sync with Active Document']) {
             check(`the toolbar has ${tr(key)}`, buttons.some(b => b?.startsWith(tr(key))), JSON.stringify(buttons));
         }
@@ -143,7 +144,7 @@ try {
         // The warnings arrive one by one after the build (the row says "1 warning" for a moment): wait for both
         const expected = `Shop.Core, ${tr('{0} warnings', 2)}`;
         let label = '';
-        await until(async () => { label = await row.getAttribute('aria-label').catch(() => '') ?? ''; return label === expected; }, 90);
+        await until(async () => { label = await row.getAttribute('aria-label', { timeout: 1000 }).catch(() => '') ?? ''; return label === expected; }, 90);
         check(`the row of Shop.Core says "${tr('{0} warnings', 2)}" (its name stays English)`, label === expected, label);
         await row.hover();
         const hint = tree.locator('.diagnostics-hint');

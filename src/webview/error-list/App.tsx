@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ErrorListFilter, ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListSummary } from '../../types/errorList';
+import { ERROR_LIST_ROW_SECTION, ErrorListFilter, ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext, ErrorListSummary } from '../../types/errorList';
 import { t } from '../shared/i18n';
 import { useHostMessages } from '../shared/useHostMessages';
+import { messageParts, rowsAsText } from './errorListText';
 
 export interface ErrorListApi {
     postMessage(message: ErrorListRequest): void;
@@ -41,10 +42,11 @@ export function visibleRows(
 }
 
 const ColumnFilter: React.FC<{
-    column: FilterColumn; values: string[]; excluded: Set<string> | undefined; onChange(excluded: Set<string>): void;
-}> = ({ column, values, excluded, onChange }) => {
+    label: string; values: string[]; excluded: Set<string> | undefined; onChange(excluded: Set<string>): void;
+}> = ({ label, values, excluded, onChange }) => {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLSpanElement>(null);
+    const button = useRef<HTMLButtonElement>(null);
     useEffect(() => {
         if (!open) {
             return;
@@ -56,9 +58,12 @@ const ColumnFilter: React.FC<{
     const active = !!excluded?.size;
     return (
         <span ref={ref}>
-            <button className={`filter codicon codicon-filter${active ? '-filled active' : ''}`} aria-label={t('Filter {0}', column)} onClick={() => setOpen(!open)} />
+            <button ref={button} className={`filter codicon codicon-filter${active ? '-filled active' : ''}`} aria-label={t('Filter {0}', label)}
+                aria-expanded={open} aria-pressed={active} onClick={() => setOpen(!open)} />
             {open && (
-                <div className="menu" role="menu">
+                // A list of checkboxes (not a menu: its items are checkboxes); Escape closes it and gives the focus back to its button
+                <div className="menu" role="group" aria-label={t('Filter {0}', label)}
+                    onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); button.current?.focus(); } }}>
                     <label>
                         <input type="checkbox" checked={!active} onChange={() => onChange(new Set(active ? [] : values))} />
                         {t('(Select all)')}
@@ -100,6 +105,34 @@ const COLUMNS: { column: Column; label: string; width: string; filter?: FilterCo
 const MIN_COLUMN_WIDTH = 30;
 
 const ICONS: Record<ErrorListRow['severity'], string> = { error: 'error', warning: 'warning', info: 'info' };
+/** What a screen reader says for a row's icon (the icon differs in shape too, not only in colour) */
+const SEVERITY_NAMES: Record<ErrorListRow['severity'], () => string> = { error: () => t('Error'), warning: () => t('Warning'), info: () => t('Message') };
+
+const rowContext = (row: ErrorListRow): string => JSON.stringify({
+    webviewSection: ERROR_LIST_ROW_SECTION, errorListRowId: row.id, errorListHasHelp: !!row.codeUrl, preventDefaultContextMenuItems: true,
+} satisfies ErrorListRowContext);
+
+/** The text selected in the list (not in the search box), or nothing */
+function selectedText(): string {
+    const selection = window.getSelection();
+    return selection && !selection.isCollapsed ? selection.toString() : '';
+}
+
+/** The row the focus is in (a row, or a link in it) */
+const focusedRowId = (): string | undefined => (document.activeElement?.closest('tr.row') as HTMLElement | null)?.dataset.rowId;
+
+/**
+ * A link opened by the extension (`openUrl`, which opens only http and https), not by the page: the click is stopped before it reaches
+ * VS Code's own link handling of the webview, and Enter on the link (a click) does not open the location as Enter on the row does
+ */
+const Link: React.FC<{ url: string; api: ErrorListApi; children: React.ReactNode }> = ({ url, api, children }) => (
+    <a href={url} title={url}
+        onClick={e => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'openUrl', url }); }}
+        onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); } }}
+        onDoubleClick={e => e.stopPropagation()}>
+        {children}
+    </a>
+);
 
 export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     const [data, setData] = useState<{ rows: ErrorListRow[]; filter: ErrorListFilter; summary: ErrorListSummary; hasSolution: boolean; scope?: string }>();
@@ -108,15 +141,40 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     /** Widths the user dragged the column borders to, in px; the others keep their default */
     const [widths, setWidths] = useState<Partial<Record<Column, number>>>({});
     const [excluded, setExcluded] = useState<Partial<Record<FilterColumn, Set<string>>>>({});
+    /** The rows shown, for Copy (read by the listeners, which are added once) */
+    const rowsRef = useRef<ErrorListRow[]>([]);
 
     useHostMessages<ErrorListMessage>({
         rows: ({ rows, filter, summary, hasSolution, scope }) => setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) }),
+        copy: ({ rowId }) => {
+            // Copy of the context menu: the selected text, or else the row it was opened on (from a key: the focused row)
+            const text = selectedText();
+            const row = rowsRef.current.find(r => r.id === (rowId ?? focusedRowId()));
+            if (text || row) {
+                api.postMessage({ type: 'copyText', text: text || rowsAsText([row!]) });
+            }
+        },
     });
     useEffect(() => {
         api.postMessage({ type: 'ready' });
     }, [api]);
 
     const rows = useMemo(() => data ? visibleRows(data.rows, data.filter, search, excluded, sort) : [], [data, search, excluded, sort]);
+    useEffect(() => { rowsRef.current = rows; }, [rows]);
+
+    // Ctrl+C (VS Code runs the page's copy): selected text is copied as it is, a focused row without a selection as Visual Studio copies it
+    useEffect(() => {
+        const copy = (event: ClipboardEvent) => {
+            const row = rowsRef.current.find(r => r.id === focusedRowId());
+            if (selectedText() || !row || !event.clipboardData) {
+                return;
+            }
+            event.clipboardData.setData('text/plain', rowsAsText([row]));
+            event.preventDefault();
+        };
+        document.addEventListener('copy', copy);
+        return () => document.removeEventListener('copy', copy);
+    }, []);
     const valuesOf = (column: FilterColumn) => [...new Set((data?.rows ?? []).map(row => row[column] ?? ''))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     if (!data) {
@@ -130,6 +188,19 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
         </button>
     );
     const open = (row: ErrorListRow) => api.postMessage({ type: 'open', filePath: row.filePath, line: row.line, column: row.column });
+    /** A right-click selects the row as in Visual Studio; selected text stays only when the click is on it, so Copy copies what was clicked */
+    const contextMenu = (event: React.MouseEvent<HTMLTableRowElement>) => {
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed) {
+            const target = event.target as Node;
+            if (Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(target))) {
+                // focusing the row could drop the selection
+                return;
+            }
+            selection.removeAllRanges();
+        }
+        event.currentTarget.focus();
+    };
     const startResize = (column: Column, event: React.MouseEvent<HTMLElement>) => {
         event.preventDefault();
         event.stopPropagation();
@@ -147,6 +218,19 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
         const { [column]: _removed, ...rest } = current;
         return rest;
     });
+    /** Enter opens the row's place; Up and Down move to the row before or after (Home and End: the first and last), as in a list */
+    const rowKey = (e: React.KeyboardEvent<HTMLTableRowElement>, row: ErrorListRow) => {
+        if (e.key === 'Enter') {
+            open(row);
+            return;
+        }
+        const target = e.key === 'ArrowDown' ? e.currentTarget.nextElementSibling : e.key === 'ArrowUp' ? e.currentTarget.previousElementSibling
+            : e.key === 'Home' ? e.currentTarget.parentElement?.firstElementChild : e.key === 'End' ? e.currentTarget.parentElement?.lastElementChild : undefined;
+        if (target instanceof HTMLElement && e.target === e.currentTarget) {
+            e.preventDefault();
+            target.focus();
+        }
+    };
     const sortBy = (column: Column) => setSort(current => current?.column === column ? { column, descending: !current.descending } : { column, descending: false });
 
     const hiddenBySeverity = data.rows.filter(row => !filter[SHOWN[row.severity]]).length;
@@ -179,14 +263,15 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
                     <tr>
                         {COLUMNS.map(c => (
                             <th key={c.column} aria-sort={sort?.column === c.column ? (sort.descending ? 'descending' : 'ascending') : undefined}>
-                                <span className="sort" onClick={() => sortBy(c.column)} role="button" aria-label={t('Sort by {0}', c.label || t('severity'))}>
+                                <span className="sort" onClick={() => sortBy(c.column)} role="button" tabIndex={0} aria-label={t('Sort by {0}', c.label || t('severity'))}
+                                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sortBy(c.column); } }}>
                                     {c.label}
                                     {sort?.column === c.column && <span className={`codicon codicon-chevron-${sort.descending ? 'down' : 'up'}`} />}
                                 </span>
                                 <span className="resizer" role="separator" aria-orientation="vertical" aria-label={t('Resize {0} column', c.label || t('severity'))}
                                     title={t('Drag to resize, double-click to reset')} onMouseDown={e => startResize(c.column, e)} onDoubleClick={() => resetWidth(c.column)} />
                                 {c.filter && (
-                                    <ColumnFilter column={c.filter} values={valuesOf(c.filter)} excluded={excluded[c.filter]}
+                                    <ColumnFilter label={c.label} values={valuesOf(c.filter)} excluded={excluded[c.filter]}
                                         onChange={next => setExcluded(current => ({ ...current, [c.filter!]: next }))} />
                                 )}
                             </th>
@@ -195,14 +280,14 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
                 </thead>
                 <tbody>
                     {rows.map(row => (
-                        <tr key={row.id} className="row" tabIndex={0} onDoubleClick={() => open(row)} onKeyDown={e => { if (e.key === 'Enter') { open(row); } }}>
-                            <td><span className={`codicon codicon-${ICONS[row.severity]} ${row.severity}`} aria-label={row.severity} /></td>
-                            <td>
-                                {row.code && row.codeUrl
-                                    ? <a onClick={e => { e.stopPropagation(); api.postMessage({ type: 'openUrl', url: row.codeUrl! }); }} title={row.codeUrl}>{row.code}</a>
-                                    : row.code}
+                        <tr key={row.id} className="row" tabIndex={0} data-row-id={row.id} data-vscode-context={rowContext(row)}
+                            onDoubleClick={() => open(row)} onKeyDown={e => rowKey(e, row)} onContextMenu={contextMenu}>
+                            <td><span className={`codicon codicon-${ICONS[row.severity]} ${row.severity}`} role="img" aria-label={SEVERITY_NAMES[row.severity]()} /></td>
+                            <td>{row.code && row.codeUrl ? <Link url={row.codeUrl} api={api}>{row.code}</Link> : row.code}</td>
+                            <td title={row.message}>
+                                {messageParts(row.message.split('\n')[0]).map((part, index) =>
+                                    typeof part === 'string' ? part : <Link key={index} url={part.url} api={api}>{part.url}</Link>)}
                             </td>
-                            <td title={row.message}>{row.message.split('\n')[0]}</td>
                             <td title={row.project}>{row.project}</td>
                             <td title={row.filePath}>{row.file}</td>
                             <td>{row.line}</td>

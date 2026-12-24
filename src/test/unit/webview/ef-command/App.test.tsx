@@ -30,7 +30,7 @@ const run = () => screen.getByRole('button', { name: 'Run' }) as HTMLButtonEleme
 const ran = (sent: EfFormRequest[]) => sent.filter(r => r.type === 'run').map(r => (r as { values: EfFormValues }).values);
 const changes = (sent: EfFormRequest[]) => sent.filter(r => r.type === 'change').map(r => (r as { values: EfFormValues }).values);
 const choose = (label: string, option: string) => {
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByRole('combobox', { name: label }));
     fireEvent.click(screen.getAllByRole('option').find(o => o.textContent === option)!);
 };
 
@@ -41,7 +41,7 @@ describe('the Entity Framework form', () => {
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Add Migration: Data');
         expect(input('Output folder').value).toBe('Db');
         expect(input('Namespace').value).toBe('Shop.Db');
-        expect(screen.getByRole('button', { name: 'Startup project' }).textContent).toContain('Web');
+        expect(screen.getByRole('combobox', { name: 'Startup project' }).textContent).toContain('Web');
         expect(run().disabled).toBe(true);
         expect(screen.getByText('Enter a name')).toBeTruthy();
         fireEvent.change(input('Migration name'), { target: { value: 'Add Orders' } });

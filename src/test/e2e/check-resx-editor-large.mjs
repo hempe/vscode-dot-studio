@@ -7,7 +7,7 @@
 // The numbers are printed (MEASURE lines) to compare runs.
 import { join } from 'node:path';
 import {
-    prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, expandPath, rowByName, waitForFileContent,
+    prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, expandPath, rowByName, waitForFileContent, key,
 } from './lib.mjs';
 
 const COUNT = 3000;
@@ -65,7 +65,7 @@ try {
         const cell = editor.getByTestId('value-Key1500-de');
         await cell.scrollIntoViewIfNeeded();
         await cell.click();
-        await cell.press('Control+End');
+        await cell.press(key('Control+End'));
         // Main-thread tasks of 50 ms and more (the Long Tasks API) while typing
         await editor.evaluate(() => {
             window.__longTasks = [];

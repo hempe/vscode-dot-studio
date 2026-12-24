@@ -3,7 +3,7 @@
 // events read from and written to Visual Studio's PreBuild/PostBuild targets) and the Options tab (a setting changed in the tab lands in
 // the user settings and shows its origin). Each image of capture.sh's chapter 5 scenes is the `capture` of the step that reaches its
 // state (1.9 plan, section 4; CM4): project-properties.png (5.2, from the smoke chapter's 0.8), build-events.png (5.3), the site's
-// properties.png (5.4) and options.png (5.8).
+// properties.png (5.4) and options.png (5.8); CM5: file-properties.png (5.10).
 //
 // Fixtures -> how they enter the chain: chapter 2's checkpoint (Contoso as the sample). The Directory.Build.props and the build events of
 // capture.sh's scenes are written by the steps, which are detours: the workspace and the user settings go back to the mark after each,
@@ -418,6 +418,48 @@ export default {
                     },
                 },
             ],
+        },
+        {
+            id: '5.10', title: 'F4 on Labels.resx: its Properties tab beside the resource editor (Build Action, Custom Tool, the names)', budget: 150,
+            tour: {
+                do: 'Expand **Contoso** > **src** > **Shop.Web** > **Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.',
+                expect: 'Labels.resx Properties: Advanced with Build Action EmbeddedResource, Copy to Output Directory Do not copy (Default), Custom Tool and Custom Tool Namespace (Default), each with what it does; Misc with File Name and Full Path.',
+                doc: 'docs/file-properties.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src', 'Shop.Web', 'Resources']);
+                const row = ctx.L.rowByName(tree, 'Labels.resx').locator('.node-name').first();
+                await row.click();
+                // the selection opens it in the resource editor (Preview Selected Items), and F4 then opens the Properties beside it
+                if (!await ctx.waitFor(async () => (await editorTabs(ctx)).includes('Labels.resx') && !!await ctx.L.findFrame(ctx.win, /Labels\.resx[\s\S]*Neutral value/, 1), 30)) ctx.note('Labels.resx did not open in the resource editor');
+                await row.click();
+                await ctx.win.keyboard.press('F4');
+                const page = ctx.state.fileProperties = await ctx.L.findFrame(ctx.win, /Labels\.resx\s+Project: Shop\.Web/, 60);
+                if (!page) throw new Error('the Properties tab of Labels.resx did not open');
+                // MSBuild's answer (the Build Action) replaces "Asking MSBuild"
+                await ctx.waitFor(async () => await page.getByText('Asking MSBuild', { exact: false }).count() === 0 && /EmbeddedResource/.test(await page.locator('#item-type').innerText().catch(() => '')), 90);
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [
+                { id: '5.10/tab', check: async ctx => ({ ok: json((await editorTabs(ctx)).sort()) === json(['Labels.resx', 'Labels.resx Properties']), detail: json(await editorTabs(ctx)) }) },
+                {
+                    id: '5.10/build-action',
+                    check: async ctx => {
+                        const text = (await ctx.state.fileProperties.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
+                        return { ok: /EmbeddedResource/.test(await ctx.state.fileProperties.locator('#item-type').innerText().catch(() => '')) && /Custom Tool/.test(text) && /Full Path/.test(text), detail: text.slice(0, 600) };
+                    },
+                },
+            ],
+            capture: {
+                file: 'docs/images/file-properties.png', box: { x: 0, y: 0, width: 1600, height: 720 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the Build Action', locator: ctx.state.fileProperties.locator('#item-type') }],
+                // the work folder's random name
+                volatile: async ctx => [ctx.state.fileProperties.locator('.pp-field').filter({ hasText: 'Full Path' })],
+            },
         },
     ],
 };

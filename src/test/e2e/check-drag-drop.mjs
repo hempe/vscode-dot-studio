@@ -6,12 +6,14 @@
 // Not covered: the pointer the OS draws from the effect, C# namespaces (check-drag-drop-namespaces.mjs), `.sln`/`.slnx` nodes, macOS keys.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, part, shotsDir, recordDragEvents, takeDragEvents, effectsOver, dragRow } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, part, shotsDir, recordDragEvents, takeDragEvents, effectsOver, dragRow, startRowDrag } from './lib.mjs';
 import { checkEventually, expect, passes } from './expect.mjs';
 
 const files = {};
 for (const n of ['a', 'b', 'c', 'd']) files[`src/Shop.Web/Docs/${n}.txt`] = n;
 files['src/Shop.Web/Target/keep.txt'] = 'keep';
+/** The names of the selected rows (without the icon font's glyph) */
+const selectedRows = async tree => (await tree.locator('.tree-node.selected').allTextContents()).map(text => text.replace(/[^\x20-\x7E]/g, '').trim());
 const rowOf = tree => name => tree.locator('.tree-node').filter({ has: tree.locator(`xpath=.//*[normalize-space(.)="${name}"]`) }).first();
 
 await part('refusals, auto-expand, selection', async () => {
@@ -43,16 +45,17 @@ await part('refusals, auto-expand, selection', async () => {
         let ownSubfolderHighlighted;
         await drag('Pages', 'Shared', { atTarget: async () => { ownSubfolderHighlighted = await row('Shared').evaluate(e => e.classList.contains('drop-target')); } });
         events = await takeDragEvents(tree);
+        // Windows runner (1.6): Shared, not Pages, was selected afterwards; a drag selects the row it starts on (when not selected): which was it
+        console.log(`  (the drag started on ${JSON.stringify(events.started)}; selected after it: ${JSON.stringify(await selectedRows(tree))})`);
         check('a folder dropped on its own subfolder stays', at('Pages/Shared') && !at('Pages/Shared/Pages'), String(at('Pages/Shared/Pages')));
         check('over its own subfolder the pointer is not-allowed, no highlight', JSON.stringify(effectsOver(events, 'Shared')) === '["none"]' && ownSubfolderHighlighted === false, `${JSON.stringify(effectsOver(events, 'Shared'))} highlighted ${ownSubfolderHighlighted}`);
 
         // Hovering a collapsed folder while dragging opens it (0.7 s); the drop then goes to the folder under the mouse
         check('Properties is collapsed', await row('launchSettings.json').count() === 0);
         const centre = async name => { await row(name).scrollIntoViewIfNeeded(); const b = await row(name).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-        const a = await centre('appsettings.json');
-        await win.mouse.move(a.x, a.y, { steps: 3 });
-        await win.mouse.down();
-        const p = await centre('Properties');
+        // startRowDrag: Properties was scrolled into view with the button down, and Chromium dragged _ViewImports.cshtml, which had
+        // come under the press, onto Shop.Web (Windows CI, #185)
+        const p = await startRowDrag(win, row('appsettings.json'), row('Properties'));
         await win.mouse.move(p.x, p.y - 3, { steps: 12 });
         await win.mouse.move(p.x, p.y, { steps: 4 });
         await checkEventually('hovering it while dragging opens it', async () => await row('launchSettings.json').count() > 0);
@@ -66,16 +69,16 @@ await part('refusals, auto-expand, selection', async () => {
         // The click on a.txt must have selected it (and only it) before Control goes down: on the Windows runner (runs 51203784118,
         // 51205485618) Pages/Shared, which no step clicks, moved into Target with b and c, a.txt stayed; Ctrl+click only adds to the
         // selection, so Shared was still the selection, and "one row selected" passed on it. The rows selected before are printed.
-        const selected = async () => (await tree.locator('.tree-node.selected').allTextContents()).map(text => text.replace(/[^\x20-\x7E]/g, '').trim()); // without the icon font's glyph
+        const selected = () => selectedRows(tree);
         console.log(`  (selected before the click on a.txt: ${JSON.stringify(await selected())})`);
         await passes('a click on a.txt selects it alone', async () => {
             if (JSON.stringify(await selected()) !== '["a.txt"]') await row('a.txt').click();
             expect(await selected()).toEqual(['a.txt']);
         }, { timeout: 10000, intervals: [700] });
-        await win.keyboard.down('Control');
+        await win.keyboard.down('ControlOrMeta');
         await row('b.txt').click();
         await row('c.txt').click();
-        await win.keyboard.up('Control');
+        await win.keyboard.up('ControlOrMeta');
         await checkEventually('Ctrl+click adds b.txt and c.txt to the selection', selected, rows => JSON.stringify(rows) === '["a.txt","b.txt","c.txt"]');
         await takeDragEvents(tree);
         let targetHighlighted;
@@ -116,12 +119,12 @@ await part('unselected row, rename', async () => {
         const box = await input.boundingBox();
         const y = box.y + box.height / 2;
         await win.mouse.click(box.x + box.width - 4, y);
-        await checkEventually('the click put the caret in the input (nothing selected)', () => input.evaluate(e => [e.selectionStart, e.selectionEnd]), caret => caret[0] === caret[1]);
+        await checkEventually('the click put the caret in the input (nothing selected)', () => input.evaluate(e => [e.selectionStart, e.selectionEnd], undefined, { timeout: 1000 }), caret => caret[0] === caret[1]);
         await win.mouse.move(box.x + box.width - 4, y);
         await win.mouse.down();
         await win.mouse.move(box.x + 3, y, { steps: 10 });
         await win.mouse.up();
-        await checkEventually('the mouse drag selected text in the input', () => input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value]), selected => selected[0] !== selected[1] && selected[0] === 0);
+        await checkEventually('the mouse drag selected text in the input', () => input.evaluate(e => [e.selectionStart, e.selectionEnd, e.value], undefined, { timeout: 1000 }), selected => selected[0] !== selected[1] && selected[0] === 0);
         const events = await takeDragEvents(tree);
         check('and started no drag of the row', events.starts === 0 && events.over.length === 0, JSON.stringify(events));
         check('the input is still open', await input.isVisible());

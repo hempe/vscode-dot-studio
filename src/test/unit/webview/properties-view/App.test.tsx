@@ -34,7 +34,7 @@ function setup(initial = state()) {
     return sent;
 }
 const choose = (label: string, option: string) => {
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByRole('combobox', { name: label }));
     fireEvent.click(screen.getByRole('option', { name: option }));
 };
 const badgeOf = (label: string) => screen.getByLabelText(label).closest('.pp-field')?.querySelector('.pp-badge')?.textContent;
@@ -247,7 +247,7 @@ describe('Properties tab', () => {
     it('offers the framework picker only for a multi-targeted project', () => {
         const { unmount } = render(<App api={{ postMessage: () => undefined }} />);
         send({ type: 'state', state: state() });
-        expect(screen.queryByRole('button', { name: 'Target framework to show' })).toBeNull();
+        expect(screen.queryByRole('combobox', { name: 'Target framework to show' })).toBeNull();
         unmount();
         const sent = setup(state({ frameworks: ['net8.0', 'net10.0'] }));
         choose('Target framework to show', 'net10.0');
@@ -285,7 +285,7 @@ describe('Properties tab', () => {
             expect((screen.getByLabelText('Pre-build event') as HTMLTextAreaElement).value).toBe('');
             expect((screen.getByLabelText('Post-build event') as HTMLTextAreaElement).value).toBe('echo old');
             // Not set: the default Visual Studio shows
-            expect(screen.getByRole('button', { name: 'When to run the post-build event' }).textContent).toContain('On successful build');
+            expect(screen.getByRole('combobox', { name: 'When to run the post-build event' }).textContent).toContain('On successful build');
             expect(group.textContent).toContain('$(TargetPath)');
         });
 

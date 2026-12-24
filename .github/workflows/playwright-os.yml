@@ -9,13 +9,18 @@ on:
         type: string
         required: true
       checks:
-        description: 'The checks as a JSON array of file names'
+        description: 'The checks as a JSON array of file names; an entry with several names (separated by spaces: ci-chunks.mjs) is one job that runs them one after the other'
         type: string
         required: true
       timeouts:
-        description: 'The job limit of each check in minutes, as a JSON object (playwright.yml: its budget from budgets.json + 8)'
+        description: 'The job limit of each check in minutes, as a JSON object (playwright.yml: its budget from budgets.json + 10)'
         type: string
         required: true
+      runs:
+        description: 'The runs of each check as a JSON array, [1, 2, 3] for three (playwright.yml: its input repeat)'
+        type: string
+        required: false
+        default: '[1]'
       log:
         description: 'VS Code log level (PW_LOG); set, the logs of every window are uploaded with the screenshots, also when the check passes'
         type: string
@@ -26,21 +31,29 @@ on:
         type: string
         required: false
         default: ''
+      parallel:
+        description: 'How many jobs run at once (macOS: 2; GitHub cancels a queued macOS job no runner takes within 15 minutes)'
+        type: number
+        required: false
+        default: 256
 
 permissions:
   contents: read
 
 jobs:
   check:
-    name: ${{ matrix.check }} (${{ inputs.os }})
+    # A job of several checks (macOS: ci-chunks.mjs) is named by its number; its log and summary list each check's result
+    name: "${{ contains(matrix.check, ' ') && format('checks {0}', strategy.job-index) || matrix.check }} (${{ inputs.os }})${{ inputs.runs != '[1]' && format(' #{0}', matrix.run) || '' }}"
     runs-on: ${{ inputs.os }}
     # run-check.mjs ends a check that is over its budget (with the last line it wrote and a screenshot); this limit is only the
     # backstop for it and for a hang in the setup
     timeout-minutes: ${{ fromJSON(inputs.timeouts)[matrix.check] }}
     strategy:
       fail-fast: false
+      max-parallel: ${{ inputs.parallel }}
       matrix:
         check: ${{ fromJSON(inputs.checks) }}
+        run: ${{ fromJSON(inputs.runs) }}
     defaults:
       run:
         shell: bash
@@ -75,9 +88,9 @@ jobs:
       - name: Install the C# extension
         working-directory: src/test/e2e
         run: |
-          if grep -q 'csharp: true' "${{ matrix.check }}"; then node ci-install-csharp.mjs; fi
-          if grep -q "csharp: 'open-vsx'" "${{ matrix.check }}"; then node ci-install-csharp.mjs open-vsx; fi
-          if grep -q "csharp: 'pre-release'" "${{ matrix.check }}"; then node ci-install-csharp.mjs pre-release; fi
+          if grep -q 'csharp: true' ${{ matrix.check }}; then node ci-install-csharp.mjs; fi
+          if grep -q "csharp: 'open-vsx'" ${{ matrix.check }}; then node ci-install-csharp.mjs open-vsx; fi
+          if grep -q "csharp: 'pre-release'" ${{ matrix.check }}; then node ci-install-csharp.mjs pre-release; fi
 
       # check-vscodium.mjs: VSCodium (Linux tarball, Windows zip) and the .vsix of this commit, which the check installs with VSCodium's CLI;
       # check-restricted-mode.mjs: the .vsix (a development copy of the extension runs in Restricted Mode anyway)
@@ -108,26 +121,76 @@ jobs:
           sudo apt-get install -y mono-complete
           node ci-install-csharp.mjs mono-debug
 
-      - name: Run ${{ matrix.check }}
+      # check-ef6-servers.mjs, Linux: runs EF6's ef6.exe under Mono to see that it still fails (the extension runs ef6.dll on .NET instead)
+      - name: Install Mono
+        if: matrix.check == 'check-ef6-servers.mjs' && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mono-complete
+
+      - name: Run ${{ contains(matrix.check, ' ') && 'the checks' || matrix.check }}
         working-directory: src/test/e2e
         env:
           PW_SHOTS: ${{ github.workspace }}/pw-shots
           PW_LOG: ${{ inputs.log }}
           PW_TFM: ${{ inputs.tfm }}
         # The step ends 3 minutes after the check's budget even when run-check.mjs does not (check-aspire.mjs on Windows ran into the job's
-        # limit twice, runs 51186640461 and 51203784118, and the cancelled job kept no log); the job's limit is 5 minutes later, so the
-        # screenshots and the log are kept. /usr/bin/timeout: Git Bash's on Windows, not Windows' own timeout.exe
+        # limit twice, runs 51186640461 and 51203784118, and the cancelled job kept no log); the job's limit is later, so the
+        # screenshots and the log are kept. /usr/bin/timeout: Git Bash's on Windows, not Windows' own timeout.exe; macOS has none (perl's
+        # alarm ends node there, exit 142, the job's limit what it started). Xvfb only on Linux: macOS and Windows runners have a desktop.
+        # That alone did not end it: run 51436801649 (check-aspire.mjs, Windows) still ran into the job's limit with the 11-minute limit in
+        # place. So the check writes into a file that tail shows here (a process left behind then holds that file, not the step's output,
+        # and the file is in the artifact even after a cancel), and on Windows a watchdog kills the whole process tree one minute after the
+        # limit, in case Git Bash's timeout did not reach node.exe (the job's limit, budget + 10, leaves 5 minutes for the setup and 1 for the upload)
+        # Several checks in one job (macOS, ci-chunks.mjs): one after the other, each with its own limit and screenshot folder
+        # (pw-shots/<check>) and a RESULT line; the step fails when one did
         run: |
-          minutes=$(node -p "const b = require('./budgets.json'); b[process.argv[1]] ?? b.default" "${{ matrix.check }}")
-          if [ "$RUNNER_OS" = Linux ]; then xvfb=(xvfb-run -a -s '-screen 0 1600x1000x24'); else xvfb=(); fi
-          /usr/bin/timeout -k 30s "$((minutes + 3))m" "${xvfb[@]}" node run-check.mjs "${{ matrix.check }}"
+          checks=(${{ matrix.check }})
+          failed=()
+          for check in "${checks[@]}"; do
+            minutes=$(node -p "const b = require('./budgets.json'); b[process.argv[1]] ?? b.default" "$check")
+            limit=$((minutes + 3))
+            if [ "$RUNNER_OS" = Linux ]; then xvfb=(xvfb-run -a -s '-screen 0 1600x1000x24'); else xvfb=(); fi
+            if [ "$RUNNER_OS" = macOS ]; then stop=(perl -e 'alarm shift; exec @ARGV' "$((limit * 60))"); else stop=(/usr/bin/timeout -k 30s "${limit}m"); fi
+            if [ "${#checks[@]}" -gt 1 ]; then export PW_SHOTS="$GITHUB_WORKSPACE/pw-shots/${check%.mjs}"; echo "::group::$check"; fi
+            mkdir -p "$PW_SHOTS"
+            log="$PW_SHOTS/check-output.txt"
+            : > "$log"
+            started=$SECONDS
+            "${stop[@]}" "${xvfb[@]}" node run-check.mjs "$check" > "$log" 2>&1 &
+            pid=$!
+            # macOS: BSD tail has no -s (run 51652450076 showed no check output, only the file in the artifact had it)
+            if [ "$RUNNER_OS" = macOS ]; then tail -n +1 -f "$log" & else tail -s 0.5 -n +1 -f "$log" & fi
+            tailer=$!
+            winpid=
+            watchdog=
+            if [ "$RUNNER_OS" = Windows ]; then winpid=$(cat "/proc/$pid/winpid" 2> /dev/null || true); fi
+            if [ -n "$winpid" ]; then
+              ( sleep "$(( (limit + 1) * 60 ))"
+                echo "::error::$check still runs a minute after its limit of $limit min: its process tree is killed"
+                taskkill //F //T //PID "$winpid" ) >> "$log" 2>&1 &
+              watchdog=$!
+            fi
+            status=0
+            wait "$pid" || status=$?
+            if [ -n "$watchdog" ]; then kill "$watchdog" 2> /dev/null || true; fi
+            if [ "$status" = 124 ] || [ "$status" = 137 ] || [ "$status" = 142 ]; then echo "::error::$check did not end within $limit min (its budget + 3): the step ended it (exit $status)" >> "$log"; fi
+            # tail reads every half second: give it the last lines, then end it
+            sleep 2
+            kill "$tailer" 2> /dev/null || true
+            if [ "$status" = 0 ]; then result=passed; else result=failed; failed+=("$check"); fi
+            if [ "${#checks[@]}" -gt 1 ]; then echo "::endgroup::"; fi
+            echo "RESULT $check $result $(((SECONDS - started) / 60)) min"
+            echo "- $check: $result ($(((SECONDS - started) / 60)) min)" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then echo "failed: ${failed[*]}"; exit 1; fi
 
       # Also after a cancel (the job's time limit): the screenshots then show where the check stopped (over its budget: pw-budget-<check>.png)
       # With a log level (PW_LOG) also when it passed: the logs of the windows (lib.mjs copies them into pw-shots/logs-<n>)
       - if: failure() || cancelled() || inputs.log != ''
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots-${{ inputs.os }}-${{ matrix.check }}
+          name: screenshots-${{ inputs.os }}-${{ contains(matrix.check, ' ') && format('checks-{0}', strategy.job-index) || matrix.check }}${{ inputs.runs != '[1]' && format('-{0}', matrix.run) || '' }}
           path: pw-shots/
           if-no-files-found: ignore
           retention-days: 30

@@ -104,7 +104,7 @@ async function runWith(kind) {
     const round = () => { try { return Number(readFileSync(join(ws.folder, 'App/round.txt'), 'utf8')); } catch { return -1; } };
     const waitFor = async (condition, seconds) => {
         for (let i = 0; i < seconds * 4; i++) {
-            if (await condition()) return true;
+            if (await Promise.resolve().then(condition).catch(() => false)) return true; // a read that timed out: not yet
             await win.waitForTimeout(250);
         }
         return false;
@@ -194,7 +194,7 @@ async function runWith(kind) {
         await frame.getByLabel('Search', { exact: true }).fill(name);
         await win.waitForTimeout(300);
         if (await box(name).isChecked() !== value) await box(name).click();
-        await waitFor(async () => await box(name).isChecked() === value, 5);
+        await waitFor(async () => await box(name).isChecked({ timeout: 1000 }) === value, 5);
         await frame.getByLabel('Search', { exact: true }).fill('');
     };
     /** The labels of a webview row's context menu, closed again */
@@ -375,7 +375,7 @@ async function runWith(kind) {
                 labels.includes('Don\'t Break on This Exception Type') && !labels.includes('Break When This Exception Type Is Thrown') && labels.includes('Exception Settings'), JSON.stringify(labels));
             await callStackMenu();
             await pickMenu(win, ['Don\'t Break on This Exception Type']);
-            await waitFor(async () => !await box(IOE).isChecked(), 5);
+            await waitFor(async () => !await box(IOE).isChecked({ timeout: 1000 }), 5);
             check(`${label}: Don't Break clears ${IOE} in the window`, !await box(IOE).isChecked());
             const selected = await rowOf(IOE).getAttribute('aria-selected');
             check(`${label}: the window selects the stopped type's row`, selected === 'true', String(selected));
@@ -389,7 +389,7 @@ async function runWith(kind) {
                 orderLabels.includes('Break When This Exception Type Is Thrown') && orderLabels.includes('Don\'t Break on This Exception Type'), JSON.stringify(orderLabels));
             await callStackMenu();
             await pickMenu(win, ['Break When This Exception Type Is Thrown']);
-            await waitFor(async () => await box(ORDER).isChecked(), 5);
+            await waitFor(async () => await box(ORDER).isChecked({ timeout: 1000 }), 5);
             check(`${label}: Break When Thrown checks ${ORDER} in the window`, await box(ORDER).isChecked());
             await resume();
             const thrown = await stops(3, 10);
@@ -451,7 +451,7 @@ async function runWith(kind) {
             await frame.getByRole('button', { name: 'Restore to Default', exact: true }).click();
             dialog = await modal(win);
             await dialog?.press('Restore');
-            check(`${label}: Restore clears the choices and the added types`, await waitFor(async () => await box(ORDER).count() === 0 && !await box(IOE).isChecked(), 5));
+            check(`${label}: Restore clears the choices and the added types`, await waitFor(async () => await box(ORDER).count() === 0 && !await box(IOE).isChecked({ timeout: 1000 }), 5));
         });
 
         if (kind === 'microsoft' && process.env.CODE_EXECUTABLE) {

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Button, Checkbox, TextField } from 'vscrui';
+import React, { useEffect, useState } from 'react';
+import { Button, TextField } from 'vscrui';
+import { Checkbox } from './Checkbox';
 import { Select } from '../../shared/Select';
 import { ManagedSource } from '../../../types/nuget';
 import { t } from '../../shared/i18n';
@@ -10,15 +11,25 @@ interface SourcesViewProps {
     onAdd(name: string, url: string, location: 'user' | 'solution'): void;
     onRemove(name: string): void;
     onSetEnabled(name: string, enabled: boolean): void;
+    /** Browse...: the host opens a folder picker and answers with `pickedFolder` */
+    onPickFolder(): void;
+    pickedFolder?: { path: string };
 }
 
 const fileName = (file: string) => file.split(/[\\/]/).slice(-2).join('/');
 
 /** The Sources tab (setting `shinobi.nuget.packageSources`): the feeds of the NuGet.Config files, add, remove, enable, disable */
-export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd, onRemove, onSetEnabled }) => {
+export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd, onRemove, onSetEnabled, onPickFolder, pickedFolder }) => {
     const [name, setName] = useState('');
     const [url, setUrl] = useState('');
     const [location, setLocation] = useState<'user' | 'solution'>('user');
+
+    // A local folder as a source, as Visual Studio's ... button next to Source picks one
+    useEffect(() => {
+        if (pickedFolder) {
+            setUrl(pickedFolder.path);
+        }
+    }, [pickedFolder]);
 
     const add = () => {
         onAdd(name, url, location);
@@ -43,7 +54,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd,
                     <tbody>
                         {sources.map(source => (
                             <tr key={source.name} style={{ borderTop: '1px solid var(--vscode-panel-border)', opacity: source.enabled ? 1 : 0.6 }}>
-                                <td><Checkbox checked={source.enabled} onChange={enabled => onSetEnabled(source.name, enabled)} /></td>
+                                <td><Checkbox checked={source.enabled} aria-label={source.name} onChange={enabled => onSetEnabled(source.name, enabled)} /></td>
                                 <td style={{ padding: '4px 8px 4px 0' }}>{source.name}</td>
                                 <td style={{ padding: '4px 8px 4px 0', wordBreak: 'break-all' }}>{source.url}</td>
                                 <td style={{ padding: '4px 8px 4px 0', color: 'var(--vscode-descriptionForeground)' }} title={source.file}>
@@ -59,12 +70,13 @@ export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd,
             <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <TextField value={name} onChange={setName} placeholder={t('Name')} style={{ width: 160 }} />
                 <TextField value={url} onChange={setUrl} placeholder={t('https://.../index.json or a folder')} style={{ flex: 1, minWidth: 240 }} />
+                <Button appearance="secondary" onClick={onPickFolder}>{t('Browse...')}</Button>
                 <Select aria-label={t('Where to save the source')} value={location} onChange={value => setLocation(value === 'solution' ? 'solution' : 'user')}
                     options={[{ value: 'user', label: t('Your NuGet.Config') }, { value: 'solution', label: t("The solution's nuget.config") }]} />
                 <Button onClick={add} disabled={!name.trim() || !url.trim()}>{t('Add')}</Button>
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--vscode-descriptionForeground)' }}>
-                {t('Disabling a source writes to your NuGet.Config and applies to every solution. Credentials: use the token prompt when a feed asks for them.')}
+                {t('Disabling a source writes to the config file that defines it. Credentials: use the token prompt when a feed asks for them.')}
             </div>
         </div>
     );

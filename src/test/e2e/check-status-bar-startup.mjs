@@ -3,7 +3,12 @@
 // - Set as Startup Project on Shop.Worker (one profile): the item says "Shop.Worker"
 // - a click opens the picker: the projects that can start, the current one marked, no library or test project;
 //   picking Shop.Web asks for its launch profile, https: the item says "Shop.Web: https"
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, contextMenu, pickQuick, quickItems } from './lib.mjs';
+// - #135: as in Visual Studio any project can be the startup project: Set as Startup Project is on the library Shop.Core and the test
+//   project Shop.Core.Tests; Shop.Core as startup project: the item says "Shop.Core", the picker marks it current; F5 and Ctrl+F5 say Visual
+//   Studio's "cannot be started directly" in a modal dialog and build nothing (no bin folder, no debug session)
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, contextMenu, menuLabels, modal, pickQuick, quickItems } from './lib.mjs';
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
@@ -39,6 +44,42 @@ try {
         // Shop.Web has two launch profiles: Set as Startup Project asks which
         await pickQuick(win, /^https/);
         check('the item says "Shop.Web: https"', await until(async () => await text() === 'Shop.Web: https', 20), await text());
+    });
+
+    await part('a class library as startup project (#135)', async () => {
+        await expandPath(win, tree, ['Contoso', 'tests']);
+        await settle(win, tree, 1000);
+        const testMenu = await menuLabels(win, tree, 'Shop.Core.Tests');
+        check('the test project offers Set as Startup Project', testMenu.includes('Set as Startup Project'), JSON.stringify(testMenu));
+        const coreMenu = await menuLabels(win, tree, 'Shop.Core');
+        check('the library offers Set as Startup Project', coreMenu.includes('Set as Startup Project'), JSON.stringify(coreMenu));
+        check('and keeps Pack, without launch settings or Debug', coreMenu.includes('Pack') && !coreMenu.includes('Open Launch Settings') && !coreMenu.includes('Debug'), JSON.stringify(coreMenu));
+        await contextMenu(win, tree, 'Shop.Core', ['Set as Startup Project']);
+        check('the item says "Shop.Core"', await until(async () => await text() === 'Shop.Core', 30), await text());
+        const startupMenu = await menuLabels(win, tree, 'Shop.Core');
+        check('the startup library: no Set as Startup Project, still Pack', !startupMenu.includes('Set as Startup Project') && startupMenu.includes('Pack'), JSON.stringify(startupMenu));
+
+        await item.click();
+        await until(async () => (await quickItems(win)).length > 0);
+        const items = await quickItems(win);
+        check('the picker marks Shop.Core current, with the projects that can start', items.includes('Shop.Core (current)') && items.includes('Shop.Web'), JSON.stringify(items));
+        await win.keyboard.press('Escape');
+
+        const bin = join(ws.folder, 'src', 'Shop.Core', 'bin');
+        for (const [key, name] of [['F5', 'F5'], ['Control+F5', 'Ctrl+F5']]) {
+            // The editor area has the focus, not the webview: F5 is VS Code's own key
+            await win.locator('.part.editor').first().click().catch(() => undefined);
+            await win.keyboard.press(key);
+            const asked = await modal(win, 20);
+            check(`${name}: Visual Studio's message`, !!asked && /A project with an Output Type of Class Library cannot be started directly/.test(asked.text)
+                && /add an executable project to this solution which references the library project/.test(asked.text), asked?.text);
+            if (asked) await asked.press(asked.buttons.find(label => /^OK$/i.test(label)) ?? asked.buttons[0]);
+            await win.waitForTimeout(4000); // deliberate: nothing may be built or started, there is nothing to wait for
+            check(`${name}: nothing built (no bin of Shop.Core)`, !existsSync(bin), bin);
+            const panel = await win.locator('.part.panel').innerText({ timeout: 2000 }).catch(() => '');
+            check(`${name}: the StartupPreBuild task did not run`, !/StartupPreBuild/.test(panel), panel.slice(0, 300));
+            check(`${name}: no debug session`, await win.locator('.debug-toolbar').isVisible().catch(() => false) === false);
+        }
     });
 } finally {
     await app.close();

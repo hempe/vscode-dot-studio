@@ -102,12 +102,23 @@ describe('SolutionDiscovery.discoverAndSelectSolution', () => {
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
     it('asks once which of several solutions to open, then remembers it', async () => {
-        touch('src/A.sln');
-        const b = touch('src/B.slnx');
+        touch('A.sln');
+        const b = touch('B.slnx');
 
         expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBe(b);
         expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBe(b);
         expect(ui.picks).toBe(1);
+    });
+
+    // #142: the user opened a folder, not one of the solutions below it
+    it('solutions only in subfolders are not opened or asked for', async () => {
+        touch('src/A.sln');
+        touch('samples/B.slnx');
+        let none = 0;
+
+        expect(await SolutionDiscovery.discoverAndSelectSolution(root, () => { none++; })).toBeNull();
+        expect(none).toBe(1);
+        expect(ui.picks).toBe(0);
     });
 
     it('opens the solution chosen with Open Solution, even outside the search, while it exists', async () => {
@@ -123,7 +134,7 @@ describe('SolutionDiscovery.discoverAndSelectSolution', () => {
     it('looks in every folder of a multi-root workspace', async () => {
         const second = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discovery-')));
         try {
-            touch('src/Web.slnx');
+            touch('Web.slnx');
             const api = path.join(second, 'Api.sln');
             fs.writeFileSync(api, '');
 

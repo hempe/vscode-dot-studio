@@ -21,8 +21,10 @@ export const commandManifest: Readonly<Record<string, CommandManifest>> = {
     ...otherManifests,
 };
 
-/** The generator leaves these to core/contextMenus.ts */
+/** The generator leaves these to core/contextMenus.ts: the Solution Explorer's commands, and the Error List's row menu (those of
+ *  `shinobi.errorList.` that no manifest declares) */
 const MENU_COMMAND_PREFIX = 'shinobi.solutionExplorer.';
+const ERROR_LIST_MENU_PREFIX = 'shinobi.errorList.';
 
 const titleNlsKey = (command: string) => `command.${command}.title`;
 
@@ -44,6 +46,9 @@ export function buildCommandNls(): Record<string, string> {
 
 /** A copy of package.json with the manifest's commands in front of the Solution Explorer's (which stay as they are) */
 export function applyCommandContributions<T extends { contributes: any }>(pkg: T): T {
-    const menuCommands = (pkg.contributes.commands ?? []).filter((entry: { command: string }) => entry.command.startsWith(MENU_COMMAND_PREFIX));
-    return { ...pkg, contributes: { ...pkg.contributes, commands: [...buildCommandContributions(), ...menuCommands] } };
+    const declared = buildCommandContributions();
+    const ids = new Set(declared.map(entry => entry.command));
+    const menuCommands = (pkg.contributes.commands ?? []).filter((entry: { command: string }) => entry.command.startsWith(MENU_COMMAND_PREFIX)
+        || (entry.command.startsWith(ERROR_LIST_MENU_PREFIX) && !ids.has(entry.command)));
+    return { ...pkg, contributes: { ...pkg.contributes, commands: [...declared, ...menuCommands] } };
 }

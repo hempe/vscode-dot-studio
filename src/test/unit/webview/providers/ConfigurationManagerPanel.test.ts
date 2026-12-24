@@ -51,13 +51,15 @@ jest.mock('vscode', () => ({
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
 jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
-const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn() };
+const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn(), renamed: jest.fn(), renamedPlatform: jest.fn() };
 jest.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
         get active() { return mockBuild.active; },
         get activePlatform() { return mockBuild.activePlatform; },
         set: (...args: unknown[]) => mockBuild.set(...args),
         setPlatform: (...args: unknown[]) => mockBuild.setPlatform(...args),
+        renamed: (...args: unknown[]) => mockBuild.renamed(...args),
+        renamedPlatform: (...args: unknown[]) => mockBuild.renamedPlatform(...args),
         onDidChange: (listener: Listener) => mockOn('configuration')(listener),
     },
 }));
@@ -151,7 +153,7 @@ describe('Configuration Manager tab', () => {
             platforms: ['Any CPU'],
             activeConfiguration: 'Debug',
             activePlatform: 'Any CPU',
-            projects: [{ path: 'App/App.csproj', name: 'App', configurations: ['Debug', 'Release', 'Staging'], platforms: ['AnyCPU', 'x64'] }],
+            projects: [{ path: 'App/App.csproj', name: 'App', configurations: ['Debug', 'Release', 'Staging'], platforms: ['Any CPU', 'x64'] }],
             mappings: expect.any(Object),
         });
     });
@@ -176,6 +178,56 @@ describe('Configuration Manager tab', () => {
         await panel().receive({ type: 'addConfiguration', name: 'Staging', copyFrom: 'Release' });
         expect(mockSolution.text).toContain('Staging');
         expect(lastState().configurations).toEqual(expect.arrayContaining(['Debug', 'Release', 'Staging']));
+    });
+
+    it('keeps a renamed configuration or platform active (BuildConfiguration follows the rename once it is written)', async () => {
+        ConfigurationManagerPanel.show(ctx);
+        await panel().receive({ type: 'renameConfiguration', from: 'Release', to: 'Prod' });
+        expect(mockSolution.text).toContain('<BuildType Name="Prod" />');
+        expect(mockBuild.renamed).toHaveBeenCalledWith('Release', 'Prod');
+        await panel().receive({ type: 'addPlatform', name: 'x64' });
+        await panel().receive({ type: 'renamePlatform', from: 'x64', to: 'Win64' });
+        expect(mockBuild.renamedPlatform).toHaveBeenCalledWith('x64', 'Win64');
+    });
+
+    it('does not follow a rename the solution refuses', async () => {
+        ConfigurationManagerPanel.show(ctx);
+        await panel().receive({ type: 'renameConfiguration', from: 'Release', to: 'Debug' });
+        expect(mockBuild.renamed).not.toHaveBeenCalled();
+        expect(types()).toContain('error');
+    });
+
+    it('adds a platform to a project (<New...>): its project file and the solution file, with the solution platform', async () => {
+        const csproj = path.join(root, 'App', 'App.csproj');
+        fs.writeFileSync(csproj, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+        ConfigurationManagerPanel.show(ctx);
+        await panel().receive({ type: 'addProjectPlatform', project: 'App/App.csproj', name: 'x64', copyFrom: 'Any CPU', createSolutionPlatforms: true, configuration: 'Debug', platform: 'Any CPU' });
+        expect(fs.readFileSync(csproj, 'utf8')).toBe('<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Platforms>AnyCPU;x64</Platforms>\n  </PropertyGroup>\n</Project>\n');
+        expect(mockSolution.text).toContain('<Platform Name="x64" />');
+        expect(lastState().platforms).toEqual(['Any CPU', 'x64']);
+        expect(lastState().projects[0].platforms).toEqual(['Any CPU', 'x64']);
+    });
+
+    it('renames and removes a project platform (<Edit...>) in the project file', async () => {
+        const csproj = path.join(root, 'App', 'App.csproj');
+        ConfigurationManagerPanel.show(ctx);
+        await panel().receive({ type: 'renameProjectPlatform', project: 'App/App.csproj', from: 'x64', to: 'ARM64' });
+        expect(fs.readFileSync(csproj, 'utf8')).toContain('<Platforms>AnyCPU;ARM64</Platforms>');
+        await panel().receive({ type: 'removeProjectPlatform', project: 'App/App.csproj', name: 'ARM64' });
+        expect(fs.readFileSync(csproj, 'utf8')).toContain('<Platforms>AnyCPU</Platforms>');
+        await panel().receive({ type: 'removeProjectPlatform', project: 'App/App.csproj', name: 'Any CPU' });
+        expect(panel().posted).toContainEqual({ type: 'error', message: 'The last platform of a project cannot be removed' });
+        expect(fs.readFileSync(csproj, 'utf8')).toContain('<Platforms>AnyCPU</Platforms>');
+    });
+
+    it('writes no project file when the request is refused', async () => {
+        const csproj = path.join(root, 'App', 'App.csproj');
+        const before = fs.readFileSync(csproj, 'utf8');
+        ConfigurationManagerPanel.show(ctx);
+        await panel().receive({ type: 'addProjectPlatform', project: 'App/App.csproj', name: 'x64', createSolutionPlatforms: true, configuration: 'Debug', platform: 'Any CPU' });
+        expect(panel().posted).toContainEqual({ type: 'error', message: 'The project already has the platform "x64"' });
+        expect(fs.readFileSync(csproj, 'utf8')).toBe(before);
+        expect(mockSolution.text).toBe(SLNX);
     });
 
     it('shows the error and writes nothing for a request the solution cannot take', async () => {

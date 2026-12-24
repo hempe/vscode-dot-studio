@@ -10,7 +10,9 @@ export declare type GetPackageReadmeCmd = {
     readonly type: 'getPackageReadme',
     readonly payload: {
         readonly packageId: string,
-        readonly version: string
+        readonly version: string,
+        /** The source the package was found on, when the page knows it (a search result's): its README is read there */
+        readonly source?: string
     }
 }
 
@@ -18,7 +20,9 @@ export declare type GetPackageIconCmd = {
     readonly type: 'getPackageIcon',
     readonly payload: {
         readonly packageId: string,
-        readonly version: string
+        readonly version: string,
+        /** The source the package was found on, when the page knows it (a search result's): its icon is read there */
+        readonly source?: string
     }
 }
 
@@ -53,6 +57,8 @@ export declare type AddSourceCmd = {
 }
 export declare type RemoveSourceCmd = { readonly type: 'removeSource', readonly payload: { readonly name: string } }
 export declare type SetSourceEnabledCmd = { readonly type: 'setSourceEnabled', readonly payload: { readonly name: string, readonly enabled: boolean } }
+/** Browse... next to the address: a folder picker on the host (answered with `sourceFolderPicked`) */
+export declare type PickSourceFolderCmd = { readonly type: 'pickSourceFolder' }
 
 /** The refresh button: the caches of the feeds are dropped and everything is read again */
 export declare type RefreshNuGetCmd = {
@@ -123,7 +129,8 @@ export declare type NuGetSourcesCmd =
     GetSourcesCmd |
     AddSourceCmd |
     RemoveSourceCmd |
-    SetSourceEnabledCmd;
+    SetSourceEnabledCmd |
+    PickSourceFolderCmd;
 
 /** What the NuGet manager's webview sends (`NuGetCustomEditorProvider` handles every type) */
 export declare type NuGetBackendCmd =
@@ -144,7 +151,7 @@ export declare type NuGetBackendCmd =
 /** A package as the page sends it back: what the host sent before; only its id is checked (fields the host left out are not the page's fault) */
 const isPackage: Check<LocalNuGetPackage> = is.object<{ readonly id: string }>({ id: is.string });
 const prerelease = { payload: is.object<{ readonly includePrerelease: boolean }>({ includePrerelease: is.boolean }) };
-const packageVersion = { payload: is.object<{ readonly packageId: string; readonly version: string }>({ packageId: is.string, version: is.string }) };
+const packageVersion = { payload: is.object<{ readonly packageId: string; readonly version: string; readonly source?: string }>({ packageId: is.string, version: is.string, source: is.optional(is.string) }) };
 
 /** The NuGet manager's messages as `NuGetCustomEditorProvider` checks them where they arrive (see messageSchema.ts) */
 export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
@@ -169,6 +176,7 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     addSource: { payload: is.object<AddSourceCmd['payload']>({ name: is.string, url: is.string, location: is.optional(is.literal('user', 'solution')) }) },
     removeSource: { payload: is.object<RemoveSourceCmd['payload']>({ name: is.string }) },
     setSourceEnabled: { payload: is.object<SetSourceEnabledCmd['payload']>({ name: is.string, enabled: is.boolean }) },
+    pickSourceFolder: {},
 };
 
 // What the page is sent
@@ -200,6 +208,8 @@ export interface NuGetViewData {
     readonly manageSources?: boolean;
     /** The data of the last time while the new is worked out: shown, but nothing can be changed yet */
     readonly stale?: boolean;
+    /** The enabled sources whose last request failed while the lists were read (a feed down, slow, refusing): the lists may lack their versions */
+    readonly sourceProblems?: readonly { readonly source: string; readonly problem: string }[];
 }
 
 export declare type PackageAdvisoriesCmd = {
@@ -215,6 +225,20 @@ export declare type PackageSourceVersionsCmd = {
     readonly payload: {
         readonly packages: readonly LateSources[]
     }
+}
+
+/** The feeds' details (description, authors, versions) of the transitive packages the last lists were sent without */
+export declare type TransitiveDetailsCmd = {
+    readonly type: 'transitiveDetails',
+    readonly payload: {
+        readonly packages: readonly LocalNuGetPackage[]
+    }
+}
+
+/** The folder picked with Browse... on the Sources tab, for the address of a new source */
+export declare type SourceFolderPickedCmd = {
+    readonly type: 'sourceFolderPicked',
+    readonly payload: { readonly path: string }
 }
 
 export declare type PackageSourcesCmd = {
@@ -320,4 +344,6 @@ export declare type NuGetUiCmd =
     DependencyPathsCmd |
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
-    PackageSourcesCmd;
+    TransitiveDetailsCmd |
+    PackageSourcesCmd |
+    SourceFolderPickedCmd;

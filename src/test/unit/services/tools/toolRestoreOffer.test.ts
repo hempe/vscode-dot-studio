@@ -35,7 +35,7 @@ describe('offering dotnet tool restore', () => {
         await offerToolRestore(repo);
         expect(mockWindow.showInformationMessage).toHaveBeenCalledWith(
             "The repository's tool manifest lists .NET tools that are not restored on this machine: dotnet-ef.", 'Restore Tools');
-        expect(restoreTools).toHaveBeenCalledWith(repo);
+        expect(restoreTools).toHaveBeenCalledWith(repo, undefined, expect.any(AbortSignal));
     });
 
     it('says nothing when everything is restored, or there is no manifest', async () => {

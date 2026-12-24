@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Settings } from '../../../services/shared/settings';
 import { addSource, listManagedSources, removeSource, setSourceEnabled, sourceProblem } from '../../../services/nuget/sourceManagement';
-import { NuGetManagerService } from '../../../services/nuget/nugetManagerService';
+import { NuGetDataOptions, NuGetManagerService } from '../../../services/nuget/nugetManagerService';
 import { SolutionService } from '../../../services/solution/solutionService';
 import { logger } from '../../../core/logger';
 import { LocalNuGetPackage } from '../../../types/nuget';
@@ -16,6 +16,11 @@ import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
 
 const log = logger('nugetMessageHandlers');
+
+/** Why the failed results failed, each reason once ('' when none says): the message names the feed that did not answer instead of "Check logs" */
+export function failureReasons(failed: readonly { message?: string }[]): string {
+    return [...new Set(failed.map(result => result.message?.trim()).filter((message): message is string => !!message))].join(' ');
+}
 
 
 /** The manager needs the solution: when the workspace has one that is not open yet (the editor restored first), open it */
@@ -73,12 +78,27 @@ export async function handleSources(message: NuGetSourcesCmd, webview: vscode.We
     sendToNuGetUi(webview, { type: 'packageSources', payload: { sources: await listManagedSources().catch(() => []), error } });
 }
 
+/** Browse... on the Sources tab: a folder as the address of a new source (only with the setting) */
+export async function pickSourceFolder(webview: vscode.Webview): Promise<void> {
+    if (!Settings.nugetPackageSources()) {
+        return;
+    }
+    const picked = await vscode.window.showOpenDialog({
+        canSelectFolders: true, canSelectFiles: false, canSelectMany: false,
+        title: t('Folder of NuGet packages'), openLabel: t('Use as Package Source'),
+    });
+    if (picked?.[0]) {
+        sendToNuGetUi(webview, { type: 'sourceFolderPicked', payload: { path: picked[0].fsPath } });
+    }
+}
+
 /**
  * Get NuGet data based on context (project vs solution)
  */
 export async function getNuGetData(
     context: { type: 'project' | 'solution', target: string } | null | undefined,
-    includePrerelease: boolean): Promise<NuGetViewData> {
+    includePrerelease: boolean,
+    options: NuGetDataOptions = {}): Promise<NuGetViewData> {
     if (!context) {
         return {
             projects: [],
@@ -93,7 +113,7 @@ export async function getNuGetData(
 
         if (context.type === 'solution') {
             // Return solution-wide NuGet data
-            const solutionData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease);
+            const solutionData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease, options);
             return {
                 updatesAvailable: solutionData.outdatedPackages,
                 installedPackages: solutionData.installedPackages?.map(x => ({
@@ -107,7 +127,7 @@ export async function getNuGetData(
             };
         } else {
             // Return project-specific NuGet data
-            const projectData = await NuGetManagerService.getProjectNuGetData(context.target, includePrerelease);
+            const projectData = await NuGetManagerService.getProjectNuGetData(context.target, includePrerelease, options);
             return {
                 updatesAvailable: projectData.outdatedPackages,
                 installedPackages: projectData.installedPackages?.map(x => ({
@@ -161,7 +181,8 @@ export async function handleGetConsolidatePackages(
     try {
         if (context.type === 'solution') {
             // Lazy load consolidation data
-            const consolidationData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease);
+            // Only its consolidate list is used: the transitive packages' details from the feeds are not waited for
+            const consolidationData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease, { transitiveDetails: false });
             sendToNuGetUi(webview, {
                 type: 'consolidatePackages',
                 payload: {
@@ -225,8 +246,10 @@ export async function handleInstallPackage(message: InstallPackageCmd, webview: 
 
         if (failed.length > 0) {
             log.error('Failed installations:', failed);
-            vscode.window.showErrorMessage(
-                t('Failed to install {0} in {1} project(s). Check logs for details.', installPackage.id, failed.length)
+            const why = failureReasons(failed);
+            vscode.window.showErrorMessage(why
+                ? t('Failed to install {0} in {1} project(s): {2}', installPackage.id, failed.length, why)
+                : t('Failed to install {0} in {1} project(s). Check logs for details.', installPackage.id, failed.length)
             );
         }
 
@@ -287,8 +310,10 @@ export async function handleUninstallPackage(message: UnInstallPackageCmd, webvi
 
         if (failed.length > 0) {
             log.error('Failed uninstallations:', failed);
-            vscode.window.showErrorMessage(
-                t('Failed to uninstall {0} from {1} project(s). Check logs for details.', uninstallPackage.id, failed.length)
+            const why = failureReasons(failed);
+            vscode.window.showErrorMessage(why
+                ? t('Failed to uninstall {0} from {1} project(s): {2}', uninstallPackage.id, failed.length, why)
+                : t('Failed to uninstall {0} from {1} project(s). Check logs for details.', uninstallPackage.id, failed.length)
             );
         }
 
@@ -363,13 +388,14 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
 
             const successful = results.filter(r => r.success).length;
             const failed = results.length - successful;
+            const why = failureReasons(results.filter(r => !r.success));
 
             if (failed === 0) {
                 vscode.window.showInformationMessage(t('Successfully updated {0} packages', successful));
             } else if (successful === 0) {
-                vscode.window.showErrorMessage(t('Failed to update all {0} packages', failed));
+                vscode.window.showErrorMessage(why ? t('Failed to update all {0} packages: {1}', failed, why) : t('Failed to update all {0} packages', failed));
             } else {
-                vscode.window.showWarningMessage(t('Updated {0} packages, {1} failed', successful, failed));
+                vscode.window.showWarningMessage(why ? t('Updated {0} packages, {1} failed: {2}', successful, failed, why) : t('Updated {0} packages, {1} failed', successful, failed));
             }
             return false;
         });
@@ -440,13 +466,14 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
 
             const successful = results.filter(r => r.success).length;
             const failed = results.length - successful;
+            const why = failureReasons(results.filter(r => !r.success));
 
             if (failed === 0) {
                 vscode.window.showInformationMessage(t('Successfully consolidated {0} packages', successful));
             } else if (successful === 0) {
-                vscode.window.showErrorMessage(t('Failed to consolidate all {0} packages', failed));
+                vscode.window.showErrorMessage(why ? t('Failed to consolidate all {0} packages: {1}', failed, why) : t('Failed to consolidate all {0} packages', failed));
             } else {
-                vscode.window.showWarningMessage(t('Consolidated {0} packages, {1} failed', successful, failed));
+                vscode.window.showWarningMessage(why ? t('Consolidated {0} packages, {1} failed: {2}', successful, failed, why) : t('Consolidated {0} packages, {1} failed', successful, failed));
             }
             return false;
         });
@@ -481,60 +508,27 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
 }
 
 /**
- * Get a package icon and send it to the webview
+ * The icon of a package version, from the source it was found on (`source`: the one a search result names) and no other (#200)
  */
-export async function getPackageIcon(packageId: string, version: string, webview: vscode.Webview): Promise<void> {
+export async function getPackageIcon(packageId: string, version: string, webview: vscode.Webview, source?: string): Promise<void> {
+    let iconUri: string | null = null;
     try {
-        // Use direct NuGet icon URL instead of caching, when nuget.org is a source at all
-        const iconUri = !await NuGetManagerService.usesNuGetOrg() ? null : `https://api.nuget.org/v3-flatcontainer/${packageId.toLowerCase()}/${version}/icon`;
-        sendToNuGetUi(webview, {
-            type: 'packageIcon',
-            payload: {
-                packageId,
-                version,
-                iconUri
-            }
-        });
+        iconUri = await NuGetManagerService.packageIcon(packageId, version, source);
     } catch (error) {
-        log.error(`Error getting icon for ${packageId}@${version}:`, error);
-
-        sendToNuGetUi(webview, {
-            type: 'packageIcon',
-            payload: {
-                packageId,
-                version,
-                iconUri: null
-            }
-        });
+        log.debug(`Icon of ${packageId}@${version}: ${errorReason(error)}`);
     }
+    sendToNuGetUi(webview, { type: 'packageIcon', payload: { packageId, version, iconUri } });
 }
 
 /**
- * Get a package README URL and send it to the webview
+ * The README of a package version (an address of nuget.org, or a `data:` URL of the text read from the package), from the source it was found on
  */
-export async function getPackageReadme(packageId: string, version: string, webview: vscode.Webview): Promise<void> {
+export async function getPackageReadme(packageId: string, version: string, webview: vscode.Webview, source?: string): Promise<void> {
+    let readmeUrl: string | null = null;
     try {
-        // Use direct NuGet README URL, when nuget.org is a source at all
-        const readmeUrl = !await NuGetManagerService.usesNuGetOrg() ? null : `https://api.nuget.org/v3-flatcontainer/${packageId.toLowerCase()}/${version}/readme`;
-
-        sendToNuGetUi(webview, {
-            type: 'packageReadme',
-            payload: {
-                packageId,
-                version,
-                readmeUrl
-            }
-        });
+        readmeUrl = await NuGetManagerService.packageReadme(packageId, version, source);
     } catch (error) {
-        log.error(`Error getting README for ${packageId}@${version}:`, error);
-
-        sendToNuGetUi(webview, {
-            type: 'packageReadme',
-            payload: {
-                packageId,
-                version,
-                readmeUrl: null
-            }
-        });
+        log.debug(`README of ${packageId}@${version}: ${errorReason(error)}`);
     }
+    sendToNuGetUi(webview, { type: 'packageReadme', payload: { packageId, version, readmeUrl } });
 }

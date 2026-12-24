@@ -10,7 +10,7 @@ function setup(onChange = jest.fn()) {
         return <Select aria-label="Letter" value={value} options={options} onChange={v => { onChange(v); setValue(v); }} />;
     };
     render(<Host />);
-    return { onChange, trigger: screen.getByRole('button', { name: 'Letter' }) };
+    return { onChange, trigger: screen.getByRole('combobox', { name: 'Letter' }) };
 }
 
 describe('Select', () => {

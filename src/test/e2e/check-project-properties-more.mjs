@@ -9,14 +9,14 @@
 // - Shop.Web's launchSettings.json open in an editor: a profile typed there (unsaved) shows in the Debug page at once
 // - the tab closes when its project is removed from the solution, and when another solution is opened that does not have the project (a tab of a
 //   project the new solution has stays)
+// - the tooltip of an inherited value's file is its full path as the system writes it (on Windows: drive letter, backslashes)
 // Not covered: VS Code's native context menu (unreachable from the DOM), F5 with the edited profile (debugger), the look in other themes, the file
-// links on macOS and Windows (CI runs this on Windows too, but nobody looked at the tooltips there), a solution closed without opening another
-// (no command closes one).
-import { readFileSync, writeFileSync } from 'node:fs';
+// links on macOS, a solution closed without opening another (no command closes one).
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, findFrame, editorTabs, pickQuick, quickItems,
-    modal, part, check, closeActiveEditor } from './lib.mjs';
+    modal, part, check, closeActiveEditor, samePath } from './lib.mjs';
 
 const slnx = readFileSync(join(import.meta.dirname, '../../../scripts/screenshots/sample/Contoso.slnx'), 'utf8')
     .replace('<Project Path="src/Shop.Core/Shop.Core.csproj" />', '<Project Path="src/Multi/Multi.csproj" />\n    <Project Path="src/Pinned/Pinned.csproj" />\n    <Project Path="src/Shop.Core/Shop.Core.csproj" />');
@@ -39,7 +39,7 @@ const { app, win } = await launch(ws, { userSettings: { 'editor.autoClosingBrack
 const until = async (condition, seconds = 20) => {
     let value;
     for (let i = 0; i < seconds * 4; i++) {
-        value = await condition();
+        value = await Promise.resolve().then(condition).catch(() => undefined); // a read that timed out: not yet
         if (value) return value;
         await win.waitForTimeout(250);
     }
@@ -106,10 +106,10 @@ try {
         const picker = page.locator('#framework');
         check('a multi-targeting project has the framework picker, on its first framework', /net10\.0/.test(await picker.innerText().catch(() => '')), await page.locator('.pp-header').innerText().catch(() => ''));
         const assemblyName = page.locator('#property-AssemblyName');
-        check('Assembly name (not set: the SDK\'s value) is editable once MSBuild answered', await until(async () => await assemblyName.evaluate(e => !e.readOnly).catch(() => false)), await assemblyName.evaluate(e => e.outerHTML).catch(() => 'none'));
+        check('Assembly name (not set: the SDK\'s value) is editable once MSBuild answered', await until(async () => await assemblyName.evaluate(e => !e.readOnly, undefined, { timeout: 1000 }).catch(() => false)), await assemblyName.evaluate(e => e.outerHTML).catch(() => 'none'));
         await page.getByRole('tab', { name: 'Package' }).click();
         const authors = page.locator('#property-Authors');
-        check('net10.0: Authors is the value set for net10.0 (Ten)', await until(async () => await authors.inputValue().catch(() => '') === 'Ten'), await authors.inputValue().catch(() => ''));
+        check('net10.0: Authors is the value set for net10.0 (Ten)', await until(async () => await authors.inputValue({ timeout: 1000 }).catch(() => '') === 'Ten'), await authors.inputValue().catch(() => ''));
 
         // While MSBuild evaluates the framework picked, what it has not answered is locked: watched in the page, Application shown
         await page.getByRole('tab', { name: 'Application' }).click();
@@ -129,9 +129,9 @@ try {
         check('the tab gets net8.0\'s state with MSBuild\'s answer', await until(() => page.evaluate(() => window.__seen.includes('msg:state:done:net8.0')), 60), JSON.stringify(await page.evaluate(() => window.__seen)));
         const locked = await page.evaluate(() => window.__locked);
         check('picking net8.0 asks MSBuild, and Assembly name is read only meanwhile', locked.length > 0 && locked.every(value => value === true), JSON.stringify(await page.evaluate(() => window.__seen)));
-        check('then it is editable again', await until(async () => await assemblyName.evaluate(e => !e.readOnly).catch(() => false)));
+        check('then it is editable again', await until(async () => await assemblyName.evaluate(e => !e.readOnly, undefined, { timeout: 1000 }).catch(() => false)));
         await page.getByRole('tab', { name: 'Package' }).click();
-        check('net8.0: Authors is the value set for net8.0 (Eight)', await until(async () => await authors.inputValue().catch(() => '') === 'Eight'), await authors.inputValue().catch(() => ''));
+        check('net8.0: Authors is the value set for net8.0 (Eight)', await until(async () => await authors.inputValue({ timeout: 1000 }).catch(() => '') === 'Eight'), await authors.inputValue().catch(() => ''));
         check('and the picker shows net8.0', /net8\.0/.test(await picker.innerText().catch(() => '')), await picker.innerText().catch(() => ''));
     });
 
@@ -140,15 +140,18 @@ try {
         if (!page) throw new Error('Multi\'s tab is not open');
         await page.getByRole('tab', { name: 'Build' }).click();
         const field = page.locator('.pp-field').filter({ has: page.locator('#property-Nullable') });
-        check('Nullable, declared in Multi.csproj and set again in Directory.Build.targets, is marked Overridden', await until(async () => /Overridden/.test(await field.innerText().catch(() => ''))), await field.innerText().catch(() => ''));
+        check('Nullable, declared in Multi.csproj and set again in Directory.Build.targets, is marked Overridden', await until(async () => /Overridden/.test(await field.innerText({ timeout: 1000 }).catch(() => ''))), await field.innerText().catch(() => ''));
         check('it is read only (the dropdown disabled) and shows the value that wins (disable)', await page.locator('#property-Nullable').isDisabled() && /disable/.test(await page.locator('#property-Nullable').innerText()), await page.locator('#property-Nullable').innerText());
         const link = field.getByRole('button', { name: 'Directory.Build.targets', exact: true });
         check('with the file named', await link.count() === 1, await field.innerText());
-        check('its tooltip is the file\'s full path', (await link.getAttribute('title') ?? '').replace(/\\/g, '/').endsWith('src/Multi/Directory.Build.targets'), await link.getAttribute('title'));
+        // the path as the system writes it (Windows: drive letter and backslashes), the folder's real path accepted (a short 8.3 temp folder)
+        const targetsFile = join(ws.folder, 'src', 'Multi', 'Directory.Build.targets');
+        const title = await link.getAttribute('title');
+        check('its tooltip is the file\'s full path, in the system\'s form', samePath(title, targetsFile) || samePath(title, realpathSync.native(targetsFile)), `${title} (expected ${targetsFile})`);
         await link.click();
         check('a click opens Directory.Build.targets', await until(hasTab('Directory.Build.targets')), await tabsText());
         const position = win.locator('.statusbar-item').filter({ hasText: /^Ln \d+, Col \d+/ }).first();
-        check('at the line that sets it (Ln 3)', await until(async () => /^Ln 3,/.test(await position.innerText().catch(() => ''))), await position.innerText().catch(() => ''));
+        check('at the line that sets it (Ln 3)', await until(async () => /^Ln 3,/.test(await position.innerText({ timeout: 1000 }).catch(() => ''))), await position.innerText().catch(() => ''));
         await closeEditors();
     });
 
@@ -164,7 +167,7 @@ try {
         const input = page.locator('#property-AssemblyName');
         check('Assembly name is read only, Not verified', await input.evaluate(e => e.readOnly) && /Not verified/.test(await field.innerText()), await field.innerText());
         await field.getByRole('button', { name: 'Edit anyway', exact: true }).click();
-        check('Edit anyway makes it editable', await until(async () => await input.evaluate(e => !e.readOnly)), await field.innerText());
+        check('Edit anyway makes it editable', await until(async () => await input.evaluate(e => !e.readOnly, undefined, { timeout: 1000 })), await field.innerText());
         await input.fill('PinnedApp');
         await input.press('Tab');
         check('and the value typed is written into Pinned.csproj', await until(() => /<AssemblyName>PinnedApp<\/AssemblyName>/.test(read('src/Pinned/Pinned.csproj'))), read('src/Pinned/Pinned.csproj'));
@@ -217,7 +220,7 @@ try {
         await win.keyboard.press('Enter');
         await win.keyboard.type('"Typed": { "commandName": "Project" },');
         const tab = win.locator('.tabs-container .tab').filter({ hasText: 'launchSettings.json' });
-        check('the editor is dirty, the file on disk unchanged', await until(async () => /\bdirty\b/.test(await tab.getAttribute('class') ?? ''), 5) && read('src/Shop.Web/Properties/launchSettings.json') === launchSettingsBefore, await tab.getAttribute('class'));
+        check('the editor is dirty, the file on disk unchanged', await until(async () => /\bdirty\b/.test(await tab.getAttribute('class', { timeout: 1000 }) ?? ''), 5) && read('src/Shop.Web/Properties/launchSettings.json') === launchSettingsBefore, await tab.getAttribute('class'));
         check('the profile typed shows in the Debug page at once (unsaved)', await until(async () => (await options()).includes('Typed'), 10), JSON.stringify(await options()));
         // Closed without saving: the editor's text is the file's again
         await tab.click();
@@ -241,7 +244,7 @@ try {
         await palette('.NET: Open Solution...');
         await pickQuick(win, /^Other\b/);
         const other = await openSolutionExplorer(win);
-        check('Open Solution... switches the tree to Other', await until(async () => (await other.locator('.tree-node').first().innerText().catch(() => '')).trim() === 'Other', 30), await other.locator('.tree-node').first().innerText().catch(() => ''));
+        check('Open Solution... switches the tree to Other', await until(async () => (await other.locator('.tree-node').first().innerText({ timeout: 1000 }).catch(() => '')).trim() === 'Other', 30), await other.locator('.tree-node').first().innerText().catch(() => ''));
         check('Shop.Web\'s tab closes (not in Other)', await until(async () => !(await editorTabs(win)).includes('Shop.Web Properties')), await tabsText());
         // Opening Other first disposes the solution before (no active solution for a moment): Shop.Core's tab waits for Other, which has it
         await win.waitForTimeout(1000); // deliberate: the tab must STAY; a close would come within this

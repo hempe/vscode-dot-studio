@@ -1,7 +1,7 @@
 /**
- * Every image the docs and the site show has exactly one source (1.9, checks and captures as one thing: capture.sh is cut per chapter).
- * An image referenced from README.md, docs/*.md or site/ is either the `capture.file` of exactly one step of the chain
- * (src/test/e2e/chain, list-ids.mjs) or written by a scene still in scripts/screenshots/capture.sh, never by both and never by neither.
+ * Every image the docs and the site show has exactly one source (1.9, checks and captures as one thing: the chain took over every scene
+ * of capture.sh, which is gone). An image referenced from README.md, docs/*.md or site/ is the `capture.file` of exactly one step of the
+ * chain (src/test/e2e/chain, list-ids.mjs), so one `CAPTURE=1` run of the chain writes every image.
  *
  * The smoke chapter (0) does not count as a source: it is the runner's own check, never part of a release run (CAPTURE=1 runs the main
  * chapters and side tours).
@@ -13,7 +13,6 @@ import { pathToFileURL } from 'url';
 
 const REPO = resolve(__dirname, '../../../..');
 const CHAIN = join(REPO, 'src/test/e2e/chain');
-const CAPTURE_SH = join(REPO, 'scripts/screenshots/capture.sh');
 
 /** Images no source writes: made by hand, until a chapter's step takes them over (each with the reason) */
 const BY_HAND: Record<string, string> = {};
@@ -25,21 +24,6 @@ function chainCaptures(): Capture[] {
     const out = execFileSync(process.execPath, ['--input-type=module', '-e', `import { listIds } from ${url};
 process.stdout.write(JSON.stringify((await listIds(${JSON.stringify(CHAIN)})).captures));`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, env: { ...process.env, CHAIN_SELFTEST: '1' } });
     return JSON.parse(out);
-}
-
-/** The images each capture.sh scene writes: `shot <name>` and `record_stop <name>`, into site/assets/images when the scene sets SHOT_DIR="$SITE_OUT" */
-export function sceneImages(script: string): Map<string, string[]> {
-    const scenes = new Map<string, string[]>();
-    for (const match of script.matchAll(/^if wants ([\w-]+); then \(\n([\s\S]*?)^\) & scene_wait \1; fi$/gm)) {
-        const [, name, body] = match;
-        const dir = /SHOT_DIR="\$SITE_OUT"/.test(body) ? 'site/assets/images' : 'docs/images';
-        const files = [
-            ...[...body.matchAll(/^\s*(?:[^#\n]*;\s*)?shot ([\w-]+)/gm)].map(m => `${dir}/${m[1]}.png`),
-            ...[...body.matchAll(/^\s*(?:[^#\n]*;\s*)?record_stop ([\w-]+)/gm)].map(m => `${dir}/${m[1]}.gif`),
-        ];
-        scenes.set(name, files);
-    }
-    return scenes;
 }
 
 /** The images README.md, docs/*.md and the site's pages reference, as repository paths */
@@ -64,44 +48,34 @@ export function referencedImages(): Map<string, string[]> {
 
 describe('every image of the docs and the site has exactly one source', () => {
     const captures = chainCaptures();
-    const scenes = sceneImages(readFileSync(CAPTURE_SH, 'utf8'));
     const referenced = referencedImages();
     const fromChain = (image: string) => captures.filter(c => c.file === image && c.chapter !== 0);
-    const fromScenes = (image: string) => [...scenes].filter(([, files]) => files.includes(image)).map(([name]) => name);
 
-    it('finds the references, the chain\'s captures and capture.sh\'s scenes', () => {
+    it('finds the references and the chain\'s captures', () => {
         expect(referenced.size).toBeGreaterThan(40);
         expect(referenced.has('docs/images/context-menu.png')).toBe(true);
         expect(referenced.has('site/assets/images/hero.png')).toBe(true);
         expect(captures.length).toBeGreaterThan(0);
-        expect(scenes.size).toBeGreaterThan(0);
     });
 
-    it('each referenced image exists and is written by exactly one step or one capture.sh scene', () => {
+    it('each referenced image exists and is written by exactly one step', () => {
         const problems: string[] = [];
         for (const [image, where] of referenced) {
             if (!existsSync(join(REPO, image))) problems.push(`${image} (${where[0]}) does not exist`);
             if (BY_HAND[image]) continue;
             const steps = fromChain(image).map(c => `step ${c.step}`);
-            const sources = [...steps, ...fromScenes(image).map(name => `capture.sh scene ${name}`)];
-            if (sources.length !== 1) problems.push(`${image} (${where[0]}): ${sources.length ? sources.join(', ') : 'no step and no capture.sh scene writes it'}`);
+            if (steps.length !== 1) problems.push(`${image} (${where[0]}): ${steps.length ? steps.join(', ') : 'no step writes it'}`);
         }
         expect(problems).toEqual([]);
     });
 
-    it('a step or a scene writes only images a page shows', () => {
-        const written = [...captures.filter(c => c.chapter !== 0).map(c => c.file), ...[...scenes.values()].flat()];
+    it('a step writes only images a page shows', () => {
+        const written = captures.filter(c => c.chapter !== 0).map(c => c.file);
         expect(written.filter(image => !referenced.has(image))).toEqual([]);
     });
 
     it('no image in docs/images or site/assets/images that no page shows', () => {
         const files = ['docs/images', 'site/assets/images'].flatMap(dir => readdirSync(join(REPO, dir)).filter(n => /\.(png|gif)$/.test(n)).map(n => `${dir}/${n}`));
         expect(files.filter(image => !referenced.has(image))).toEqual([]);
-    });
-
-    it('reads capture.sh\'s scenes and their folders', () => {
-        const script = 'if wants a; then (\n    scene_start a\n    shot one 10x10+0+0\n    record_stop two\n) & scene_wait a; fi\n'
-            + 'if wants site-b; then (\n    SHOT_DIR="$SITE_OUT"\n    key Escape; shot three\n) & scene_wait site-b; fi\n';
-        expect([...sceneImages(script)]).toEqual([['a', ['docs/images/one.png', 'docs/images/two.gif']], ['site-b', ['site/assets/images/three.png']]]);
     });
 });

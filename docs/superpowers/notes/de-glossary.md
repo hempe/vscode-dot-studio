@@ -103,3 +103,13 @@ Sources:
 - "Clear" is "Löschen", the same word as Delete; "Leeren" would keep them apart.
 - Keys in prose: "Strg+F5", "Strg+." (German keyboard), but key bindings inside backticks stay as written (`Ctrl+[, S`).
 - Sentences built from English fragments that German can't follow: "{0} {1}s, also in the Solution Explorer" ({1} a severity word) became "{0}: alle vom Typ „{1}“, ..."; the code should pass whole sentences there (as done for "{0} sets its own version").
+
+## Added with 1.7–1.9 (2026-12-24), doubts for the review
+
+- Error List context menu: Go To Location "Gehe zu Position" (like VS's "Gehe zu Definition"; does VS's German Error List say "Gehe zu Position" or "Zur Position wechseln"?), Show Error Help "Fehlerhilfe anzeigen", Copy "Kopieren".
+- OpenAPI: OpenAPI Reference "OpenAPI-Verweis" (as Service Reference "Dienstverweis"; VS's German "Verbundene Dienste" page may write "OpenAPI-Dienstverweis"), View Generated Code "Generierten Code anzeigen", operation / schema "Operation" / "Schema".
+- Configuration Manager: `<New...>` / `<Edit...>` / `<Empty>` "<Neu...>" / "<Bearbeiten...>" / "<Leer>"; Create new project configurations "Neue Projektkonfigurationen erstellen" (VS's check box, from memory).
+- Azure publish: Subscription "Abonnement", Resource group "Ressourcengruppe", Zip deploy "ZIP-Bereitstellung" (or keep "Zip Deploy" as a product name?), Web Deploy unchanged, Site URL "Website-URL", slot "Slot", roles "Website-Mitwirkender" / "Mitwirkender" (Azure's German role names, from memory).
+- Credential provider stays "Credential Provider" (a product name: Azure Artifacts Credential Provider); Sign In "Anmelden".
+- "Fix It" (button that makes netcoredbg executable) "Beheben"; "Start Again" (dotnet watch) "Erneut starten"; Learn More "Weitere Informationen".
+- "{0} operation added" with a count: "1 Operation hinzugefügt" / "3 Operationen hinzugefügt" (one key each, as in English).

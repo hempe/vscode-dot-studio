@@ -112,6 +112,26 @@ describe('nugetReducer: host messages', () => {
         expect(state.lateSources.get('a')).toBe(late);
     });
 
+    it('nugetData without the transitive packages\' details ends initializing (Consolidate shows); transitiveDetails adds them', () => {
+        // The lists come before the feeds gave the details of ~100 transitive packages (16-20 s, "Initializing..." all that time)
+        const bare = { id: 'Deep.Dep', currentVersion: '2.0.0' } as LocalNuGetPackage;
+        let state = run(start(), host({ type: 'nugetData', payload: { installedPackages: [pkg('A')], transitivePackages: [bare], projects: [{ name: 'A' }, { name: 'B' }] as never } }));
+        expect(state.initializing).toBe(false);
+        expect(state.data.projects).toHaveLength(2);
+        state = run({ ...state, selectedPackage: bare, lateSources: new Map([['deep.dep', { id: 'deep.dep', sourceNames: ['nuget.org', 'company'], sourceVersions: { company: ['2.0.0'] } }]]) },
+            host({ type: 'transitiveDetails', payload: { packages: [{ ...bare, description: 'from the feed', authors: ['Me'], sourceNames: ['nuget.org'], sourceVersions: { 'nuget.org': ['2.0.0'] } }, { id: 'Gone', currentVersion: '1.0.0' } as LocalNuGetPackage] } }));
+        expect(state.data.transitivePackages).toEqual([expect.objectContaining({ id: 'Deep.Dep', description: 'from the feed', authors: ['Me'], sourceNames: ['nuget.org', 'company'] })]);
+        expect(state.selectedPackage).toEqual(expect.objectContaining({ id: 'Deep.Dep', description: 'from the feed' }));
+        expect(state.data.installedPackages?.map(p => p.id)).toEqual(['A']);
+    });
+
+    it('transitiveDetails leaves a selected package that is not transitive alone', () => {
+        const state = run(start({ data: { transitivePackages: [pkg('T')] }, selectedPackage: pkg('A') }),
+            host({ type: 'transitiveDetails', payload: { packages: [pkg('T', { description: 'd' }), pkg('A', { description: 'other' })] } }));
+        expect(state.selectedPackage).toEqual(pkg('A'));
+        expect(state.data.transitivePackages?.[0].description).toBe('d');
+    });
+
     it('packageIcon and packageReadme: by lower-case id; a package without an icon is not asked again', () => {
         let state = run(start(), host({ type: 'packageIcon', payload: { packageId: 'Serilog', version: '1', iconUri: 'icon://s' } }));
         expect(state.packageIcons.get('serilog')).toBe('icon://s');
@@ -137,7 +157,7 @@ describe('nugetReducer: host messages', () => {
 
     it('bulkConsolidateComplete unticks what it consolidated, not a package ticked since, and has the list read again', () => {
         const state = run(start({ consolidateLoaded: true, data: { consolidatePackages: [pkg('A', { selected: true }), pkg('B', { selected: true })] } }),
-            { type: 'bulkConsolidateStarted', packageIds: ['A'] },
+            { type: 'bulkConsolidateStarted', packageIds: ['A'], announce: 'Consolidating the packages...' },
             host({ type: 'bulkConsolidateComplete', payload: { success: true } }));
         expect(state.data.consolidatePackages?.map(p => [p.id, p.selected])).toEqual([['A', false], ['B', true]]);
         expect(state.consolidateLoaded).toBe(false);
@@ -213,13 +233,33 @@ describe('nugetReducer: what the user does', () => {
             { type: 'prereleaseChanged', includePrerelease: true },
             { type: 'advisoryFilterChanged', filter: { vulnerable: true } },
             { type: 'transitiveToggled' },
-            { type: 'operationStarted' },
+            { type: 'operationStarted', announce: 'Installing Serilog...' },
             { type: 'consolidateRequested' },
             { type: 'errorDismissed' });
         expect(state).toMatchObject({
             activeTab: 'browse', searchTerm: 'seri', filterTerm: 'f', selectedSource: 'feed', listSource: 'company', includePrerelease: true,
             advisoryFilter: { vulnerable: true, deprecated: false }, transitiveExpanded: true, loading: true, consolidateLoading: true, errorMessage: null,
         });
+    });
+});
+
+describe('what a screen reader is told of an operation (#94)', () => {
+    const host = (message: unknown) => ({ type: 'host', message } as const);
+    it('an install: its start, then its end', () => {
+        let state = run(start(), { type: 'operationStarted', announce: 'Installing Serilog...' });
+        expect(state.announcement).toBe('Installing Serilog...');
+        state = run(state, host({ type: 'installComplete', payload: { success: true, packageId: 'Serilog' } }) as any);
+        expect(state.announcement).toBe('Serilog installed.');
+        state = run(state, host({ type: 'installComplete', payload: { success: false, packageId: 'Serilog' } }) as any);
+        expect(state.announcement).toBe('Installing Serilog failed.');
+    });
+
+    it('an uninstall, an update and a consolidation say how they ended', () => {
+        expect(run(start(), host({ type: 'uninstallComplete', payload: { success: true, packageId: 'Serilog' } }) as any).announcement).toBe('Serilog uninstalled.');
+        expect(run(start(), host({ type: 'bulkUpdateComplete', payload: { success: true } }) as any).announcement).toBe('The packages are updated.');
+        expect(run(start(), host({ type: 'bulkUpdateComplete', payload: { success: false } }) as any).announcement).toBe('Updating the packages failed.');
+        expect(run(start(), host({ type: 'bulkConsolidateComplete', payload: { success: true } }) as any).announcement).toBe('The packages are consolidated.');
+        expect(run(start(), host({ type: 'bulkConsolidateComplete', payload: { success: false } }) as any).announcement).toBe('Consolidating the packages failed.');
     });
 });
 
