@@ -317,7 +317,7 @@ if (!manager) {
         const started = Date.now();
         await manager.getByRole('tab', { name: tab }).click();
         for (let i = 0; i < 600; i++) {
-            const text = await manager.locator('body').innerText().catch(() => '');
+            const text = await manager.locator('body').innerText({ timeout: 1000 }).catch(() => '');
             if (pattern.test(text)) return Date.now() - started;
             await win.waitForTimeout(100);
         }

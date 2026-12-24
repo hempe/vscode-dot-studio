@@ -194,9 +194,10 @@ export class PackageBrowseService {
         return (await this.sourcesCache.get(configStartDir()))!;
     }
 
-    /** The sources by the folder their nuget.config files are read from (one at a time: the solution's) */
+    /** The sources by the folder their nuget.config files are read from (one at a time: the solution's). A configuration that
+     *  cannot be read fails the callers with dotnet's reason (#188) and is read again by the next one */
     private static readonly sourcesCache = new LookupCache<PackageSource[]>(() => PackageBrowseService.readPackageSources(),
-        { foundMs: SOURCES_SHARE_MS, failedMs: SOURCES_SHARE_MS, maxEntries: 1 });
+        { foundMs: SOURCES_SHARE_MS, failedMs: SOURCES_SHARE_MS, maxEntries: 1, rejections: 'throw' });
 
     /** The sources changed (added, removed, enabled, disabled) or may have (a nuget.config edited): the next call reads them again */
     static invalidateSources(): void {
