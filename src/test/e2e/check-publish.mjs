@@ -11,7 +11,9 @@
 // Shop.Web.dll goes to the app's Kudu with the CLI's token, "Published to <site>. Open site" and the site opens (LaunchSiteAfterPublish); New
 // profile > Azure App Service lists the subscription's apps, Finish writes Visual Studio's Zip Deploy profile (no user name or password), which
 // publishes too; a deployment Kudu refuses (403) says which role is missing.
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+// 1.9: a profile with DeleteExistingFiles and a folder outside the solution's folder is refused before publishing (the folder's file stays); the
+// same profile with a folder inside the solution publishes and empties it first.
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText, startServer, runCommand, appFramework } from './lib.mjs';
@@ -252,6 +254,48 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
         await selectProfile('ShopFtp');
         check('the profile of another target says it is not supported yet and that Visual Studio can publish it', await until(async () => /This profile publishes with FTP \(FTP or IIS\), which is not supported yet\. Visual Studio can publish it\./.test(await body()), 15), (await body()).slice(0, 500));
         check('and its Publish button is off', await panel.getByRole('button', { name: 'Publish', exact: true }).isDisabled());
+    });
+
+    // 1.9: a cloned repository's profile must not empty a folder outside the solution (another project, ~/Documents)
+    await part('Delete existing files only inside the solution\'s folder', async () => {
+        const outside = mkdtempSync(join(tmpdir(), 'shinobi-publish-outside-'));
+        const mine = join(outside, 'notes.txt');
+        writeFileSync(mine, 'not from a publish');
+        const profileXml = folder => `<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <PropertyGroup>
+    <DeleteExistingFiles>true</DeleteExistingFiles>
+    <LastUsedBuildConfiguration>Release</LastUsedBuildConfiguration>
+    <PublishProvider>FileSystem</PublishProvider>
+    <PublishDir>${folder}</PublishDir>
+    <WebPublishMethod>FileSystem</WebPublishMethod>
+    <_TargetId>Folder</_TargetId>
+  </PropertyGroup>
+</Project>
+`;
+        writeFileSync(join(profiles, 'Cloned.pubxml'), profileXml(outside));
+        await closeActiveEditor(win);
+        await open();
+        await selectProfile('Cloned');
+        await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+        check('Publish refuses a profile that would empty a folder outside the solution, naming it', await until(async () => {
+            const text = await body();
+            return /Publish deletes existing files only inside the solution's folder; .* is outside\./.test(text) && text.includes(outside.split(/[\\/]/).pop());
+        }, 30), (await body()).slice(0, 600));
+        check('the outside folder\'s file is still there', readText(mine) === 'not from a publish', existsSync(outside) ? readdirSync(outside).join(', ') : 'folder gone');
+        check('and nothing was published into it', !existsSync(join(outside, 'Shop.Web.dll')), readdirSync(outside).join(', '));
+
+        // The same profile with a folder inside the solution publishes and deletes as before (Publish reads the profile again)
+        const inside = join(ws.folder, 'src/Shop.Web/bin/pub-cloned');
+        mkdirSync(inside, { recursive: true });
+        writeFileSync(join(inside, 'stale.txt'), 'from an earlier publish');
+        writeFileSync(join(profiles, 'Cloned.pubxml'), profileXml('bin/pub-cloned/'));
+        await panel.getByRole('button', { name: 'Publish', exact: true }).click();
+        check('inside the solution\'s folder: publishing starts', await until(async () => /Publishing/.test(await body()), 30), (await body()).slice(0, 300));
+        check('and ends with "Published."', await until(async () => /Published\. Open folder/.test(await body()), 400), (await body()).slice(0, 400));
+        check('the files are in bin/pub-cloned and stale.txt is deleted', await until(() => existsSync(join(inside, 'Shop.Web.dll')) && !existsSync(join(inside, 'stale.txt')), 30), readdirSync(inside).join(', '));
+        check('the outside folder still holds its file', readText(mine) === 'not from a publish');
+        rmSync(outside, { recursive: true, force: true });
     });
 
     await part('an Azure App Service profile made in Visual Studio', async () => {

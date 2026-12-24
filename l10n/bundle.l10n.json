@@ -1104,6 +1104,7 @@
   "Property pages": "Property pages",
   "Provider": "Provider",
   "Publish": "Publish",
+  "Publish deletes existing files only inside the solution's folder; {0} is outside. Untick \"Delete all existing files prior to publish\" in the profile, or publish into the solution's folder.": "Publish deletes existing files only inside the solution's folder; {0} is outside. Untick \"Delete all existing files prior to publish\" in the profile, or publish into the solution's folder.",
   "Publish failed. See the terminal and the Error List.": "Publish failed. See the terminal and the Error List.",
   "Publish profile": "Publish profile",
   "Publish to Azure App Service": "Publish to Azure App Service",

@@ -25,10 +25,12 @@ The summary shows the target location, configuration, target framework, deployme
 | Deployment mode | **Framework-dependent** (needs .NET on the machine it runs on) or **Self-contained** (brings .NET along; picks this machine's runtime if none is set) |
 | Target runtime | **Portable**, or a runtime identifier (`linux-x64`, `win-x64`, `osx-arm64`, ...) |
 | Target location | The publish folder |
-| Delete all existing files prior to publish | Empties the folder first (not a folder that holds the project itself, the root or your home folder) |
+| Delete all existing files prior to publish | Empties the folder first, only inside the solution's folder (see below; never a folder that holds the project itself, the root or your home folder) |
 | Produce single file | One executable; needs a target runtime |
 | Enable ReadyToRun compilation | Faster startup, bigger files; needs a target runtime |
 | Trim unused code | Smaller output; needs self-contained |
+
+**Delete all existing files only inside the solution's folder.** A profile comes with the repository, so a cloned project's profile could name a folder elsewhere (another project, `~/Documents`) and tick **Delete all existing files prior to publish**. When the publish folder (relative to the project, as MSBuild reads it; symbolic links followed; without case on Windows and macOS) is not inside the folder of the `.sln`/`.slnx`, **Publish** deletes nothing and does not start: the tab says *Publish deletes existing files only inside the solution's folder; &lt;folder&gt; is outside.* Untick the option in the profile, or publish into the solution's folder. Publishing into a folder outside the solution without the option (a server share, an IIS folder) works as before. Visual Studio has no such limit.
 
 ## Container registry
 
