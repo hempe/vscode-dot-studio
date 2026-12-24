@@ -90,6 +90,7 @@
         "src/test/e2e/check-activation.mjs",
         "src/test/e2e/check-restricted-mode.mjs",
         "src/test/e2e/check-vscodium.mjs",
+        "src/test/e2e/ci-download-positron.mjs",
         "src/test/e2e/check-ui-polish.mjs",
         "src/test/e2e/lib-ui-polish.mjs",
         "src/test/e2e/check-review-fixes-webviews.mjs",
@@ -346,6 +347,9 @@
         "src/test/e2e/check-exclude-include.mjs",
         "src/test/e2e/check-fsharp-order.mjs",
         "src/test/e2e/check-failed-evaluation.mjs",
+        "src/test/e2e/check-external-*.mjs",
+        "src/test/e2e/lib-external-changes.mjs",
+        "src/test/e2e/upstream-crashes.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
@@ -490,7 +494,10 @@
       "checks": [
         "src/test/e2e/check-error-list*.mjs",
         "src/test/e2e/lib-error-list-live.mjs",
-        "src/test/e2e/check-emit-generated.mjs"
+        "src/test/e2e/check-emit-generated.mjs",
+        "src/test/e2e/check-external-*.mjs",
+        "src/test/e2e/lib-external-changes.mjs",
+        "src/test/e2e/upstream-crashes.mjs"
       ]
     },
     "code": {
@@ -719,6 +726,22 @@
         "src/test/e2e/check-grpc.mjs"
       ]
     },
+    "openapi": {
+      "files": [
+        "src/services/openapi/**",
+        "src/webview/openapi-view/**",
+        "src/webview/providers/OpenApiReferencePanel.ts",
+        "src/types/openApiReference.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/openapi/**",
+        "src/test/unit/webview/openapi-view/**",
+        "src/test/unit/webview/providers/OpenApiReferencePanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-openapi.mjs"
+      ]
+    },
     "service-references": {
       "files": [
         "src/services/serviceReferences/**",
@@ -745,7 +768,8 @@
       ],
       "jest": [],
       "checks": [
-        "src/test/e2e/check-http-client.mjs"
+        "src/test/e2e/check-http-client.mjs",
+        "src/test/e2e/check-http-first-lens.mjs"
       ]
     },
     "endpoints": {

@@ -1,3 +1,4 @@
+import { platformProperty } from '../build/configurationManager/configurationManager';
 import * as fs from 'fs';
 import * as path from 'path';
 import { execFile } from 'child_process';
@@ -236,13 +237,13 @@ export function msbuildOutput(error: Error | null, stdout: string, stderr: strin
     }
 }
 
-function getTestProperties(projectPath: string, configuration: string, extra: string[]): Promise<string> {
+function getTestProperties(projectPath: string, configuration: string, extra: string[], platform?: string): Promise<string> {
     return new Promise((resolve, reject) => {
         execFile('dotnet', [
             'msbuild', projectPath, '-nologo',
             '-getProperty:IsTestProject', '-getProperty:IsTestingPlatformApplication', '-getProperty:TargetPath', '-getProperty:VSTestConsolePath', '-getProperty:RunSettingsFilePath',
             '-getProperty:ProjectAssetsFile',
-            `-property:Configuration=${configuration}`, ...extra, ...BACKGROUND_MSBUILD_ARGS,
+            `-property:Configuration=${configuration}`, ...platformProperty(platform), ...extra, ...BACKGROUND_MSBUILD_ARGS,
         ], { cwd: path.dirname(projectPath), timeout: MSBUILD_TIMEOUT_SECONDS * 1000 }, (error, stdout, stderr) => {
             try {
                 resolve(msbuildOutput(error, stdout ?? '', stderr ?? ''));
@@ -285,15 +286,15 @@ export async function testFrameworks(projectPath: string): Promise<string[]> {
     return multiTargetFrameworks(await getTestProperties(projectPath, 'Debug', ['-getProperty:TargetFramework', '-getProperty:TargetFrameworks']));
 }
 
-export async function evaluateTestProject(projectPath: string, configuration: string, selectedFramework?: string): Promise<TestProject | undefined> {
-    let output = await getTestProperties(projectPath, configuration, ['-getProperty:TargetFramework', '-getProperty:TargetFrameworks']);
+export async function evaluateTestProject(projectPath: string, configuration: string, selectedFramework?: string, platform?: string): Promise<TestProject | undefined> {
+    let output = await getTestProperties(projectPath, configuration, ['-getProperty:TargetFramework', '-getProperty:TargetFrameworks'], platform);
     let framework = targetFrameworkProperty(output);
     let choice: { framework: string; reason: string } | undefined;
     const frameworks = multiTargetFrameworks(output);
     if (frameworks.length > 0) {
         choice = chooseTestFramework(frameworks, await installedRuntimeMajors(), selectedFramework);
         framework = choice?.framework;
-        output = await getTestProperties(projectPath, configuration, [`-property:TargetFramework=${framework}`]);
+        output = await getTestProperties(projectPath, configuration, [`-property:TargetFramework=${framework}`], platform);
     }
     return testProjectFrom(projectPath, output, framework, choice, undefined, assetsFile => {
         try {

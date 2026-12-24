@@ -5,6 +5,7 @@ const env = {
     edit: { kind: 'edit' } as any,
     registrations: [] as { selector: any; provider: any; disposed: boolean }[],
     editorListeners: [] as ((editor: any) => void)[],
+    openListeners: [] as ((document: any) => void)[],
     extensions: new Map<string, any>(),
 };
 
@@ -38,11 +39,16 @@ jest.mock('vscode', () => ({
         onDidChangeActiveTextEditor: (listener: (editor: any) => void) => { env.editorListeners.push(listener); return { dispose() { } }; },
     },
     extensions: { getExtension: (id: string) => env.extensions.get(id) },
+    workspace: {
+        textDocuments: [],
+        onDidOpenTextDocument: (listener: (document: any) => void) => { env.openListeners.push(listener); return { dispose() { } }; },
+    },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
 
 import { waitFor } from '@testing-library/react';
 import { executeRename, registerRenameRelay, renameRelay, takeRename } from '../../../../services/code/renameRelay';
+import { dotnetFound } from '../../../../services/shared/dotnetPresence';
 
 /** The relay as VS Code knows it: registered, so the commands it runs reach it too */
 const relayed = (skip?: () => boolean) => {
@@ -53,7 +59,7 @@ const relayed = (skip?: () => boolean) => {
 const doc = { uri: { fsPath: '/p/Gadget.cs' }, languageId: 'csharp' };
 
 beforeEach(() => {
-    Object.assign(env, { calls: [], prepared: undefined, prepareError: undefined, edit: { kind: 'edit' }, registrations: [], editorListeners: [], extensions: new Map() });
+    Object.assign(env, { calls: [], prepared: undefined, prepareError: undefined, edit: { kind: 'edit' }, registrations: [], editorListeners: [], openListeners: [], extensions: new Map() });
     while (takeRename('Widget')) { /* nothing left over from another test */ }
 });
 
@@ -102,6 +108,37 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
         const relay = relayed(() => true);
         await relay.provideRenameEdits(doc as any, 'pos' as any, 'Widget', {} as any);
         expect(takeRename('Widget')).toBe(false);
+    });
+
+    // first: the window becomes a .NET one in this test and stays one (dotnetPresence)
+    it('does not start the C# extension in a folder without .NET files (#144); it does once .NET files appear', async () => {
+        const activate = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        env.extensions.set('ms-dotnettools.csharp', { activate });
+        registerRenameRelay({ subscriptions: [] } as any);
+        // an .xml or .http file activated us in a frontend folder
+        env.openListeners.forEach(listener => listener({ languageId: 'xml' }));
+        env.openListeners.forEach(listener => listener({ languageId: 'http' }));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: checks that nothing starts
+        expect(activate).not.toHaveBeenCalled();
+        // registered all the same (costs nothing): a C# editor later gets the relay
+        expect(env.registrations).toHaveLength(1);
+
+        // a project file created in the folder
+        dotnetFound();
+        expect(activate).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(env.registrations.length).toBe(2));
+    });
+
+    it('starts one C# extension when both are installed: the one that runs, else Microsoft\'s (the second fails or runs a second server)', async () => {
+        const microsoft = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        const openVsx = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        env.extensions.set('ms-dotnettools.csharp', { id: 'ms-dotnettools.csharp', isActive: false, activate: microsoft });
+        env.extensions.set('muhammad-sammy.csharp', { id: 'muhammad-sammy.csharp', isActive: false, activate: openVsx });
+        registerRenameRelay({ subscriptions: [] } as any);
+        dotnetFound();
+        expect(microsoft).toHaveBeenCalledTimes(1);
+        expect(openVsx).not.toHaveBeenCalled();
+        await waitFor(() => expect(env.registrations.length).toBe(2));
     });
 
     it('registers for C# files only with a C# extension, and again (as the newest provider, which VS Code asks first) when a C# editor comes up', async () => {

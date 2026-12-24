@@ -30,9 +30,24 @@ export interface ErrorListFilter {
     readonly infos: boolean;
 }
 
+/** `webviewSection` of the rows' `data-vscode-context`, which their native context menu (`webview/context`, core/contextMenus.ts) is for */
+export const ERROR_LIST_ROW_SECTION = 'errorListRow';
+
+/** `data-vscode-context` of a row: what its context menu offers and which row it is */
+export interface ErrorListRowContext {
+    readonly webviewSection: typeof ERROR_LIST_ROW_SECTION;
+    readonly errorListRowId: string;
+    /** The row has a help link: Show Error Help is offered */
+    readonly errorListHasHelp: boolean;
+    /** No Cut, Copy and Paste of VS Code's own: the menu has its own Copy */
+    readonly preventDefaultContextMenuItems: true;
+}
+
 /** Extension → webview */
 export type ErrorListMessage =
-    | { readonly type: 'rows'; readonly rows: ErrorListRow[]; readonly filter: ErrorListFilter; readonly summary: ErrorListSummary; readonly hasSolution: boolean; /** Name of the node the list is narrowed to */ readonly scope?: string };
+    | { readonly type: 'rows'; readonly rows: ErrorListRow[]; readonly filter: ErrorListFilter; readonly summary: ErrorListSummary; readonly hasSolution: boolean; /** Name of the node the list is narrowed to */ readonly scope?: string }
+    /** Copy of the context menu: the webview answers with `copyText` (its selected text, or the row) */
+    | { readonly type: 'copy'; readonly rowId?: string };
 
 /** Webview → extension */
 export type ErrorListRequest =
@@ -40,6 +55,7 @@ export type ErrorListRequest =
     | { readonly type: 'clearScope' }
     | { readonly type: 'open'; readonly filePath: string; readonly line: number; readonly column: number }
     | { readonly type: 'toggle'; readonly severity: keyof ErrorListFilter }
+<<<<<<< HEAD
     | { readonly type: 'openUrl'; readonly url: string };
 
 /** The view's requests as `ErrorListViewProvider` checks them where they arrive (see messageSchema.ts) */
@@ -50,3 +66,8 @@ export const errorListRequests: MessageSchema<ErrorListRequest> = {
     toggle: { severity: is.literal('errors', 'warnings', 'infos') },
     openUrl: { url: is.string },
 };
+=======
+    | { readonly type: 'openUrl'; readonly url: string }
+    /** What Copy puts on the clipboard */
+    | { readonly type: 'copyText'; readonly text: string };
+>>>>>>> origin/1.8

@@ -82,6 +82,27 @@ describe('Solution with unloaded projects', () => {
         await waitFor(() => expect(evaluate).toHaveBeenCalledWith(api));
     });
 
+    // #140: Reload Project returned the cached item list, so a tree that had missed changes made outside (events a burst lost) stayed as
+    // it was; Visual Studio's Reload reads the project again
+    it('Reload Project asks MSBuild again for the reloaded project and reads its open folders again, not for the others', async () => {
+        const api = path.join(dir, 'Api', 'Api.csproj');
+        const web = path.join(dir, 'Web', 'Web.csproj');
+        fs.mkdirSync(path.join(dir, 'Web'));
+        fs.writeFileSync(web, '<Project Sdk="Microsoft.NET.Sdk"></Project>');
+        fs.writeFileSync(file, '<Solution>\n  <Project Path="Api/Api.csproj" />\n  <Project Path="Web/Web.csproj" />\n</Solution>\n');
+        solution = new Solution(file);
+        await solution.ready;
+        await UnloadedProjects.setUnloadedMany(file, [api], true);
+        const project = solution.projects.get(api)!;
+        const reload = jest.spyOn(project, 'reloadFileTree');
+        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+
+        await UnloadedProjects.setUnloadedMany(file, [api], false);
+        await waitFor(() => expect(reload).toHaveBeenCalled());
+        expect(invalidate).toHaveBeenCalledWith(api);
+        expect(invalidate).not.toHaveBeenCalledWith(web);
+    });
+
     it('evaluates a loaded project', async () => {
         solution = new Solution(file);
         await solution.ready;

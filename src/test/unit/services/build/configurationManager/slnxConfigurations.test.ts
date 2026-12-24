@@ -22,7 +22,7 @@ describe('readSlnxModel', () => {
         const model = readSlnxModel(content, projects);
         expect(resolveMapping(model, LIB, 'Release', 'Any CPU')).toEqual({ configuration: 'Debug', platform: 'Any CPU', build: true });
         expect(resolveMapping(model, LIB, 'Debug', 'x64')).toEqual({ configuration: 'Debug', platform: 'Any CPU', build: false });
-        expect(resolveMapping(model, APP, 'Debug', 'x64')).toEqual({ configuration: 'Debug', platform: 'x64', build: true });
+        expect(resolveMapping(model, APP, 'Debug', 'x64')).toEqual({ configuration: 'Debug', platform: 'Any CPU', build: true });
     });
 
     it('understands every spelling of the Solution attribute', () => {
@@ -59,7 +59,8 @@ describe('readSlnxModel', () => {
     <Project Path="${LIB}"></Project>
   </Folder>`), projects);
         expect(resolveMapping(model, APP, 'Debug', 'x64').build).toBe(false);
-        expect(model.mappings[LIB]).toBeUndefined();
+        // Lib (no rules): Any CPU on x64 too, as a .slnx builds a .NET project
+        expect(model.mappings[LIB]).toEqual({ 'Debug|x64': { configuration: 'Debug', platform: 'Any CPU', build: true }, 'Release|x64': { configuration: 'Release', platform: 'Any CPU', build: true } });
     });
 
     it('matches a path spelled with backslashes and keys it by the reference', () => {
@@ -123,7 +124,7 @@ describe('renderSlnxModel', () => {
         const source = solution(`  <Folder Name="/src/">
     <Project Path="src\\App\\App.csproj" />
   </Folder>`);
-        const model = setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'x64', build: false });
+        const model = setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'Any CPU', build: false });
         const rendered = renderSlnxModel(source, model, projects);
         expect(rendered).toContain(`    <Project Path="src\\App\\App.csproj">
       <Build Solution="Debug|x64" Project="false" />
@@ -133,7 +134,7 @@ describe('renderSlnxModel', () => {
 
     it('opens a project written with a closing tag but no children, and closes it again', () => {
         const source = solution(`  <Project Path="${APP}"></Project>`);
-        const model = setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'x64', build: false });
+        const model = setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'Any CPU', build: false });
         const rendered = renderSlnxModel(source, model, projects);
         expect(readSlnxModel(rendered, projects)).toEqual(model);
         expect(rendered).toContain('<Build Solution="Debug|x64" Project="false" />');
@@ -145,7 +146,7 @@ describe('renderSlnxModel', () => {
     <Build Solution="Debug|x64" Project="false" />
     <Deploy Solution="Debug|*" />
   </Project>`);
-        const rendered = renderSlnxModel(source, setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'x64', build: true }), projects);
+        const rendered = renderSlnxModel(source, setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'Any CPU', build: true }), projects);
         expect(rendered).toContain('<Deploy Solution="Debug|*" />');
         expect(rendered).not.toContain('<Build Solution');
         expect(rendered).toContain(`<Project Path="${APP}">`);
@@ -166,7 +167,7 @@ describe('renderSlnxModel', () => {
   <Project Path="${APP}" Id="11111111-1111-1111-1111-111111111111" Type="x" />
 </Solution>
 `;
-        const model = setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'x64', build: false });
+        const model = setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'Any CPU', build: false });
         const rendered = renderSlnxModel(source, model, projects);
         expect(rendered).toContain('  <!-- keep me -->\n');
         expect(rendered).toContain('  <Folder Name="/Solution Items/">\n    <File Path="README.md" />\n  </Folder>\n  <Properties Name="Custom" Scope="PreLoad" />\n');
@@ -183,7 +184,7 @@ describe('renderSlnxModel', () => {
 
     it('keeps CRLF line endings', () => {
         const source = content.replace(/\r?\n/g, '\r\n');
-        const model = setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'x64', build: false });
+        const model = setMapping(readSlnxModel(source, projects), APP, 'Debug', 'x64', { configuration: 'Debug', platform: 'Any CPU', build: false });
         const rendered = renderSlnxModel(source, model, projects);
         expect(rendered.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
     });

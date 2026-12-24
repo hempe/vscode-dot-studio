@@ -67,7 +67,7 @@ export class SolutionExpansionService {
             await updateWebviewCallback();
 
             let children: ProjectNode[] = [];
-            // The features' nodes (analyzers, packages, gRPC references) expand to what MSBuild and the last restore report
+            // The features' nodes (analyzers, packages, gRPC and OpenAPI references) expand to what MSBuild and the last restore report
             const dependencyNodes = await contributedChildren(node);
 
             if (dependencyNodes) {
@@ -627,7 +627,7 @@ export class SolutionExpansionService {
      */
     private static async _refreshExpandedFolders(children: ProjectNode[], project: Project): Promise<void> {
         for (const child of children) {
-            // An open node of a feature (the gRPC Connected Services node) asks the feature again
+            // An open node of a feature (the Connected Services node of gRPC and OpenAPI references) asks the feature again
             const featureNodes = child.expanded && child.type !== 'folder' ? await contributedChildren(NodeIdService.parse(child.nodeId)) : undefined;
             if (featureNodes) {
                 child.children = SolutionTreeService.convertProjectChildrenToProjectNodes(featureNodes);

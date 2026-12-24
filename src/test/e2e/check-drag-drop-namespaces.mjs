@@ -5,7 +5,7 @@
 // Needs the C# extension in the profile (the namespace questions). Not covered: macOS keys.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, recordDragEvents, takeDragEvents, effectsOver } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, recordDragEvents, takeDragEvents, effectsOver, printDragLog, startRowDrag } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const cs = (ns, cls) => `namespace ${ns};\n\npublic class ${cls} { }\n`;
@@ -25,17 +25,14 @@ async function session(name, run) {
         await expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Single', 'Inventory', 'Shop.Web', 'Pages']);
         await win.waitForTimeout(20000);
         const row = n => tree.locator('.tree-node').filter({ has: tree.locator(`xpath=.//*[normalize-space(.)="${n}"]`) }).first();
-        const centre = async n => { await row(n).scrollIntoViewIfNeeded(); const b = await row(n).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
         await recordDragEvents(tree);
         const highlighted = () => tree.locator('.tree-node.drop-target').evaluateAll(rows => rows.map(e => e.querySelector('.node-name')?.textContent.trim()));
         // What the drag showed while resting on the target: { effects over it, the highlighted rows }
         let seen;
         const drag = async (from, to, { ctrl = false } = {}) => {
             await takeDragEvents(tree);
-            const a = await centre(from);
-            await win.mouse.move(a.x, a.y, { steps: 3 });
-            await win.mouse.down();
-            const b = await centre(to);
+            // startRowDrag: the drag starts before anything scrolls, and the target rests in the tree's middle (#185)
+            const b = await startRowDrag(win, row(from), row(to));
             await win.mouse.move(b.x, b.y - 3, { steps: 12 });
             if (ctrl) await win.keyboard.down('Control');
             await win.mouse.move(b.x, b.y, { steps: 4 });
@@ -45,6 +42,7 @@ async function session(name, run) {
             await win.mouse.up();
             if (ctrl) await win.keyboard.up('Control');
             await win.waitForTimeout(2000);
+            await printDragLog(tree, `${from} onto ${to}`);
         };
         const dialog = () => win.locator('.monaco-dialog-box');
         const dialogText = async () => { await dialog().waitFor({ timeout: 20000 }); return (await dialog().innerText()).replace(/\s+/g, ' '); };
@@ -60,7 +58,7 @@ await session('a file onto a folder of another project', async ({ win, drag, dia
     await drag('S.cs', 'Pages');
     check('while dragging, the pointer over Pages is move', JSON.stringify(seen().effects) === '["move"]', JSON.stringify(seen()));
     check('and only Pages is highlighted (not the dragged S.cs)', JSON.stringify(seen().rows) === '["Pages"]', JSON.stringify(seen()));
-    check('the file moved into Shop.Web/Pages', has('Shop.Web/Pages/S.cs') && !has('Shop.Core/Single/S.cs'));
+    await checkEventually('the file moved into Shop.Web/Pages', () => has('Shop.Web/Pages/S.cs') && !has('Shop.Core/Single/S.cs'), Boolean, { timeout: 15000 });
     const text = await dialogText();
     check('one question offers the new namespace', /Update namespace in 'S\.cs'\?/.test(text) && /Shop\.Web\.Pages/.test(text), text);
     await dialog().getByRole('button', { name: 'Update Namespace' }).click();
@@ -72,7 +70,8 @@ await session('a file onto a file', async ({ win, drag, dialog, has, collapse })
     await collapse('Pages');
     await collapse('Inventory');
     await drag('S.cs', 'Program.cs');
-    check('it goes into that file\'s folder (Shop.Web)', has('Shop.Web/S.cs') && !has('Shop.Core/Single/S.cs'), `S.cs is in ${JSON.stringify(['Shop.Web/S.cs', 'Shop.Core/Single/S.cs', 'Shop.Web/Pages/S.cs', 'Shop.Worker/S.cs'].filter(has))}`);
+    await checkEventually('it goes into that file\'s folder (Shop.Web)', () => ['Shop.Web/S.cs', 'Shop.Core/Single/S.cs', 'Shop.Web/Pages/S.cs', 'Shop.Worker/S.cs'].filter(has),
+        places => JSON.stringify(places) === '["Shop.Web/S.cs"]', { timeout: 15000 });
     await dialog().getByRole('button', { name: 'Skip' }).click().catch(() => {});
 });
 
@@ -86,7 +85,7 @@ await session('Ctrl while dropping copies', async ({ win, drag, dialog, has, see
 
 await session('a folder with several C# files', async ({ drag, dialogText, has }) => {
     await drag('Inventory', 'Pages');
-    check('the folder moved', has('Shop.Web/Pages/Inventory/A.cs') && !has('Shop.Core/Inventory/A.cs'));
+    await checkEventually('the folder moved', () => has('Shop.Web/Pages/Inventory/A.cs') && !has('Shop.Core/Inventory/A.cs'), Boolean, { timeout: 15000 });
     const text = await dialogText();
     check('one question for the three files', /3 C# files have a namespace that does not match their new folder/.test(text), text);
 });

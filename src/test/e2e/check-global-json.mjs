@@ -13,6 +13,7 @@ async function wizard(ws, name, body) {
     const { app, win } = await launch(ws);
     try {
         await openSolutionExplorer(win);
+        // runCommand waits until the focused row is this command: Enter after a fixed pause ran "Configure Startup Projects..." once on Windows (run 51485340842)
         await runCommand(win, '.NET: Create New Project...');
         const wiz = await findFrame(win, /Create a New Project/, 60);
         if (!wiz) { check(`${name}: the wizard opens`, false); return; }

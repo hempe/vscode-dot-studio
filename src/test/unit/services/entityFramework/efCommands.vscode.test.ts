@@ -1,5 +1,6 @@
 // The VS Code side of the Entity Framework commands (efCommands.ts: vscodeDeps and efToolDeps): what the user sees and
 // which dotnet processes and tasks start; the flow itself is in efCommands.test.ts with replaced deps
+const endListeners = new Set<(event: unknown) => void>();
 jest.mock('vscode', () => {
     class Task { constructor(public definition: unknown, public scope: unknown, public name: string, public source: string, public execution: unknown, public problemMatchers: unknown) { } }
     class ProcessExecution { constructor(public process: string, public args: string[], public options: unknown) { } }
@@ -16,7 +17,18 @@ jest.mock('vscode', () => {
             createOutputChannel: jest.fn(),
         },
         workspace: { openTextDocument: jest.fn(async (options: unknown) => options) },
-        tasks: { executeTask: jest.fn() },
+        // A started task ends at once with exit code 0 (dotnet ef succeeded)
+        tasks: {
+            executeTask: jest.fn(async (task: unknown) => {
+                const execution = { task };
+                setTimeout(() => endListeners.forEach(listener => listener({ execution, exitCode: 0 })), 0);
+                return execution;
+            }),
+            onDidEndTaskProcess: (listener: (event: unknown) => void) => {
+                endListeners.add(listener);
+                return { dispose: () => endListeners.delete(listener) };
+            },
+        },
         Task,
         ProcessExecution,
         TaskScope: { Workspace: 'workspace' },
@@ -123,6 +135,22 @@ describe('Entity Framework commands in VS Code (Run of the form)', () => {
             name: 'Add Migration AddOrders (Data)', source: 'shinobi-dotnet', matcher: '$msCompile',
             process: 'dotnet', args: ['ef', 'migrations', 'add', 'AddOrders', '--project', data, '--startup-project', web], cwd: path.dirname(data),
         });
+    });
+
+    it('opens the new migration once the task ended without an error (#157)', async () => {
+        const migration = path.join(path.dirname(data), 'Migrations', '20261223120000_AddOrders.cs');
+        const execute = executeTask.getMockImplementation()!;
+        executeTask.mockImplementationOnce(async (task: unknown) => {
+            fs.mkdirSync(path.dirname(migration), { recursive: true });
+            fs.writeFileSync(migration.replace(/\.cs$/, '.Designer.cs'), '// designer');
+            fs.writeFileSync(migration, '// migration');
+            return execute(task);
+        });
+        expect(await runEfForm('addMigration', form({ name: 'AddOrders' }), [])).toEqual({ kind: 'started' });
+
+        await waitFor(() => expect(window.showTextDocument).toHaveBeenCalledTimes(1));
+        expect(window.showTextDocument.mock.calls[0][0].fsPath).toBe(migration);
+        expect(window.showTextDocument.mock.calls[0][1]).toEqual({ preview: false });
     });
 
     it('takes the project kind and the frameworks from the solution', async () => {

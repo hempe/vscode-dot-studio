@@ -169,7 +169,19 @@ export async function errorListLiveTasks(csharp) {
         const ended = text => /Terminal will be reused|press any key to close/i.test(text.trim().split('\n').pop() ?? '');
         for (let i = 0; i < 60 && !ended(output = await terminalText(win)); i++) await win.waitForTimeout(1000);
         await win.waitForTimeout(1000);
+        // #70: the whole terminal, not only its rows on the screen (the warnings have scrolled out of them by now, which made the
+        // capture empty on Windows): Select All and Copy, as a person would. A line the terminal wraps itself comes back as one line,
+        // a line break in the output stays one
+        const copied = await terminalBuffer();
+        if (copied) output = copied;
         return written() !== before;
+    };
+    const terminalBuffer = async () => {
+        await app.evaluate(({ clipboard }) => clipboard.writeText('')).catch(() => {});
+        await win.locator('.terminal-wrapper.active .xterm-screen').first().click({ timeout: 5000 }).catch(() => {});
+        await runCommand(win, 'Terminal: Select All').catch(() => {});
+        await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
+        return (await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')).replace(/\r\n/g, '\n');
     };
     const ctrlShiftB = async () => {
         await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
@@ -206,7 +218,11 @@ export async function errorListLiveTasks(csharp) {
         const rows = async () => el.locator('tbody tr.row').evaluateAll(trs => trs.map(tr =>
             [...tr.querySelectorAll('td')].slice(1, 5).map((td, i) => i === 3 ? td.getAttribute('title') : td.textContent?.trim()).filter((_, i) => i !== 1).join(' | ')));
         /** The task's terminal lines with the warnings, as they are (a line broken in a path shows here) */
-        const warningLines = () => JSON.stringify(output.split('\n').filter(l => /CS0168|CS8602|Order\.cs|PriceCalculator\.cs/.test(l)));
+        const warningLines = () => {
+            // with the line before each (where a path broken by a line break would have its folders)
+            const lines = output.split('\n');
+            return JSON.stringify(lines.flatMap((l, i) => /CS0168|CS8602|Order\.cs|PriceCalculator\.cs/.test(l) ? [...(i > 0 ? [`(before) ${lines[i - 1]}`] : []), l] : []));
+        };
         const expectInProject = async when => {
             const project = (await el.locator('tbody tr.row', { hasText: 'CS0168' }).locator('td:nth-child(4)').innerText().catch(() => '')).trim();
             pathCheck(`${when}: the build's CS0168 is in Shop.Core`, project === 'Shop.Core', `${project}; rows ${JSON.stringify(await rows())}; terminal ${warningLines()}`);

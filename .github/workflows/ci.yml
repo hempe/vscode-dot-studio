@@ -4,6 +4,8 @@ name: CI
 # 1. a push to master (a merged pull request), 2. a pull request into master (Linux, Windows and macOS are its gates),
 # 3. by hand (Actions > CI > Run workflow) for a system we don't have locally, before the pull request into master.
 # Release branches (1.6, 1.7, ...) get no build of their own: their merges are gated locally (see DEVELOPER.md).
+# macOS runs for pull requests and by hand only: a push to master is the pull request's tested merge, and GitHub's hosted macOS runners
+# are scarce (master pushes 51134752423, 51140436070 and 51415546721 went red only because no macOS runner was acquired).
 on:
   push:
     branches: [master]
@@ -34,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'windows-latest and macos-latest' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.systems)) }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || github.event_name == 'push' && '["ubuntu-latest", "windows-latest"]' || inputs.systems == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'windows-latest and macos-latest' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.systems)) }}
         shard: [1, 2, 3]
         # macOS runs Jest in one job: GitHub's hosted macOS runners are scarce, and three macOS shards per run often got no runner
         # at all ("The job was not acquired by Runner", PR #133, 2026-12-23)
@@ -73,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'windows-latest and macos-latest' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.systems)) }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || github.event_name == 'push' && '["ubuntu-latest", "windows-latest"]' || inputs.systems == 'all' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || inputs.systems == 'windows-latest and macos-latest' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.systems)) }}
     steps:
       - uses: actions/checkout@v7
 

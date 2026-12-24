@@ -39,16 +39,29 @@ describe('Configuration Manager App', () => {
         expect(sent[sent.length - 1]).toEqual({ type: 'setActive', configuration: 'Release', platform: 'Any CPU' });
     });
 
-    it('shows an error banner, dismissable, and clears it on the next state', () => {
-        setup();
+    it('shows an error banner, dismissable, and clears it on the next request', () => {
+        const sent = setup();
         send({ type: 'state', state: state() });
         send({ type: 'error', message: 'Cannot remove' });
         expect(screen.getByRole('alert').textContent).toContain('Cannot remove');
         fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
         expect(screen.queryByRole('alert')).toBeNull();
         send({ type: 'error', message: 'Again' });
-        send({ type: 'state', state: state() });
+        fireEvent.click(screen.getByLabelText('Active solution configuration'));
+        fireEvent.click(screen.getAllByRole('option').find(o => o.getAttribute('data-value') === 'Release')!);
+        expect(sent[sent.length - 1].type).toBe('setActive');
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    // A project file evaluated again (the solution fires) sends the grid right after a refusal: the refusal stayed for a
+    // moment only and the taken-name check saw no message (check-configuration-grid, 2 of 8 runs, 2026-12-24). As Visual
+    // Studio's message box, it stays until Dismiss or the next change.
+    it('keeps the error banner when a state comes after it', () => {
+        setup();
+        send({ type: 'state', state: state() });
+        send({ type: 'error', message: 'The configuration "release" already exists' });
+        send({ type: 'state', state: state() });
+        expect(screen.getByRole('alert').textContent).toContain('already exists');
     });
 
     it('hides the platform select with a single platform', () => {

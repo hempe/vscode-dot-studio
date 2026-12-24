@@ -18,7 +18,7 @@ import { assertNever } from '../../core/assertNever';
 import type { NuGetViewData } from '../../types/nugetManager';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 
-import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost } from './nuget/nugetMessageHandlers';
+import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost, pickSourceFolder } from './nuget/nugetMessageHandlers';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import type { NugetOpenAtCmd } from '../../types/nugetManager';
@@ -228,6 +228,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                 case 'removeSource':
                 case 'setSourceEnabled':
                     await handleSources(message, webview);
+                    break;
+
+                case 'pickSourceFolder':
+                    await pickSourceFolder(webview);
                     break;
 
                 case 'getConsolidatePackages':

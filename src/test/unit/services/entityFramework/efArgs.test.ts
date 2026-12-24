@@ -8,11 +8,14 @@ describe('Entity Framework tool arguments', () => {
         expect(parseDbContexts('No DbContext was found in assembly')).toEqual([]);
     });
 
-    it('uses the project itself as startup when it can start, else the solution startup project', () => {
-        expect(efStartup('/w/Web.csproj', true, '/w/Other.csproj')).toEqual({ needed: false });
+    it("uses the solution's startup project, as Visual Studio's Package Manager Console does; without one a project that can start is its own (#135)", () => {
         expect(efStartup('/w/Data.csproj', false, '/w/Web.csproj')).toEqual({ startupProject: '/w/Web.csproj', needed: false });
+        // Also for a project that can start: the startup project supplies the configuration
+        expect(efStartup('/w/Web.csproj', true, '/w/Other.csproj')).toEqual({ startupProject: '/w/Other.csproj', needed: false });
+        // A library that is the startup project itself (a migrations or DAL project with a design-time factory): its own startup
+        expect(efStartup('/w/Data.csproj', false, '/w/Data.csproj')).toEqual({ needed: false });
+        expect(efStartup('/w/Web.csproj', true, null)).toEqual({ needed: false });
         expect(efStartup('/w/Data.csproj', false, null)).toEqual({ needed: true });
-        expect(efStartup('/w/Data.csproj', false, '/w/Data.csproj')).toEqual({ needed: true });
     });
 });
 

@@ -47,6 +47,10 @@ jest.mock('vscode', () => {
                 coverage: [] as any[],
                 addCoverage: (coverage: any) => { run.coverage.push(coverage); },
                 end: () => events.push('end'),
+                // The run's own token: VS Code's Cancel Test Run triggers it (also for a run a profile did not start)
+                cancelListeners: [] as Array<() => void>,
+                token: { isCancellationRequested: false, onCancellationRequested: (listener: () => void) => { run.cancelListeners.push(listener); return { dispose: () => { } }; } },
+                cancel: () => { run.token.isCancellationRequested = true; run.cancelListeners.forEach(listener => listener()); },
             };
             runs.push(run);
             return run;
@@ -110,6 +114,23 @@ async function replayApp(args: string[], discovers = true) {
             if (message.method === 'initialize') reply(recording[0].result);
             if (message.method === 'testing/discoverTests') { if (discovers) discovered.forEach(m => socket.write(frame(m))); reply({}); }
             if (message.method === 'testing/runTests') { updates.filter(m => !discovered.includes(m)).forEach(m => socket.write(frame(m))); reply({ attachments: [] }); }
+            if (message.method === 'exit') socket.end();
+        }
+    });
+    return { kill: () => socket.destroy(), output: () => '' };
+}
+
+/** A test app that discovers `discovered` and answers a run with `results` (Microsoft.Testing.Platform nodes) */
+async function scriptedApp(args: string[], discovered: object[], results: object[]) {
+    const socket = net.connect(Number(args[args.indexOf('--client-port') + 1]), '127.0.0.1');
+    const reader = new MessageReader();
+    const updates = (nodes: object[]) => frame({ jsonrpc: '2.0', method: 'testing/testUpdates/tests', params: { runId: 'r', changes: nodes.map(node => ({ node })) } });
+    socket.on('data', chunk => {
+        for (const message of reader.push(chunk as Buffer) as any[]) {
+            const reply = (result: unknown) => socket.write(frame({ jsonrpc: '2.0', id: message.id, result }));
+            if (message.method === 'initialize') reply(recording[0].result);
+            if (message.method === 'testing/discoverTests') { socket.write(updates(discovered)); reply({}); }
+            if (message.method === 'testing/runTests') { socket.write(updates(results)); reply({ attachments: [] }); }
             if (message.method === 'exit') socket.end();
         }
     });
@@ -209,6 +230,29 @@ describe('TestExplorer', () => {
         const message = testRun.messages.get('Fails');
         expect(message.message).toMatch(/^Assert.Equal\(\) Failure: Values differ[\s\S]*at X3.Math.MathTests.Fails\(\)/);
         expect(message.location.range.startLine).toBe(4);
+    });
+
+    it('names the row in the message of a theory row found at run time (#187: xUnit reports it with the theory\'s id)', async () => {
+        const node = (name: string, state: string, extra: object = {}) => ({ uid: 'h', 'display-name': `X3.Math.MathTests.${name}`, 'node-type': 'action', 'execution-state': state,
+            'location.type': 'X3.Math.MathTests', 'location.method': 'HasArea(X3.Shape)', 'location.file': '/repo/X3/MathTests.cs', 'location.line-start': 6, ...extra });
+        const tests = explorer({ start: async (_project: unknown, args: string[]) => scriptedApp(args,
+            [node('HasArea', 'discovered')],
+            [node('HasArea(shape: Shape -1)', 'in-progress'), node('HasArea(shape: Shape -1)', 'failed', { 'error.message': 'Assert.True() Failure' }),
+                node('HasArea(shape: Shape 2)', 'in-progress'), node('HasArea(shape: Shape 2)', 'passed')]) });
+        await tests.refresh(false);
+        const [run] = mock.controller.profiles;
+        await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+
+        const [testRun] = mock.runs;
+        expect(testRun.events).toEqual(expect.arrayContaining(['failed HasArea', 'passed HasArea']));
+        expect(testRun.messages.get('HasArea').message).toBe('HasArea(shape: Shape -1): Assert.True() Failure');
+    });
+
+    it('leaves the message of a test as it is when the result has the test\'s own name', async () => {
+        await explorer().refresh(false);
+        const [run] = mock.controller.profiles;
+        await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+        expect(mock.runs[0].messages.get('Fails').message).toMatch(/^Assert.Equal\(\) Failure/);
     });
 
     describe('the time estimate in the status bar', () => {
@@ -437,6 +481,56 @@ describe('TestExplorer', () => {
         });
     });
 
+    describe('the configuration and platform the solution builds a test project in (Configuration Manager, #148)', () => {
+        it('evaluates and builds each project in what the grid maps it to, not the active solution configuration', async () => {
+            const evaluated: string[] = [];
+            const built: string[] = [];
+            const tests = explorer({
+                projectBuild: () => ({ configuration: 'Release', platform: 'x64' }),
+                evaluate: async (p: string, c: string, _f?: string, platform?: string) => { evaluated.push(`${c}|${platform}`); return { projectPath: p, targetPath: `/repo/X3/bin/x64/${c}/net10.0/X3.dll`, testingPlatform: true }; },
+                build: async (_p: string, c: string, _o: unknown, _f: unknown, _s: unknown, platform?: string) => { built.push(`${c}|${platform}`); return true; },
+            });
+            await tests.refresh(true);
+            expect(evaluated).toEqual(['Release|x64']);
+            expect(built).toEqual(['Release|x64']);
+
+            const [run] = mock.controller.profiles;
+            await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+            expect(built).toEqual(['Release|x64', 'Release|x64']);
+        });
+
+        it('evaluates a project again when the grid maps it elsewhere, also when only the solution file changed', async () => {
+            let target = { configuration: 'Debug', platform: 'Any CPU' };
+            const evaluated: string[] = [];
+            const tests = explorer({
+                projectBuild: () => target,
+                evaluate: async (p: string, c: string) => { evaluated.push(c); return { projectPath: p, targetPath: `/repo/X3/bin/${c}/net10.0/X3.dll`, testingPlatform: true }; },
+            });
+            await tests.refresh(false);
+            await tests.refresh(false, new Set());
+            expect(evaluated).toEqual(['Debug']);
+
+            target = { configuration: 'Release', platform: 'Any CPU' };
+            await tests.refresh(false, new Set());
+            expect(evaluated).toEqual(['Debug', 'Release']);
+        });
+
+        it('a run after the grid changed runs the test app of the new configuration', async () => {
+            let target = { configuration: 'Debug', platform: 'Any CPU' };
+            const started: string[] = [];
+            const tests = explorer({
+                projectBuild: () => target,
+                evaluate: async (p: string, c: string) => ({ projectPath: p, targetPath: `/repo/X3/bin/${c}/net10.0/X3.dll`, testingPlatform: true }),
+                start: async (project: { targetPath: string }, args: string[]) => { started.push(project.targetPath); return replayApp(args); },
+            });
+            await tests.refresh(false);
+            target = { configuration: 'Release', platform: 'Any CPU' };
+            const [run] = mock.controller.profiles;
+            await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+            expect(started[started.length - 1]).toBe('/repo/X3/bin/Release/net10.0/X3.dll');
+        });
+    });
+
     describe('running the tests of a Solution Explorer node', () => {
         const ran = () => mock.runs[0].events.filter((event: string) => event.startsWith('passed') || event.startsWith('failed')).sort();
         const all = ['failed Fails', 'passed Adds', 'passed x: 1', 'passed x: 2'];
@@ -472,6 +566,15 @@ describe('TestExplorer', () => {
 
             expect(built).toContain(projectPath);
             expect(ran()).toEqual(all);
+        });
+
+        it('stops at the Testing view\'s Cancel, which cancels the run itself (#147)', async () => {
+            let signal: AbortSignal | undefined;
+            const tests = explorer({ build: async (_p: string, _c: string, _o: unknown, _f: unknown, s: AbortSignal) => { signal = s; mock.runs[0].cancel(); return false; } });
+            await tests.refresh(false);
+            await tests.runTestsAt(native(projectPath), false);
+            expect(signal?.aborted).toBe(true);
+            expect(mock.runs[0].events.filter((event: string) => /^(passed|failed|errored)/.test(event))).toEqual([]);
         });
 
         it('says so when there are no tests', async () => {
@@ -1575,6 +1678,7 @@ describe('testBuildArgs (the build before a test run)', () => {
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, ['-nodeReuse:false']).filter((a: string) => a === '-nodeReuse:false')).toHaveLength(1);
     });
 
+<<<<<<< HEAD
     it('runs in a process tree that Cancel ends as a whole, not through execFile\'s signal, which ends dotnet only (#43)', async () => {
         const processTree = require('../../../../core/processTree');
         const inTree = jest.spyOn(processTree, 'execFileInTree').mockImplementation((...args: unknown[]) => {
@@ -1596,6 +1700,12 @@ describe('testBuildArgs (the build before a test run)', () => {
             inTree.mockRestore();
             workspace.getConfiguration = getConfiguration;
         }
+=======
+    it('builds for the project\'s platform from the Configuration Manager, none for Any CPU (#148)', () => {
+        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+        expect(testBuildArgs('/r/X.csproj', 'Release', undefined, false, [], 'minimal', 'x64').slice(0, 5)).toEqual(['build', '/r/X.csproj', '--configuration', 'Release', '-property:Platform=x64']);
+        expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal', 'Any CPU').join(' ')).not.toContain('Platform');
+>>>>>>> origin/1.8
     });
 
     it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {

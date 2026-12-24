@@ -6,12 +6,100 @@ import { xmlAttribute } from './configXml';
 
 /** Credentials of a package source as NuGet would use them, and where they are */
 export type SourceCredential =
-    | { readonly kind: 'clearText'; readonly file: string; readonly line: number; readonly username?: string; readonly password: string }
+    | {
+        readonly kind: 'clearText'; readonly file: string; readonly line: number; readonly username?: string;
+        /** With the environment variables expanded, as NuGet sends it */
+        readonly password: string;
+        /** The `%NAME%` references in the ClearTextPassword: the value lives in these variables, not in the file */
+        readonly passwordVariables?: readonly CredentialVariable[];
+    }
+    /** From the environment variable `NuGetPackageSourceCredentials_<source name>`, which NuGet prefers to any NuGet.Config */
+    | { readonly kind: 'environment'; readonly variable: string; readonly username: string; readonly password: string }
     /** `Password`: encrypted with Windows DPAPI, unusable here */
     | { readonly kind: 'encrypted'; readonly file: string; readonly line: number; readonly username?: string }
     | { readonly kind: 'none' };
 
-const findConfig = (dir: string) => {
+/** A `%NAME%` reference in a credential value and whether the variable is set */
+export interface CredentialVariable {
+    readonly name: string;
+    readonly set: boolean;
+}
+
+/** The variable's value; names are case-insensitive on Windows, as there */
+function readVariable(env: NodeJS.ProcessEnv, name: string, platform: NodeJS.Platform): string | undefined {
+    if (!name) {
+        return undefined;
+    }
+    if (platform !== 'win32') {
+        return env[name];
+    }
+    const key = Object.keys(env).find(candidate => candidate.toUpperCase() === name.toUpperCase());
+    return key === undefined ? undefined : env[key];
+}
+
+/**
+ * `%NAME%` expanded as NuGet does it (`Environment.ExpandEnvironmentVariables`, on every system): a variable that is
+ * not set stays as written, `$NAME` is not expanded
+ */
+export function expandEnvironmentVariables(value: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
+    // The algorithm of .NET's Environment.ExpandEnvironmentVariablesCore (Unix), which Windows' ExpandEnvironmentStrings matches
+    let result = '';
+    let last = 0;
+    let pos: number;
+    while (last < value.length && (pos = value.indexOf('%', last + 1)) >= 0) {
+        if (value[last] === '%') {
+            const variable = readVariable(env, value.slice(last + 1, pos), platform);
+            if (variable !== undefined) {
+                result += variable;
+                last = pos + 1;
+                continue;
+            }
+        }
+        result += value.slice(last, pos);
+        last = pos;
+    }
+    return result + value.slice(last);
+}
+
+/** The `%NAME%` references in a value: those set, and those that look like a variable name but are not set */
+export function credentialVariables(value: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): CredentialVariable[] {
+    const found: CredentialVariable[] = [];
+    let last = 0;
+    let pos: number;
+    while (last < value.length && (pos = value.indexOf('%', last + 1)) >= 0) {
+        if (value[last] === '%') {
+            const name = value.slice(last + 1, pos);
+            const set = readVariable(env, name, platform) !== undefined;
+            if (set || /^[A-Za-z_][A-Za-z0-9_.()-]*$/.test(name)) {
+                found.push({ name, set });
+            }
+            if (set) {
+                last = pos + 1;
+                continue;
+            }
+        }
+        last = pos;
+    }
+    return found;
+}
+
+/** The environment variable NuGet reads credentials for the source from: the plain source name, not encoded */
+export const credentialVariableName = (sourceName: string) => `NuGetPackageSourceCredentials_${sourceName}`;
+
+/** `Username=...;Password=...[;ValidAuthenticationTypes=...]` from `NuGetPackageSourceCredentials_<name>`, as NuGet parses it */
+export function environmentCredential(sourceName: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): SourceCredential | undefined {
+    const variable = credentialVariableName(sourceName);
+    const raw = readVariable(env, variable, platform);
+    if (!raw) {
+        return undefined;
+    }
+    // NuGet.Client PackageSourceProvider.ReadCredentialFromEnvironment; a value that does not match is ignored there too
+    const match = /^Username=(.*?);\s*Password=(.*?)(?:;ValidAuthenticationTypes=(.*?))?$/i.exec(raw.trim());
+    return match ? { kind: 'environment', variable, username: match[1], password: match[2] } : undefined;
+}
+
+/** The NuGet.Config of a folder, in any spelling, or undefined */
+export const findConfig = (dir: string) => {
     try {
         const name = fs.readdirSync(dir).find(entry => entry.toLowerCase() === 'nuget.config');
         return name ? path.join(dir, name) : undefined;
@@ -21,9 +109,9 @@ const findConfig = (dir: string) => {
 };
 
 /** Where NuGet keeps the user config: %AppData%\NuGet on Windows, ~/.nuget/NuGet elsewhere */
-export function userConfigDir(home = os.homedir()): string {
+export function userConfigDir(home = os.homedir(), env: NodeJS.ProcessEnv = process.env): string {
     return process.platform === 'win32'
-        ? path.join(process.env.APPDATA ?? path.join(home, 'AppData', 'Roaming'), 'NuGet')
+        ? path.join(env.APPDATA ?? path.join(home, 'AppData', 'Roaming'), 'NuGet')
         : path.join(home, '.nuget', 'NuGet');
 }
 
@@ -52,7 +140,7 @@ export function machineWideConfigFiles(env: NodeJS.ProcessEnv = process.env, pla
 }
 
 /** The NuGet.Config files NuGet reads for `startDir`, closest first: every folder up to the root, then the user config */
-export function nugetConfigFiles(startDir: string, home = os.homedir()): string[] {
+export function nugetConfigFiles(startDir: string, home = os.homedir(), env: NodeJS.ProcessEnv = process.env): string[] {
     const files: string[] = [];
     for (let dir = path.resolve(startDir); ; dir = path.dirname(dir)) {
         const file = findConfig(dir);
@@ -70,7 +158,7 @@ export function nugetConfigFiles(startDir: string, home = os.homedir()): string[
             break;
         }
     }
-    const user = findConfig(userConfigDir(home));
+    const user = findConfig(userConfigDir(home, env));
     if (user && !files.includes(user)) {
         files.push(user);
     }
@@ -88,8 +176,18 @@ export function encodeSourceName(name: string): string {
 /** The text with every comment replaced by spaces (line breaks stay), so offsets and line numbers still fit the file */
 const withoutComments = (content: string) => content.replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\n]/g, ' '));
 
-/** The credentials for `sourceName` in the first file that has any, as NuGet takes them */
-export function findCredential(files: { path: string; content: string }[], sourceName: string): SourceCredential {
+/**
+ * The credentials NuGet uses for `sourceName`: those of `NuGetPackageSourceCredentials_<name>`, else those in the first
+ * file that has any, with `%NAME%` in Username and ClearTextPassword expanded
+ */
+export function findCredential(
+    files: { path: string; content: string }[], sourceName: string,
+    env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform,
+): SourceCredential {
+    const fromEnvironment = environmentCredential(sourceName, env, platform);
+    if (fromEnvironment) {
+        return fromEnvironment;
+    }
     const element = encodeSourceName(sourceName).replace(/[.]/g, '\\.');
     for (const file of files) {
         const content = withoutComments(file.content);
@@ -120,23 +218,33 @@ export function findCredential(files: { path: string; content: string }[], sourc
             continue;
         }
         const line = content.slice(0, password.offset).split('\n').length;
-        return password.kind === 'clearText'
-            ? { kind: 'clearText', file: file.path, line, ...(username !== undefined ? { username } : {}), password: password.value }
-            : { kind: 'encrypted', file: file.path, line, ...(username !== undefined ? { username } : {}) };
+        // NuGet expands the variables of every value it reads (AddItem.Value)
+        const user = username !== undefined ? { username: expandEnvironmentVariables(username, env, platform) } : {};
+        if (password.kind === 'encrypted') {
+            return { kind: 'encrypted', file: file.path, line, ...user };
+        }
+        const variables = credentialVariables(password.value, env, platform);
+        return {
+            kind: 'clearText', file: file.path, line, ...user, password: expandEnvironmentVariables(password.value, env, platform),
+            ...(variables.length > 0 ? { passwordVariables: variables } : {}),
+        };
     }
     return { kind: 'none' };
 }
 
 /** The credentials NuGet would use for the source, reading the configs fresh (a renewed token counts right away) */
-export function readSourceCredential(sourceName: string, startDir: string): SourceCredential {
-    const files = nugetConfigFiles(startDir).flatMap(file => {
+export function readSourceCredential(
+    sourceName: string, startDir: string,
+    env: NodeJS.ProcessEnv = process.env, home = os.homedir(), platform: NodeJS.Platform = process.platform,
+): SourceCredential {
+    const files = nugetConfigFiles(startDir, home, env).flatMap(file => {
         try {
             return [{ path: file, content: fs.readFileSync(file, 'utf8') }];
         } catch {
             return [];
         }
     });
-    return findCredential(files, sourceName);
+    return findCredential(files, sourceName, env, platform);
 }
 
 const escapeXml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

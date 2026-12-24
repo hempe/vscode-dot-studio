@@ -31,12 +31,142 @@ export async function openSolutionExplorer(win) {
             const title = await win.locator('.part.sidebar .composite.title').first().boundingBox({ timeout: 5000 }).catch(() => null);
             if (title) await win.mouse.move(title.x + title.width / 2, title.y + title.height / 2, { steps: 3 });
             await win.locator('.workbench-hover:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+            // PW_NARROW_SIDEBAR=1: the side bar at its narrowest, so the toolbar's buttons are in its `...` menu (solutionToolbar's menu path)
+            if (process.env.PW_NARROW_SIDEBAR && await sideBar.isVisible()) await narrowSideBar(win, frame);
             return frame;
         }
         await win.waitForTimeout(500);
     }
     await win.screenshot({ path: join(shotsDir, 'pw-fail.png') });
     throw new Error('the Solution Explorer did not show any rows');
+}
+
+/**
+ * The Solution Explorer's toolbar (#141): it stays one line, and on a narrow side bar its buttons move into its `...` (More) menu (Windows'
+ * Segoe UI is wider: on CI's side bar Show All Files was in the menu, run 51428063327). Every check that uses one of its buttons goes
+ * through this, so it works in the row and in the menu. `name` is the button's accessible name (its aria-label), which is also its
+ * entry's label in the menu: 'Start Debugging', 'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items',
+ * 'Collapse All'. `PW_NARROW_SIDEBAR=1` makes openSolutionExplorer narrow the side bar, so a check runs the menu path.
+ */
+export function solutionToolbar(win, frame) {
+    const row = frame.locator('[role=toolbar]');
+    // By place, not by name: the names are translated (check-chinese.mjs), and "More" also matched "More ways to start" (Windows CI run
+    // 51431289004). The `...` button always stays in the row; Start's arrow is the button with a menu in Start's place
+    const more = row.locator('[data-overflow=more] button');
+    const startArrow = row.locator('[data-overflow=start] button[aria-haspopup]');
+    const menu = frame.locator('[role=menu]');
+    const button = name => row.getByRole('button', { name, exact: true });
+    const entry = name => menu.getByRole('menuitem', { name, exact: true })
+        .or(menu.getByRole('menuitemcheckbox', { name, exact: true })).or(menu.getByRole('menuitemradio', { name, exact: true }));
+    const closeMenu = async () => {
+        if (!await menu.isVisible().catch(() => false)) return;
+        await win.keyboard.press('Escape');
+        await menu.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+    };
+    const openMore = async () => {
+        await closeMenu();
+        await more.click({ timeout: 15000 });
+        await menu.waitFor({ timeout: 5000 });
+    };
+    /** 'row' when the button is in the row, else 'menu' (the `...` button, always there, waited for first: the toolbar is drawn) */
+    const where = async name => {
+        await more.waitFor({ timeout: 15000 });
+        return await button(name).isVisible() ? 'row' : 'menu';
+    };
+    const toolbar = {
+        where,
+        /** Clicks the button, in the row or in the `...` menu */
+        async click(name) {
+            if (await where(name) === 'row') return button(name).click({ timeout: 5000 });
+            await openMore();
+            await entry(name).click({ timeout: 5000 });
+        },
+        /** A switch's state (Show All Files, Preview Selected Items): 'true' or 'false'; '' when it shows nowhere */
+        async pressed(name) {
+            if (await where(name).catch(() => '') === 'row') return button(name).getAttribute('aria-pressed', { timeout: 1000 }).then(value => value ?? '', () => '');
+            try {
+                await openMore();
+                return (await entry(name).getAttribute('aria-checked', { timeout: 1000 })) ?? '';
+            } catch {
+                return '';
+            } finally {
+                await closeMenu();
+            }
+        },
+        /** The `...` menu's entries (opened and closed again; a check mark as `✓ `) */
+        async moreEntries() {
+            await openMore();
+            try {
+                return await menu.locator('[role^=menuitem]').evaluateAll(items => items.map(item => `${item.getAttribute('aria-checked') === 'true' ? '✓ ' : ''}${item.textContent}`));
+            } finally {
+                await closeMenu();
+            }
+        },
+        /** The names of the buttons in the row (with the dropdowns, Start's arrow and `...`) and of the `...` menu's entries */
+        async names() {
+            await more.waitFor({ timeout: 15000 });
+            const inRow = await row.locator('button[aria-label]').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-label')));
+            return [...inRow, ...(await toolbar.moreEntries()).map(entry => entry.replace(/^✓ /, ''))];
+        },
+        /** One of the other ways to start (Start Without Debugging, Attach to Process...): Start's arrow, or the `...` menu when Start moved there */
+        async start(item) {
+            await more.waitFor({ timeout: 15000 });
+            if (await startArrow.isVisible()) {
+                await closeMenu();
+                await startArrow.click({ timeout: 5000 });
+                await menu.waitFor({ timeout: 5000 });
+            } else {
+                await openMore();
+            }
+            await entry(item).click({ timeout: 5000 });
+        },
+    };
+    return toolbar;
+}
+
+/** The side bar's width in px */
+export const sideBarWidth = win => win.locator('.part.sidebar').evaluate(element => element.getBoundingClientRect().width);
+
+/** Drags the sash between the side bar and the editor so the side bar's right edge goes to x (within VS Code's limits) */
+export async function dragSideBarTo(win, x) {
+    const sash = await win.evaluate(() => {
+        const right = document.querySelector('.part.sidebar').getBoundingClientRect().right;
+        const found = [...document.querySelectorAll('.monaco-sash.vertical')].map(element => element.getBoundingClientRect())
+            .find(r => r.height > 100 && Math.abs(r.left + r.width / 2 - right) < 6);
+        return found && { x: found.left + found.width / 2, y: found.top + found.height / 2 };
+    });
+    if (!sash) throw new Error('no sash at the side bar\'s right edge');
+    await win.mouse.move(sash.x, sash.y);
+    await win.mouse.down();
+    await win.mouse.move((sash.x + x) / 2, sash.y, { steps: 5 });
+    await win.mouse.move(x, sash.y, { steps: 5 });
+    await win.mouse.up();
+}
+
+/**
+ * The side bar at its narrowest (VS Code stops it at 170 px; dragged much further it snaps closed), and the Solution Explorer's
+ * toolbar with its buttons in the `...` menu (Show All Files among them)
+ */
+export async function narrowSideBar(win, frame) {
+    const left = await win.locator('.part.sidebar').evaluate(element => element.getBoundingClientRect().left);
+    await dragSideBarTo(win, left + 140);
+    const toolbar = solutionToolbar(win, frame);
+    for (let i = 0; i < 40; i++) {
+        if (await sideBarWidth(win) < 200 && await toolbar.where('Show All Files').catch(() => '') === 'menu') return;
+        await win.waitForTimeout(250);
+    }
+    throw new Error(`the side bar did not narrow so far that Show All Files moved into the toolbar's ... menu (${await sideBarWidth(win)}px)`);
+}
+
+/**
+ * Closes a workbench hover the mouse left open: after openSolutionExplorer's click the mouse rests on the activity bar, whose items move
+ * while the extensions start, and the hover of the one now under it ("Testing") covers the tree's chevrons next to it (a click on one
+ * waited for it, check-nested-projects). The mouse goes to the status bar's middle, in the window's own page (in the tree's frame the
+ * hover stays). Not done in openSolutionExplorer for every check: a mouse moved there changed what Ctrl+. listed in check-refactor-forms
+ */
+export async function closeWorkbenchHover(win) {
+    const status = await win.locator('.part.statusbar').boundingBox().catch(() => null);
+    if (status) await win.mouse.move(status.x + status.width / 2, status.y + status.height / 2).catch(() => {});
 }
 
 /**

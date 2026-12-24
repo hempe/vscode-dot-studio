@@ -11,7 +11,7 @@ export { repo, shotsDir, tempRoot } from './lib/env.mjs';
 // cache and global tools are never reached); isolateHome(ws) gives a run a HOME and package cache of its own. Keep it second.
 export { checksNuGet, isolateHome, processHome, refPacksCache, seedRefPacks, userNuGetConfig } from './lib/home.mjs';
 // The hang watchdog and the time budget's answer (started by launch() and part(); startWatchdog for other options)
-export { startWatchdog } from './lib/watchdog.mjs';
+export { BUDGET_CLEANUP_MS, onBudget, startWatchdog } from './lib/watchdog.mjs';
 // PASS/FAIL lines and parts
 export { check, part, samePath, screenshotFailure } from './lib/report.mjs';
 // The copies a check works in (the Contoso sample, a fixture) and .sln files for them
@@ -25,11 +25,11 @@ export { runAndFetch, sh, startServer } from './lib/processes.mjs';
 // NuGet: a local feed, the package manager's page
 export { openNuGetManager, startFeed } from './lib/nuget.mjs';
 // The Solution Explorer's tree
-export { closeHint, expandAll, expandPath, mouseOffTree, openSolutionExplorer, reopen, rowByName, rowInfo, rows, rowsNamed, settle } from './lib/tree.mjs';
+export { closeHint, closeWorkbenchHover, dragSideBarTo, expandAll, expandPath, mouseOffTree, narrowSideBar, openSolutionExplorer, reopen, rowByName, rowInfo, rows, rowsNamed, settle, sideBarWidth, solutionToolbar } from './lib/tree.mjs';
 // Its context menus and Rename
 export { contextMenu, contextMenuOn, menuLabels, openContextMenu, pickMenu, renameRow } from './lib/menus.mjs';
 // Dragging rows
-export { dragRow, effectsOver, recordDragEvents, startRowDrag, takeDragEvents } from './lib/drag.mjs';
+export { dragRow, effectsOver, printDragLog, recordDragEvents, startRowDrag, takeDragEvents } from './lib/drag.mjs';
 // The palette, Quick Open, quick picks, input boxes, the file dialog, notifications, dialogs, editor tabs, webview frames
 export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, modal, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForToast } from './lib/workbench.mjs';
 // Terminals

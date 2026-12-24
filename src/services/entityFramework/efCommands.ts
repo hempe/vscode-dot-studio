@@ -33,8 +33,14 @@ export interface EfDeps {
     /** The `--framework` for the project and its startup project (undefined: the tools' default), see `efFramework` */
     framework(project: string, startupProject: string | undefined): string | undefined;
     confirm(message: string, button: string): Promise<boolean>;
-    /** Runs the command in a task (its output in the terminal) */
-    run(file: string, args: string[], cwd: string, label: string): Promise<void>;
+    /** Runs the command in a task (its output in the terminal); resolves with its exit code once it ends (undefined: it did not start) */
+    run(file: string, args: string[], cwd: string, label: string): Promise<number | undefined>;
+    /** The migration file (not its Designer file) `migrations add` wrote under `folder` since `since` (ms), see findNewMigration */
+    findMigration(folder: string, migrationName: string, since: number): Promise<string | undefined>;
+    /** Opens a file in the editor */
+    open(file: string): Promise<void>;
+    /** The time now (ms) */
+    now(): number;
     scriptPath(fileName: string): string;
     /** `dotnet ef migrations script` into `file`; `open`: the file is the one asked for (else a temp file: an unsaved editor) */
     script(args: string[], cwd: string, file: string, keep: boolean): Promise<void>;
@@ -119,7 +125,7 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
             if (!await confirmRevert(values, migrations, deps)) {
                 return { kind: 'cancelled' };
             }
-            await deps.run('dotnet', efCoreArgs(command, values, extras), cwd, to ? t('Update Database to {0} ({1})', migrationLabel(migrations, to), name) : t('Update Database ({0})', name));
+            start(deps, 'dotnet', efCoreArgs(command, values, extras), cwd, to ? t('Update Database to {0} ({1})', migrationLabel(migrations, to), name) : t('Update Database ({0})', name));
             return { kind: 'started' };
         }
         case 'dropDatabase': {
@@ -139,7 +145,7 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
             if (!await deps.confirm(question, t('Drop Database'))) {
                 return { kind: 'cancelled' };
             }
-            await deps.run('dotnet', efCoreArgs(command, values, extras), cwd, t('Drop Database ({0})', name));
+            start(deps, 'dotnet', efCoreArgs(command, values, extras), cwd, t('Drop Database ({0})', name));
             return { kind: 'started' };
         }
         case 'generateScript': {
@@ -160,7 +166,7 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
                 bundleMigrations: t('Bundle Migrations ({0})', name),
                 optimizeDbContext: t('Optimize DbContext ({0})', name),
             };
-            await deps.run('dotnet', efCoreArgs(command, values, extras), cwd, labels[command] ?? name);
+            start(deps, 'dotnet', efCoreArgs(command, values, extras), cwd, labels[command] ?? name, command === 'addMigration' ? values.name.trim() : undefined);
             return { kind: 'started' };
         }
     }
@@ -197,8 +203,66 @@ async function runEf6(command: EfFormCommand, values: EfFormValues, migrations: 
         updateDatabase: values.target.trim() ? t('Update Database to {0} ({1})', migrationLabel(migrations, values.target.trim()), name) : t('Update Database ({0})', name),
         listMigrations: t('List Migrations ({0})', name),
     };
-    await deps.run(invocation.file, args, invocation.cwd, labels[command] ?? name);
+    start(deps, invocation.file, args, invocation.cwd, labels[command] ?? name, command === 'addMigration' ? values.name.trim() : undefined, path.dirname(project));
     return { kind: 'started' };
+}
+
+/**
+ * Starts the command in a task; Run's tab closes without waiting for it. With `migrationName` (Add Migration) the new migration
+ * opens once the task ended well, like Visual Studio's Add-Migration, to review its Up and Down (#157)
+ */
+function start(deps: EfDeps, file: string, args: string[], cwd: string, label: string, migrationName?: string, projectFolder = cwd): void {
+    const started = deps.now();
+    const ended = deps.run(file, args, cwd, label);
+    if (!migrationName) {
+        return;
+    }
+    void ended.then(async exitCode => {
+        if (exitCode !== 0) {
+            return;
+        }
+        const migration = await deps.findMigration(projectFolder, migrationName, started);
+        if (migration) {
+            await deps.open(migration);
+        }
+    });
+}
+
+/** Folders `dotnet ef` never writes a migration into */
+const NOT_MIGRATION_FOLDERS = new Set(['bin', 'obj', 'node_modules']);
+
+/**
+ * The file of the migration `migrations add <name>` just wrote: `<timestamp>_<name>.cs` (`.vb` with the Visual Basic
+ * design package), not its `.Designer.cs` or the model snapshot, anywhere under the project folder (Migrations/ by default, the
+ * folder of the existing migrations or `--output-dir` else), changed since `since`. The newest when there are several.
+ */
+export async function findNewMigration(folder: string, migrationName: string, since: number): Promise<string | undefined> {
+    const pattern = new RegExp(`^\\d+_${migrationName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.(cs|vb)$`, 'i');
+    const found: Array<{ file: string; time: number }> = [];
+    const walk = async (dir: string): Promise<void> => {
+        let entries: fs.Dirent[];
+        try {
+            entries = await fs.promises.readdir(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (!entry.name.startsWith('.') && !NOT_MIGRATION_FOLDERS.has(entry.name.toLowerCase())) {
+                    await walk(full);
+                }
+            } else if (pattern.test(entry.name)) {
+                const time = await fs.promises.stat(full).then(stat => stat.mtimeMs, () => 0);
+                // The file system's clock can round down to the second (or two on FAT)
+                if (time >= since - 2000) {
+                    found.push({ file: full, time });
+                }
+            }
+        }
+    };
+    await walk(folder);
+    return found.sort((a, b) => b.time - a.time || b.file.localeCompare(a.file))[0]?.file;
 }
 
 /**
@@ -319,10 +383,11 @@ export const vscodeDeps: EfDeps = {
     isExecutable: project => SolutionService.getActiveSolution()?.getProject(project)?.isExecutable ?? false,
     framework: frameworkOf,
     confirm: async (message, button) => (await vscode.window.showWarningMessage(message, { modal: true }, button)) === button,
-    run: async (file, args, cwd, label) => {
-        await vscode.tasks.executeTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
-            label, 'shinobi-dotnet', new vscode.ProcessExecution(file, args, { cwd }), '$msCompile'));
-    },
+    run: (file, args, cwd, label) => runTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
+        label, 'shinobi-dotnet', new vscode.ProcessExecution(file, args, { cwd }), '$msCompile')),
+    findMigration: findNewMigration,
+    open: async file => { await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false }); },
+    now: () => Date.now(),
     scriptPath: efScriptPath,
     // Like Visual Studio's Script-Migration, the script opens in an editor: unsaved unless a file was asked for
     script: (args, cwd, file, keep) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Generating the SQL script...') }, async () => {

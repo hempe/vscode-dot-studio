@@ -3,6 +3,7 @@ import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { DebugConfigService } from '../debugConfigService';
 import { startupState } from '../startupState';
+import { refuseToStart } from '../notStartable';
 import { activeProjectBuild } from '../../build/activeBuild';
 import { platformProperty } from '../../build/configurationManager/configurationManager';
 import { checkDevCertificateBeforeStart } from '../devCert/devCertCheck';
@@ -99,7 +100,8 @@ async function closeTerminals(name: string): Promise<void> {
 async function pickProject(): Promise<string | undefined> {
     const startup = startupState.project();
     if (startup) {
-        return startup;
+        // A class library as startup project: Visual Studio's message, as for F5 (#135)
+        return refuseToStart(startup) ? undefined : startup;
     }
     const solution = SolutionService.getActiveSolution();
     const projects = solution

@@ -62,6 +62,34 @@ describe('ProjectGrid', () => {
         render(<ProjectGrid state={state({ mappings })} post={() => undefined} />);
         expect(screen.getByLabelText('Lib configuration').textContent).toContain('Staging');
         fireEvent.click(screen.getByLabelText('Lib configuration'));
-        expect(screen.getAllByRole('option').map(o => o.getAttribute('data-value'))).toEqual(['Staging', 'Debug', 'Release']);
+        expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['Staging', 'Debug', 'Release', '<New...>', '<Edit...>']);
+    });
+
+    it('ends each project dropdown with <New...> and <Edit...>, which open a dialog instead of changing the mapping', () => {
+        const sent: ConfigurationManagerRequest[] = [];
+        render(<ProjectGrid state={state()} post={r => sent.push(r)} />);
+        fireEvent.click(screen.getByLabelText('Lib platform'));
+        expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['Any CPU', 'AnyCPU', '<New...>', '<Edit...>']);
+        fireEvent.click(screen.getByRole('option', { name: '<New...>' }));
+        expect(sent).toEqual([]);
+        expect(screen.getByRole('dialog', { name: 'New Project Platform: Lib' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        fireEvent.click(screen.getByLabelText('Web configuration'));
+        fireEvent.click(screen.getByRole('option', { name: '<Edit...>' }));
+        expect(screen.getByRole('dialog', { name: 'Edit Project Configurations: Web' })).toBeTruthy();
+        expect(sent).toEqual([]);
+    });
+
+    it('posts the new project platform with the pair the grid shows', () => {
+        const sent: ConfigurationManagerRequest[] = [];
+        render(<ProjectGrid state={state({ activePlatform: 'x64' })} post={r => sent.push(r)} />);
+        choose('Lib platform', '\u0001new');
+        fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+        expect(sent).toEqual([{
+            type: 'addProjectPlatform', project: '/repo/Lib/Lib.csproj', name: 'x64', copyFrom: 'AnyCPU', createSolutionPlatforms: true, configuration: 'Debug', platform: 'x64',
+        }]);
+        expect(screen.queryByRole('dialog')).toBeNull();
     });
 });

@@ -11,7 +11,8 @@ const env = {
     framework: 'net10.0' as string | null,
     profile: { name: 'https', applicationUrl: 'https://localhost:7237' } as { name: string; applicationUrl?: string } | undefined,
     startupProject: null as string | null,
-    projects: [] as Array<{ name: string; projectPath: string; isExecutable: boolean }>,
+    projects: [] as Array<{ name: string; projectPath: string; isExecutable: boolean; kind?: string; hasExecutableOutput?: boolean }>,
+    errors: [] as string[],
     unloaded: [] as string[],
     platform: 'Any CPU',
 };
@@ -36,6 +37,7 @@ jest.mock('vscode', () => ({
             return { dispose: () => env.closeListeners.delete(listener) };
         },
         showWarningMessage: async (message: string) => { env.warnings.push(message); },
+        showErrorMessage: async (message: string) => { env.errors.push(message); },
         showInformationMessage: async (message: string) => { env.infos.push(message); },
         showQuickPick: async (items: any[]) => { env.quickPickItems = items; return env.quickPickAnswer?.(items); },
     },
@@ -70,6 +72,7 @@ jest.mock('../../../../../services/solution/solutionService', () => ({
         getActiveSolution: () => ({
             solutionPath: path.resolve('Contoso.slnx'),
             projects: new Map(env.projects.map(project => [project.projectPath, project])),
+            getProject: (projectPath: string) => env.projects.find(project => project.projectPath === projectPath),
         }),
     },
 }));
@@ -94,6 +97,7 @@ describe('startWithHotReload', () => {
         env.closeListeners.clear();
         env.warnings = [];
         env.infos = [];
+        env.errors = [];
         env.quickPickItems = undefined;
         env.quickPickAnswer = undefined;
         env.framework = 'net10.0';
@@ -170,6 +174,16 @@ describe('startWithHotReload', () => {
 
         expect(env.quickPickItems).toBeUndefined();
         expect(env.created[0].options.name).toBe('Shop.Worker (watch)');
+    });
+
+    it('a class library as startup project is not started: Visual Studio\'s message, as for F5 (#135)', async () => {
+        env.projects = [{ name: 'Shop.Core', projectPath: library, isExecutable: false, kind: 'dotnet', hasExecutableOutput: false }];
+        env.startupProject = library;
+
+        await startWithHotReload();
+
+        expect(env.created).toHaveLength(0);
+        expect(env.errors).toEqual(['A project with an Output Type of Class Library cannot be started directly.']);
     });
 
     it('without a startup project asks for one of the loaded projects that can be started', async () => {

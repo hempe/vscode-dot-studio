@@ -55,7 +55,7 @@ try {
     if (header) {
         check('collapsed at first', await header.getAttribute('aria-expanded') === 'false');
         await header.click();
-        check('a click expands it', await until(win, async () => await header.getAttribute('aria-expanded') === 'true', 10));
+        check('a click expands it', await until(win, async () => await header.getAttribute('aria-expanded', { timeout: 1000 }) === 'true', 10));
         // The packages are the divs after the header
         const items = header.locator('xpath=following-sibling::div');
         const count = await items.count();
@@ -89,7 +89,7 @@ try {
         check('the project list shows the version Shop.Web gets, "(transitive)"', await until(win, async () => await version.count() > 0, 15), (await text(manager)).slice(-600));
         await version.hover();
         const tooltip = manager.locator('[role=tooltip]');
-        await until(win, async () => !/Loading/.test(await tooltip.first().innerText().catch(() => 'Loading')), 15);
+        await until(win, async () => !/Loading/.test(await tooltip.first().innerText({ timeout: 1000 }).catch(() => 'Loading')), 15);
         const box = await tooltip.first().innerText().catch(() => '');
         check('hovering it shows what brings it in: Shop.Web, then Microsoft.EntityFrameworkCore.Sqlite, down to the package', /Shop\.Web/.test(box) && /Microsoft\.EntityFrameworkCore\.Sqlite \d/.test(box) && new RegExp(`${id.replace(/\./g, '\\.')} \\d`).test(box), box);
         await win.mouse.move(5, 5);

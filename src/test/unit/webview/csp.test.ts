@@ -21,6 +21,15 @@ describe('Content-Security-Policy of the webviews', () => {
     });
 });
 
+describe('Content-Security-Policy of the NuGet manager', () => {
+    it('fetches READMEs from nuget.org and, for a package of a local folder source, the data: URL the host reads from the package; nothing else', () => {
+        const policy = /Content-Security-Policy" content="([^"]*)"/.exec(fs.readFileSync(path.join(root, shells[0]), 'utf8'))?.[1] ?? '';
+        expect(/connect-src ([^;]*)/.exec(policy)?.[1].trim()).toBe('https://api.nuget.org data:');
+        // a package icon of a folder source is a data: URL too
+        expect(/img-src ([^;]*)/.exec(policy)?.[1]).toContain('data:');
+    });
+});
+
 describe('nonce of the webview shells', () => {
     it('is random per page and long enough to be unguessable', () => {
         const { getNonce } = require('../../../webview/providers/views/nonce');

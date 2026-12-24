@@ -2,13 +2,24 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const ui = { warnings: [] as string[], choices: [] as (string | undefined)[], inputs: [] as string[], infos: [] as string[], opened: [] as string[] };
+const ui = {
+    warnings: [] as string[], actions: [] as string[][], details: [] as string[],
+    choices: [] as (string | undefined)[], inputs: [] as string[], infos: [] as string[], opened: [] as string[],
+};
 const workspace = { dir: '' };
 
 jest.mock('vscode', () => ({
     workspace: { get workspaceFolders() { return [{ uri: { fsPath: workspace.dir } }]; } },
     window: {
-        showWarningMessage: async (message: string) => { ui.warnings.push(message); return ui.choices.shift(); },
+        showWarningMessage: async (message: string, ...items: unknown[]) => {
+            ui.warnings.push(message);
+            const options = typeof items[0] === 'object' ? items.shift() as { detail?: string } : undefined;
+            if (options?.detail) {
+                ui.details.push(options.detail);
+            }
+            ui.actions.push(items as string[]);
+            return ui.choices.shift();
+        },
         showInputBox: async () => ui.inputs.shift(),
         showInformationMessage: async (message: string) => { ui.infos.push(message); },
         showErrorMessage: async (message: string) => { ui.infos.push(message); },
@@ -19,6 +30,18 @@ jest.mock('vscode', () => ({
     Position: class { constructor(public line: number, public character: number) { } },
     Range: class { constructor(public start: unknown, public end: unknown) { } },
 }), { virtual: true });
+
+/** The environment and home the credentials are read with: never the real ones */
+const credentialEnv = { env: {} as NodeJS.ProcessEnv, home: '' };
+jest.mock('../../../../services/nuget/nugetCredentials', () => {
+    const actual = jest.requireActual('../../../../services/nuget/nugetCredentials');
+    return {
+        ...actual,
+        readSourceCredential: (sourceName: string, startDir: string) => actual.readSourceCredential(sourceName, startDir, credentialEnv.env, credentialEnv.home, 'linux'),
+        nugetConfigFiles: (startDir: string) => actual.nugetConfigFiles(startDir, credentialEnv.home, credentialEnv.env),
+        userConfigDir: () => actual.userConfigDir(credentialEnv.home, credentialEnv.env),
+    };
+});
 
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
@@ -32,8 +55,10 @@ describe('rejected feed credentials', () => {
 
     beforeEach(() => {
         token++;
-        Object.assign(ui, { warnings: [], choices: [], inputs: [], infos: [], opened: [] });
+        Object.assign(ui, { warnings: [], actions: [], details: [], choices: [], inputs: [], infos: [], opened: [] });
         workspace.dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'feedauth-')));
+        credentialEnv.env = {};
+        credentialEnv.home = path.join(workspace.dir, 'home');
         configFile = path.join(workspace.dir, 'nuget.config');
         fs.writeFileSync(configFile, `<?xml version="1.0" encoding="utf-8"?>
 <configuration>
@@ -95,5 +120,39 @@ describe('rejected feed credentials', () => {
     it('sends what NuGet sends: Basic with user name and password', () => {
         expect(basicAuth({ kind: 'clearText', file: 'f', line: 1, username: 'me', password: 'pat' })).toBe(Buffer.from('me:pat').toString('base64'));
         expect(basicAuth({ kind: 'none' })).toBeUndefined();
+        expect(basicAuth({ kind: 'environment', variable: 'v', username: 'az', password: 'p' })).toBe(Buffer.from('az:p').toString('base64'));
+    });
+
+    const writeVariableConfig = () => fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/value="expired-\d+"/, 'value="%AZDO_PAT%"'));
+    const url = 'https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json';
+
+    it('a password kept in %VAR%: names the variable, offers no new token, leaves the reference alone (#159)', async () => {
+        writeVariableConfig();
+        credentialEnv.env = { AZDO_PAT: `old-${token}` };
+        expect(readSourceCredential('Contoso', workspace.dir)).toMatchObject({ password: `old-${token}` });
+        ui.choices = ['What to Do'];
+        await reportRejectedCredentials(url, 401);
+
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized): the password in nuget.config comes from the environment variable AZDO_PAT, whose token has probably expired. Set it to a new token and restart VS Code.");
+        expect(ui.actions[0]).toEqual(['Open NuGet.Config', 'What to Do']);
+        expect(ui.actions[1]).not.toContain('Enter New Token...');
+        expect(fs.readFileSync(configFile, 'utf8')).toContain('value="%AZDO_PAT%"');
+    });
+
+    it('a %VAR% that is not set says so', async () => {
+        writeVariableConfig();
+        await reportRejectedCredentials(url, 401);
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized): the password in nuget.config comes from the environment variable AZDO_PAT, which is not set for VS Code. Set it and restart VS Code.");
+    });
+
+    it('credentials from NuGetPackageSourceCredentials_<name>: names the variable, no file, no new token (#159)', async () => {
+        credentialEnv.env = { NuGetPackageSourceCredentials_Contoso: `Username=az;Password=env-${token}` };
+        ui.choices = ['What to Do'];
+        await reportRejectedCredentials(url, 401);
+
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized): they come from the environment variable NuGetPackageSourceCredentials_Contoso, which NuGet uses before any NuGet.Config. Set it to Username=...;Password=<new token> and restart VS Code.");
+        expect(ui.actions[0]).toEqual(['What to Do']);
+        expect(ui.details[0]).toContain('Credentials: environment variable NuGetPackageSourceCredentials_Contoso');
+        expect(fs.readFileSync(configFile, 'utf8')).toContain(`value="expired-${token}"`);
     });
 });

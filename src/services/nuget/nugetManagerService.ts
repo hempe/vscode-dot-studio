@@ -1,4 +1,5 @@
 import { logger } from '../../core/logger';
+import { folderReadme, localSourcePath } from './localFolderSource';
 import { PackageBrowseService } from './packageBrowseService';
 import { PackageInstalledService } from './packageInstalledService';
 import { PackageSharedService } from './packageSharedService';
@@ -409,6 +410,17 @@ export class NuGetManagerService {
             complete &&= read.every(entry => entry.complete);
         }
         return { advisories: mergeAdvisories(all), complete };
+    }
+
+    /** The README of a package version in an enabled local folder source (the first that has it), or undefined */
+    static async folderReadme(packageId: string, version: string): Promise<string | undefined> {
+        for (const source of (await PackageBrowseService.getPackageSources()).filter(source => source.enabled && source.isLocal)) {
+            const readme = await folderReadme(localSourcePath(source.url) ?? source.url, packageId, version);
+            if (readme !== undefined) {
+                return readme;
+            }
+        }
+        return undefined;
     }
 
     static async usesNuGetOrg(): Promise<boolean> {

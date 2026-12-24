@@ -51,6 +51,7 @@ export class ErrorListWebview {
         .info { color: var(--vscode-problemsInfoIcon-foreground); }
         a { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
         a:hover { text-decoration: underline; }
+        a:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
         .menu { position: absolute; z-index: 10; background: var(--vscode-menu-background); color: var(--vscode-menu-foreground);
             border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border)); padding: 4px 0; max-height: 300px; overflow-y: auto; min-width: 180px;
             box-shadow: 0 2px 8px var(--vscode-widget-shadow); font-weight: normal; }

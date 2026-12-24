@@ -111,7 +111,7 @@ export async function answerInputBox(win, text, seconds = 15) {
 export async function waitForInputPrompt(win, pattern, seconds = 15) {
     const widget = win.locator('.quick-input-widget');
     for (let i = 0; i < seconds * 4; i++) {
-        if (await widget.isVisible().catch(() => false) && pattern.test(await widget.innerText().catch(() => ''))) return true;
+        if (await widget.isVisible().catch(() => false) && pattern.test(await widget.innerText({ timeout: 1000 }).catch(() => ''))) return true;
         await win.waitForTimeout(250);
     }
     return false;
@@ -149,8 +149,9 @@ export async function clearToasts(win) {
 export async function modal(win, seconds = 15) {
     const box = win.locator('.monaco-dialog-box');
     for (let i = 0; i < seconds * 4; i++) {
-        if (await box.isVisible().catch(() => false)) {
-            const text = (await box.innerText()).replace(/\s+/g, ' ').trim();
+        const shown = await box.isVisible().catch(() => false) ? await box.innerText({ timeout: 1000 }).catch(() => undefined) : undefined;
+        if (shown !== undefined) { // undefined: no dialog, or it closed between the two calls (the next round looks again)
+            const text = shown.replace(/\s+/g, ' ').trim();
             const buttons = (await box.locator('.dialog-buttons-row .monaco-button').allInnerTexts().catch(() => [])).map(label => label.trim()).filter(Boolean);
             return { text, buttons, press: async label => { await box.getByRole('button', { name: label, exact: true }).click(); await win.waitForTimeout(500); } };
         }

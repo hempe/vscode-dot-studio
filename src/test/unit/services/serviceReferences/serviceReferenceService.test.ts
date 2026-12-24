@@ -29,7 +29,7 @@ describe('Add Service Reference: the kind of service first', () => {
         await addServiceReference(path.join(path.dirname(projectPath), 'Connected Services'));
         expect(addGrpcReference).toHaveBeenNthCalledWith(1, projectPath);
         expect(addGrpcReference).toHaveBeenNthCalledWith(2, projectPath);
-        expect(showQuickPick.mock.calls[0][0].map((item: { label: string }) => item.label)).toEqual(['WCF Web Service', 'gRPC']);
+        expect(showQuickPick.mock.calls[0][0].map((item: { label: string }) => item.label)).toEqual(['WCF Web Service', 'gRPC', 'OpenAPI']);
     });
 
     test('WCF Web Service goes on with the WSDL question, as before; Escape does nothing', async () => {

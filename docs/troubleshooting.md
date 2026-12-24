@@ -8,9 +8,9 @@ The C# extension logs to its own channels (**C#**, **C# LSP Trace Logs**), and b
 
 ## The Solution Explorer
 
-**It doesn't appear.** The extension starts when the folder you opened contains a `.sln` or `.slnx` file, at the top or in a subfolder. A solution more than three folders down isn't picked automatically; open it with **.NET: Open Solution...** > Browse.
+**It doesn't appear.** The extension starts when the folder you opened contains a `.sln` or `.slnx` file, at the top or in a subfolder. Only a solution directly in the opened folder opens by itself; open one in a subfolder with **.NET: Open Solution...** (it then opens again next time), and one the list doesn't show with its **Browse...**.
 
-**"No solution found".** Use **Open Solution...** to pick one further down, or **Create New Project...** to start one.
+**"No solution in this folder".** The opened folder has no solution directly in it. Use **Open Solution...** to pick one further down, or **Create New Project...** to start one.
 
 **The wrong solution opens.** The last solution you picked or opened is remembered; **.NET: Open Solution...** switches.
 
@@ -28,7 +28,7 @@ The C# extension logs to its own channels (**C#**, **C# LSP Trace Logs**), and b
 
 **No IntelliSense, or "OmniSharp only supports ... .sln" in the C# output.** OmniSharp, the old language server of `muhammad-sammy.csharp`, can't load `.slnx`. This extension makes the Roslyn language server the default (`"dotnet.server.useOmnisharp": false`); if you set `true` yourself, set it back to `false` and reload the window.
 
-**"A C# extension is needed" / F5 does nothing.** Install `ms-dotnettools.csharp` (VS Code) or `muhammad-sammy.csharp` (VSCodium, Cursor, Windsurf and other Open VSX editors, where Microsoft's is not licensed); it provides the debugger. If it is installed but turned off, the message says so and **Show ms-dotnettools.csharp** opens its page, where **Enable** turns it on.
+**"A C# extension is needed" / F5 does nothing.** Install `ms-dotnettools.csharp` (VS Code) or `muhammad-sammy.csharp` (VSCodium, Cursor, Windsurf and other Open VSX editors, where Microsoft's is not licensed); it provides the debugger. If it is installed but turned off, the message says so and **Show ms-dotnettools.csharp** opens its page, where **Enable** turns it on. With several VS Code profiles of which only some have it installed, the extension cannot tell whether this window's profile has it turned off or does not have it (VS Code does not tell an extension which profile its window uses), so the message says it is not turned on in this profile, and its page shows **Install** or **Enable**, whichever this profile needs. The message shows only in a folder with a solution or project file (or once a C# file is opened): an `.xml` or `.http` file also starts this extension, and in a folder without .NET files it neither shows the message nor starts the C# extension.
 
 **"The refactorings of Shinobi .NET Studio cannot run in the language server of ..."** The C# extension was updated to a version whose language server changed the interface the refactorings use (Extract Interface, Pull Members Up and the others of [Refactorings](enhanced-refactorings.md)), or the language server could not load them (`Shinobi.Refactorings.dll` missing or damaged in the extension's `out/server-extension` folder, for example removed by an antivirus; reinstalling the extension restores it). Ctrl+. still offers the server's own refactorings and the rest of the extension works; the message says it once per window. Update Shinobi .NET Studio, or go back to the previous C# extension version (Extensions view > the C# extension > Install Specific Version); **Report Issue** opens a GitHub issue with the version filled in.
 

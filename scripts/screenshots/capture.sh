@@ -147,7 +147,7 @@ restore_sources() {
 }
 # The start of every scene: a question an earlier scene left open is cancelled (Escape), every editor is closed without
 # saving (ctrl+alt+shift+F12, the profile's key for "Revert and Close Editor" on each editor, see keybindings.json),
-# and the C# files are as in sample/ again. A scene that went wrong (a menu entry moved, a refactoring that applied
+# no terminal is left, and the C# files are as in sample/ again. A scene that went wrong (a menu entry moved, a refactoring that applied
 # something else) used to leave an unsaved file and its "Do you want to save" question in every later scene
 scene_start() {
     echo "Scene: $1"
@@ -155,6 +155,8 @@ scene_start() {
     key Escape; key Escape
     key ctrl+alt+shift+F12; pause 1
     command "Notifications: Clear All Notifications" 1
+    # A terminal an earlier scene left (a dotnet pack, a publish) would show in this scene's panel
+    command "Terminal: Kill All Terminals" 1
     restore_sources
 }
 # The refactoring scenes need the extension's refactorings in the language server. When a project reload makes the server
@@ -193,6 +195,19 @@ open_folder() {
     xdotool windowfocus "$WINDOW"; pause 1
 }
 
+# --- a HOME of the run: the user's dotnet and NuGet state stay out of reach ----------------------------------------
+# As the checks (src/test/e2e/lib/home.mjs) and Jest (scripts/ci/jestHome.js): HOME and DOTNET_CLI_HOME become a folder of the run, so
+# the user's NuGet.Config (feed credentials), global tools, user secrets and template cache are neither read nor changed (a scene
+# that installs a tool, efcpt or dotnet-svcutil, installs it here); the package cache is the tests' shared one, never the user's.
+# The real home is read once, above and here, for the installed extensions (the C# extension and the .NET runtime one)
+REAL_HOME="$HOME"
+TEST_NUGET="${SHINOBI_TEST_NUGET:-/var/tmp/shinobi-test-nuget}"
+mkdir -p "$WORK/home" "$TEST_NUGET/packages" "$TEST_NUGET/http-cache"
+while read -r name; do unset "$name"; done < <(env | cut -d= -f1 | grep -E '^(NUGET_|VSS_NUGET_|XDG_(CONFIG|DATA|CACHE)_HOME$)' || true)
+export HOME="$WORK/home" DOTNET_CLI_HOME="$WORK/home" NUGET_PACKAGES="$TEST_NUGET/packages" NUGET_HTTP_CACHE_PATH="$TEST_NUGET/http-cache"
+PATH="$(tr ':' '\n' <<< "$PATH" | grep -v -x -F "$REAL_HOME/.dotnet/tools" | paste -s -d: -)"
+export PATH DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+
 # --- the sample: a copy of sample/ (Contoso), built ----------------------------------------------------------------
 
 echo "Preparing the sample in $WORK"
@@ -213,7 +228,7 @@ NO_DESKTOP=(env -u DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS=disabled:)
 
 mkdir -p "$WORK/profile/User" "$WORK/extensions" "$OUT" "$SITE_OUT"
 [ -n "$CSHARP_EXT" ] && ln -s "$CSHARP_EXT" "$WORK/extensions/"
-RUNTIME_EXT="$(ls -d "$HOME"/.vscode-oss/extensions/ms-dotnettools.vscode-dotnet-runtime-* "$HOME"/.vscode/extensions/ms-dotnettools.vscode-dotnet-runtime-* 2>/dev/null | tail -1 || true)"
+RUNTIME_EXT="$(ls -d "$REAL_HOME"/.vscode-oss/extensions/ms-dotnettools.vscode-dotnet-runtime-* "$REAL_HOME"/.vscode/extensions/ms-dotnettools.vscode-dotnet-runtime-* 2>/dev/null | tail -1 || true)"
 [ -n "$RUNTIME_EXT" ] && ln -s "$RUNTIME_EXT" "$WORK/extensions/"
 cat > "$WORK/profile/User/settings.json" <<EOF
 {

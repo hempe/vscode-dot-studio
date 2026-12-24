@@ -76,6 +76,12 @@ describe('Exception Settings page: layout', () => {
         expect(style).not.toMatch(/td\.actions \{[^}]*nowrap/);
     });
 
+    it('does not squeeze Additional Actions to its narrowest: in a wide tab Continue when unhandled in user code stays on one line (the Contoso tour walk: three lines per row at 1600 px)', () => {
+        setup(baseState({ settings: { overrides: { [IOE]: { userUnhandled: false } }, custom: [MINE] } }));
+        const header = screen.getByRole('columnheader', { name: 'Additional Actions' });
+        expect(header.style.width).toBe('');
+    });
+
     it('checks the types that break when thrown (the type\'s choice, else the Breakpoints section)', () => {
         setup(baseState({ settings: { overrides: { [IOE]: { thrown: true } }, custom: [MINE] }, editor: { thrown: { kind: 'only', types: [KNF] }, userUnhandled: ALL_TYPES } }));
         expect([IOE, KNF, ANE].map(name => thrownBox(name).checked)).toEqual([true, true, false]);

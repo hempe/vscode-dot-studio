@@ -5,17 +5,55 @@ import { logger } from '../../core/logger';
 import { Solution } from '../../core/Solution';
 import { SolutionService } from '../../services/solution/solutionService';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
-import { parseProjectConfigurations } from '../../parsers/projectConfigurations';
+import { declaredNames } from '../../parsers/projectConfigurationEdits';
 import { readConfigurationModel, renderConfigurationModel } from '../../services/build/configurationManager/configurationManager';
+<<<<<<< HEAD
 import { applyRequest } from '../../services/build/configurationManager/requests';
 import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState, configurationManagerRequests } from '../../types/configurationManager';
 import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
+=======
+import { applyConfigurationRequest } from '../../services/build/configurationManager/projectRequests';
+import { writeFileRetrying } from '../../services/shared/writeFileRetrying';
+import { diffRange } from '../../parsers/xmlTextLines';
+import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState } from '../../types/configurationManager';
+import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+>>>>>>> origin/1.8
 import { t } from '../../core/i18n';
 import { isSaveCancelled } from '../../core/saveCancelled';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
 
 const log = logger('ConfigurationManagerPanel');
+
+const openDocument = (file: string) => (vscode.workspace?.textDocuments ?? []).find(document => path.normalize(document.uri.fsPath) === path.normalize(file));
+
+/** The project file's text, from its editor when it is open (unsaved edits included); empty when it cannot be read */
+async function readProjectFile(file: string): Promise<string> {
+    return openDocument(file)?.getText() ?? fs.promises.readFile(file, 'utf8').catch(() => '');
+}
+
+/**
+ * Writes a project file the Configuration Manager changed. An open one is changed in its editor (on its undo stack) and saved, as
+ * Visual Studio saves the project: a build right after must see the new platform.
+ */
+async function writeProjectFile(file: string, before: string, after: string): Promise<void> {
+    const document = openDocument(file);
+    if (!document) {
+        await writeFileRetrying(file, after);
+        return;
+    }
+    const change = diffRange(before, after);
+    if (change && document.getText() === before) {
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(document.uri, new vscode.Range(document.positionAt(change.range.start), document.positionAt(change.range.end)), change.replacement);
+        if (!await vscode.workspace.applyEdit(edit)) {
+            throw new Error(t('The change could not be applied to {0}.', path.basename(file)));
+        }
+    } else if (change) {
+        throw new Error(t('{0} changed while saving. Try again.', path.basename(file)));
+    }
+    await document.save();
+}
 
 /** How long the tab waits for more solution changes before it sends the grid again */
 const SOLUTION_CHANGE_DEBOUNCE_MS = 100;
@@ -66,10 +104,9 @@ export class ConfigurationManagerPanel {
 
     private async state(solution: Solution): Promise<ConfigurationManagerState> {
         const model = solution.configurationModel;
-        const projects: ConfigurationManagerProject[] = await Promise.all(solution.configurationProjects.map(async ref => {
-            const xml = await fs.promises.readFile(path.resolve(path.dirname(solution.solutionPath), ref.path), 'utf8').catch(() => '');
-            return { path: ref.path, name: path.basename(ref.path, path.extname(ref.path)), ...await parseProjectConfigurations(xml) };
-        }));
+        const files = await this.projectFiles(solution);
+        const projects: ConfigurationManagerProject[] = solution.configurationProjects.map(ref =>
+            ({ path: ref.path, name: path.basename(ref.path, path.extname(ref.path)), ...declaredNames(files[ref.path]) }));
         const mappings: ConfigurationManagerState['mappings'] = {};
         for (const [project, forProject] of Object.entries(model.mappings)) {
             for (const [pair, mapping] of Object.entries(forProject)) {
@@ -84,6 +121,17 @@ export class ConfigurationManagerPanel {
             projects,
             mappings,
         };
+    }
+
+    /** Each project file's text by the project's solution path */
+    private async projectFiles(solution: Solution): Promise<Record<string, string>> {
+        const entries = await Promise.all(solution.configurationProjects.map(async ref =>
+            [ref.path, await readProjectFile(this.projectPath(solution, ref.path))] as const));
+        return Object.fromEntries(entries);
+    }
+
+    private projectPath(solution: Solution, project: string): string {
+        return path.resolve(path.dirname(solution.solutionPath), project);
     }
 
     private async postState(): Promise<void> {
@@ -108,9 +156,23 @@ export class ConfigurationManagerPanel {
             default: {
                 const refs = solution.configurationProjects;
                 const paths = refs.map(ref => ref.path);
-                // Throws, and so writes nothing, for invalid input
-                await solution.editSolutionText((content, type) =>
-                    renderConfigurationModel(type, content, applyRequest(readConfigurationModel(type, content, refs), request, paths), refs));
+                const files = await this.projectFiles(solution);
+                let projectTexts: Record<string, string> = {};
+                // Throws, and so writes nothing (neither the solution nor a project file), for invalid input
+                await solution.editSolutionText((content, type) => {
+                    const edit = applyConfigurationRequest(readConfigurationModel(type, content, refs), request, paths, files);
+                    projectTexts = edit.projectTexts;
+                    return renderConfigurationModel(type, content, edit.model, refs);
+                });
+                for (const [project, text] of Object.entries(projectTexts)) {
+                    await writeProjectFile(this.projectPath(solution, project), files[project], text);
+                }
+                // The renamed one stays active under its new name, as in Visual Studio (not back to Debug or Any CPU)
+                if (request.type === 'renameConfiguration') {
+                    BuildConfiguration.renamed(request.from, request.to.trim());
+                } else if (request.type === 'renamePlatform') {
+                    BuildConfiguration.renamedPlatform(request.from, request.to.trim());
+                }
             }
         }
         await this.postState();

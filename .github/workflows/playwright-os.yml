@@ -13,9 +13,14 @@ on:
         type: string
         required: true
       timeouts:
-        description: 'The job limit of each check in minutes, as a JSON object (playwright.yml: its budget from budgets.json + 8)'
+        description: 'The job limit of each check in minutes, as a JSON object (playwright.yml: its budget from budgets.json + 10)'
         type: string
         required: true
+      runs:
+        description: 'The runs of each check as a JSON array, [1, 2, 3] for three (playwright.yml: its input repeat)'
+        type: string
+        required: false
+        default: '[1]'
       log:
         description: 'VS Code log level (PW_LOG); set, the logs of every window are uploaded with the screenshots, also when the check passes'
         type: string
@@ -32,7 +37,7 @@ permissions:
 
 jobs:
   check:
-    name: ${{ matrix.check }} (${{ inputs.os }})
+    name: "${{ matrix.check }} (${{ inputs.os }})${{ inputs.runs != '[1]' && format(' #{0}', matrix.run) || '' }}"
     runs-on: ${{ inputs.os }}
     # run-check.mjs ends a check that is over its budget (with the last line it wrote and a screenshot); this limit is only the
     # backstop for it and for a hang in the setup
@@ -41,6 +46,7 @@ jobs:
       fail-fast: false
       matrix:
         check: ${{ fromJSON(inputs.checks) }}
+        run: ${{ fromJSON(inputs.runs) }}
     defaults:
       run:
         shell: bash
@@ -115,19 +121,46 @@ jobs:
           PW_LOG: ${{ inputs.log }}
           PW_TFM: ${{ inputs.tfm }}
         # The step ends 3 minutes after the check's budget even when run-check.mjs does not (check-aspire.mjs on Windows ran into the job's
-        # limit twice, runs 51186640461 and 51203784118, and the cancelled job kept no log); the job's limit is 5 minutes later, so the
+        # limit twice, runs 51186640461 and 51203784118, and the cancelled job kept no log); the job's limit is later, so the
         # screenshots and the log are kept. /usr/bin/timeout: Git Bash's on Windows, not Windows' own timeout.exe
+        # That alone did not end it: run 51436801649 (check-aspire.mjs, Windows) still ran into the job's limit with the 11-minute limit in
+        # place. So the check writes into a file that tail shows here (a process left behind then holds that file, not the step's output,
+        # and the file is in the artifact even after a cancel), and on Windows a watchdog kills the whole process tree one minute after the
+        # limit, in case Git Bash's timeout did not reach node.exe (the job's limit, budget + 10, leaves 5 minutes for the setup and 1 for the upload)
         run: |
           minutes=$(node -p "const b = require('./budgets.json'); b[process.argv[1]] ?? b.default" "${{ matrix.check }}")
+          limit=$((minutes + 3))
           if [ "$RUNNER_OS" = Linux ]; then xvfb=(xvfb-run -a -s '-screen 0 1600x1000x24'); else xvfb=(); fi
-          /usr/bin/timeout -k 30s "$((minutes + 3))m" "${xvfb[@]}" node run-check.mjs "${{ matrix.check }}"
+          mkdir -p "$PW_SHOTS"
+          log="$PW_SHOTS/check-output.txt"
+          : > "$log"
+          /usr/bin/timeout -k 30s "${limit}m" "${xvfb[@]}" node run-check.mjs "${{ matrix.check }}" > "$log" 2>&1 &
+          check=$!
+          tail -s 0.5 -n +1 -f "$log" &
+          tailer=$!
+          winpid=
+          if [ "$RUNNER_OS" = Windows ]; then winpid=$(cat "/proc/$check/winpid" 2> /dev/null || true); fi
+          if [ -n "$winpid" ]; then
+            ( sleep "$(( (limit + 1) * 60 ))"
+              echo "::error::${{ matrix.check }} still runs a minute after its limit of $limit min: its process tree is killed"
+              taskkill //F //T //PID "$winpid" ) >> "$log" 2>&1 &
+            watchdog=$!
+          fi
+          status=0
+          wait "$check" || status=$?
+          if [ -n "${watchdog:-}" ]; then kill "$watchdog" 2> /dev/null || true; fi
+          if [ "$status" = 124 ] || [ "$status" = 137 ]; then echo "::error::${{ matrix.check }} did not end within $limit min (its budget + 3): the step ended it (exit $status)" >> "$log"; fi
+          # tail reads every half second: give it the last lines, then end it
+          sleep 2
+          kill "$tailer" 2> /dev/null || true
+          exit "$status"
 
       # Also after a cancel (the job's time limit): the screenshots then show where the check stopped (over its budget: pw-budget-<check>.png)
       # With a log level (PW_LOG) also when it passed: the logs of the windows (lib.mjs copies them into pw-shots/logs-<n>)
       - if: failure() || cancelled() || inputs.log != ''
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots-${{ inputs.os }}-${{ matrix.check }}
+          name: screenshots-${{ inputs.os }}-${{ matrix.check }}${{ inputs.runs != '[1]' && format('-{0}', matrix.run) || '' }}
           path: pw-shots/
           if-no-files-found: ignore
           retention-days: 30

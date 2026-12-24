@@ -54,9 +54,21 @@ jest.mock('vscode', () => ({
     },
     env: { openExternal: (...args: unknown[]) => mockOpenExternal(...args), clipboard: { writeText: (...args: unknown[]) => mockClipboard(...args) } },
     ViewColumn: { Active: -1 },
-    Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }) },
+    Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }), parse: (url: string) => ({ url }) },
 }), { virtual: true });
+<<<<<<< HEAD
 jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+=======
+// Azure: VS Code's Microsoft account, the Azure CLI and HTTP (ARM and Kudu) are stand-ins
+const mockGetSession = jest.fn();
+const mockExec = jest.fn();
+const mockHttp = jest.fn();
+jest.mock('../../../../services/build/publish/azureServices', () => ({
+    authDeps: { getSession: (...args: unknown[]) => mockGetSession(...args), exec: (...args: unknown[]) => mockExec(...args) },
+    azureHttp: (...args: unknown[]) => mockHttp(...args),
+}));
+jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+>>>>>>> origin/1.8
 jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { available: ['Debug', 'Release'] } }));
 jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net8.0'] }));
 const mockTasks: any[] = [];
@@ -72,6 +84,7 @@ import { PublishPanel } from '../../../../webview/providers/PublishPanel';
 /** What the loader hands the panel (features/loaders.ts) */
 const ctx = { extensionUri: {}, workspaceState: { get: (key: string) => stateStore[key], update: async (key: string, value: unknown) => { stateStore[key] = value; } } } as never;
 import { folderProfileXml, defaultFolderSettings, containerProfileXml, defaultContainerSettings } from '../../../../services/build/publish/publishProfiles';
+import { azureProfileXml, AzureWebApp } from '../../../../services/build/publish/azureProfiles';
 
 let root: string;
 let project: string;
@@ -348,6 +361,170 @@ describe('Publish tab', () => {
             fs.mkdirSync(path.join(root, 'App', 'out'));
             await panel().receive({ type: 'openFolder', profile: 'Tarball' });
             expect(mockOpenExternal).toHaveBeenCalledWith({ fsPath: path.join(root, 'App', 'out') });
+        });
+    });
+
+    describe('Azure App Service profiles', () => {
+        const SUB = 'sub-1';
+        const ID = `/subscriptions/${SUB}/resourceGroups/shop-rg/providers/Microsoft.Web/sites/shop`;
+        const app: AzureWebApp = { id: ID, name: 'shop', subscriptionId: SUB, resourceGroup: 'shop-rg', linux: true, defaultHostName: 'shop.azurewebsites.net', scmHost: 'shop.scm.azurewebsites.net' };
+        const siteJson = { id: ID, name: 'shop', kind: 'app,linux', properties: { resourceGroup: 'shop-rg', defaultHostName: 'shop.azurewebsites.net', hostNameSslStates: [{ name: 'shop.scm.azurewebsites.net', hostType: 'Repository' }] } };
+        const response = (status: number, body: unknown = '', location?: string) => ({
+            status, headers: { get: (name: string) => name.toLowerCase() === 'location' ? location ?? null : null }, text: async () => typeof body === 'string' ? body : JSON.stringify(body),
+        });
+        let uploads: { url: string; headers: Record<string, string>; body: Buffer }[];
+        let kuduStatus: number;
+        const writeAzure = (xml = azureProfileXml(app, 'Release')) => {
+            fs.mkdirSync(profiles, { recursive: true });
+            fs.writeFileSync(path.join(profiles, 'shop - Zip Deploy.pubxml'), xml);
+        };
+        const signedInWithCli = () => mockExec.mockResolvedValue(JSON.stringify({ accessToken: 'CLI-TOKEN' }));
+
+        beforeEach(() => {
+            uploads = [];
+            kuduStatus = 202;
+            mockGetSession.mockResolvedValue(undefined);
+            mockExec.mockRejectedValue(new Error('az: not found'));
+            mockHttp.mockImplementation(async (url: string, init: { method?: string; headers: Record<string, string>; body?: Buffer }) => {
+                if (url === 'https://management.azure.com/subscriptions?api-version=2022-12-01') {
+                    return response(200, { value: [{ subscriptionId: SUB, displayName: 'Production', state: 'Enabled' }] });
+                }
+                if (url === `https://management.azure.com/subscriptions/${SUB}/providers/Microsoft.Web/sites?api-version=2023-12-01`) {
+                    return response(200, { value: [siteJson] });
+                }
+                if (url === `https://management.azure.com${ID}?api-version=2023-12-01`) {
+                    return response(200, siteJson);
+                }
+                if (url === 'https://shop.scm.azurewebsites.net/api/zipdeploy?isAsync=true') {
+                    uploads.push({ url, headers: init.headers, body: Buffer.from(init.body!) });
+                    return response(kuduStatus, kuduStatus === 403 ? { Message: 'Authorization failed' } : '', 'https://shop.scm.azurewebsites.net/api/deployments/latest');
+                }
+                if (url === 'https://shop.scm.azurewebsites.net/api/deployments/latest') {
+                    return response(200, { complete: true, status: 4 });
+                }
+                return response(404, { error: { message: `no ${url}` } });
+            });
+            // dotnet publish puts the app into the folder it was given
+            mockRunTask.mockImplementation(async (task: { publishDir: string }) => {
+                fs.writeFileSync(path.join(task.publishDir, 'App.dll'), 'binary');
+                return 0;
+            });
+            PublishPanel.pollDelay = 0;
+        });
+        afterEach(() => mockRunTask.mockReset());
+
+        it('lists a Visual Studio Azure profile with its app', async () => {
+            writeAzure();
+            await open();
+            expect(lastInit().profiles[0]).toMatchObject({ name: 'shop - Zip Deploy', target: 'Azure', azure: { appName: 'shop', resourceId: ID, linux: true } });
+        });
+
+        it('says who is signed in and lists their subscriptions, without asking to sign in', async () => {
+            signedInWithCli();
+            await open();
+            await panel().receive({ type: 'azureSignIn', interactive: false });
+            expect(panel().posted).toContainEqual({ type: 'azureAccount', account: 'Azure CLI', source: 'azureCli', subscriptions: [{ id: SUB, name: 'Production', tenantId: undefined }] });
+            expect(mockGetSession).toHaveBeenCalledWith(['https://management.azure.com/.default'], { silent: true });
+            expect(mockGetSession).not.toHaveBeenCalledWith(expect.anything(), { createIfNone: true });
+        });
+
+        it('says nobody is signed in; Sign in asks VS Code\'s Microsoft account', async () => {
+            await open();
+            await panel().receive({ type: 'azureSignIn', interactive: false });
+            expect(panel().posted).toContainEqual({ type: 'azureAccount', subscriptions: [] });
+            mockGetSession.mockImplementation(async (_scopes: string[], options: { createIfNone?: boolean }) => options.createIfNone ? { accessToken: 'VS', account: { label: 'ana@contoso.com' } } : undefined);
+            await panel().receive({ type: 'azureSignIn', interactive: true });
+            expect(panel().posted[panel().posted.length - 1]).toMatchObject({ type: 'azureAccount', account: 'ana@contoso.com', source: 'vscode' });
+        });
+
+        it('lists the apps of a subscription', async () => {
+            signedInWithCli();
+            await open();
+            await panel().receive({ type: 'azureApps', subscriptionId: SUB });
+            expect(panel().posted).toContainEqual({ type: 'azureApps', subscriptionId: SUB, apps: [{ ...app, location: undefined }] });
+        });
+
+        it('creates the profile of the picked app as Visual Studio names it, and selects it', async () => {
+            await open();
+            await panel().receive({ type: 'createAzureProfile', app, configuration: 'Debug' });
+            const file = path.join(profiles, 'shop - Zip Deploy.pubxml');
+            expect(fs.readFileSync(file, 'utf8')).toBe(azureProfileXml(app, 'Debug'));
+            expect(lastInit().selected).toBe('shop - Zip Deploy');
+        });
+
+        it('saves the build settings into the profile', async () => {
+            writeAzure();
+            await open();
+            await panel().receive({ type: 'saveAzureSettings', profile: 'shop - Zip Deploy', settings: { configuration: 'Debug', selfContained: false } });
+            expect(fs.readFileSync(path.join(profiles, 'shop - Zip Deploy.pubxml'), 'utf8')).toContain('<LastUsedBuildConfiguration>Debug</LastUsedBuildConfiguration>');
+        });
+
+        it('publishes: builds into a temporary folder, zip-deploys it to Kudu with the token, opens the site and removes the folder', async () => {
+            writeAzure();
+            signedInWithCli();
+            await open();
+            await panel().receive({ type: 'publish', profile: 'shop - Zip Deploy' });
+            expect(mockTasks).toHaveLength(1);
+            const task = mockTasks[0];
+            expect(task).toMatchObject({ action: 'publish', target: project, profile: 'shop - Zip Deploy', azure: true, configuration: 'Release' });
+            expect(fs.existsSync(task.publishDir)).toBe(false);
+            expect(uploads).toHaveLength(1);
+            expect(uploads[0].headers).toMatchObject({ Authorization: 'Bearer CLI-TOKEN', 'Content-Type': 'application/zip' });
+            expect(uploads[0].body.includes(Buffer.from('App.dll'))).toBe(true);
+            expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'shop - Zip Deploy', succeeded: true, siteUrl: 'https://shop.azurewebsites.net' });
+            expect(panel().posted.filter(message => message.type === 'publishing').map(message => message.step)).toEqual(['Signing in to Azure...', 'Building...', 'Deploying to shop...']);
+            expect(mockOpenExternal).toHaveBeenCalledWith({ url: 'https://shop.azurewebsites.net' });
+            expect(Object.keys(stateStore['shinobi.publish.lastPublished'] as object)).toHaveLength(1);
+        });
+
+        it('publishes an imported profile without a ResourceId to the Kudu it names, and opens no site when the profile says so', async () => {
+            writeAzure(`<Project><PropertyGroup><WebPublishMethod>MSDeploy</WebPublishMethod><PublishProvider>AzureWebSite</PublishProvider>
+<MSDeployServiceURL>shop.scm.azurewebsites.net:443</MSDeployServiceURL><DeployIisAppPath>shop</DeployIisAppPath>
+<SiteUrlToLaunchAfterPublish>https://shop.azurewebsites.net</SiteUrlToLaunchAfterPublish><LaunchSiteAfterPublish>false</LaunchSiteAfterPublish></PropertyGroup></Project>`);
+            signedInWithCli();
+            await open();
+            await panel().receive({ type: 'publish', profile: 'shop - Zip Deploy' });
+            expect(uploads).toHaveLength(1);
+            expect(mockHttp.mock.calls.map(call => call[0]).filter((url: string) => url.includes('management.azure.com'))).toEqual([]);
+            expect(panel().posted[panel().posted.length - 1]).toMatchObject({ succeeded: true, siteUrl: 'https://shop.azurewebsites.net' });
+            expect(mockOpenExternal).not.toHaveBeenCalled();
+        });
+
+        it('does not deploy when the build fails', async () => {
+            writeAzure();
+            signedInWithCli();
+            mockRunTask.mockResolvedValue(1);
+            await open();
+            await panel().receive({ type: 'publish', profile: 'shop - Zip Deploy' });
+            expect(uploads).toHaveLength(0);
+            expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'shop - Zip Deploy', succeeded: false });
+            expect(stateStore['shinobi.publish.lastPublished']).toBeUndefined();
+        });
+
+        it('says which role is missing when Kudu refuses the deployment', async () => {
+            writeAzure();
+            signedInWithCli();
+            kuduStatus = 403;
+            await open();
+            await panel().receive({ type: 'publish', profile: 'shop - Zip Deploy' });
+            const last = panel().posted[panel().posted.length - 1];
+            expect(last).toMatchObject({ type: 'published', succeeded: false });
+            expect(last.reason).toMatch(/Authorization failed.*Website Contributor/);
+        });
+
+        it('says to sign in when nobody is signed in to Azure, before building', async () => {
+            writeAzure();
+            await open();
+            await panel().receive({ type: 'publish', profile: 'shop - Zip Deploy' });
+            expect(mockTasks).toHaveLength(0);
+            expect(panel().posted[panel().posted.length - 1].reason).toMatch(/Not signed in to Azure/);
+        });
+
+        it('opens the site of a profile', async () => {
+            writeAzure();
+            await open();
+            await panel().receive({ type: 'openSite', profile: 'shop - Zip Deploy' });
+            expect(mockOpenExternal).toHaveBeenCalledWith({ url: 'https://shop.azurewebsites.net' });
         });
     });
 
