@@ -16,6 +16,11 @@ on:
         description: 'The job limit of each check in minutes, as a JSON object (playwright.yml: its budget from budgets.json + 8)'
         type: string
         required: true
+      runs:
+        description: 'The runs of each check as a JSON array, [1, 2, 3] for three (playwright.yml: its input repeat)'
+        type: string
+        required: false
+        default: '[1]'
       log:
         description: 'VS Code log level (PW_LOG); set, the logs of every window are uploaded with the screenshots, also when the check passes'
         type: string
@@ -27,7 +32,7 @@ permissions:
 
 jobs:
   check:
-    name: ${{ matrix.check }} (${{ inputs.os }})
+    name: "${{ matrix.check }} (${{ inputs.os }})${{ inputs.runs != '[1]' && format(' #{0}', matrix.run) || '' }}"
     runs-on: ${{ inputs.os }}
     # run-check.mjs ends a check that is over its budget (with the last line it wrote and a screenshot); this limit is only the
     # backstop for it and for a hang in the setup
@@ -36,6 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         check: ${{ fromJSON(inputs.checks) }}
+        run: ${{ fromJSON(inputs.runs) }}
     defaults:
       run:
         shell: bash
@@ -119,7 +125,7 @@ jobs:
       - if: failure() || cancelled() || inputs.log != ''
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots-${{ inputs.os }}-${{ matrix.check }}
+          name: screenshots-${{ inputs.os }}-${{ matrix.check }}${{ inputs.runs != '[1]' && format('-{0}', matrix.run) || '' }}
           path: pw-shots/
           if-no-files-found: ignore
           retention-days: 30
