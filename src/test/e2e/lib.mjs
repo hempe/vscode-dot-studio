@@ -261,9 +261,11 @@ export async function openSolutionExplorer(win) {
             // (no check uses the hint itself)
             await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
             // The mouse left on the activity bar shows that item's hover, which covers the tree's chevrons next to it: a click on one
-            // waited for "Testing" to go away (the activity bar's items move while the extensions start). The mouse goes to the editor area
-            const editor = await win.locator('.part.editor').boundingBox().catch(() => null);
-            if (editor) await win.mouse.move(editor.x + editor.width / 2, editor.y + editor.height / 2).catch(() => {});
+            // waited for "Testing" to go away (the activity bar's items move while the extensions start). The mouse goes to the status bar's
+            // middle: in the window's own page, so the hover closes (not into the tree's frame, where it stays), and not onto code (a mouse
+            // resting on code changed what Ctrl+. lists in check-refactorings-load)
+            const status = await win.locator('.part.statusbar').boundingBox().catch(() => null);
+            if (status) await win.mouse.move(status.x + status.width / 2, status.y + status.height / 2).catch(() => {});
             // PW_NARROW_SIDEBAR=1: the side bar at its narrowest, so the toolbar's buttons are in its `...` menu (solutionToolbar's menu path)
             if (process.env.PW_NARROW_SIDEBAR && await sideBar.isVisible()) await narrowSideBar(win, frame);
             return frame;
