@@ -34,6 +34,8 @@ The C# extension logs to its own channels (**C#**, **C# LSP Trace Logs**), and b
 
 **F5 starts the wrong thing.** F5 runs the configuration selected in VS Code's Run and Debug view; select `Startup` there, or set the startup project again.
 
+**Start with dotnet watch: a `net10.0` app ends at once with "Could not load file or assembly 'System.Runtime, Version=11.0.0.0'"** ([#132](https://github.com/hempe/vscode-dot-studio/issues/132)). A bug in the .NET SDK 11.0.101 of Linux distributions that build it from source (Arch's `dotnet-sdk`; `dotnet --info` shows a RID such as `arch-x64` instead of `linux-x64`): its Hot Reload agent for .NET 10 apps needs .NET 11. Microsoft's SDK doesn't have it. Use Microsoft's SDK, a `global.json` that pins SDK 10, or `<RollForward>LatestMajor</RollForward>` in the project; details in [Run & Debug](run-and-debug.md#hot-reload).
+
 ## Using with ReSharper for VS Code
 
 JetBrains' [ReSharper for VS Code](https://marketplace.visualstudio.com/items?itemName=JetBrains.ReSharper-code) (`JetBrains.resharper-code`) brings its own language server, debugger, Solution Explorer and test runner. It is free only for non-commercial use (commercial use needs a ReSharper, dotUltimate or All Products Pack subscription), and before it does anything it asks, in a tab of its own, for a region, the acceptance of the JetBrains User Agreement and then a JetBrains account or licence. JetBrains recommend turning Microsoft's C# extension off while you use it. This extension needs a C# extension (`ms-dotnettools.csharp` or `muhammad-sammy.csharp`) for parts of what it does, so the two ways behave differently:

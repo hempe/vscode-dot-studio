@@ -1292,7 +1292,13 @@ export class TestExplorer implements vscode.Disposable {
                     projects.filter(({ state }) => this.vstestCases.get(state.item.id)?.has(node.uid)).forEach(project => reported.add(project));
                     report(node);
                 }),
-                debug ? processId => this.deps.attachDebugger(first, processId) : undefined
+                debug ? async processId => {
+                    // How long the attach took and its answer (#68): VSTest runs the tests as soon as it hears it
+                    const started = Date.now();
+                    const attached = await this.deps.attachDebugger(first, processId);
+                    log.info(`Attach to test host ${processId}: VSTest told ${attached ? 'attached' : 'not attached'} after ${Date.now() - started} ms`);
+                    return attached;
+                } : undefined
             );
         } catch (error) {
             run.appendOutput(terminal(`${error instanceof Error ? error.message : error}\n`));

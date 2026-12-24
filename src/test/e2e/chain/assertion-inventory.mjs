@@ -3,7 +3,7 @@
 // file name without `check-` and `.mjs` (`drag-drop`, `lib-refactor`, `lib/report` for a module of lib/) and <label> is the first argument as written: a string's text, a
 // template literal's text between the backticks with its `${...}` kept, any other expression's source; runs of white space become
 // one space. A label used again in the same file gets `#2`, `#3`. Calls of a wrapper (a function that passes its parameter on as the
-// label of `check`, e.g. lib-testing's checkVsTestDebugStop) count as assertions where they are called, not inside the wrapper.
+// label of `check`) count as assertions where they are called, not inside the wrapper.
 //
 // `node assertion-inventory.mjs` (npm run generate:assertions) writes assertions.json next to this file. Entries of check files that no
 // longer exist are kept as they were (frozen): the coverage maps (coverage/*.json) must give each of their IDs a target, and
@@ -41,7 +41,7 @@ function functionOf(node) {
     return undefined;
 }
 
-/** A call's callee names: `check(...)` → [check]; `(vstest ? checkVsTestDebugStop : check)(...)` → both */
+/** A call's callee names: `check(...)` → [check]; `(cond ? checkA : check)(...)` → both */
 function callees(expression) {
     let e = expression;
     while (ts.isParenthesizedExpression(e)) e = e.expression;

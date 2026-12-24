@@ -12,7 +12,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand } from './lib.mjs';
-import { testingView, hasResult, brief, watchAttach, checkVsTestDebugStop } from './lib-testing.mjs';
+import { testingView, hasResult, brief, watchAttach } from './lib-testing.mjs';
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'RunSettings');
@@ -181,7 +181,7 @@ try {
         const processes = watch.stop();
         if (!stopped && process.platform === 'linux') console.log(`      the processes of the Debug Test:\n      ${processes}\n      the Debug Console:\n${(await win.locator('.repl').first().innerText().catch(() => '')).slice(-6000)}`);
         const at = Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
-        (label === 'VSTest' ? checkVsTestDebugStop : check)(`${label}: the debugger stops at the breakpoint (line ${line})`, stopped && at === line, `stopped ${stopped}, line ${at}`);
+        check(`${label}: the debugger stops at the breakpoint (line ${line})`, stopped && at === line, `stopped ${stopped}, line ${at}`);
         for (let i = 0; i < 40 && (await toolbar.isVisible().catch(() => false) || await t.running()); i++) {
             if (await continueButton.isVisible().catch(() => false)) await continueButton.click().catch(() => {});
             await win.waitForTimeout(1500);
