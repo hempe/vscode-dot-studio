@@ -57,7 +57,8 @@ export function centralNote(pkg: LocalNuGetPackage, projects: readonly ProjectIn
             + t(' A new version changes it for every project that uses it (you are asked first); Set for This Project Only writes a VersionOverride instead.'));
     }
     if (overrides.length > 0) {
-        parts.push(t('{0} {1} own version (VersionOverride).', overrides.map(({ project }) => project.name).join(', '), overrides.length === 1 ? 'sets its' : 'set their'));
+        const names = overrides.map(({ project }) => project.name).join(', ');
+        parts.push(overrides.length === 1 ? t('{0} sets its own version (VersionOverride).', names) : t('{0} set their own version (VersionOverride).', names));
     }
     return parts.join(' ');
 }
