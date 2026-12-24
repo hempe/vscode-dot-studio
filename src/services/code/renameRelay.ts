@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { logger } from '../../core/logger';
-import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
+import { CSHARP_EXTENSIONS, startCSharpExtension } from '../shared/csharpExtensionCheck';
 import { whenDotnet } from '../shared/dotnetPresence';
 
 const log = logger('RenameRelay');
@@ -101,10 +101,10 @@ export function registerRenameRelay(context: vscode.ExtensionContext, skip?: () 
     // Waiting for the server means starting the C# extension: only in a .NET window, not in a frontend folder whose .xml or .http
     // file activated us (#144). Until then there is no C# provider the relay would have to come before
     context.subscriptions.push(whenDotnet(() => {
-        for (const id of ids) {
-            void Promise.resolve(vscode.extensions.getExtension(id)?.activate())
-                .then(api => (api as { initializationFinished?: () => Promise<void> } | undefined)?.initializationFinished?.())
-                .then(register, error => log.debug(`${id} did not start: ${error instanceof Error ? error.message : String(error)}`));
-        }
+        // One C# extension only: with both installed, starting the second fails on the first one's commands, or runs a second server
+        // that loads the solution too (check-unload-language-server saw every project twice)
+        void startCSharpExtension()
+            .then(api => (api as { initializationFinished?: () => Promise<void> } | undefined)?.initializationFinished?.())
+            .then(register, error => log.debug(`The C# extension did not start: ${error instanceof Error ? error.message : String(error)}`));
     }));
 }

@@ -129,6 +129,18 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
         await waitFor(() => expect(env.registrations.length).toBe(2));
     });
 
+    it('starts one C# extension when both are installed: the one that runs, else Microsoft\'s (the second fails or runs a second server)', async () => {
+        const microsoft = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        const openVsx = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        env.extensions.set('ms-dotnettools.csharp', { id: 'ms-dotnettools.csharp', isActive: false, activate: microsoft });
+        env.extensions.set('muhammad-sammy.csharp', { id: 'muhammad-sammy.csharp', isActive: false, activate: openVsx });
+        registerRenameRelay({ subscriptions: [] } as any);
+        dotnetFound();
+        expect(microsoft).toHaveBeenCalledTimes(1);
+        expect(openVsx).not.toHaveBeenCalled();
+        await waitFor(() => expect(env.registrations.length).toBe(2));
+    });
+
     it('registers for C# files only with a C# extension, and again (as the newest provider, which VS Code asks first) when a C# editor comes up', async () => {
         const subscriptions: any[] = [];
         registerRenameRelay({ subscriptions } as any);

@@ -29,6 +29,40 @@ export const RESHARPER_EXTENSION = 'JetBrains.resharper-code';
 const DISMISSED_KEY = 'shinobi.csharpExtensionCheck.dismissed';
 const RESHARPER_DISMISSED_KEY = 'shinobi.csharpExtensionCheck.resharperDismissed';
 
+/**
+ * The C# extension whose language server we talk to: the one that runs. With both installed (Microsoft's and the Open VSX one) only
+ * one can run, and activating the other fails ("command 'csharp.changeProjectContext' already exists"), which kept the server from
+ * opening a solution filter (check-unload-language-server). Before either runs: Microsoft's, then the Open VSX one.
+ */
+export function csharpExtensionInUse<T = unknown>(): vscode.Extension<T> | undefined {
+    const installed = Object.values(CSHARP_EXTENSIONS).map(id => vscode.extensions.getExtension<T>(id)).filter((e): e is vscode.Extension<T> => !!e);
+    return installed.find(extension => extension.isActive) ?? installed[0];
+}
+
+/**
+ * Starts the C# extension in use (see csharpExtensionInUse) and returns its exports. With both installed the other one may be starting
+ * already (VS Code reports an extension as active only once its activation finished): then starting this one fails on the other's
+ * commands, and the other's activation is awaited instead (activate() of a starting extension waits for it).
+ */
+export async function startCSharpExtension<T = unknown>(): Promise<T | undefined> {
+    const extension = csharpExtensionInUse<T>();
+    if (!extension) {
+        return undefined;
+    }
+    if (extension.isActive) {
+        return extension.exports;
+    }
+    try {
+        return await extension.activate();
+    } catch (error) {
+        const other = Object.values(CSHARP_EXTENSIONS).filter(id => id !== extension.id).map(id => vscode.extensions.getExtension<T>(id)).find(found => !!found);
+        if (!other) {
+            throw error;
+        }
+        return other.isActive ? other.exports : await other.activate();
+    }
+}
+
 export function hasCSharpExtension(): boolean {
     return Object.values(CSHARP_EXTENSIONS).some(id => vscode.extensions.getExtension(id) !== undefined);
 }
