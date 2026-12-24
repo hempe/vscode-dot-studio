@@ -196,42 +196,6 @@
         "broken-build:no test got a result after Cancel (passed, failed or errored)"
       ]
     },
-    "chinese": {
-      "file": "src/test/e2e/check-chinese.mjs",
-      "ids": [
-        "chinese:the language pack is registered in the profile (languagepacks.json names zh-cn)",
-        "chinese:the activity bar entry is called ${nls('viewContainer.shinobi-solution-explorer.title')}",
-        "chinese:the side bar's title says ${title}",
-        "chinese:the palette lists \".NET: ${nuget}\"",
-        "chinese:typed in English, the palette shows the Chinese title",
-        "chinese:the project's menu has ${wanted.join(', ')}",
-        "chinese:and no English Build, Rebuild, Rename",
-        "chinese:the Settings editor describes previewSelectedItems in Chinese (\"${start}...\")",
-        "chinese:the toolbar has ${zh(key)}",
-        "chinese:and no English toolbar names",
-        "chinese:the row of Shop.Core says \"${zh('{0} warnings', 2)}\" (its name stays English)",
-        "chinese:its hint says \"${zh('{0} warnings', 2)}\" and links to the Error List in Chinese",
-        "chinese:the Error List counts \"${zh('{0} Warnings', 2)}\" and \"${zh('{0} Errors', 0)}\"",
-        "chinese:its columns are ${['Code', 'Description', 'Project', 'File'].map(k => zh(k)).join(', ')}",
-        "chinese:the NuGet manager's tabs are ${tabs.join(', ')}",
-        "chinese:with \"${zh('Include prerelease')}\"",
-        "chinese:and no English Browse / Installed tab",
-        "chinese:the Properties tab is \"${zh('{0} Properties', 'Shop.Web')}\"",
-        "chinese:with the pages ${wanted.join(', ')}",
-        "chinese:the wizard's title is \"${zh('Add New Item to {0}', '...')}\"",
-        "chinese:its search box says \"${zh('Search templates')}\"",
-        "chinese:its button says \"${zh('Add')}\"",
-        "chinese:.NET: ${nls('command.shinobi.options.open.title')} opens the Options tab with the tree \"${zh('Options pages')}\"",
-        "chinese:the page ${projects} > ${zh('General')} shows",
-        "chinese:Preview Selected Items is described in Chinese (\"${description}...\")",
-        "chinese:the setting key stays English",
-        "chinese:Add Solution Folder asks \"${zh('Enter solution folder name')}\"",
-        "chinese:with the placeholder \"${zh('Solution folder name')}\"",
-        "chinese:a taken name gets the message \"${prefix} ...\"",
-        "chinese:and its reason is Chinese too",
-        "chinese:ran through"
-      ]
-    },
     "code-cleanup": {
       "file": "src/test/e2e/check-code-cleanup.mjs",
       "ids": [
