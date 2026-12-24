@@ -185,7 +185,7 @@ export default {
             id: 'S-chinese.6', title: 'After a build a row\'s problems, its hint and the Error List are Chinese', budget: 600,
             tour: {
                 do: 'Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.',
-                expect: 'Shop.Core says "2 个警告" (its name stays English), the hint links to the Error List in Chinese; the Error List\'s counts and columns are Chinese.',
+                expect: 'Shop.Core says "2 个警告" to a screen reader (its name stays English), the hint links to the Error List in Chinese; the Error List\'s counts and columns are Chinese.',
                 doc: 'docs/error-list.md',
             },
             run: async ctx => {
@@ -195,11 +195,13 @@ export default {
                 if (!await ctx.waitFor(() => existsSync(ctx.at('src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll')), 420, 1000)) throw new Error('the build wrote no Shop.Core.dll');
                 const tree = await zhTree(ctx);
                 await L.expandPath(win, tree, ['Contoso', 'src']);
-                const row = L.rowByName(tree, 'Shop.Core').locator('.node-name');
+                const row = L.rowByName(tree, 'Shop.Core');
+                // what the squiggle shows, for a screen reader: a visually hidden text after the name (since the accessibility pass, #94);
                 // the warnings arrive one by one after the build (the row says 1 个警告 for a moment)
-                ctx.state.expected = `Shop.Core, ${zh(ctx, '{0} warnings', 2)}`;
-                await ctx.waitFor(async () => (ctx.state.label = await row.getAttribute('aria-label', { timeout: 1000 }).catch(() => '') ?? '') === ctx.state.expected, 90);
-                await row.hover();
+                ctx.state.expected = `, ${zh(ctx, '{0} warnings', 2)}`;
+                const said = async () => ((await row.locator('.visually-hidden').first().textContent({ timeout: 1000 }).catch(() => '')) ?? '').trim();
+                await ctx.waitFor(async () => (ctx.state.label = await said()) === ctx.state.expected, 90);
+                await row.locator('.node-name').hover();
                 const hint = tree.locator('.diagnostics-hint');
                 await hint.waitFor({ timeout: 5000 }).catch(() => {});
                 ctx.state.hint = await text(hint);
