@@ -6,7 +6,7 @@
 // Not covered: the pointer the OS draws from the effect, C# namespaces (check-drag-drop-namespaces.mjs), `.sln`/`.slnx` nodes, macOS keys.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, part, shotsDir, recordDragEvents, takeDragEvents, effectsOver, dragRow } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, check, part, shotsDir, recordDragEvents, takeDragEvents, effectsOver, dragRow, startRowDrag } from './lib.mjs';
 import { checkEventually, expect, passes } from './expect.mjs';
 
 const files = {};
@@ -49,10 +49,9 @@ await part('refusals, auto-expand, selection', async () => {
         // Hovering a collapsed folder while dragging opens it (0.7 s); the drop then goes to the folder under the mouse
         check('Properties is collapsed', await row('launchSettings.json').count() === 0);
         const centre = async name => { await row(name).scrollIntoViewIfNeeded(); const b = await row(name).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-        const a = await centre('appsettings.json');
-        await win.mouse.move(a.x, a.y, { steps: 3 });
-        await win.mouse.down();
-        const p = await centre('Properties');
+        // startRowDrag: Properties was scrolled into view with the button down, and Chromium dragged _ViewImports.cshtml, which had
+        // come under the press, onto Shop.Web (Windows CI, #185)
+        const p = await startRowDrag(win, row('appsettings.json'), row('Properties'));
         await win.mouse.move(p.x, p.y - 3, { steps: 12 });
         await win.mouse.move(p.x, p.y, { steps: 4 });
         await checkEventually('hovering it while dragging opens it', async () => await row('launchSettings.json').count() > 0);

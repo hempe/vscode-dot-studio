@@ -1048,6 +1048,14 @@ export async function recordDragEvents(frame) {
     await frame.evaluate(() => {
         if (window.__drag) return;
         window.__drag = { over: [], starts: 0 };
+        // #185: the tree's own drag log (SolutionTree.tsx) and, captured before the tree sees them, the page's mouse and drag events
+        window.__shinobiDragLog = [];
+        const rowName = t => (t instanceof Element ? t.closest('.tree-node')?.querySelector('.node-name')?.textContent.trim() : undefined) ?? String(t?.nodeName ?? t);
+        for (const type of ['mousedown', 'mouseup', 'click', 'dragstart', 'dragenter', 'dragleave', 'drop', 'dragend']) {
+            document.addEventListener(type, e => window.__shinobiDragLog.push({ t: Math.round(performance.now()), page: type, row: rowName(e.target),
+                ...(e.buttons !== undefined && { buttons: e.buttons }), ...(e.ctrlKey && { ctrl: true }),
+                ...(e.dataTransfer && { effect: e.dataTransfer.dropEffect, allowed: e.dataTransfer.effectAllowed }) }), true);
+        }
         document.addEventListener('dragstart', () => { window.__drag.starts++; });
         document.addEventListener('dragover', e => {
             const row = e.target instanceof Element ? e.target.closest('.tree-node') : null;
@@ -1062,6 +1070,18 @@ export async function takeDragEvents(frame) {
     return frame.evaluate(() => { const taken = { starts: window.__drag.starts, over: window.__drag.over }; window.__drag = { over: [], starts: 0 }; return taken; });
 }
 
+/**
+ * Prints what the page and the tree logged for the last drag (#185: on the Windows runner a drop sometimes never reached the extension),
+ * one line, and forgets it; `label` names the drag; `frame`: the tree's frame or a locator in it. dragover is logged by the tree only when its row or effect changes.
+ */
+export async function printDragLog(frame, label) {
+    const entries = await frame.evaluate(() => { const taken = window.__shinobiDragLog; if (taken) window.__shinobiDragLog = []; return taken; }).catch(e => [{ error: String(e) }]);
+    if (!entries) return; // recordDragEvents was not called in that frame
+    const t0 = entries[0]?.t ?? 0;
+    const text = entries.map(({ t, page, event, ...rest }) => `${(t ?? t0) - t0} ${page ? `page:${page}` : `tree:${event}`} ${JSON.stringify(rest)}`).join(' | ');
+    console.log(`  (drag log, ${label}: ${text || 'nothing'})`);
+}
+
 /** The effects recorded over the row with this name, without repeats in a row (`['move']`, `['none']`) */
 export const effectsOver = (events, name) => events.over.filter(e => e.name === name).map(e => e.effect).filter((e, i, all) => i === 0 || all[i - 1] !== e);
 
@@ -1070,16 +1090,20 @@ export const effectsOver = (events, name) => events.over.filter(e => e.name === 
  * caller moves the mouse and lets go. The drag starts (a small move along the row) before anything scrolls: a scroll while the button
  * is down and no drag has started moves another row under the press, and Chromium drags that row instead (Windows CI, 1024x720: an
  * unselected _ViewImports.cshtml moved instead of three selected files; Shop.Web's Dependencies under the press: no drag at all).
+ * `to` is scrolled to the middle of the tree, not only into view: a drag that rests near the tree's top or bottom edge makes Chromium
+ * scroll the tree, and the drop then lands on another row (#185, Windows CI at 1024x720: S.cs held over Pages at the bottom edge was
+ * dropped on Error.cshtml below it, the drop refused, the file did not move).
  */
 export async function startRowDrag(win, from, to) {
     const centre = async locator => { const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-    await to.scrollIntoViewIfNeeded();
+    const toMiddle = () => to.evaluate(e => e.scrollIntoView({ block: 'center' }));
+    await toMiddle();
     await from.scrollIntoViewIfNeeded();
     const a = await centre(from);
     await win.mouse.move(a.x, a.y, { steps: 3 });
     await win.mouse.down();
     await win.mouse.move(a.x + 12, a.y, { steps: 4 });
-    await to.scrollIntoViewIfNeeded();
+    await toMiddle();
     return centre(to);
 }
 
@@ -1097,4 +1121,5 @@ export async function dragRow(win, from, to, { hold = 300, ctrl = false, atTarge
     await win.mouse.up();
     if (ctrl) await win.keyboard.up('Control');
     await win.waitForTimeout(settleMs);
+    await printDragLog(from, `${await from.textContent().catch(() => '?')} onto ${await to.textContent().catch(() => '?')}`);
 }

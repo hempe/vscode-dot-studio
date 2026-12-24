@@ -305,4 +305,58 @@ describe('SolutionTree drag & drop', () => {
         const over = drag('dragOver', 'Dependencies');
         expect(over.defaultPrevented).toBe(false);
     });
+    // #185: the checks set window.__shinobiDragLog to see what the tree saw and sent; without it nothing is recorded
+    it('records the drag in window.__shinobiDragLog only when a check set it', () => {
+        const win = window as { __shinobiDragLog?: Array<Record<string, unknown>> };
+        const { row, drag } = setup();
+        drag('dragStart', 'A.cs');
+        drag('drop', 'Controllers');
+        expect(win.__shinobiDragLog).toBeUndefined();
+
+        win.__shinobiDragLog = [];
+        try {
+            fireEvent.click(row('B.cs'));
+            drag('dragStart', 'B.cs');
+            drag('dragOver', 'Controllers');
+            drag('dragOver', 'Controllers');
+            drag('drop', 'Controllers');
+            drag('dragEnd', 'B.cs');
+            expect(win.__shinobiDragLog.map(({ t: _t, ...entry }) => entry)).toEqual([
+                { event: 'dragstart', row: 'B.cs', selection: ['B.cs'], dragged: ['B.cs'], renaming: false },
+                { event: 'dragover', row: 'Controllers', dragged: 1, effect: 'move' },
+                { event: 'drop', row: 'Controllers', dragged: 1, sent: ['B.cs'] },
+                { event: 'drop end', dragged: 1 },
+                { event: 'dragend', dragged: 0 },
+            ]);
+        } finally {
+            delete win.__shinobiDragLog;
+        }
+    });
+    // #185: on the Windows runner the extension's selection of the moved files came after the user had clicked other rows
+    // (it waits for a tree that shows them) and took the selection back; a later drag then moved the wrong files
+    it('selects what a drop moved, unless a row was clicked since the drop', () => {
+        Element.prototype.scrollIntoView = jest.fn(); // jsdom has none; the tree scrolls to what it selects
+        const { row, drag } = setup();
+        const selected = () => [...document.querySelectorAll('.tree-node.selected')].map(el => el.textContent);
+        const afterDrop = (names: string[]) => act(() => {
+            window.dispatchEvent(new MessageEvent('message', {
+                data: { type: 'selectNode', payload: { nodeId: names[0], nodeIds: names, focus: false, afterDrop: true } },
+            }));
+        });
+
+        drag('dragStart', 'A.cs');
+        drag('drop', 'Controllers');
+        afterDrop(['A.cs']);
+        expect(selected()).toEqual(['A.cs']);
+
+        drag('dragStart', 'B.cs');
+        drag('drop', 'Controllers');
+        fireEvent.click(row('C.cs'));
+        afterDrop(['B.cs']);
+        expect(selected()).toEqual(['C.cs']);
+
+        // Sync with Active Document and Add New Item still select
+        act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'selectNode', payload: { nodeId: 'B.cs', focus: false } } })); });
+        expect(selected()).toEqual(['B.cs']);
+    });
 });
