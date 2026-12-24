@@ -57,7 +57,9 @@ describe('execDotnet', () => {
         const env = execFile.mock.calls[0][2].env;
         for (const name of PROXY_VARIABLES) expect(env[name]).toBe('http://me:secret@proxy:3128');
         expect(env.NO_PROXY).toBe('localhost');
-        expect(env.PATH).toBe(process.env.PATH);
+        // The rest of the environment is passed on (Windows spells it Path, so look the key up without case)
+        const pathKey = (o: NodeJS.ProcessEnv) => Object.keys(o).find(k => k.toUpperCase() === 'PATH');
+        expect(env[pathKey(env) ?? 'PATH']).toBe(process.env[pathKey(process.env) ?? 'PATH']);
     });
 
     it('adds the proxy to an environment the caller gives', async () => {
