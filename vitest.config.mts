@@ -44,6 +44,9 @@ export default defineConfig({
         // tools stay out of reach
         globalSetup: ['./scripts/ci/testHome.js'],
         testTimeout: 30000,
+        // A worker process per test file (Jest's workers likewise): a test that times out ends the processes of its worker
+        // (vitest.setup.ts), which are then only its own
+        pool: 'forks',
         // `--shard=i/n` (CI's parallel jobs) splits by the files' running times instead of by count (scripts/ci/testShards.js)
         sequence: { sequencer: BalancedSequencer },
         coverage: {
