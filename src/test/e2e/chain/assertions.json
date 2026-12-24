@@ -1189,6 +1189,28 @@
         "ef-servers:${label}: Drop Database deletes it on the server"
       ]
     },
+    "ef-transitive": {
+      "file": "src/test/e2e/check-ef-transitive.mjs",
+      "ids": [
+        "ef-transitive:(the company package ${pkg} packs)",
+        "ef-transitive:the fixture restores (EntityFramework and EF Core through the company packages)",
+        "ef-transitive:(Shop.Dal references no Entity Framework itself)",
+        "ef-transitive:(the form ${title}: ${project} opens)",
+        "ef-transitive:Shop.Dal (EntityFramework through Company.Business) has the EF6 commands",
+        "ef-transitive:and not the EF Core only ones",
+        "ef-transitive:Shop.Data (EF Core through Company.Data) has the EF Core commands",
+        "ef-transitive:and not Enable Migrations (EF6 only)",
+        "ef-transitive:the question about dotnet-ef names the EF Core 10 that the restore resolved",
+        "ef-transitive:the command line of the package's ef6 (found through the restored packages)",
+        "ef-transitive:Run closes the form",
+        "ef-transitive:the database has the existing migration Initial applied (its .resx found: the convention is set)",
+        "ef-transitive:the migrations configuration found",
+        "ef-transitive:Enter runs it, the form closes",
+        "ef-transitive:the migration's .cs, .Designer.cs and .resx",
+        "ef-transitive:with the Posts table only (Initial is applied)",
+        "ef-transitive:Shop.Dal.csproj is unchanged (EmbeddedResourceUseDependentUponConvention was there: nothing added)"
+      ]
+    },
     "ef6": {
       "file": "src/test/e2e/check-ef6.mjs",
       "ids": [

@@ -15,7 +15,7 @@ import { findTool, runProcess, updateTool } from '../tools/dotnetTools';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { PackageBrowseService } from '../nuget/packageBrowseService';
 import { featureContext } from '../../features/loaders';
-import { EfToolDeps, efCoreVersion, ensureEfTool } from './efToolVersion';
+import { EfToolDeps, ensureEfTool, projectEfCoreVersion } from './efToolVersion';
 import { Ef6Invocation, connectionInArgs, ef6Args, efCoreArgs, maskedCommandLine } from './efCommandLine';
 import { processTerminal } from './processTerminal';
 import { EfFormCommand, EfFormValues, INITIAL, efFormProblems } from '../../types/efForm';
@@ -394,8 +394,8 @@ const NOTED_KEY = 'shinobi.entityFramework.toolVersionNoted';
 
 const efToolDeps: EfToolDeps = {
     efCoreVersion: async project => {
-        const evaluated = await ProjectItemsService.instance.evaluatePackages(project);
-        return evaluated ? efCoreVersion(evaluated.references) : undefined;
+        const evaluated = await ProjectItemsService.instance.evaluatePackages(project).catch(() => undefined);
+        return projectEfCoreVersion(project, evaluated?.references ?? []);
     },
     installed: async cwd => {
         const found = await findTool(EF_TOOL, cwd);

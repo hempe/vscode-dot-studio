@@ -14,7 +14,7 @@ import {
 import {
     EfcptToolDeps, RefreshDeps, StoredConnection, configReadProblem, ensureEfcpt, projectConfigs, providerOfPackages, readConfig, readDatabaseObjects, refreshFromDatabase, reverseEngineer,
 } from '../../services/entityFramework/reverseEngineer';
-import { efCoreVersion } from '../../services/entityFramework/efToolVersion';
+import { projectEfCoreVersion } from '../../services/entityFramework/efToolVersion';
 import { ensureTool, restoreWithProgress, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
 import { findTool, runProcess, updateTool } from '../../services/tools/dotnetTools';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
@@ -48,7 +48,7 @@ function globalToolPath(command: string): string {
 }
 
 const efcptToolDeps: EfcptToolDeps = {
-    efCoreVersion: async project => efCoreVersion(await packagesOf(project)),
+    efCoreVersion: async project => projectEfCoreVersion(project, await packagesOf(project)),
     framework: async project => (await extractTargetFrameworks(project))[0],
     installed: async cwd => {
         const found = await findTool(EFCPT_TOOL, cwd);
@@ -118,7 +118,7 @@ export const reverseEngineerDeps: RefreshDeps = {
             log.error('Keeping the connection in the secret storage failed:', error);
         }
     },
-    efCoreVersion: async project => efCoreVersion(await packagesOf(project)),
+    efCoreVersion: async project => projectEfCoreVersion(project, await packagesOf(project)),
     projectPackages: packagesOf,
     versions: id => scaffoldDeps.versions(id),
     installPackages: (project, packages) => scaffoldDeps.installPackages(project, packages),
