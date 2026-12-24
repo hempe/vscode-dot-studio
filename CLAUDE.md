@@ -16,14 +16,14 @@ npm run compile:extension  # build only the extension host bundle
 npm run compile:webview    # build only the React webview bundles
 npm run typecheck        # tsc --noEmit
 npm run lint             # ESLint: no floating promises (write `void` when meant), hooks rules
-npm test                 # jest (all tests)
-npm run test:fast        # jest without the tests that run dotnet/MSBuild (*.dotnet.test.ts, *.msbuild.test.ts, withDotnet)
-npm run affected origin/1.6  # the jest files and Playwright checks this branch's diff needs (features.json; -- --fast, -- --files a.ts)
-npx jest path/to/file.test.ts          # single test file
-npx jest -t "test name substring"      # single test by name
+npm test                 # vitest run (all tests)
+npm run test:fast        # the tests without the ones that run dotnet/MSBuild (*.dotnet.test.ts, *.msbuild.test.ts, withDotnet)
+npm run affected origin/1.6  # the unit test files and Playwright checks this branch's diff needs (features.json; -- --fast, -- --files a.ts)
+npx vitest run path/to/file.test.ts      # single test file
+npx vitest run -t "test name substring"  # single test by name
 ```
 
-Tests live both next to sources (`*.spec.ts`) and under `src/test/unit/**` (`*.test.ts(x)`); Jest picks up both. Environment is `jsdom` for all tests. `jest.setup.js` mocks `acquireVsCodeApi` and silences `console.log/debug/info`. Extension-host tests mock `vscode` per file via `jest.mock('vscode', ...)` (no shared `__mocks__`). Fixture solutions are in `src/__fixtures__/`. The Playwright checks that drive the real VS Code are in `src/test/e2e/` (`check-*.mjs`, run with its `run.sh`, see its README); Jest, tsc and ESLint leave them alone.
+Tests live both next to sources (`*.spec.ts`) and under `src/test/unit/**` (`*.test.ts(x)`); Vitest (`vitest.config.mts`) picks up both. Environment is `jsdom` for all tests, with Jest-style globals (`describe`, `it`, `expect`, `vi`). `vitest.setup.ts` mocks `acquireVsCodeApi`, silences `console.log/debug/info`, and ends the processes a test started when it times out (its `signal`). Extension-host tests mock `vscode` per file via `vi.mock('vscode', ...)` (no shared `__mocks__`; `vscode` resolves to an empty stand-in, `testSupport/vscodeModule.ts`). `vi.mock` is hoisted above the imports: state its factory reads at once goes into `vi.hoisted(...)`, and a factory must return every name the code reads (a Vitest mock throws for a missing one; write `name: undefined`). Fixture solutions are in `src/__fixtures__/`. The Playwright checks that drive the real VS Code are in `src/test/e2e/` (`check-*.mjs`, run with its `run.sh`, see its README); Vitest, tsc and ESLint leave them alone.
 
 TypeScript is `strict` with `noUnusedLocals`/`noUnusedParameters`, and webpack builds use `noEmitOnError` — unused variables break the build. `npm run build:dev` builds two configurations; judge it by its exit code, not by grepping for "compiled successfully" (the extension half can succeed while the webview half fails). Webview code runs in a browser: it must not reach `vscode` or Node modules, not even through shared files like `core/logger.ts`; `src/test/unit/build/webviewBundle.test.ts` builds the webview bundles to catch that.
 
@@ -49,7 +49,7 @@ The extension bundle is split: activation loads only `out/extension.js` (tree, s
 - `services/solution/solutionActionService.ts` routes context-menu actions to `services/solution/actions/` (files and clipboard, solution file edits, renames, references, drag and drop, multi-select; build/rebuild/clean stay in the router). dotnet CLI commands for these run in VS Code terminals; NuGet services under `services/nuget/` use `child_process.exec` and the NuGet V3 API (`nugetV3Service.ts`, cached with `core/persistentCache.ts`).
 - Logging: use `logger('Name')` from `core/logger.ts` (webview has its own in `webview/shared/logger.ts`).
 - Import directions are checked by `src/test/unit/build/dependencyRules.test.ts` (webview ↛ host/vscode/Node/other webviews, host ↛ webview code, `types/` ↛ implementation, services/core ↛ panels, `core/` and `services/shared/` ↛ feature services, startup code ↛ lazy features). Today's violations are in `dependencyRules.baseline.json`, which may only shrink: never add a line, fix the import.
-- `features.json` maps every file under `src/`, jest test and Playwright check to a feature (`core` for the model and shared code); `featureMap.test.ts` fails on a new file outside it, so put new files into their feature's globs. `npm run affected` uses it to pick tests (DEVELOPER.md, "Which tests a change needs").
+- `features.json` maps every file under `src/`, unit test and Playwright check to a feature (`core` for the model and shared code); `featureMap.test.ts` fails on a new file outside it, so put new files into their feature's globs. `npm run affected` uses it to pick tests (DEVELOPER.md, "Which tests a change needs").
 
 ### Webview ⇄ extension messaging
 
