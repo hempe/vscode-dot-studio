@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs spike.mjs (or the check given) in its own Xvfb display (never on the desktop); :93 is free of capture.sh's :97
+# Runs spike.mjs (or the check given) in its own Xvfb display (never on the desktop): :93 unless PW_DISPLAY names another
 set -euo pipefail
 cd "$(dirname "$0")"
 D="${PW_DISPLAY:-93}"

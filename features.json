@@ -187,7 +187,6 @@
         "src/test/unit/core/**",
         "src/test/unit/webview/i18n.test.ts",
         "src/test/unit/build/releaseNotes.test.ts",
-        "src/test/unit/build/captureScenes.test.ts",
         "src/test/unit/build/thirdPartyNotices.test.ts"
       ],
       "checks": [

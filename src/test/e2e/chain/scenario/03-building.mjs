@@ -2,16 +2,20 @@
 // the line; an error from a build; the Error List's status bar item), the Configuration Manager, a solution filter (.slnf) and Unload /
 // Reload Project. Each image of capture.sh's chapter 3 scenes is the `capture` of the step that reaches its state (1.9 plan, section 4;
 // CM2): error-list.png (3.2), configuration-manager.gif (3.7), solution-filter.png (3.10), the site's solution.png (3.11),
-// unload-reload.gif (3.15).
+// unload-reload.gif (3.15); from capture.sh's last scenes (CM5) error-list-status-bar.png (3.17) and the project platforms'
+// configuration-manager-project-platform.png (3.18), -new-project-platform.png (3.19), -edit-project-platforms.png (3.20) and
+// -edit-platforms.png (3.21).
 //
 // Fixtures -> how they enter the chain: chapter 2's checkpoint (Contoso as the sample). The broken file of 3.4, the x64 platform and the
 // Build switch of 3.7, Shop.slnf of 3.9 and the unsaved line of 3.14 are written by the steps and taken out again by a clean-up step, so
 // the chapters after this one see the plain sample.
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames } from '../steps-lib.mjs';
 
 /** A file of the sample as the repository has it (what a clean-up step puts back) */
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/scripts/screenshots/sample/${path}`, 'utf8');
+const SAMPLE = 'scripts/screenshots/sample';
+const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/${SAMPLE}/${path}`, 'utf8');
 const slnx = ctx => readFileSync(ctx.at('Contoso.slnx'), 'utf8');
 
 /** The Error List's frame (its table) */
@@ -31,6 +35,8 @@ const toggles = async list => (await list.locator('.toolbar .toggle').allInnerTe
 
 /** The Error List's status bar item as shown: its codicons and counts in order ("error 1 warning 2"), '' while hidden */
 const statusItem = ctx => ctx.win.locator('.statusbar-item[id$="shinobi.errorList.status"]');
+/** The workbench's hover (the status bar item's tooltip) */
+const statusHover = ctx => ctx.win.locator('.workbench-hover-container .workbench-hover').first();
 async function statusText(ctx) {
     const item = statusItem(ctx);
     if (!await item.isVisible().catch(() => false)) return '';
@@ -88,6 +94,16 @@ async function openSolution(ctx, name) {
 }
 const menuLabels = async ctx => (await ctx.win.locator('.context-view .monaco-menu:visible .action-label').allTextContents()).map(t => t.trim()).filter(Boolean);
 
+/** The sample's project files (paths in the workspace) */
+const projectFiles = ctx => ['src', 'tests'].flatMap(dir => readdirSync(join(ctx.L.repo, SAMPLE, dir)).map(name => `${dir}/${name}/${name}.csproj`))
+    .filter(path => existsSync(join(ctx.L.repo, SAMPLE, path)));
+/** Contoso.slnx and every project file as in the sample (written in place: a replaced file reads as deleted to the solution's watcher) */
+function platformsAsSample(ctx) {
+    for (const path of ['Contoso.slnx', ...projectFiles(ctx)]) if (readFileSync(ctx.at(path), 'utf8') !== sampleFile(ctx, path)) writeFileSync(ctx.at(path), sampleFile(ctx, path));
+}
+const platformsAreSample = ctx => ['Contoso.slnx', ...projectFiles(ctx)].every(path => readFileSync(ctx.at(path), 'utf8') === sampleFile(ctx, path));
+const WORKER_PROJECT = 'src/Shop.Worker/Shop.Worker.csproj';
+
 const BROKEN = 'src/Shop.Core/Broken.cs';
 const WORKER = 'src/Shop.Worker/Worker.cs';
 
@@ -123,6 +139,36 @@ export default {
                     },
                 },
             ],
+        },
+        {
+            id: '3.17', title: "The Error List's item in the status bar with its tooltip: the build's two warnings", budget: 90,
+            tour: {
+                do: 'Expand **Contoso** > **src**; point at the Error List item in the status bar (after Problems\' counter).',
+                expect: 'The item says 0 errors and 2 warnings; its tooltip: 0 errors, 2 warnings, where they come from, and that a click shows the Error List.',
+                doc: 'docs/error-list.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                // Endpoints Explorer folded (the side bar shows the tree), and no "Building..." left in the status bar
+                const endpoints = ctx.win.locator('.pane-header', { hasText: 'Endpoints Explorer' }).first();
+                if (await endpoints.getAttribute('aria-expanded').catch(() => '') === 'true') await endpoints.click();
+                await ctx.waitFor(async () => await ctx.win.locator('.part.statusbar .statusbar-item', { hasText: /Building/ }).count() === 0, 180, 500);
+                await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear', hover: statusItem(ctx) });
+                // the workbench's hover comes after a moment
+                ctx.state.tooltip = '';
+                await ctx.waitFor(async () => /2 warnings/.test(ctx.state.tooltip = (await statusHover(ctx).innerText({ timeout: 1000 }).catch(() => '')).replace(/\s+/g, ' ')), 15, 250);
+            },
+            expect: [{
+                id: '3.17/tooltip',
+                check: async ctx => ({ ok: await statusText(ctx) === 'error 0 warning 2' && /0 errors/.test(ctx.state.tooltip) && /2 warnings/.test(ctx.state.tooltip), detail: `${await statusText(ctx)} | ${ctx.state.tooltip}` }),
+            }],
+            capture: {
+                file: 'docs/images/error-list-status-bar.png', box: { x: 0, y: 800, width: 760, height: 200 }, allow: ['hover'], panel: 'closed',
+                shows: async ctx => [{ name: 'the tooltip', locator: statusHover(ctx) }, { name: 'the status bar item', locator: statusItem(ctx) }],
+            },
         },
         {
             id: '3.2', title: 'Show Error List: the two warnings of the build, the tree marks their nodes', budget: 120,
@@ -300,14 +346,15 @@ export default {
         {
             id: '3.7', title: 'Edit Platforms... adds x64 (the platform dropdown appears); Shop.Worker\'s Build switched off', budget: 120,
             tour: {
-                do: 'Click **Edit Platforms...**, type **x64**, click **Add**; untick **Build** of **Shop.Worker**.',
-                expect: 'x64 is in the list and in Contoso.slnx, the platform dropdown appears; Contoso.slnx says Shop.Worker is not built.',
+                do: 'Click **Edit Platforms...**, type **x64** (**Create new project platforms** stays ticked, as in Visual Studio), click **Add**; untick **Build** of **Shop.Worker**.',
+                expect: 'x64 is in the list and in Contoso.slnx, the platform dropdown appears; the project files get the x64 platform; Contoso.slnx says Shop.Worker is not built.',
                 doc: 'docs/building.md',
             },
             run: async ctx => {
                 const cm = ctx.state.cm ?? await configurationManager(ctx);
                 await ctx.hold(1);
                 await cm.getByRole('button', { name: 'Edit Platforms...' }).click();
+                ctx.state.createProjectPlatforms = await cm.getByLabel('Create new project platforms').isChecked().catch(() => false);
                 await cm.getByLabel('New platform name').click();
                 await cm.getByLabel('New platform name').pressSequentially('x64', { delay: 30 });
                 await cm.getByRole('button', { name: 'Add', exact: true }).last().click();
@@ -327,6 +374,14 @@ export default {
                     },
                 },
                 {
+                    id: '3.7/project-platforms',
+                    check: async ctx => {
+                        // (Create new project platforms, ticked by default since 1.7: the projects get the platform too)
+                        const { ok, text } = await ctx.file(WORKER_PROJECT, /<Platforms>[^<]*x64/, 30);
+                        return { ok: ok && ctx.state.createProjectPlatforms === true, detail: `ticked ${ctx.state.createProjectPlatforms}; ${text}` };
+                    },
+                },
+                {
                     id: '3.7/worker-not-built',
                     check: async ctx => {
                         const { ok, text } = await ctx.file('Contoso.slnx', /Shop\.Worker\.csproj"[^>]*>[\s\S]*?<Build[^>]*Project="false"/, 30);
@@ -342,14 +397,138 @@ export default {
             },
         },
         {
-            id: '3.8', title: 'Clean-up: Contoso.slnx as in the sample again', budget: 60,
-            tour: { do: '(the sample as it was: the tab closed, Contoso.slnx put back)', expect: 'Contoso.slnx is as in the sample.' },
+            id: '3.8', title: 'Clean-up: Contoso.slnx and the project files as in the sample again', budget: 60,
+            tour: { do: '(the sample as it was: the tab closed, Contoso.slnx and the project files put back)', expect: 'Contoso.slnx and the project files are as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
-                // written in place: a replaced file reads as deleted to the solution's watcher
-                writeFileSync(ctx.at('Contoso.slnx'), sampleFile(ctx, 'Contoso.slnx'));
+                platformsAsSample(ctx);
             },
-            expect: [{ id: '3.8/sample-again', check: async ctx => ({ ok: slnx(ctx) === sampleFile(ctx, 'Contoso.slnx'), detail: slnx(ctx) }) }],
+            expect: [{ id: '3.8/sample-again', check: async ctx => ({ ok: platformsAreSample(ctx), detail: slnx(ctx) }) }],
+        },
+        {
+            id: '3.18', title: "Configuration Manager: Shop.Worker's Platform dropdown offers Any CPU, <New...> and <Edit...>", budget: 120,
+            tour: {
+                do: 'Run **.NET: Configuration Manager...**; open the **Platform** dropdown of **Shop.Worker**.',
+                expect: 'The list: Any CPU, <New...>, <Edit...> (a project\'s own platforms, as in Visual Studio).',
+                doc: 'docs/configuration-manager.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await ctx.L.runCommand(ctx.win, '.NET: Configuration Manager...');
+                const cm = ctx.state.cm = await configurationManager(ctx, 30);
+                if (!cm) throw new Error('the Configuration Manager did not open');
+                await cm.getByLabel('Shop.Worker platform', { exact: true }).click();
+                await cm.getByRole('option', { name: '<Edit...>', exact: true }).waitFor({ timeout: 15000 });
+                ctx.state.options = (await cm.getByRole('option').allInnerTexts()).map(t => t.trim());
+                await ctx.win.mouse.move(1000, 900);
+            },
+            expect: [{ id: '3.18/new-and-edit', check: async ctx => ({ ok: json(ctx.state.options) === json(['Any CPU', '<New...>', '<Edit...>']), detail: json(ctx.state.options) }) }],
+            capture: {
+                file: 'docs/images/configuration-manager-project-platform.png', box: { x: 0, y: 0, width: 1600, height: 600 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the <New...> entry', locator: ctx.state.cm.getByRole('option', { name: '<New...>', exact: true }) }],
+            },
+        },
+        {
+            id: '3.19', title: '<New...>: New Project Platform for Shop.Worker (x64 from Any CPU, Create new solution platforms)', budget: 90,
+            tour: {
+                do: 'Pick **<New...>**.',
+                expect: 'New Project Platform: Shop.Worker below the grid: New platform x64, Copy settings from Any CPU, Create new solution platforms ticked, OK and Cancel.',
+                doc: 'docs/configuration-manager.md',
+            },
+            run: async ctx => {
+                const cm = ctx.state.cm ?? await configurationManager(ctx);
+                await cm.getByRole('option', { name: '<New...>', exact: true }).click();
+                ctx.state.dialog = cm.getByRole('dialog', { name: 'New Project Platform: Shop.Worker' });
+                await ctx.state.dialog.waitFor({ timeout: 15000 });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '3.19/x64-from-any-cpu',
+                check: async ctx => {
+                    const dialog = ctx.state.dialog;
+                    const platform = await dialog.getByLabel('New platform').innerText().catch(() => '');
+                    const from = await dialog.getByLabel('Copy settings from').innerText().catch(() => '');
+                    const solution = await dialog.getByLabel('Create new solution platforms').isChecked().catch(() => false);
+                    return { ok: /x64/.test(platform) && /Any CPU/.test(from) && solution, detail: `${platform} | ${from} | ${solution}` };
+                },
+            }],
+            capture: {
+                file: 'docs/images/configuration-manager-new-project-platform.png', box: { x: 0, y: 0, width: 1600, height: 760 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the dialog', locator: ctx.state.dialog.getByRole('button', { name: 'OK', exact: true }) }],
+            },
+        },
+        {
+            id: '3.20', title: 'OK adds x64 to Shop.Worker and the solution; <Edit...> opens Edit Project Platforms', budget: 120,
+            tour: {
+                do: 'Click **OK**; open Shop.Worker\'s **Platform** dropdown again and pick **<Edit...>**.',
+                expect: 'Shop.Worker.csproj gets x64, the solution the platform x64 (the Active solution platform dropdown appears); Edit Project Platforms lists Any CPU and x64, each with Rename and Remove, and Close.',
+                doc: 'docs/configuration-manager.md',
+            },
+            run: async ctx => {
+                const cm = ctx.state.cm ?? await configurationManager(ctx);
+                await ctx.state.dialog.getByRole('button', { name: 'OK', exact: true }).click();
+                await ctx.file(WORKER_PROJECT, /<Platforms>[^<]*x64/, 30);
+                await cm.getByLabel('Active solution platform').first().waitFor({ timeout: 15000 });
+                await cm.getByLabel('Shop.Worker platform', { exact: true }).click();
+                await cm.getByRole('option', { name: '<Edit...>', exact: true }).click();
+                ctx.state.edit = cm.getByRole('dialog', { name: 'Edit Project Platforms: Shop.Worker' });
+                await ctx.state.edit.waitFor({ timeout: 15000 });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [
+                { id: '3.20/project-file', check: async ctx => { const { ok, text } = await ctx.file(WORKER_PROJECT, /<Platforms>[^<]*x64/, 30); return { ok, detail: text }; } },
+                { id: '3.20/solution-platform', check: async ctx => { const { ok, text } = await ctx.file('Contoso.slnx', /Platform Name="x64"/, 30); return { ok, detail: text }; } },
+                {
+                    id: '3.20/edit-lists-both',
+                    check: async ctx => {
+                        const edit = ctx.state.edit;
+                        const both = await edit.getByRole('button', { name: 'Rename x64' }).count() === 1 && await edit.getByRole('button', { name: 'Remove Any CPU' }).count() === 1;
+                        return { ok: both, detail: (await edit.innerText().catch(() => '')).replace(/\s+/g, ' ') };
+                    },
+                },
+            ],
+            capture: {
+                file: 'docs/images/configuration-manager-edit-project-platforms.png', box: { x: 0, y: 0, width: 1600, height: 760 }, panel: 'closed',
+                shows: async ctx => [{ name: 'the dialog', locator: ctx.state.edit.getByRole('button', { name: 'Close', exact: true }) }],
+            },
+        },
+        {
+            id: '3.21', title: "Close; the solution's Edit Platforms...: Any CPU and x64, Create new project platforms ticked", budget: 90,
+            tour: {
+                do: 'Click **Close**; click **Edit Platforms...**.',
+                expect: 'The solution platforms Any CPU and x64 with Rename and Remove, a new platform\'s name, Copy settings from Any CPU and Create new project platforms ticked, then Add.',
+                doc: 'docs/configuration-manager.md',
+            },
+            run: async ctx => {
+                const cm = ctx.state.cm ?? await configurationManager(ctx);
+                await ctx.state.edit.getByRole('button', { name: 'Close', exact: true }).click();
+                await ctx.state.edit.waitFor({ state: 'hidden', timeout: 10000 });
+                await cm.getByRole('button', { name: 'Edit Platforms...' }).click();
+                await cm.getByLabel('Create new project platforms').waitFor({ timeout: 10000 });
+                await ctx.win.mouse.move(1000, 990);
+            },
+            expect: [{
+                id: '3.21/platforms-listed',
+                check: async ctx => {
+                    const cm = ctx.state.cm;
+                    const ok = await cm.getByLabel('Rename x64').count() === 1 && await cm.getByLabel('Rename Any CPU').count() === 1 && await cm.getByLabel('Create new project platforms').isChecked();
+                    return { ok, detail: `x64 ${await cm.getByLabel('Rename x64').count()}, Any CPU ${await cm.getByLabel('Rename Any CPU').count()}` };
+                },
+            }],
+            capture: {
+                file: 'docs/images/configuration-manager-edit-platforms.png', box: { x: 0, y: 0, width: 1600, height: 480 }, panel: 'closed',
+                shows: async ctx => [{ name: 'Create new project platforms', locator: ctx.state.cm.getByLabel('Create new project platforms') }],
+            },
+        },
+        {
+            id: '3.22', title: 'Clean-up: Contoso.slnx and Shop.Worker.csproj as in the sample again', budget: 60,
+            tour: { do: '(the sample as it was: the tab closed, Contoso.slnx and the project files put back)', expect: 'Contoso.slnx and the project files are as in the sample.' },
+            run: async ctx => {
+                await fresh(ctx);
+                platformsAsSample(ctx);
+            },
+            expect: [{ id: '3.22/sample-again', check: async ctx => ({ ok: platformsAreSample(ctx), detail: slnx(ctx) }) }],
         },
         {
             id: '3.9', title: 'Open Solution... lists Shop.slnf; opened, only its two projects show and the solution row has the funnel', budget: 180,
