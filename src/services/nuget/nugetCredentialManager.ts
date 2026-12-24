@@ -1,9 +1,10 @@
 import { logger } from '../../core/logger';
 import { PackageSource } from '../../types/nuget';
 import { readSourceCredential, SourceCredential } from './nugetCredentials';
-import { basicAuth, configStartDir, sourceForUrl } from './feedAuth';
+import { basicAuth, configStartDir, reportCredentialsNotSent, sourceForUrl } from './feedAuth';
 import { askPlugins, AskOptions, CredentialPlugin, findCredentialPlugins } from './credentialPlugins';
 import { decryptNuGetPassword } from './dpapi';
+import { isUnencrypted } from './httpGet';
 import { onNuGetCachesInvalidated } from './nugetCaches';
 
 const log = logger('NuGetCredentialManager');
@@ -28,9 +29,19 @@ onNuGetCachesInvalidated(() => { declined.clear(); });
  * Provider), whose tokens are kept in memory only.
  */
 export class NuGetCredentialManager {
-    /** The `Authorization: Basic` value for the source: its NuGet.Config credentials, else a token a credential plugin gave */
+    /**
+     * The `Authorization: Basic` value for the source: its NuGet.Config credentials, else a token a credential plugin gave.
+     * None for an `http://` source: credentials it has are not sent unencrypted, and the user is told so.
+     */
     public static async getSourceToken(source: PackageSource): Promise<string | undefined> {
         try {
+            if (isUnencrypted(source.url)) {
+                const credential = readSourceCredential(source.name, configStartDir());
+                if (credential.kind !== 'none') {
+                    void reportCredentialsNotSent(source, credential);
+                }
+                return undefined;
+            }
             const configured = await configuredToken(readSourceCredential(source.name, configStartDir()), source.name);
             return configured ?? pluginTokens.get(sourceKey(source.url));
         } catch (error) {
@@ -46,8 +57,11 @@ export class NuGetCredentialManager {
      */
     public static async tokenAfterRejection(requestUrl: string, sentToken: string | undefined): Promise<string | undefined> {
         try {
+            if (isUnencrypted(requestUrl)) {
+                return undefined; // No credentials over http, so no credential plugin is asked for them either
+            }
             const source = await sourceForUrl(requestUrl);
-            if (!source) {
+            if (!source || isUnencrypted(source.url)) {
                 return undefined;
             }
             if (await configuredToken(readSourceCredential(source.name, configStartDir()), source.name)) {
@@ -85,6 +99,9 @@ export class NuGetCredentialManager {
      * through `onMessage`): only on the user's request. True when a plugin gave credentials.
      */
     public static async signIn(source: PackageSource, options: Pick<AskOptions, 'onMessage' | 'cancel'> = {}): Promise<boolean> {
+        if (isUnencrypted(source.url)) {
+            return false;
+        }
         const key = sourceKey(source.url);
         const credentials = await askPlugins(pluginFinder(), { uri: source.url, isRetry: pluginTokens.has(key), nonInteractive: false, canShowDialog: true },
             { ...options, idleTimeoutMs: 10 * 60 * 1000 });

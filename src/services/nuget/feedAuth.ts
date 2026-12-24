@@ -11,6 +11,8 @@ import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 import { decryptNuGetPassword } from './dpapi';
+import { onNuGetCachesInvalidated } from './nugetCaches';
+import { isUnencrypted } from './httpGet';
 
 const log = logger('FeedAuth');
 
@@ -40,6 +42,35 @@ export async function sourceForUrl(requestUrl: string): Promise<PackageSource | 
     return matchSource(requestUrl, await sourcesProvider());
 }
 
+/** The http:// sources already told about (once per source until Refresh: every search asks for its credentials) */
+const toldNotSent = new Set<string>();
+onNuGetCachesInvalidated(() => { toldNotSent.clear(); });
+
+/**
+ * The source is `http://` and has credentials: they are not sent unencrypted (not even with allowInsecureConnections, as
+ * .NET 9's NuGet refuses http sources with NU1302 unless that is set). Told once per source until Refresh.
+ */
+export async function reportCredentialsNotSent(source: PackageSource, credential: SourceCredential): Promise<void> {
+    const key = `${source.name}|${source.url}`;
+    if (toldNotSent.has(key)) {
+        return;
+    }
+    toldNotSent.add(key);
+    log.warn(`Credentials for ${source.name} are not sent: its URL is http:// (${source.url})`);
+    const message = t('NuGet feed \'{0}\' has credentials, but its URL is http://: they are not sent over an unencrypted connection, also not with allowInsecureConnections. Change the source to the feed\'s https:// URL.', source.name);
+    await showNotSent(message, credential);
+}
+
+async function showNotSent(message: string, credential: SourceCredential): Promise<void> {
+    const openConfig = t('Open NuGet.Config');
+    const hasFile = credential.kind === 'clearText' || credential.kind === 'encrypted';
+    const choice = await vscode.window.showWarningMessage(message, ...(hasFile ? [openConfig] : []));
+    if (choice === openConfig && hasFile) {
+        const position = new vscode.Position(credential.line - 1, 0);
+        await vscode.window.showTextDocument(vscode.Uri.file(credential.file), { selection: new vscode.Range(position, position) });
+    }
+}
+
 const plainStatus = (status: number) => status === 401 ? '401 Unauthorized' : status === 403 ? '403 Forbidden' : String(status);
 
 /** A request to a feed came back 401/403: explain once per source and credential what to do */
@@ -51,6 +82,22 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
     }
     const startDir = configStartDir();
     const credential = readSourceCredential(source.name, startDir);
+    if (isUnencrypted(requestUrl) || isUnencrypted(source.url)) {
+        // Nothing was sent: no token to renew and no sign-in to offer; the feed's https URL is the way
+        if (credential.kind !== 'none') {
+            toldNotSent.delete(`${source.name}|${source.url}`);
+            await reportCredentialsNotSent(source, credential);
+            return;
+        }
+        const httpKey = `${source.name}|http`;
+        const told = reported.get(httpKey);
+        if (told !== undefined && Date.now() - told < REPEAT_AFTER_MS) {
+            return;
+        }
+        reported.set(httpKey, Date.now());
+        await showNotSent(t('NuGet feed \'{0}\' needs credentials ({1}), but its URL is http://: credentials are not sent over an unencrypted connection, also not with allowInsecureConnections. Change the source to the feed\'s https:// URL.', source.name, plainStatus(status)), credential);
+        return;
+    }
     const key = `${source.name}|${credential.kind}|${credential.kind === 'clearText' || credential.kind === 'environment' ? credential.password : credential.kind === 'encrypted' ? credential.encrypted : ''}`;
     const last = reported.get(key);
     if (last !== undefined && Date.now() - last < REPEAT_AFTER_MS) {

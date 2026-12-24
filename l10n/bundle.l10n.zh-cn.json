@@ -981,6 +981,8 @@
   "Not verified — MSBuild has not reported this project's evaluated properties.": "未验证 — MSBuild 尚未报告此项目的计算属性。",
   "Nothing to paste": "没有可粘贴的内容",
   "NuGet Package Manager": "NuGet 包管理器",
+  "NuGet feed '{0}' has credentials, but its URL is http://: they are not sent over an unencrypted connection, also not with allowInsecureConnections. Change the source to the feed's https:// URL.": "NuGet 源“{0}”有凭据，但其 URL 是 http://：凭据不会通过未加密的连接发送，即使设置了 allowInsecureConnections 也不会。请将该源改为其 https:// URL。",
+  "NuGet feed '{0}' needs credentials ({1}), but its URL is http://: credentials are not sent over an unencrypted connection, also not with allowInsecureConnections. Change the source to the feed's https:// URL.": "NuGet 源“{0}”需要凭据（{1}），但其 URL 是 http://：凭据不会通过未加密的连接发送，即使设置了 allowInsecureConnections 也不会。请将该源改为其 https:// URL。",
   "NuGet feed '{0}' needs credentials ({1}), but no NuGet.Config has any for it.": "NuGet 源“{0}”需要凭据（{1}），但没有任何 NuGet.Config 为其提供凭据。",
   "NuGet feed '{0}' needs credentials ({1}): its password in {2} is encrypted (Windows DPAPI), which only the Windows user who saved it can read. Enter New Token stores it as ClearTextPassword.": "NuGet 源“{0}”需要凭据（{1}）：{2} 中的密码已加密（Windows DPAPI），只有保存它的 Windows 用户才能读取。“输入新令牌”会将其存储为 ClearTextPassword。",
   "NuGet feed '{0}' needs you to sign in ({1}): no NuGet.Config has credentials for it, and the credential provider has no saved sign-in.": "NuGet 源“{0}”需要你登录（{1}）：没有任何 NuGet.Config 包含它的凭据，凭据提供程序也没有已保存的登录。",

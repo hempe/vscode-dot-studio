@@ -1,6 +1,7 @@
 import * as http from 'http';
 import { AddressInfo } from 'net';
-import { httpGet } from '../../../../services/nuget/httpGet';
+import * as net from 'net';
+import { headersFor, httpGet, isUnencrypted } from '../../../../services/nuget/httpGet';
 
 describe('httpGet (review A4-13)', () => {
     const servers: http.Server[] = [];
@@ -30,7 +31,7 @@ describe('httpGet (review A4-13)', () => {
         expect(result.bytes).toEqual(bytes);
     });
 
-    it('follows redirects, relative ones too, and keeps the credentials on the same host only', async () => {
+    it('follows redirects, relative ones too, and keeps the credentials on the same origin only', async () => {
         const other = await serve((req, res) => { seen.push({ url: 'other', authorization: req.headers.authorization }); res.end('elsewhere'); });
         const base = await serve((req, res) => {
             seen.push({ url: req.url, authorization: req.headers.authorization });
@@ -39,6 +40,7 @@ describe('httpGet (review A4-13)', () => {
             else { res.end('b'); }
         });
 
+        // http:// to this machine (127.0.0.1) is not the network: the credentials go as over https
         const result = await httpGet(`${base}/a`, { headers: { Authorization: 'Basic secret' } });
 
         expect(result.body).toBe('elsewhere');
@@ -47,6 +49,60 @@ describe('httpGet (review A4-13)', () => {
             { url: '/b', authorization: 'Basic secret' },
             { url: 'other', authorization: undefined },
         ]);
+    });
+
+    it('never sends credentials over http:// to another machine, redirects included (security review D2)', async () => {
+        const base = await serve((req, res) => {
+            seen.push({ url: req.url, authorization: req.headers.authorization });
+            if (req.url === '/a') { res.writeHead(301, { location: '/b' }); res.end(); }
+            else { res.end('b'); }
+        });
+        // feed.example reaches the local server: every connection goes there
+        const port = Number(new URL(base).port);
+        const httpModule = jest.requireActual<typeof http>('http'); // The module itself: the namespace import has only getters
+        const saved = httpModule.globalAgent;
+        const agent = new http.Agent();
+        agent.createConnection = ((_options: unknown, callback: () => void) => net.createConnection({ host: '127.0.0.1', port }, callback)) as unknown as typeof agent.createConnection;
+        httpModule.globalAgent = agent;
+        try {
+            await httpGet(`http://feed.example:${port}/a`, { headers: { Authorization: 'Basic secret', 'User-Agent': 'x' } });
+        } finally {
+            httpModule.globalAgent = saved;
+            agent.destroy();
+        }
+
+        expect(seen).toEqual([{ url: '/a', authorization: undefined }, { url: '/b', authorization: undefined }]);
+    });
+
+    it('keeps the credentials over https:// (and http:// to this machine) on the same origin only', () => {
+        const headers = { Authorization: 'Basic secret', Accept: 'application/json' };
+        const without = { Accept: 'application/json' };
+        const feed = new URL('https://feed.example/v3/index.json');
+        expect(headersFor(feed, headers)).toEqual(headers);
+        expect(headersFor(new URL('https://feed.example/v3/query'), headers, feed)).toEqual(headers);
+        expect(headersFor(new URL('https://cdn.example/x'), headers, feed)).toEqual(without);
+        expect(headersFor(new URL('https://feed.example:8443/x'), headers, feed)).toEqual(without);
+        expect(headersFor(new URL('http://feed.example/x'), headers, feed)).toEqual(without);
+        expect(headersFor(new URL('http://feed.example/x'), headers)).toEqual(without);
+        expect(headersFor(new URL('http://10.0.0.5:5000/v3/index.json'), headers)).toEqual(without);
+        expect(headersFor(new URL('http://localhost:5000/v3/index.json'), headers)).toEqual(headers);
+        expect(headersFor(new URL('http://127.0.0.1:5000/v3/index.json'), headers)).toEqual(headers);
+        expect(headersFor(new URL('http://[::1]:5000/v3/index.json'), headers)).toEqual(headers);
+        // From this machine's http to another host: dropped as any cross-origin redirect
+        expect(headersFor(new URL('https://feed.example/x'), headers, new URL('http://localhost:5000/'))).toEqual(without);
+    });
+
+    it('tells which addresses are unencrypted', () => {
+        expect(isUnencrypted('http://packages.contoso.local/v3/index.json')).toBe(true);
+        expect(isUnencrypted('HTTP://Feed.Example/')).toBe(true);
+        expect(isUnencrypted('http://192.168.1.10:8080/nuget')).toBe(true);
+        expect(isUnencrypted('http://localhost.evil.example/')).toBe(true);
+        expect(isUnencrypted('http://127.0.0.1.nip.io/')).toBe(true);
+        expect(isUnencrypted('https://feed.example/')).toBe(false);
+        expect(isUnencrypted('http://localhost:5555/v3/index.json')).toBe(false);
+        expect(isUnencrypted('http://127.0.0.1:5555/')).toBe(false);
+        expect(isUnencrypted('http://[::1]:5555/')).toBe(false);
+        expect(isUnencrypted('C:\\feeds\\local')).toBe(false);
     });
 
     it('gives up on a redirect loop', async () => {
