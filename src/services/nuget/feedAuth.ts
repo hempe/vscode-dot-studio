@@ -68,7 +68,7 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
                 : credential.kind === 'clearText'
                     ? t('NuGet feed \'{0}\' rejected its credentials ({1}): the token in {2} has probably expired.', source.name, plainStatus(status), path.basename(credential.file))
                     : credential.kind === 'encrypted'
-                        ? t('NuGet feed \'{0}\' needs credentials ({1}): its password in {2} is encrypted with Windows DPAPI, which only works on Windows.', source.name, plainStatus(status), path.basename(credential.file))
+                        ? t('NuGet feed \'{0}\' needs credentials ({1}): its password in {2} is encrypted (Windows DPAPI), which the NuGet manager cannot read. Enter New Token stores it as ClearTextPassword.', source.name, plainStatus(status), path.basename(credential.file))
                         : t('NuGet feed \'{0}\' needs credentials ({1}), but no NuGet.Config has any for it.', source.name, plainStatus(status));
 
     const canEnterToken = credential.kind !== 'environment' && variables.length === 0;

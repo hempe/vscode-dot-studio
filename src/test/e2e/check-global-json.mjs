@@ -2,7 +2,7 @@
 // (net8.0 and not net10.0 under the pinned 8.0 SDK, both without a global.json), and Create works (no "Invalid option(s)", a net8.0 project is written).
 // Add New Item from a folder's context menu shows the pinned SDK's item templates (8.0's "NUnit 3 Test Item", not 10.0's "MSTest Test Class")
 // and Add writes the item (API Controller with read/write actions) without "Invalid option(s)"; without a global.json the 10.0 templates show.
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, runCommand, sh, part, check, waitForFileContent } from './lib.mjs';
 
@@ -51,6 +51,10 @@ await wizard(pinned, 'pinned', async ({ win, wiz }) => {
     // still empty (CI 2026-12-15: read as '' at once)
     const { text: xml } = await waitForFileContent(created, '</Project>');
     check('and it targets net8.0', /<TargetFramework>net8\.0</.test(xml), xml ? xml.slice(0, 300) : '(the file stayed empty for 30 s)');
+    // docs/templates.md: "a .sln with SDKs before 9.0.200" (the 8.0 SDK cannot read or write .slnx)
+    const solution = join(pinned.folder, 'ConsoleApp1', 'ConsoleApp1.sln');
+    const { ok: slnWritten } = await waitForFileContent(solution, /EndGlobal/);
+    check('pinned: the solution is a .sln, not a .slnx', slnWritten && !existsSync(join(pinned.folder, 'ConsoleApp1', 'ConsoleApp1.slnx')), readdirSync(join(pinned.folder, 'ConsoleApp1')).join(', '));
     const text = (await wiz.locator('body').innerText().catch(() => '')) + (await win.locator('.notification-toast').allInnerTexts().catch(() => [])).join(' ');
     check('and says nothing about invalid options', !/Invalid option/i.test(text), text.slice(0, 300));
 });

@@ -380,6 +380,7 @@
         "src/test/e2e/check-solution-platform.mjs",
         "src/test/e2e/check-tree-configuration.mjs",
         "src/test/e2e/check-global-json.mjs",
+        "src/test/e2e/check-sdk8.mjs",
         "src/test/e2e/check-watch-build-folder.mjs",
         "src/test/e2e/check-shell-quoting.mjs"
       ]

@@ -177,6 +177,8 @@ Feeds and credentials come from `NuGet.Config`, found like NuGet finds them: eve
 
 **When a feed rejects its credentials** (an expired token), a message says which feed, where its credentials are (file and line), what to do for that kind of feed, and offers **Enter New Token...**, which stores the new token as `ClearTextPassword`. It works without restarting. A token kept in an environment variable is not overwritten: the message names the variable (a `%NAME%` in the file, or `NuGetPackageSourceCredentials_<name>`), says when it is not set, and has no **Enter New Token...**; set the variable to the new token and restart VS Code.
 
-**Not supported:** encrypted `Password` values. Visual Studio encrypts them with Windows DPAPI, which nothing outside Windows can read. Use `ClearTextPassword`, or the Azure Artifacts Credential Provider, which covers restore and build.
+**Not supported:** encrypted `Password` values. Visual Studio (and `dotnet nuget add source` on Windows, unless given `--store-password-in-clear-text`) encrypts them with Windows DPAPI. The NuGet manager does not read them on any system, Windows included ([#193](https://github.com/hempe/vscode-dot-studio/issues/193)); `dotnet restore` and the build read them on Windows only. Use `ClearTextPassword`.
+
+**The Azure Artifacts Credential Provider** (and other NuGet credential plugins) signs in `dotnet restore`, the build, Install, Update and Uninstall (they run `dotnet`) and the vulnerability labels (`dotnet list package`). The manager's own requests do not use it: Browse, the package details and the update checks of a feed that has only the credential provider answer 401 until the feed has a token in `NuGet.Config` ([#194](https://github.com/hempe/vscode-dot-studio/issues/194)).
 
 **Vulnerable packages:** restore reports packages with known vulnerabilities (NuGet Audit, NU1901-NU1904) as warnings in the [Error List](error-list.md).

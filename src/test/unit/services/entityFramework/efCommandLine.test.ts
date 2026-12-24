@@ -125,5 +125,7 @@ describe('commandLine: the command as the form shows it, to copy into a terminal
         expect(commandLine('C:\\Users\\A B\\.nuget\\packages\\entityframework\\6.5.1\\tools\\net45\\any\\ef6.exe', ['migrations', 'list'], 'win32'))
             .toBe("& 'C:\\Users\\A B\\.nuget\\packages\\entityframework\\6.5.1\\tools\\net45\\any\\ef6.exe' migrations list");
         expect(commandLine('dotnet', ['a', '', 'x,y', '@file', '-p:A=B'], 'win32')).toBe("dotnet a '' 'x,y' '@file' -p:A=B");
+        // PowerShell also ends a single-quoted string at a typographic quote (\u2018 \u2019 \u201A \u201B): doubled like '
+        expect(commandLine('dotnet', ['--context', 'x\u2019; calc; \u2018'], 'win32')).toBe("dotnet --context 'x\u2019\u2019; calc; \u2018\u2018'");
     });
 });

@@ -117,6 +117,13 @@ describe('rejected feed credentials', () => {
         expect(ui.warnings).toEqual([expect.stringContaining("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized)")]);
     });
 
+    it('says an encrypted password cannot be read, also on Windows (the extension never decrypts DPAPI)', async () => {
+        fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/<add key="ClearTextPassword" value="[^"]*" \/>/, '<add key="Password" value="AQAAANCMnd8BFdERjHoAwE" />'));
+        ui.choices = [undefined];
+        await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' needs credentials (401 Unauthorized): its password in nuget.config is encrypted (Windows DPAPI), which the NuGet manager cannot read. Enter New Token stores it as ClearTextPassword.");
+    });
+
     it('sends what NuGet sends: Basic with user name and password', () => {
         expect(basicAuth({ kind: 'clearText', file: 'f', line: 1, username: 'me', password: 'pat' })).toBe(Buffer.from('me:pat').toString('base64'));
         expect(basicAuth({ kind: 'none' })).toBeUndefined();
