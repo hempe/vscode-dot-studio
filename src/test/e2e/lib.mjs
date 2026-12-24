@@ -260,12 +260,6 @@ export async function openSolutionExplorer(win) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
             await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
-            // The mouse left on the activity bar shows that item's hover, which covers the tree's chevrons next to it: a click on one
-            // waited for "Testing" to go away (the activity bar's items move while the extensions start). The mouse goes to the status bar's
-            // middle: in the window's own page, so the hover closes (not into the tree's frame, where it stays), and not onto code (a mouse
-            // resting on code changed what Ctrl+. lists in check-refactorings-load)
-            const status = await win.locator('.part.statusbar').boundingBox().catch(() => null);
-            if (status) await win.mouse.move(status.x + status.width / 2, status.y + status.height / 2).catch(() => {});
             // PW_NARROW_SIDEBAR=1: the side bar at its narrowest, so the toolbar's buttons are in its `...` menu (solutionToolbar's menu path)
             if (process.env.PW_NARROW_SIDEBAR && await sideBar.isVisible()) await narrowSideBar(win, frame);
             return frame;
@@ -457,6 +451,17 @@ export async function closeHint(win, frame) {
 export async function mouseOffTree(win, frame) {
     const box = await (await frame.frameElement()).boundingBox();
     if (box) await win.mouse.move(box.x + box.width - 4, box.y + 2, { steps: 5 }); else await win.mouse.move(1, 1);
+}
+
+/**
+ * Closes a workbench hover the mouse left open: after openSolutionExplorer's click the mouse rests on the activity bar, whose items move
+ * while the extensions start, and the hover of the one now under it ("Testing") covers the tree's chevrons next to it (a click on one
+ * waited for it, check-nested-projects). The mouse goes to the status bar's middle, in the window's own page (in the tree's frame the
+ * hover stays). Not done in openSolutionExplorer for every check: a mouse moved there changed what Ctrl+. listed in check-refactor-forms
+ */
+export async function closeWorkbenchHover(win) {
+    const status = await win.locator('.part.statusbar').boundingBox().catch(() => null);
+    if (status) await win.mouse.move(status.x + status.width / 2, status.y + status.height / 2).catch(() => {});
 }
 
 /** Expands the rows on a path of names from the top (each name is searched among the visible rows; a collapsed one is opened with Right). */
