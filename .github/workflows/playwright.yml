@@ -39,9 +39,9 @@ jobs:
         run: |
           if [ -z "$CHECKS" ]; then CHECKS=$(cd src/test/e2e && ls check-*.mjs); fi
           echo "checks=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c .)" >> "$GITHUB_OUTPUT"
-          # The job limit of each check: its time budget (budgets.json, which run-check.mjs enforces) + 8 minutes for the setup
+          # The job limit of each check: its time budget (budgets.json, which run-check.mjs enforces) + 10 minutes for the setup
           # (up to 5 min on Windows) and the screenshots; a hang in the setup then also ends early
-          echo "timeouts=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c --slurpfile b src/test/e2e/budgets.json 'map({key: ., value: (($b[0][.] // $b[0].default) + 8)}) | from_entries')" >> "$GITHUB_OUTPUT"
+          echo "timeouts=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c --slurpfile b src/test/e2e/budgets.json 'map({key: ., value: (($b[0][.] // $b[0].default) + 10)}) | from_entries')" >> "$GITHUB_OUTPUT"
           if [ "$OS" != windows-latest ]; then echo 'linux=true' >> "$GITHUB_OUTPUT"; fi
           if [ "$OS" != ubuntu-latest ]; then echo 'windows=true' >> "$GITHUB_OUTPUT"; fi
 
