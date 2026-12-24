@@ -24,7 +24,7 @@ jest.mock('../../../../services/nuget/nugetManagerService', () => ({
     },
 }));
 jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: () => () => undefined } }));
-jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined) }));
+jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined), onNuGetCachesInvalidated: () => () => undefined }));
 jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
 jest.mock('../../../../services/nuget/packageGraph', () => ({ readPackageGraphs: jest.fn(() => []), dependencyPaths: () => [] }));
 jest.mock('../../../../services/project/items/projectItemsService', () => ({

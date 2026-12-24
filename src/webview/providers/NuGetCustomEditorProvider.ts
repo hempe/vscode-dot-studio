@@ -255,16 +255,16 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     break;
 
                 case 'getPackageIcon':
-                    const { packageId, version } = message.payload;
+                    const { packageId, version, source } = message.payload;
                     if (packageId && version) {
-                        await getPackageIcon(packageId, version, webview);
+                        await getPackageIcon(packageId, version, webview, source);
                     }
                     break;
 
                 case 'getPackageReadme':
                     const readmePayload = message.payload;
                     if (readmePayload.packageId && readmePayload.version) {
-                        await getPackageReadme(readmePayload.packageId, readmePayload.version, webview);
+                        await getPackageReadme(readmePayload.packageId, readmePayload.version, webview, readmePayload.source);
                     }
                     break;
 

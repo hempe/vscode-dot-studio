@@ -45,7 +45,7 @@ describe('downloading a package', () => {
         jest.spyOn(NuGetV3Service as any, 'fetchServiceIndex').mockResolvedValue({ resources: [{ '@id': 'https://feed.test/flat/', '@type': 'PackageBaseAddress/3.0.0' }] });
         const get = jest.spyOn(NuGetV3Service as any, 'getBytes').mockResolvedValue({ statusCode: 200, bytes: Buffer.from('PK') });
         expect(await NuGetV3Service.downloadPackage('https://feed.test/index.json', 'Dotnet-EF', '10.0.1-Preview', 'token')).toEqual(Buffer.from('PK'));
-        expect(get).toHaveBeenCalledWith('https://feed.test/flat/dotnet-ef/10.0.1-preview/dotnet-ef.10.0.1-preview.nupkg', 'token');
+        expect(get).toHaveBeenCalledWith('https://feed.test/flat/dotnet-ef/10.0.1-preview/dotnet-ef.10.0.1-preview.nupkg', 'token', 100 * 1024 * 1024);
     });
 
     it('has nothing when the source has no package content resource or the package is not there', async () => {

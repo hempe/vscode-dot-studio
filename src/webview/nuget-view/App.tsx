@@ -251,7 +251,7 @@ export const App: React.FC = () => {
         return packageIcons.get(packageKey) || '';
     };
 
-    // Helper function to request package icon from backend
+    // The icon of a package: the host reads it from the source the package was found on, never from another one (#200)
     const requestPackageIcon = (pkg: LocalNuGetPackage): void => {
         const packageKey = pkg.id.toLowerCase();
 
@@ -259,9 +259,8 @@ export const App: React.FC = () => {
         if (packageIcons.has(packageKey) ||
             requestedIcons.has(packageKey) ||
             failedIcons.has(packageKey) ||
-            // a folder source's package has its own icon (or none): never nuget.org's of the same id
-            pkg.folderSource ||
-            !isNuGetOrgPackage(pkg)) {
+            // a folder source's package carries its own icon (or none)
+            pkg.folderSource) {
             return;
         }
 
@@ -272,20 +271,19 @@ export const App: React.FC = () => {
             type: 'getPackageIcon',
             payload: {
                 packageId: pkg.id,
-                version: pkg.currentVersion
+                version: pkg.currentVersion,
+                // a search result names the source it came from
+                ...(pkg.source ? { source: pkg.source } : {}),
             }
         });
     };
 
-    // Helper function to request package README from backend
+    // The README of a package, from the source it was found on (the host reads a private feed's from the package)
     const requestPackageReadme = (pkg: LocalNuGetPackage): void => {
         const packageKey = pkg.id.toLowerCase();
 
         // Skip if we already have the README or already requested it
-        if (packageReadmes.has(packageKey) ||
-            requestedReadmes.has(packageKey) ||
-            // a folder source's package: the host reads the README from the .nupkg
-            !(isNuGetOrgPackage(pkg) || pkg.folderSource)) {
+        if (packageReadmes.has(packageKey) || requestedReadmes.has(packageKey)) {
             return;
         }
 
@@ -296,30 +294,10 @@ export const App: React.FC = () => {
             type: 'getPackageReadme',
             payload: {
                 packageId: pkg.id,
-                version: pkg.currentVersion
+                version: pkg.currentVersion,
+                ...(pkg.source ? { source: pkg.source } : {}),
             }
         });
-    };
-
-    // Helper function to determine if package is from NuGet.org
-    const isNuGetOrgPackage = (pkg: LocalNuGetPackage): boolean => {
-        // Check if source information is available
-        if (pkg.source) {
-            // Check for NuGet.org URLs (both V2 and V3)
-            const nugetOrgUrls = [
-                'https://api.nuget.org/v3/index.json',
-                'https://www.nuget.org/api/v2',
-                'https://api.nuget.org/v3',
-                'nuget.org'
-            ];
-
-            const source = pkg.source.toLowerCase();
-            return nugetOrgUrls.some(url => source.includes(url.toLowerCase()));
-        }
-
-        // Fallback: assume NuGet.org if no source information
-        // Most packages without explicit source info are likely from NuGet.org
-        return true;
     };
 
     // Helper function to get version options for dropdown

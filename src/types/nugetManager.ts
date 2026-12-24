@@ -10,7 +10,9 @@ export declare type GetPackageReadmeCmd = {
     readonly type: 'getPackageReadme',
     readonly payload: {
         readonly packageId: string,
-        readonly version: string
+        readonly version: string,
+        /** The source the package was found on, when the page knows it (a search result's): its README is read there */
+        readonly source?: string
     }
 }
 
@@ -18,7 +20,9 @@ export declare type GetPackageIconCmd = {
     readonly type: 'getPackageIcon',
     readonly payload: {
         readonly packageId: string,
-        readonly version: string
+        readonly version: string,
+        /** The source the package was found on, when the page knows it (a search result's): its icon is read there */
+        readonly source?: string
     }
 }
 
@@ -147,7 +151,7 @@ export declare type NuGetBackendCmd =
 /** A package as the page sends it back: what the host sent before; only its id is checked (fields the host left out are not the page's fault) */
 const isPackage: Check<LocalNuGetPackage> = is.object<{ readonly id: string }>({ id: is.string });
 const prerelease = { payload: is.object<{ readonly includePrerelease: boolean }>({ includePrerelease: is.boolean }) };
-const packageVersion = { payload: is.object<{ readonly packageId: string; readonly version: string }>({ packageId: is.string, version: is.string }) };
+const packageVersion = { payload: is.object<{ readonly packageId: string; readonly version: string; readonly source?: string }>({ packageId: is.string, version: is.string, source: is.optional(is.string) }) };
 
 /** The NuGet manager's messages as `NuGetCustomEditorProvider` checks them where they arrive (see messageSchema.ts) */
 export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {

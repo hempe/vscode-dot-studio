@@ -31,7 +31,7 @@ jest.mock('../../../../services/nuget/nugetManagerService', () => ({
     NuGetManagerService: { getEnabledSources: jest.fn(async () => [{ name: 'nuget.org' }]), getCachedAdvisories: jest.fn(), getAdvisories: jest.fn(), transitiveDetails: jest.fn(), advisoryReadSettled: jest.fn(async () => undefined) },
 }));
 jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: jest.fn() } }));
-jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined) }));
+jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined), onNuGetCachesInvalidated: () => () => undefined }));
 jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: jest.fn(), getPackageDetails: jest.fn() } }));
 jest.mock('../../../../services/nuget/packageGraph', () => ({ readPackageGraphs: jest.fn(), dependencyPaths: jest.fn() }));
 jest.mock('../../../../services/project/items/projectItemsService', () => ({
@@ -117,14 +117,14 @@ describe('NuGet manager messages', () => {
 
     it('fetches an icon or readme only for a package with a version', async () => {
         const editor = await openEditor();
-        await editor.send({ type: 'getPackageIcon', payload: { packageId: 'Serilog', version: '4.0.0' } });
+        await editor.send({ type: 'getPackageIcon', payload: { packageId: 'Serilog', version: '4.0.0', source: 'nuget.org' } });
         await editor.send({ type: 'getPackageIcon', payload: { packageId: 'Serilog', version: '' } });
         await editor.send({ type: 'getPackageReadme', payload: { packageId: 'Serilog', version: '4.0.0' } });
         await editor.send({ type: 'getPackageReadme', payload: { packageId: '', version: '4.0.0' } });
         expect(handlers.getPackageIcon).toHaveBeenCalledTimes(1);
-        expect(handlers.getPackageIcon).toHaveBeenCalledWith('Serilog', '4.0.0', editor.webview);
+        expect(handlers.getPackageIcon).toHaveBeenCalledWith('Serilog', '4.0.0', editor.webview, 'nuget.org');
         expect(handlers.getPackageReadme).toHaveBeenCalledTimes(1);
-        expect(handlers.getPackageReadme).toHaveBeenCalledWith('Serilog', '4.0.0', editor.webview);
+        expect(handlers.getPackageReadme).toHaveBeenCalledWith('Serilog', '4.0.0', editor.webview, undefined);
     });
 
     it('Refresh forgets the cached feed answers, then sends the lists again with the prerelease choice', async () => {

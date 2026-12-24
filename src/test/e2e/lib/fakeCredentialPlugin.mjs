@@ -2,7 +2,7 @@
 // A NuGet credential plugin for the tests (unit tests and checks), speaking NuGet's plugin protocol (JSON lines over stdin/stdout,
 // https://learn.microsoft.com/nuget/reference/extensibility/nuget-cross-platform-plugins) like the Azure Artifacts Credential
 // Provider: it sends its own Handshake, sends Progress before it answers GetAuthenticationCredentials, and claims Authentication.
-// Copied as an executable `nuget-plugin-fake` and named in NUGET_PLUGIN_PATHS, `dotnet restore` uses it too.
+// Copied as an executable `nuget-plugin-fake` and named in NUGET_PLUGIN_PATHS, a dotnet restore uses it too.
 // Set through the environment:
 //   FAKE_PLUGIN_MODE      token (default): credentials for any source; none: NotFound; noclaim: claims nothing; silent: never answers
 //                         GetAuthenticationCredentials; signin: NotFound without prompting until an interactive request, which

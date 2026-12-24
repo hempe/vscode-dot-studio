@@ -13,6 +13,7 @@ import { restoreWithProgress, showFailure, toolsOutput } from '../../services/to
 import { readToolCommands, readToolsState, searchTools, ToolCommandsCache, ToolsCatalogDeps } from '../../services/tools/toolsCatalog';
 import { DotnetToolsMessage, DotnetToolsRequest, dotnetToolsRequests } from '../../types/dotnetTools';
 import { NuGetWebview } from './views/NuGetWebview';
+import { sourcePackageIcon, sourcePackageReadme } from '../../services/nuget/packageAssetsHost';
 import { OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
 import { assertNever } from '../../core/assertNever';
@@ -27,6 +28,10 @@ const catalogDeps: ToolsCatalogDeps = {
     download: (url, id, version, token) => NuGetV3Service.downloadPackage(url, id, version, token),
     token: source => NuGetCredentialManager.getSourceToken(source),
     restored: (id, version) => isToolRestored(id, version),
+    assets: async (id, version, sourceName) => {
+        const [icon, readme] = await Promise.all([sourcePackageIcon(id, version, sourceName), sourcePackageReadme(id, version, sourceName)]);
+        return { icon, readme };
+    },
 };
 
 /**

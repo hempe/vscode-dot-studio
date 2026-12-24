@@ -168,7 +168,7 @@ export class NuGetV3Service {
      * The `.nupkg` of a package version from a source's package content resource (`PackageBaseAddress/3.0.0`), or undefined
      * when the source has none or does not have the version. Not cached: read once for what is shown (a tool's commands).
      */
-    static async downloadPackage(sourceUrl: string, packageId: string, version: string, accessToken?: string): Promise<Buffer | undefined> {
+    static async downloadPackage(sourceUrl: string, packageId: string, version: string, accessToken?: string, maxBytes = 100 * 1024 * 1024): Promise<Buffer | undefined> {
         const serviceIndex = await this.fetchServiceIndex(upgradeNuGetOrgUrl(sourceUrl), accessToken);
         const base: string | undefined = (serviceIndex?.resources ?? []).find((resource: { '@type'?: string }) => resource['@type'] === 'PackageBaseAddress/3.0.0')?.['@id'];
         if (!base) {
@@ -176,25 +176,30 @@ export class NuGetV3Service {
         }
         const id = packageId.toLowerCase();
         const lowerVersion = version.toLowerCase();
-        const result = await this.getBytes(`${base.replace(/\/?$/, '/')}${id}/${lowerVersion}/${id}.${lowerVersion}.nupkg`, accessToken);
+        return this.fetchBytes(`${base.replace(/\/?$/, '/')}${id}/${lowerVersion}/${id}.${lowerVersion}.nupkg`, accessToken, maxBytes);
+    }
+
+    /** The bytes at an address of a feed (its package content, an icon it serves), with its credentials; undefined unless it answers 200 */
+    static async fetchBytes(url: string, accessToken?: string, maxBytes = 100 * 1024 * 1024): Promise<Buffer | undefined> {
+        const result = await this.getBytes(url, accessToken, maxBytes);
         return result.statusCode === 200 ? result.bytes : undefined;
     }
 
-    private static async getBytes(url: string, accessToken?: string): Promise<{ statusCode: number; bytes?: Buffer }> {
-        const result = await this.getBytesOnce(url, accessToken);
+    private static async getBytes(url: string, accessToken: string | undefined, maxBytes: number): Promise<{ statusCode: number; bytes?: Buffer }> {
+        const result = await this.getBytesOnce(url, accessToken, maxBytes);
         if (result.statusCode !== 401 && result.statusCode !== 403) {
             return result;
         }
         const retryToken = await NuGetCredentialManager.tokenAfterRejection(url, accessToken);
-        return retryToken && retryToken !== accessToken ? this.getBytesOnce(url, retryToken) : result;
+        return retryToken && retryToken !== accessToken ? this.getBytesOnce(url, retryToken, maxBytes) : result;
     }
 
-    private static getBytesOnce(url: string, accessToken?: string): Promise<{ statusCode: number; bytes?: Buffer }> {
+    private static getBytesOnce(url: string, accessToken: string | undefined, maxBytes: number): Promise<{ statusCode: number; bytes?: Buffer }> {
         const headers: Record<string, string> = { 'User-Agent': 'DotNet-Extension-VSCode/1.0' };
         if (accessToken) {
             headers['Authorization'] = `Basic ${accessToken}`;
         }
-        return httpGet(url, { headers, raw: true, maxBytes: 100 * 1024 * 1024 });
+        return httpGet(url, { headers, raw: true, maxBytes });
     }
 
     /** The details by package id and the sources asked: found for 10 minutes; an answer with an error is not kept */

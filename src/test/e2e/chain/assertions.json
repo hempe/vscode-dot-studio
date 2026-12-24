@@ -2539,6 +2539,23 @@
         "nuget-manager:a violation made on purpose is heard (so none were missed)"
       ]
     },
+    "nuget-private-icons": {
+      "file": "src/test/e2e/check-nuget-private-icons.mjs",
+      "ids": [
+        "nuget-private-icons:dotnet restore gets Company.Icons from the company feed and Public.Lib from the nuget.org stand-in",
+        "nuget-private-icons:the manager opens",
+        "nuget-private-icons:Installed lists Company.Icons and Public.Lib",
+        "nuget-private-icons:Company.Icons shows the icon in its package (a data: URL, loaded)",
+        "nuget-private-icons:Public.Lib shows nuget.org's icon",
+        "nuget-private-icons:the README tab shows the README in the private package",
+        "nuget-private-icons:Browse finds Company.Other on the company feed",
+        "nuget-private-icons:Company.Other shows the icon in the package the feed serves (a data: URL, loaded)",
+        "nuget-private-icons:read from the company feed's package",
+        "nuget-private-icons:no icon, README or package request for a Company package reached the nuget.org stand-in",
+        "nuget-private-icons:nor the window's requests to nuget.org",
+        "nuget-private-icons:the window loaded nuget.org's icon for Public.Lib only"
+      ]
+    },
     "nuget-proxy": {
       "file": "src/test/e2e/check-nuget-proxy.mjs",
       "ids": [

@@ -773,13 +773,25 @@ describe('NuGet manager: packages of a local folder source', () => {
         post({ type: 'searchResults', payload: { searchResults: [local] } });
         expect(container.querySelector('img[alt="Contoso.Core icon"]')?.getAttribute('src')).toBe(icon);
         expect(mockSent.some(m => m.type === 'getPackageIcon' && m.payload.packageId === 'Contoso.Core')).toBe(false);
-        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Contoso.Core', version: '1.0.0' } });
+        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Contoso.Core', version: '1.0.0', source: 'Local' } });
     });
 
-    it('asks nothing for a package of another feed that is not nuget.org', () => {
+    it('asks the host for the icon and README of another feed\'s package from that feed (#200), and shows the icon it reads', () => {
+        mockSent.length = 0;
+        const { container } = openBrowse();
+        post({ type: 'searchResults', payload: { searchResults: [{ ...pkg('Company.Core'), source: 'Company Feed', iconUrl: 'https://nuget.org.example/never.png' }] } });
+        expect(mockSent).toContainEqual({ type: 'getPackageIcon', payload: { packageId: 'Company.Core', version: '1.0.0', source: 'Company Feed' } });
+        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Company.Core', version: '1.0.0', source: 'Company Feed' } });
+        // Until the host answers, no icon: not the search result's address, never nuget.org's
+        expect(container.querySelector('img[alt="Company.Core icon"]')).toBeNull();
+        post({ type: 'packageIcon', payload: { packageId: 'Company.Core', version: '1.0.0', iconUri: 'data:image/png;base64,iVBORw0KGgo=' } });
+        expect(container.querySelector('img[alt="Company.Core icon"]')?.getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=');
+    });
+
+    it('asks the host for an installed package\'s icon without a source: the host finds where it came from', () => {
         mockSent.length = 0;
         openBrowse();
-        post({ type: 'searchResults', payload: { searchResults: [{ ...pkg('Company.Core'), source: 'Company Feed' }] } });
-        expect(mockSent.some(m => m.type === 'getPackageIcon' || m.type === 'getPackageReadme')).toBe(false);
+        post({ type: 'searchResults', payload: { searchResults: [pkg('Company.Other')] } });
+        expect(mockSent).toContainEqual({ type: 'getPackageIcon', payload: { packageId: 'Company.Other', version: '1.0.0' } });
     });
 });

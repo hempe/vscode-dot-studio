@@ -1,5 +1,5 @@
 import { logger } from '../../core/logger';
-import { folderReadme, localSourcePath } from './localFolderSource';
+import { sourcePackageIcon, sourcePackageReadme } from './packageAssetsHost';
 import { PackageBrowseService } from './packageBrowseService';
 import { PackageInstalledService } from './packageInstalledService';
 import { PackageSharedService } from './packageSharedService';
@@ -11,7 +11,6 @@ import {
     InstalledPackage,
     UpdateablePackage,
     PackageAdvisories,
-    isNuGetOrgUrl,
     LocalNuGetPackage
 } from '../../types/nuget';
 import { advisorySourceArgs, mergeAdvisories, readTargetAdvisories } from './packageAdvisories';
@@ -412,19 +411,14 @@ export class NuGetManagerService {
         return { advisories: mergeAdvisories(all), complete };
     }
 
-    /** The README of a package version in an enabled local folder source (the first that has it), or undefined */
-    static async folderReadme(packageId: string, version: string): Promise<string | undefined> {
-        for (const source of (await PackageBrowseService.getPackageSources()).filter(source => source.enabled && source.isLocal)) {
-            const readme = await folderReadme(localSourcePath(source.url) ?? source.url, packageId, version);
-            if (readme !== undefined) {
-                return readme;
-            }
-        }
-        return undefined;
+    /** The icon of a package version from the source it was found on (`sourceName`: the one a search result names): an address, a `data:` URL or null */
+    static packageIcon(packageId: string, version: string, sourceName?: string): Promise<string | null> {
+        return sourcePackageIcon(packageId, version, sourceName);
     }
 
-    static async usesNuGetOrg(): Promise<boolean> {
-        return (await PackageBrowseService.getPackageSources()).some(source => source.enabled && isNuGetOrgUrl(source.url));
+    /** The README of a package version from the source it was found on: nuget.org's address, a `data:` URL of its text, or null */
+    static packageReadme(packageId: string, version: string, sourceName?: string): Promise<string | null> {
+        return sourcePackageReadme(packageId, version, sourceName);
     }
 
     static async searchPackages(query: string, options?: Partial<PackageSearchOptions>) {

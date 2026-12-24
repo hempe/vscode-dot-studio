@@ -14,7 +14,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => mockSolution.folder }));
 jest.mock('../../../../services/nuget/nugetManagerService', () => ({
     NuGetManagerService: {
-        getSolutionNuGetData: jest.fn(), getProjectNuGetData: jest.fn(), searchPackages: jest.fn(), usesNuGetOrg: jest.fn(), folderReadme: jest.fn(),
+        getSolutionNuGetData: jest.fn(), getProjectNuGetData: jest.fn(), searchPackages: jest.fn(), packageIcon: jest.fn(), packageReadme: jest.fn(),
     },
 }));
 jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
@@ -34,7 +34,7 @@ import {
     handleGetConsolidatePackages, handleInstallPackage, handleSearchPackages, handleSources, handleUninstallPackage,
 } from '../../../../webview/providers/nuget/nugetMessageHandlers';
 
-const manager = NuGetManagerService as unknown as Record<'getSolutionNuGetData' | 'getProjectNuGetData' | 'searchPackages' | 'usesNuGetOrg' | 'folderReadme', jest.Mock>;
+const manager = NuGetManagerService as unknown as Record<'getSolutionNuGetData' | 'getProjectNuGetData' | 'searchPackages' | 'packageIcon' | 'packageReadme', jest.Mock>;
 const discover = SolutionService.discoverAndInitializeSolution as jest.Mock;
 const change = changePackageVersions as jest.Mock;
 const consolidate = consolidatePackages as jest.Mock;
@@ -383,19 +383,22 @@ describe('handleBulkConsolidatePackages', () => {
 });
 
 describe('package icon and README', () => {
-    it('point at nuget.org, in lower case, when nuget.org is a source', async () => {
-        manager.usesNuGetOrg.mockResolvedValue(true);
+    it('send what the manager reads from the package\'s source, with the source a search result names', async () => {
+        manager.packageIcon.mockResolvedValue('https://api.nuget.org/v3-flatcontainer/serilog/4.0.0/icon');
+        manager.packageReadme.mockResolvedValue('data:text/markdown;charset=utf-8;base64,IyBIaQ==');
 
-        await getPackageIcon('Serilog', '4.0.0', webview as any);
-        await getPackageReadme('Serilog', '4.0.0', webview as any);
+        await getPackageIcon('Serilog', '4.0.0', webview as any, 'nuget.org');
+        await getPackageReadme('Company.Core', '1.0.0', webview as any);
 
+        expect(manager.packageIcon).toHaveBeenCalledWith('Serilog', '4.0.0', 'nuget.org');
+        expect(manager.packageReadme).toHaveBeenCalledWith('Company.Core', '1.0.0', undefined);
         expect(lastSent('packageIcon').payload).toEqual({ packageId: 'Serilog', version: '4.0.0', iconUri: 'https://api.nuget.org/v3-flatcontainer/serilog/4.0.0/icon' });
-        expect(lastSent('packageReadme').payload).toEqual({ packageId: 'Serilog', version: '4.0.0', readmeUrl: 'https://api.nuget.org/v3-flatcontainer/serilog/4.0.0/readme' });
+        expect(lastSent('packageReadme').payload).toEqual({ packageId: 'Company.Core', version: '1.0.0', readmeUrl: 'data:text/markdown;charset=utf-8;base64,IyBIaQ==' });
     });
 
-    it('are not shown when nuget.org is not a source, or the sources cannot be read', async () => {
-        manager.usesNuGetOrg.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
-            .mockRejectedValueOnce(new Error('broken config')).mockRejectedValueOnce(new Error('broken config'));
+    it('are none when the source has none, or the sources cannot be read', async () => {
+        manager.packageIcon.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('broken config'));
+        manager.packageReadme.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('broken config'));
 
         for (let i = 0; i < 2; i++) {
             await getPackageIcon('Company.Core', '1.0.0', webview as any);
@@ -404,27 +407,6 @@ describe('package icon and README', () => {
 
         expect(sent('packageIcon').map(message => message.payload.iconUri)).toEqual([null, null]);
         expect(sent('packageReadme').map(message => message.payload.readmeUrl)).toEqual([null, null]);
-    });
-});
-
-describe('the README of a package from a local folder source', () => {
-    it('is read from the package and sent as a data: URL, before nuget.org\'s', async () => {
-        manager.usesNuGetOrg.mockResolvedValue(true);
-        manager.folderReadme.mockResolvedValue('# Contoso.Core\n\nÄrger? 中文');
-        await getPackageReadme('Contoso.Core', '1.1.0', webview as any);
-        const url: string = lastSent('packageReadme').payload.readmeUrl;
-        expect(url.startsWith('data:text/markdown;charset=utf-8;base64,')).toBe(true);
-        expect(Buffer.from(url.split(',')[1], 'base64').toString('utf8')).toBe('# Contoso.Core\n\nÄrger? 中文');
-        expect(manager.folderReadme).toHaveBeenCalledWith('Contoso.Core', '1.1.0');
-    });
-
-    it('falls back to nuget.org when no folder has it, also when reading the folders fails', async () => {
-        manager.usesNuGetOrg.mockResolvedValue(true);
-        manager.folderReadme.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('EACCES'));
-        await getPackageReadme('Serilog', '4.0.0', webview as any);
-        await getPackageReadme('Serilog', '4.0.0', webview as any);
-        expect(sent('packageReadme').map(message => message.payload.readmeUrl)).toEqual([
-            'https://api.nuget.org/v3-flatcontainer/serilog/4.0.0/readme', 'https://api.nuget.org/v3-flatcontainer/serilog/4.0.0/readme']);
     });
 });
 

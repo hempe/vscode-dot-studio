@@ -497,68 +497,27 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
 }
 
 /**
- * Get a package icon and send it to the webview
+ * The icon of a package version, from the source it was found on (`source`: the one a search result names) and no other (#200)
  */
-export async function getPackageIcon(packageId: string, version: string, webview: vscode.Webview): Promise<void> {
+export async function getPackageIcon(packageId: string, version: string, webview: vscode.Webview, source?: string): Promise<void> {
+    let iconUri: string | null = null;
     try {
-        // Use direct NuGet icon URL instead of caching, when nuget.org is a source at all
-        const iconUri = !await NuGetManagerService.usesNuGetOrg() ? null : `https://api.nuget.org/v3-flatcontainer/${packageId.toLowerCase()}/${version}/icon`;
-        sendToNuGetUi(webview, {
-            type: 'packageIcon',
-            payload: {
-                packageId,
-                version,
-                iconUri
-            }
-        });
+        iconUri = await NuGetManagerService.packageIcon(packageId, version, source);
     } catch (error) {
-        log.error(`Error getting icon for ${packageId}@${version}:`, error);
-
-        sendToNuGetUi(webview, {
-            type: 'packageIcon',
-            payload: {
-                packageId,
-                version,
-                iconUri: null
-            }
-        });
+        log.debug(`Icon of ${packageId}@${version}: ${errorReason(error)}`);
     }
+    sendToNuGetUi(webview, { type: 'packageIcon', payload: { packageId, version, iconUri } });
 }
 
 /**
- * Get a package README URL and send it to the webview
+ * The README of a package version (an address of nuget.org, or a `data:` URL of the text read from the package), from the source it was found on
  */
-export async function getPackageReadme(packageId: string, version: string, webview: vscode.Webview): Promise<void> {
+export async function getPackageReadme(packageId: string, version: string, webview: vscode.Webview, source?: string): Promise<void> {
+    let readmeUrl: string | null = null;
     try {
-        // A package of a local folder source: its README from the .nupkg (the webview fetches it like nuget.org's)
-        let fromFolder: string | undefined;
-        try {
-            fromFolder = await NuGetManagerService.folderReadme(packageId, version);
-        } catch (error) {
-            log.debug(`README of ${packageId}@${version} from the folder sources: ${errorReason(error)}`);
-        }
-        // Otherwise nuget.org's README URL, when nuget.org is a source at all
-        const readmeUrl = fromFolder !== undefined ? `data:text/markdown;charset=utf-8;base64,${Buffer.from(fromFolder, 'utf8').toString('base64')}`
-            : !await NuGetManagerService.usesNuGetOrg() ? null : `https://api.nuget.org/v3-flatcontainer/${packageId.toLowerCase()}/${version}/readme`;
-
-        sendToNuGetUi(webview, {
-            type: 'packageReadme',
-            payload: {
-                packageId,
-                version,
-                readmeUrl
-            }
-        });
+        readmeUrl = await NuGetManagerService.packageReadme(packageId, version, source);
     } catch (error) {
-        log.error(`Error getting README for ${packageId}@${version}:`, error);
-
-        sendToNuGetUi(webview, {
-            type: 'packageReadme',
-            payload: {
-                packageId,
-                version,
-                readmeUrl: null
-            }
-        });
+        log.debug(`README of ${packageId}@${version}: ${errorReason(error)}`);
     }
+    sendToNuGetUi(webview, { type: 'packageReadme', payload: { packageId, version, readmeUrl } });
 }
