@@ -6,6 +6,7 @@
 const LANGUAGES = [
     { code: 'de', name: 'German', languagePack: 'MS-CEINTL.vscode-language-pack-de' },
     { code: 'zh-cn', name: 'Simplified Chinese', languagePack: 'MS-CEINTL.vscode-language-pack-zh-hans' },
+    { code: 'pt-br', name: 'Brazilian Portuguese', languagePack: 'MS-CEINTL.vscode-language-pack-pt-BR' },
 ];
 
 /** The language of a code, or an error naming the known ones */

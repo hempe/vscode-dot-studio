@@ -27,13 +27,13 @@ How the code is laid out (the extension host, the React webviews and the message
 
 - One change per pull request; CI (typecheck, tests and build on Linux, Windows and macOS) has to pass.
 - A change users can notice updates its page in [`docs/`](docs/README.md) in the same pull request.
-- Every new or changed text users see needs its translations too, German and Chinese (a test fails otherwise); if you don't speak them, say so in the pull request and we'll add them.
+- Every new or changed text users see needs its translations too, German, Brazilian Portuguese and Chinese (a test fails otherwise); if you don't speak them, say so in the pull request and we'll add them.
 - What can't be tested automatically goes into [docs/manual-testing.md](docs/manual-testing.md) as an unticked entry.
 - TypeScript is strict: unused variables and parameters break the build. `npm run lint` catches promises nobody waits for.
 
 ## Translations
 
-The extension speaks English, German and Simplified Chinese; a new language is a welcome contribution. It is two files and a line in `scripts/languages.js` (its code and VS Code's language pack), no code:
+The extension speaks English, German, Brazilian Portuguese and Simplified Chinese; a new language is a welcome contribution. It is two files and a line in `scripts/languages.js` (its code and VS Code's language pack), no code:
 
 - `package.nls.<lang>.json`: commands, settings and views (copy `package.nls.json`, translate the values)
 - `l10n/bundle.l10n.<lang>.json`: everything else, messages, questions, quick picks and the webviews (Solution Explorer, NuGet manager, wizards); copy `l10n/bundle.l10n.json`, translate the values

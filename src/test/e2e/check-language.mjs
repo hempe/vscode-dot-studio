@@ -1,4 +1,4 @@
-// VS Code in another display language (PW_LANG, a code of scripts/languages.js: zh-cn, the default, or de; not LANG, which is the
+// VS Code in another display language (PW_LANG, a code of scripts/languages.js: zh-cn, the default, de or pt-br; not LANG, which is the
 // shell's locale) shows the extension in that language: its language pack (MS-CEINTL.vscode-language-pack-...) installed into the test
 // profile's extensions folder, `--locale=<code>`:
 // - the manifest (package.nls.<code>.json): the Solution Explorer's view title and activity bar entry, command titles in the palette,

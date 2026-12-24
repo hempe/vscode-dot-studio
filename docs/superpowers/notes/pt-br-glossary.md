@@ -107,4 +107,12 @@ Sources:
 - EF: Drop Database "Remover Banco de Dados", Bundle Migrations "Empacotar Migrações", Reverse Engineer "Engenharia Reversa" (EF Core Power Tools' own word), "(initial)" "(inicial)".
 - Publish: Self-contained "Autocontido", Framework-dependent "Dependente de estrutura", Target runtime "Runtime de destino", Trim unused code "Cortar código não utilizado"; Image "Imagem".
 - "Frameworks" under Dependencies: VS's pt-br tree says "Estruturas"; the .NET docs often keep "Frameworks".
+- EF migrations bundle: "pacote" collides with NuGet's "Pacote" ("Create Bundle" is "Criar Pacote de Migrações"); leaving "bundle" English would keep them apart.
+- "Tag" (container image tag, XML tag) is "marca", as Microsoft's pt-br docs write it; developers may expect "tag".
+- "Registry" alone (Publish) is "Registro": could be read as the Windows registry; "Registro de contêiner" is clearer where there is room.
+- MVC "Views" / "Razor View": "Exibições" / "Exibição Razor" (VS's scaffolding dialog may say "Modos de exibição").
+- The Options category "Test" is "Teste"; "Verbosity" is "Nível de detalhes"; "severity" is "gravidade" (Error List column); "Connection string" is "cadeia de conexão".
+- "Track Active Item in Solution Explorer" is "Acompanhar Item Ativo no Gerenciador de Soluções" (from memory of VS's Options).
+- "Trim unused code" / "Trimmed": "Cortar código não utilizado" / "Cortado"; the .NET pt-br docs may say "corte" or keep "trimming".
+- Sentences built from English fragments: "{0} {1}s, also in the Solution Explorer" ({1} a severity word) became `{0}: todos do tipo "{1}", também no Gerenciador de Soluções`, as in German.
 - Keys in prose: "Ctrl+F5", "Ctrl+." stay as written (the Brazilian keyboard says Ctrl).
