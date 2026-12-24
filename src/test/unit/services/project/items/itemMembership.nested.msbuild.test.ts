@@ -24,7 +24,7 @@ vi.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 import { Solution } from '../../../../../core/Solution';
 import { SolutionService } from '../../../../../services/solution/solutionService';

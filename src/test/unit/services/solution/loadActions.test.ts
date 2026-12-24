@@ -23,7 +23,7 @@ vi.mock('vscode', () => ({
     commands: { executeCommand: async (...args: unknown[]) => { mockUi.commands.push(args); } },
     workspace: { fs: {}, textDocuments: [] },
     Uri: { file: (p: string) => ({ fsPath: p }) },
-}), { virtual: true });
+}));
 
 const mockSolutionService = {
     active: undefined as unknown,

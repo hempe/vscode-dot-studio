@@ -7,7 +7,7 @@ vi.mock('vscode', () => ({
     EventEmitter: class { private listeners: Array<(e: unknown) => void> = []; event = (l: (e: unknown) => void) => { this.listeners.push(l); return { dispose: () => { } }; }; fire(e: unknown) { this.listeners.forEach(l => l(e)); } dispose() { } },
     extensions: { getExtension: () => undefined },
     window: { showErrorMessage: async () => undefined },
-}), { virtual: true });
+}));
 
 import { runCommandFor } from '../../../../../services/debug/run/runWithoutDebugger';
 

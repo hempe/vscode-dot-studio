@@ -31,7 +31,7 @@ vi.mock('vscode', () => {
         Uri: { file: (fsPath: string) => ({ fsPath }) },
         commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../core/constants', async () => ({
     ...(await vi.importActual('../../../core/constants')),

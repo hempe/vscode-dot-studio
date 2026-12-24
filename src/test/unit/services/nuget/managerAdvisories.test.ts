@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
 const mockRead = vi.fn();
 const whole = (advisories: unknown, complete = true) => ({ advisories, complete });
 vi.mock('../../../../services/nuget/packageAdvisories', async () => ({

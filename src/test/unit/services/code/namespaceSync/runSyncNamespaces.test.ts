@@ -22,7 +22,7 @@ vi.mock('vscode', () => ({
     Position: class { constructor(public line: number, public character: number) { } },
     Range: class { constructor(public start: unknown, public end: unknown) { } },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
+}));
 vi.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
     hasCSharpExtension: () => hasCSharp,
     recommendedCSharpExtension: () => 'muhammad-sammy.csharp',

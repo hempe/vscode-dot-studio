@@ -7,7 +7,7 @@ vi.mock('vscode', () => ({
     window: { createTreeView: () => ({ dispose: () => undefined }) },
     EventEmitter: class { event = () => undefined; fire() { /* none */ } dispose() { /* none */ } },
     Uri: class { },
-}), { virtual: true });
+}));
 
 const activateHttpClient = vi.fn();
 const activateEndpoints = vi.fn();

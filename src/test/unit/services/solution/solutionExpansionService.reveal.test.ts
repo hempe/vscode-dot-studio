@@ -5,7 +5,7 @@ import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const context = () => {
     let saved: NodeIdString[] = [];

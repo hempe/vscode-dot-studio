@@ -48,7 +48,7 @@ vi.mock('vscode', () => {
             fs: { readFile: async (uri: { fsPath: string }) => (await vi.importActual('fs') as typeof import('fs')).readFileSync(uri.fsPath) },
         },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 

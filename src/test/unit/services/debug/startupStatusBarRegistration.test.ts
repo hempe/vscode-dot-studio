@@ -11,7 +11,7 @@ vi.mock('vscode', () => ({
         }),
     },
     commands: { registerCommand: () => ({ dispose: () => { } }) },
-}), { virtual: true });
+}));
 
 const mockSolution = {
     solutionPath: '/ws/App.slnx',

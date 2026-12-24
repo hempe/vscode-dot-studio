@@ -40,7 +40,7 @@ vi.mock('vscode', () => ({
     },
     Uri: { joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }) },
     ViewColumn: { Active: -1 },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
     PanelWebview: { getHtmlForWebview: () => '<html></html>' },

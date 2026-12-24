@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: vi.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: vi.fn() } }));
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 

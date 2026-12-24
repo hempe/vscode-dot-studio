@@ -1,5 +1,5 @@
 // NuGet in project files (outdated underline, hover, version completion): how long it keeps the package details it looked up
-vi.mock('vscode', () => ({ CodeActionKind: { QuickFix: 'quickfix' } }), { virtual: true });
+vi.mock('vscode', () => ({ CodeActionKind: { QuickFix: 'quickfix' } }));
 
 import { describe, expect, it, vi } from "vitest";
 

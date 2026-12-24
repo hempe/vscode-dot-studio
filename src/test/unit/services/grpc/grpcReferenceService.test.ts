@@ -4,7 +4,7 @@ vi.mock('vscode', () => ({
     ProgressLocation: { Notification: 15 },
     EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 

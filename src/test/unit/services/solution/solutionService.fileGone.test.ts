@@ -38,7 +38,7 @@ vi.mock('vscode', () => {
         },
         window: { showErrorMessage: async () => undefined, showWarningMessage: async () => undefined },
     };
-}, { virtual: true });
+});
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { FILE_GONE_MS } from '../../../../core/fileGone';

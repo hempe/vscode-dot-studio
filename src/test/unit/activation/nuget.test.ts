@@ -1,7 +1,7 @@
 // The activation's NuGet wiring (src/activation/nuget.ts): the newer versions under Dependencies > Packages, NuGet in project files,
 // the central package watchers and the NuGet Package Manager's editor. They were closures in activate(), seen only in the real editor.
 const mockOpenListeners: ((document: unknown) => void)[] = [];
-const mockEditors: { viewType: string; provider: { resolveCustomTextEditor(...args: unknown[]): Promise<unknown> }; dispose: jest.Mock }[] = [];
+const mockEditors: { viewType: string; provider: { resolveCustomTextEditor(...args: unknown[]): Promise<unknown> }; dispose: Mock }[] = [];
 const mockOpenDocuments: unknown[] = [];
 
 vi.mock('vscode', () => ({
@@ -22,12 +22,12 @@ vi.mock('vscode', () => ({
         createOutputChannel: () => ({ appendLine: () => undefined, dispose: () => undefined, onDidChangeLogLevel: () => ({ dispose: () => undefined }) }),
     },
     LogLevel: { Off: 0, Trace: 1, Debug: 2, Info: 3, Warning: 4, Error: 5 },
-}), { virtual: true });
+}));
 
 vi.mock('../../../services/nuget/packageNodes', () => ({ setPackageUpdateNotes: vi.fn() }));
 vi.mock('../../../services/nuget/feedAuth', () => ({ setFeedSources: vi.fn() }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { NuGetDeps, projectFileNuGetOnOpen, registerNuGet } from '../../../activation/nuget';
@@ -36,7 +36,7 @@ import { setFeedSources } from '../../../services/nuget/feedAuth';
 import type { PackageUpdateNotes } from '../../../services/nuget/packageUpdateNotes';
 
 /** The notes registerNuGet handed to the package nodes last */
-const notes = () => (setPackageUpdateNotes as jest.Mock).mock.calls.slice(-1)[0][0] as PackageUpdateNotes;
+const notes = () => (setPackageUpdateNotes as Mock).mock.calls.slice(-1)[0][0] as PackageUpdateNotes;
 const packageUpdateNote = (projectPath: string, packageId: string) => notes().noteFor(projectPath, packageId);
 
 const document = (fileName: string, scheme = 'file') => ({ fileName, uri: { scheme } });
@@ -138,7 +138,7 @@ describe('registerNuGet', () => {
     it('hands the package sources to the expired-token message', async () => {
         const { deps } = fakeDeps();
         registerNuGet(deps);
-        await (setFeedSources as jest.Mock).mock.calls.slice(-1)[0][0]();
+        await (setFeedSources as Mock).mock.calls.slice(-1)[0][0]();
         expect(deps.packageSources).toHaveBeenCalled();
     });
 

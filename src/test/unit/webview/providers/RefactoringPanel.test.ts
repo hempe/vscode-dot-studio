@@ -21,7 +21,7 @@ vi.mock('vscode', () => ({
             dispose: () => disposeListener(),
         }),
     },
-}), { virtual: true });
+}));
 
 let palette = { keyword: '#569cd6' };
 vi.mock('../../../../services/refactoring/themeColors', () => ({ activeSyntaxPalette: () => palette }));

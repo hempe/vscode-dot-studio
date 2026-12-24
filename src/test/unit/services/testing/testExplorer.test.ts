@@ -85,7 +85,7 @@ vi.mock('vscode', () => {
             dispose() { }
         },
     };
-}, { virtual: true });
+});
 
 import * as vscode from 'vscode';
 import { waitFor } from '@testing-library/react';

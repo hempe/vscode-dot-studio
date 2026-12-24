@@ -5,7 +5,7 @@ vi.mock('vscode', () => ({
     workspace: { fs: {}, textDocuments: [] },
     Uri: { file: (p: string) => ({ fsPath: p }) },
     l10n: { t: (message: string) => message },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln', projects: new Map() }) },
 }));

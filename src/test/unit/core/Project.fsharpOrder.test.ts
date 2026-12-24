@@ -7,7 +7,7 @@ vi.mock('vscode', () => {
         Uri: { file: (fsPath: string) => ({ fsPath }) },
         commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 

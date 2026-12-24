@@ -1,7 +1,7 @@
 // Issue #32: a solution file replaced on disk (git checkout, an editor's safe write) can be read while it is empty or half
 // written. Such a read must not take the projects away nor save an empty list of unloaded projects (or an open filter's
 // session); the next complete read (a later event, or one retry a moment later) applies.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -35,7 +35,7 @@ vi.mock('vscode', () => {
         window: { showWarningMessage: vi.fn(async () => undefined) },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../core/constants', async () => ({
     ...(await vi.importActual('../../../core/constants')),
@@ -73,7 +73,7 @@ describe.each([
 
     beforeEach(async () => {
         watchers.length = 0;
-        (vscode.window.showWarningMessage as jest.Mock).mockClear();
+        (vscode.window.showWarningMessage as Mock).mockClear();
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-incomplete-')));
         file = path.join(dir, 'App' + extension);
         for (const name of ['Api', 'Web']) {

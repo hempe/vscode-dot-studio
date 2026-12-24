@@ -1,5 +1,5 @@
 // Delete and Remove Link on linked files: SolutionActionService with a stubbed solution, on files in a temp folder
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
@@ -33,7 +33,7 @@ vi.mock('vscode', () => {
             },
         },
     };
-}, { virtual: true });
+});
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { SolutionActionService } from '../../../../services/solution/solutionActionService';
@@ -56,7 +56,7 @@ describe('linked files: Delete and Remove Link', () => {
     let dir: string;
     let shared: string;
     let items: Map<string, ProjectItems | undefined>;
-    let projects: Map<string, { name: string; projectPath: string; reevaluateItems: jest.Mock }>;
+    let projects: Map<string, { name: string; projectPath: string; reevaluateItems: Mock }>;
 
     const addProject = (name: string, content: string, linksShared: boolean) => {
         const projectPath = path.join(dir, name, `${name}.csproj`);

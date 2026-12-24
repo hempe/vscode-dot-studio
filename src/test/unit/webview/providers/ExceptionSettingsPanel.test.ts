@@ -4,7 +4,7 @@ type Listener = (value: any) => any;
 
 interface FakePanel {
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
@@ -55,7 +55,7 @@ vi.mock('vscode', () => {
         ViewColumn: { Active: -1 },
         Uri: { joinPath: () => ({}) },
     };
-}, { virtual: true });
+});
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 vi.mock('../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker', () => ({
     ExceptionBreakpoints: {
@@ -67,7 +67,7 @@ vi.mock('../../../../services/debug/exceptionSettings/exceptionBreakpointsTracke
     },
 }));
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { ExceptionSettingsPanel } from '../../../../webview/providers/ExceptionSettingsPanel';
 

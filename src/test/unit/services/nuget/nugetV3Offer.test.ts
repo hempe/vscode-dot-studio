@@ -6,7 +6,7 @@ import * as path from 'path';
 const showInfo = vi.fn();
 const showError = vi.fn();
 let enabled = true;
-vi.mock('vscode', () => ({ window: { showInformationMessage: (...args: unknown[]) => showInfo(...args), showErrorMessage: (...args: unknown[]) => showError(...args) }, workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('vscode', () => ({ window: { showInformationMessage: (...args: unknown[]) => showInfo(...args), showErrorMessage: (...args: unknown[]) => showError(...args) }, workspace: { workspaceFolders: [] } }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { offerNuGetV3Migration: () => enabled } }));
 vi.mock('../../../../services/nuget/feedAuth', () => ({ isInWorkspace: () => true }));
 

@@ -1,12 +1,12 @@
 // Unload closes the project's editors (asking once to save changed ones), Reload asks to save an unsaved project file — as in Visual Studio
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as path from 'path';
 
 class MockTabInputText {
     constructor(readonly uri: { fsPath: string }) { }
 }
-interface MockDocument { uri: { fsPath: string }; isDirty: boolean; save: jest.Mock }
+interface MockDocument { uri: { fsPath: string }; isDirty: boolean; save: Mock }
 interface MockTab { input: unknown; isDirty: boolean; group: { viewColumn: number } }
 
 const mockUi = {
@@ -37,7 +37,7 @@ vi.mock('vscode', () => ({
     commands: { executeCommand: async (...args: unknown[]) => { mockUi.commands.push(args); mockUi.calls.push(String(args[0])); } },
     workspace: { get textDocuments() { return mockUi.documents; } },
     Uri: { file: (p: string) => ({ fsPath: p }) },
-}), { virtual: true });
+}));
 
 const mockSolutionService = { active: undefined as unknown };
 vi.mock('../../../../services/solution/solutionService', () => ({

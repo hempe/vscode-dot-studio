@@ -1,6 +1,6 @@
 // Set as Startup Project lives in services/debug, not in the model: it writes the Startup configuration, ends a
 // multi-project startup profile; the write reads the startup state back itself (architecture findings #1, #2)
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const mockUpdate = vi.fn<Promise<boolean>, [string, string | undefined, boolean, string | undefined]>();
 const mockChooseSingle = vi.fn<Promise<void>, [string]>();

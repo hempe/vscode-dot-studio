@@ -6,7 +6,7 @@ const checkedRuns: Array<[string, unknown[]]> = [];
 vi.mock('vscode', () => ({
     CodeActionKind: { RefactorExtract: 'refactor.extract', RefactorRewrite: 'refactor.rewrite', RefactorMove: 'refactor.move' },
     Uri: { joinPath: (base: { fsPath: string }, part: string) => ({ fsPath: `${base.fsPath}/${part}` }) },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/refactoring/csharpServer', () => ({
     SERVER_EXTENSION_PATHS: ['out/a.dll'],
     CSharpServer: class { constructor(public paths: string[]) { } },

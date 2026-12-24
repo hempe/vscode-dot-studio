@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 const mockUpdate = vi.fn();
 vi.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { updateStartupConfiguration: (...args: unknown[]) => mockUpdate(...args) } }));
 vi.mock('../../../../services/solution/solutionService', () => ({

@@ -1,11 +1,11 @@
 // The Installed tab: the packages of a project (dotnet list package) and of the open solution (its model)
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }));
 const mockSolution: { current: unknown } = { current: undefined };
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution.current } }));
 vi.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: vi.fn() }));
@@ -20,7 +20,7 @@ vi.mock('../../../../services/project/items/projectItemsService', () => ({
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { PackageInstalledService } from '../../../../services/nuget/packageInstalledService';
 
-const execDotnetMock = execDotnet as jest.Mock;
+const execDotnetMock = execDotnet as Mock;
 
 /** The JSON of `dotnet list package --format json` for one project */
 const listOutput = (projectPath: string, framework = 'net8.0') => JSON.stringify({

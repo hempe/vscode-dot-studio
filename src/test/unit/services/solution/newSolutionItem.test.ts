@@ -37,7 +37,7 @@ vi.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 // Its own template cache: another file's dotnet new rewrites the shared one while this one reads it (#29)
 vi.mock('child_process', () => require('../../testSupport/dotnetCliHome').childProcessWithTestEnv());

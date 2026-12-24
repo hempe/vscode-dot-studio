@@ -1,6 +1,6 @@
 // The editor tabs' shared lifecycle (panelHost.ts): how a tab is made, answers its page, keeps one tab per key, follows the
 // open solution and lets go of everything it listened to when it closes
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -13,7 +13,7 @@ interface FakePanel {
     column: unknown;
     options: any;
     posted: unknown[];
-    reveal: jest.Mock;
+    reveal: Mock;
     webview: { html: string; postMessage(message: unknown): Promise<boolean>; onDidReceiveMessage(listener: Listener): { dispose(): void } };
     receive(request: unknown): Promise<unknown[]>;
     receivers(): number;
@@ -50,7 +50,7 @@ vi.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1, Beside: -2 },
     Uri: { joinPath: (base: { path: string }, ...parts: string[]) => ({ path: [base.path, ...parts].join('/') }) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: (...args: unknown[]) => mockShell(...args) } }));
 
 import { followActiveSolution, OpenPanels, PanelHost } from '../../../../webview/providers/panelHost';
@@ -61,7 +61,7 @@ type Req = { type: 'ready' } | { type: 'save' } | { type: 'go' } | { type: 'set'
 const requests: MessageSchema<Req> = { ready: {}, save: {}, go: {}, set: { key: is.string } };
 
 const extensionUri = { path: '/ext' } as never;
-const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn(), trace: vi.fn() } as unknown as Logger & { error: jest.Mock };
+const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn(), trace: vi.fn() } as unknown as Logger & { error: Mock };
 const last = () => mockPanels[mockPanels.length - 1];
 const disposable = () => ({ dispose: vi.fn() });
 
@@ -267,7 +267,7 @@ describe('followActiveSolution', () => {
         const host = new PanelHost({ viewType: 'x', title: 'X', extensionUri, log });
         const source = fakeSource();
         source.active = 'one';
-        const watched: Record<string, { dispose: jest.Mock }> = {};
+        const watched: Record<string, { dispose: Mock }> = {};
         const changed = vi.fn();
         followActiveSolution(host, source, solution => [watched[solution as string] = disposable()], changed);
         expect(Object.keys(watched)).toEqual(['one']);
@@ -287,7 +287,7 @@ describe('followActiveSolution', () => {
         expect(watch).not.toHaveBeenCalled();
         source.active = 'one';
         source.fire();
-        const [watcher] = (watch.mock.results[0].value as { dispose: jest.Mock }[]);
+        const [watcher] = (watch.mock.results[0].value as { dispose: Mock }[]);
         host.dispose();
         expect(watcher.dispose).toHaveBeenCalled();
         expect(source.listening()).toBe(0);

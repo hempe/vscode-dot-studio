@@ -3,7 +3,7 @@ type Listener = (value: any) => any;
 
 interface FakePanel {
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
@@ -61,10 +61,10 @@ vi.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
     env: { language: 'en' },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 
 import { OptionsPanel } from '../../../../webview/providers/OptionsPanel';
 

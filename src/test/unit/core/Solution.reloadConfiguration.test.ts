@@ -1,6 +1,6 @@
 // A reload of the solution file shows the projects' items in the active configuration again only when the configurations or
 // their project mappings changed: every other edit (Add Solution Folder, a project added) re-read every project's open folders (#37)
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -35,7 +35,7 @@ vi.mock('vscode', () => {
         window: { showWarningMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../core/constants', async () => ({
     ...(await vi.importActual('../../../core/constants')),
@@ -55,7 +55,7 @@ describe('Solution reload and the active configuration', () => {
     let dir: string;
     let file: string;
     let solution: Solution | undefined;
-    let shown: jest.SpyInstance;
+    let shown: MockInstance;
 
     beforeEach(() => {
         watchers.length = 0;

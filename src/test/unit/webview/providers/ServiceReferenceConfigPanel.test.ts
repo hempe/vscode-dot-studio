@@ -1,5 +1,5 @@
 // Configure Service Reference on the host: the tab's messages (ready, browse, save, cancel), validation, the reference list
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -10,7 +10,7 @@ type Listener = (value: any) => any;
 interface FakePanel {
     title: string;
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     disposed: boolean;
     receive(request: unknown): Promise<void>;
     dispose(): void;
@@ -59,7 +59,7 @@ vi.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
     PanelWebview: { getHtmlForWebview: () => '<html></html>' },

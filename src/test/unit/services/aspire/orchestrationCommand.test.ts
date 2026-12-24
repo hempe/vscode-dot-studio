@@ -21,7 +21,7 @@ vi.mock('vscode', () => ({
     workspace: { textDocuments: openDocuments },
     ProgressLocation: { Notification: 15 },
     env: { language: 'en' },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/templates/templateService', () => ({ dotnet: vi.fn() }));
 vi.mock('../../../../services/templates/templateCache', () => ({ readTemplates: vi.fn(), forgetTemplates: vi.fn() }));
 vi.mock('../../../../services/debug/aspire/aspireHints', () => ({ showAppHostHints: vi.fn() }));

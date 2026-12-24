@@ -1,5 +1,5 @@
 // Opening a solution filter (.slnf): its solution opens with only the filter's projects loaded, and the filter is remembered
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -25,7 +25,7 @@ vi.mock('vscode', () => {
             showWarningMessage: async () => undefined,
         },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../../services/solution/slnxMigration', () => ({
     offerSlnxMigration: vi.fn(async () => undefined),
@@ -59,7 +59,7 @@ describe('SolutionService.openSolution with a solution filter', () => {
     let api: string;
     let filter: string;
     let remembered: string[];
-    let evaluate: jest.SpyInstance;
+    let evaluate: MockInstance;
 
     beforeEach(() => {
         evaluate = vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);

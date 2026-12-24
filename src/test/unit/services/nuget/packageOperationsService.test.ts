@@ -1,21 +1,21 @@
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
 vi.mock('../../../../services/nuget/dotnetCli', async () => ({
     ...(await vi.importActual('../../../../services/nuget/dotnetCli')),
     execDotnet: vi.fn()
 }));
 vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedInOutput: vi.fn() }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { reportRejectedInOutput } from '../../../../services/nuget/feedAuth';
 import { PackageOperationsService } from '../../../../services/nuget/packageOperationsService';
 
-const run = execDotnet as jest.Mock;
+const run = execDotnet as Mock;
 const ok = (stdout = '', stderr = '') => run.mockResolvedValueOnce({ stdout, stderr });
 const fail = (message: string, extra: Record<string, string> = {}) => run.mockRejectedValueOnce(Object.assign(new Error(message), extra));
 
-beforeEach(() => { run.mockReset(); (reportRejectedInOutput as jest.Mock).mockReset(); });
+beforeEach(() => { run.mockReset(); (reportRejectedInOutput as Mock).mockReset(); });
 
 describe('PackageOperationsService', () => {
     describe('installPackage', () => {
@@ -39,7 +39,7 @@ describe('PackageOperationsService', () => {
             expect(result).toMatchObject({ success: false, packageId: 'X', projectPath: '/w/App.csproj' });
             // the reason from the CLI's output, not only "Command failed"
             expect(result.message).toBe('Error installing X: NU1301: Unable to load the service index');
-            expect((reportRejectedInOutput as jest.Mock).mock.calls[0][0]).toContain('NU1301');
+            expect((reportRejectedInOutput as Mock).mock.calls[0][0]).toContain('NU1301');
         });
     });
 

@@ -11,7 +11,7 @@ const fire = (name: string, value?: unknown) => [...(listeners[name] ?? [])].for
 interface FakePanel {
     title: string;
     closed: boolean;
-    reveal: jest.Mock;
+    reveal: Mock;
     posted: any[];
     receive(request: unknown): void;
     dispose(): void;
@@ -67,12 +67,12 @@ vi.mock('vscode', () => ({
     Range: class { constructor(readonly startLine: number, readonly startCharacter: number, readonly endLine: number, readonly endCharacter: number) { } },
     ViewColumn: { Beside: -2 },
     Uri: { joinPath: () => ({}) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 vi.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
 const ownFiles = new Set<string>();
 vi.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
-let mockSolution: { solutionPath: string; projects: Map<string, { reevaluateItems: jest.Mock }>; onDidChange(listener: Listener): { dispose(): void } } | undefined;
+let mockSolution: { solutionPath: string; projects: Map<string, { reevaluateItems: Mock }>; onDidChange(listener: Listener): { dispose(): void } } | undefined;
 const solutionOf = (solutionPath: string, projects: string[]) =>
     ({ solutionPath, projects: new Map(projects.map(project => [project, { reevaluateItems: vi.fn(async () => undefined) }])), onDidChange: on(`solutionChange:${solutionPath}`) });
 let mockSwitching = false;
@@ -84,7 +84,7 @@ vi.mock('../../../../services/solution/solutionService', () => ({
     },
 }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -263,7 +263,7 @@ describe('FilePropertiesPanel', () => {
         panels[0].receive({ type: 'openFile', file: project, line: 7 });
         await settle();
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith(project);
-        const calls = (vscode.window.showTextDocument as jest.Mock).mock.calls;
+        const calls = (vscode.window.showTextDocument as Mock).mock.calls;
         expect(calls[calls.length - 1][1].selection).toEqual(expect.objectContaining({ startLine: 7, endLine: 7 }));
     });
 

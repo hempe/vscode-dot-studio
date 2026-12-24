@@ -13,7 +13,7 @@ vi.mock('vscode', () => ({
         showTextDocument: async (uri: { fsPath: string }) => { ui.shown.push(uri.fsPath); },
     },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 
 import { manageUserSecrets } from '../../../../services/project/userSecrets';
 

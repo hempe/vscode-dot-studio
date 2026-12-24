@@ -15,9 +15,9 @@ vi.mock('vscode', () => ({
             return { ...watcher, onDidCreate: on('created'), onDidChange: on('changed'), onDidDelete: on('deleted') };
         },
     },
-}), { virtual: true });
+}));
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { buildPropsChanged, launchSettingsChanged, registerWatchers, solutionOrProjectFileChanged, WatcherDeps } from '../../../activation/watchers';
 
@@ -25,7 +25,7 @@ const uri = (fsPath: string) => (({
     fsPath
 }) as never);
 
-function fakeDeps(overrides: Partial<WatcherDeps> = {}): WatcherDeps & Record<string, jest.Mock> {
+function fakeDeps(overrides: Partial<WatcherDeps> = {}): WatcherDeps & Record<string, Mock> {
     return {
         rootOf: vi.fn(() => '/repo'),
         refreshTree: vi.fn(),
@@ -41,7 +41,7 @@ function fakeDeps(overrides: Partial<WatcherDeps> = {}): WatcherDeps & Record<st
         reevaluateProjectsUsing: vi.fn(async () => undefined),
         reevaluateAllProjects: vi.fn(async () => undefined),
         ...overrides,
-    } as unknown as WatcherDeps & Record<string, jest.Mock>;
+    } as unknown as WatcherDeps & Record<string, Mock>;
 }
 
 describe('Directory.Build.props/targets and Directory.Packages.props', () => {

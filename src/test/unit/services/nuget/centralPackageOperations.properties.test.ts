@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ window: { showWarningMessage: vi.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ window: { showWarningMessage: vi.fn() } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { OperationsHost, changePackageVersions, consolidatePackages } from '../../../../services/nuget/centralPackageOperations';
@@ -30,7 +30,7 @@ describe('central versions written as properties (operations, real files)', () =
         }), csproj(name)) as ProjectPackages,
     }));
 
-    let host: jest.Mocked<OperationsHost>;
+    let host: Mocked<OperationsHost>;
     beforeEach(() => {
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cpm-properties-')));
         fs.writeFileSync(props(), `<Project>

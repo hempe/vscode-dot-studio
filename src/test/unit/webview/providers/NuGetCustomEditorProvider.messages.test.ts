@@ -11,7 +11,7 @@ vi.mock('vscode', () => ({
         joinPath: vi.fn(() => ({})),
         from: ({ scheme, path, query }: { scheme: string; path: string; query: string }) => ({ scheme, path, query, toString: () => `${scheme}:${path}?${query}` }),
     },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
 vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
 vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => ({
@@ -42,7 +42,7 @@ vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
     solutionProjectStates: vi.fn(async () => [{ name: 'A', path: '/repo/A/A.csproj' }]),
 }));
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as vscode from 'vscode';
 import { waitFor } from '@testing-library/react';
@@ -55,7 +55,7 @@ import { PackageBrowseService } from '../../../../services/nuget/packageBrowseSe
 import { dependencyPaths, readPackageGraphs } from '../../../../services/nuget/packageGraph';
 import { setUpdatesBlocked } from '../../../../services/nuget/centralPackageOperations';
 
-const mocked = (fn: unknown) => fn as jest.Mock;
+const mocked = (fn: unknown) => fn as Mock;
 const showErrorMessage = mocked(vscode.window.showErrorMessage);
 const executeCommand = mocked(vscode.commands.executeCommand);
 const data = (version: string) => ({ installedPackages: [{ id: 'Serilog', currentVersion: version }], outdatedPackages: [], transitivePackages: [], consolidatePackages: [], projects: [] });
@@ -63,7 +63,7 @@ const data = (version: string) => ({ installedPackages: [{ id: 'Serilog', curren
 let lateSources: (packageId: string) => void;
 let provider: NuGetCustomEditorProvider;
 
-interface Editor { webview: { postMessage: jest.Mock }; panel: { active: boolean }; send(message: unknown): Promise<void>; close(): void; sent(type?: string): any[] }
+interface Editor { webview: { postMessage: Mock }; panel: { active: boolean }; send(message: unknown): Promise<void>; close(): void; sent(type?: string): any[] }
 
 /** Opens a manager on the document URI (as VS Code does for openWith) and lets its first data go out */
 async function openEditor(uri: { toString(): string; query: string } = { toString: () => 'untitled:NuGet.nuget', query: 'context=solution&target=%2Frepo%2FApp.sln' }, active = true, waitForData = true): Promise<Editor> {

@@ -15,7 +15,7 @@ vi.mock('vscode', () => ({
         },
     },
     window: { showWarningMessage: async (message: string) => { questions.push(message); return answer; } },
-}), { virtual: true });
+}));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

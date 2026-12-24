@@ -10,7 +10,7 @@ vi.mock('vscode', () => {
         Uri: { file: (fsPath: string) => ({ fsPath }) },
         commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
 // The project must not reach the active solution for its framework
 vi.mock('../../../services/solution/solutionService', () => ({

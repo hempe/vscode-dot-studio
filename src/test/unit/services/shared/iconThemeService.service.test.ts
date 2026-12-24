@@ -38,7 +38,7 @@ vi.mock('vscode', () => {
             onDidChange: subscribe(mockListeners.extensions),
         },
     };
-}, { virtual: true });
+});
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

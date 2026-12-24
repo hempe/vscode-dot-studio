@@ -21,7 +21,7 @@ vi.mock('vscode', () => ({
         },
         showErrorMessage: async (message: string) => { ui.messages.push(message); },
     },
-}), { virtual: true });
+}));
 
 import { offerSlnxMigration, SlnxMigration } from '../../../../services/solution/slnxMigration';
 

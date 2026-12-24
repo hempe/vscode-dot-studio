@@ -1,5 +1,5 @@
 // The tree follows the active solution configuration: switching it (or its mapping) evaluates the projects again
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -34,7 +34,7 @@ vi.mock('vscode', () => {
         window: { showWarningMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../core/constants', async () => ({
     ...(await vi.importActual('../../../core/constants')),
@@ -51,7 +51,7 @@ describe('Solution and the active configuration', () => {
     let file: string;
     let api: string;
     let solution: Solution | undefined;
-    let evaluate: jest.SpyInstance;
+    let evaluate: MockInstance;
 
     beforeEach(() => {
         watchers.length = 0;

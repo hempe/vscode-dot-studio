@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const env = { projects: [] as any[] };
 vi.mock('../../../../services/solution/solutionService', () => ({

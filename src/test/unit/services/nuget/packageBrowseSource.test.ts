@@ -1,5 +1,5 @@
 // Browse searches the source the dropdown names (Visual Studio's "Package source")
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
 

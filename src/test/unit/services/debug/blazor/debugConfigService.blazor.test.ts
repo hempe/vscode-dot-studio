@@ -34,7 +34,7 @@ vi.mock('vscode', () => ({
         },
     },
     ConfigurationTarget: { Global: 1, Workspace: 2 },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../../services/debug/blazor/chromiumBrowser', () => ({
     findChromiumBrowser: () => env.browser,

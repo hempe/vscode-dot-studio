@@ -23,7 +23,7 @@ vi.mock('vscode', () => {
         window: { showWarningMessage: async () => undefined, showInformationMessage: async () => undefined, showErrorMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../core/constants', async () => ({
     ...(await vi.importActual('../../../core/constants')),

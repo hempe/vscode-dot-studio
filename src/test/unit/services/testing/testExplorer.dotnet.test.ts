@@ -66,7 +66,7 @@ vi.mock('vscode', () => {
         workspace: { workspaceFolders: undefined, saveAll: async () => true, getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 import * as vscode from 'vscode';
 import { TestExplorer } from '../../../../services/testing/testExplorer';

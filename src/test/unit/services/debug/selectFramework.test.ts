@@ -5,7 +5,7 @@ vi.mock('vscode', () => ({
         showInformationMessage: (...args: unknown[]) => mockInfo(...args),
         showQuickPick: (...args: unknown[]) => mockQuickPick(...args),
     },
-}), { virtual: true });
+}));
 let mockSolution: object | undefined;
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution } }));
 

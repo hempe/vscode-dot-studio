@@ -1,7 +1,7 @@
 // The Sources tab messages: only with the setting, validated and confirmed on the host
 let enabled = false;
 const mockVscode = { showWarningMessage: vi.fn() };
-vi.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: vi.fn(() => ({})) } }), { virtual: true });
+vi.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: vi.fn(() => ({})) } }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => enabled } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
@@ -22,7 +22,7 @@ vi.mock('../../../../services/nuget/sourceManagement', async () => ({
     listManagedSources: () => mockManage.listManagedSources()
 }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 
@@ -35,7 +35,7 @@ const open = async () => {
     webview.postMessage.mockClear();
     return { webview, send: (message: unknown) => receive(message) };
 };
-const replies = (webview: { postMessage: jest.Mock }) => webview.postMessage.mock.calls.map(([m]) => m).filter(m => m.type === 'packageSources');
+const replies = (webview: { postMessage: Mock }) => webview.postMessage.mock.calls.map(([m]) => m).filter(m => m.type === 'packageSources');
 
 beforeEach(() => { enabled = true; Object.values(mockManage).forEach(mock => mock.mockClear()); mockVscode.showWarningMessage.mockReset(); });
 

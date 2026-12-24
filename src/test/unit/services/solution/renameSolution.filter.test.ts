@@ -10,7 +10,7 @@ vi.mock('vscode', () => ({
     commands: { executeCommand: async () => undefined },
     workspace: { getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }), textDocuments: [] },
     Uri: { file: (p: string) => ({ fsPath: p }) },
-}), { virtual: true });
+}));
 
 const mockOpened: string[] = [];
 vi.mock('../../../../services/solution/solutionService', () => ({

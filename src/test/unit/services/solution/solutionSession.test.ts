@@ -28,7 +28,7 @@ vi.mock('vscode', () => {
         },
         window: { showErrorMessage: async () => undefined, showWarningMessage: async () => undefined },
     };
-}, { virtual: true });
+});
 
 import { SolutionService, SolutionSession } from '../../../../services/solution/solutionService';
 

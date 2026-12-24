@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from "vitest";
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ window: { showWarningMessage: vi.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ window: { showWarningMessage: vi.fn() } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { OperationsHost, changePackageVersions } from '../../../../services/nuget/centralPackageOperations';
@@ -26,7 +26,7 @@ describe('central versions written as properties (real MSBuild)', () => {
         return Object.fromEntries(await Promise.all(['A', 'B'].map(async name =>
             [name, (await service.evaluatePackages(csproj(name)))?.references.map(reference => `${reference.id} ${reference.version}`)])));
     };
-    const host = (answer: string | undefined): jest.Mocked<OperationsHost> => ({
+    const host = (answer: string | undefined): Mocked<OperationsHost> => ({
         ask: vi.fn().mockResolvedValue(answer),
         states: vi.fn().mockImplementation(async () => {
             const service = new ProjectItemsService();

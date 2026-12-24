@@ -4,7 +4,7 @@ import { spawnSync } from 'child_process';
 /**
  * Tests that run the real dotnet CLI or MSBuild. A whole file of them is named `*.dotnet.test.ts` or
  * `*.msbuild.test.ts`; single ones in a file of fast tests use `withDotnet` from here. `npm run test:fast`
- * (`jest.fast.config.js`) leaves both out: it skips the named files and sets `SHINOBI_TEST_FAST=1`, which skips
+ * (`vitest.fast.config.mts`) leaves both out: it skips the named files and sets `SHINOBI_TEST_FAST=1`, which skips
  * `withDotnet` tests. `npm test` and CI run all of them. `build/dotnetTestNames.test.ts` checks that no other test file
  * starts dotnet on its own.
  */
@@ -14,7 +14,7 @@ export const fastRun = process.env.SHINOBI_TEST_FAST === '1';
 export const hasDotnet = !fastRun && spawnSync('dotnet', ['--version']).status === 0;
 
 /** `test`, or `test.skip` without dotnet or in the fast run */
-export const withDotnet: jest.It = hasDotnet ? test : test.skip;
+export const withDotnet: typeof test = hasDotnet ? test : test.skip;
 
 /** `describe`, or `describe.skip` without dotnet or in the fast run */
-export const describeWithDotnet: jest.Describe = hasDotnet ? describe : describe.skip;
+export const describeWithDotnet: typeof describe = hasDotnet ? describe : describe.skip;

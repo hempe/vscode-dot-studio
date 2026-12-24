@@ -6,7 +6,7 @@ import { withDotnet } from '../../testSupport/dotnet';
 
 vi.mock('vscode', () => ({
     window: { createOutputChannel: () => ({ appendLine: () => { } }) },
-}), { virtual: true });
+}));
 
 import { createSolutionWithProject } from '../../../../services/templates/templateService';
 const consoleTemplate = { identity: 'Microsoft.Common.Console.CSharp', name: 'Console App', shortName: 'console', description: '', language: 'C#', type: 'project', tags: [], options: [] };

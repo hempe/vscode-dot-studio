@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined } }));
 
 import { readStartupFiles, StartupState } from '../../../../services/debug/startupState';
 import { NO_STARTUP, StartupSnapshot } from '../../../../services/debug/launch/startupBuild';

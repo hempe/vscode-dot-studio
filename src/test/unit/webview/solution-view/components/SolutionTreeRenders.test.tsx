@@ -1,6 +1,6 @@
 // Big solutions (docs/solution-explorer.md, "Large solutions"): a click or a key in the tree renders the rows it changes, not every
 // row of the tree. Every render of a row asks dropRules.isDraggable once, so its calls count the rows React rendered.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { act, fireEvent, render } from '@testing-library/react';
 import { SolutionTree } from '../../../../../webview/solution-view/components/SolutionTree';
@@ -12,7 +12,7 @@ vi.mock('../../../../../core/dropRules', async () => {
     const actual = await vi.importActual('../../../../../core/dropRules');
     return { ...actual, isDraggable: vi.fn(actual.isDraggable) };
 });
-const isDraggable = require('../../../../../core/dropRules').isDraggable as jest.Mock;
+const isDraggable = require('../../../../../core/dropRules').isDraggable as Mock;
 
 const id = (s: string) => s as NodeIdString;
 /** A solution with 10 open solution folders of 20 projects, the first project open with 5 files: 217 rows */

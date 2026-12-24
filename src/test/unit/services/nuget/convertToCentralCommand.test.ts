@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ window: {} }), { virtual: true });
+vi.mock('vscode', () => ({ window: {} }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { ConvertHost, convertToCentralPackageManagement } from '../../../../services/nuget/convertToCentralCommand';
@@ -21,7 +21,7 @@ ${references}
 
 describe('Convert to Central Package Management (the command)', () => {
     let root: string;
-    let host: jest.Mocked<ConvertHost>;
+    let host: Mocked<ConvertHost>;
     const write = (relative: string, text: string) => {
         const file = path.join(root, relative);
         fs.mkdirSync(path.dirname(file), { recursive: true });

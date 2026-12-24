@@ -22,7 +22,7 @@ vi.mock('vscode', () => {
         window: { showInformationMessage: async () => undefined, showWarningMessage: async () => undefined, showErrorMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
 vi.mock('../../../core/constants', async () => ({

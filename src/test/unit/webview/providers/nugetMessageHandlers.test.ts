@@ -5,7 +5,7 @@ const mockWindow = {
     showWarningMessage: vi.fn(),
     showErrorMessage: vi.fn(),
 };
-vi.mock('vscode', () => ({ window: mockWindow, ProgressLocation: { Notification: 15 } }), { virtual: true });
+vi.mock('vscode', () => ({ window: mockWindow, ProgressLocation: { Notification: 15 } }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => true } }));
 const mockSolution: { active: unknown; folder: unknown } = { active: undefined, folder: undefined };
 vi.mock('../../../../services/solution/solutionService', () => ({
@@ -26,7 +26,7 @@ vi.mock('../../../../services/nuget/sourceManagement', async () => ({
     setSourceEnabled: vi.fn(async () => { throw new Error('locked config'); })
 }));
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
@@ -36,16 +36,16 @@ import {
     handleGetConsolidatePackages, handleInstallPackage, handleSearchPackages, handleSources, handleUninstallPackage,
 } from '../../../../webview/providers/nuget/nugetMessageHandlers';
 
-const manager = NuGetManagerService as unknown as Record<'getSolutionNuGetData' | 'getProjectNuGetData' | 'searchPackages' | 'usesNuGetOrg', jest.Mock>;
-const discover = SolutionService.discoverAndInitializeSolution as jest.Mock;
-const change = changePackageVersions as jest.Mock;
-const consolidate = consolidatePackages as jest.Mock;
-const uninstall = uninstallPackages as jest.Mock;
+const manager = NuGetManagerService as unknown as Record<'getSolutionNuGetData' | 'getProjectNuGetData' | 'searchPackages' | 'usesNuGetOrg', Mock>;
+const discover = SolutionService.discoverAndInitializeSolution as Mock;
+const change = changePackageVersions as Mock;
+const consolidate = consolidatePackages as Mock;
+const uninstall = uninstallPackages as Mock;
 
 const solution = { type: 'solution' as const, target: '/repo/App.sln' };
 const project = { type: 'project' as const, target: '/repo/App/App.csproj' };
 const host = { update: vi.fn(async () => undefined) };
-let webview: { postMessage: jest.Mock };
+let webview: { postMessage: Mock };
 const sent = (type: string) => webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.type === type);
 const lastSent = (type: string) => sent(type).slice(-1)[0];
 

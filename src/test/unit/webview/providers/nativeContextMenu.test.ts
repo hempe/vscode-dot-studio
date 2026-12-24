@@ -7,7 +7,7 @@ vi.mock('vscode', () => ({
             return { dispose: vi.fn() };
         }),
     },
-}), { virtual: true });
+}));
 
 import { beforeEach, describe, expect, test, vi } from "vitest";
 

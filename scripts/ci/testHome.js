@@ -1,4 +1,4 @@
-// Jest's globalSetup (jest.config.js): the tests never read or change the user's dotnet and NuGet state. Before Jest starts its
+// Vitest's globalSetup (vitest.config.mts): the tests never read or change the user's dotnet and NuGet state. Before Vitest starts its
 // workers (they and every `dotnet` a test starts inherit this environment), HOME and DOTNET_CLI_HOME become a folder of this run
 // (deleted at its end): the user's NuGet.Config with its feed credentials, global tools, user secrets and the template cache stay out
 // of reach. The package cache is one of the tests (shared by runs, a package downloads once), never the user's; on Windows
@@ -39,7 +39,10 @@ module.exports = async function isolateHome() {
     }
     const userTools = path.resolve(realHome, '.dotnet', 'tools');
     process.env.PATH = (process.env.PATH ?? '').split(path.delimiter).filter(dir => !dir || path.resolve(dir) !== userTools).join(path.delimiter);
-    process.on('exit', () => {
+    // Vitest's teardown at the end of the run (process.on('exit') as well: a run stopped with Ctrl+C)
+    const remove = () => {
         try { fs.rmSync(home, { recursive: true, force: true }); } catch { /* a dotnet build server still holds a file (Windows) */ }
-    });
+    };
+    process.on('exit', remove);
+    return remove;
 };

@@ -12,7 +12,7 @@ vi.mock('vscode', () => ({
         showInformationMessage: async () => { ui.offered++; return undefined; },
     },
     commands: { executeCommand: async () => undefined },
-}), { virtual: true });
+}));
 
 import { waitFor } from '@testing-library/react';
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';

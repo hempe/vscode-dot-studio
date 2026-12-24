@@ -39,7 +39,7 @@ vi.mock('vscode', () => ({
     },
     extensions: { getExtension: (id: string) => env.extensions.get(id) },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

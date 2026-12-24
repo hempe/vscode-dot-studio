@@ -11,7 +11,7 @@ vi.mock('vscode', () => ({
     extensions: {
         get all() { return mockExtensions; },
     },
-}), { virtual: true });
+}));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

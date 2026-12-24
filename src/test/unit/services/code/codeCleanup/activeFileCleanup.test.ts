@@ -8,7 +8,7 @@ vi.mock('vscode', () => ({
         showInformationMessage: (...a: unknown[]) => showInformationMessage(...a),
         get activeTextEditor() { return activeEditor; },
     },
-}), { virtual: true });
+}));
 vi.mock('../../../../../services/templates/templateService', () => ({ projectForPath: (...a: unknown[]) => projectForPath(...a) }));
 vi.mock('../../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: (...a: unknown[]) => runCodeCleanup(...a) }));
 

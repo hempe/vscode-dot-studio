@@ -1,17 +1,17 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const watcher = () => ({ onDidChange: vi.fn(), onDidCreate: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
-const env = { roots: [] as string[], projects: [] as { projectPath: string; reevaluateItems?: jest.Mock }[], open: true, solutionChanged: [] as (() => void)[] };
+const env = { roots: [] as string[], projects: [] as { projectPath: string; reevaluateItems?: Mock }[], open: true, solutionChanged: [] as (() => void)[] };
 vi.mock('vscode', () => ({
     workspace: {
         createFileSystemWatcher: vi.fn(() => watcher()),
         get workspaceFolders() { return env.roots.map(fsPath => ({ uri: { fsPath } })); },
     },
     RelativePattern: class { constructor(public base: string, public pattern: string) { } },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => env.open ? { projects: new Map(env.projects.map(project => [project.projectPath, project])) } : undefined,
@@ -76,7 +76,7 @@ describe('CentralPackageWatchers', () => {
         packages = new Map();
         vi.spyOn(ProjectItemsService.instance, 'onDidEvaluate').mockImplementation(callback => { listener = () => callback(''); return { dispose: vi.fn() }; });
         vi.spyOn(ProjectItemsService.instance, 'packages').mockImplementation(projectPath => packages.get(projectPath));
-        (vscode.workspace.createFileSystemWatcher as jest.Mock).mockClear();
+        (vscode.workspace.createFileSystemWatcher as Mock).mockClear();
     });
     afterEach(() => {
         fs.rmSync(dir, { recursive: true, force: true });
@@ -95,9 +95,9 @@ describe('CentralPackageWatchers', () => {
     test('an imported props file gets a watcher, which goes when no project uses the file any more', () => {
         const watchers = new CentralPackageWatchers(vi.fn());
         evaluated(path.join(dir, 'Directory.Packages.props'), path.join(dir, 'build', 'Versions.props'));
-        const created = (vscode.workspace.createFileSystemWatcher as jest.Mock).mock.results;
+        const created = (vscode.workspace.createFileSystemWatcher as Mock).mock.results;
         expect(created).toHaveLength(1);
-        expect((vscode.workspace.createFileSystemWatcher as jest.Mock).mock.calls[0][0]).toEqual({ base: path.join(dir, 'build'), pattern: 'Versions.props' });
+        expect((vscode.workspace.createFileSystemWatcher as Mock).mock.calls[0][0]).toEqual({ base: path.join(dir, 'build'), pattern: 'Versions.props' });
         evaluated(path.join(dir, 'Directory.Packages.props'));
         expect(created[0].value.dispose).toHaveBeenCalled();
         watchers.dispose();
@@ -118,7 +118,7 @@ describe('CentralPackageWatchers', () => {
         watchers.dispose();
     });
 
-    const createdWatchers = () => (vscode.workspace.createFileSystemWatcher as jest.Mock).mock;
+    const createdWatchers = () => (vscode.workspace.createFileSystemWatcher as Mock).mock;
 
     test('a change seen by a watcher evaluates again the projects that use the changed file', () => {
         const reevaluate = vi.fn().mockResolvedValue(undefined);

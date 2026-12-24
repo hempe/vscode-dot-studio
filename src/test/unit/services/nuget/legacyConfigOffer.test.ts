@@ -12,7 +12,7 @@ vi.mock('vscode', () => ({
         showErrorMessage: async (message: string) => { ui.errors.push(message); return undefined; },
     },
     workspace: { getConfiguration: () => ({ get: (_key: string, fallback: unknown) => ui.enabled ?? fallback }) },
-}), { virtual: true });
+}));
 
 import { LegacyConfigOffer, offerLegacyConfigMove } from '../../../../services/nuget/legacyConfigOffer';
 

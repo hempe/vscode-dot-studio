@@ -31,7 +31,7 @@ vi.mock('vscode', () => ({
             mockUi.tasks.push(task);
         },
     },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => mockSolution.current, saveTemporaryAs: mockRecord('saveTemporaryAs') },

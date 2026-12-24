@@ -29,7 +29,7 @@ vi.mock('vscode', () => {
             showWarningMessage: async () => undefined,
         },
     };
-}, { virtual: true });
+});
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';

@@ -1,5 +1,5 @@
 // The row under the mouse gets its highlight without rendering the tree (review A3-8)
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { act, fireEvent, render } from '@testing-library/react';
 import { SolutionTree } from '../../../../webview/solution-view/components/SolutionTree';
@@ -9,7 +9,7 @@ vi.mock('../../../../core/dropRules', async () => {
     const actual = await vi.importActual('../../../../core/dropRules');
     return { ...actual, isDraggable: vi.fn(actual.isDraggable) };
 });
-const isDraggable = require('../../../../core/dropRules').isDraggable as jest.Mock;
+const isDraggable = require('../../../../core/dropRules').isDraggable as Mock;
 
 const projects = [
     { nodeId: 'a', type: 'project', name: 'First', fileName: 'First.csproj', expanded: false, hasChildren: false },

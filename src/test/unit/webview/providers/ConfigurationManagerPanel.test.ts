@@ -1,5 +1,5 @@
 // The Configuration Manager tab on the host: what its messages change in the solution file, and the grid it sends back
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -10,7 +10,7 @@ type Listener = (value: any) => any;
 interface FakePanel {
     title: string;
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
@@ -51,7 +51,7 @@ vi.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: vi.fn(), setPlatform: vi.fn() };
 vi.mock('../../../../services/build/buildConfiguration', () => ({

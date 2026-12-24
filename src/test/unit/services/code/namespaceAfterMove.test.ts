@@ -54,7 +54,7 @@ vi.mock('vscode', () => {
         commands: { executeCommand: async () => undefined },
         extensions: { getExtension: (id: string) => (ui.csharp && id === 'muhammad-sammy.csharp' ? {} : undefined) },
     };
-}, { virtual: true });
+});
 
 import { namespaceChangesAfterMove, updateNamespacesAfterMove } from '../../../../services/code/namespaceAfterMove';
 import { SolutionService } from '../../../../services/solution/solutionService';

@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({ commands: { executeCommand: vi.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ commands: { executeCommand: vi.fn() } }));
 
 import { beforeEach, describe, expect, test, vi } from "vitest";
 

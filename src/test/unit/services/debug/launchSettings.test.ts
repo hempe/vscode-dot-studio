@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

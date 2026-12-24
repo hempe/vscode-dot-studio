@@ -31,7 +31,7 @@ vi.mock('vscode', () => {
             showSaveDialog: async () => ui.saveTo ? { fsPath: ui.saveTo } : undefined,
         },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../../core/constants', async () => ({
     ...(await vi.importActual('../../../../core/constants')),

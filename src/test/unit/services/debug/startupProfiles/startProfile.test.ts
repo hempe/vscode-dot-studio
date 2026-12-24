@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 vi.mock('../../../../../services/debug/debugConfigService', () => ({ DebugConfigService: {} }));
 vi.mock('../../../../../services/solution/solutionService', () => ({ SolutionService: {} }));
 vi.mock('../../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: {} }));

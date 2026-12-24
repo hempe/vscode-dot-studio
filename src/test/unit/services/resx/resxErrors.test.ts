@@ -7,7 +7,7 @@ vi.mock('vscode', () => ({
     l10n: {
         t: (message: string, ...args: string[]) => (translated.get(message) ?? message).replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]),
     },
-}), { virtual: true });
+}));
 
 import { ResxError, ResxProblem, parseResx } from '../../../../services/resx/resxDocument';
 import { resxErrorReason } from '../../../../services/resx/resxErrors';

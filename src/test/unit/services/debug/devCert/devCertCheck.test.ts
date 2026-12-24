@@ -48,7 +48,7 @@ vi.mock('vscode', () => ({
         },
         onDidCloseTerminal: (listener: (terminal: any) => void) => { env.closeListeners.push(listener); return { dispose: () => undefined }; },
     },
-}), { virtual: true });
+}));
 
 const cert = (trust: string) => JSON.stringify([{
     IsHttpsDevelopmentCertificate: true, TrustLevel: trust,

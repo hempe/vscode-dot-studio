@@ -8,7 +8,7 @@ vi.mock('vscode', () => ({
     CodeAction: class { command: unknown; constructor(public title: string, public kind: unknown) {} },
     window: { showInformationMessage: vi.fn(), showErrorMessage: vi.fn() },
     workspace: { getConfiguration: () => ({ get: (_key: string, fallback: unknown) => (disabled.length > 0 ? disabled : fallback) }) },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/refactoring/applyResult', () => ({ applyServerResult: async (...args: unknown[]) => { applied.push(args); return true; } }));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";

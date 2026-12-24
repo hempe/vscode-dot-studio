@@ -47,7 +47,7 @@ vi.mock('vscode', () => {
         },
         tasks: { executeTask: async (task: any) => { ui.tasks.push(task); } },
     };
-}, { virtual: true });
+});
 
 // Removing a package runs `dotnet remove package` (and may ask about Central Package Management): not run here
 const uninstalls: { id: string; projects: readonly string[] }[] = [];

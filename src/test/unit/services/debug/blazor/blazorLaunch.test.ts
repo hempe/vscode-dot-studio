@@ -13,7 +13,7 @@ vi.mock('vscode', () => ({
     },
     extensions: { getExtension: () => undefined },
     ConfigurationTarget: { Global: 1, Workspace: 2 },
-}), { virtual: true });
+}));
 
 import { blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, profileUrl, standaloneRunSettings } from '../../../../../services/debug/blazor/blazorLaunch';
 import { LaunchProfile } from '../../../../../services/debug/launch/launchProfiles';

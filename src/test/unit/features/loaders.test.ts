@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock('vscode', () => ({ env: { language: 'en' } }), { virtual: true });
+vi.mock('vscode', () => ({ env: { language: 'en' } }));
 
 /** A panel's entry points, recording the context and arguments they are called with */
 const mockCalls: { panel: string; method: string; args: unknown[] }[] = [];

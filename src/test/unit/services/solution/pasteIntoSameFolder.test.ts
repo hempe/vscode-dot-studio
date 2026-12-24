@@ -30,7 +30,7 @@ vi.mock('vscode', () => {
         },
         l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_m, i) => String(args[Number(i)])) },
     };
-}, { virtual: true });
+});
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { pasteOne } from '../../../../services/solution/actions/fileActions';

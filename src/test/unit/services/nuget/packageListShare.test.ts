@@ -1,8 +1,8 @@
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: vi.fn() }));
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -17,7 +17,7 @@ describe('one dotnet list package answers the callers that ask for a project in 
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'list-share-'));
         project = path.join(dir, 'App.csproj');
         fs.writeFileSync(project, '<Project />');
-        (execDotnet as jest.Mock).mockReset().mockResolvedValue({ stdout: JSON.stringify({ projects: [] }), stderr: '' });
+        (execDotnet as Mock).mockReset().mockResolvedValue({ stdout: JSON.stringify({ projects: [] }), stderr: '' });
     });
     afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 

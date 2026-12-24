@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi, type Mock } from "vitest";
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 // vscrui ships ES modules only: plain stand-ins for the controls these components use
@@ -45,7 +45,7 @@ describe('NuGet manager under Central Package Management', () => {
 
     test('"Set for This Project Only" shows when offered and sends the chosen version for the selected projects', () => {
         const setOnly = vi.fn();
-        const actions = (onSetForProjectOnly?: jest.Mock) => (
+        const actions = (onSetForProjectOnly?: Mock) => (
             <PackageActions selectedPackage={newtonsoft} selectedVersion="13.0.3" selectedProjects={new Set(['App.csproj'])} initializing={false}
                 onVersionChange={vi.fn()} onInstallUpdate={vi.fn()} onUninstall={vi.fn()} getVersionOptions={() => []} onSetForProjectOnly={onSetForProjectOnly} />
         );

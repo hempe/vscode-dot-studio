@@ -68,7 +68,7 @@ vi.mock('vscode', () => {
             },
         },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../services/solution/solutionService', () => ({
     SolutionService: {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock, type Mocked } from "vitest";
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import * as vscode from 'vscode';
 
@@ -11,14 +11,14 @@ vi.mock('vscode', () => ({
         showErrorMessage: vi.fn()
     },
     commands: { executeCommand: vi.fn() }
-}), { virtual: true });
+}));
 
 describe('SolutionDiscovery', () => {
-    let mockVscode: jest.Mocked<typeof vscode>;
+    let mockVscode: Mocked<typeof vscode>;
 
     beforeEach(() => {
         vi.clearAllMocks();
-        mockVscode = vscode as jest.Mocked<typeof vscode>;
+        mockVscode = vscode as Mocked<typeof vscode>;
     });
 
     // discoverSolutions: solutionDiscovery.find.test.ts (real folders)
@@ -49,7 +49,7 @@ describe('SolutionDiscovery', () => {
                 }
             ];
 
-            (mockVscode.window.showQuickPick as jest.Mock).mockResolvedValue(expectedItems[1]);
+            (mockVscode.window.showQuickPick as Mock).mockResolvedValue(expectedItems[1]);
 
             const result = await SolutionDiscovery.selectSolution(availableSolutions);
 
@@ -65,7 +65,7 @@ describe('SolutionDiscovery', () => {
 
         it('should return null when user cancels selection', async () => {
             const availableSolutions = ['/workspace/Solution1.sln'];
-            (mockVscode.window.showQuickPick as jest.Mock).mockResolvedValue(undefined);
+            (mockVscode.window.showQuickPick as Mock).mockResolvedValue(undefined);
 
             const result = await SolutionDiscovery.selectSolution(availableSolutions);
 
@@ -73,7 +73,7 @@ describe('SolutionDiscovery', () => {
         });
 
         it('should handle empty solutions array', async () => {
-            (mockVscode.window.showQuickPick as jest.Mock).mockResolvedValue(undefined);
+            (mockVscode.window.showQuickPick as Mock).mockResolvedValue(undefined);
 
             const result = await SolutionDiscovery.selectSolution([]);
 
@@ -87,7 +87,7 @@ describe('SolutionDiscovery', () => {
 
     describe('offerSolution (no solution found)', () => {
         it('offers to open a solution or create a new project', async () => {
-            (mockVscode.window.showInformationMessage as jest.Mock).mockResolvedValue('Create New Project...');
+            (mockVscode.window.showInformationMessage as Mock).mockResolvedValue('Create New Project...');
 
             expect(await SolutionDiscovery.offerSolution()).toBeNull();
 
@@ -97,7 +97,7 @@ describe('SolutionDiscovery', () => {
         });
 
         it('does nothing when dismissed', async () => {
-            (mockVscode.window.showInformationMessage as jest.Mock).mockResolvedValue(undefined);
+            (mockVscode.window.showInformationMessage as Mock).mockResolvedValue(undefined);
             await SolutionDiscovery.offerSolution();
             expect(mockVscode.commands.executeCommand).not.toHaveBeenCalled();
         });

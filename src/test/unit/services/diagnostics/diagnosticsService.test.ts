@@ -2,9 +2,9 @@ vi.mock('vscode', () => ({
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
     DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
     extensions: { getExtension: vi.fn() },
-}), { virtual: true });
+}));
 
-import { describe, expect, it, test, vi } from "vitest";
+import { describe, expect, it, test, vi, type Mock } from "vitest";
 
 import * as vscode from 'vscode';
 
@@ -182,7 +182,7 @@ describe('isBuildTask', () => {
 });
 
 describe('hasLanguageServer', () => {
-    const installed = (...ids: string[]) => (vscode.extensions.getExtension as jest.Mock).mockImplementation((id: string) => ids.includes(id) ? {} : undefined);
+    const installed = (...ids: string[]) => (vscode.extensions.getExtension as Mock).mockImplementation((id: string) => ids.includes(id) ? {} : undefined);
 
     test('C# files with either C# extension, F# files with Ionide only, .vb never', () => {
         installed('muhammad-sammy.csharp');

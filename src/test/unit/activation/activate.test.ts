@@ -159,7 +159,7 @@ vi.mock('vscode', () => {
         }, 'extensions'),
     };
     return new Proxy(api, { get: (target, key) => key in target ? (target as any)[key] : stand() });
-}, { virtual: true });
+});
 
 import { activate } from '../../../extension';
 import { SolutionWebviewProvider } from '../../../webview/providers/SolutionWebviewProvider';

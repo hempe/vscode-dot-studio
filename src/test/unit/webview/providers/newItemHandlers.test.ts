@@ -21,7 +21,7 @@ vi.mock('vscode', () => ({
         showInformationMessage: async () => undefined,
     },
     commands: { executeCommand: async () => undefined },
-}), { virtual: true });
+}));
 
 const solution = { projects: new Map<string, unknown>() };
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => solution } }));

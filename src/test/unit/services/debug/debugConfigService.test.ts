@@ -33,7 +33,7 @@ vi.mock('vscode', () => ({
             return items.find(item => item.label === env.pick);
         },
     },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; } },

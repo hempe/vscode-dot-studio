@@ -24,7 +24,7 @@ vi.mock('vscode', () => ({
     },
     ProgressLocation: { Notification: 15 },
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
-}), { virtual: true });
+}));
 
 vi.mock('child_process', () => ({
     execFile: (_cmd: string, _args: string[], callback: (error: Error | null, stdout: string, stderr: string) => void) =>

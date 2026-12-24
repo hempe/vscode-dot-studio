@@ -1,8 +1,8 @@
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: { getSourceToken: async () => undefined } }));
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
@@ -305,7 +305,7 @@ describe('NuGetV3Service: a 404 is remembered', async () => {
     const path = await vi.importActual('path') as typeof import('path');
     let dir: string;
     let requests: string[];
-    let now: jest.SpyInstance;
+    let now: MockInstance;
 
     beforeEach(async () => {
         await invalidateNuGetCaches();

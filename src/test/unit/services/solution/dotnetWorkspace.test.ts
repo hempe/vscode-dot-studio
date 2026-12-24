@@ -5,7 +5,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ workspace: {}, window: {}, commands: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: {}, window: {}, commands: {} }));
 
 import { workspaceHasDotnetFiles } from '../../../../services/solution/dotnetWorkspace';
 

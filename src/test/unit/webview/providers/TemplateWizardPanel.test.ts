@@ -37,7 +37,7 @@ vi.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 const mockTemplates = {
     createItem: vi.fn(), createNewSolution: vi.fn(), createProject: vi.fn(),

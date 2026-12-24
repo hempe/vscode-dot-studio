@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({ l10n: { t: (message: string) => message, bundle: { 'Hello {0}': '你好 {0}', 'a </script> b': 'x' } } }), { virtual: true });
+vi.mock('vscode', () => ({ l10n: { t: (message: string) => message, bundle: { 'Hello {0}': '你好 {0}', 'a </script> b': 'x' } } }));
 
 import { afterEach, describe, expect, test, vi } from "vitest";
 

@@ -20,7 +20,7 @@ vi.mock('vscode', () => ({
     },
     workspace: { getConfiguration: () => ({ get: () => severitySetting }), saveAll: (...a: unknown[]) => saveAll(...a) },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
+}));
 
 type Callback = (error: (Error & { code?: number }) | null, stdout: string, stderr: string) => void;
 const calls: Array<{ args: string[]; cwd: string }> = [];

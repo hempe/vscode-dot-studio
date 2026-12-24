@@ -10,7 +10,7 @@ vi.mock('vscode', () => ({
     env: { openExternal: (...args: unknown[]) => openExternal(...args) },
     Uri: { parse: (value: string) => ({ value }) },
     CancellationTokenSource: class { token = {}; },
-}), { virtual: true });
+}));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

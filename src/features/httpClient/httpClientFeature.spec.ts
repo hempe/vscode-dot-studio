@@ -111,7 +111,7 @@ vi.mock('vscode', () => {
         extensions: { getExtension: (id: string) => mockState.extensions.has(id) ? {} : undefined },
         commands: { executeCommand: async (...args: unknown[]) => { mockState.executed.push(args); } },
     };
-}, { virtual: true });
+});
 
 const mockSend = vi.fn();
 vi.mock('./send', () => ({ sendRequest: (...args: unknown[]) => mockSend(...args) }));

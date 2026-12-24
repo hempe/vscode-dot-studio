@@ -36,7 +36,7 @@ vi.mock('vscode', () => ({
     },
     ConfigurationTarget: { Workspace: 2 },
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
-}), { virtual: true });
+}));
 
 import { beforeEach, describe, expect, it, test, vi } from "vitest";
 

@@ -30,10 +30,10 @@ vi.mock('vscode', () => {
         },
         extensions: { getExtension: (id: string) => mockExtensions.has(id) ? {} : undefined },
     };
-}, { virtual: true });
+});
 vi.mock('../../../../../core/logger', () => ({ logger: () => mockLog }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import type * as TrackerModule from '../../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import type * as StoreModule from '../../../../../services/debug/exceptionSettings/exceptionSettingsStore';
@@ -55,7 +55,7 @@ let state: FakeMemento;
 interface FakeSession {
     id: string;
     requests: Array<{ command: string; args: any }>;
-    customRequest: jest.Mock;
+    customRequest: Mock;
     tracker: any;
 }
 

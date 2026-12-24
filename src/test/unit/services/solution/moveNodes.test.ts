@@ -49,7 +49,7 @@ vi.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../../core/constants', async () => ({
     ...(await vi.importActual('../../../../core/constants')),

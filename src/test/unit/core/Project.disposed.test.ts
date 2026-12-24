@@ -1,6 +1,6 @@
 // A disposed project does nothing more (architecture finding 5, 1.9 plan B6): its initialization, an evaluation or a watcher event that
 // ends after `dispose` (the solution removed it, or closed) runs no MSBuild evaluation, reads no folder and starts no timer
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -36,7 +36,7 @@ vi.mock('vscode', () => {
         Uri: { file: (fsPath: string) => ({ fsPath }) },
         commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../core/constants', async () => ({
     ...(await vi.importActual('../../../core/constants')),
@@ -51,7 +51,7 @@ const CSPROJ = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework
 describe('a disposed project', () => {
     let dir: string;
     let projectPath: string;
-    let evaluate: jest.SpyInstance;
+    let evaluate: MockInstance;
 
     /** A new project and its initialization's promise */
     const create = () => {

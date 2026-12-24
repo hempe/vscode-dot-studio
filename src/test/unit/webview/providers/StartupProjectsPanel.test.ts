@@ -1,5 +1,5 @@
 // The Configure Startup Projects tab on the host: what its messages change (single startup project, profiles) and the state it sends
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as path from 'path';
 
@@ -8,7 +8,7 @@ type Listener = (value: any) => any;
 interface FakePanel {
     title: string;
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
@@ -61,7 +61,7 @@ vi.mock('vscode', () => ({
     RelativePattern: class { constructor(readonly base: string, readonly pattern: string) { } },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 let mockSolution: any;
 vi.mock('../../../../services/solution/solutionService', () => ({

@@ -4,7 +4,7 @@ const showInformationMessage = vi.fn();
 vi.mock('vscode', () => ({
     commands: { getCommands: (...args: unknown[]) => getCommands(...args), executeCommand: (...args: unknown[]) => executeCommand(...args) },
     window: { showInformationMessage: (...args: unknown[]) => showInformationMessage(...args) },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";

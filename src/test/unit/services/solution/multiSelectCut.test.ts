@@ -5,7 +5,7 @@ vi.mock('vscode', () => ({
     workspace: { fs: {} },
     Uri: { file: (p: string) => ({ fsPath: p }) },
     l10n: { t: (message: string) => message },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";

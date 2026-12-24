@@ -6,10 +6,10 @@ vi.mock('vscode', () => ({
     window: mockWindow,
     // Every translated text is marked, so one that skips the translation shows
     l10n: { t: (message: string, ...args: string[]) => `«${message.replace(/\{(\d+)\}/g, (_, i: string) => args[Number(i)])}»` },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: vi.fn() } }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { SolutionXFileEditor } from '../../../../parsers/solutionXFileEditor';
 import { SolutionService } from '../../../../services/solution/solutionService';
@@ -28,7 +28,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('the reason of a failed solution action', () => {
     it('is shown without "Error:" (Remove Solution Item)', async () => {
-        (SolutionService.getActiveSolution as jest.Mock).mockReturnValue({
+        (SolutionService.getActiveSolution as Mock).mockReturnValue({
             removeSolutionItem: vi.fn().mockRejectedValue(new Error('EACCES: permission denied')),
         });
         mockWindow.showWarningMessage.mockResolvedValue('«Remove»');
@@ -41,7 +41,7 @@ describe('the reason of a failed solution action', () => {
             .toThrow('«"README.md" is already in solution folder "Solution Items"»');
         expect(() => SolutionXFileEditor.addProject(sample, [], 'App/App.csproj')).toThrow('«"App/App.csproj" is already in the solution»');
 
-        (SolutionService.getActiveSolution as jest.Mock).mockReturnValue({
+        (SolutionService.getActiveSolution as Mock).mockReturnValue({
             addSolutionItem: vi.fn().mockRejectedValue(new Error('«"README.md" is already in solution folder "Solution Items"»')),
         });
         mockWindow.showOpenDialog.mockResolvedValue([{ fsPath: '/ws/README.md' }]);

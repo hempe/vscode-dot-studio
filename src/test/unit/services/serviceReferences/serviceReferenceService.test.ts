@@ -5,10 +5,10 @@ vi.mock('vscode', () => ({
     ProgressLocation: { Notification: 15 },
     EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/grpc/grpcReferenceService', () => ({ addGrpcReference: vi.fn() }));
 
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import * as path from 'path';
 import { addGrpcReference } from '../../../../services/grpc/grpcReferenceService';
@@ -21,7 +21,7 @@ describe('Add Service Reference: the kind of service first', () => {
     beforeEach(() => {
         vi.spyOn(SolutionService, 'getActiveSolution').mockReturnValue({ projects: new Map([[projectPath, {}]]) } as never);
         showQuickPick.mockReset();
-        (addGrpcReference as jest.Mock).mockReset();
+        (addGrpcReference as Mock).mockReset();
     });
     afterEach(() => vi.restoreAllMocks());
 

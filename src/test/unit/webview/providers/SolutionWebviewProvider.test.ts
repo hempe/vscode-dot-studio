@@ -30,7 +30,7 @@ vi.mock('vscode', () => {
         TabInputCustom,
         Uri: { joinPath: (_base: unknown, ...parts: string[]) => ({ toString: () => `ext/${parts.join('/')}` }), file: (fsPath: string) => ({ fsPath }) },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../../webview/providers/views/SolutionWebview', () => ({ SolutionWebView: { getHtmlForWebview: () => '<html>tree</html>' } }));
 
@@ -95,7 +95,7 @@ vi.mock('../../../../services/solution/solutionActionService', () => ({
     },
 }));
 
-const mockExpansion: Record<string, jest.Mock> = {
+const mockExpansion: Record<string, Mock> = {
     restoreExpansionStates: vi.fn(async () => undefined),
     openSolutionFolders: vi.fn(() => true),
     openSolutionFolderPaths: vi.fn(() => []),
@@ -138,7 +138,7 @@ vi.mock('../../../../services/build/buildConfiguration', () => ({
     solutionConfigurations: () => ['Debug', 'Release'],
     solutionPlatforms: () => ['Any CPU'],
 }));
-const mockStartup: Record<string, jest.Mock> = { updateContext: vi.fn(), activeProfileName: vi.fn(() => undefined) };
+const mockStartup: Record<string, Mock> = { updateContext: vi.fn(), activeProfileName: vi.fn(() => undefined) };
 vi.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
     StartupChoice: {
         updateContext: (...args: unknown[]) => mockStartup.updateContext(...args),
@@ -150,7 +150,7 @@ vi.mock('../../../../services/debug/startupState', () => ({
     startupState: { invalidate: (reason: string) => mockInvalidateStartup(reason), snapshot: { projectPath: null, framework: null, profileCompound: false } },
 }));
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { SolutionWebviewProvider } from '../../../../webview/providers/SolutionWebviewProvider';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';

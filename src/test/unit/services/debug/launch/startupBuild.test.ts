@@ -40,7 +40,7 @@ describe('parseStartupBuild', () => {
 
     it('the debug types are those the extension writes (Blazor WebAssembly and Run without debugger included)', () => {
         vi.isolateModules(async () => {
-            vi.doMock('vscode', () => ({}), { virtual: true });
+            vi.doMock('vscode', () => ({}));
             const { BLAZOR_DEBUG_TYPE } = await vi.importActual('../../../../../services/debug/blazor/blazorLaunch');
             const { RUN_DEBUG_TYPE } = await vi.importActual('../../../../../services/debug/run/runWithoutDebugger');
             expect(STARTUP_DEBUG_TYPES).toEqual(expect.arrayContaining([BLAZOR_DEBUG_TYPE, RUN_DEBUG_TYPE]));

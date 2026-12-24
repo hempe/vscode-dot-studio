@@ -27,7 +27,7 @@ vi.mock('vscode', () => {
         TaskScope: { Workspace: 2 },
         workspace: { workspaceFolders: [{ name: 'repo', uri: { fsPath: '/repo' } }], getConfiguration: (section: string) => ({ get: (key: string, fallback: unknown) => env.settings[`${section}.${key}`] ?? fallback }) },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => env.solution },

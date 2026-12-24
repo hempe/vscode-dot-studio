@@ -34,10 +34,10 @@ vi.mock('vscode', () => ({
         applyEdit: async () => true,
         getConfiguration: () => ({ get: (_key: string, fallback: unknown) => (disabled.length > 0 ? disabled : fallback) }),
     },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/refactoring/newFileRefresh', () => ({ refreshProjectForNewFile: () => false }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as vscode from 'vscode';
 import { TypeRefactoring } from '../../../../services/refactoring/typeRefactoring';
@@ -302,7 +302,7 @@ describe('TypeRefactoring', () => {
 });
 
 describe('showRefactoringFailure', () => {
-    beforeEach(() => { (vscode.window.showErrorMessage as jest.Mock).mockClear(); });
+    beforeEach(() => { (vscode.window.showErrorMessage as Mock).mockClear(); });
 
     it('shows a refusal of the server as a dialog with its reason (Pull Members Up to a class that has the member)', () => {
         showRefactoringFailure('Pull members up...', new RefactoringRefusedError("Dog already has 'void Fetch()'."));

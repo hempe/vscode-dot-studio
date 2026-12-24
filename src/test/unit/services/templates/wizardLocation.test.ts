@@ -6,7 +6,7 @@ vi.mock('vscode', () => ({
     env: { language: 'en' },
     window: { createOutputChannel: () => ({ appendLine: () => { } }) },
     workspace: { get workspaceFolders() { return mockFolders; } },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/templates/templateCache', async () => ({
     ...(await vi.importActual('../../../../services/templates/templateCache')),

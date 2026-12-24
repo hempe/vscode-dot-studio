@@ -15,14 +15,14 @@ vi.mock('vscode', () => ({
     ProgressLocation: { Notification: 15 },
     // Every translated text is marked, so one that skips the translation shows
     l10n: { t: (message: string) => `«${message}»` },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: vi.fn() } }));
 vi.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: vi.fn() }));
 vi.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: vi.fn() } }));
 vi.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: vi.fn() }));
 vi.mock('../../../../services/tools/dotnetTools', () => ({ findTool: vi.fn(), installTool: vi.fn(), restoreTools: vi.fn() }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { findTool, installTool } from '../../../../services/tools/dotnetTools';
 import { ensureSvcutil } from '../../../../services/serviceReferences/serviceReferenceService';
@@ -30,8 +30,8 @@ import { ensureSvcutil } from '../../../../services/serviceReferences/serviceRef
 describe('installing dotnet-svcutil, in the language of VS Code', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        (findTool as jest.Mock).mockResolvedValue(undefined);
-        (installTool as jest.Mock).mockResolvedValue({ code: 0, output: '' });
+        (findTool as Mock).mockResolvedValue(undefined);
+        (installTool as Mock).mockResolvedValue({ code: 0, output: '' });
     });
 
     it('offers translated buttons', async () => {

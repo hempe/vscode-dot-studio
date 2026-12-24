@@ -1,6 +1,6 @@
 // The features' commands (src/activation/contributions/): registered from one registry instead of by hand in activate() (plan step 7).
 // Each command is in package.json and belongs to one feature; handlers get their dependencies handed in, so they can be called here.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -19,7 +19,7 @@ vi.mock('vscode', () => ({
     window: { showQuickPick: (...args: unknown[]) => mockPick(...args) },
     QuickPickItemKind: { Separator: -1 },
     workspace: {},
-}), { virtual: true });
+}));
 const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', available: ['Debug', 'Release'], availablePlatforms: ['Any CPU', 'x64'], set: vi.fn(), setPlatform: vi.fn() };
 vi.mock('../../../services/build/buildConfiguration', () => ({ BuildConfiguration: mockBuild }));
 
@@ -96,7 +96,7 @@ describe('commands with their dependencies handed in', () => {
 
     it('the NuGet manager waits for its editor provider before it opens', async () => {
         const { deps } = fakeDeps();
-        (deps.nugetEditorProvider as jest.Mock).mockRejectedValue(new Error('no provider'));
+        (deps.nugetEditorProvider as Mock).mockRejectedValue(new Error('no provider'));
         registerFeatureCommands(deps);
         await expect(mockRegistered.get('shinobi.openNuGetManager')!('/repo/App/App.csproj')).rejects.toThrow('no provider');
     });

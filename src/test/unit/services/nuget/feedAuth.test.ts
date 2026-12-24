@@ -19,7 +19,7 @@ vi.mock('vscode', () => ({
     Uri: { file: (p: string) => ({ fsPath: p }), parse: (u: string) => u },
     Position: class { constructor(public line: number, public character: number) { } },
     Range: class { constructor(public start: unknown, public end: unknown) { } },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 

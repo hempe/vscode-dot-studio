@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { applyCommandContributions, buildCommandNls, commandManifest } from '../../../activation/contributions/commandManifest';
 
-vi.mock('vscode', () => ({ commands: { registerCommand: () => ({ dispose: () => undefined }) } }), { virtual: true });
+vi.mock('vscode', () => ({ commands: { registerCommand: () => ({ dispose: () => undefined }) } }));
 
 // After the mock: the registry's modules import vscode
 const { featureCommands } = require('../../../activation/contributions') as typeof import('../../../activation/contributions');

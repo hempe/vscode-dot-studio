@@ -12,9 +12,9 @@ vi.mock('vscode', () => {
         Uri: { file: (fsPath: string) => ({ fsPath }) },
         commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -69,7 +69,7 @@ describe.each([
     };
 
     const evaluationsAfterCreating = async (project: Handlers, relative: string) => {
-        const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
+        const evaluate = ProjectItemsService.instance.evaluate as Mock;
         evaluate.mockClear();
         const file = path.join(dir, relative);
         fs.mkdirSync(path.dirname(file), { recursive: true });

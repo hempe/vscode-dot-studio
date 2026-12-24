@@ -1,5 +1,5 @@
 // The list of package sources is read once for a burst of callers (enriching 150 packages asked for it 150 times, one dotnet process each)
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

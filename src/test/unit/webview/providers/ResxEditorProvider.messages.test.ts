@@ -4,9 +4,9 @@ const mockVscode: {
     documents: Map<string, MockDocument>;
     applies: boolean;
     listeners: { onDidCreate?: () => void; onDidChange?: (event: unknown) => void; onDidSave?: (document: unknown) => void };
-    executeCommand: jest.Mock;
-    showInputBox: jest.Mock;
-    writeFile: jest.Mock;
+    executeCommand: Mock;
+    showInputBox: Mock;
+    writeFile: Mock;
 } = {
     documents: new Map(),
     applies: true,
@@ -66,11 +66,11 @@ vi.mock('vscode', () => {
             fs: { writeFile: (uri: unknown, content: Uint8Array) => mockVscode.writeFile(uri, content) },
         },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as path from 'path';
 import * as os from 'os';

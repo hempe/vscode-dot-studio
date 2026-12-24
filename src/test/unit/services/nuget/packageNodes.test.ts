@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const env = { projectPath: '', directChildren: [] as any[] };
 vi.mock('../../../../services/solution/solutionService', () => ({

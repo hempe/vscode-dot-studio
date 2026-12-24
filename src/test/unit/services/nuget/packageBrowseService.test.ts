@@ -1,11 +1,11 @@
 // Browse: where the package sources come from (dotnet CLI, else the nuget.config files), searching them, package details
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
 
 const mockDirs = { configStart: '' };
@@ -35,8 +35,8 @@ import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 
-const execDotnetMock = execDotnet as jest.Mock;
-const v3 = NuGetV3Service as unknown as { searchPackages: jest.Mock; lookupPackageDetails: jest.Mock };
+const execDotnetMock = execDotnet as Mock;
+const v3 = NuGetV3Service as unknown as { searchPackages: Mock; lookupPackageDetails: Mock };
 const nugetOrg = { name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false };
 
 let dir: string;

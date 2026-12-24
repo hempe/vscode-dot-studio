@@ -18,7 +18,7 @@ vi.mock('vscode', () => {
         window: {},
         commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 

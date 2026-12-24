@@ -48,7 +48,7 @@ vi.mock('vscode', () => {
             },
         },
     };
-}, { virtual: true });
+});
 
 vi.mock('../../../../services/debug/monoDebug', async () => ({
     ...(await vi.importActual('../../../../services/debug/monoDebug')),

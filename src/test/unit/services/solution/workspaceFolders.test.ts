@@ -2,7 +2,7 @@ const folders = [
     { name: 'web', uri: { fsPath: '/repos/web' } },
     { name: 'api', uri: { fsPath: '/repos/api' } },
 ];
-vi.mock('vscode', () => ({ workspace: { get workspaceFolders() { return folders; } } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { get workspaceFolders() { return folders; } } }));
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 

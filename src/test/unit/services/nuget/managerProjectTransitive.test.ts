@@ -1,6 +1,6 @@
 // The project's NuGet manager lists as transitive only what the project gets through others in a version it does not reference
 // itself: a package it references for one framework and gets in that version through others for another is top-level only
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
 const mockGraphs = vi.fn();
 vi.mock('../../../../services/nuget/packageGraph', async () => ({
     ...(await vi.importActual('../../../../services/nuget/packageGraph')),

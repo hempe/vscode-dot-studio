@@ -1,5 +1,5 @@
 // Opening and closing nodes in the Solution Explorer: children load on demand, open nodes are remembered per workspace
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const mockAnalyzerChildren = vi.fn();
 const mockPackageChildren = vi.fn();

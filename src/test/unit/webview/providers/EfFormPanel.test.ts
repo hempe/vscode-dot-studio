@@ -43,7 +43,7 @@ vi.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '<html></html>' } }));
 vi.mock('../../../../services/entityFramework/efCommands', () => ({}));
 vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));

@@ -36,7 +36,7 @@ function resolve(value: string, theme: Record<string, string>): string | undefin
 function page(): string {
     let result = '';
     vi.isolateModules(() => {
-        vi.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
+        vi.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }));
         const { PanelWebview } = require('../../../../../webview/providers/views/PanelWebview');
         result = PanelWebview.getHtmlForWebview({}, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' }, 'T') as string;
     });

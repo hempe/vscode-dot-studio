@@ -1,5 +1,5 @@
 // The Browse dropdown's sources: a manager opened (or refreshed) right after another read reads them again (#63)
-vi.mock('vscode', () => ({ window: {}, Uri: { joinPath: vi.fn(() => ({})) } }), { virtual: true });
+vi.mock('vscode', () => ({ window: {}, Uri: { joinPath: vi.fn(() => ({})) } }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) } }));
 vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
@@ -14,7 +14,7 @@ vi.mock('../../../../services/nuget/nugetManagerService', async () => {
     };
 });
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
@@ -30,7 +30,7 @@ const open = async () => {
     await provider.resolveCustomTextEditor({ uri: { toString: () => 'untitled:NuGet.nuget', query: 'context=solution&target=%2Frepo%2FApp.sln' } } as any, panel as any, {} as any);
     return { webview, send: (message: unknown) => receive(message) };
 };
-const lastSources = (webview: { postMessage: jest.Mock }) => webview.postMessage.mock.calls.map(([m]) => m)
+const lastSources = (webview: { postMessage: Mock }) => webview.postMessage.mock.calls.map(([m]) => m)
     .filter(m => m.type === 'nugetData' && !m.payload.stale).pop()?.payload.sources;
 
 describe('NuGet manager sources', () => {

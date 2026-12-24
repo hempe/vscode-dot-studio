@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 import { debugsBrowser, debugTypeFor, LaunchInputs, launchConfigurationFor, workspacePathVariable } from '../../../../../services/debug/launch/launchConfiguration';
 import { LaunchProfile } from '../../../../../services/debug/launch/launchProfiles';

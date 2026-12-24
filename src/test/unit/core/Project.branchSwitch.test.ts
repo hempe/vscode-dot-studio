@@ -18,9 +18,9 @@ vi.mock('vscode', () => {
         Uri: { file: (fsPath: string) => ({ fsPath }) },
         commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -73,7 +73,7 @@ describe('a branch switch that rewrites 500 files of a project', () => {
         project.createFolderWatcher(dir);
         project.createFolderWatcher(path.join(dir, 'Models'));
         await settled();
-        const fire = (project as unknown as { _changeEmitter: { fire: jest.Mock } })._changeEmitter.fire;
+        const fire = (project as unknown as { _changeEmitter: { fire: Mock } })._changeEmitter.fire;
         fire.mockClear();
         const parse = vi.spyOn(project as unknown as { parseProjectFile(): Promise<void> }, 'parseProjectFile');
         msbuildRuns = 0;

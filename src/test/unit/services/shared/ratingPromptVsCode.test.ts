@@ -4,7 +4,7 @@ vi.mock('vscode', () => ({
     env: { get uriScheme() { return ui.scheme; }, openExternal: async (uri: { value: string }) => { ui.opened.push(uri.value); } },
     Uri: { parse: (value: string) => ({ value }) },
     window: { showInformationMessage: async (message: string) => { ui.asked.push(message); return ui.answer; } },
-}), { virtual: true });
+}));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -18,7 +18,7 @@ vi.mock('vscode', () => ({
     window: {},
     commands: {},
     Uri: { file: (p: string) => ({ fsPath: p }) },
-}), { virtual: true });
+}));
 
 import { readDefaultSolution, writeDefaultSolution } from '../../../../services/shared/languageServerSolutionVsCode';
 

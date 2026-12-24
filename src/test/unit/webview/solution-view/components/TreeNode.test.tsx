@@ -1,5 +1,5 @@
 // import React from 'react';
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -61,9 +61,9 @@ describe('TreeNode Focus and Selection States', () => {
     mockOnRenameCancel.mockClear();
 
     // Clear console mocks
-    (console.log as jest.Mock).mockClear();
-    (console.debug as jest.Mock).mockClear();
-    (console.info as jest.Mock).mockClear();
+    (console.log as Mock).mockClear();
+    (console.debug as Mock).mockClear();
+    (console.info as Mock).mockClear();
   });
 
   describe('Mouse Interactions', () => {

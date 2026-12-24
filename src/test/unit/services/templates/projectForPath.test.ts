@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ window: { createOutputChannel: () => ({ appendLine: () => { } }) } }), { virtual: true });
+vi.mock('vscode', () => ({ window: { createOutputChannel: () => ({ appendLine: () => { } }) } }));
 
 const projects = new Map<string, unknown>();
 vi.mock('../../../../services/solution/solutionService', () => ({

@@ -7,7 +7,7 @@ vi.mock('child_process', () => ({ execFile: (...args: unknown[]) => mockExecFile
  */
 interface FakePick {
     items: unknown[]; selectedItems: unknown[]; busy: boolean; busyWhenShown?: boolean; title?: string; placeholder?: string; matchOnDescription?: boolean; matchOnDetail?: boolean;
-    show: jest.Mock; dispose: jest.Mock; hide(): void;
+    show: Mock; dispose: Mock; hide(): void;
     onDidHide(handler: () => void): { dispose(): void }; onDidAccept(handler: () => void): { dispose(): void };
 }
 let answer: (pick: FakePick) => number | undefined = () => undefined;
@@ -59,7 +59,7 @@ vi.mock('vscode', () => ({
     },
     debug: { startDebugging: (...args: unknown[]) => mockStartDebugging(...args) },
     env: { uriScheme: 'vscode' },
-}), { virtual: true });
+}));
 vi.mock('../../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ name: 'folder' }) }));
 vi.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
@@ -67,7 +67,7 @@ vi.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
     recommendedCSharpExtension: () => 'ms-dotnettools.csharp',
 }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { attachToProcess } from '../../../../../services/debug/attach/attachToProcess';
 

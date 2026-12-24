@@ -1,6 +1,6 @@
 // The scaffolding wizard's tab: what it sends the page (init, busy, errors), when it closes, and the outside world it gives the
 // scaffolding service (packages read from MSBuild or the project file, referenced projects, the namespace, installs, refresh)
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -47,7 +47,7 @@ vi.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
     PanelWebview: { getHtmlForWebview: () => '<html></html>' },
@@ -55,7 +55,7 @@ vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
 const mockEnsureTool = vi.fn();
 vi.mock('../../../../services/tools/toolInstallOffer', () => ({ ensureTool: (...args: unknown[]) => mockEnsureTool(...args) }));
 vi.mock('../../../../services/tools/dotnetTools', () => ({ runProcess: vi.fn(async () => ({ code: 0, output: 'ok' })) }));
-const mockSolution = { project: undefined as { reevaluateItems: jest.Mock } | undefined };
+const mockSolution = { project: undefined as { reevaluateItems: Mock } | undefined };
 vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ getProject: () => mockSolution.project }) },
 }));

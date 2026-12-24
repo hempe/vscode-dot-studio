@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 const active = { solution: undefined as unknown };
 const unloaded = new Set<string>();
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => active.solution } }));

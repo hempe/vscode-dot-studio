@@ -4,7 +4,7 @@ import { ProjectNode } from '../../../../types';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 
 // Mock vscode and context
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 describe('SolutionExpansionService Dependencies Persistence Fix', () => {
 

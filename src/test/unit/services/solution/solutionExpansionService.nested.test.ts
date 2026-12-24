@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const state = new Map<string, unknown>();
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({}) } }));

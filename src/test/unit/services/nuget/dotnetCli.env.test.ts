@@ -1,6 +1,6 @@
 // The extension's `dotnet` gets the extension host's HOME (and USERPROFILE) unchanged: NuGet finds the user's NuGet.Config, package
 // cache and its own state below it, and with no home folder it writes .local/share/NuGet/Migrations into the working folder instead
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 
@@ -11,7 +11,7 @@ vi.mock('child_process', () => ({
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { execFile } = require('child_process') as { execFile: jest.Mock };
+const { execFile } = require('child_process') as { execFile: Mock };
 
 /** The environment the child gets: the options' env, or (none given) the extension host's own */
 const childEnv = (): NodeJS.ProcessEnv => (execFile.mock.calls[execFile.mock.calls.length - 1][2] as { env?: NodeJS.ProcessEnv }).env ?? process.env;

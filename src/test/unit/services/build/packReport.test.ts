@@ -13,7 +13,7 @@ vi.mock('vscode', () => ({
     commands: mockCommands,
     env: { clipboard: mockClipboard },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 
 const mockBuild = { configuration: 'Release', platform: 'Any CPU' };
 vi.mock('../../../../services/build/activeBuild', () => ({ activeProjectBuild: () => mockBuild }));

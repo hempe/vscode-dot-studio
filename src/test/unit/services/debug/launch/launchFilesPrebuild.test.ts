@@ -9,7 +9,7 @@ const settings: Record<string, unknown> = {};
 vi.mock('vscode', () => ({
     workspace: { getConfiguration: (section: string) => ({ get: (key: string, fallback: unknown) => settings[`${section}.${key}`] ?? fallback }) },
     window: { showErrorMessage: async () => undefined },
-}), { virtual: true });
+}));
 
 import { updateTasksJson } from '../../../../../services/debug/launch/launchFiles';
 

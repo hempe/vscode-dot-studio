@@ -3,7 +3,7 @@ import { SolutionExpansionService } from '../../../../services/solution/solution
 import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const node = (type: string, name: string, expanded: boolean, children: ProjectNode[] = []): ProjectNode =>
     ({ type, name, nodeId: `${type}:${name}:${Math.random()}` as NodeIdString, expanded, children } as unknown as ProjectNode);

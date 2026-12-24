@@ -13,7 +13,7 @@ const listening = (name: string) => (mockListeners[name] ?? []).length;
 vi.mock('vscode', () => ({
     window: { showWarningMessage: vi.fn(), showErrorMessage: vi.fn() },
     Uri: { joinPath: vi.fn(() => ({})) },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
 vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
 vi.mock('../../../../services/nuget/nugetManagerService', () => ({
@@ -32,7 +32,7 @@ vi.mock('../../../../services/project/items/projectItemsService', () => ({
 }));
 vi.mock('../../../../services/nuget/centralPackageOperations', () => ({ setUpdatesBlocked: vi.fn(), solutionProjectStates: vi.fn() }));
 
-const mockHandlers: Record<string, jest.Mock> = {
+const mockHandlers: Record<string, Mock> = {
     ensureActiveSolution: vi.fn(async () => undefined),
     handleSources: vi.fn(async () => undefined),
     handleSearchPackages: vi.fn(async () => undefined),
@@ -49,7 +49,7 @@ vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new Pr
     get: (_target, name: string) => (...args: unknown[]) => mockHandlers[name](...args),
 }));
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 import { NuGetBackendCmd, nugetBackendSchema } from '../../../../types/nugetManager';
@@ -85,7 +85,7 @@ async function openEditor(provider: NuGetCustomEditorProvider, name = 'editor') 
 }
 
 const pkg = { id: 'Serilog', currentVersion: '1.0.0' } as any;
-const called = (mock: unknown) => () => (mock as jest.Mock).mock.calls.length > 0;
+const called = (mock: unknown) => () => (mock as Mock).mock.calls.length > 0;
 // One message per type: a type missing here is a compile error, so a new message needs its handler and this line
 const contract: Contract<NuGetBackendCmd, unknown> = {
     getNuGetData: { message: { type: 'getNuGetData', payload: { includePrerelease: false } }, reached: called(mockHandlers.getNuGetData) },

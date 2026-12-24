@@ -60,7 +60,7 @@ vi.mock('vscode', () => {
         },
         commands: { executeCommand: async (...args: unknown[]) => { ui.commands.push(args); } },
     };
-}, { virtual: true });
+});
 
 /** The projects of the active solution: real project files, MSBuild's evaluation is given per test */
 const solution = { projects: new Map<string, any>(), forceRefreshAllProjects: vi.fn(async () => { }) };

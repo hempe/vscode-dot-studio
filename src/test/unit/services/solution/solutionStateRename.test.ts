@@ -1,5 +1,5 @@
 // A saved temporary solution: what was remembered for its temporary path moves to the saved file
-vi.mock('vscode', () => ({ commands: { executeCommand: async () => undefined } }), { virtual: true });
+vi.mock('vscode', () => ({ commands: { executeCommand: async () => undefined } }));
 
 import { describe, expect, it, vi } from "vitest";
 

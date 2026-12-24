@@ -69,7 +69,7 @@ vi.mock('vscode', () => {
             onDidChangeTextDocument: (listener: (event: any) => void) => { env.listeners.push(listener); return { dispose() { env.listeners = env.listeners.filter(l => l !== listener); } }; },
         },
     };
-}, { virtual: true });
+});
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

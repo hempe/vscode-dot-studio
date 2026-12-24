@@ -5,7 +5,7 @@ vi.mock('vscode', () => ({
     commands: { executeCommand: async (command: string) => { mockExecuted.push(command); } },
     window: {}, workspace: { workspaceFolders: [], getConfiguration: () => ({ get: (_k: string, d: unknown) => d }) },
     Uri: { joinPath: () => ({}) }, EventEmitter: class { event = () => ({ dispose() { } }); fire() { } dispose() { } },
-}), { virtual: true });
+}));
 const mockSet = vi.fn();
 const mockSetPlatform = vi.fn();
 vi.mock('../../../../services/build/buildConfiguration', () => ({

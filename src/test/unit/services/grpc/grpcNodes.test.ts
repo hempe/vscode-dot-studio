@@ -7,9 +7,9 @@ vi.mock('vscode', () => {
         Uri: { file: (fsPath: string) => ({ fsPath }) },
         commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -97,7 +97,7 @@ describe('gRPC references in the tree', () => {
     });
 
     test('no gRPC references: no Connected Services node; other nodes have no gRPC children', async () => {
-        (ProjectItemsService.instance.get as jest.Mock).mockReturnValue(parseMsbuildItems(JSON.stringify({
+        (ProjectItemsService.instance.get as Mock).mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }] },
         }), dir));
         const children = await (await newProject()).getRootChildren();

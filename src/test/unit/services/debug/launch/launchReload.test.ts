@@ -14,7 +14,7 @@ vi.mock('vscode', () => ({
             return { get: (key: string) => (key === 'configurations' ? vs.configurations : key === 'compounds' ? vs.compounds : undefined) };
         },
     },
-}), { virtual: true });
+}));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -6,7 +6,7 @@ vi.mock('vscode', () => ({
             return { dispose: () => listeners.splice(listeners.indexOf(listener), 1) };
         },
     },
-}), { virtual: true });
+}));
 
 import { describe, expect, it, vi } from "vitest";
 

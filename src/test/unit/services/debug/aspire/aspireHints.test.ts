@@ -39,7 +39,7 @@ vi.mock('vscode', () => ({
         openExternal: async (uri: { toString(): string }) => { env.opened.push(uri.toString()); return true; },
     },
     Uri: { parse: (text: string) => ({ toString: () => text }) },
-}), { virtual: true });
+}));
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 

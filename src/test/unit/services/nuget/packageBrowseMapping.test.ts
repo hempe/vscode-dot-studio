@@ -1,5 +1,5 @@
 // Browse follows Package Source Mapping when the setting is on: a package counts only from a source the mapping lets provide it
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 let enabled = true;
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => enabled } }));
 vi.mock('../../../../services/nuget/packageSourceMappingFiles', () => ({

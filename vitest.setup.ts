@@ -1,22 +1,21 @@
-// Jest setup file for common test configuration
-require('@testing-library/jest-dom');
+// Vitest's setup file (vitest.config.mts, setupFiles): runs in every test file before its tests
+import '@testing-library/jest-dom/vitest';
+import { vi } from 'vitest';
 
 // Mock console methods to reduce noise in tests
 global.console = {
   ...console,
-  // Uncomment to ignore specific log levels in tests
-  log: jest.fn(),
-  debug: jest.fn(),
-  info: jest.fn(),
-  // warn: jest.fn(),
+  log: vi.fn(),
+  debug: vi.fn(),
+  info: vi.fn(),
   error: console.error, // Keep errors visible
 };
 
 // Mock VS Code API for webview tests
-global.acquireVsCodeApi = jest.fn(() => ({
-  postMessage: jest.fn(),
-  setState: jest.fn(),
-  getState: jest.fn()
+(globalThis as Record<string, unknown>).acquireVsCodeApi = vi.fn(() => ({
+  postMessage: vi.fn(),
+  setState: vi.fn(),
+  getState: vi.fn()
 }));
 
 // Mock window methods used in tests
@@ -31,6 +30,3 @@ Object.defineProperty(window, 'innerHeight', {
   configurable: true,
   value: 768,
 });
-
-// Mock timers if needed
-// jest.useFakeTimers();

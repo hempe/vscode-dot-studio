@@ -1,6 +1,6 @@
-vi.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: vi.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: vi.fn() } }));
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 
 import * as path from 'path';
 import { FilePropertiesService, evaluateFile, parseFileEvaluation, primaryItemType, type RunMsbuildArgs } from '../../../../../services/project/items/filePropertiesService';
@@ -36,8 +36,8 @@ interface FakeIo {
     dirty: boolean;
     writes: string[];
     failWith: Error | undefined;
-    read: jest.Mock<Promise<string>, [string]>;
-    write: jest.Mock<Promise<void>, [string, string, string]>;
+    read: Mock<(path: string) => Promise<string>>;
+    write: Mock<(a: string, b: string, c: string) => Promise<void>>;
 }
 function fakeIo(initial: string) {
     const io: FakeIo & Record<string, unknown> = {

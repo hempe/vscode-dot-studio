@@ -6,7 +6,7 @@ import * as path from 'path';
 // The messages go through VS Code's l10n: marked here, so a test sees that they are translated
 vi.mock('vscode', () => ({
     l10n: { t: (message: string, ...args: string[]) => 'T:' + message.replace(/\{(\d+)\}/g, (_m, i: string) => args[Number(i)]) },
-}), { virtual: true });
+}));
 import { isSolutionFilter, readSolutionFilter, retargetSolutionFilter, solutionFilterContent } from '../../../../services/solution/solutionFilter';
 
 const root = path.resolve('/repo');

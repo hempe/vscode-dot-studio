@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 vi.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug' } }));
 
 import { packagesWrittenSince } from '../../../../services/build/pack';

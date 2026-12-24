@@ -54,7 +54,7 @@ vi.mock('vscode', () => {
             fs: { rename: async (from: any, to: any) => { env.fsRenames.push([from.fsPath, to.fsPath]); } },
         },
     };
-}, { virtual: true });
+});
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

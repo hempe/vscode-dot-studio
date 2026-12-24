@@ -20,7 +20,7 @@ vi.mock('vscode', () => ({
             return { dispose: () => configListeners.splice(configListeners.indexOf(listener), 1) };
         },
     },
-}), { virtual: true });
+}));
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 

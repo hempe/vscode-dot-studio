@@ -5,7 +5,7 @@ import { SolutionExpansionService } from '../../../../services/solution/solution
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 vi.mock('../../../../services/diagnostics/analyzerNodes', () => ({ analyzerChildren: async () => undefined }));
 vi.mock('../../../../services/nuget/packageNodes', () => ({ packageChildren: () => undefined }));
 vi.mock('../../../../services/grpc/grpcNodes', () => ({ grpcChildren: () => undefined }));

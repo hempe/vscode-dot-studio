@@ -8,7 +8,7 @@ const installed = new Set<string>();
 vi.mock('vscode', () => ({
     EventEmitter: class { event = () => ({ dispose: () => { } }); fire() { } dispose() { } },
     extensions: { getExtension: (id: string) => (installed.has(id) ? { id } : undefined) },
-}), { virtual: true });
+}));
 
 import { RunWithoutDebuggerProvider, RUN_DEBUG_TYPE } from '../../../../../services/debug/run/runWithoutDebugger';
 

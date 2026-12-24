@@ -11,7 +11,7 @@ const fire = (name: string, value?: unknown) => [...(listeners[name] ?? [])].for
 interface FakePanel {
     title: string;
     closed: boolean;
-    reveal: jest.Mock;
+    reveal: Mock;
     posted: any[];
     receive(request: unknown): void;
     dispose(): void;
@@ -72,7 +72,7 @@ vi.mock('vscode', () => ({
     TextEditorRevealType: { InCenter: 2 },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 vi.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
 const ownFiles = new Set<string>();
@@ -92,7 +92,7 @@ vi.mock('../../../../services/solution/solutionService', () => ({
 }));
 vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: () => false } }));
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as vscode from 'vscode';
 import { waitFor } from '@testing-library/react';
@@ -248,7 +248,7 @@ describe('ProjectPropertiesPanel', () => {
         panels[0].receive({ type: 'openFile', file: '/repo/Directory.Build.props', line: 4 });
         await waitFor(() => expect(vscode.window.showTextDocument).toHaveBeenCalled());
         expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith('/repo/Directory.Build.props');
-        const calls = (vscode.window.showTextDocument as jest.Mock).mock.calls;
+        const calls = (vscode.window.showTextDocument as Mock).mock.calls;
         const options = calls[calls.length - 1][1];
         expect(options.selection).toEqual(expect.objectContaining({ startLine: 4, endLine: 4 }));
     });
@@ -361,14 +361,14 @@ describe('ProjectPropertiesPanel', () => {
     });
     describe('the palette command, Project Properties', () => {
         const editor = (file: string) => { (vscode.window as any).activeTextEditor = { document: { uri: { scheme: 'file', fsPath: file } } }; };
-        afterEach(() => { (vscode.window as any).activeTextEditor = undefined; (vscode.window.showQuickPick as jest.Mock).mockReset(); });
+        afterEach(() => { (vscode.window as any).activeTextEditor = undefined; (vscode.window.showQuickPick as Mock).mockReset(); });
 
         it('opens nothing for a file of a SQL or JavaScript project: Properties is for .NET projects only', async () => {
             mockSolution = solutionOf('/repo/App.sln', [project, '/repo/Db/Db.sqlproj', '/repo/web.client/web.client.esproj']);
             editor('/repo/Db/Tables/Customer.sql');
             await ProjectPropertiesPanel.showForActiveEditorOrPick(ctx);
             expect(panels).toHaveLength(0);
-            const offered = (vscode.window.showQuickPick as jest.Mock).mock.calls[0][0].map((item: { project: string }) => item.project);
+            const offered = (vscode.window.showQuickPick as Mock).mock.calls[0][0].map((item: { project: string }) => item.project);
             expect(offered).toEqual([project]);
         });
 

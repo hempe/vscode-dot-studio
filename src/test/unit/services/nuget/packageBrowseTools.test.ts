@@ -1,5 +1,5 @@
 // Browse of Manage .NET Tools: the same search, of packages of type DotnetTool only; an empty search lists the popular ones
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

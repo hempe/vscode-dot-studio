@@ -34,7 +34,7 @@ vi.mock('vscode', () => ({
     },
     commands: { executeCommand: async (command: string, ...args: unknown[]) => { vs.executed.push({ command, args }); } },
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
-}), { virtual: true });
+}));
 
 import { waitFor } from '@testing-library/react';
 import { explainNoDotnetFiles, explainNoFolder, openFileWithoutFolder, registerOpenWithoutFolder } from '../../../../services/solution/openWithoutFolder';

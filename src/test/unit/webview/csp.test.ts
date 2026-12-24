@@ -37,7 +37,7 @@ describe('nonce of the webview shells', () => {
 describe('layout of the Solution Explorer shell', () => {
     it('gives the React root the height of the view, so the explorer fills it and a toolbar menu is not cut off', () => {
         vi.isolateModules(() => {
-            vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) } }), { virtual: true });
+            vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) } }));
             const { SolutionWebView } = require('../../../webview/providers/views/SolutionWebview');
             const html = SolutionWebView.getHtmlForWebview({}, { asWebviewUri: () => 'x', cspSource: 'c' }) as string;
             expect(html).toMatch(/#root\s*\{[^}]*height:\s*100%/);
@@ -48,7 +48,7 @@ describe('layout of the Solution Explorer shell', () => {
 describe('colours of the NuGet manager and .NET Tools shell', () => {
     it.each(['packages', 'tools'])('the %s page takes text, background and font from the theme, not the browser defaults', view => {
         vi.isolateModules(() => {
-            vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
+            vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) }, l10n: { t: (m: string) => m }, env: { language: 'en' } }));
             const { NuGetWebview } = require('../../../webview/providers/views/NuGetWebview');
             const html = NuGetWebview.getHtmlForWebview({}, { asWebviewUri: () => 'x', cspSource: 'c' }, false, view) as string;
             const body = /\bbody\s*\{([^}]*)\}/.exec(html)?.[1] ?? '';
@@ -67,7 +67,7 @@ describe('colours of the NuGet manager and .NET Tools shell', () => {
 describe('hover of the Solution Explorer toolbar', () => {
     it('has hover rules for its buttons in the shell and for the menu items in the menu component', () => {
         vi.isolateModules(() => {
-            vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) } }), { virtual: true });
+            vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) } }));
             const { SolutionWebView } = require('../../../webview/providers/views/SolutionWebview');
             const html = SolutionWebView.getHtmlForWebview({}, { asWebviewUri: () => 'x', cspSource: 'c' }) as string;
             expect(html).toMatch(/\.toolbar-button:hover\s*\{[^}]*toolbar-hoverBackground/);
@@ -81,7 +81,7 @@ describe('the form shell (template wizards, scaffolding, Publish)', () => {
     const html = (bundle?: string, codicons?: boolean) => {
         let result = '';
         vi.isolateModules(() => {
-            vi.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
+            vi.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }));
             const { PanelWebview } = require('../../../webview/providers/views/PanelWebview');
             result = PanelWebview.getHtmlForWebview({}, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' }, 'T', bundle, codicons) as string;
         });

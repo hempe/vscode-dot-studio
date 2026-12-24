@@ -28,7 +28,7 @@ vi.mock('vscode', () => ({
             };
         },
     },
-}), { virtual: true });
+}));
 
 import { watchFiles } from '../../../../services/shared/watchFiles';
 
