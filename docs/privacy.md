@@ -18,7 +18,7 @@ Each of these goes only to a server you configured or a URL you entered, except 
 | Package icons and READMEs in the NuGet manager and the .NET Tools tab | `api.nuget.org` | Only when nuget.org is one of your sources |
 | Images inside a package's README | The hosts the README links its images from | A README is written by whoever published the package; its images load like those of a web page |
 | Vulnerable and deprecated packages | Your package sources, through `dotnet list package --vulnerable` / `--deprecated` | When your only nuget.org source is the old V2 URL (`www.nuget.org/api/v2`), nuget.org's V3 feed is asked for the vulnerability data, because V2 has none |
-| No package source can be read, or a search fails in an unexpected way | `api.nuget.org` | The manager falls back to searching nuget.org |
+| No package source can be read, or a search fails in an unexpected way | `api.nuget.org` | The manager falls back to searching nuget.org, also when your configuration doesn't list it (a bug: [#188](https://github.com/hempe/vscode-dot-studio/issues/188)) |
 | Add Service Reference > gRPC from a URL | The URL you enter; your package sources | Downloads the `.proto` file; looks up the gRPC packages' versions |
 | Send request in a `.http` file | The URL of the request | The request as you wrote it, with your variables filled in |
 | Running a .NET Framework project on Linux or macOS, after you agree to install Mono Debug | Your editor's extension store; `open-vsx.org` when the store has no Mono Debug (the Visual Studio Marketplace no longer has it) | Installs `ms-vscode.mono-debug`; from Open VSX it downloads version 0.16.3 and checks its SHA-256 before installing it |
