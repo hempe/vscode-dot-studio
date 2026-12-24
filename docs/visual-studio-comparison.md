@@ -1,6 +1,6 @@
 # Visual Studio comparison
 
-What this extension does compared with Visual Studio 2022, feature by feature: what is supported, what works differently, what is not planned (and why), and what is still to come. The goal is the daily work of a team that builds modern .NET (SDK-style projects, web apps, libraries, tests, NuGet feeds) without Windows or Visual Studio; Visual Studio features that VS Code or the C# extension already cover are not rebuilt here.
+What this extension does compared with Visual Studio 2022, feature by feature: what is supported, what works differently, what is not planned (and why), and what is still to come. The goal is the daily work of a team that builds modern .NET (SDK-style projects, web apps, libraries, tests, NuGet feeds) without Windows or Visual Studio; Visual Studio features that VS Code or the C# extension already cover are not rebuilt here. Where each window and menu entry is: [Coming from Visual Studio](coming-from-visual-studio.md).
 
 **Status:** ✅ supported · ≈ works differently (see the note) · ➖ the editor or the C# extension does it · ❌ not planned (a GitHub issue changes that where it says so) · 🔜 planned
 
@@ -44,17 +44,17 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Debugger (breakpoints, Watch, Call Stack) | VS Code's Run and Debug view with the C# extension's debugger; the Immediate window is the Debug Console; DataTips are the hover, and the stopped method's variable values also show at the end of the lines ([Variable values in the editor](run-and-debug.md#variable-values-in-the-editor)) | ➖ |
 | Exception Settings window (Ctrl+Alt+E) | The same in an editor tab: Common Language Runtime Exceptions with the Break When Thrown checkbox, Continue When Unhandled in User Code in a type's context menu (Additional Actions column), search, Add, Remove, Restore to Default; Break When This Exception Type Is Thrown / Don't Break on This Exception Type from the Call Stack section while stopped on an exception (Visual Studio has them in the exception helper). Per workspace, applied to running sessions too, with both C# extensions. No other categories (C++, JavaScript, Managed Debugging Assistants) and no conditions per type (Except when thrown from module). See [Exception Settings](run-and-debug.md#exception-settings) | ≈ |
 | Hot Reload | Start with dotnet watch (Hot Reload) runs `dotnet watch` without the debugger; with the debugger attached it is not possible with either debugger (the runtime refuses changes while one is attached) | ≈ |
-| Edit and Continue | Not available with netcoredbg | ❌ |
+| Edit and Continue | Not available with either C# extension's debugger (only Visual Studio and C# Dev Kit have it) | ❌ |
 | Parallel Stacks, Parallel Tasks | Not in either C# extension's debugger; the Call Stack section lists every thread, and `dotnet-dump analyze` has `parallelstacks` for a dump | ❌ |
 | IntelliTrace (step back, historical debugging) | Visual Studio Enterprise only; neither debugger records history | ❌ |
 | Snapshot Debugger | Deprecated by Microsoft and gone from the latest Visual Studio 2022; dotnet-monitor and ProcDump are what it points to | ❌ |
-| Diagnostic Tools, profiler | The `dotnet-trace`, `dotnet-counters` and `dotnet-gcdump` tools | ❌ |
+| Diagnostic Tools, profiler | The `dotnet-trace`, `dotnet-counters` and `dotnet-gcdump` tools; a Diagnostic Tools window is planned after 2.0 | 🔜 |
 | Attach to Process | A picker of the running .NET programs | ✅ |
 | .NET Framework projects | SDK-style `net48` projects build, run and debug with Mono on Linux and macOS; WinForms and WPF designers need Windows | ≈ |
 | HTTPS development certificate prompt | Offers to trust it when an `https://` profile starts | ✅ |
 | Publish: Folder, Azure App Service, container registry, FTP, IIS Web Deploy | Folder and container registry profiles (.NET SDK container build: registry, image name, tag, base image, runtime; also to a `.tar.gz` file) shared with Visual Studio; Dockerfile-built container profiles, Azure App Service, FTP and IIS are listed and publish from Visual Studio | ≈ |
 | Remote debugging over SSH | Not a Visual Studio feature for .NET either (it attaches over SSH) | ❌ |
-| Docker launch profiles | Written by hand | ❌ |
+| Docker launch profiles | Not yet; planned after 2.0 | 🔜 |
 
 ## NuGet
 
@@ -69,7 +69,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Private feeds | The `NuGet.Config` files NuGet reads, tokens as `ClearTextPassword` (a token prompt when a feed rejects), the Azure Artifacts Credential Provider; DPAPI-encrypted passwords cannot be read outside Windows | ≈ |
 | Local folders as sources | Used by restore; not browsed in the manager | ≈ |
 | Package Manager Console | The `dotnet` CLI in the terminal | ❌ |
-| Projects that target several frameworks, with different packages each | Only the first framework is evaluated | 🔜 |
+| Projects that target several frameworks, with different packages each | Only the first framework is evaluated; per-framework edits are on request ([#116](https://github.com/hempe/vscode-dot-studio/issues/116)) | ❌ |
 | `packages.config` | Not supported | ❌ |
 
 ## Tests
@@ -117,27 +117,10 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 ## Planned, and what changes it
 
-- **Planned:** per-framework packages for multi-targeted projects ([the roadmap](roadmap.md#per-framework-packages-hard-and-error-prone-so-last)), only if the team's real project files need it.
-- **To be built when someone opens an issue:** Solution Explorer search, scaffolding, Docker profiles, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
+- **Planned** (after 2.0, [the roadmap](roadmap.md#23-and-later-features-on-the-cleaner-base)): Docker launch profiles; Publish to Azure App Service, IIS Web Deploy and FTP; the Diagnostic Tools window.
+- **To be built when someone opens an issue:** per-framework packages for multi-targeted projects ([#116](https://github.com/hempe/vscode-dot-studio/issues/116)), Solution Explorer search, Windows-encrypted NuGet credentials, refactorings the Roslyn server lacks, accessibility of the views.
 - **Not possible today:** Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it); running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
 
 ## How the pieces fit together
 
-What works differently from Visual Studio, and why:
-
-- **Two extensions, not one IDE.** This extension is the Visual Studio layer: Solution Explorer, NuGet, Error List, Test Explorer, wizards, publish. Editing C# (IntelliSense, live errors, navigation, refactorings, Razor) and the debugger come from a C# extension: Microsoft's `ms-dotnettools.csharp`, or `muhammad-sammy.csharp` in VSCodium and other Open VSX editors. Some of its own features overlap with this extension; where it allows, this extension switches them off (see [Settings](settings.md)).
-- **The startup project lives in `.vscode/`.** Visual Studio keeps the startup project and launch profile in `.vs/` per user. Here "Set as Startup Project" writes a `Startup` configuration to `.vscode/launch.json` and a `StartupPreBuild` task to `.vscode/tasks.json`. Commit them to give the team a default, or add them to `.gitignore` to keep the choice personal. F5 runs whatever configuration is selected in VS Code's Run and Debug view, `Startup` by default.
-- **Run and Debug is VS Code's.** Variables, Watch, Call Stack and Breakpoints (including exception breakpoints, see [Break on specific exceptions](run-and-debug.md#break-on-specific-exceptions)) are VS Code's Run and Debug view; Visual Studio's Immediate window is the Debug Console. Diagnostic Tools and Edit and Continue aren't there. Hot Reload is **Start with dotnet watch (Hot Reload)** (`dotnet watch`, without the debugger); see [Run & Debug](run-and-debug.md).
-- **Errors are reliable after a build.** As in Visual Studio, the Error List and the markers in the Solution Explorer come from the last build; for open files the C# language server's live results replace the build's (a fixed error leaves at once), other files keep the build's unless you set `"dotnet.backgroundAnalysis.compilerDiagnosticsScope": "fullSolution"`.
-- **Generated code is from the last build.** Dependencies > Analyzers shows what the source generators wrote in the last build started by this extension, not live like Visual Studio. A project that was up to date before needs one Rebuild.
-- **Tests run in VS Code's Testing view.** Microsoft.Testing.Platform and VSTest projects show there, with icons in the editor gutter. Use them (or Run Tests / Debug Tests in the Solution Explorer, see [Tests](tests.md)); the C# extension's "Run/Debug Tests in Context" menu items go through VSTest and fail for Microsoft.Testing.Platform projects without `Microsoft.NET.Test.Sdk`.
-- **No Windows-only credentials.** Visual Studio encrypts NuGet passwords and publish passwords with Windows DPAPI, which nothing outside Windows can read. Store NuGet tokens as `ClearTextPassword` (the NuGet manager's "Enter New Token..." does that) or use the Azure Artifacts Credential Provider.
-- **Publish is Folder and container registry for now.** Profiles in `Properties/PublishProfiles/` are shared with Visual Studio; container images are built with the .NET SDK, not from a Dockerfile. Azure, FTP and IIS profiles are listed but publish from Visual Studio.
-- **The tree follows the project's items.** Files a `<Compile Remove>` or `DefaultItemExcludes` leaves out are hidden, and linked files from other folders appear with a link badge. Show All Files greys the excluded ones out, and Exclude From Project writes the `Remove` items and Include In Project deletes them (or adds `Include` items with the item type for files the defaults leave out), like Visual Studio; see [Show All Files and linked files](solution-explorer.md#show-all-files-and-linked-files). Old-style projects (non-SDK) have no Exclude / Include entries. Unlike Visual Studio's classic Solution Explorer, which shows items with a `Condition` in every configuration, the tree shows the items and packages of the configuration chosen in the toolbar (see [Toolbar](solution-explorer.md#toolbar)).
-- **Keyboard shortcuts are VS Code's**, except for the ones this extension adds like Visual Studio's: F2 rename, Delete, Ctrl+C/X/V in the tree, Ctrl+Shift+B build, Ctrl+F5 run without debugging, Ctrl+[, S sync with the active document, Ctrl+K, Ctrl+E and Ctrl+Alt+L. Debugging and navigation keys are mostly the same; [Keyboard shortcuts](keyboard-shortcuts.md) lists where Visual Studio's keys differ.
-- **Sync Namespaces** on a project or folder changes the namespaces to match the folders and updates the references, through the C# language server; see [Sync Namespaces](sync-namespaces.md).
-- **Code Cleanup** formats, removes unused usings and applies `.editorconfig` fixes like Visual Studio's, from the tree and with Ctrl+K, Ctrl+E, but reads no Visual Studio cleanup profiles and does not sort usings; see [Code Cleanup](code-cleanup.md).
-- **`.editorconfig`.** The C# extension applies `.editorconfig` to C# code; for other files VS Code needs the EditorConfig extension.
-- **Databases.** Visual Studio's SQL Server Object Explorer isn't part of this extension. In VS Code, Microsoft's SQL Server (mssql) extension (`ms-mssql.mssql`) connects to SQL Server and Azure SQL and runs queries; in VSCodium, look for a database client on Open VSX. Entity Framework migrations run with `dotnet ef` in the terminal.
-- **Attach to Process** is a picker (**.NET: Attach to Process...**, palette and the arrow next to Start in the toolbar) that lists the running .NET programs; the launch configuration is the fallback. See [Run & Debug](run-and-debug.md#attach-to-process).
-- **Not on Linux and macOS at all:** running .NET Framework projects natively (SDK-style ones that target `net48` load and build, and run and debug with Mono, see [Run & Debug](run-and-debug.md#net-framework-projects-on-linux-and-macos)), WinForms and WPF designers, IIS Web Deploy, and anything else that needs Windows.
+What works differently from Visual Studio, and why (the C# extension, the startup project in `.vscode/`, errors as of the last build, ...), and where Visual Studio's menus and windows are here: [Coming from Visual Studio](coming-from-visual-studio.md).
