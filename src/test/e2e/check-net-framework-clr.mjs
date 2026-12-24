@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, settle, check, part, expandPath, contextMenu, sh, waitForToast, clearToasts, screenshotFailure,
 } from './lib.mjs';
+import { writeFileWhenFree } from './files.mjs';
 import { checkEventually } from './expect.mjs';
 
 const windows = process.platform === 'win32';
@@ -148,8 +149,9 @@ try {
         /** Writes the project (`properties`, `packages`; `native`: Native.cs) when given, presses F5 and checks what `expect` says */
         const f5 = async (label, setup, expect) => {
             if (setup) {
-                writeFileSync(join(ws.folder, 'Legacy.App/Native.cs'), setup.native ?? NATIVE_NONE);
-                writeFileSync(project, PROJECT(setup.properties ?? '', setup.packages ?? ''));
+                // Windows refuses the write while MSBuild or the language server has the file open (EBUSY on CI): retried for up to 30 s
+                await writeFileWhenFree(join(ws.folder, 'Legacy.App/Native.cs'), setup.native ?? NATIVE_NONE);
+                await writeFileWhenFree(project, PROJECT(setup.properties ?? '', setup.packages ?? ''));
             }
             // The saved project file makes the extension write Startup again: for a platform the user chose, F5 builds as it is
             if (expect.normalStartup) {
