@@ -2,11 +2,14 @@
 // Explorer's webview frame. Run a check through run.sh (own Xvfb display).
 //
 // The checks import everything from here; the helpers live in lib/, one module per concern (a change in one selects only the checks
-// that use its helpers: `npm run affected`). Importing starts nothing: the hang watchdog and the answer to run-check.mjs's budget
+// that use its helpers: `npm run affected`). Importing gives the process a HOME of its own (lib/home.mjs) and starts nothing: the hang watchdog and the answer to run-check.mjs's budget
 // start with the first launch() or part() (lib/watchdog.mjs).
 
 // Where files go: the repository, the temp folder, failure screenshots
 export { repo, shotsDir, tempRoot } from './lib/env.mjs';
+// A HOME of the check's own: evaluated right here, at import, before any other module of lib/ runs (the user's NuGet.Config, package
+// cache and global tools are never reached); isolateHome(ws) gives a run a HOME and package cache of its own. Keep it second.
+export { checksNuGet, isolateHome, processHome, refPacksCache, seedRefPacks, userNuGetConfig } from './lib/home.mjs';
 // The hang watchdog and the time budget's answer (started by launch() and part(); startWatchdog for other options)
 export { startWatchdog } from './lib/watchdog.mjs';
 // PASS/FAIL lines and parts
@@ -17,8 +20,6 @@ export { prepareFixture, prepareWorkspace, toSln, writeSln } from './lib/workspa
 export { extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
 // VS Code and the extension in Chinese
 export { chinese, zh } from './lib/chinese.mjs';
-// A home folder of the run's own (the user's NuGet.Config, package cache)
-export { isolateHome, userNuGetConfig } from './lib/home.mjs';
 // Commands and servers outside VS Code
 export { runAndFetch, sh, startServer } from './lib/processes.mjs';
 // NuGet: a local feed, the package manager's page

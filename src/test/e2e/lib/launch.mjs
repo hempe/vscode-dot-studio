@@ -3,10 +3,10 @@
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { checkStandInFolder } from '../browserStandIn.mjs';
 import { firstLine, repo, shotsDir, tempRoot } from './env.mjs';
+import { realHome } from './home.mjs';
 import { startWatchdog, state } from './watchdog.mjs';
 
 let launches = 0;
@@ -15,8 +15,9 @@ let launches = 0;
 export const template = join(tempRoot, 'shinobi-pw-profile-template');
 
 /** Where launch({ csharp }) takes the C# extension from: <home>/.vscode/extensions (Microsoft's), .vscode-oss (Open VSX), .vscode-prerelease
- *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too) */
-export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? homedir();
+ *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too).
+ *  The real home folder (home.mjs reads it before it moves HOME): the only thing a check takes from it, the installed extensions */
+export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? realHome;
 
 /** Links the installed C# extension (and the .NET runtime extension it needs) into the run's extensions folder, as capture.sh does
  *  (`csharp` as launch() takes it). Before anything is installed there: VS Code registers a folder's extensions in its extensions.json once

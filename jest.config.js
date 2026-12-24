@@ -28,5 +28,7 @@ module.exports = {
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'html'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  // A HOME and package cache of the run for the workers and every dotnet a test starts: the user's NuGet.Config, packages and tools stay out of reach
+  globalSetup: '<rootDir>/scripts/ci/jestHome.js',
   testTimeout: 30000,
 };

@@ -34,8 +34,6 @@ const ws = prepareWorkspace();
 const home = isolateHome(ws);
 process.env.DOTNET_CLI_TELEMETRY_OPTOUT = '1';
 process.env.DOTNET_NOLOGO = '1';
-delete process.env.DOTNET_CLI_HOME;
-delete process.env.NUGET_PACKAGES;
 
 // The tools, packed into the feed's folder (demo-tool in two versions, demo-other), and a library that Browse must not list
 const feedDir = join(ws.work, 'feed');
