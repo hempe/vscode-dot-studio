@@ -130,7 +130,7 @@
   "check-status-bar-startup.mjs": 3,
   "check-sync-namespaces.mjs": 5,
   "check-tabs-follow-solution.mjs": 3,
-  "check-template-wizards.mjs": 4,
+  "check-template-wizards.mjs": 5,
   "check-test-build-props.mjs": 3,
   "check-test-explorer-project-changes.mjs": 7,
   "check-test-explorer.mjs": 6,

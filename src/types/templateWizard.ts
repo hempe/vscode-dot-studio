@@ -54,6 +54,8 @@ export interface WizardInit {
     readonly preferredValues: Record<string, string>;
     /** Visual Studio's "Create a new project": a new solution; `location` is then the folder it goes in (absolute) */
     readonly newSolution?: boolean;
+    /** New project: the language the list starts filtered to (the last one used, C# at first); '' for all languages */
+    readonly language?: string;
 }
 
 /** Webview → extension */
@@ -63,6 +65,8 @@ export type WizardRequest =
         readonly type: 'create'; readonly templateId: string; readonly name: string; readonly location?: string; readonly values: Record<string, string | boolean>;
         /** New solution only */
         readonly solutionName?: string; readonly sameDirectory?: boolean;
+        /** New project: the language filter ('' for all), remembered for the next wizard */
+        readonly language?: string;
     }
     | { readonly type: 'browseFolder'; readonly current: string }
     | { readonly type: 'cancel' };
@@ -79,7 +83,7 @@ export const wizardRequests: MessageSchema<WizardRequest> = {
     ready: {},
     create: {
         templateId: is.string, name: is.string, location: is.optional(is.string), values: is.record(is.either(is.string, is.boolean)),
-        solutionName: is.optional(is.string), sameDirectory: is.optional(is.boolean),
+        solutionName: is.optional(is.string), sameDirectory: is.optional(is.boolean), language: is.optional(is.string),
     },
     browseFolder: { current: is.string },
     cancel: {},

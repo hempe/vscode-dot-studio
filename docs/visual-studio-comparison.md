@@ -10,7 +10,7 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 |---|---|---|
 | Solution Explorer with `.sln` and `.slnx` | The same tree for both formats; edits keep the file's formatting. Offers to convert `.sln` to `.slnx` | ✅ |
 | Solution folders and solution items | Add, rename, remove, move by drag and drop | ✅ |
-| Add New Project / New Item | Wizards over `dotnet new`: templates, options, your own item templates; the SDK `global.json` picks is used. C# templates only where a template has several languages, no F# or Visual Basic projects from the wizard yet ([#195](https://github.com/hempe/vscode-dot-studio/issues/195)) | ≈ |
+| Add New Project / New Item | Wizards over `dotnet new`: templates, options, your own item templates; the SDK `global.json` picks is used. C#, F# and Visual Basic projects with Visual Studio's language filter; built-in C#, F# and Visual Basic items | ≈ |
 | Add Existing Project / Item, Add Project Reference, Add Assembly Reference | All three, with a circle check for project references; drop a project onto Dependencies to reference it | ✅ |
 | Dependencies node (Packages, Projects, Assemblies, Analyzers, Frameworks) | The same, with transitive packages expanding level by level and the source generators' output | ✅ |
 | Files follow the project's items, Show All Files, Exclude From Project | From MSBuild's evaluation; linked files with a badge. SDK-style projects only | ✅ |

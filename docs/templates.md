@@ -4,7 +4,7 @@
 
 Like Visual Studio's "Create a new project": run **.NET: Create New Project...**, click **Create New .NET Project** on VS Code's start screen when no folder is open, or use the `...` menu of the Solution Explorer's toolbar.
 
-1. Pick a project template, as in Add New Project below.
+1. Pick a project template, as in Add New Project below (with the same language filter).
 2. **Project name**, **Location** (the folder the solution goes in; **Browse...**), **Solution name** (follows the project name until you change it), and **Place solution and project in the same directory**.
 3. The template's settings.
 
@@ -14,7 +14,7 @@ Like Visual Studio's "Create a new project": run **.NET: Create New Project...**
 
 Right-click the solution or a solution folder > **Add** > **New Project...**: a wizard like Visual Studio's.
 
-1. **Pick a template:** every installed `dotnet new` project template, with search, categories, and the recently used ones first. A template made for several languages is offered in C# only: F# and Visual Basic projects can't be made here yet ([#195](https://github.com/hempe/vscode-dot-studio/issues/195)); make one with `dotnet new console --language F#` in a terminal and add it with **Add** > **Existing Project...**.
+1. **Pick a template:** every installed `dotnet new` project template, with search, a language and a category filter, and the recently used ones first. A template made for several languages (Console App, Class Library, the test projects: C#, F# and Visual Basic; Windows Forms and WPF: C# and Visual Basic) is an entry per language, with its language shown. The language filter (**All languages**, C#, F#, Visual Basic) starts on C#, then on the one you created your last project with, as in Visual Studio; the project is made with `dotnet new <template> --language <language>`.
 2. **Name and location:** the location defaults to where the solution's other projects are.
 3. **The template's settings:** framework (preselected from the solution), authentication, HTTPS, controllers, and whatever else the template offers.
 
@@ -28,7 +28,8 @@ Right-click a project or folder > **Add** > **New Item...** (Ctrl+Shift+A):
 
 - **Built in, C# projects:** Class, Interface, Record, Enum, Struct, with the namespace of the folder.
 - **Built in, F# projects:** Source File (`.fs`, a module named after the file), Signature File (`.fsi`), Script File (`.fsx`). The project file gets the file's item at the end of the folder in the compile order; Add Above / Add Below on a file put it right above or below that file, see [F# compile order](solution-explorer.md#f-compile-order).
-- **Visual Basic projects** have no built-in items yet ([#195](https://github.com/hempe/vscode-dot-studio/issues/195)): the .NET SDK has no Visual Basic item templates besides the MSTest and NUnit test items, so use **Add** > **New File** for a `.vb` file.
+- **Built in, Visual Basic projects:** Class, Interface, Module and Code File (an empty `.vb`), as Visual Studio writes them: without a namespace, so the project's root namespace applies. No Structure or Enum: Visual Basic refuses an empty one, and Visual Studio has no such item either.
+- An item wizard lists only the project's language: C# items in a C# project, the F# and Visual Basic variants of the SDK's test items (MSTest Test Class, NUnit Test Item) in F# and Visual Basic projects.
 - **From `dotnet new`:** API controllers, Razor pages and components, test classes, config files (`.gitignore`, `.editorconfig`, `global.json`, ...) and your own item templates, with their settings.
 
 The new file opens in the editor, and the Solution Explorer opens its folder (collapsed ones too) and selects it, as Visual Studio does. **Add** > **New File** creates an empty file instead; **Add** > **Existing Item...** copies files in.

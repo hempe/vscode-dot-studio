@@ -4176,8 +4176,21 @@
         "template-wizards:the category ${category} lists only its templates",
         "template-wizards:Add New Project on the solution folder src creates the project",
         "template-wizards:inside src in the solution file",
+        "template-wizards:the language filter starts on C#, the language used last, and Console App is listed in C# only",
+        "template-wizards:All languages lists Console App in C#, F# and Visual Basic",
+        "template-wizards:F# lists the F# Console App only",
+        "template-wizards:Add New Project makes the F# console app FsTool.fsproj",
+        "template-wizards:and adds it to the solution",
+        "template-wizards:the next wizard starts on F#, the language used last",
+        "template-wizards:Add New Project makes the Visual Basic class library VbLib.vbproj",
+        "template-wizards:and adds it to the solution#2",
+        "template-wizards:Source File writes Helpers.fs as a module",
+        "template-wizards:the .fsproj compiles Helpers.fs before Program.fs",
+        "template-wizards:Add New Item > Class in VbLib writes Customer.vb",
+        "template-wizards:Add New Item > Module in VbLib writes Helpers.vb",
+        "template-wizards:the tree shows Customer.vb and Helpers.vb",
         "template-wizards:renaming Privacy.cshtml renames its nested Privacy.cshtml.cs too",
-        "template-wizards:the solution builds with what the wizards added (Lib2, Tool2, the C# types, the controller, the renamed page)"
+        "template-wizards:the solution builds with what the wizards added (Lib2, Tool2, FsTool, VbLib and their items, the C# types, the controller, the renamed page)"
       ]
     },
     "test-build-props": {

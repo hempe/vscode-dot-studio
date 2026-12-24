@@ -14,15 +14,20 @@ export const WizardChooser: React.FC<{
     categories: readonly SelectOption[];
     category: string;
     onCategory(value: string): void;
+    /** Visual Studio's language filter of Add New Project, before the category; none where the list has one language */
+    languages?: readonly SelectOption[];
+    language?: string;
+    onLanguage?(value: string): void;
     /** The list keeps its height when it has few entries (the buttons stay where they are with a long list) */
     fill?: boolean;
     listLabel: string;
     list: React.ReactNode;
     details: React.ReactNode;
-}> = ({ searchPlaceholder, search, onSearch, categories, category, onCategory, fill, listLabel, list, details }) => (
+}> = ({ searchPlaceholder, search, onSearch, categories, category, onCategory, languages, language, onLanguage, fill, listLabel, list, details }) => (
     <>
         <div className="toolbar">
             <input type="text" placeholder={searchPlaceholder} aria-label={searchPlaceholder} value={search} onChange={e => onSearch(e.target.value)} autoFocus />
+            {languages && onLanguage && <Select aria-label={t('Language')} value={language ?? ''} onChange={onLanguage} options={languages} />}
             <Select aria-label={t('Category')} value={category} onChange={onCategory} options={categories} />
         </div>
         <div className="layout">
