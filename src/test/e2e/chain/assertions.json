@@ -2220,6 +2220,20 @@
         "net472-tests:${label}: no debug session started"
       ]
     },
+    "netcoredbg-exec": {
+      "file": "src/test/e2e/check-netcoredbg-exec.mjs",
+      "ids": [
+        "netcoredbg-exec:macOS: the installed netcoredbg lacks the execute permission (#192; passes the other way once the .vsix is fixed upstream)",
+        "netcoredbg-exec:the activation says F5 cannot start because netcoredbg is not executable",
+        "netcoredbg-exec:the message names the file",
+        "netcoredbg-exec:it offers Fix It and Learn More",
+        "netcoredbg-exec:Fix It makes netcoredbg executable",
+        "netcoredbg-exec:and says so",
+        "netcoredbg-exec:only that file: the other files of its folder keep their permission",
+        "netcoredbg-exec:F5 starts the app under netcoredbg (it wrote started.txt)",
+        "netcoredbg-exec:no second message about netcoredbg at F5"
+      ]
+    },
     "nuget-advisories": {
       "file": "src/test/e2e/check-nuget-advisories.mjs",
       "ids": [

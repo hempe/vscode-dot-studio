@@ -431,6 +431,7 @@
         "src/test/e2e/lib-debug-console.mjs",
         "src/test/e2e/check-dev-cert.mjs",
         "src/test/e2e/check-dotnet-watch.mjs",
+        "src/test/e2e/check-netcoredbg-exec.mjs",
         "src/test/e2e/check-f5-web-profile.mjs",
         "src/test/e2e/check-startup-profiles.mjs",
         "src/test/e2e/check-startup-projects-tab.mjs",

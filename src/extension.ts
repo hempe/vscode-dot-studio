@@ -18,6 +18,7 @@ import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuge
 import { OwnWrites } from './services/shared/ownWrites';
 import { logger as loggerFn } from './core/logger';
 import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
+import { registerNetcoredbgCheck } from './services/debug/run/netcoredbgCheck';
 import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
@@ -91,6 +92,8 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Not in a folder without .NET (an .xml or .http file activates us anywhere): with the first .NET file or C# document (#144)
     checkCSharpExtensionWhenDotnet(context);
+    // The Open VSX C# extension's debugger without the execute permission (its macOS builds, #192): says why F5 can't start, offers Fix It
+    registerNetcoredbgCheck(context);
     initDevCertCheck(context);
     registerInlineValues(context);
     // Exception Settings: applied to every .NET debug session; the window loads on first use (features.exceptionSettings)
