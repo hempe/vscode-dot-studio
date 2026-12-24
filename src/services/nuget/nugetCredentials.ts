@@ -98,7 +98,8 @@ export function environmentCredential(sourceName: string, env: NodeJS.ProcessEnv
     return match ? { kind: 'environment', variable, username: match[1], password: match[2] } : undefined;
 }
 
-const findConfig = (dir: string) => {
+/** The NuGet.Config of a folder, in any spelling, or undefined */
+export const findConfig = (dir: string) => {
     try {
         const name = fs.readdirSync(dir).find(entry => entry.toLowerCase() === 'nuget.config');
         return name ? path.join(dir, name) : undefined;

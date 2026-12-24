@@ -8,6 +8,9 @@
 //   which sees no VS Code setting) gets the proxy from the extension and fetches 2.0.0 through it (#186)
 // - environment: HTTP_PROXY / HTTPS_PROXY with the credentials (no setting), an https feed (the proxy's CONNECT; a certificate authority of
 //   the run, Linux only, http elsewhere): the same, and Update's restore (dotnet, run by the manager) fetches 2.0.0 through the proxy
+// - cleared (#188): the solution's NuGet.Config clears nuget.org and lists the feed: the lists, the search and a package's details ask the feed
+//   only; with the config cleared to no source at all Browse says there is none to search; no request of the extension host (proxy log) or of
+//   the window (a Playwright route) goes to nuget.org
 // - asked (Linux): `http.proxy` without credentials, an https feed: VS Code asks for them (its proxy login), then the lists work
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
@@ -241,6 +244,55 @@ await part('environment', async () => {
         const after = proxy.log.slice(before);
         check('the extension\'s requests went through the proxy', ours(after).length > 0, JSON.stringify(after.slice(0, 8)));
         if (manager) await updateWorks(win, manager, setup, 'HTTP(S)_PROXY');
+    } finally {
+        await screenshotFailure(win);
+        await app.close();
+        setup.close();
+    }
+});
+
+/** The requests (proxy log or the window's) that went to nuget.org */
+const toNuGetOrg = entries => entries.filter(entry => /(^|\.)nuget\.org(:\d+)?$/i.test(entry.host ?? '') || /\/\/([^/]*\.)?nuget\.org[:/]/i.test(entry.url ?? ''));
+
+// #188: a NuGet.Config that clears nuget.org and lists an internal feed: the manager asks that feed only, and with no source left it says so
+// instead of searching nuget.org. The proxy (http.proxy) sees every request of the extension host and lets none out to nuget.org; the window's
+// own requests (the webview's icons and READMEs) are recorded and refused by a Playwright route
+await part('cleared', async () => {
+    const setup = await prepare();
+    const { ws, proxy, proxyUrl } = setup;
+    await dotnet(ws, 'dotnet restore Proxied.slnx --disable-build-servers', proxyEnv(proxyUrl()));
+    const before = proxy.log.length;
+    const { app, win } = await launch(ws, { userSettings: { 'http.proxy': proxyUrl() }, env: NO_PROXY_ENV });
+    const windowRequests = [];
+    await win.context().route(url => /(^|\.)nuget\.org$/i.test(url.hostname), route => {
+        windowRequests.push({ url: route.request().url() });
+        return route.abort();
+    });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        const manager = await listsWork(win, '<clear/> and an internal feed');
+        if (manager) {
+            // The details of a found package: its icon and README would come from nuget.org if it were a source
+            await selectPackage(win, manager, 'Proxy.Lib');
+            check('the details of the internal package show', /behind the proxy/.test(await text(manager)), (await text(manager)).slice(0, 400));
+            // No source left: before #188 the manager searched nuget.org instead
+            writeFileSync(join(ws.folder, 'nuget.config'), '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n  </packageSources>\n</configuration>\n');
+            const box = manager.getByPlaceholder('Search for packages...');
+            let attempt = 0;
+            // The sources are read again after a few seconds: search (and wait for that search's answer) until the new configuration is the one asked
+            const noSource = async () => /No package source to search/.test(await text(manager));
+            let said = false;
+            for (const deadline = Date.now() + 60000; !said && Date.now() < deadline;) {
+                await box.fill(`Newtonsoft${attempt++ % 2 ? '.Json' : ''}`);
+                await box.press('Enter');
+                said = await until(win, noSource, 8);
+            }
+            check('without a source Browse says there is none to search', said, (await text(manager)).slice(0, 400));
+        }
+        const leaked = [...toNuGetOrg(proxy.log.slice(before)), ...toNuGetOrg(windowRequests)];
+        check('no request went to nuget.org (extension host or window)', leaked.length === 0, JSON.stringify(leaked.slice(0, 5)));
+        check('the internal feed was asked through the proxy', ours(proxy.log.slice(before)).length > 0, JSON.stringify(proxy.log.slice(before, before + 5)));
     } finally {
         await screenshotFailure(win);
         await app.close();
