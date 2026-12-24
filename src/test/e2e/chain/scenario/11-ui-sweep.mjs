@@ -62,7 +62,8 @@ const frameHasTheme = (ctx, frame, theme) => ctx.waitFor(async () => {
 async function axe(ctx, view, frame) {
     const violations = await ctx.L.runAxe(frame);
     const accepted = { ...ACCEPTED['*'], ...(ACCEPTED[view] ?? {}) };
-    for (const v of violations.filter(v => accepted[v.rule])) ctx.note(`${view}: accepted ${v.rule}: ${accepted[v.rule]}`);
+    // the findings accepted for every view are VS Code's own density and naming (see ACCEPTED); a view's own ones are noted
+    for (const v of violations.filter(v => ACCEPTED[view]?.[v.rule])) ctx.note(`${view}: accepted ${v.rule}: ${accepted[v.rule]}`);
     return violations.filter(v => !accepted[v.rule]).map(v => `${v.rule} (${v.impact}, ${v.nodes.length}: ${v.nodes.slice(0, 2).map(n => n.target).join(', ')})`);
 }
 
@@ -146,8 +147,11 @@ async function polish(ctx, view, target, { pages = [['main', async () => {}]], b
                 // the page lays out after the theme's colours and the page's change (no event to wait for: two animation frames)
                 if (!target.main) await target.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => {});
                 const frame = target.main ? ctx.win : target;
-                const { violations, layout, buttons } = await frame.evaluate(auditPage, { base, scope: target.main, contrastOnly: !!target.main });
+                const { violations, layout, buttons, audited } = await frame.evaluate(auditPage, { base, scope: target.main, contrastOnly: !!target.main });
                 const key = page === 'main' ? view : `${view} / ${page}`;
+                // an audit that saw nothing (the page not shown yet, the wrong frame) proves nothing
+                if (!audited) found.push(`${key} / ${theme.id}: nothing audited (no visible text or icon)`);
+                (ctx.state.audited ??= {})[`${key} / ${theme.id}`] = audited;
                 for (const v of violations) found.push(`${key} / ${theme.id}: ${v.kind} ${v.path} "${v.text}" ${v.detail}`);
                 if (theme.id === 'dark') { (ctx.state.layouts ??= {})[key] = layout; (ctx.state.buttons ??= {})[key] = buttons; }
             }
