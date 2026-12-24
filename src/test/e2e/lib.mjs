@@ -260,6 +260,10 @@ export async function openSolutionExplorer(win) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
             await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
+            // The mouse left on the activity bar shows that item's hover, which covers the tree's chevrons next to it: a click on one
+            // waited for "Testing" to go away (the activity bar's items move while the extensions start). The mouse goes to the editor area
+            const editor = await win.locator('.part.editor').boundingBox().catch(() => null);
+            if (editor) await win.mouse.move(editor.x + editor.width / 2, editor.y + editor.height / 2).catch(() => {});
             // PW_NARROW_SIDEBAR=1: the side bar at its narrowest, so the toolbar's buttons are in its `...` menu (solutionToolbar's menu path)
             if (process.env.PW_NARROW_SIDEBAR && await sideBar.isVisible()) await narrowSideBar(win, frame);
             return frame;
