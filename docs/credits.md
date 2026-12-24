@@ -1,6 +1,6 @@
 # Credits: features from other Solution Explorers
 
-Shinobi brings the good ideas of other MIT-licensed Solution Explorers for VS Code into one extension, in Visual Studio's way where Visual Studio has one, and tested like the rest (unit tests, integration tests with the real `dotnet`, automated checks in the real VS Code). This page lists what we took or are taking from each project, and its state. Most entries are ideas built our own way; where code was copied, the entry says so, the file names its source, and its MIT notice is in `THIRD_PARTY_NOTICES.txt` (that covers the copied code only).
+Shinobi brings the good ideas of other MIT-licensed Solution Explorers for VS Code into one extension, in Visual Studio's way where Visual Studio has one, and tested like the rest (unit tests, integration tests with the real `dotnet`, automated checks in the real VS Code). This page lists what we took or are taking from each project, and its state. Most entries are ideas built our own way; where code was copied, the entry says so, the file names its source, and its MIT notice is in `THIRD_PARTY_NOTICES.txt` (that covers the copied code only). The licences of everything the package contains: [Privacy and licences](privacy.md#licences).
 
 States: **Done** (with the release it came in) · **Planned** · **On request** (built when someone asks for it) · **Not planned** (with the reason).
 

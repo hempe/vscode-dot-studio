@@ -12,8 +12,8 @@ Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does 
 | Ctrl+Alt+E | Exception Settings: the exception types the debugger breaks on ([Exception Settings](run-and-debug.md#exception-settings)) | In a .NET workspace |
 | Ctrl+Alt+L | Focus Solution Explorer. Some Linux desktops (XFCE, KDE) lock the screen with it; rebind one or the other | Anywhere |
 | Ctrl+C | Copy the file or folder (macOS: Cmd+C) | Solution Explorer |
-| Ctrl+X | Cut the file or folder (Paste moves it) (macOS: Cmd+X) | Solution Explorer |
-| Ctrl+V | Paste into the project or folder (macOS: Cmd+V) | Solution Explorer |
+| Ctrl+X | Cut the file, folder, project or solution folder (Paste moves it) (macOS: Cmd+X) | Solution Explorer |
+| Ctrl+V | Paste into the project or folder; a cut project or solution folder into a solution folder or the solution (macOS: Cmd+V) | Solution Explorer |
 | F2 | Rename | Solution Explorer |
 | F2 | Rename Symbol; when the file is named after the type renamed, offers to rename the file too (also from the context menu and the palette) | C# editor |
 | Delete | Delete a file or folder; remove a solution folder, solution item or reference (macOS: Cmd+Backspace) | Solution Explorer |

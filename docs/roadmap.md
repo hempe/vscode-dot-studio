@@ -145,9 +145,9 @@ Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and it
 **Docs and website**
 
 - [ ] **Every feature on a docs page with a current image**, the screenshots retaken last; the README stays the store page
-- [ ] **"Coming from Visual Studio"**: one page mapping what Visual Studio users reach for to where it is here (menus, keys, windows), and what's different or missing (from `docs/visual-studio-comparison.md`)
+- [x] **"Coming from Visual Studio"**: one page mapping what Visual Studio users reach for to where it is here (menus, keys, windows), and what's different or missing (from `docs/visual-studio-comparison.md`). Done 2026-12-24: [coming-from-visual-studio.md](coming-from-visual-studio.md); the comparison's "How the pieces fit together" moved into it
 - [ ] **The website** (`site/`) brought up to date with 2.0: the feature list, the numbers (tests, checks), the languages
-- [ ] **Privacy and licences**: a page saying what the extension sends where (nothing of its own; NuGet feeds, nuget.org's API, the .NET tools it runs) and the third-party licences of what we ship
+- [ ] **Privacy and licences**: a page saying what the extension sends where (nothing of its own; NuGet feeds, nuget.org's API, the .NET tools it runs) and the third-party licences of what we ship. Written 2026-12-24 for 1.9's code: [privacy.md](privacy.md); still to add when 1.7 is merged into 1.9: Publish to Azure (the Azure account's token, `management.azure.com`, Kudu's zip deploy on `<app>.scm.azurewebsites.net`, `az`)
 
 **More languages**
 

@@ -5,6 +5,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | Page | What it covers |
 |---|---|
 | [Getting started](#getting-started) | Install, open a solution, build, run, test |
+| [Coming from Visual Studio](coming-from-visual-studio.md) | Where Visual Studio's menus, windows and keys are here, what works differently and what is missing |
 | [Visual Studio comparison](visual-studio-comparison.md) | Feature by feature: what is supported, what works differently, what is not planned and why |
 | [Solution Explorer](solution-explorer.md) | The tree, toolbar, keys, Dependencies, errors in the tree |
 | [Context menus](context-menus.md) | Every right-click menu of the Solution Explorer, command by command |
@@ -57,4 +58,5 @@ The repository's sample solution, Contoso (`scripts/screenshots/sample`), has a 
 - [Roadmap](roadmap.md): what's next, known bugs and limitations
 - [History](history.md): what's done, by topic in the order it was built
 - [Credits](credits.md): features from other Solution Explorers (C# Solution Explorer, vscode-solution-explorer) and their state
+- [Privacy and licences](privacy.md): what the extension sends where (no telemetry), what the tools it runs may send, and the licences of the third-party code it ships
 - [Developer guide](../DEVELOPER.md): build, run and test the extension; [Manual testing](manual-testing.md) lists what still needs a check in VS Code itself

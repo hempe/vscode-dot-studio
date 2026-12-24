@@ -235,7 +235,7 @@ Most things are where you expect them. The differences, in short:
 - the startup project is stored in `.vscode/launch.json`;
 - errors and generated code are as of the last build.
 
-The [Visual Studio comparison](docs/visual-studio-comparison.md) lists what is supported, what works differently and what is not planned, and where the keys differ.
+[Coming from Visual Studio](docs/coming-from-visual-studio.md) says where Visual Studio's menus, windows and keys are here; the [Visual Studio comparison](docs/visual-studio-comparison.md) lists, feature by feature, what is supported, what works differently and what is not planned.
 
 ## Settings
 
@@ -245,9 +245,11 @@ File nesting, Track Active Item, where the Solution Explorer sits, which diagnos
 
 ## Privacy
 
-The extension sends no telemetry. Its network use is the NuGet Package Manager, which talks to the package sources in your `NuGet.Config` (nuget.org by default, and private feeds with the credentials you configured there) to search, show details and update packages (the same sources answer the completion of packages and the newer versions in project files), and the gRPC references, which download `.proto` files from the URL you enter and look up package versions in the same sources. The first .NET Framework test run under Mono downloads Microsoft's test platform package through `dotnet restore`. Everything else runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
+The extension sends no telemetry and has no server of its own. It goes to the network only for what you use: the NuGet manager and the .NET Tools tab ask the package sources in your `NuGet.Config` (with icons and READMEs from nuget.org when it is one of them), gRPC references download the `.proto` URL you enter, and `.http` files send the requests you write. Everything else runs the `dotnet` command and the .NET tools on your machine; the .NET SDK has its own telemetry setting (`DOTNET_CLI_TELEMETRY_OPTOUT`).
 
-After two weeks and five days of real use, the extension asks once whether you would write a review, in the store your editor installs from (the Visual Studio Marketplace in VS Code, Open VSX in VSCodium, Cursor and Windsurf); **Later** asks once more two months later at the earliest, **Don't Ask Again** ends it. That count stays on your machine.
+Once you have used it for a while (not before 14 days, and on 5 different days), it asks whether you would write a review in your editor's store; **Later** asks once more 60 days later at the earliest, **Don't Ask Again** ends it. The count stays on your machine.
+
+Every request, the tools it runs and the licences of the third-party code in the package: [Privacy and licences](docs/privacy.md).
 
 ## Issues and development
 
