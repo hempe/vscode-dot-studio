@@ -101,3 +101,19 @@ Sources:
 | Keys | Ctrl, Mayús, Alt (Visual Studio's Spanish docs: "CTRL+Mayús+A"); key bindings inside backticks stay as written | L |
 
 ## Doubts for the review
+
+- Refactorings: Pull Members Up "Extraer miembros hasta el tipo base" (L: the Spanish refactoring page); Push Members Down "Bajar miembros" (made up, no Spanish source found); Extract Superclass "Extraer clase base" (L); Use Base Type Where Possible "Usar el tipo base donde sea posible" (from memory).
+- Target framework: "Plataforma de destino" (VS's properties page as remembered) everywhere, but the Spanish Test Explorer page on Learn writes "Framework de destino": which one does VS 2022's Spanish properties page show? The Dependencies node "Frameworks" is "Marcos".
+- Key collisions: one English key is one Spanish text, so the bundle's "Build" (page name, section) is "Compilación" while the menu command (its own key) is "Compilar"; the same for "Debug" ("Depurar" for both the page and the submenu).
+- Startup Profile (several startup projects, `.slnLaunch`) and Launch profile (`launchSettings.json`) are both "Perfil de inicio", as in German.
+- Scaffolding stays "scaffolding" ("Nuevo elemento con scaffolding...", "generador de scaffolding"): VS's Spanish UI writes it so as far as remembered; "andamiaje" is the dictionary word nobody uses.
+- EF: Drop Database "Quitar base de datos" (kept apart from Delete "Eliminar"; EF's Spanish docs may say "Eliminar la base de datos"), Bundle Migrations "Agrupar migraciones" / Create Bundle "Crear agrupación" (made up; EF's docs may keep "bundle"), Reverse Engineer "Ingeniería inversa" (reads oddly as a subject: "Ingeniería inversa necesita...").
+- Exception Settings: "Interrumpir cuando se produzca" for Break When Thrown is from memory; "Continuar cuando no se controle en el código de usuario" is L (the page also writes "...no se maneja...").
+- Hot Reload: "Recarga activa" (VS's Spanish name as remembered); Learn's Spanish pages sometimes keep "Hot Reload".
+- NuGet: a feed is "fuente", a package source "origen del paquete"; README "LÉAME" (L's NuGet page writes LÉAME), Package Source Mapping "Asignación de orígenes de paquetes".
+- "push" of a package or container image is "insertar" (VS's Git wording); "enviar" or "publicar" may read better.
+- Overriding a property value: "Invalidar" / "Invalidado" (Microsoft's word for override in settings); a file overwrite stays "Sobrescribir".
+- Culture (.resx): "referencia cultural" (.NET's Spanish docs), neutral language "Idioma neutro".
+- The Enter key is "Entrar" (L's refactoring pages); "Intro" is what Spanish keyboards print.
+- Counted words: "{0} información" / "{0} informaciones" for infos reads awkwardly; "{0} mensajes informativos" may be better. Sentences built from English pieces ("{0} {1}s, also in the Solution Explorer", "Code Cleanup finished: {0} {1} changed") cannot agree in gender and number; as for German, the code should pass whole sentences there.
+- Scaffolder names from memory: "Controlador de API: en blanco", "Controlador de MVC: en blanco" (VS may write "vacío").
