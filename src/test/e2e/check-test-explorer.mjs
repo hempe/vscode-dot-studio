@@ -81,10 +81,7 @@ async function contoso() {
             check('the tests of the other two projects stay "not run"', others.length >= 6 && others.every(e => e.state === 'unset' || e.state === ''), brief(others));
         });
 
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type('Test: Run All Tests');
-        await win.waitForTimeout(1000);
-        await win.keyboard.press('Enter');
+        await runCommand(win, 'Test: Run All Tests');
         // Wait for the results: no row is running or queued any more
         const rows = win.locator('.pane-body .monaco-list-row');
         // The list is focused and taken to its top with the keys, not by a click on its first row: after the walks above the list is

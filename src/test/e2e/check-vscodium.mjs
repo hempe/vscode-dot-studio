@@ -255,10 +255,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         await win.keyboard.press('Control+Shift+b');
         for (let i = 0; i < 120 && !existsSync(dll); i++) await win.waitForTimeout(1000);
         check('Ctrl+Shift+B builds the sample', existsSync(dll));
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type('Show Error List');
-        await win.waitForTimeout(1000);
-        await win.keyboard.press('Enter');
+        await runCommand(win, '.NET: Show Error List');
         let el;
         for (let i = 0; i < 60 && !el; i++) {
             for (const f of win.frames()) if (await f.locator('table tbody tr.row').count().catch(() => 0) > 0) el = f;
@@ -286,10 +283,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         check('fixed in the open Order.cs: CS0168 leaves without a build, CS8602 (file not open) stays', JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));
         await win.keyboard.press('Control+s');
         await win.waitForTimeout(1000);
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type('View: Close All Editors');
-        await win.waitForTimeout(800);
-        await win.keyboard.press('Enter');
+        await runCommand(win, 'View: Close All Editors');
         await win.waitForTimeout(6000); // deliberate: CS0168 must NOT come back after save and close; it would within this
         listed = await codes();
         check('saved and closed: CS0168 does not come back', JSON.stringify(listed) === '["CS8602"]', JSON.stringify(listed));

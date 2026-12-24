@@ -3,7 +3,7 @@
 // and an edit of the first solution's file no longer does).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, findFrame, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, findFrame, runCommand, check } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const other = `<Solution>
@@ -24,16 +24,13 @@ try {
     await win.keyboard.press('Enter');
     await openSolutionExplorer(win);
     const palette = async (text, pick) => {
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type(text);
-        await win.waitForTimeout(1200);
-        await win.keyboard.press('Enter');
+        await runCommand(win, text);
         if (pick) { await win.waitForTimeout(1500); await win.keyboard.type(pick); await win.waitForTimeout(800); await win.keyboard.press('Enter'); }
     };
-    await palette('.NET: Configuration Manager');
+    await palette('.NET: Configuration Manager...');
     const cm = await findFrame(win, /Configuration Manager[\s\S]*Project contexts/, 40);
     check('Configuration Manager opens on Contoso (Shop.Web in the grid)', !!cm && /Shop\.Web/.test(await cm.locator('body').innerText()));
-    await palette('.NET: Configure Startup Projects');
+    await palette('.NET: Configure Startup Projects...');
     const sp = await findFrame(win, /Startup/i, 40);
     check('Configure Startup Projects opens', !!sp);
     // Both tabs are in the window: find them by what only they show
