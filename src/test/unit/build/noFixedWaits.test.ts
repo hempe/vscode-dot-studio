@@ -104,8 +104,10 @@ export function toPassWithoutTimeout(source: string): string[] {
     return found;
 }
 
+/** The checks and their helpers: the .mjs files of the folder and of its lib/ (lib.mjs's modules) */
 function e2eFiles(dir: string): string[] {
-    return readdirSync(dir).filter(name => name.endsWith('.mjs')).map(name => join(dir, name));
+    const mjs = (folder: string) => readdirSync(folder).filter(name => name.endsWith('.mjs')).map(name => join(folder, name));
+    return [...mjs(dir), ...mjs(join(dir, 'lib'))];
 }
 
 function testFiles(dir: string): string[] {

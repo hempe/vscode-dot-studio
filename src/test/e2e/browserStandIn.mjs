@@ -1,4 +1,4 @@
-// The folder of a check's own browser stand-in (an xdg-open that records the URL the browser would get), which lib.mjs puts in front
+// The folder of a check's own browser stand-in (an xdg-open that records the URL the browser would get), which launch() (lib/launch.mjs) puts in front
 // of its catch-all stand-in. No Playwright here, so the unit tests can load it (src/test/unit/e2e/browserStandIn.test.ts).
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';

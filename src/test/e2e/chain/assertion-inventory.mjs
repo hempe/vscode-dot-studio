@@ -1,6 +1,6 @@
 // The inventory of the old checks' assertions (1.9 plan, section 2 "Old assertion IDs"): every `check(label, ...)` call in
-// src/test/e2e/check-*.mjs and in the shared helpers (lib*.mjs, *-lib.mjs, expect.mjs) gets the ID `<check>:<label>`, where <check> is the file
-// name without `check-` and `.mjs` (`drag-drop`, `lib-refactor`) and <label> is the first argument as written: a string's text, a
+// src/test/e2e/check-*.mjs and in the shared helpers (lib*.mjs, lib/*.mjs, *-lib.mjs, expect.mjs) gets the ID `<check>:<label>`, where <check> is the
+// file name without `check-` and `.mjs` (`drag-drop`, `lib-refactor`, `lib/report` for a module of lib/) and <label> is the first argument as written: a string's text, a
 // template literal's text between the backticks with its `${...}` kept, any other expression's source; runs of white space become
 // one space. A label used again in the same file gets `#2`, `#3`. Calls of a wrapper (a function that passes its parameter on as the
 // label of `check`, e.g. lib-testing's checkVsTestDebugStop) count as assertions where they are called, not inside the wrapper.
@@ -16,8 +16,17 @@ import ts from 'typescript';
 /** The files whose `check(...)` calls are assertions: the checks and the helpers they share (expect.mjs: verify, checkEventually) */
 export const SOURCE = /^(check-.+|lib(-.+)?|.+-lib|expect)\.mjs$/;
 
-/** The check name of a file: `check-drag-drop.mjs` → `drag-drop`, `lib-refactor.mjs` → `lib-refactor` */
-export const checkName = file => basename(file, '.mjs').replace(/^check-/, '');
+/** The check name of a file: `check-drag-drop.mjs` → `drag-drop`, `lib-refactor.mjs` → `lib-refactor`, `lib/report.mjs` → `lib/report` */
+export const checkName = file => {
+    const name = basename(file, '.mjs').replace(/^check-/, '');
+    return /(^|[\\/])lib[\\/][^\\/]+$/.test(file) ? `lib/${name}` : name;
+};
+
+/** The files below `e2eDir` whose assertions count, relative to it: the checks and helpers (SOURCE) and the modules of lib/ */
+const sourceFiles = e2eDir => [
+    ...readdirSync(e2eDir).filter(n => SOURCE.test(n)),
+    ...(existsSync(join(e2eDir, 'lib')) ? readdirSync(join(e2eDir, 'lib')).filter(n => n.endsWith('.mjs')).map(n => `lib/${n}`) : []),
+].sort();
 
 const parse = (text, file) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const isExported = node => !!node?.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword);
@@ -111,7 +120,7 @@ export function idsOf(text, file, shared = new Set()) {
 
 /** The check and helper files below `e2eDir` that have at least one assertion: { name: { file, ids } }, `file` relative to `repoRoot` */
 export function scan(e2eDir, repoRoot) {
-    const texts = readdirSync(e2eDir).filter(n => SOURCE.test(n)).sort().map(entry => [entry, readFileSync(join(e2eDir, entry), 'utf8')]);
+    const texts = sourceFiles(e2eDir).map(entry => [entry, readFileSync(join(e2eDir, entry), 'utf8')]);
     const shared = new Set(texts.flatMap(([entry, text]) => [...wrappers(text, entry).exported]));
     const result = {};
     for (const [entry, text] of texts) {

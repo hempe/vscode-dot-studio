@@ -109,7 +109,8 @@ The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the sp
 
 - a changed source file selects the tests and checks of every feature it belongs to, including the `*.spec.ts` next to the sources;
 - a changed test file or check selects itself; a helper of the checks (`lib-testing.mjs`) the checks of its feature;
-- a hub file (`hubs` in `features.json`: `Solution.ts`, `Project.ts`, `extension.ts`, the message types, `lib.mjs`, `package.json`, ...) adds a small smoke set (the solution and project model tests, the bundle and dependency tests, `check-activation`, `check-port-tree-basics`, `check-vs-basics`);
+- a changed module of `src/test/e2e/lib/` (the helpers `lib.mjs` re-exports: `tree.mjs`, `nuget.mjs`, `drag.mjs`, ...) selects the checks that use one of its helpers, directly or through a helper library (`cpm-lib.mjs`) or another module of `lib/` that uses it (`menus.mjs` uses `tree.mjs`): a change in `nuget.mjs` selects 27 of the 146 checks, one in `drag.mjs` 5;
+- a hub file (`hubs` in `features.json`: `Solution.ts`, `Project.ts`, `extension.ts`, the message types, `lib.mjs` itself (its list of re-exports), `package.json`, ...) adds a small smoke set (the solution and project model tests, the bundle and dependency tests, `check-activation`, `check-port-tree-basics`, `check-vs-basics`);
 - a file of no feature is listed as such.
 
 `src/test/unit/build/featureMap.test.ts` fails when a file under `src/`, a jest test or a check belongs to no feature, or when a glob matches nothing (a renamed folder): put a new file into its feature, or into `core`. The full suite stays CI's job; `affected` is what to run before pushing.

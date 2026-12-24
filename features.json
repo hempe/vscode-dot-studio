@@ -161,7 +161,9 @@
         "src/test/unit/build/**",
         "src/test/unit/e2e/**"
       ],
-      "checks": []
+      "checks": [
+        "src/test/e2e/lib/*.mjs"
+      ]
     },
     "translations-and-docs": {
       "files": [

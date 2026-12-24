@@ -1,6 +1,6 @@
 // One VS Code for the whole run (launch() of lib.mjs), restarted only after a hang or a crash; the guarded window a step drives; the
-// reset of the window after a failed step (dialogs, debugging, processes the step started, editors). Import after HANG_LIMIT is set
-// (run.mjs): lib.mjs's own watchdog would end the whole run at a hung call, the runner restarts instead.
+// reset of the window after a failed step (dialogs, debugging, processes the step started, editors). run.mjs starts lib.mjs's watchdog
+// without the hang limit before the first launch(): it would end the whole run at a hung call, the runner restarts instead.
 import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as L from '../../lib.mjs';

@@ -79,7 +79,24 @@ What made checks pass locally and fail in CI (fixed 2026-11-26), worth knowing w
 ## Checks
 
 `lib.mjs` holds the helpers (workspace copy with settings and extra files, launch, the welcome dialog, the view's frame, `expandPath`,
-`rowInfo`); a check is a script that uses them and prints PASS/FAIL (exit code 1 on a failure):
+`rowInfo`); a check is a script that uses them and prints PASS/FAIL (exit code 1 on a failure). A check imports them from `lib.mjs`, which
+only re-exports the modules of `lib/`, one per concern (a new helper goes into its module and into `lib.mjs`'s list; `src/test/unit/e2e/lib.test.ts`
+fails when one is missing there):
+
+- `env.mjs`: `repo`, `tempRoot`, `shotsDir`; `watchdog.mjs`: the hang watchdog and the answer to `run-check.mjs`'s budget, started by the
+  first `launch()` or `part()` (importing `lib.mjs` starts nothing), `startWatchdog({ hangSeconds })` for other options (the chain: none);
+  `report.mjs`: `check`, `part`, `screenshotFailure`, `samePath`
+- `workspace.mjs`: `prepareWorkspace`, `prepareFixture`, `toSln`, `writeSln`; `launch.mjs`: `launch`, `linkCSharp`, `linkMonoDebug`,
+  `installExtension`; `chinese.mjs`: `chinese`, `zh`; `home.mjs`: `isolateHome`, `userNuGetConfig`; `processes.mjs`: `sh`, `runAndFetch`,
+  `startServer`; `nuget.mjs`: `startFeed`, `openNuGetManager`
+- `tree.mjs`: the Solution Explorer (`openSolutionExplorer`, `rowByName`, `expandPath`, `settle`, ...); `menus.mjs`: its context menus and
+  `renameRow`; `drag.mjs`: dragging rows and recording drag events; `workbench.mjs`: the palette, quick picks, input boxes, the file dialog,
+  notifications, modal dialogs, editor tabs, webview frames; `terminal.mjs`: `terminalText`, `DOTNET_IN_TERMINAL`
+
+`npm run affected` follows the imports: a change in one module selects the checks that use its helpers, not every check.
+
+The checks:
+
 
 - `check-file-nesting.mjs`: the `fileNesting` setting (`default`, `off`, `web`) on the Shop.Web sample, from the "new settings" entry of
   [manual-testing.md](../../../docs/manual-testing.md). A tree row is `.tree-node` (padding-left is its depth, a `.expand-icon` means

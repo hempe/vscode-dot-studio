@@ -1721,12 +1721,6 @@
         "language-server-follows:the solution the server has (the setting) asks nothing"
       ]
     },
-    "lib": {
-      "file": "src/test/e2e/lib.mjs",
-      "ids": [
-        "lib:${name}: ran through"
-      ]
-    },
     "lib-debug-console": {
       "file": "src/test/e2e/lib-debug-console.mjs",
       "ids": [
@@ -1802,6 +1796,12 @@
         "lib-refactor:the warning shows once",
         "lib-refactor:${report} opens a new GitHub issue with the C# extension's version",
         "lib-refactor:VS Code's question before it opens the website names the new issue"
+      ]
+    },
+    "lib/report": {
+      "file": "src/test/e2e/lib/report.mjs",
+      "ids": [
+        "lib/report:${name}: ran through"
       ]
     },
     "linked-files": {

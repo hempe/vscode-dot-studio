@@ -16,9 +16,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// lib.mjs's watchdog ends the process at a Playwright call that hangs; here a step's budget decides, and the runner restarts VS Code
-process.env.HANG_LIMIT ??= String(24 * 3600);
 const L = await import('../lib.mjs');
+// lib.mjs's watchdog (started by launch()) ends the process at a Playwright call that hangs; here a step's budget decides, and the
+// runner restarts VS Code: started first without the hang limit (a HANG_LIMIT given still sets one), it keeps only the budget's answer
+L.startWatchdog({ hangSeconds: Number(process.env.HANG_LIMIT ?? 0) });
 const { loadScenario, planRun, filesTo } = await import('./runner/scenario.mjs');
 const C = await import('./runner/checkpoints.mjs');
 const { summarize, resultLine } = await import('./runner/summary.mjs');
