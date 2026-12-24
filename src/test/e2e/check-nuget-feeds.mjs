@@ -355,7 +355,7 @@ await part('mapping', async () => {
         feed.close();
     }
 
-    // With the setting off the details say nothing about mapping
+    // With the setting off the mapping still holds (restore follows it; #201): the details name the mapped source as with it on
     const off = await mappedWorkspace({});
     const second = await launch(off.ws);
     try {
@@ -367,7 +367,7 @@ await part('mapping', async () => {
         await search(second.win, manager, 'Company.Core');
         await selectPackage(second.win, manager, 'Company.Core');
         const details = await detailsText(manager);
-        check('setting off: Company.Core\'s details have no mapping line', /Company\.Core/.test(details) && !/Package source mapping/.test(details), details.slice(0, 400));
+        check('setting off: Company.Core\'s details still name its mapped source (Local)', /Company\.Core/.test(details) && /Package source mapping: Local/.test(details), details.slice(0, 400));
     } finally {
         await screenshotFailure(second.win);
         await second.app.close();
