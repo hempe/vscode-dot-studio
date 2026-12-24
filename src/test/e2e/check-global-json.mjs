@@ -4,7 +4,7 @@
 // and Add writes the item (API Controller with read/write actions) without "Invalid option(s)"; without a global.json the 10.0 templates show.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, sh, part, check, waitForFileContent } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, runCommand, sh, part, check, waitForFileContent } from './lib.mjs';
 
 const sdks = await sh({ folder: '.' }, 'dotnet --list-sdks');
 check('an 8.0 SDK and a newer one are installed (the check needs both)', /^8\.0\./m.test(sdks) && /^(9|10)\./m.test(sdks), sdks);
@@ -13,10 +13,7 @@ async function wizard(ws, name, body) {
     const { app, win } = await launch(ws);
     try {
         await openSolutionExplorer(win);
-        await win.keyboard.press('Control+Shift+p');
-        await win.keyboard.type('Create New Project');
-        await win.waitForTimeout(1200); // deliberate: lets the palette filter its list before Enter (input; findFrame below waits for the wizard)
-        await win.keyboard.press('Enter');
+        await runCommand(win, '.NET: Create New Project...');
         const wiz = await findFrame(win, /Create a New Project/, 60);
         if (!wiz) { check(`${name}: the wizard opens`, false); return; }
         await win.waitForTimeout(3000);

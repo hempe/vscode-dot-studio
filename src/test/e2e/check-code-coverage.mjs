@@ -7,7 +7,7 @@
 // - editing and saving in the editor keeps it, a source file changed on disk (a pull) clears it
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareFixture, launch, openSolutionExplorer, check, part, pickQuick } from './lib.mjs';
+import { prepareFixture, launch, openSolutionExplorer, check, part, pickQuick, quickInput } from './lib.mjs';
 
 const ws = prepareFixture('code-coverage');
 const { app, win } = await launch(ws);
@@ -51,6 +51,7 @@ try {
         const estimate = win.locator('.statusbar-item[id$="shinobi.testRunEstimate"]');
         // Picked by its exact name: the palette puts the recently used "... with Coverage" first
         await win.keyboard.press('Control+Shift+p');
+        await quickInput(win, 8);
         await win.keyboard.type(command);
         await pickQuick(win, new RegExp(`^${command}(?! with)`));
         await waitFor(async () => await estimate.count() > 0, 120);
@@ -72,6 +73,7 @@ try {
         check('Divide\'s lines missed', divide.miss > 0, JSON.stringify(divide));
         await goToLine(1);
         await win.keyboard.press('Control+Shift+p');
+        await quickInput(win, 8);
         await win.keyboard.type('Focus on Test Coverage View');
         await pickQuick(win, /Focus on Test Coverage View/);
         await waitFor(async () => (await coverageRows()).length > 0, 20);

@@ -5,7 +5,7 @@
 // file gets the PackageReference, the package moves to the top-level list).
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, check, part } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, runCommand, check, part } from './lib.mjs';
 import { closeEditors, packageRow, until, text } from './cpm-lib.mjs';
 
 const ws = prepareWorkspace({});
@@ -41,11 +41,8 @@ try {
         check('a third level shows', ci >= 0 && after[ci + 1]?.depth > after[ci].depth, JSON.stringify(after.slice(ci, ci + 3)));
     }
 
-    // The NuGet manager for the solution
-    await win.keyboard.press('Control+Shift+p');
-    await win.keyboard.type('Open NuGet Package Manager for Solution');
-    await win.waitForTimeout(1000);
-    await win.keyboard.press('Enter');
+    // The NuGet manager for the solution (runCommand waits for the palette: typed before it opened, the command never ran)
+    await runCommand(win, '.NET: Open NuGet Package Manager for Solution');
     let manager, header;
     await until(win, async () => {
         for (const f of win.frames()) {
