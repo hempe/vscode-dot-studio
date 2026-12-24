@@ -1,5 +1,5 @@
 import React from 'react';
-import { Checkbox } from 'vscrui';
+import { Checkbox } from './Checkbox';
 
 interface LabelledCheckboxProps {
     checked: boolean;
@@ -8,15 +8,7 @@ interface LabelledCheckboxProps {
     children: React.ReactNode;
 }
 
-/** A checkbox whose label toggles it too, as in the filter rows of the manager */
+/** A checkbox with its text, which toggles it too (one label: a screen reader reads the text as the checkbox's name) */
 export const LabelledCheckbox: React.FC<LabelledCheckboxProps> = ({ checked, onChange, disabled, children }) => (
-    <>
-        <Checkbox checked={checked} onChange={onChange} disabled={disabled} />
-        <label
-            style={{ fontSize: '13px', color: 'var(--vscode-foreground)', cursor: disabled ? 'default' : 'pointer' }}
-            onClick={() => !disabled && onChange(!checked)}
-        >
-            {children}
-        </label>
-    </>
+    <Checkbox checked={checked} onChange={onChange} disabled={disabled}>{children}</Checkbox>
 );

@@ -78,7 +78,7 @@ describe('Toolbar overflow in the page', () => {
         showAllFiles: true, previewSelectedItems: false, ...changes,
     });
     const show = (onAction: (action: string) => void = () => { }) => render(<Toolbar state={state()} onAction={onAction} onChoose={() => { }} />);
-    const inRow = (label: string) => !!screen.queryByLabelText(label);
+    const inRow = (label: string | RegExp) => !!screen.queryByLabelText(label);
     const moreMenu = () => {
         fireEvent.click(screen.getByLabelText('More'));
         return [...screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^=menuitem], [role=separator]')]
@@ -90,8 +90,8 @@ describe('Toolbar overflow in the page', () => {
         show();
         const row = screen.getByRole('toolbar');
         expect(row.style.flexWrap).toBe('nowrap');
-        expect(screen.getByLabelText('Solution Configuration').style.minWidth).toBe(`${DROPDOWN_MIN_WIDTH}px`);
-        expect(screen.getByLabelText('Solution Configuration').style.overflow).toBe('hidden');
+        expect(screen.getByLabelText(/^Solution Configuration/).style.minWidth).toBe(`${DROPDOWN_MIN_WIDTH}px`);
+        expect(screen.getByLabelText(/^Solution Configuration/).style.overflow).toBe('hidden');
     });
 
     it('with room, every button is in the row and the ... menu has only its own entries', () => {
@@ -133,8 +133,8 @@ describe('Toolbar overflow in the page', () => {
         for (const label of ['Start Debugging', 'More ways to start', 'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items', 'Collapse All']) {
             expect(inRow(label)).toBe(false);
         }
-        expect(inRow('Solution Configuration')).toBe(true);
-        expect(inRow('Target Framework or Startup Profile')).toBe(true);
+        expect(inRow(/^Solution Configuration/)).toBe(true);
+        expect(inRow(/^Target Framework or Startup Profile/)).toBe(true);
         const entries = ['Start Debugging', 'Start Without Debugging', 'Start with dotnet watch (Hot Reload)', 'Attach to Process...',
             'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items', 'Collapse All'];
         expect(moreMenu()).toEqual([...entries.slice(0, 3), '---', entries[3], '---', ...entries.slice(4).map(entry => entry === 'Show All Files' ? '✓ Show All Files' : entry),
@@ -172,7 +172,7 @@ describe('Toolbar overflow in the page', () => {
 
     it('the dropdowns show their whole value in the tooltip (the text may be cut)', () => {
         render(<Toolbar state={state({ configuration: 'Debug | x64', startup: 'Web and Worker' })} onAction={() => { }} onChoose={() => { }} />);
-        expect(screen.getByLabelText('Solution Configuration').getAttribute('title')).toBe('Solution Configuration: Debug | x64');
-        expect(screen.getByLabelText('Target Framework or Startup Profile').getAttribute('title')).toBe('Target Framework or Startup Profile: Web and Worker');
+        expect(screen.getByLabelText(/^Solution Configuration/).getAttribute('title')).toBe('Solution Configuration: Debug | x64');
+        expect(screen.getByLabelText(/^Target Framework or Startup Profile/).getAttribute('title')).toBe('Target Framework or Startup Profile: Web and Worker');
     });
 });

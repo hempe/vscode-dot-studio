@@ -168,7 +168,7 @@ try {
         manager = await openNuGetManager(win);
         if (!manager) throw new Error('the NuGet manager did not open again');
         await manager.getByRole('tab', { name: 'Browse', exact: true }).click();
-        const source = manager.getByRole('button', { name: 'Package source', exact: true });
+        const source = manager.getByRole('combobox', { name: 'Package source', exact: true });
         await until(win, async () => await source.isEnabled({ timeout: 1000 }), 60);
         await source.click();
         await manager.getByRole('option', { name: 'Unreachable', exact: true }).click();

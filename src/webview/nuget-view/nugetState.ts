@@ -22,6 +22,8 @@ export interface NuGetState {
     readonly freshData: boolean;
     /** An install, update, uninstall or search runs */
     readonly loading: boolean;
+    /** What a screen reader is told of an install, uninstall, update or consolidation (a live region): its start and its end */
+    readonly announcement: string;
     /** What the host reported as failed (a search, or anything it could not do); shown above the tabs until dismissed */
     readonly errorMessage: string | null;
 
@@ -87,8 +89,8 @@ export type NuGetAction =
     | { readonly type: 'transitiveToggled' }
     | { readonly type: 'errorDismissed' }
     | { readonly type: 'refreshRequested' }
-    | { readonly type: 'operationStarted' }
-    | { readonly type: 'bulkConsolidateStarted'; readonly packageIds: readonly string[] }
+    | { readonly type: 'operationStarted'; readonly announce: string }
+    | { readonly type: 'bulkConsolidateStarted'; readonly packageIds: readonly string[]; readonly announce: string }
     | { readonly type: 'consolidateRequested' }
     | { readonly type: 'packageTicked'; readonly list: TickList; readonly packageId: string; readonly checked: boolean }
     | { readonly type: 'allTicked'; readonly list: TickList; readonly packageIds: readonly string[]; readonly checked: boolean }
@@ -110,6 +112,7 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
         stale: false,
         freshData: false,
         loading: false,
+        announcement: '',
         errorMessage: null,
         searchTerm: '',
         hasSearched: false,
@@ -311,17 +314,19 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
         }
         // The host sends fresh data after a successful change
         case 'installComplete':
+            return { ...state, loading: false, announcement: message.payload.success ? t('{0} installed.', message.payload.packageId) : t('Installing {0} failed.', message.payload.packageId) };
         case 'uninstallComplete':
-            return { ...state, loading: false };
+            return { ...state, loading: false, announcement: message.payload.success ? t('{0} uninstalled.', message.payload.packageId) : t('Uninstalling {0} failed.', message.payload.packageId) };
         case 'bulkUpdateComplete':
             return {
                 ...state,
                 loading: false,
+                announcement: message.payload.success ? t('The packages are updated.') : t('Updating the packages failed.'),
                 ...(message.payload.success ? { data: { ...state.data, updatesAvailable: ticked(state.data.updatesAvailable, () => false) } } : {}),
             };
         case 'bulkConsolidateComplete': {
             if (!message.payload.success) {
-                return { ...state, loading: false };
+                return { ...state, loading: false, announcement: t('Consolidating the packages failed.') };
             }
             // Read again; untick what was consolidated: the new list comes before the end (the other tabs are refreshed in
             // between), and a package ticked in it meanwhile stays ticked
@@ -329,6 +334,7 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
             return {
                 ...state,
                 loading: false,
+                announcement: t('The packages are consolidated.'),
                 consolidateLoaded: false,
                 data: { ...state.data, consolidatePackages: ticked(state.data.consolidatePackages, pkg => done.has(pkg.id) ? false : undefined) },
             };
@@ -375,9 +381,9 @@ export function nugetReducer(state: NuGetState, action: NuGetAction): NuGetState
             // The host drops its caches: the late feeds are asked again with the lists
             return { ...state, lateSources: new Map(), errorMessage: null, consolidateLoaded: false };
         case 'operationStarted':
-            return { ...state, loading: true };
+            return { ...state, loading: true, announcement: action.announce };
         case 'bulkConsolidateStarted':
-            return { ...state, loading: true, consolidating: new Set(action.packageIds) };
+            return { ...state, loading: true, announcement: action.announce, consolidating: new Set(action.packageIds) };
         case 'consolidateRequested':
             return { ...state, consolidateLoading: true };
         case 'packageTicked':

@@ -35,7 +35,8 @@ describe('TreeNode diagnostics markers', () => {
         render(<TreeNode {...props} node={fileNode} markers={markers} />);
         const name = screen.getByText('Program.cs');
         expect(name).not.toHaveAttribute('title');
-        expect(name).toHaveAttribute('aria-label', 'Program.cs, 3 errors, 2 warnings');
+        // the row's name (its text) says them, in a part only screen readers get (#94: an aria-label on a span is not read)
+        expect(name.closest('[role=treeitem]')?.textContent).toBe('Program.cs, 3 errors, 2 warnings');
     });
 
     test('the mouse over the name reports it with its box and the name, and leaving reports that', () => {

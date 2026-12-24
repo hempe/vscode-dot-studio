@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { getNonce } from './nonce';
 import { allScrollbarsCss } from './scrollbar';
+import { accessibilityCss } from './accessibilityCss';
 import { t, webviewL10n, webviewLanguage } from '../../../core/i18n';
 export class SolutionWebView {
 
@@ -168,6 +169,16 @@ export class SolutionWebView {
                             outline-offset: -1px;
                         }
     
+                        /* Text only for screen readers (a row's problems, a missing file) */
+                        .visually-hidden {
+                            position: absolute;
+                            width: 1px;
+                            height: 1px;
+                            overflow: hidden;
+                            clip-path: inset(50%);
+                            white-space: nowrap;
+                        }
+
                         .tree-node.focused.selected {
                             background-color: var(--vscode-list-activeSelectionBackground);
                             color: var(--vscode-list-activeSelectionForeground);
@@ -358,10 +369,11 @@ export class SolutionWebView {
                             color: var(--vscode-errorForeground);
                             padding: 20px;
                         }
+                        ${accessibilityCss()}
                     </style>
                 </head>
                 <body>
-                    <div id="root"></div>
+                    <main id="root"></main>
                     <script nonce="${nonce}" src="${scriptUri}"></script>
                 </body>
                 </html>`;

@@ -29,6 +29,7 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 | [.http files and Endpoints Explorer](http-files.md) | Send the requests of `.http` files in Visual Studio's format (variables, environments in `http-client.env.json`, request variables, `{{$…}}` functions), the response beside the editor; the endpoints of web projects and Generate Request |
 | [Connected Services](connected-services.md) | WCF/SOAP service references, gRPC references and OpenAPI references |
 | [Settings](settings.md) | This extension's settings, the Options tab (Visual Studio's Tools > Options pages for them) and the C# extension defaults it changes |
+| [Accessibility](accessibility.md) | Keyboard only, screen readers and High Contrast themes: what the views support |
 | [Troubleshooting](troubleshooting.md) | The log, common problems, reporting a bug |
 
 ## Getting started
