@@ -357,7 +357,8 @@ export default {
                 await options.getByRole('treeitem', { name: 'Projects and Solutions' }).getByRole('treeitem', { name: 'General' }).click();
                 const box = options.getByLabel('Preview Selected Items', { exact: true });
                 ctx.state.defaultChecked = await box.isChecked() && (await options.getByTestId(`origin-${KEY}`).innerText()) === 'Default';
-                ctx.state.pressedBefore = await tree.getByRole('button', { name: 'Preview Selected Items' }).getAttribute('aria-pressed');
+                // in the toolbar's row or its ... menu (#141: Preview Selected Items is the first to move on a narrow side bar)
+                ctx.state.pressedBefore = await ctx.L.solutionToolbar(ctx.win, tree).pressed('Preview Selected Items');
                 await box.click();
                 await ctx.waitFor(() => userSettings(ctx)[KEY] === false, 15);
                 // as capture.sh: the tree collapsed to the solution, the pointer off the page
@@ -382,7 +383,7 @@ export default {
                     id: '5.8/toolbar-follows',
                     check: async ctx => {
                         const tree = await ctx.tree();
-                        const pressed = () => tree.getByRole('button', { name: 'Preview Selected Items' }).getAttribute('aria-pressed');
+                        const pressed = () => ctx.L.solutionToolbar(ctx.win, tree).pressed('Preview Selected Items');
                         return { ok: await ctx.waitFor(async () => await pressed() === 'false', 15), detail: await pressed() };
                     },
                 },
