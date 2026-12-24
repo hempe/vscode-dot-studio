@@ -14,6 +14,12 @@
 // - a failed start (Shop.Worker with a global.json that asks for an SDK that is not installed, so dotnet exits with an error, #66):
 //   the terminal "Shop.Worker (watch)" with the flame icon stays open with the reason and "dotnet watch exited with code N. Press any
 //   key to close the terminal.", no "terminated with exit code" notification; a key closes it
+// - a file added to wwwroot while it runs (#152): dotnet watch of SDK 10.0.4xx may crash on it ("Unexpected true - file
+//   HotReloadMSBuildWorkspace.cs", dotnet/sdk#55335; Windows CI); then a notification names the cause (a file added under wwwroot, a
+//   known .NET SDK bug) with Start Again, which starts the same run again (a new dotnet watch, the app answers, one terminal). When the
+//   SDK runs on (Linux: inotify reports the file as updated), the path is tested with a forced exit on Linux and macOS: a stand-in
+//   `dotnet` first on the terminals' PATH (terminal.integrated.env) prints the crash to stderr and exits with 1, once; on Windows the
+//   check says it was not reproduced. The Ctrl+C and failed-start parts check that those ends get no such notification
 // - .NET: Start with dotnet watch (Hot Reload) from the palette runs the startup project; with the `https` profile as startup profile it
 //   checks the HTTPS certificate (its log line; a prompt when the certificate is missing or untrusted); without a startup project it asks
 //   among the startable loaded projects
@@ -103,6 +109,29 @@ process.env.DBUS_SESSION_BUS_ADDRESS = 'disabled:';
 if (windows) process.env.DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER = '1';
 const browserUrls = () => existsSync(opened) ? readFileSync(opened, 'utf8').split(/\r?\n/).filter(Boolean) : [];
 
+// #152 (Linux and macOS): a stand-in dotnet first on the terminals' PATH only. While `crashOnce` exists, `dotnet watch ...` prints dotnet
+// watch's crash on an added file to stderr and exits with 1 (and removes the file); everything else runs the real dotnet
+const terminalBin = join(ws.work, 'terminal-bin');
+const crashOnce = join(ws.work, 'crash-once');
+if (!windows) {
+    const realDotnet = execFileSync('sh', ['-c', 'command -v dotnet'], { encoding: 'utf8' }).trim();
+    mkdirSync(terminalBin, { recursive: true });
+    writeFileSync(join(terminalBin, 'dotnet'), [
+        '#!/bin/sh',
+        `if [ "$1" = watch ] && [ -f '${crashOnce}' ]; then`,
+        `  rm -f '${crashOnce}'`,
+        '  echo "dotnet watch ❌ An unexpected error occurred: System.InvalidOperationException: Unexpected true - file HotReloadMSBuildWorkspace.cs line 158" >&2',
+        '  echo "   at Microsoft.CodeAnalysis.Contract.Fail(String message, Int32 lineNumber, String filePath)" >&2',
+        '  echo "   at Microsoft.CodeAnalysis.ExternalAccess.HotReload.Api.HotReloadMSBuildWorkspace.UpdateFileContentAsync(IEnumerable\\`1 changedFiles, CancellationToken cancellationToken)" >&2',
+        '  exit 1',
+        'fi',
+        `exec '${realDotnet}' "$@"`,
+        '',
+    ].join('\n'));
+    chmodSync(join(terminalBin, 'dotnet'), 0o755);
+}
+const CRASH_TOAST = /a file added under wwwroot made it crash/;
+
 /** The processes of this copy: dotnet watch (its command line names the project's full path) and the app; { pid, cmd } */
 function processes(folder) {
     let all;
@@ -180,7 +209,11 @@ execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
 const { app, win } = await launch(ws, {
     args: ['--password-store=basic'],
     // The terminal tabs always show (also for one terminal): their names and icons are read there
-    userSettings: { 'terminal.integrated.tabs.hideCondition': 'never', 'terminal.integrated.confirmOnKill': 'never' },
+    userSettings: {
+        'terminal.integrated.tabs.hideCondition': 'never', 'terminal.integrated.confirmOnKill': 'never',
+        // The stand-in dotnet of #152's forced exit, for the terminals only (the extension's own dotnet calls use the real one)
+        ...(windows ? {} : { [`terminal.integrated.env.${process.platform === 'darwin' ? 'osx' : 'linux'}`]: { PATH: `${terminalBin}:\${env:PATH}` } }),
+    },
 });
 const waitFor = async (condition, seconds) => {
     for (let i = 0; i < seconds * 2; i++) {
@@ -436,6 +469,7 @@ try {
         }, 30);
         check('the terminal closes', closed, `${JSON.stringify(await terminalTabs())}; terminal:\n${text.slice(-1500)}`);
         check('without "dotnet watch exited with code"', !/exited with code/.test(text), text.slice(-1500));
+        check('and without the notification of dotnet watch\'s crash (#152)', !(await toasts(win)).some(toast => CRASH_TOAST.test(toast)), JSON.stringify(await toasts(win)));
         check('no dotnet watch or Shop.Web process of this copy is left', await waitFor(async () => processes(ws.folder).length === 0, 30), JSON.stringify(processes(ws.folder)));
         check(`port ${httpPort} is free again`, await waitFor(() => portFree(httpPort), 15));
     });
@@ -460,6 +494,7 @@ try {
             const tabs = await workerTabs();
             check('the terminal "Shop.Worker (watch)" with the flame icon stays open', tabs.length === 1 && tabs[0].flame, JSON.stringify(await terminalTabs()));
             check('no "terminated with exit code" notification', !(await toasts(win)).some(text => /terminated with exit code/.test(text)), JSON.stringify(await toasts(win)));
+            check('no notification of dotnet watch\'s crash on an added file (another end stays silent, #152)', !(await toasts(win)).some(text => CRASH_TOAST.test(text)), JSON.stringify(await toasts(win)));
             // (no clearToasts here: its Escape is a key, and a key closes the terminal)
             await win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Worker (watch)' }).first().click();
             // The key goes to the terminal itself (the tab list keeps the focus after the click on a tab)
@@ -470,6 +505,67 @@ try {
         } finally {
             rmSync(globalJson, { force: true });
         }
+    });
+
+    await part('a file added to wwwroot: dotnet watch\'s crash is named, Start Again starts it again (#152)', async () => {
+        await clearToasts(win);
+        await startFromTree(tree);
+        watch = await newWatch();
+        check('dotnet watch runs and the app answers', !!watch && await waitFor(async () => (await page())?.pid > 0, 240), JSON.stringify(processes(ws.folder)));
+        // As on Windows CI (run 51439775004), where one added file was enough: a while after the app first answered
+        await win.waitForTimeout(10000); // deliberate: dotnet watch loses changes made right after the app first answers (see the edits part)
+        // As a frontend build or a person does: a stylesheet changed (applied as a static asset), then a new one next to it. Linux with
+        // SDK 11.0.101 crashes on this as well (probe 2026-12-24: "Static asset changes applied", then "File added" and the crash)
+        const siteCss = join(web, 'wwwroot', 'css', 'site.css');
+        const siteCssBefore = readFileSync(siteCss, 'utf8');
+        writeFileSync(siteCss, `${siteCssBefore}\n/* edited while dotnet watch runs */\n`);
+        await waitFor(async () => /Static asset changes applied|site\.css/.test((await terminalText(win)).replace(/\n/g, '')), 20);
+        const added = join(web, 'wwwroot', 'css', `added-${Date.now()}.css`);
+        writeFileSync(added, '/* added while dotnet watch runs */\n');
+        let toast = await waitForToast(win, CRASH_TOAST, 45);
+        if (toast) {
+            console.log('      the SDK crashed on the added file (dotnet/sdk#55335): the real crash is named');
+        } else {
+            console.log(`      what dotnet watch said:\n${(await terminalText(win)).split('\n').filter(line => /dotnet watch/.test(line)).slice(-8).map(line => `        ${line}`).join('\n')}`);
+            check('no crash: dotnet watch runs on', watchProcesses(ws.folder).some(p => p.pid === watch?.pid), JSON.stringify(watchProcesses(ws.folder)));
+            check('and no notification', !(await toasts(win)).some(text => CRASH_TOAST.test(text)), JSON.stringify(await toasts(win)));
+            await closeWatchTerminal('Shop.Web (watch)');
+            check('closed, nothing is left', await waitFor(async () => processes(ws.folder).length === 0, 30), JSON.stringify(processes(ws.folder)));
+            if (windows) {
+                console.log('      not reproduced in this run: this SDK did not crash on the added file; the forced exit needs the stand-in dotnet of Linux and macOS');
+                rmSync(added, { force: true });
+                writeFileSync(siteCss, siteCssBefore);
+                return;
+            }
+            console.log('      this SDK did not crash on the added file: the path is tested with a forced exit (a stand-in dotnet prints the crash and exits with 1)');
+            writeFileSync(crashOnce, '');
+            await startFromTree(tree);
+            toast = await waitForToast(win, CRASH_TOAST, 45);
+        }
+        const toastText = toast ? (await toast.innerText()).replace(/\s+/g, ' ') : JSON.stringify(await toasts(win));
+        check('a notification names the cause: "dotnet watch of Shop.Web ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335)..."',
+            !!toast && /dotnet watch of Shop\.Web ended: a file added under wwwroot made it crash\. This is a known bug of the \.NET SDK \(dotnet\/sdk#55335\)/.test(toastText), toastText);
+        if (!toast) return;
+        const said = /dotnet watch exited with code 1\. Press any key to close the terminal\./;
+        // (the rows on the screen: the crash's first line may have scrolled off above its stack trace, Windows CI run 51645354221)
+        check('the terminal shows the crash\'s stack trace and "dotnet watch exited with code 1"',
+            await waitFor(async () => said.test((await terminalText(win)).replace(/\n/g, '')), 20)
+                && /HotReloadMSBuildWorkspace|Microsoft\.DotNet\.Watch\./.test((await terminalText(win)).replace(/\n/g, '')),
+            (await terminalText(win)).slice(-1500));
+        const again = toast.getByRole('button', { name: 'Start Again' });
+        check('the notification has Start Again', await again.count() === 1, toastText);
+        const oldWatch = watchProcesses(ws.folder).map(p => p.pid);
+        await again.click();
+        watch = await newWatch(oldWatch);
+        check('Start Again: a new dotnet watch with the same command line (Shop.Web, --launch-profile http, Debug)',
+            !!watch && ['Shop.Web.csproj', '--launch-profile http', '--configuration Debug'].every(part => watch.cmd.includes(part)), watch?.cmd);
+        check('the app answers again', await waitFor(async () => (await page())?.pid > 0, 240), JSON.stringify(processes(ws.folder)));
+        check('one terminal "Shop.Web (watch)" (the ended one closed)', await waitFor(async () => (await watchTabs()).length === 1, 15), JSON.stringify(await terminalTabs()));
+        await closeWatchTerminal('Shop.Web (watch)');
+        check('closed, nothing is left', await waitFor(async () => processes(ws.folder).length === 0, 30), JSON.stringify(processes(ws.folder)));
+        check('no crash notification after a stop', !(await toasts(win)).some(text => CRASH_TOAST.test(text)), JSON.stringify(await toasts(win)));
+        rmSync(added, { force: true });
+        writeFileSync(siteCss, siteCssBefore);
     });
 
     await part('palette: runs the startup project', async () => {
