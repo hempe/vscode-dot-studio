@@ -94,3 +94,12 @@ Sources:
 - "Include In Project": VS writes "In Projekt einbeziehen"? (used here) or "Zu Projekt hinzufügen"?
 - Key collisions: one English key is one German text, so "Build" is both the verb (context menu: "Erstellen") and the properties page ("Build"); the menu's command has its own key (`command....build.title`: "Erstellen"), the bundle's `Build` (page name and labels) is "Build".
 - "Updates" tab stays "Updates" (as in VS's German NuGet manager).
+- Refactorings from memory, not looked up: Pull Members Up / Push Members Down "Member nach oben ziehen" / "Member nach unten verschieben", Extract Superclass "Basisklasse extrahieren", Use Base Type Where Possible "Nach Möglichkeit Basistyp verwenden".
+- Scaffolding: "Gerüstelement" is VS's; the tool itself is "Gerüstgenerator", the act "Gerüstbau" (made up from it).
+- Debugger: Break When Thrown "Bei Auslösung unterbrechen", Continue When Unhandled in User Code "Fortsetzen, wenn im Benutzercode nicht behandelt" (L writes "Fortfahren, wenn in Benutzercode nicht behandelt": which does the window say?).
+- "Startup Profile" (several startup projects, `.slnLaunch`) and "Launch profile" (`launchSettings.json`) are both "Startprofil"; "Mehrfachstartprofil" would tell them apart.
+- EF: Drop Database "Datenbank löschen", Bundle Migrations "Migrationen bündeln", Reverse Engineer "Reverse Engineering" (EF Core Power Tools' own word), "(initial)" "(Anfangszustand)".
+- Publish: Self-contained "Eigenständig", Framework-dependent "Frameworkabhängig", Target runtime "Ziellaufzeit", Trim unused code "Nicht verwendeten Code kürzen"; container Registry "Containerregistrierung" in some strings, "Registry" in others; Image "Image".
+- "Clear" is "Löschen", the same word as Delete; "Leeren" would keep them apart.
+- Keys in prose: "Strg+F5", "Strg+." (German keyboard), but key bindings inside backticks stay as written (`Ctrl+[, S`).
+- Sentences built from English fragments that German can't follow: "{0} {1}s, also in the Solution Explorer" ({1} a severity word) became "{0}: alle vom Typ „{1}“, ..."; the code should pass whole sentences there (as done for "{0} sets its own version").
