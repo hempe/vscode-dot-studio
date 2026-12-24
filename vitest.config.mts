@@ -44,9 +44,10 @@ export default defineConfig({
         // tools stay out of reach
         globalSetup: ['./scripts/ci/testHome.js'],
         testTimeout: 30000,
-        // A worker process per test file (Jest's workers likewise): a test that times out ends the processes of its worker
-        // (vitest.setup.ts), which are then only its own
-        pool: 'forks',
+        // As Jest: worker processes that run one test file at a time, each in a fresh VM context. 'forks' (a new process per file)
+        // took about 1.5 times as long here (2026-12-24: 145 s and 172 s against 84-107 s). A test that times out ends the
+        // processes of its worker (vitest.setup.ts), which are then only its own
+        pool: 'vmForks',
         // `--shard=i/n` (CI's parallel jobs) splits by the files' running times instead of by count (scripts/ci/testShards.js)
         sequence: { sequencer: BalancedSequencer },
         coverage: {
