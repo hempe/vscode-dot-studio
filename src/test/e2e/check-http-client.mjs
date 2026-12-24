@@ -26,7 +26,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, append
 import { gzipSync } from 'node:zlib';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { prepareFixture, launch, check, part, startServer, quickInput, quickItems, pickQuick, pickMenu, runCommand, waitForToast, clearToasts, screenshotFailure, tempRoot } from './lib.mjs';
+import { prepareFixture, launch, check, part, startServer, quickInput, quickItems, pickQuick, pickMenu, runCommand, waitForToast, clearToasts, screenshotFailure, tempRoot, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const received = [];
 const hanging = [];
@@ -142,7 +145,7 @@ const env = {
 };
 const envUser = { dev: { UserOnly: 'from-user' }, mine: { Tag: 'mine-tag' } };
 const launchSettings = port => JSON.stringify({ profiles: { http: { commandName: 'Project', launchBrowser: false, applicationUrl: `http://localhost:${port}`, environmentVariables: { ASPNETCORE_ENVIRONMENT: 'Development' } } } }, null, 2);
-const webProject = '<Project Sdk="Microsoft.NET.Sdk.Web">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n</Project>\n';
+const webProject = `<Project Sdk="Microsoft.NET.Sdk.Web">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n</Project>\n`;
 const myApiProgram = [
     'var app = WebApplication.Create(args);',
     'var api = app.MapGroup("/api");',
@@ -181,7 +184,7 @@ const shopController = [
     '',
 ].join('\n');
 const myApiHttp = '@My.Api_HostAddress = http://localhost:5029\n\nGET {{My.Api_HostAddress}}/weatherforecast/\nAccept: application/json\n\n###\n';
-const todoApiProject = '<Project Sdk="Microsoft.NET.Sdk.Web">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <UserSecretsId>shinobi-http-check</UserSecretsId>\n  </PropertyGroup>\n\n</Project>\n';
+const todoApiProject = `<Project Sdk="Microsoft.NET.Sdk.Web">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <UserSecretsId>shinobi-http-check</UserSecretsId>\n  </PropertyGroup>\n\n</Project>\n`;
 
 const ws = prepareFixture('endpoints', {}, {
     'TodoApi.slnx': '<Solution>\n  <Project Path="TodoApi/TodoApi.csproj" />\n  <Project Path="My.Api/My.Api.csproj" />\n  <Project Path="Hooks/Hooks.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n',
@@ -199,7 +202,7 @@ const ws = prepareFixture('endpoints', {}, {
     'Hooks/Hooks.csproj': webProject,
     'Hooks/Program.cs': 'var app = WebApplication.Create(args);\napp.MapPost("/hooks", () => Results.Accepted());\napp.Run();\n',
     'Hooks/http-client.env.json': JSON.stringify({ local: { Hooks_HostAddress: 'http://localhost:6001' } }, null, 2),
-    'Lib/Lib.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n',
+    'Lib/Lib.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`,
     'Lib/LibController.cs': '[Route("lib")]\npublic class LibController : ControllerBase\n{\n    [HttpGet]\n    public string Get() => "no";\n}\n',
 });
 // The user secret, in the run's own HOME (APPDATA on Windows)

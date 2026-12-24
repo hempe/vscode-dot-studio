@@ -19,8 +19,10 @@
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    tempRoot, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, editorTabs, part, check, sh, waitForFileContent, closeHint,
-} from './lib.mjs';
+    tempRoot, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, editorTabs, part, check, sh, waitForFileContent, closeHint, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'Fields');
@@ -30,7 +32,7 @@ const libLines = [
     '',
     '\t<!-- Fields written by the Properties tab -->',
     '\t<PropertyGroup>',
-    '\t\t<TargetFramework>net10.0</TargetFramework>',
+    `\t\t<TargetFramework>${tfm}</TargetFramework>`,
     '\t\t<Company>Contoso Ltd</Company>',
     '\t\t<Authors>$(Company)</Authors>',
     '\t</PropertyGroup>',
@@ -63,7 +65,7 @@ const files = {
     'Lib/Lib.csproj': crlf(libLines),
     // CS0168 (declared, never used): a warning, an error under TreatWarningsAsErrors unless NoWarn has it; no usings (ImplicitUsings disable)
     'Lib/Class1.cs': 'namespace Lib;\n\npublic class Class1\n{\n    public int Count()\n    {\n        int unused;\n        return System.Environment.ProcessorCount;\n    }\n}\n',
-    'App/App.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n',
+    'App/App.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`,
     'App/Program.cs': 'System.Console.WriteLine($"args=[{string.Join("|", args)}] MARK=[{System.Environment.GetEnvironmentVariable("MARK")}]");\n',
     'App/Properties/launchSettings.json': launchJson,
     '.vscode/settings.json': '{}',
@@ -144,16 +146,16 @@ try {
 
         // Two frameworks: <TargetFrameworks> instead of <TargetFramework>, and the framework list in the header
         await editable('TargetFrameworks');
-        await fill('TargetFrameworks', 'net10.0;net8.0');
+        await fill('TargetFrameworks', `${tfm};net8.0`);
         await field('TargetFrameworks').press('Enter');
-        check('Target framework "net10.0;net8.0" writes <TargetFrameworks> in place of <TargetFramework>',
-            await until(() => /\t\t<TargetFrameworks>net10\.0;net8\.0<\/TargetFrameworks>\r\n/.test(lib()) && !/<TargetFramework>/.test(lib())), lib());
+        check(`Target framework "${tfm};net8.0" writes <TargetFrameworks> in place of <TargetFramework>`,
+            await until(() => new RegExp(String.raw`\t\t<TargetFrameworks>${tfm.replace('.', '\\.')};net8\.0<\/TargetFrameworks>\r\n`).test(lib()) && !/<TargetFramework>/.test(lib())), lib());
         check('and the header offers the framework to show', await until(async () => /Target framework to show/.test(await page.locator('body').innerText({ timeout: 1000 })), 60));
         await editable('TargetFrameworks');
-        await fill('TargetFrameworks', 'net10.0');
+        await fill('TargetFrameworks', tfm);
         await field('TargetFrameworks').press('Enter');
         check('one framework writes <TargetFramework> again, on the same line',
-            await until(() => lib().split('\r\n')[4] === '\t\t<TargetFramework>net10.0</TargetFramework>' && !/<TargetFrameworks>/.test(lib())), lib());
+            await until(() => lib().split('\r\n')[4] === `\t\t<TargetFramework>${tfm}</TargetFramework>` && !/<TargetFrameworks>/.test(lib())), lib());
         check('and the framework list goes away', await until(async () => !/Target framework to show/.test(await page.locator('body').innerText({ timeout: 1000 })), 60));
 
         await pick('OutputType', 'Exe', /\t\t<OutputType>Exe<\/OutputType>\r\n/);
@@ -227,7 +229,7 @@ try {
         const out = await sh(ws, 'dotnet build Lib/Lib.csproj -nologo');
         check('dotnet build of Lib succeeds (CS0168 suppressed although warnings are errors)', /Build succeeded/.test(out) && !/error/i.test(out.replace(/0 Error\(s\)/, '')), out.slice(-1500));
         check('the pre-build event ran', /shinobi-pre-build/.test(out), out.slice(-1500));
-        check('the assembly is Contoso.Fields.dll', existsSync(join(folder, 'Lib/bin/Debug/net10.0/Contoso.Fields.dll')));
+        check('the assembly is Contoso.Fields.dll', existsSync(join(folder, `Lib/bin/Debug/${tfm}/Contoso.Fields.dll`)));
         check('the package Contoso.Fields.Pkg.2.3.4.nupkg was built', existsSync(join(folder, 'Lib/bin/Debug/Contoso.Fields.Pkg.2.3.4.nupkg')));
         const nuspec = join(folder, 'Lib/obj/Debug/Contoso.Fields.Pkg.2.3.4.nuspec');
         const { text: spec } = await waitForFileContent(nuspec, s => /<\/package>/.test(s));
@@ -301,7 +303,7 @@ try {
         check('launchSettings.json keeps its comment, $schema, the unknown key and the 2-space indentation',
             /^\{\n {2}\/\/ the profiles the check edits\n {2}"\$schema": /.test(final) && /\n {6}"x-custom": 1/.test(final) && Object.keys(json().profiles).join(',') === 'App,Tool', final);
 
-        // net10.0 also where only a later runtime is installed (a developer machine with .NET 11)
+        // The app's framework also where only a later runtime is installed (DOTNET_ROLL_FORWARD)
         process.env.DOTNET_ROLL_FORWARD = 'Major';
         const run = await sh(ws, 'dotnet run --project App --launch-profile App');
         check('dotnet run --launch-profile App gets the arguments and the variable', /args=\[one\|two\] MARK=\[a=b\]/.test(run), run.slice(-800));

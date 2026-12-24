@@ -14,10 +14,13 @@ import { existsSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileS
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, findFrame, answerInput, waitForToast, clearToasts, isolateHome, sh,
-    settle, part, runCommand, check, closeActiveEditor } from './lib.mjs';
+    settle, part, runCommand, check, closeActiveEditor, appFramework } from './lib.mjs';
 import { expect, verify } from './expect.mjs';
 
-const lib = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n';
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
+
+const lib = `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`;
 const sdks = await sh({ folder: '.' }, 'dotnet --list-sdks');
 const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
 

@@ -6,6 +6,8 @@
 // - Keyboard only: Tab goes through each form without a trap, and every control it reaches shows where the focus is; the tree's keys
 //   (arrows, Home/End, type-to-find) as VS Code's tree, with the focused row as the tree's active descendant; a dropdown opens with
 //   Enter, its highlighted option is its active descendant, Escape closes it and leaves the focus on it.
+// - One Tab stop per list (#202): Exception Settings' tree, the Error List's rows, the NuGet manager's tabs and package list, the wizards'
+//   template lists each have one stop (the view a handful in all, not one per exception), and their arrow keys move inside (LIST_KEYS).
 // - High Contrast Dark and Light: the tree's focus (solid) and selection (dotted) are outlines in the theme's contrast colour (the themes
 //   have no selection background), buttons have borders, and axe again; forced colours (Windows' contrast themes, emulated where the
 //   webview's frame gets it): the selection keeps an outline.
@@ -126,6 +128,94 @@ async function dropdownKeys(win, frame, view) {
     check(`${view}: the focus stays on the dropdown`, await box.evaluate(e => e === document.activeElement));
 }
 
+/** The focused element in the frame: { role, level, expanded, selected, text } */
+const focusedIn = frame => frame.evaluate(() => {
+    const e = document.activeElement;
+    return e && e !== document.body ? {
+        role: e.getAttribute('role') ?? e.tagName.toLowerCase(), level: e.getAttribute('aria-level'), expanded: e.getAttribute('aria-expanded'),
+        selected: e.getAttribute('aria-selected'), text: (e.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 80),
+    } : undefined;
+});
+/** How many elements of `selector` Tab reaches */
+const stopsOf = (frame, selector) => frame.evaluate(`${TABBABLE}.filter(e => e.matches(${JSON.stringify(selector)})).length`);
+
+/**
+ * One Tab stop per list and its keys (#202), per view: at most `max` Tab stops in the whole view, the list's stops, and its keys. The
+ * window's focus must be in the frame (a click on the list puts it there).
+ */
+const LIST_KEYS = {
+    'Exception Settings': {
+        max: 12,
+        async keys(win, frame, view) {
+            check(`${view}: the tree is one Tab stop (not one per exception and checkbox)`, await stopsOf(frame, 'table.exceptions tr, table.exceptions input, table.exceptions button') === 1);
+            await frame.locator('table.exceptions tr.root strong').click();
+            const focused = () => focusedIn(frame);
+            await checkEventually(`${view}: a click on the category row focuses it`, focused, f => f?.level === '1' && f.expanded === 'true', { detail: JSON.stringify });
+            await win.keyboard.press('ArrowRight');
+            await checkEventually(`${view}: Right on the open category: its first exception`, focused, f => f?.level === '2' && f.selected === 'true', { detail: JSON.stringify });
+            const first = (await focused()).text;
+            await win.keyboard.press('ArrowDown');
+            await checkEventually(`${view}: Down: the next exception, selected`, focused, f => f?.level === '2' && f.text !== first && f.selected === 'true', { detail: JSON.stringify });
+            check(`${view}: still one Tab stop after moving`, await stopsOf(frame, 'table.exceptions tr, table.exceptions input') === 1);
+            await win.keyboard.press('End');
+            const last = await frame.locator('table.exceptions tbody tr').last().evaluate(e => (e.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 80));
+            await checkEventually(`${view}: End: the last exception`, focused, f => f?.text === last, { detail: JSON.stringify });
+            await win.keyboard.press('ArrowLeft');
+            await checkEventually(`${view}: Left on an exception: the category`, focused, f => f?.level === '1', { detail: JSON.stringify });
+            await win.keyboard.press('ArrowLeft');
+            await checkEventually(`${view}: Left on the open category closes it`, focused, f => f?.level === '1' && f.expanded === 'false', { detail: JSON.stringify });
+            await win.keyboard.press('ArrowRight');
+            await checkEventually(`${view}: Right opens it again`, focused, f => f?.level === '1' && f.expanded === 'true', { detail: JSON.stringify });
+        },
+    },
+    'Error List': {
+        max: 20,
+        async keys(win, frame, view) {
+            const rows = await frame.locator('tbody tr.row').count();
+            check(`${view}: the rows are one Tab stop`, await stopsOf(frame, 'tbody tr.row') === Math.min(rows, 1), `${rows} rows`);
+            if (rows < 2) { console.log(`NOTE  ${view}: ${rows} row(s), the arrow keys are covered by the unit tests`); return; }
+            await frame.locator('tbody tr.row').first().click();
+            const id = () => frame.evaluate(() => document.activeElement?.closest('tr.row')?.getAttribute('data-row-id') ?? null);
+            const firstId = await frame.locator('tbody tr.row').first().getAttribute('data-row-id');
+            await win.keyboard.press('ArrowDown');
+            await checkEventually(`${view}: Down: the next row`, id, value => !!value && value !== firstId);
+            check(`${view}: still one row Tab stop`, await stopsOf(frame, 'tbody tr.row') === 1);
+            await win.keyboard.press('Home');
+            await checkEventually(`${view}: Home: the first row`, id, value => value === firstId);
+        },
+    },
+    'NuGet Package Manager': {
+        max: 25,
+        async keys(win, frame, view) {
+            check(`${view}: the tabs are one Tab stop`, await stopsOf(frame, '[role=tab]') === 1);
+            check(`${view}: the package list is one Tab stop (its rows and checkboxes are not stops)`, await stopsOf(frame, '[role=option], [role=option] input') === 0);
+            const selectedTab = () => frame.locator('[role=tab][aria-selected=true]').first().innerText({ timeout: 1000 }).then(t => t.trim());
+            const start = await selectedTab();
+            await frame.locator('[role=tab][aria-selected=true]').first().click();
+            await win.keyboard.press('ArrowRight');
+            const focused = () => focusedIn(frame);
+            await checkEventually(`${view}: Right opens the next tab and focuses it`, async () => ({ tab: await selectedTab(), focus: await focused() }),
+                v => v.tab !== start && v.focus?.role === 'tab' && v.focus.text === v.tab, { detail: JSON.stringify });
+            await win.keyboard.press('ArrowLeft');
+            await checkEventually(`${view}: Left goes back`, selectedTab, tab => tab === start);
+            check(`${view}: still one tab Tab stop`, await stopsOf(frame, '[role=tab]') === 1);
+        },
+    },
+    'Add New Item': {
+        max: 20,
+        async keys(win, frame, view) {
+            check(`${view}: the template list is one Tab stop`, await stopsOf(frame, '[role=listbox] [role=option]') === 1);
+            const options = frame.locator('[role=listbox] [role=option]');
+            await options.first().click();
+            await win.keyboard.press('ArrowDown');
+            const second = (await options.nth(1).innerText()).trim();
+            await checkEventually(`${view}: Down selects the next template and focuses it`, () => focusedIn(frame),
+                f => f?.role === 'option' && f.selected === 'true' && f.text === second.replace(/\s+/g, ' ').slice(0, 80), { detail: JSON.stringify });
+            check(`${view}: still one Tab stop`, await stopsOf(frame, '[role=listbox] [role=option]') === 1);
+        },
+    },
+};
+
 /** A row's outline: { style, color, width } */
 const outlineOf = (tree, name) => rowByName(tree, name).evaluate(e => { const cs = getComputedStyle(e); return { style: cs.outlineStyle, color: cs.outlineColor, width: cs.outlineWidth }; });
 const shown = o => o.style !== 'none' && parseFloat(o.width) > 0 && !/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(o.color);
@@ -210,7 +300,14 @@ try {
             if (!frame) throw new Error(`${view} did not open`);
             await ready(frame, selector);
             await audit(view, frame);
+            const list = LIST_KEYS[view];
+            if (list) {
+                const total = await frame.evaluate(`${TABBABLE}.length`);
+                console.log(`STOPS ${view}: ${total} Tab stops`);
+                check(`${view}: a handful of Tab stops, one per list (at most ${list.max})`, total <= list.max, `${total}`);
+            }
             await tabWalk(win, frame, view);
+            if (list) await list.keys(win, frame, view);
             if (keys) await dropdownKeys(win, frame, view);
             await closeAll();
         });

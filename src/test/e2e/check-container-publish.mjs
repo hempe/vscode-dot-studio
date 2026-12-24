@@ -12,8 +12,13 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, part, settle, check, sh, modal, waitForToast, clearToasts, terminalText } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, part, settle, check, sh, modal, waitForToast, clearToasts, terminalText, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
+// The base image of the app's .NET (aspnet:11.0 for net11.0)
+const baseTag = tfm.slice(3);
 
 /** The names in a tar archive (gzipped or not: the SDK names it .tar.gz but writes a plain tar), read without any tool */
 function tarNames(file) {
@@ -59,7 +64,7 @@ const cliProject = `<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>${tfm}</TargetFramework>
   </PropertyGroup>
 
 </Project>
@@ -180,15 +185,15 @@ try {
         await panel.locator('#container-tag').fill('-v1');
         check('a tag starting with - is refused', await until(async () => /A tag has letters, digits/.test(await problems())) && await finish.isDisabled(), await problems());
         await panel.locator('#container-tag').fill('v1');
-        await panel.locator('#container-base-image').fill('mcr.microsoft.com/dotnet/aspnet:10.0');
+        await panel.locator('#container-base-image').fill(`mcr.microsoft.com/dotnet/aspnet:${baseTag}`);
         await panel.locator('#container-archive').check();
         await pick(panel.locator('#container-runtime'), 'linux-x64');
         check('with valid values: no problem left, Finish on', await until(async () => !(await problems()) && await finish.isEnabled({ timeout: 1000 })), await problems());
         await finish.click();
         const file = join(cliDir, 'Properties/PublishProfiles/ContainerProfile.pubxml');
         check('the profile has the image name, the tag and the base image', await until(() => /<ContainerRepository>team\/shop-cli<\/ContainerRepository>/.test(xml(file))
-            && /<PublishImageTag>v1<\/PublishImageTag>/.test(xml(file)) && /<ContainerBaseImage>mcr\.microsoft\.com\/dotnet\/aspnet:10\.0<\/ContainerBaseImage>/.test(xml(file))), xml(file));
-        const summaryOk = shown => shown['Image'] === 'team/shop-cli:v1' && shown['Base image'] === 'mcr.microsoft.com/dotnet/aspnet:10.0'
+            && /<PublishImageTag>v1<\/PublishImageTag>/.test(xml(file)) && xml(file).includes(`<ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:${baseTag}</ContainerBaseImage>`)), xml(file));
+        const summaryOk = shown => shown['Image'] === 'team/shop-cli:v1' && shown['Base image'] === `mcr.microsoft.com/dotnet/aspnet:${baseTag}`
             && /bin[\\/]container[\\/]team[\\/]shop-cli\.tar\.gz$/.test(shown['Image file'] ?? '');
         check('the summary: image team/shop-cli:v1, the base image, the file bin/container/team/shop-cli.tar.gz (where the SDK writes it)',
             await until(async () => summaryOk(await summary())), JSON.stringify(await summary()));

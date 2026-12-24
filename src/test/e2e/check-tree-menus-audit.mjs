@@ -20,14 +20,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, toSln, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, answerInput, answerFileDialog, modal, waitForToast,
-    clearToasts, renameRow, settle, rowInfo, rowsNamed, contextMenuOn, part, check, sh, waitForFileContent, closeHint,
-} from './lib.mjs';
+    clearToasts, renameRow, settle, rowInfo, rowsNamed, contextMenuOn, part, check, sh, waitForFileContent, closeHint, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const kinds = (process.env.KINDS ?? 'slnx,sln').split(',');
 const files = {
-    'extra/Shop.Extra/Shop.Extra.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n',
+    'extra/Shop.Extra/Shop.Extra.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`,
     'extra/Shop.Extra/Extra.cs': 'namespace Shop.Extra;\n\npublic class Extra { }\n',
-    'lib/Legacy/Legacy.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n',
+    'lib/Legacy/Legacy.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`,
     'lib/Legacy/LegacyApi.cs': 'namespace Legacy;\n\npublic static class LegacyApi { public static int Answer => 42; }\n',
 };
 
@@ -140,7 +142,7 @@ for (const kind of kinds) {
         if (kind === 'slnx') {
             await part('Add Assembly Reference...', async () => {
                 const build = await sh(ws, 'dotnet build lib/Legacy/Legacy.csproj -nologo');
-                const dll = join(ws.folder, 'lib/Legacy/bin/Debug/net10.0/Legacy.dll');
+                const dll = join(ws.folder, `lib/Legacy/bin/Debug/${tfm}/Legacy.dll`);
                 check('(lib/Legacy built)', existsSync(dll), build.slice(-600));
                 const csprojPath = join(ws.folder, 'src/Shop.Worker/Shop.Worker.csproj');
                 const csproj = () => readFileSync(csprojPath, 'utf8');
@@ -148,7 +150,7 @@ for (const kind of kinds) {
                 await contextMenu(win, tree, 'Dependencies', ['Add Assembly Reference...']);
                 await answerFileDialog(win, dll);
                 check('Legacy.dll becomes a <Reference> with its HintPath',
-                    await until(() => /<Reference Include="Legacy">\s*<HintPath>\.\.[\\/]\.\.[\\/]lib[\\/]Legacy[\\/]bin[\\/]Debug[\\/]net10\.0[\\/]Legacy\.dll<\/HintPath>\s*<\/Reference>/.test(csproj())), csproj());
+                    await until(() => new RegExp(String.raw`<Reference Include="Legacy">\s*<HintPath>\.\.[\\/]\.\.[\\/]lib[\\/]Legacy[\\/]bin[\\/]Debug[\\/]${tfm.replace('.', '\\.')}[\\/]Legacy\.dll<\/HintPath>\s*<\/Reference>`).test(csproj())), csproj());
                 await expandPath(win, tree, ['Dependencies', 'Assemblies']);
                 check('Dependencies > Assemblies shows Legacy', await until(async () => !!await rowInfo(tree, 'Legacy')));
                 const before = csproj();

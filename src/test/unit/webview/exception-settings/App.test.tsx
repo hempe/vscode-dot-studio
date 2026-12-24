@@ -27,6 +27,9 @@ const send = (data: unknown) => act(() => { window.dispatchEvent(new MessageEven
 const row = (name: string) => screen.getByText(name).closest('tr') as HTMLTableRowElement;
 const thrownBox = (name: string) => screen.getByLabelText(`${name}: Break When Thrown`) as HTMLInputElement;
 const rootBox = () => screen.getByLabelText('Common Language Runtime Exceptions: Break When Thrown') as HTMLInputElement;
+const categoryRow = () => rootBox().closest('tr') as HTMLTableRowElement;
+/** The rows and controls of the tree Tab stops at */
+const tabStops = () => [...screen.getByRole('treegrid').querySelectorAll<HTMLElement>('tr, input, button')].filter(element => element.tabIndex >= 0);
 const context = (element: HTMLElement) => JSON.parse(element.getAttribute('data-vscode-context')!) as ExceptionRowContext;
 const visibleNames = () => screen.getAllByRole('row').map(entry => entry.textContent ?? '').filter(text => CATALOG.some(name => text.includes(name)));
 const selectedNames = () => screen.getAllByRole('row').filter(entry => entry.getAttribute('aria-selected') === 'true')
@@ -241,8 +244,12 @@ describe('Exception Settings page: keys', () => {
         expect(selectedNames()).toEqual([AOE, KNF]);
         fireEvent.keyDown(row(KNF), { key: 'ArrowUp' });
         expect(selectedNames()).toEqual([AOE]);
+        fireEvent.keyDown(row(AOE), { key: 'ArrowUp' });
+        expect(selectedNames()).toEqual([ANE]);
+        // above the first type: the category row (which is not a type to select)
         fireEvent.keyDown(row(ANE), { key: 'ArrowUp' });
-        expect(selectedNames()).toEqual([AOE]);
+        expect(document.activeElement).toBe(categoryRow());
+        expect(selectedNames()).toEqual([]);
     });
 
     it('Space toggles Break When Thrown of the selection', () => {
@@ -369,6 +376,114 @@ describe('Exception Settings page: stopped on an exception', () => {
         expect(row(KNF).className).toContain('stopped');
         expect(scrolled.some(text => text.includes(KNF))).toBe(true);
         expect(lastSelection()).toEqual([KNF]);
+    });
+});
+
+describe('Exception Settings page: one Tab stop, a tree by keyboard (#202)', () => {
+    it('is a tree grid: the category is level 1 and expanded, the types level 2 and selectable', () => {
+        setup();
+        expect(screen.getByRole('treegrid', { name: 'Exception Settings' }).getAttribute('aria-multiselectable')).toBe('true');
+        expect(categoryRow().getAttribute('aria-level')).toBe('1');
+        expect(categoryRow().getAttribute('aria-expanded')).toBe('true');
+        expect(row(IOE).getAttribute('aria-level')).toBe('2');
+        expect(row(IOE).getAttribute('aria-selected')).toBe('false');
+    });
+
+    it('the whole tree is one Tab stop (the category row first, then the row last moved to); its checkboxes and twisty are not stops', () => {
+        setup();
+        expect(tabStops()).toEqual([categoryRow()]);
+        fireEvent.click(row(KNF));
+        expect(tabStops()).toEqual([row(KNF)]);
+        fireEvent.keyDown(row(KNF), { key: 'ArrowDown' });
+        expect(tabStops()).toEqual([row(IOE)]);
+    });
+
+    it('a click on a checkbox ticks it and leaves the focus on its row', () => {
+        setup();
+        const box = thrownBox(AOE);
+        expect(fireEvent.mouseDown(box)).toBe(false);
+        fireEvent.click(box);
+        expect(lastSent()).toEqual({ type: 'setChoice', column: 'thrown', names: [AOE], value: true });
+        expect(document.activeElement).toBe(row(AOE));
+        expect(tabStops()).toEqual([row(AOE)]);
+    });
+
+    it('Right on the category opens it, then goes to its first type; Left goes back to the category, then closes it', () => {
+        setup();
+        categoryRow().focus();
+        fireEvent.keyDown(categoryRow(), { key: 'ArrowLeft' });
+        expect(screen.queryByText(IOE)).toBeNull();
+        expect(categoryRow().getAttribute('aria-expanded')).toBe('false');
+        fireEvent.keyDown(categoryRow(), { key: 'ArrowRight' });
+        expect(screen.getByText(IOE)).toBeTruthy();
+        fireEvent.keyDown(categoryRow(), { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(row(ANE));
+        expect(selectedNames()).toEqual([ANE]);
+        fireEvent.keyDown(row(ANE), { key: 'ArrowLeft' });
+        expect(document.activeElement).toBe(categoryRow());
+        fireEvent.keyDown(categoryRow(), { key: 'ArrowLeft' });
+        expect(screen.queryByText(IOE)).toBeNull();
+    });
+
+    it('Home, End, Page Up and Page Down move to the ends (the category is the first row)', () => {
+        setup();
+        fireEvent.click(row(KNF));
+        fireEvent.keyDown(row(KNF), { key: 'End' });
+        expect(document.activeElement).toBe(row(MINE));
+        fireEvent.keyDown(row(MINE), { key: 'Home' });
+        expect(document.activeElement).toBe(categoryRow());
+        fireEvent.keyDown(categoryRow(), { key: 'PageDown' });
+        expect(document.activeElement).toBe(row(MINE));
+        fireEvent.keyDown(row(MINE), { key: 'PageUp' });
+        expect(document.activeElement).toBe(categoryRow());
+    });
+
+    it('Ctrl+Down moves only the focus; Space then ticks the focused type', () => {
+        setup();
+        fireEvent.click(row(ANE));
+        fireEvent.keyDown(row(ANE), { key: 'ArrowDown', ctrlKey: true });
+        expect(document.activeElement).toBe(row(AOE));
+        expect(selectedNames()).toEqual([ANE]);
+        fireEvent.keyDown(row(AOE), { key: ' ' });
+        expect(lastSent()).toEqual({ type: 'setChoice', column: 'thrown', names: [AOE], value: true });
+    });
+
+    it('Space on the category ticks every type: on from empty or mixed, off from checked', () => {
+        setup();
+        categoryRow().focus();
+        fireEvent.keyDown(categoryRow(), { key: ' ' });
+        expect(lastSent()).toEqual({ type: 'setAll', column: 'thrown', value: true });
+        send({ type: 'state', state: baseState({ settings: { allThrown: true, overrides: {}, custom: [] } }) });
+        fireEvent.keyDown(categoryRow(), { key: ' ' });
+        expect(lastSent()).toEqual({ type: 'setAll', column: 'thrown', value: false });
+    });
+
+    it('typing the start of a name goes to the type', () => {
+        jest.useFakeTimers();
+        try {
+            setup();
+            categoryRow().focus();
+            for (const key of 'my') {
+                fireEvent.keyDown(document.activeElement!, { key });
+            }
+            expect(document.activeElement).toBe(row(MINE));
+            expect(selectedNames()).toEqual([MINE]);
+            jest.advanceTimersByTime(2000);
+            for (const key of 'system.c') {
+                fireEvent.keyDown(document.activeElement!, { key });
+            }
+            expect(document.activeElement).toBe(row(KNF));
+            expect(lastSent()).toBeUndefined();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('when the focused type is filtered out, the Tab stop goes back to the category', () => {
+        setup();
+        fireEvent.click(row(KNF));
+        fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'argument' } });
+        expect(tabStops()).toEqual([categoryRow()]);
     });
 });
 

@@ -16,6 +16,7 @@ import { PackageList } from './components/PackageList';
 import { SourcesView } from './components/SourcesView';
 import { TwoPanel } from './components/TwoPanel';
 import { TabPanels } from './components/TabPanels';
+import { moveIndex, pageSize } from '../shared/rovingFocus';
 import { LabelledCheckbox } from './components/LabelledCheckbox';
 import { LocalNuGetPackage, PackageAdvisory } from '../../types/nuget';
 import { advisoryAcrossVersions, passesAdvisoryFilter } from './advisoryView';
@@ -427,9 +428,14 @@ export const App: React.FC = () => {
         }
     };
 
+    /**
+     * The package list is one Tab stop (TwoPanel): Up/Down move the selection (round, as before), Home/End and Page Up/Page Down too;
+     * Space ticks the selected package in Updates and Consolidate, where the rows have checkboxes (#202)
+     */
     const handleKeyDown = (event: React.KeyboardEvent) => {
         const packages = getCurrentPackageList();
-        if (packages.length === 0) return;
+        // a row's checkbox (after a click on it) keeps its own Space; the arrows still move
+        if (packages.length === 0 || event.altKey || (event.key === ' ' && event.target !== event.currentTarget)) return;
 
         if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -439,6 +445,17 @@ export const App: React.FC = () => {
             event.preventDefault();
             const newIndex = selectedIndex > 0 ? selectedIndex - 1 : packages.length - 1;
             selectPackageWithDetails(packages[newIndex], newIndex);
+        } else if (event.key === ' ' && selectedIndex >= 0 && (activeTab === 'updates' || activeTab === 'consolidate')) {
+            event.preventDefault();
+            const pkg = packages[selectedIndex];
+            (activeTab === 'updates' ? handlePackageToggle : handleConsolidatePackageToggle)(pkg, !pkg.selected);
+        } else {
+            const selectedRow = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[role=option][aria-selected=true]');
+            const newIndex = moveIndex(event.key, selectedIndex, packages.length, pageSize(event.currentTarget as HTMLElement, selectedRow));
+            if (newIndex !== undefined) {
+                event.preventDefault();
+                selectPackageWithDetails(packages[newIndex], newIndex);
+            }
         }
     };
 

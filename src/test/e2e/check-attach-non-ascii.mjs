@@ -10,7 +10,7 @@ import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { prepareWorkspace, sampleFramework, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, toasts } from './lib.mjs';
+import { prepareWorkspace, appFramework, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, toasts } from './lib.mjs';
 
 const folderName = 'Prüfung-测试';
 const base = prepareWorkspace({});
@@ -25,7 +25,7 @@ if (!existsSync(join(project, 'Shop.Web.csproj'))) console.log('the project is n
 const build = await promisify(execFile)('dotnet', ['build', join(project, 'Shop.Web.csproj')], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
     .then(r => ({ ok: true, output: r.stdout }), e => ({ ok: false, output: `${e.stdout ?? ''}${e.stderr ?? ''}${e.message}` }));
 check('Shop.Web builds under the non-ASCII folder', build.ok, build.output.slice(-1500));
-const out = join(project, 'bin', 'Debug', sampleFramework());
+const out = join(project, 'bin', 'Debug', appFramework());
 const apphost = join(out, process.platform === 'win32' ? 'Shop.Web.exe' : 'Shop.Web');
 check('its apphost is there', existsSync(apphost), apphost);
 

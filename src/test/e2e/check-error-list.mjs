@@ -13,9 +13,12 @@
 // Show Error Help opens the help page, Go To Location the file at the line.
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal, contextMenuOn } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal, contextMenuOn, appFramework } from './lib.mjs';
 import { recordOpenedUrls, openedUrls } from './lib-refactor.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
@@ -31,7 +34,7 @@ const frameWith = async selector => {
 try {
     const tree = await openSolutionExplorer(win);
     await win.keyboard.press('Control+Shift+b');
-    const dll = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
+    const dll = join(ws.folder, `src/Shop.Web/bin/Debug/${tfm}/Shop.Web.dll`);
     for (let i = 0; i < 90 && !existsSync(dll); i++) await win.waitForTimeout(2000);
     // runCommand waits for the palette and its row (typed at once, the text once went nowhere and the Error List never opened)
     await runCommand(win, 'Show Error List');
@@ -218,6 +221,19 @@ try {
     });
     await win.keyboard.press('Control+c');
     await checkEventually('Ctrl+C with selected text copies the text', clipboardText, text => text === selected && selected.length > 0, { timeout: 10000 });
+    await rowOf('CS8602').locator('td:nth-child(6)').click();
+
+    // #202: the rows are one Tab stop (the row last focused); Home and End move the focus and the stop
+    const rowStops = () => el.evaluate(() => [...document.querySelectorAll('tbody tr.row')].filter(r => r.tabIndex >= 0).map(r => r.getAttribute('data-row-id')));
+    const focusedRow = () => el.evaluate(() => document.activeElement?.closest('tr.row')?.getAttribute('data-row-id') ?? null);
+    const rowIds = await el.evaluate(() => [...document.querySelectorAll('tbody tr.row')].map(r => r.getAttribute('data-row-id')));
+    const clickedId = await rowOf('CS8602').getAttribute('data-row-id', { timeout: 2000 });
+    await checkEventually('the rows are one Tab stop: the clicked row', rowStops, ids => ids.length === 1 && ids[0] === clickedId);
+    await win.keyboard.press('End');
+    await checkEventually('End: the last row has the focus and the Tab stop', async () => ({ focus: await focusedRow(), stops: await rowStops() }),
+        v => v.focus === rowIds.at(-1) && v.stops.length === 1 && v.stops[0] === v.focus);
+    await win.keyboard.press('Home');
+    await checkEventually('Home: the first row', focusedRow, id => id === rowIds[0]);
     await rowOf('CS8602').locator('td:nth-child(6)').click();
 
     // Show Error Help: the code's help page, in the browser

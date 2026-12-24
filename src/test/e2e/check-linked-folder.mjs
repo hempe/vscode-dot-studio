@@ -9,9 +9,12 @@
 // - the Testing view's tests get their gutter glyphs in the test file opened through the link (the PDB names the real path).
 import { existsSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, runCommand, check, part } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, runCommand, check, part, appFramework } from './lib.mjs';
 import { testingView } from './lib-testing.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace({});
 const link = join(ws.work, 'Contoso-link');
@@ -30,7 +33,7 @@ try {
 
     await part('Error List', async () => {
         await win.keyboard.press('Control+Shift+b');
-        const dll = join(link, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
+        const dll = join(link, `src/Shop.Web/bin/Debug/${tfm}/Shop.Web.dll`);
         for (let i = 0; i < 90 && !existsSync(dll); i++) await win.waitForTimeout(2000);
         await runCommand(win, 'Show Error List');
         const el = await frameWith('table tbody tr.row');

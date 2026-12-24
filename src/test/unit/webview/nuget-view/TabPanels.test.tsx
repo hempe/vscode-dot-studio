@@ -30,6 +30,35 @@ describe('TabPanels', () => {
         expect(onTabChange).toHaveBeenCalledWith('b');
     });
 
+    it('Left/Right open the tab before or after (round), Home/End the first and last, and move the focus (#202)', () => {
+        const onTabChange = jest.fn();
+        render(
+            <TabPanels
+                tabs={[{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }, { id: 'c', label: 'Third' }]}
+                views={[{ id: 'a', content: <div>first view</div> }, { id: 'b', content: <div>second view</div> }, { id: 'c', content: <div>third</div> }]}
+                activeTab="a"
+                onTabChange={onTabChange}
+            />);
+        const tab = (name: string) => screen.getByRole('tab', { name });
+        tab('First').focus();
+        fireEvent.keyDown(tab('First'), { key: 'ArrowRight' });
+        expect(onTabChange).toHaveBeenLastCalledWith('b');
+        expect(document.activeElement).toBe(tab('Second'));
+        fireEvent.keyDown(tab('Second'), { key: 'End' });
+        expect(onTabChange).toHaveBeenLastCalledWith('c');
+        fireEvent.keyDown(tab('Third'), { key: 'ArrowRight' });
+        expect(onTabChange).toHaveBeenLastCalledWith('a');
+        expect(document.activeElement).toBe(tab('First'));
+        fireEvent.keyDown(tab('First'), { key: 'ArrowLeft' });
+        expect(onTabChange).toHaveBeenLastCalledWith('c');
+        fireEvent.keyDown(tab('Third'), { key: 'Home' });
+        expect(onTabChange).toHaveBeenLastCalledWith('a');
+        // keys inside a tab's view are the view's
+        onTabChange.mockClear();
+        fireEvent.keyDown(screen.getByText('first view'), { key: 'ArrowRight' });
+        expect(onTabChange).not.toHaveBeenCalled();
+    });
+
     it('is the only place the NuGet webviews style their tabs', () => {
         const folder = path.join(__dirname, '../../../../webview/nuget-view');
         for (const file of ['App.tsx', 'ToolsApp.tsx']) {

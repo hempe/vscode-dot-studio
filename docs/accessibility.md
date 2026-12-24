@@ -7,9 +7,11 @@ The extension's views (the Solution Explorer, the Error List, the NuGet manager 
 - **Solution Explorer:** Up/Down move, Right expands (on an expanded node: its first child), Left collapses or goes to the parent, Home/End, Page Up/Page Down, Enter opens a file or expands a node, Space selects. Type the start of a name to jump to it. The menu key or Shift+F10 opens the context menu of the focused node, and the commands' keys (F2, Delete, Alt+Enter...) act on it: [Keyboard shortcuts](keyboard-shortcuts.md).
 - **Tabs and forms:** Tab and Shift+Tab go through every control, and the focused one is outlined. Enter or Space presses a button or ticks a checkbox.
 - **Dropdowns** of the forms and tabs: Up/Down change the value; Enter, Space or Alt+Down open the list, Up/Down move in it, Enter picks, Escape closes it.
-- **Error List:** Tab reaches the toggles, the search box, the column headers (Enter or Space sorts) and their filters (Escape closes a filter's list), then the rows: Up/Down/Home/End move between rows, Enter opens the place of the entry.
-
-Known limit ([#202](https://github.com/hempe/vscode-dot-studio/issues/202)): in Exception Settings every checkbox, in the Error List every row, and in the NuGet manager every tab (Browse, Installed, Updates, Consolidate) is a Tab stop of its own, so passing them takes many presses; Visual Studio has one stop per list there.
+- **Lists are one Tab stop**, as VS Code's lists and Visual Studio's: Tab goes to the list's current row (the one you last moved to, else the selected or first one) and the next Tab leaves the list; inside it, Up/Down, Home/End and Page Up/Page Down move.
+- **Error List:** Tab reaches the toggles, the search box, the column headers (Enter or Space sorts) and their filters (Escape closes a filter's list), then the rows (one stop) and the links of the focused row. Enter opens the place of the entry.
+- **Exception Settings:** the list is a tree, as Visual Studio's: Right opens Common Language Runtime Exceptions or goes to its first type, Left goes back to it or closes it, Space ticks Break When Thrown (on the category: every type), Delete removes the types you added, Shift+Up/Down extend the selection, Ctrl+Up/Down move without selecting. Type the start of a name to jump to it (`system.io` goes to the first `System.IO` type).
+- **NuGet manager and .NET Tools:** the tabs (Browse, Installed, Updates, Consolidate) are one stop: Left/Right open the tab before or after, Home/End the first and last. The package list is one stop: Up/Down move the selection, Home/End and Page Up/Page Down too, and Space ticks the selected package in Updates and Consolidate.
+- **Add New Item, Add New Project, Add New Scaffolded Item:** the template list is one stop; the arrows and Home/End select, typing the start of a name jumps to it.
 
 ## Screen readers
 

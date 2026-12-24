@@ -14,8 +14,11 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText, startServer, runCommand } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, answerInput, modal, terminalText, part, settle, check, closeActiveEditor, readText, startServer, runCommand, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace({});
 const profiles = join(ws.folder, 'src/Shop.Web/Properties/PublishProfiles');
@@ -162,7 +165,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
     <LastUsedBuildConfiguration>Release</LastUsedBuildConfiguration>
     <LastUsedPlatform>Any CPU</LastUsedPlatform>
     <PublishProvider>FileSystem</PublishProvider>
-    <PublishUrl>bin\\Release\\net10.0\\vs-publish\\</PublishUrl>
+    <PublishUrl>bin\\Release\\${tfm}\\vs-publish\\</PublishUrl>
     <WebPublishMethod>FileSystem</WebPublishMethod>
     <_TargetId>Folder</_TargetId>
   </PropertyGroup>
@@ -173,7 +176,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
         await open();
         check('the Visual Studio profile shows in the tab', await until(async () => /VSProfile/.test(await body()), 20), (await body()).slice(0, 300));
         await panel.getByRole('button', { name: 'Publish', exact: true }).click();
-        check('and publishes', await until(async () => /Published\. Open folder/.test(await body()), 240) && existsSync(join(ws.folder, 'src/Shop.Web/bin/Release/net10.0/vs-publish/Shop.Web.dll')), (await body()).slice(0, 300));
+        check('and publishes', await until(async () => /Published\. Open folder/.test(await body()), 240) && existsSync(join(ws.folder, `src/Shop.Web/bin/Release/${tfm}/vs-publish/Shop.Web.dll`)), (await body()).slice(0, 300));
     });
 
     await part('every setting of a folder profile', async () => {
@@ -220,7 +223,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
         check('and ends with "Published."', await until(async () => /Published\. Open folder/.test(await body()), 400), (await body()).slice(0, 400));
         check('the files are in bin/pub-r2r (Shop.Web.dll, no apphost of another runtime)', await until(() => existsSync(join(out, 'Shop.Web.dll')) && existsSync(join(out, 'Shop.Web')), 30), existsSync(out) ? readdirSync(out).join(', ') : 'no folder');
         check('Delete existing files removed stale.txt', !existsSync(join(out, 'stale.txt')), readdirSync(out).join(', '));
-        check('it was built in Debug for linux-x64', existsSync(join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/linux-x64/Shop.Web.dll')), existsSync(join(ws.folder, 'src/Shop.Web/bin')) ? readdirSync(join(ws.folder, 'src/Shop.Web/bin')).join(', ') : 'no bin');
+        check('it was built in Debug for linux-x64', existsSync(join(ws.folder, `src/Shop.Web/bin/Debug/${tfm}/linux-x64/Shop.Web.dll`)), existsSync(join(ws.folder, 'src/Shop.Web/bin')) ? readdirSync(join(ws.folder, 'src/Shop.Web/bin')).join(', ') : 'no bin');
 
         await panel.getByText('Open .pubxml', { exact: true }).click();
         check('Open .pubxml opens FolderProfile1.pubxml in an editor', await until(async () => await win.locator('.tab[aria-label*="FolderProfile1.pubxml"]').count() > 0, 15),

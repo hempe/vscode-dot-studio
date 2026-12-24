@@ -10,9 +10,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, answerInput, answerFileDialog, modal, settle, check, part, runCommand, findFrame,
-    quickInput, waitForToast, clearToasts, sh, tempRoot, waitForFileContent,
-} from './lib.mjs';
+    quickInput, waitForToast, clearToasts, sh, tempRoot, waitForFileContent, appFramework } from './lib.mjs';
 import { expect } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 await part('temporary solution', async () => {
 const ws = prepareWorkspace({});
@@ -30,7 +32,7 @@ try {
     check('with its projects at the root (no solution folders)', ['Shop.Core', 'Shop.Web', 'Shop.Worker'].every(name => rowsNow.includes(name)), JSON.stringify(rowsNow));
 
     await win.keyboard.press('Control+Shift+b');
-    const dll = join(ws.folder, 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll');
+    const dll = join(ws.folder, `src/Shop.Core/bin/Debug/${tfm}/Shop.Core.dll`);
     for (let i = 0; i < 90 && !existsSync(dll); i++) await win.waitForTimeout(2000);
     check('the default build task builds the temporary solution', existsSync(dll));
     check('and writes no solution file into the folder', solutionFiles().length === 0, JSON.stringify(solutionFiles()));

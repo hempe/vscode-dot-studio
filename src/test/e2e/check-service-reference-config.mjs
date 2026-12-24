@@ -17,8 +17,10 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, menuLabels, answerFileDialog, modal, waitForToast, clearToasts,
-    isolateHome, sh, part, settle, check, findFrame, editorTabs, startServer,
-} from './lib.mjs';
+    isolateHome, sh, part, settle, check, findFrame, editorTabs, startServer, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareFixture('service-reference-config');
 isolateHome(ws);
@@ -148,9 +150,9 @@ try {
         check('the tab closes', await until(async () => !await tabOpen('Catalog'), 20), JSON.stringify(await editorTabs(win)));
         const project = await waitFile('Client/Client.csproj', t => /System\.ServiceModel\.Primitives/.test(t), 120);
         check('the WCF packages are added', /System\.ServiceModel\.Http/.test(project) && /System\.ServiceModel\.Primitives/.test(project), project);
-        const text = await waitFile(`${ref}/ConnectedService.json`, t => /"targetFramework": "net10\.0"/.test(t));
+        const text = await waitFile(`${ref}/ConnectedService.json`, t => new RegExp(String.raw`"targetFramework": "${tfm.replace('.', '\\.')}"`).test(t));
         const data = json(`${ref}/ConnectedService.json`)?.ExtendedData ?? {};
-        check('the project\'s target framework (net8.0 before)', data.targetFramework === 'net10.0', text);
+        check('the project\'s target framework (net8.0 before)', data.targetFramework === tfm, text);
         check('byte order mark, CRLF, GettingStartedDocument and the unknown key are kept', text.startsWith('﻿{\r\n') && /"GettingStartedDocument"/.test(text) && data.futureKey === 'kept', JSON.stringify(text.slice(0, 200)));
         check('the further input and the second namespace mapping stay', JSON.stringify(data.inputs) === '["Catalog.wsdl","Extra.xsd"]'
             && data.namespaceMappings?.[1] === 'http://schemas.datacontract.org/2004/07/Catalog.Contracts, Client.Catalog.Contracts', JSON.stringify(data));
@@ -199,7 +201,7 @@ try {
         const productGenerated = code => /class Product\b/.test(code);
         const productCs = file('Contracts/Product.cs');
         // the Contracts assembly the client's build copies next to its own (what svcutil reuses from)
-        const dll = file('Client/bin/Debug/net10.0/Contracts.dll');
+        const dll = file(`Client/bin/Debug/${tfm}/Contracts.dll`);
         const good = readFileSync(productCs, 'utf8');
         const dllTime = () => { try { return statSync(dll).mtimeMs; } catch { return 0; } };
 
@@ -239,7 +241,7 @@ try {
         check('Specified Contracts: updated', !!done && /updated/.test(await done.innerText()), await toastText());
         await waitFile(`${ref}/ConnectedService.json`, t => /"Specified"/.test(t));
         data = json(`${ref}/ConnectedService.json`)?.ExtendedData ?? {};
-        check('Specified: the Contracts assembly in the build output', data.typeReuseMode === 'Specified' && data.references?.length === 1 && /[\\/]Client[\\/]bin[\\/]Debug[\\/]net10\.0[\\/]Contracts\.dll$/.test(data.references[0]), JSON.stringify(data));
+        check('Specified: the Contracts assembly in the build output', data.typeReuseMode === 'Specified' && data.references?.length === 1 && new RegExp(String.raw`[\\/]Client[\\/]bin[\\/]Debug[\\/]${tfm.replace('.', '\\.')}[\\/]Contracts\.dll$`).test(data.references[0]), JSON.stringify(data));
         code = read(`${ref}/Reference.cs`);
         check('Specified: Product reused', /List<Acme\.Contracts\.Product>/.test(code) && !productGenerated(code), code.slice(0, 1200));
         await clearToasts(win);

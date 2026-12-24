@@ -13,7 +13,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     repo, tempRoot, prepareWorkspace, launch, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput, quickInput, waitForToast,
-    closeHint, mouseOffTree, part, check, screenshotFailure, solutionToolbar } from './lib.mjs';
+    closeHint, mouseOffTree, part, check, screenshotFailure, solutionToolbar, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const json = file => JSON.parse(readFileSync(join(repo, file), 'utf8'));
 const nlsEn = json('package.nls.json');
@@ -159,7 +162,7 @@ try {
     await part('webview: problems in the tree and the Error List', async () => {
         // The sample's build gives two warnings (CS0168 in Order.cs, CS8602 in PriceCalculator.cs, both in Shop.Core)
         await win.keyboard.press('Control+Shift+b');
-        const dll = join(ws.folder, 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll');
+        const dll = join(ws.folder, `src/Shop.Core/bin/Debug/${tfm}/Shop.Core.dll`);
         await until(() => existsSync(dll), 240);
         // The name of a row with problems carries them in its aria-label (the hint shows them when the mouse rests on it)
         const row = rowByName(tree, 'Shop.Core').locator('.node-name');

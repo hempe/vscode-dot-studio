@@ -21,9 +21,11 @@ import { join } from 'node:path';
 import { platform } from 'node:process';
 import { spawnSync } from 'node:child_process';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, modal, terminalText, isolateHome, sh, settle, part, check,
-} from './lib.mjs';
+    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, modal, terminalText, isolateHome, sh, settle, part, check, appFramework } from './lib.mjs';
 import { sqlServer, tablesOf } from './lib-db-servers.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const server = await sqlServer();
 if (server.skip) {
@@ -42,7 +44,7 @@ process.env.DOTNET_NOLOGO = '1';
 const appConfig = join(ws.folder, 'Shop.Net48', 'App.config');
 writeFileSync(appConfig, readFileSync(appConfig, 'utf8').replace(/connectionString="[^"]*"/, `connectionString="${server.connection(database48).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`));
 const restore = await sh(ws, 'dotnet restore Shop6.slnx 2>&1');
-check('the fixture restores (EntityFramework 6.5.1 for net10.0 and net48)', /Restored|up-to-date/.test(restore) && !/\berror\b/i.test(restore), restore.slice(-800));
+check(`the fixture restores (EntityFramework 6.5.1 for ${tfm} and net48)`, /Restored|up-to-date/.test(restore) && !/\berror\b/i.test(restore), restore.slice(-800));
 
 const migrationsOf = project => { const dir = join(ws.folder, project, 'Migrations'); return existsSync(dir) ? readdirSync(dir) : []; };
 const migrationId = (project, name) => migrationsOf(project).find(f => new RegExp(`^\\d{15}_${name}\\.cs$`).test(f))?.replace(/\.cs$/, '');
@@ -109,7 +111,7 @@ try {
         await until(taskEnded, 60);
     };
 
-    await part('net10.0: enable, add, update database', async () => {
+    await part(`${tfm}: enable, add, update database`, async () => {
         await migrateAndUpdate('Shop.Ef6', database, server.connection(database));
     });
 

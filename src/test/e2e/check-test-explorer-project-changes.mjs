@@ -13,13 +13,16 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, utimesSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareFixture, launch, openSolutionExplorer, check, part } from './lib.mjs';
+import { prepareFixture, launch, openSolutionExplorer, check, part, appFramework, appFrameworkMajor } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareFixture('test-frameworks');
 const at = (...parts) => join(ws.folder, ...parts);
 const mtpProject = at('MSTestMtp', 'MSTestMtp.csproj');
 const mtpOriginal = readFileSync(mtpProject, 'utf8');
-const withFrameworks = frameworks => mtpOriginal.replace('<TargetFramework>net10.0</TargetFramework>', `<TargetFrameworks>${frameworks}</TargetFrameworks>`);
+const withFrameworks = frameworks => mtpOriginal.replace(`<TargetFramework>${tfm}</TargetFramework>`, `<TargetFrameworks>${frameworks}</TargetFrameworks>`);
 const slnx = at('TestFrameworks.slnx');
 const slnxOriginal = readFileSync(slnx, 'utf8');
 
@@ -70,10 +73,10 @@ try {
     });
 
     await part('a framework added to TargetFrameworks and taken out, without a build', async () => {
-        writeFileSync(mtpProject, withFrameworks('net8.0;net10.0'));
-        const added = await waitFor(async () => (await projectRow('MSTestMtp (net8.0)'))?.includes('not built yet') && !!await projectRow('MSTestMtp (net10.0)'), 60);
-        check('net8.0 comes as "not built yet", net10.0 next to it', added, JSON.stringify(await rowTexts()));
-        check('net10.0 is built: it is not "not built yet"', !(await projectRow('MSTestMtp (net10.0)'))?.includes('not built yet'), JSON.stringify(await rowTexts()));
+        writeFileSync(mtpProject, withFrameworks(`net8.0;${tfm}`));
+        const added = await waitFor(async () => (await projectRow('MSTestMtp (net8.0)'))?.includes('not built yet') && !!await projectRow(`MSTestMtp (${tfm})`), 60);
+        check(`net8.0 comes as "not built yet", ${tfm} next to it`, added, JSON.stringify(await rowTexts()));
+        check(`${tfm} is built: it is not "not built yet"`, !(await projectRow(`MSTestMtp (${tfm})`))?.includes('not built yet'), JSON.stringify(await rowTexts()));
         check('MSTestMtp without a framework is gone', !await projectRow('MSTestMtp'), JSON.stringify(await rowTexts()));
         // Its item is new (one per framework now): its tests come from the build that is there, discovered a moment later
         let seen = [];
@@ -81,10 +84,10 @@ try {
             if (i > 0) await win.waitForTimeout(5000);
             seen = await walk();
         }
-        check('net10.0 has its tests, from the build that is there', seen.includes('MtpAdds'), JSON.stringify(seen));
+        check(`${tfm} has its tests, from the build that is there`, seen.includes('MtpAdds'), JSON.stringify(seen));
 
         writeFileSync(mtpProject, mtpOriginal);
-        const removed = await waitFor(async () => !await projectRow('MSTestMtp (net8.0)') && !await projectRow('MSTestMtp (net10.0)') && !!await projectRow('MSTestMtp'), 60);
+        const removed = await waitFor(async () => !await projectRow('MSTestMtp (net8.0)') && !await projectRow(`MSTestMtp (${tfm})`) && !!await projectRow('MSTestMtp'), 60);
         check('taken out again: MSTestMtp is one item again, net8.0 gone', removed, JSON.stringify(await rowTexts()));
         check('nothing was built for net8.0', !existsSync(at('MSTestMtp', 'bin', 'Debug', 'net8.0')));
     });
@@ -150,16 +153,16 @@ try {
             console.log('      the .NET 9 runtime is not installed here: a net9.0 target');
             item = 'MSTestMtp (net9.0)';
             expected = 'net9.0: the .NET 9.0 runtime is not installed';
-            writeFileSync(mtpProject, withFrameworks('net10.0;net9.0'));
+            writeFileSync(mtpProject, withFrameworks(`${tfm};net9.0`));
             check('net9.0 comes as "not built yet"', await waitFor(async () => (await projectRow(item))?.includes('not built yet'), 60), JSON.stringify(await rowTexts()));
             await win.getByRole('button', { name: /Refresh Tests/i }).first().click();
         } else {
             console.log('      the .NET 9 runtime is installed here: the built MSTestMtp asks for .NET 99.0');
             item = 'MSTestMtp';
             expected = 'net99.0: the .NET 99.0 runtime is not installed';
-            const output = at('MSTestMtp', 'bin', 'Debug', 'net10.0');
+            const output = at('MSTestMtp', 'bin', 'Debug', tfm);
             const config = join(output, 'MSTestMtp.runtimeconfig.json');
-            writeFileSync(config, readFileSync(config, 'utf8').replace(/"version":\s*"10\.[^"]*"/, '"version": "99.0.0"'));
+            writeFileSync(config, readFileSync(config, 'utf8').replace(new RegExp(`"version":\\s*"${appFrameworkMajor()}\\.[^"]*"`), '"version": "99.0.0"'));
             // A newer build than the one discovered, and a project file change that makes the Test Explorer look again
             const later = new Date(Date.now() + 5000);
             utimesSync(join(output, 'MSTestMtp.dll'), later, later);

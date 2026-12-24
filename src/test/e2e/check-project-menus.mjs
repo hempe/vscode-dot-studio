@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowByName, contextMenu, menuLabels, answerInput, quickItems, quickInput,
     waitForToast, clearToasts, editorTabs, isolateHome, sh, part, toSln, renameRow, runAndFetch, check, settle,
+    templateFramework,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -78,8 +79,8 @@ for (const kind of ['slnx', 'sln']) {
 {
     const ws = prepareWorkspace({});
     const home = isolateHome(ws);
-    await sh(ws, 'dotnet new console -n NewConsole -o src/NewConsole');
-    await sh(ws, 'dotnet new web -n NewWeb -o src/NewWeb');
+    await sh(ws, `dotnet new console -n NewConsole -o src/NewConsole${templateFramework()}`);
+    await sh(ws, `dotnet new web -n NewWeb -o src/NewWeb${templateFramework()}`);
     rmSync(join(ws.folder, 'src/NewWeb/Properties'), { recursive: true, force: true });
     await sh(ws, 'dotnet sln Contoso.slnx add --solution-folder src src/NewConsole/NewConsole.csproj src/NewWeb/NewWeb.csproj');
     // An endpoint that shows a configuration value, for the user secret

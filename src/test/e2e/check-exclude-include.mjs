@@ -15,9 +15,11 @@ import { join } from 'node:path';
 
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowByName, rowsNamed, contextMenu, contextMenuOn, menuLabels, modal, waitForToast, clearToasts, sh, part, settle, check,
-    runAndFetch, solutionToolbar,
-} from './lib.mjs';
+    runAndFetch, solutionToolbar, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const sample = join(import.meta.dirname, '../../../scripts/screenshots/sample');
 const core = readFileSync(join(sample, 'src/Shop.Core/Shop.Core.csproj'), 'utf8').replace('</Project>', `  <PropertyGroup>
@@ -55,11 +57,11 @@ const files = {
     'src/Shop.Web/Pages/Legacy/Strings.resx': '<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>\n  <resheader name="version"><value>2.0</value></resheader>\n  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>\n  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>\n</root>\n',
     'src/Shop.Web/Pages/Legacy/data.json': '{ "a": 1 }\n',
     'src/Shop.Web/Pages/Legacy/notes.txt': 'notes\n',
-    'src/Shop.Web/Tools/Tools.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n',
+    'src/Shop.Web/Tools/Tools.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`,
     'src/Shop.Web/Tools/Tool.cs': 'namespace Shop.Web.Tools;\n\npublic class Tool { }\n',
     'src/Legacy/Legacy.csproj': '<?xml version="1.0" encoding="utf-8"?>\n<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n  <PropertyGroup>\n    <OutputType>Library</OutputType>\n    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>\n  </PropertyGroup>\n  <ItemGroup>\n    <Compile Include="Class1.cs" />\n  </ItemGroup>\n  <Import Project="$(MSBuildToolsPath)\\Microsoft.CSharp.targets" />\n</Project>\n',
     'src/Legacy/Class1.cs': 'namespace Legacy { public class Class1 { } }\n',
-    'src/NewConsole/NewConsole.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n    <DefaultItemExcludes>$(DefaultItemExcludes);Legacy\\**</DefaultItemExcludes>\n  </PropertyGroup>\n</Project>\n',
+    'src/NewConsole/NewConsole.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n    <DefaultItemExcludes>$(DefaultItemExcludes);Legacy\\**</DefaultItemExcludes>\n  </PropertyGroup>\n</Project>\n`,
     'src/NewConsole/Program.cs': 'System.Console.WriteLine("hi");\n',
     'src/NewConsole/Legacy/Hello.cshtml': '<p>Hello</p>\n',
 };

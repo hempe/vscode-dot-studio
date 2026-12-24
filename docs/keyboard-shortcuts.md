@@ -43,11 +43,22 @@ Keys in the Solution Explorer act on the node that has focus. Which commands eac
 
 ### Error List
 
-Double-click a row or press Enter on it to open the file at the line. Tab moves to the links in the focused row (the code's help page, addresses in the description); Enter on a link opens it.
+Double-click a row or press Enter on it to open the file at the line. The rows are one Tab stop: Up/Down, Home/End and Page Up/Page Down move between them. Tab moves on to the links in the focused row (the code's help page, addresses in the description); Enter on a link opens it.
 
 | Key | Action |
 |---|---|
 | Ctrl+C (macOS: Cmd+C) | Copy the selected text, or without a selection the focused row with the column names, tab-separated, as Visual Studio copies it |
+
+### Exception Settings, the NuGet manager and the wizards' lists
+
+Each list is one Tab stop, as in Visual Studio; the keys inside it ([Accessibility](accessibility.md#keyboard)):
+
+| Key | |
+|---|---|
+| Up / Down, Home / End, Page Up / Page Down | Move in the list (Exception Settings, the NuGet manager's packages, the templates of Add New Item, Add New Project and Add New Scaffolded Item) |
+| Right / Left | Exception Settings: open the category or go to its first type / go back to the category or close it. NuGet manager tabs: the next / previous tab |
+| Space | Exception Settings: tick Break When Thrown (on the category: every type). NuGet manager, Updates and Consolidate: tick the selected package |
+| Letters | Exception Settings and the templates: jump to the entry whose name starts with what you type |
 
 ## Visual Studio's keys in VS Code
 

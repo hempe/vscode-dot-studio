@@ -144,6 +144,8 @@ export const PackageList: React.FC<PackageListProps> = ({
                                         checked={pkg.selected || false}
                                         onChange={(checked) => onPackageToggle?.(pkg, checked)}
                                         aria-label={pkg.id}
+                                        // not a Tab stop of its own: the list is one, Space ticks the selected row (#202)
+                                        tabIndex={-1}
                                         onClick={(e) => e.stopPropagation()} // Prevent triggering package selection
                                     />
                                 </div>

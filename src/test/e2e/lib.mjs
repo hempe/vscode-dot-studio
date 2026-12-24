@@ -41,4 +41,4 @@ export { key, mac } from './keys.mjs';
 // Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs
 export { readText, waitForFileContent, waitForJsonFile } from './files.mjs';
 // Which .NET the apps target (PW_TFM): frameworks.mjs
-export { appFramework, sampleFramework, sdkFramework, retarget, templateFramework } from './frameworks.mjs';
+export { appFramework, appFrameworkMajor, sdkFramework, retarget, templateFramework } from './frameworks.mjs';

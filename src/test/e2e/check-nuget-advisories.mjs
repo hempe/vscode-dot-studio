@@ -9,8 +9,11 @@
 //   with the network off they stay
 // - a new window with the network off: the lists show, no labels, no error box
 import { prepareAcme, PKCS, PKCS_VERSION } from './lib-nuget-advisories.mjs';
-import { launch, openSolutionExplorer, openNuGetManager, check, part } from './lib.mjs';
+import { launch, openSolutionExplorer, openNuGetManager, check, part, appFramework } from './lib.mjs';
 import { closeEditors, openTab, packageRow, until, text } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const { ws, feed, offline, dropHttpCache } = await prepareAcme();
 const debug = (...args) => { if (process.env.CHECK_DEBUG) console.log(...args); };
@@ -116,7 +119,7 @@ try {
         check('the hover over a transitive version says "Loading..." first', app.loadingFirst);
         const lines = (app.box ?? '').split('\n').map(l => l.replace(/^↳\s*/, '').trim()).filter(Boolean);
         const hopsFor = framework => { const at = lines.indexOf(framework); return at < 0 ? [] : lines.slice(at + 1, at + 5); };
-        for (const framework of ['net10.0', 'netstandard2.0']) {
+        for (const framework of [tfm, 'netstandard2.0']) {
             const hops = hopsFor(framework);
             check(`then the hops for ${framework}: the project, the referenced project, the package, Pkcs`, hops[0] === 'Acme.App' && /^Acme\.Core \(project\)/.test(hops[1] ?? '') && /^Acme\.Security/.test(hops[2] ?? '') && new RegExp(`^${PKCS.replace(/\./g, '\\.')}`).test(hops[3] ?? ''), JSON.stringify(lines));
         }

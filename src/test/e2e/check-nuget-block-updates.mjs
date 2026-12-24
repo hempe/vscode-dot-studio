@@ -14,8 +14,11 @@
 //   shows "v13.0.1 → v13.0.2"), Polly goes to 8.2.0 in App's Packages.Extra.props while the blocked Legacy keeps [8.0.0]; the solution builds
 // - Legacy made multi-target with Polly 8.0.0 for net8.0 and 8.1.0 for net10.0 (ItemGroups with a Condition, one Version as an element):
 //   Block Updates makes each exact, [8.0.0] and [8.1.0] (dotnet add package wrote [8.0.0] into both), Allow Updates writes both back
-import { openSolutionExplorer, openNuGetManager, contextMenuOn, settle, modal, part, check, clearToasts, sh, toasts } from './lib.mjs';
+import { openSolutionExplorer, openNuGetManager, contextMenuOn, settle, modal, part, check, clearToasts, sh, toasts, appFramework } from './lib.mjs';
 import { prepareCpm, launch, until, closeEditors, openProjectManager, openTab, packageRow, selectPackage, button, text } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 // Legacy is made multi-target (net8.0;net10.0) in the last part: the net10.0 targeting packs on the feed too
 const cpm = await prepareCpm();
@@ -225,7 +228,7 @@ try {
         cpm.write('Legacy/Legacy.csproj', `<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net8.0;${tfm}</TargetFrameworks>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
@@ -233,7 +236,7 @@ try {
     <PackageReference Include="Polly" Version="8.0.0" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+  <ItemGroup Condition="'$(TargetFramework)' == '${tfm}'">
     <PackageReference Include="Polly" Version="8.1.0" />
   </ItemGroup>
 
@@ -246,12 +249,12 @@ try {
         await win.waitForTimeout(3000);
         await contextMenuOn(win, packageRow(manager, 'Polly'), ['Block Updates']);
         await answerIfAsked('Block Updates');
-        check('Block Updates: net8.0\'s reference [8.0.0] and net10.0\'s [8.1.0]', await until(win, async () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="\[8\.0\.0\]"/.test(legacy()) && /'net10\.0'">\s*<PackageReference Include="Polly" Version="\[8\.1\.0\]"/.test(legacy()), 90), legacy());
+        check(`Block Updates: net8.0's reference [8.0.0] and ${tfm}'s [8.1.0]`, await until(win, async () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="\[8\.0\.0\]"/.test(legacy()) && new RegExp(String.raw`'${tfm.replace('.', '\\.')}'">\s*<PackageReference Include="Polly" Version="\[8\.1\.0\]"`).test(legacy()), 90), legacy());
         check('no error message', !(await toasts(win)).some(text => /Could not change/.test(text)), JSON.stringify(await toasts(win)));
         check('the row gets a lock', await until(win, async () => await packageRow(manager, 'Polly').locator('.codicon-lock').count() > 0, 120));
         await contextMenuOn(win, packageRow(manager, 'Polly'), ['Allow Updates']);
         await answerIfAsked('Allow Updates');
-        check('Allow Updates: 8.0.0 and 8.1.0 again', await until(win, async () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="8\.0\.0"/.test(legacy()) && /'net10\.0'">\s*<PackageReference Include="Polly" Version="8\.1\.0"/.test(legacy()), 90), legacy());
+        check('Allow Updates: 8.0.0 and 8.1.0 again', await until(win, async () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="8\.0\.0"/.test(legacy()) && new RegExp(String.raw`'${tfm.replace('.', '\\.')}'">\s*<PackageReference Include="Polly" Version="8\.1\.0"`).test(legacy()), 90), legacy());
         cpm.write('Legacy/Legacy.csproj', originalLegacy);
         await clearToasts(win);
         await closeEditors(win);

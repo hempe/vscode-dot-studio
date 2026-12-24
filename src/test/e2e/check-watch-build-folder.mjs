@@ -6,9 +6,12 @@
 // staying ignored (src/test/unit/core/constants.test.ts, isExcludedProjectFile).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, appFramework } from './lib.mjs';
 
-const project = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
+
+const project = `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`;
 const places = [['build', '_build', 'build/_build.csproj'], ['packages', 'Lib', 'packages/Lib/Lib.csproj'], ['other', 'Fresh', 'other/Fresh/Fresh.csproj']];
 const files = {};
 for (const [folder, name, file] of places) {

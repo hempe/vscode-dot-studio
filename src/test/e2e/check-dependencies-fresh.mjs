@@ -1,10 +1,10 @@
 // manual-testing.md, "Dependencies on every project": a fresh `dotnet new console` project added to the solution shows Dependencies with Analyzers, Packages,
 // Projects, Assemblies (and Frameworks); the Dependencies node's menu has Add Service Reference... and it offers WCF and gRPC like the project's Add > Service Reference....
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, sh, contextMenu, menuLabels, quickItems, part, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, sh, contextMenu, menuLabels, quickItems, part, check, templateFramework } from './lib.mjs';
 import { expect } from './expect.mjs';
 
 const ws = prepareWorkspace({});
-await sh(ws, 'dotnet new console -n Fresh -o src/Fresh --no-restore');
+await sh(ws, `dotnet new console -n Fresh -o src/Fresh --no-restore${templateFramework()}`);
 await sh(ws, 'dotnet sln Contoso.slnx add src/Fresh/Fresh.csproj --solution-folder src');
 const { app, win } = await launch(ws);
 try {

@@ -124,6 +124,33 @@ describe('NuGet manager', () => {
         expect(container.querySelector('h2')?.textContent).toBe('Jil');
     });
 
+    it('the package list is one Tab stop (#202): Home/End and Page keys move the selection; in Updates its checkboxes are not stops and Space ticks the selected package', () => {
+        const { container } = render(<App />);
+        const updates = ['A.One', 'B.Two', 'C.Three'].map(id => ({ ...pkg(id), versions: ['2.0.0', '1.0.0'], currentVersion: '1.0.0' }));
+        post({ type: 'nugetData', payload: { installedPackages: updates, projects: [project], searchResults: [], updatesAvailable: updates } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        const list = container.querySelector('[role=group][tabindex="0"]') as HTMLElement;
+        const rowBoxes = [...list.querySelectorAll<HTMLInputElement>('[role=option] input[type=checkbox]')];
+        expect(rowBoxes).toHaveLength(3);
+        expect(rowBoxes.every(box => box.tabIndex === -1)).toBe(true);
+
+        fireEvent.keyDown(list, { key: 'End' });
+        expect(container.querySelector('h2')?.textContent).toBe('C.Three');
+        fireEvent.keyDown(list, { key: 'Home' });
+        expect(container.querySelector('h2')?.textContent).toBe('A.One');
+        fireEvent.keyDown(list, { key: 'PageDown' });
+        expect(container.querySelector('h2')?.textContent).toBe('C.Three');
+        fireEvent.keyDown(list, { key: 'ArrowUp' });
+        expect(container.querySelector('h2')?.textContent).toBe('B.Two');
+
+        const box = () => list.querySelectorAll<HTMLInputElement>('[role=option] input[type=checkbox]')[1];
+        const before = box().checked;
+        fireEvent.keyDown(list, { key: ' ' });
+        expect(box().checked).toBe(!before);
+        fireEvent.keyDown(list, { key: ' ' });
+        expect(box().checked).toBe(before);
+    });
+
     it('an error from the host ends the loading state and is shown', () => {
         openBrowse();
         fireEvent.change(screen.getByTestId('tf'), { target: { value: 'x' } });

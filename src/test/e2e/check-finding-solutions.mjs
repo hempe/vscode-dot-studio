@@ -17,8 +17,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { join } from 'node:path';
 import {
     tempRoot, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, quickItems, pickQuick, runCommand,
-    answerFileDialog, isolateHome, writeSln, modal, screenshotFailure, waitForToast, samePath, findFrame,
-} from './lib.mjs';
+    answerFileDialog, isolateHome, writeSln, modal, screenshotFailure, waitForToast, samePath, findFrame, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 4; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await new Promise(r => setTimeout(r, 250)); } return false; };
 
@@ -33,7 +35,7 @@ function workspace(name) {
 /** A console project `dir/Name/Name.csproj` with a Program.cs */
 function project(dir, name) {
     mkdirSync(join(dir, name), { recursive: true });
-    writeFileSync(join(dir, name, `${name}.csproj`), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+    writeFileSync(join(dir, name, `${name}.csproj`), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`);
     writeFileSync(join(dir, name, 'Program.cs'), `System.Console.WriteLine("${name}");\n`);
 }
 
@@ -283,7 +285,7 @@ await part('multi-root workspace: the solution in the second folder', async () =
         // F5: no C# extension here, so the debugger itself does not start; the build before it runs with the task of the second folder
         await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
         await win.keyboard.press('F5');
-        const dll = join(code, 'Tool', 'bin', 'Debug', 'net10.0', 'Tool.dll');
+        const dll = join(code, 'Tool', 'bin', 'Debug', tfm, 'Tool.dll');
         check('F5 builds the startup project with the task of the second folder', await until(() => existsSync(dll), 240));
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
@@ -295,7 +297,7 @@ await part('scale: 100 projects', async () => {
     mkdirSync(join(ws.folder, 'src'));
     for (const name of names) {
         mkdirSync(join(ws.folder, 'src', name), { recursive: true });
-        writeFileSync(join(ws.folder, 'src', name, `${name}.csproj`), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+        writeFileSync(join(ws.folder, 'src', name, `${name}.csproj`), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`);
         writeFileSync(join(ws.folder, 'src', name, 'Class1.cs'), `namespace ${name};\n\npublic class Class1 { }\n`);
     }
     writeSln(ws, 'Big.sln', { src: names.map(name => `src/${name}/${name}.csproj`) });

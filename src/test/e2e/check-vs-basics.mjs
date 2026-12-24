@@ -13,9 +13,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, settle, check, part, editorTabs, modal, contextMenu,
-    answerFileDialog, runCommand, pickQuick, terminalText, isolateHome, samePath, DOTNET_IN_TERMINAL, solutionToolbar,
-} from './lib.mjs';
+    answerFileDialog, runCommand, pickQuick, terminalText, isolateHome, samePath, DOTNET_IN_TERMINAL, solutionToolbar, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const notes = Object.fromEntries(['n1', 'n2', 'n3', 'n4', 'n5'].map(n => [`src/Shop.Core/Notes/${n}.txt`, `${n}\n`]));
 const ws = prepareWorkspace({}, {
@@ -295,8 +297,8 @@ try {
         const watch = setInterval(async () => {
             for (const m of (await terminalText(win)).replace(/\n/g, '').matchAll(new RegExp(String.raw`Executing task: ${DOTNET_IN_TERMINAL} build \S*?(Shop\.\w+)\.csproj`, 'g'))) tasks.add(m[1]);
         }, 300);
-        const web = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
-        const worker = join(ws.folder, 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll');
+        const web = join(ws.folder, `src/Shop.Web/bin/Debug/${tfm}/Shop.Web.dll`);
+        const worker = join(ws.folder, `src/Shop.Worker/bin/Debug/${tfm}/Shop.Worker.dll`);
         check('Build builds Shop.Web', await until(() => existsSync(web), 300));
         check('and Shop.Worker', await until(() => existsSync(worker), 300));
         await checkEventually('one after the other in the task terminal', () => [...tasks], seen => seen.includes('Shop.Web') && seen.includes('Shop.Worker'), { timeout: 10000 });

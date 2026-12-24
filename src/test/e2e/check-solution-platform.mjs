@@ -9,11 +9,14 @@
 // - with one platform left in the solution file the title and the menu name no platform
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, quickItems, pickQuick, waitForToast, clearToasts, part, check, runCommand, menuLabels } from './lib.mjs';
+import { prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, quickItems, pickQuick, waitForToast, clearToasts, part, check, runCommand, menuLabels, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 // Libraries (Pack is offered on libraries only); for F5 they become console apps that write the path of their assembly into location.txt
 // in the working folder (the project's)
-const library = name => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`.replace('</PropertyGroup>', `  <RootNamespace>${name}</RootNamespace>\n  </PropertyGroup>`);
+const library = name => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`.replace('</PropertyGroup>', `  <RootNamespace>${name}</RootNamespace>\n  </PropertyGroup>`);
 const program = name => `namespace ${name};\n\npublic class ${name}Class\n{\n    public static void Main() => System.IO.File.WriteAllText("location.txt", typeof(${name}Class).Assembly.Location);\n}\n`;
 const ws = prepareFixture('configurations', {}, {
     'src/App/App.csproj': library('App'),
@@ -129,14 +132,14 @@ try {
             check(`${project} as a console app can be the startup project`, await until(async () => (await menuLabels(win, tree, project)).includes('Set as Startup Project'), 60));
         }
         let ran = await f5('App');
-        check('Release|x64: F5 runs App from bin/x64/Release', /\/App\/bin\/x64\/Release\/net10\.0\/App\.dll$/.test(ran), ran || '(did not run)');
+        check('Release|x64: F5 runs App from bin/x64/Release', new RegExp(String.raw`\/App\/bin\/x64\/Release\/${tfm.replace('.', '\\.')}\/App\.dll$`).test(ran), ran || '(did not run)');
         ran = await f5('Lib');
-        check('Release|x64: F5 runs Lib in what the solution maps it to (Debug, Any CPU): bin/Debug', /\/Lib\/bin\/Debug\/net10\.0\/Lib\.dll$/.test(ran), ran || '(did not run)');
+        check('Release|x64: F5 runs Lib in what the solution maps it to (Debug, Any CPU): bin/Debug', new RegExp(String.raw`\/Lib\/bin\/Debug\/${tfm.replace('.', '\\.')}\/Lib\.dll$`).test(ran), ran || '(did not run)');
         await menuButton.click();
         await tree.getByRole('menuitemradio', { name: 'Debug', exact: true }).click();
         check('Debug from the toolbar: Debug | x64', await until(async () => /Debug \| x64/.test(await header())), await header());
         ran = await f5('App');
-        check('Debug|x64: F5 runs App from bin/x64/Debug', /\/App\/bin\/x64\/Debug\/net10\.0\/App\.dll$/.test(ran), ran || '(did not run)');
+        check('Debug|x64: F5 runs App from bin/x64/Debug', new RegExp(String.raw`\/App\/bin\/x64\/Debug\/${tfm.replace('.', '\\.')}\/App\.dll$`).test(ran), ran || '(did not run)');
         // Back to Release for the part below
         await menuButton.click();
         await tree.getByRole('menuitemradio', { name: 'Release', exact: true }).click();
