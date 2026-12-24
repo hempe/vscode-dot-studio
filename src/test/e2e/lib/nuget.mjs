@@ -18,9 +18,15 @@ export async function openNuGetManager(win) {
  * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. `packageTypes` (id -> type, e.g. `{ 'demo-tool': 'DotnetTool' }`; others are `Dependency`):
  * a search with `packageType=` lists only the packages of that type, as nuget.org does. `origin(port)`: the start of its addresses (default
  * `http://127.0.0.1:<port>`; a name only a proxy of the check knows makes every request go through that proxy, an https address one in front
- * of it; the server still listens on 127.0.0.1). Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, port (where it listens), requests, close }.
+ * of it; the server still listens on 127.0.0.1). Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }).
+ * A feed that misbehaves (company networks: a feed that is down, slow or behind a proxy): `fault` (the option, or `setFault(fault)` while it runs) is
+ * `{ hang: true }` (accepts the connection, never answers), `{ delayMs }` (answers after that time), `{ status }` (answers only that status, e.g. 500,
+ * 401, 403), with `times` (only so many requests, then the feed answers again), `match` (a RegExp of the paths it applies to; default every path) and
+ * `agent` (a RegExp of the User-Agents it applies to: the extension's own requests are `DotNet-Extension-VSCode`, dotnet's are NuGet's);
+ * `setFault(null)` makes the feed answer again. `httpsUrl` names the same feed by https on its port: the TLS handshake fails (a proxy or a server without TLS).
+ * Returns { url, httpsUrl, port (where it listens), requests, setFault, close }.
  */
-export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, authors = () => 'Me', nugetOrg = false, packageTypes = {}, origin = port => `http://127.0.0.1:${port}` } = {}) {
+export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, authors = () => 'Me', nugetOrg = false, packageTypes = {}, origin = port => `http://127.0.0.1:${port}`, fault: firstFault = null } = {}) {
     const { createServer } = await import('node:http');
     const { gzipSync } = await import('node:zlib');
     const { readdirSync: ls, readFileSync: read } = await import('node:fs');
@@ -29,9 +35,22 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
     const packages = () => ls(dir).map(f => /^(.+?)\.(\d+(?:\.\d+){2,3}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\.nupkg$/.exec(f)).filter(Boolean).map(m => ({ id: m[1], version: m[2], file: join(dir, m[0]) }));
     const versions = (id, all = true) => packages().filter(p => p.id.toLowerCase() === id.toLowerCase() && (all || !semVer2(p.version))).map(p => p.version).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     const requests = [];
+    let fault = firstFault;
+    let faultsLeft = fault?.times ?? Infinity;
+    const hanging = new Set();
     const server = createServer((req, res) => {
         const url = new URL(req.url, 'http://x');
         requests.push({ path: url.pathname + url.search, authorization: req.headers.authorization, agent: req.headers['user-agent'] });
+        if (fault && faultsLeft > 0 && (!fault.match || fault.match.test(url.pathname)) && (!fault.agent || fault.agent.test(req.headers['user-agent'] ?? ''))) {
+            faultsLeft--;
+            if (fault.hang) { hanging.add(res); res.on('close', () => hanging.delete(res)); return; }
+            if (fault.status) { res.statusCode = fault.status; if (fault.status === 401) res.setHeader('www-authenticate', 'Basic realm="feed"'); return res.end(); }
+            if (fault.delayMs) { const timer = setTimeout(() => answer(req, res, url), fault.delayMs); res.on('close', () => clearTimeout(timer)); return; }
+        }
+        answer(req, res, url);
+    });
+    const answer = (req, res, url) => {
+        if (res.destroyed) return;
         if (authorize && !authorize(req)) { res.statusCode = 401; res.setHeader('www-authenticate', 'Basic realm="feed"'); return res.end(); }
         const base = origin(server.address().port);
         const json = (body, gzip = false) => {
@@ -71,7 +90,13 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
             if (p) { res.setHeader('content-type', 'application/octet-stream'); return res.end(read(p.file)); }
         }
         res.statusCode = 404; res.end();
-    });
+    };
     await new Promise(r => server.listen(0, '127.0.0.1', r));
-    return { url: `${origin(server.address().port)}/v3/index.json`, port: server.address().port, requests, close: () => { server.closeAllConnections?.(); server.close(); } };
+    const port = server.address().port;
+    return {
+        url: `${origin(port)}/v3/index.json`, httpsUrl: `https://127.0.0.1:${port}/v3/index.json`, port, requests,
+        // A request that hangs keeps hanging after the fault is gone (as one would on a real network): only new requests are answered
+        setFault: next => { fault = next; faultsLeft = next?.times ?? Infinity; },
+        close: () => { for (const res of hanging) res.destroy(); server.closeAllConnections?.(); server.close(); },
+    };
 }

@@ -585,6 +585,7 @@
         "src/test/e2e/check-convert-cpm.mjs",
         "src/test/e2e/check-transitive-packages.mjs",
         "src/test/e2e/check-include-prerelease.mjs",
+        "src/test/e2e/check-offline-feeds.mjs",
         "src/test/e2e/check-dependencies*.mjs"
       ]
     },

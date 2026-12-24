@@ -390,11 +390,13 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             const nugetData = await getNuGetData(context, includePrerelease, { transitiveDetails: false });
             // The dropdown of Browse; a feed that cannot be listed must not keep the lists away
             const sources = await Promise.resolve().then(() => NuGetManagerService.getEnabledSources()).catch(() => []);
+            // The feeds that failed while the lists were read: said above the lists, or an empty Updates looks like "all up to date"
+            const sourceProblems = await Promise.resolve().then(() => NuGetManagerService.sourceProblems()).catch(() => []);
 
             const manageSources = Settings.nugetPackageSources();
             const sourceMapping = manageSources ? readSourceMapping(configStartDir()) : undefined;
 
-            const fresh = { ...nugetData, sources, manageSources, sourceMapping };
+            const fresh = { ...nugetData, sources, manageSources, sourceMapping, sourceProblems };
             const cache = this._lastData;
             cache.delete(cacheKey);
             cache.set(cacheKey, fresh);

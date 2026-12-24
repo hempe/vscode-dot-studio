@@ -71,7 +71,8 @@ export class PackageOperationsService {
             log.info(`Successfully restored packages for ${targetName}`);
             return { success: true, message: `Successfully restored packages for ${targetName}`, projectPath: targetPath };
         } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+            // NuGet's error line names the source that failed (NU1301); a restore stopped at its time limit says so
+            const errorMessage = cliFailureReason(error);
             log.error(`Error restoring packages:`, error);
             return { success: false, message: `Error restoring packages: ${errorMessage}`, projectPath: targetPath };
         }

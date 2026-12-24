@@ -5,6 +5,7 @@ import { NuGetPackage, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl }
 import { NuGetV3Service, PackageDetailsLookup } from './nugetV3Service';
 import { LookupCache } from './lookupCache';
 import { errorReason } from '../../core/errorReason';
+import { describeSourceFailure } from './sourceHealth';
 import { VersionUtils } from '../shared/versionUtils';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 import { Mutable } from '../../types';
@@ -343,9 +344,10 @@ export class PackageBrowseService {
                 if (result.status === 'fulfilled') {
                     allResults.push(...result.value.filter(pkg => allowedBySourceMapping(mapping, pkg)));
                 } else {
-                    const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+                    const reason = errorReason(result.reason);
                     log.warn(`Search failed for source ${searched[index].name}:`, result.reason);
-                    failures.push(`${searched[index].name}: ${reason}`);
+                    // "Company did not answer within 30 s" (the manager says "Search failed: " before it)
+                    failures.push(`${searched[index].name} ${describeSourceFailure(reason)}`);
                 }
             });
             // Every searched source failed: the search failed (the manager says why), it did not find nothing (#61)

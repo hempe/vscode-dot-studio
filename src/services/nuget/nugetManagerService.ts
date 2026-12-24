@@ -11,8 +11,10 @@ import {
     InstalledPackage,
     UpdateablePackage,
     PackageAdvisories,
-    LocalNuGetPackage
+    LocalNuGetPackage,
+    upgradeNuGetOrgUrl
 } from '../../types/nuget';
+import { sourceHealth, sourceProblemsFor } from './sourceHealth';
 import { advisorySourceArgs, mergeAdvisories, readTargetAdvisories } from './packageAdvisories';
 import { SolutionService } from '../solution/solutionService';
 import { UnloadedProjects } from '../solution/unloadedProjects';
@@ -409,6 +411,11 @@ export class NuGetManagerService {
             complete &&= read.every(entry => entry.complete);
         }
         return { advisories: mergeAdvisories(all), complete };
+    }
+
+    /** The enabled sources whose last request failed, with the reason in words (the manager's note above its lists) */
+    static async sourceProblems(): Promise<{ source: string; problem: string }[]> {
+        return sourceProblemsFor(await PackageBrowseService.getPackageSources(), sourceHealth.problems(), upgradeNuGetOrgUrl);
     }
 
     /** The icon of a package version from the source it was found on (`sourceName`: the one a search result names): an address, a `data:` URL or null */

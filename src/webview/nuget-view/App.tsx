@@ -1097,6 +1097,20 @@ export const App: React.FC = () => {
                     <Button onClick={() => dispatch({ type: 'errorDismissed' })} appearance="secondary">{t('Dismiss')}</Button>
                 </div>
             )}
+            {(data.sourceProblems?.length ?? 0) > 0 && !initializing && (
+                // A feed that is down, slow or refusing: the lists may lack its versions and updates (an empty Updates is not "up to date")
+                <div role="alert" data-testid="source-problems" style={{
+                    display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', fontSize: '12px',
+                    background: 'var(--vscode-inputValidation-warningBackground)', border: '1px solid var(--vscode-inputValidation-warningBorder)',
+                    color: 'var(--vscode-foreground)'
+                }}>
+                    <span style={{ flex: 1 }}>
+                        {t('Some package sources could not be read; the lists may lack their versions and updates:')}{' '}
+                        {data.sourceProblems!.map(problem => `${problem.source} ${problem.problem}`).join('; ')}
+                    </span>
+                    <Button onClick={refresh} disabled={loading} appearance="secondary">{t('Refresh')}</Button>
+                </div>
+            )}
             <TabPanels tabs={tabs} views={views} activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
     );

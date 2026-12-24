@@ -16,6 +16,7 @@ import { errorReason } from '../../core/errorReason';
 import { LookupCache } from './lookupCache';
 import { cacheGeneration, onNuGetCachesInvalidated } from './nugetCaches';
 import { clearFolderCaches, folderPackageDetails, localSourcePath } from './localFolderSource';
+import { SourceDownError, sourceHealth } from './sourceHealth';
 
 const log = logger('NuGetV3Service');
 
@@ -53,7 +54,14 @@ export interface ServiceIndex {
 /** Network failures are warned once a session, not once per package */
 const unreachable = new UnreachableWarnings();
 
+const health = sourceHealth;
+// Refresh asks every source again
+onNuGetCachesInvalidated(() => health.clear());
+
 export class NuGetV3Service {
+    /** The sources that failed lately (by service index URL): one that is down fails the next lookups at once; Refresh forgets them */
+    static readonly health = health;
+
     // In-memory cache (existing)
     private static requestCache: Map<string, { timestamp: number, promise: Promise<{ body: string, statusCode: number }> }> = new Map();
 
@@ -148,8 +156,12 @@ export class NuGetV3Service {
             log.debug(`V3 API search URL: ${searchUrl}`);
 
             // Make authenticated request
-            const response = await this.makeRequest(searchUrl, accessToken);
+            const response = await this.makeRequest(searchUrl, accessToken).catch(error => {
+                this.health.failed(sourceUrl, errorReason(error));
+                throw error;
+            });
             if (response.statusCode !== 200) {
+                this.health.failed(sourceUrl, `status ${response.statusCode}`);
                 throw new Error(`Search request failed with status code: ${response.statusCode}`);
             }
 
@@ -349,6 +361,7 @@ export class NuGetV3Service {
                         outcome = response.statusCode === 404 ? 'not found' : `status ${response.statusCode}`;
                         break;
                     }
+                    this.health.succeeded(sourceUrl);
 
                     const packageData = JSON.parse(response.body);
 
@@ -390,9 +403,20 @@ export class NuGetV3Service {
 
                 } catch (error) {
                     outcome = errorReason(error);
+                    // The source is down (this lookup's own failure or an earlier one's): trying again would wait for the same timeout
+                    if (error instanceof SourceDownError) {
+                        break;
+                    }
+                    this.health.failed(upgradeNuGetOrgUrl(packageSource.url), outcome);
+                    if (this.health.down(upgradeNuGetOrgUrl(packageSource.url))) {
+                        break;
+                    }
                     log.debug(`Package details for ${packageId} from ${packageSource.name} failed (${outcome}), trying again`);
                     await new Promise(res => setTimeout(res, 1000 * (i + 1))); // Exponential backoff
                 }
+            }
+            if (/^status [5]\d\d$/.test(outcome)) {
+                this.health.failed(upgradeNuGetOrgUrl(packageSource.url), outcome);
             }
             outcomeOf.set(packageSource, outcome);
             return null;
@@ -406,11 +430,22 @@ export class NuGetV3Service {
      * Fetch NuGet V3 service index
      */
     private static fetchServiceIndex(sourceUrl: string, accessToken?: string): Promise<ServiceIndex> {
+        // A source that did not answer moments ago is not waited for again (each package's lookup would wait for its own timeout)
+        const down = this.health.down(sourceUrl);
+        if (down) {
+            return Promise.reject(new SourceDownError(down));
+        }
         return this.serviceIndexCache.get(this.getCacheKey(sourceUrl, accessToken), async () => {
             log.debug(`Fetching V3 service index from: ${sourceUrl}`);
-            const response = await this.makeRequest(sourceUrl, accessToken);
-            if (response.statusCode === 200)
+            const response = await this.makeRequest(sourceUrl, accessToken).catch(error => {
+                this.health.failed(sourceUrl, errorReason(error));
+                throw error;
+            });
+            if (response.statusCode === 200) {
+                this.health.succeeded(sourceUrl);
                 return JSON.parse(response.body) as ServiceIndex;
+            }
+            this.health.failed(sourceUrl, `status ${response.statusCode}`);
             throw new Error(`Failed to fetch service index, status code: ${response.statusCode}`);
         }) as Promise<ServiceIndex>;
     }

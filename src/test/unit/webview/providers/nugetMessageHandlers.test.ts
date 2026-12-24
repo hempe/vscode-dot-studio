@@ -191,6 +191,15 @@ describe('handleInstallPackage', () => {
         expect(lastSent('installComplete').payload.success).toBe(true);
     });
 
+    it('says why the install failed when the result says (a feed that cannot be reached names itself)', async () => {
+        const why = 'Error installing Serilog: NU1301: Unable to load the service index for source http://feed/v3/index.json.';
+        change.mockResolvedValue({ cancelled: false, results: [{ success: false, message: why }, { success: false, message: why }] });
+
+        await handleInstallPackage(install(['/repo/A.csproj', '/repo/B.csproj']), webview as any, solution, host);
+
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith(`Failed to install Serilog in 2 project(s): ${why}`);
+    });
+
     it('changes nothing and refreshes nothing when the user cancels', async () => {
         change.mockResolvedValue({ cancelled: true, results: [] });
 
@@ -231,6 +240,12 @@ describe('handleUninstallPackage', () => {
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to uninstall Serilog from 1 project(s). Check logs for details.');
         expect(host.update).toHaveBeenCalledWith(webview, solution, true);
         expect(lastSent('uninstallComplete').payload).toEqual({ success: true, packageId: 'Serilog' });
+    });
+
+    it('says why the uninstall failed when the result says', async () => {
+        uninstall.mockResolvedValue({ cancelled: false, results: [{ success: false, message: 'Error uninstalling Serilog: the project file is read-only' }] });
+        await handleUninstallPackage(remove(['/repo/A.csproj']), webview as any, solution, host);
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to uninstall Serilog from 1 project(s): Error uninstalling Serilog: the project file is read-only');
     });
 
     it('changes nothing when the user cancels', async () => {
@@ -307,6 +322,15 @@ describe('handleBulkUpdatePackages', () => {
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to update all 2 packages');
     });
 
+    it('says why updates failed when the results say', async () => {
+        change.mockResolvedValueOnce({ cancelled: false, results: [{ success: true }, { success: false, message: 'NU1301: Company did not answer' }] })
+            .mockResolvedValueOnce({ cancelled: false, results: [{ success: false, message: 'NU1301: Company did not answer' }, { success: false, message: 'NU1301: Company did not answer' }] });
+        await handleBulkUpdatePackages(update([serilog]), webview as any, solution, host);
+        await handleBulkUpdatePackages(update([serilog]), webview as any, solution, host);
+        expect(mockWindow.showWarningMessage).toHaveBeenCalledWith('Updated 1 packages, 1 failed: NU1301: Company did not answer');
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to update all 2 packages: NU1301: Company did not answer');
+    });
+
     it('refreshes nothing when the user cancels', async () => {
         change.mockResolvedValue({ cancelled: true, results: [] });
         await handleBulkUpdatePackages(update([serilog]), webview as any, solution, host);
@@ -365,6 +389,12 @@ describe('handleBulkConsolidatePackages', () => {
         await handleBulkConsolidatePackages(consolidateCmd([serilog]), webview as any, solution, host);
         expect(mockWindow.showWarningMessage).toHaveBeenCalledWith('Consolidated 1 packages, 1 failed');
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to consolidate all 1 packages');
+    });
+
+    it('says why consolidating failed when the results say', async () => {
+        consolidate.mockResolvedValueOnce({ cancelled: false, results: [{ success: false, message: 'NU1301: Company did not answer' }] });
+        await handleBulkConsolidatePackages(consolidateCmd([serilog]), webview as any, solution, host);
+        expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to consolidate all 1 packages: NU1301: Company did not answer');
     });
 
     it('does not refresh the Installed tab when the user cancels', async () => {

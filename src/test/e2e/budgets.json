@@ -83,6 +83,7 @@
   "check-nuget-block-updates.mjs": 9,
   "check-nuget-config-offers.mjs": 18,
   "check-nuget-feeds.mjs": 12,
+  "check-offline-feeds.mjs": 35,
   "check-nuget-in-project-files.mjs": 5,
   "check-nuget-manager.mjs": 6,
   "check-nuget-sources.mjs": 5,

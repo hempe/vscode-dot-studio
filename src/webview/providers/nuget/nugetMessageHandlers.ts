@@ -17,6 +17,11 @@ import { errorReason } from '../../../core/errorReason';
 
 const log = logger('nugetMessageHandlers');
 
+/** Why the failed results failed, each reason once ('' when none says): the message names the feed that did not answer instead of "Check logs" */
+export function failureReasons(failed: readonly { message?: string }[]): string {
+    return [...new Set(failed.map(result => result.message?.trim()).filter((message): message is string => !!message))].join(' ');
+}
+
 
 /** The manager needs the solution: when the workspace has one that is not open yet (the editor restored first), open it */
 export async function ensureActiveSolution(): Promise<void> {
@@ -241,8 +246,10 @@ export async function handleInstallPackage(message: InstallPackageCmd, webview: 
 
         if (failed.length > 0) {
             log.error('Failed installations:', failed);
-            vscode.window.showErrorMessage(
-                t('Failed to install {0} in {1} project(s). Check logs for details.', installPackage.id, failed.length)
+            const why = failureReasons(failed);
+            vscode.window.showErrorMessage(why
+                ? t('Failed to install {0} in {1} project(s): {2}', installPackage.id, failed.length, why)
+                : t('Failed to install {0} in {1} project(s). Check logs for details.', installPackage.id, failed.length)
             );
         }
 
@@ -303,8 +310,10 @@ export async function handleUninstallPackage(message: UnInstallPackageCmd, webvi
 
         if (failed.length > 0) {
             log.error('Failed uninstallations:', failed);
-            vscode.window.showErrorMessage(
-                t('Failed to uninstall {0} from {1} project(s). Check logs for details.', uninstallPackage.id, failed.length)
+            const why = failureReasons(failed);
+            vscode.window.showErrorMessage(why
+                ? t('Failed to uninstall {0} from {1} project(s): {2}', uninstallPackage.id, failed.length, why)
+                : t('Failed to uninstall {0} from {1} project(s). Check logs for details.', uninstallPackage.id, failed.length)
             );
         }
 
@@ -379,13 +388,14 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
 
             const successful = results.filter(r => r.success).length;
             const failed = results.length - successful;
+            const why = failureReasons(results.filter(r => !r.success));
 
             if (failed === 0) {
                 vscode.window.showInformationMessage(t('Successfully updated {0} packages', successful));
             } else if (successful === 0) {
-                vscode.window.showErrorMessage(t('Failed to update all {0} packages', failed));
+                vscode.window.showErrorMessage(why ? t('Failed to update all {0} packages: {1}', failed, why) : t('Failed to update all {0} packages', failed));
             } else {
-                vscode.window.showWarningMessage(t('Updated {0} packages, {1} failed', successful, failed));
+                vscode.window.showWarningMessage(why ? t('Updated {0} packages, {1} failed: {2}', successful, failed, why) : t('Updated {0} packages, {1} failed', successful, failed));
             }
             return false;
         });
@@ -456,13 +466,14 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
 
             const successful = results.filter(r => r.success).length;
             const failed = results.length - successful;
+            const why = failureReasons(results.filter(r => !r.success));
 
             if (failed === 0) {
                 vscode.window.showInformationMessage(t('Successfully consolidated {0} packages', successful));
             } else if (successful === 0) {
-                vscode.window.showErrorMessage(t('Failed to consolidate all {0} packages', failed));
+                vscode.window.showErrorMessage(why ? t('Failed to consolidate all {0} packages: {1}', failed, why) : t('Failed to consolidate all {0} packages', failed));
             } else {
-                vscode.window.showWarningMessage(t('Consolidated {0} packages, {1} failed', successful, failed));
+                vscode.window.showWarningMessage(why ? t('Consolidated {0} packages, {1} failed: {2}', successful, failed, why) : t('Consolidated {0} packages, {1} failed', successful, failed));
             }
             return false;
         });

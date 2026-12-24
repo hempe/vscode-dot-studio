@@ -2714,6 +2714,43 @@
         "nuget-update-from-tree:no second manager tab"
       ]
     },
+    "offline-feeds": {
+      "file": "src/test/e2e/check-offline-feeds.mjs",
+      "ids": [
+        "offline-feeds:hang: the tree is usable while the only feed does not answer",
+        "offline-feeds:hang: the manager ends \"Initializing...\" after one timeout",
+        "offline-feeds:hang: it names the feed and says it did not answer",
+        "offline-feeds:hang: Installed lists the project's package anyway",
+        "offline-feeds:hang: Browse fails at once with the same words (the feed counts as down)",
+        "offline-feeds:hang: the tree still answers",
+        "offline-feeds:hang: after Refresh the problem is gone",
+        "offline-feeds:hang: Browse finds the feed's packages again",
+        "offline-feeds:hang: Updates offers Feed.Lib 2.0.0",
+        "offline-feeds:slow: a feed that answers after 20 s is waited for",
+        "offline-feeds:slow: no problem is shown for it",
+        "offline-feeds:slow: Browse finds its packages",
+        "offline-feeds:mixed: the manager has its lists",
+        "offline-feeds:mixed: the 500 is named in words",
+        "offline-feeds:mixed: the https on a port without TLS is named in words, without OpenSSL's dump",
+        "offline-feeds:mixed: the working feed is not named",
+        "offline-feeds:mixed: Browse finds the working feed's packages",
+        "offline-feeds:mixed: Updates offers Feed.Lib 2.0.0 from it",
+        "offline-feeds:credentials: the manager has its lists",
+        "offline-feeds:credentials: the 401 is said, naming the feed",
+        "offline-feeds:credentials: the feed was asked with the extension's requests refused first",
+        "offline-feeds:credentials: after Refresh no problem is named",
+        "offline-feeds:credentials: Updates offers Feed.Lib 2.0.0",
+        "offline-feeds:install: the tree answers while the install waits for the feed",
+        "offline-feeds:install: it ends with a message (dotnet add's time limit, or NuGet giving up)",
+        "offline-feeds:install: the message says why: the source did not answer, not \"Check logs\"",
+        "offline-feeds:install: the manager can be used again",
+        "offline-feeds:nonet: the check inside the network namespace passed",
+        "offline-feeds:nonet: the tree is usable without a network",
+        "offline-feeds:nonet: the manager has its lists at once",
+        "offline-feeds:nonet: nuget.org and the company host are named as not reachable",
+        "offline-feeds:nonet: Browse ends at once and says why"
+      ]
+    },
     "open-solution-file": {
       "file": "src/test/e2e/check-open-solution-file.mjs",
       "ids": [

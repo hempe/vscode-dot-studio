@@ -208,6 +208,8 @@ export interface NuGetViewData {
     readonly manageSources?: boolean;
     /** The data of the last time while the new is worked out: shown, but nothing can be changed yet */
     readonly stale?: boolean;
+    /** The enabled sources whose last request failed while the lists were read (a feed down, slow, refusing): the lists may lack their versions */
+    readonly sourceProblems?: readonly { readonly source: string; readonly problem: string }[];
 }
 
 export declare type PackageAdvisoriesCmd = {
