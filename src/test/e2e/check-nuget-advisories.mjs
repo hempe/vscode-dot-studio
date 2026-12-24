@@ -7,7 +7,7 @@
 //   last row fits the window, each hop on one line
 // - vulnerabilities: the Vulnerable filter fills; reopened, the labels and the filter work from the last read while the new one runs;
 //   with the network off they stay
-// - a new window with the network off: the lists show, no labels, no error box
+// - a new window with the network off: the lists show, no labels, no error box but the note naming the feed it could not reach
 import { prepareAcme, PKCS, PKCS_VERSION } from './lib-nuget-advisories.mjs';
 import { launch, openSolutionExplorer, openNuGetManager, check, part, appFramework } from './lib.mjs';
 import { closeEditors, openTab, packageRow, until, text } from './cpm-lib.mjs';
@@ -240,7 +240,11 @@ await part('a new window with the network off: the lists, no labels, no error', 
         await win.waitForTimeout(20000); // deliberate: no label and no error box may come while the read fails offline; nothing to wait for
         const later = await text(manager);
         check('no labels', !/vulnerable: /.test(later), later.slice(0, 600));
-        check('no error box', await manager.locator('[role=alert]').count() === 0, await manager.locator('[role=alert]').allInnerTexts().then(JSON.stringify));
+        // Since 1.9 the manager names a feed it could not read above its lists (the offline probe): that note, naming the feed, is the
+        // only box; no error of the vulnerability read
+        const boxes = await manager.locator('[role=alert]').allInnerTexts();
+        check('no error box, only the note naming the feed that could not be reached',
+            boxes.every(box => /^Some package sources could not be read; .*\bLocal could not be reached\b/.test(box)), JSON.stringify(boxes));
     } finally { await app.close(); }
 });
 offline(false);
