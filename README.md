@@ -31,7 +31,7 @@ Some features build on [C# Solution Explorer](https://github.com/Jomblebee/cshar
 
 ### Languages
 
-The interface is localized in English, German and Simplified Chinese. It follows VS Code's display language, so nothing has to be configured: with a German or Chinese VS Code the commands, settings, views and messages are German or Chinese, in Visual Studio's own words for that language (Projektmappen-Explorer, Projektmappe). `package.nls.json` and `package.nls.<language>.json` hold the manifest strings, `l10n/bundle.l10n*.json` the messages and the webviews' strings. A new language is two files, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
+The interface is localized in English, German, Spanish and Simplified Chinese. It follows VS Code's display language, so nothing has to be configured: with a German, Spanish or Chinese VS Code the commands, settings, views and messages are in that language, in Visual Studio's own words for it (Projektmappen-Explorer, Explorador de soluciones). `package.nls.json` and `package.nls.<language>.json` hold the manifest strings, `l10n/bundle.l10n*.json` the messages and the webviews' strings. A new language is two files, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 
 ### Solution Explorer
 

@@ -45,6 +45,7 @@ What the Playwright checks cannot do: another operating system, Visual Studio, a
 - [ ] Startup profiles and Visual Studio 2022 17.11+: a `.slnLaunch` written by the tab opens as a profile in Visual Studio's Configure Startup Projects (actions, order), and one made in Visual Studio shows in the tab; still unverified: the file name Visual Studio uses for an unshared profile (`.slnLaunch.user` is a guess) and the JSON key of a project's launch profile (`DebugTarget` is a guess; Visual Studio must keep it when it saves)
 
 - [ ] German (2.0) against Visual Studio's German UI, by a native speaker: the terms of `docs/superpowers/notes/de-glossary.md` (its "Doubts" first), then the menus, the NuGet manager, Project Properties and the Options tab with `PW_LANG=de PW_LANG_SHOTS=<folder> ./run.sh check-language.mjs` in `src/test/e2e` (it passes and keeps a screenshot of each screen)
+- [ ] Spanish (2.0) against Visual Studio's Spanish UI, by a native speaker: the terms of `docs/superpowers/notes/es-glossary.md` (its "Doubts" first), then the menus, the NuGet manager, Project Properties and the Options tab with `PW_LANG=es PW_LANG_SHOTS=<folder> ./run.sh check-language.mjs` in `src/test/e2e`
 
 ### Needs an account (other editors, ReSharper, registries)
 
