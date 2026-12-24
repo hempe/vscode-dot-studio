@@ -68,7 +68,7 @@ export class SolutionActionService {
             return;
         }
 
-        log.info(`Executing project action: ${cmd.action} on nodeId: ${nodeId}`);
+        log.info(`Executing project action: ${cmd.action} on ${JSON.stringify(nodeId)}`);
 
         switch (cmd.action) {
             case 'openFile':

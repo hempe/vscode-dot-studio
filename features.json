@@ -89,6 +89,7 @@
         "src/test/unit/activation/**"
       ],
       "checks": [
+        "src/test/e2e/check-long-day.mjs",
         "src/test/e2e/check-activation.mjs",
         "src/test/e2e/check-restricted-mode.mjs",
         "src/test/e2e/check-vscodium.mjs",

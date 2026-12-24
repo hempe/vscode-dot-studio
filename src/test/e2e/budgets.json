@@ -73,6 +73,7 @@
   "check-inline-values.mjs": 5,
   "check-language-server-follows.mjs": 8,
   "check-linked-files.mjs": 5,
+  "check-long-day.mjs": 25,
   "check-long-name.mjs": 3,
   "check-multi-target-tests.mjs": 12,
   "check-namespace-after-move.mjs": 10,

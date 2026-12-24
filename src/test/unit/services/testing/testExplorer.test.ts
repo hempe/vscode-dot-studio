@@ -229,6 +229,31 @@ describe('TestExplorer', () => {
         expect(size()).toBe(afterFirst);
     });
 
+    it('does not keep the test items of a project item replaced after a configuration switch (long-day check, 2026-12-25)', async () => {
+        // Release and back to Debug: the build output moves (another targetPath), the project's item is made anew each time and the old
+        // item's tests stayed in the map for good (33 items more a round in the long-day check)
+        let configuration = 'Debug';
+        let time = 1;
+        const testExplorer = explorer({
+            modified: () => time++,
+            projectBuild: () => ({ configuration, platform: 'Any CPU' }),
+            evaluate: async (p: string, c: string) => ({ projectPath: p, targetPath: `/repo/X3/bin/${c}/net10.0/X3.dll`, testingPlatform: true }),
+        });
+        await testExplorer.refresh(false);
+        const size = () => (testExplorer as any).nodes.size;
+        const afterFirst = size();
+        expect(afterFirst).toBeGreaterThan(0);
+
+        for (let i = 0; i < 3; i++) {
+            configuration = 'Release';
+            await testExplorer.refresh(false);
+            configuration = 'Debug';
+            await testExplorer.refresh(false);
+        }
+
+        expect(size()).toBe(afterFirst);
+    });
+
     it('runs tests and reports results with messages and locations', async () => {
         await explorer().refresh(false);
         const project = mock.controller.items.get(projectPath);

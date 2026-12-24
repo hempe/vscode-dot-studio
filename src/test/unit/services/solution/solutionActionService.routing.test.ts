@@ -33,6 +33,11 @@ jest.mock('vscode', () => ({
     },
 }), { virtual: true });
 
+const mockLogLines: string[] = [];
+jest.mock('../../../../core/logger', () => {
+    const record = (...args: unknown[]) => { mockLogLines.push(args.map(String).join(' ')); };
+    return { logger: () => ({ info: record, warn: record, error: record, debug: record, trace: record }) };
+});
 jest.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => mockSolution.current, saveTemporaryAs: mockRecord('saveTemporaryAs') },
 }));
@@ -236,6 +241,16 @@ describe('each action reaches the handler that does it, with the node it was cho
     it('Rename passes the new name on', async () => {
         await run('rename', fileNode, { data: { newName: 'Main.cs', type: 'file', oldName: 'Program.cs' } });
         expect(mockCalls).toEqual([['handleRename', fileNode, 'Main.cs', 'file', 'Program.cs']]);
+    });
+});
+
+describe('the log', () => {
+    it('names the action and the node it runs on, not [object Object] (seen in the long-day check, 2026-12-25)', async () => {
+        mockLogLines.length = 0;
+        await run('openFile', fileNode);
+        const line = mockLogLines.find(l => l.includes('Executing project action: openFile'));
+        expect(line).toContain('/repo/App/Program.cs');
+        expect(line).not.toContain('[object Object]');
     });
 });
 

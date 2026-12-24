@@ -617,6 +617,11 @@ export class TestExplorer implements vscode.Disposable {
             kept.add(key);
             let state = this.states.get(key);
             if (!state || state.project.targetPath !== project.targetPath) {
+                // The item it replaces (another configuration's build: Release and back) takes its tests' nodes with it, or they stay
+                // in the map for good, one tree per switch
+                if (state) {
+                    this.forgetChildren(state.item);
+                }
                 const name = path.parse(projectPath).name;
                 const item = this.controller.createTestItem(key, project.targetFramework ? `${name} (${project.targetFramework})` : name, vscode.Uri.file(projectPath));
                 this.controller.items.add(item);
