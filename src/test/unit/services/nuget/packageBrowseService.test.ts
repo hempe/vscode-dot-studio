@@ -6,9 +6,11 @@ import * as path from 'path';
 jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
 jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
 
-const mockDirs = { configStart: '' };
+const mockDirs = { configStart: '', home: '' };
+// The user's folder is the test's own (os.homedir() does not follow process.env in a test)
+jest.mock('os', () => ({ ...jest.requireActual('os'), homedir: () => mockDirs.home }));
 jest.mock('../../../../services/nuget/feedAuth', () => ({ configStartDir: () => mockDirs.configStart }));
-jest.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: jest.fn() }));
+jest.mock('../../../../services/nuget/dotnetCli', () => ({ ...jest.requireActual('../../../../services/nuget/dotnetCli'), execDotnet: jest.fn() }));
 jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({
     NuGetCredentialManager: { getSourceToken: jest.fn(async (source: { name: string }) => `token-of-${source.name}`) },
 }));
@@ -18,6 +20,7 @@ jest.mock('../../../../services/nuget/nugetV3Service', () => ({
 // No shell commands for finding config files (a `find .` from the extension host's folder could scan the whole disk)
 const mockShell: string[] = [];
 jest.mock('child_process', () => ({
+    execFile: () => undefined,
     exec: (command: string, _options: unknown, callback: (error: Error | null, result?: unknown) => void) => {
         mockShell.push(command);
         callback(null, { stdout: '', stderr: '' });
@@ -30,6 +33,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 }));
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
+import { userConfigDir } from '../../../../services/nuget/nugetCredentials';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 
@@ -37,10 +41,33 @@ const execDotnetMock = execDotnet as jest.Mock;
 const v3 = NuGetV3Service as unknown as { searchPackages: jest.Mock; getPackageDetails: jest.Mock };
 const nugetOrg = { name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false };
 
+/** dotnet could not be started (not installed, not on PATH) */
+const cliMissing = () => Object.assign(new Error('spawn dotnet ENOENT'), { code: 'ENOENT' });
+
 let dir: string;
+let outside: string;
+let home: string;
+let savedEnv: NodeJS.ProcessEnv;
+/** The user config of the test's own HOME (never the real one); without sources unless given */
+function writeUserConfig(content = '<configuration><packageSources /></configuration>') {
+    const userDir = userConfigDir();
+    if (!userDir.startsWith(outside)) {
+        throw new Error(`not the test's user config: ${userDir}`);
+    }
+    fs.mkdirSync(userDir, { recursive: true });
+    fs.writeFileSync(path.join(userDir, 'NuGet.Config'), content);
+}
 beforeEach(() => {
     dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-browse-')));
     mockDirs.configStart = dir;
+    // The configs NuGet reads outside the solution, the user's (one without sources) and the machine-wide ones: in a folder of the test
+    outside = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-browse-home-')));
+    home = path.join(outside, 'home');
+    mockDirs.home = home;
+    savedEnv = { ...process.env };
+    // os.homedir() reads HOME (USERPROFILE on Windows); the user config is under APPDATA there; machine-wide: NUGET_COMMON_APPLICATION_DATA, ProgramFiles(x86) on Windows
+    Object.assign(process.env, { HOME: home, USERPROFILE: home, APPDATA: path.join(outside, 'appdata'), NUGET_COMMON_APPLICATION_DATA: path.join(outside, 'machine'),
+        'ProgramFiles(x86)': path.join(outside, 'machine') });
     mockShell.length = 0;
     mockProjects.length = 0;
     PackageBrowseService.invalidateSources();
@@ -54,6 +81,8 @@ beforeEach(() => {
 afterEach(() => {
     jest.restoreAllMocks();
     fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+    process.env = savedEnv;
 });
 
 describe('PackageBrowseService.getPackageSources', () => {
@@ -84,7 +113,8 @@ describe('PackageBrowseService.getPackageSources', () => {
     });
 
     it('reads the nuget.config files itself when dotnet cannot list the sources', async () => {
-        execDotnetMock.mockRejectedValue(new Error('dotnet not found'));
+        writeUserConfig();
+        execDotnetMock.mockRejectedValue(cliMissing());
         fs.writeFileSync(path.join(dir, 'nuget.config'), `<?xml version="1.0"?>
 <configuration>
   <packageSources>
@@ -108,7 +138,8 @@ describe('PackageBrowseService.getPackageSources', () => {
     });
 
     it('also reads the nuget.config next to a project', async () => {
-        execDotnetMock.mockResolvedValue({ stdout: '', stderr: '' });
+        writeUserConfig();
+        execDotnetMock.mockRejectedValue(cliMissing());
         fs.mkdirSync(path.join(dir, 'src', 'App'), { recursive: true });
         fs.writeFileSync(path.join(dir, 'src', 'App', 'nuget.config'),
             '<configuration><packageSources><add key="AppFeed" value="https://app/index.json" /></packageSources></configuration>');
@@ -121,7 +152,8 @@ describe('PackageBrowseService.getPackageSources', () => {
     });
 
     it('reads the solution folder\'s config, not the folder the extension host runs in, whatever its spelling (NuGet.Config)', async () => {
-        execDotnetMock.mockResolvedValue({ stdout: '', stderr: '' });
+        writeUserConfig();
+        execDotnetMock.mockRejectedValue(cliMissing());
         const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-cwd-'));
         fs.writeFileSync(path.join(elsewhere, 'nuget.config'), '<configuration><packageSources><add key="Wrong" value="https://wrong/index.json" /></packageSources></configuration>');
         fs.writeFileSync(path.join(dir, 'NuGet.Config'), '<configuration><packageSources><add key="Right" value="https://right/index.json" /></packageSources></configuration>');
@@ -134,11 +166,55 @@ describe('PackageBrowseService.getPackageSources', () => {
         }
     });
 
-    it('falls back to nuget.org when no source is configured anywhere', async () => {
-        execDotnetMock.mockResolvedValue({ stdout: '', stderr: '' });
-        fs.writeFileSync(path.join(dir, 'nuget.config'), '<configuration><config /></configuration>');
+    // #188: nuget.org only where NuGet would use it, never as a stand-in for a configuration that lists no source
+    it('has no source when dotnet lists none (a <clear/> without feeds): no nuget.org of its own', async () => {
+        execDotnetMock.mockResolvedValue({ stdout: 'No sources found.\n', stderr: '' });
+        fs.writeFileSync(path.join(dir, 'nuget.config'), '<configuration><packageSources><clear /></packageSources></configuration>');
+
+        expect(await PackageBrowseService.getPackageSources()).toEqual([]);
+    });
+
+    it('honours <clear/> when it reads the configs itself: the user config\'s nuget.org is gone, the internal feed stays', async () => {
+        execDotnetMock.mockRejectedValue(cliMissing());
+        writeUserConfig('<configuration><packageSources><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>');
+        fs.writeFileSync(path.join(dir, 'NuGet.Config'),
+            '<configuration><packageSources><clear /><add key="Internal" value="https://pkgs.company/index.json" /></packageSources></configuration>');
+
+        expect(await PackageBrowseService.getPackageSources()).toEqual([{ name: 'Internal', url: 'https://pkgs.company/index.json', enabled: true, isLocal: false }]);
+    });
+
+    it('merges the configs as NuGet does when it reads them itself: the user config\'s sources, the closer config\'s disabled ones', async () => {
+        execDotnetMock.mockRejectedValue(cliMissing());
+        writeUserConfig('<configuration><packageSources><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>');
+        fs.writeFileSync(path.join(dir, 'NuGet.Config'), '<configuration><packageSources><add key="Internal" value="https://pkgs.company/index.json" /></packageSources>'
+            + '<disabledPackageSources><add key="nuget.org" value="true" /></disabledPackageSources></configuration>');
+
+        expect(await PackageBrowseService.getPackageSources()).toEqual([
+            { ...nugetOrg, enabled: false },
+            { name: 'Internal', url: 'https://pkgs.company/index.json', enabled: true, isLocal: false },
+        ]);
+    });
+
+    it('takes nuget.org only when there is no config at all (NuGet\'s default user config), as NuGet does', async () => {
+        execDotnetMock.mockRejectedValue(cliMissing());
 
         expect(await PackageBrowseService.getPackageSources()).toEqual([nugetOrg]);
+    });
+
+    it('has no source when the configs list none, and does not add nuget.org', async () => {
+        execDotnetMock.mockRejectedValue(cliMissing());
+        writeUserConfig('<configuration><packageSources><clear /></packageSources></configuration>');
+        fs.writeFileSync(path.join(dir, 'nuget.config'), '<configuration><config /></configuration>');
+
+        expect(await PackageBrowseService.getPackageSources()).toEqual([]);
+    });
+
+    it('fails with dotnet\'s reason when dotnet cannot read the configuration (an invalid NuGet.Config): no nuget.org instead', async () => {
+        execDotnetMock.mockRejectedValue(Object.assign(new Error('Command failed: dotnet nuget list source'), {
+            code: 1, stdout: 'error: NuGet.Config is not valid XML. Path: \'/w/NuGet.Config\'.\n', stderr: '',
+        }));
+
+        await expect(PackageBrowseService.getPackageSources()).rejects.toThrow(/NuGet\.Config is not valid XML/);
     });
 });
 
@@ -192,21 +268,44 @@ describe('PackageBrowseService.searchPackages', () => {
         expect(await PackageBrowseService.searchPackages({ query: 'pkg', take: 5 })).toHaveLength(5);
     });
 
-    it('searches nuget.org directly when the sources cannot be read', async () => {
+    // #188: the search text goes only to the configured sources
+    it('fails with the reason when the sources cannot be read, and asks nobody (no nuget.org instead)', async () => {
         jest.spyOn(PackageBrowseService, 'getPackageSources').mockRejectedValue(new Error('broken config'));
-        v3.searchPackages.mockResolvedValue([{ id: 'Serilog', currentVersion: '4.0.0', versions: [] }]);
 
-        const results = await PackageBrowseService.searchPackages({ query: 'serilog' });
-
-        expect(results.map(pkg => pkg.id)).toEqual(['Serilog']);
-        expect(v3.searchPackages).toHaveBeenCalledWith('https://api.nuget.org/v3/index.json', { query: 'serilog' }, 'token-of-nuget.org');
+        await expect(PackageBrowseService.searchPackages({ query: 'serilog' })).rejects.toThrow('broken config');
+        expect(v3.searchPackages).not.toHaveBeenCalled();
     });
 
-    it('finds nothing when even nuget.org cannot be reached', async () => {
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockRejectedValue(new Error('broken config'));
-        v3.searchPackages.mockRejectedValue(new Error('offline'));
+    it('says there is no source to search when the configuration lists no enabled feed or folder, and asks nobody', async () => {
+        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
+            // an enabled folder is searched (read from disk, 1.7): only a disabled one leaves nothing to search
+            { name: 'Folder', url: '/srv/packages', enabled: false, isLocal: true },
+            { ...nugetOrg, enabled: false },
+        ]);
 
-        expect(await PackageBrowseService.searchPackages({ query: 'serilog' })).toEqual([]);
+        await expect(PackageBrowseService.searchPackages({ query: 'serilog' })).rejects.toThrow(/No package source/);
+        expect(v3.searchPackages).not.toHaveBeenCalled();
+    });
+
+    it('with <clear/> and an internal feed, searches the internal feed only', async () => {
+        execDotnetMock.mockRejectedValue(cliMissing());
+        writeUserConfig('<configuration><packageSources><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>');
+        fs.writeFileSync(path.join(dir, 'NuGet.Config'),
+            '<configuration><packageSources><clear /><add key="Internal" value="https://pkgs.company/index.json" /></packageSources></configuration>');
+        jest.spyOn(PackageBrowseService, 'getPackageSources').mockRestore();
+        v3.searchPackages.mockResolvedValue([{ id: 'Company.Core', currentVersion: '1.0.0', versions: [] }]);
+
+        expect((await PackageBrowseService.searchPackages({ query: 'company' })).map(pkg => pkg.id)).toEqual(['Company.Core']);
+        expect(v3.searchPackages.mock.calls.map(([url]) => url)).toEqual(['https://pkgs.company/index.json']);
+    });
+
+    it('fails with the reason when the search fails in an unexpected way, and does not ask nuget.org instead', async () => {
+        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([{ name: 'Internal', url: 'https://pkgs.company/index.json', enabled: true, isLocal: false }]);
+        jest.spyOn(PackageBrowseService as any, 'deduplicatePackages').mockImplementation(() => { throw new Error('unexpected'); });
+        v3.searchPackages.mockResolvedValue([{ id: 'Company.Core', currentVersion: '1.0.0', versions: [] }]);
+
+        await expect(PackageBrowseService.searchPackages({ query: 'company' })).rejects.toThrow('unexpected');
+        expect(v3.searchPackages.mock.calls.map(([url]) => url)).toEqual(['https://pkgs.company/index.json']);
     });
 });
 

@@ -10,7 +10,7 @@
 // - dotnet-ef 9 in the tool manifest (put there by the check): the note that the project uses EF Core 10; Update to 10.x writes 10.x
 // - the library without a startup project: Run says to pick one; picking Shop.Web in the form lists the DbContexts again, the command line
 //   shows --startup-project, Run adds the migration (the files appear, the terminal ran the line the form showed)
-// - Add Migration on Shop.Web: the command line follows the DbContext picked (--context), Run adds it; opened again, the form has the
+// - Add Migration on Shop.Web: the command line follows the DbContext picked (--context), Run adds it and the new migration opens, not its Designer file (#157); opened again, the form has the
 //   DbContext and the startup project used last
 // - Update Database... (last migration: no question, the .db file exists); Remove Last Migration...: EF's message on an applied migration,
 //   an unapplied one goes; the solution builds with the migrations
@@ -27,7 +27,7 @@ import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, clearToasts, terminalText, isolateHome, sh, settle, part, check,
-    DOTNET_IN_TERMINAL, samePath,
+    DOTNET_IN_TERMINAL, samePath, editorTabs,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -211,6 +211,11 @@ try {
         await until(taskEnded, 60);
         const text = await terminal();
         check('the terminal ran dotnet ef migrations add with the project and the context', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
+        // Like Visual Studio's Add-Migration (#157): the new migration opens, not its Designer file
+        await checkEventually('the new migration opens in the editor (the active tab), not its .Designer.cs',
+            async () => (await win.locator('.editor-group-container.active .tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim(),
+            tab => tab === migrationFile('Initial'), { timeout: 30000 });
+        check('no tab of the Designer file', !(await editorTabs(win)).some(t => /\.Designer\.cs$/.test(t)), JSON.stringify(await editorTabs(win)));
 
         const again = await openForm('Shop.Web', 'Add Migration...', 'Add Migration');
         await contextsListed(again);

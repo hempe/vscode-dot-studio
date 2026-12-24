@@ -6,8 +6,11 @@ import { NuGetV3Service } from './nugetV3Service';
 import { VersionUtils } from '../shared/versionUtils';
 import { NuGetCredentialManager } from './nugetCredentialManager';
 import { Mutable } from '../../types';
-import { execDotnet } from './dotnetCli';
-import { applyLegacyConfig, legacyConfigSources } from './legacyNugetConfig';
+import { cliFailureReason, execDotnet } from './dotnetCli';
+import { findConfig, machineWideConfigFiles, nugetConfigFiles, userConfigDir } from './nugetCredentials';
+import { xmlAttribute } from './configXml';
+import { t } from '../../core/i18n';
+import { applyLegacyConfig } from './legacyNugetConfig';
 import { configStartDir } from './feedAuth';
 import { mappedSources, SourceMapping } from './packageSourceMapping';
 import { readSourceMapping } from './packageSourceMappingFiles';
@@ -77,6 +80,55 @@ export function allowedBySourceMapping(mapping: SourceMapping, pkg: { id: string
 export function sourcesProviding(mapping: SourceMapping, packageId: string, haveIt: readonly string[]): string[] {
     const allowed = mappedSources(mapping, packageId)?.map(name => name.toLowerCase());
     return allowed ? haveIt.filter(name => allowed.includes(name.toLowerCase())) : [...haveIt];
+}
+
+/** The user config NuGet writes when there is none: nuget.org as the only source */
+const DEFAULT_USER_CONFIG = '<configuration><packageSources><add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" /></packageSources></configuration>';
+
+/**
+ * The package sources of NuGet.Config files merged as NuGet merges them (`layers`: their contents, the farthest first: machine-wide,
+ * user, then the folders down to the solution's): a later file's `<clear/>` drops every source before it, a source of the same name
+ * takes the later address, `<disabledPackageSources>` (with its own `<clear/>`) turns sources off. A layer with `dir` (the folder of its
+ * file) has a folder source's relative path resolved against it, as NuGet does.
+ */
+export function mergeConfigSources(layers: readonly (string | { readonly content: string; readonly dir: string })[]): PackageSource[] {
+    let sources: { name: string; url: string }[] = [];
+    const disabled = new Map<string, boolean>();
+    const elements = (content: string, section: string) =>
+        [...(new RegExp(`<${section}\\b[^>]*>([\\s\\S]*?)</${section}>`, 'i').exec(content)?.[1] ?? '').matchAll(/<(clear|add)\b[^>]*>/gi)];
+    for (const layer of layers) {
+        const { content: text, dir } = typeof layer === 'string' ? { content: layer, dir: undefined } : layer;
+        const content = text.replace(/<!--[\s\S]*?-->/g, '');
+        for (const element of elements(content, 'packageSources')) {
+            if (element[1].toLowerCase() === 'clear') {
+                sources = [];
+                continue;
+            }
+            const name = xmlAttribute(element[0], 'key');
+            const value = xmlAttribute(element[0], 'value');
+            if (!name || !value) {
+                continue;
+            }
+            const url = (dir === undefined ? undefined : localSourcePath(value, dir)) ?? value;
+            const known = sources.findIndex(source => source.name.toLowerCase() === name.toLowerCase());
+            if (known >= 0) {
+                sources[known] = { name, url };
+            } else {
+                sources.push({ name, url });
+            }
+        }
+        for (const element of elements(content, 'disabledPackageSources')) {
+            if (element[1].toLowerCase() === 'clear') {
+                disabled.clear();
+                continue;
+            }
+            const name = xmlAttribute(element[0], 'key');
+            if (name) {
+                disabled.set(name.toLowerCase(), (xmlAttribute(element[0], 'value') ?? '').toLowerCase() === 'true');
+            }
+        }
+    }
+    return sources.map(({ name, url }) => ({ name, url, enabled: !disabled.get(name.toLowerCase()), isLocal: !/^https?:\/\//i.test(url) }));
 }
 
 /**
@@ -162,32 +214,19 @@ export class PackageBrowseService {
         this.sourcesCache = undefined;
     }
 
+    /**
+     * The sources NuGet uses for the solution, and only those (#188): what `dotnet nuget list source` reports (none is an answer: a
+     * `<clear/>` without feeds), else the NuGet.Config files merged as NuGet merges them. nuget.org only when a config lists it, or when
+     * there is no user config at all (NuGet's default one). A configuration that cannot be read is an error, not a reason to ask nuget.org.
+     */
     private static async readPackageSources(): Promise<PackageSource[]> {
-        try {
-            // First try to get sources using dotnet CLI (respects all nuget.config files)
-            // plus those of the solution-level .nuget/NuGet.Config, which Visual Studio reads and the CLI does not
-            const sources = applyLegacyConfig(await this.getSourcesFromDotnetCli(), configStartDir());
-            if (sources.length > 0) {
-                return sources;
-            }
-
-            // Fallback: manually parse nuget.config files
-            return await this.getSourcesFromNugetConfigs();
-
-        } catch (error) {
-            log.error('Error getting package sources:', error);
-            // Return default nuget.org source
-            return [{
-                name: 'nuget.org',
-                url: 'https://api.nuget.org/v3/index.json',
-                enabled: true,
-                isLocal: false
-            }];
-        }
+        const fromCli = await this.getSourcesFromDotnetCli();
+        // Plus those of the solution-level .nuget/NuGet.Config, which Visual Studio reads and the CLI does not
+        return fromCli ? applyLegacyConfig(fromCli, configStartDir()) : this.getSourcesFromNugetConfigs();
     }
 
-    private static pending: Promise<PackageSource[]> | null = null;
-    private static async getSourcesFromDotnetCli(): Promise<PackageSource[]> {
+    private static pending: Promise<PackageSource[] | undefined> | null = null;
+    private static async getSourcesFromDotnetCli(): Promise<PackageSource[] | undefined> {
         if (this.pending) {
             return this.pending;
         }
@@ -201,9 +240,10 @@ export class PackageBrowseService {
     }
 
     /**
-     * Get sources using dotnet CLI (recommended method)
+     * The sources `dotnet nuget list source` reports; undefined when dotnet could not be run (not found, too slow), so that the
+     * configs are read here instead. When dotnet ran and failed (an invalid NuGet.Config), that is the answer: it fails with the reason.
      */
-    private static async _getSourcesFromDotnetCli(): Promise<PackageSource[]> {
+    private static async _getSourcesFromDotnetCli(): Promise<PackageSource[] | undefined> {
         try {
             // From the folder NuGet reads its configs from for the solution (where the credentials are read too), and in English:
             // the parser reads `[Enabled]`, the CLI otherwise follows the language of the system
@@ -218,61 +258,58 @@ export class PackageBrowseService {
             return sources;
 
         } catch (error) {
-            log.warn('Failed to get sources from dotnet CLI:', error);
-            return [];
+            const { code, killed } = (error ?? {}) as { code?: unknown; killed?: boolean };
+            if (typeof code === 'number' && !killed) {
+                const reason = cliFailureReason(error);
+                log.warn(`dotnet nuget list source failed: ${reason}`);
+                throw new Error(t('The package sources could not be read: {0}', reason));
+            }
+            log.warn('Could not run dotnet to list the sources, reading the NuGet.Config files:', error);
+            return undefined;
         }
     }
 
     /**
-     * The nuget.config files dotnet would read for the solution, read here when `dotnet nuget list source` gives nothing: the
-     * solution folder (also its `.nuget` folder) and the folders of the solution's projects, in any spelling (NuGet.Config)
+     * The sources of the NuGet.Config files dotnet would read for the solution, merged as NuGet does, read here when dotnet cannot be
+     * run: the machine-wide configs, the user config (NuGet's default with nuget.org when there is none), the folders from the root
+     * down to the solution's (also its `.nuget` folder). The configs next to the solution's projects add the sources they name.
      */
     private static async getSourcesFromNugetConfigs(): Promise<PackageSource[]> {
-        const sources: PackageSource[] = [];
         const base = configStartDir();
+        const userConfig = findConfig(userConfigDir());
+        const folderConfigs = nugetConfigFiles(base).filter(file => file !== userConfig);
+        const read = (file: string) => {
+            try {
+                log.debug(`Parsing nuget.config: ${file}`);
+                return { content: fs.readFileSync(file, 'utf8'), dir: path.dirname(file) };
+            } catch (error) {
+                throw new Error(t('The package sources could not be read from {0}: {1}', file, error instanceof Error ? error.message : String(error)));
+            }
+        };
+        const sources = mergeConfigSources([
+            ...machineWideConfigFiles().map(read),
+            userConfig ? read(userConfig) : DEFAULT_USER_CONFIG,
+            ...[...folderConfigs].reverse().map(read),
+        ]);
+
+        // The config next to a project of the solution (its restore reads it): the sources it names that are not listed yet
+        const realpath = (file: string) => fs.promises.realpath(file).catch(() => file);
+        const seen = new Set<string>(await Promise.all([...folderConfigs, ...(userConfig ? [userConfig] : [])].map(realpath)));
         const projectDirs = [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])].map(project => path.dirname(project));
-        const seen = new Set<string>();
-        for (const dir of [base, path.join(base, '.nuget'), ...projectDirs]) {
-            const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
-            for (const name of names.filter(entry => entry.toLowerCase() === 'nuget.config')) {
-                const configPath = path.join(dir, name);
-                const key = await fs.promises.realpath(configPath).catch(() => configPath);
-                if (seen.has(key)) {
-                    continue;
-                }
-                seen.add(key);
-                try {
-                    log.debug(`Parsing nuget.config: ${configPath}`);
-                    sources.push(...await this.parseNugetConfig(configPath));
-                } catch (error) {
-                    log.warn(`Failed to parse ${configPath}:`, error);
+        for (const dir of projectDirs) {
+            const file = findConfig(dir);
+            const key = file && await realpath(file);
+            if (!file || !key || seen.has(key)) {
+                continue;
+            }
+            seen.add(key);
+            for (const source of mergeConfigSources([read(file)])) {
+                if (!sources.some(known => known.name.toLowerCase() === source.name.toLowerCase())) {
+                    sources.push(source);
                 }
             }
         }
-
-        // Add default nuget.org if no sources found
-        if (sources.length === 0) {
-            sources.push({
-                name: 'nuget.org',
-                url: 'https://api.nuget.org/v3/index.json',
-                enabled: true,
-                isLocal: false
-            });
-        }
-
         return sources;
-    }
-
-    /** The sources of a nuget.config, disabled ones marked, a folder's relative path resolved against the config's folder */
-    private static async parseNugetConfig(configPath: string): Promise<PackageSource[]> {
-        try {
-            const sources = legacyConfigSources(await fs.promises.readFile(configPath, 'utf8'), path.dirname(configPath));
-            log.debug(`Parsed ${sources.length} sources from ${configPath}`);
-            return sources;
-        } catch (error) {
-            log.error(`Error parsing nuget.config ${configPath}:`, error);
-            return [];
-        }
     }
 
     /**
@@ -301,6 +338,12 @@ export class PackageBrowseService {
                     searchPromises.push(this.searchSingleSource(source, options));
                 }
             }
+            // Nothing to ask (a configuration without an enabled feed or folder): say so, the search did not find nothing (#188). A chosen
+            // disabled source finds nothing, as before
+            if (searched.length === 0 && !options.source) {
+                searchFailure = new Error(t('No package source to search: the NuGet.Config files list no enabled source.'));
+                throw searchFailure;
+            }
 
             // Wait for all searches to complete
             const results = await Promise.allSettled(searchPromises);
@@ -328,18 +371,11 @@ export class PackageBrowseService {
             return uniquePackages.slice(0, options.take || 20);
 
         } catch (error) {
-            if (error === searchFailure) {
-                throw error;
+            if (error !== searchFailure) {
+                log.error('Error searching across configured sources:', error);
             }
-            log.error('Error searching across configured sources:', error);
-            // Ultimate fallback - try nuget.org V3 API directly
-            try {
-                const accessToken = await NuGetCredentialManager.getSourceToken({ name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false });
-                return await NuGetV3Service.searchPackages('https://api.nuget.org/v3/index.json', options, accessToken);
-            } catch (fallbackError) {
-                log.error('Fallback search also failed:', fallbackError);
-                return [];
-            }
+            // The reason goes to the manager; no other source is asked instead (#188: the search text stays within the configured sources)
+            throw error;
         }
     }
 

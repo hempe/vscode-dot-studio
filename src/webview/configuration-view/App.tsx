@@ -19,9 +19,10 @@ export const App: React.FC<{ api: ConfigurationManagerApi }> = ({ api }) => {
         const onMessage = (event: MessageEvent<ConfigurationManagerMessage>) => {
             const message = event.data;
             switch (message.type) {
+                // A state does not clear the error: the solution also sends one when a project file was evaluated again,
+                // which can come right after a refusal (the message is gone before anyone reads it)
                 case 'state':
                     setState(message.state);
-                    setError(undefined);
                     break;
                 case 'error':
                     setError(message.message);
@@ -36,8 +37,13 @@ export const App: React.FC<{ api: ConfigurationManagerApi }> = ({ api }) => {
     if (!state) {
         return <h1>{t('Configuration Manager')}</h1>;
     }
+    // The message stays until Dismiss or the next change, like Visual Studio's message box
+    const post = (request: ConfigurationManagerRequest) => {
+        setError(undefined);
+        api.postMessage(request);
+    };
     const toggle = (key: 'configurations' | 'platforms') => setEditing(current => ({ ...current, [key]: !current[key] }));
-    const setActive = (configuration: string, platform: string) => api.postMessage({ type: 'setActive', configuration, platform });
+    const setActive = (configuration: string, platform: string) => post({ type: 'setActive', configuration, platform });
 
     return (
         <>
@@ -65,10 +71,10 @@ export const App: React.FC<{ api: ConfigurationManagerApi }> = ({ api }) => {
                 <button className="action" aria-expanded={editing.configurations} onClick={() => toggle('configurations')}>{t('Edit Configurations...')}</button>
                 <button className="action" aria-expanded={editing.platforms} onClick={() => toggle('platforms')}>{t('Edit Platforms...')}</button>
             </div>
-            {editing.configurations && <ConfigurationList kind="configuration" names={state.configurations} active={state.activeConfiguration} post={api.postMessage.bind(api)} />}
-            {editing.platforms && <ConfigurationList kind="platform" names={state.platforms} active={state.activePlatform} post={api.postMessage.bind(api)} />}
+            {editing.configurations && <ConfigurationList kind="configuration" names={state.configurations} active={state.activeConfiguration} post={post} />}
+            {editing.platforms && <ConfigurationList kind="platform" names={state.platforms} active={state.activePlatform} post={post} />}
             <h2>{t('Project contexts')}</h2>
-            <ProjectGrid state={state} post={api.postMessage.bind(api)} />
+            <ProjectGrid state={state} post={post} />
         </>
     );
 };

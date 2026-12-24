@@ -10,7 +10,7 @@
 // started leave that tree (a detached start, a parent that has ended) and kept running after a budget kill (check-aspire.mjs, Linux,
 // 1.6 release run). The processes of the check's run are also those whose environment has SHINOBI_CHECK_RUN of this run (Linux: every
 // process the check starts inherits it, DCP and its services too) or whose command line or working folder is in a work folder the check
-// announced (lib.mjs's launch() sends it over the IPC channel; Windows has no other way to tell: another process's environment is not
+// announced (lib.mjs's launch sends it over the IPC channel; Windows has no other way to tell: another process's environment is not
 // readable there, and a process whose parent has ended keeps a parent id that leads nowhere).
 import { execFileSync, spawn } from 'node:child_process';
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
@@ -169,12 +169,13 @@ const timer = setTimeout(async () => {
     console.log(`      last line it wrote (${Math.round((Date.now() - lastAt) / 1000)} s before): ${lastLine || '(none)'}`);
     // Taken now: a process whose parent is gone is no longer below the check
     const tree = everything();
-    // lib.mjs answers at once, says the part and the Playwright call it waits on and takes a screenshot, then exits (30 s at most);
-    // a check without lib.mjs does not answer
+    // lib.mjs answers at once, says the part and the Playwright call it waits on, takes a screenshot (20 s at most) and runs the check's
+    // own cleanup (onBudget, 40 s at most: check-aspire.mjs ends DCP, which is not below the check), then exits; a check without
+    // lib.mjs does not answer
     const answered = new Promise(resolve => child.on('message', message => message?.type === 'budget-taken' && resolve()));
     try { child.send({ type: 'budget', minutes }); } catch { /* channel gone */ }
     if (await Promise.race([answered.then(() => true), exited, new Promise(resolve => setTimeout(resolve, 3000))]) === true) {
-        await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 30000))]);
+        await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 65000))]);
     }
     const all = [...new Set([...tree, ...everything()])];
     kill([...all, child.pid]);

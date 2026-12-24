@@ -12,7 +12,8 @@
 # CSHARP_EXT (C# extension folder, default the newest muhammad-sammy.csharp or ms-dotnettools.csharp),
 # SCENES (space-separated scene names to capture, default all), KEEP=1 keeps the work folder,
 # SCENE_BUDGET (minutes for every scene, or "name=minutes ..."; default budgets.json), PACE=fixed (the GIFs with the fixed
-# pauses of before 1.6, see pacing.sh).
+# pauses of before 1.6, see pacing.sh), WATCH_DOTNET (a dotnet folder for the hot reload scene's dotnet watch: a source-built
+# SDK 11.0.101 crashes net10.0 apps under it, #132; Microsoft's SDK unpacked does not).
 #
 # Each scene has a time budget (budgets.json: about three times its run, which the log prints after it as "(name: N s of
 # B min)"; "default" for the others). Over it the scene gets a screenshot (<traces>/<name>-budget.png) and its last steps
@@ -31,7 +32,7 @@ OUT="$REPO/docs/images"
 SITE_OUT="$REPO/site/assets/images"
 CODE="${CODE:-code-oss}"
 CSHARP_EXT="${CSHARP_EXT:-$(ls -d "$HOME"/.vscode-oss/extensions/muhammad-sammy.csharp-* "$HOME"/.vscode/extensions/ms-dotnettools.csharp-* 2>/dev/null | tail -1 || true)}"
-SCENES="${SCENES:-solution-explorer dependencies context-menu error-list tests nuget new-project publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values configuration-manager-project-platforms publish-azure openapi nuget-local-folder}"
+SCENES="${SCENES:-dependencies context-menu error-list tests publish project-properties gif-navigate gif-nuget gif-new-project gif-configuration-manager gif-startup-projects gif-attach-to-process gif-dev-cert gif-hot-reload gif-code-cleanup gif-sync-namespaces gif-show-all-files gif-drag-and-drop gif-central-packages gif-grpc gif-change-signature gif-unload-reload explorer-location startup-project add-new-item-solution build-events options gif-nuget-in-project-files gif-convert-cpm gif-entity-framework entity-framework-add-migration entity-framework-update-database entity-framework-6 gif-extract-class gif-extract-superclass gif-extract-interface gif-pull-members-up gif-move-type-to-namespace gif-extract-partial gif-push-members-down gif-use-base-type gif-convert-abstract-class solution-filter any-project-types gif-fsharp-order gif-code-coverage temporary-solution resx-editor http-files dotnet-tools scaffolding publish-container nuget-block-updates inline-values configuration-manager-project-platforms publish-azure openapi nuget-local-folder file-properties exception-settings service-reference-config error-list-status-bar scaffolding-more ef-reverse-engineer}"
 GIF_FPS=8
 GIF_WIDTH=960
 DISPLAY_NUMBER="${DISPLAY_NUMBER:-97}"
@@ -193,7 +194,7 @@ restore_sources() {
 }
 # The start of every scene: a question an earlier scene left open is cancelled (Escape), every editor is closed without
 # saving (ctrl+alt+shift+F12, the profile's key for "Revert and Close Editor" on each editor, see keybindings.json),
-# and the C# files are as in sample/ again. A scene that went wrong (a menu entry moved, a refactoring that applied
+# no terminal is left, and the C# files are as in sample/ again. A scene that went wrong (a menu entry moved, a refactoring that applied
 # something else) used to leave an unsaved file and its "Do you want to save" question in every later scene
 scene_start() {
     echo "Scene: $1"
@@ -201,6 +202,8 @@ scene_start() {
     key Escape; key Escape
     key ctrl+alt+shift+F12; pause 1
     command "Notifications: Clear All Notifications" 1
+    # A terminal an earlier scene left (a dotnet pack, a publish) would show in this scene's panel
+    command "Terminal: Kill All Terminals" 1
     restore_sources
 }
 # The refactoring scenes need the extension's refactorings in the language server. When a project reload makes the server
@@ -249,6 +252,19 @@ open_folder() {
     xdotool windowfocus "$WINDOW"; pause 1
 }
 
+# --- a HOME of the run: the user's dotnet and NuGet state stay out of reach ----------------------------------------
+# As the checks (src/test/e2e/lib.mjs) and Jest (scripts/ci/jestHome.js): HOME and DOTNET_CLI_HOME become a folder of the run, so
+# the user's NuGet.Config (feed credentials), global tools, user secrets and template cache are neither read nor changed (a scene
+# that installs a tool, efcpt or dotnet-svcutil, installs it here); the package cache is the tests' shared one, never the user's.
+# The real home is read once, above and here, for the installed extensions (the C# extension and the .NET runtime one)
+REAL_HOME="$HOME"
+TEST_NUGET="${SHINOBI_TEST_NUGET:-/var/tmp/shinobi-test-nuget}"
+mkdir -p "$WORK/home" "$TEST_NUGET/packages" "$TEST_NUGET/http-cache"
+while read -r name; do unset "$name"; done < <(env | cut -d= -f1 | grep -E '^(NUGET_|VSS_NUGET_|XDG_(CONFIG|DATA|CACHE)_HOME$)' || true)
+export HOME="$WORK/home" DOTNET_CLI_HOME="$WORK/home" NUGET_PACKAGES="$TEST_NUGET/packages" NUGET_HTTP_CACHE_PATH="$TEST_NUGET/http-cache"
+PATH="$(tr ':' '\n' <<< "$PATH" | grep -v -x -F "$REAL_HOME/.dotnet/tools" | paste -s -d: -)"
+export PATH DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+
 # --- the sample: a copy of sample/ (Contoso), built ----------------------------------------------------------------
 
 echo "Preparing the sample in $WORK"
@@ -269,7 +285,7 @@ NO_DESKTOP=(env -u DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS=disabled:)
 
 mkdir -p "$WORK/profile/User" "$WORK/extensions" "$OUT" "$SITE_OUT"
 [ -n "$CSHARP_EXT" ] && ln -s "$CSHARP_EXT" "$WORK/extensions/"
-RUNTIME_EXT="$(ls -d "$HOME"/.vscode-oss/extensions/ms-dotnettools.vscode-dotnet-runtime-* "$HOME"/.vscode/extensions/ms-dotnettools.vscode-dotnet-runtime-* 2>/dev/null | tail -1 || true)"
+RUNTIME_EXT="$(ls -d "$REAL_HOME"/.vscode-oss/extensions/ms-dotnettools.vscode-dotnet-runtime-* "$REAL_HOME"/.vscode/extensions/ms-dotnettools.vscode-dotnet-runtime-* 2>/dev/null | tail -1 || true)"
 [ -n "$RUNTIME_EXT" ] && ln -s "$RUNTIME_EXT" "$WORK/extensions/"
 cat > "$WORK/profile/User/settings.json" <<EOF
 {
@@ -401,20 +417,6 @@ pause 15
 
 # --- scenes ----------------------------------------------------------------------------------------------------
 
-if wants solution-explorer; then (
-    scene_start solution-explorer
-    reset
-    tree_focus
-    tree_open Contoso src Shop.Core Orders
-    tree_select Shop.Web; key Right; pause 1.5
-    tree_select Pages; key Right; pause 1.5
-    tree_select Index.cshtml; key Right; pause 1
-    key ctrl+p; type_text "Order.cs"; pause 1.5; key Return; pause 3
-    # (the solution's tooltip from the focusing click goes once the mouse leaves)
-    xdotool mousemove 1000 900; pause 1.5
-    shot solution-explorer
-) & scene_wait solution-explorer; fi
-
 if wants dependencies; then (
     scene_start dependencies
     reset
@@ -461,33 +463,6 @@ if wants tests; then (
     key ctrl+p; type_text "OrderTests.cs"; pause 1.5; key Return; pause 4
     shot tests
 ) & scene_wait tests; fi
-
-if wants nuget; then (
-    scene_start nuget
-    reset
-    # Manage NuGet Packages...
-    shop_web_menu 254
-    if wait_editor nuget; then
-        pause 15
-        close_panel
-        shot nuget
-    fi
-) & scene_wait nuget; fi
-
-if wants new-project; then (
-    scene_start new-project
-    reset
-    command "Create New Project..." 20
-    # Step 1: search, select a template (its description shows on the right)
-    click 700 138; type_text "Razor Pages"; pause 1.5
-    click 600 175; pause 1
-    close_panel
-    shot new-project
-    # Step 2: double-clicking the template opens "Configure your new project"
-    double_click 600 175; pause 2
-    shot new-project-configure
-    command "View: Close All Editors" 1
-) & scene_wait new-project; fi
 
 if wants publish; then (
     scene_start publish
@@ -563,18 +538,23 @@ if wants gif-new-project; then (
 if wants gif-configuration-manager; then (
     scene_start gif-configuration-manager
     reset
-    # The scene edits the solution file (x64, Build off); the other scenes get it back as it was
+    # The scene edits the solution file (x64, Build off) and, with "Create new project platforms" (ticked, as in Visual Studio),
+    # the project files (<Platforms>); the other scenes get them back as they were
     cp "$SOLUTION/Contoso.slnx" "$WORK/Contoso.slnx.orig"
+    (cd "$SOLUTION" && find src tests -name '*.csproj' -not -path '*/obj/*' | tar -cf "$WORK/csproj.tar" -T -)
     record_start
     command "Configuration Manager..." 4
-    # Edit Platforms..., add x64 (the platform dropdown appears), then switch Build off for Shop.Worker
+    # Edit Platforms..., add x64 (the platform dropdown appears), then switch Build off for Shop.Worker. Add is at the end of the
+    # row, after "Create new project platforms" (1.7)
     click 720 178; pause 1.5
-    click 610 280; type_text "x64"; pause 1; click 999 280; pause 2
+    debug_shot configuration-manager-platforms
+    click 610 274; type_text "x64"; pause 1; click 1214 274; pause 2
     debug_shot configuration-manager-table
     # Shop.Worker's Build check box: the sixth project row (Shop.Api, Shop.Core, Shop.Generators, Shop.Storefront, Shop.Web, Shop.Worker)
     click 1479 596; pause 2
     record_stop configuration-manager
     cp "$WORK/Contoso.slnx.orig" "$SOLUTION/Contoso.slnx"
+    (cd "$SOLUTION" && tar -xf "$WORK/csproj.tar")
     command "View: Close All Editors" 1
 ) & scene_wait gif-configuration-manager; fi
 
@@ -652,6 +632,14 @@ if wants gif-hot-reload; then (
     reset
     # Edits Index.cshtml of the work copy (put back afterwards); dotnet watch runs in the "Shop.Web (watch)" terminal
     cp "$SOLUTION/src/Shop.Web/Pages/Index.cshtml" "$WORK/Index.cshtml.orig"
+    # A source-built SDK 11.0.101 (Arch's) crashes every net10.0 app under dotnet watch (#132: its hot reload agent needs
+    # System.Runtime 11), and Arch's SDK 10 cannot build the web project (NETSDK1226, no ASP.NET Core pack data). WATCH_DOTNET: the
+    # folder of another dotnet (Microsoft's SDK, unpacked) for this scene's terminal, through the workspace's terminal environment
+    keep_copy "$SOLUTION/.vscode/settings.json" "$WORK/settings.json.orig"
+    if [ -n "${WATCH_DOTNET:-}" ]; then
+        printf '{\n  "terminal.integrated.env.linux": { "PATH": "%s:${env:PATH}", "DOTNET_ROOT": "%s" }\n}\n' "$WATCH_DOTNET" "$WATCH_DOTNET" > "$SOLUTION/.vscode/settings.json"
+        sleep 2
+    fi
     key ctrl+p; type_text "Index.cshtml"; pause 1.5; key Return; pause 2
     tree_focus; tree_open Contoso src
     record_start
@@ -665,10 +653,12 @@ if wants gif-hot-reload; then (
     # Labels.resx), saved: the terminal reports the hot reload. Escape closes the word suggestions
     click 900 300; key ctrl+g; type_text "9"; key Return; key End; key Return
     type_text "Fresh fruit every day."; key Escape; key ctrl+s; pause 8
+    debug_shot hot-reload-end
     record_stop hot-reload
     # Closing the terminal stops dotnet watch and the app
     command "Terminal: Kill the Active Terminal Instance" 5
     cp "$WORK/Index.cshtml.orig" "$SOLUTION/src/Shop.Web/Pages/Index.cshtml"
+    put_back "$SOLUTION/.vscode/settings.json" "$WORK/settings.json.orig"
     for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[d]otnet-watch[.]dll|$SOLUTION/src/Shop[.]Web/bin" >/dev/null || break; sleep 1; done
     if pgrep -af "[d]otnet-watch[.]dll|$SOLUTION/src/Shop[.]Web/bin"; then echo "  dotnet watch is still running"; else echo "  dotnet watch stopped"; fi
     command "View: Close All Editors" 1
@@ -702,8 +692,10 @@ CS
     record_start
     pause 2
     click 165 "$(project_y src Shop.Core)" 3; pause 1.5
-    # Code Cleanup is 456 px below the project row (from the menu of a class library: one row above Sync Namespaces)
-    click 280 $(( $(project_y src Shop.Core) + 456 )); pause 12
+    debug_shot code-cleanup-menu
+    # Code Cleanup is 526 px below the project row (from the menu of a class library, 1.7: under Entity Framework and Pack; one
+    # row above Sync Namespaces)
+    click 280 $(( $(project_y src Shop.Core) + 526 )); pause 12
     record_stop code-cleanup
     rm -f "$SOLUTION/src/Shop.Core/Pricing/Rounding.cs"
     command "View: Close All Editors" 1
@@ -744,8 +736,9 @@ CS
     record_start
     pause 2
     click 165 "$(project_y src Shop.Core)" 3; pause 1.5
-    # Sync Namespaces is 480 px below the project row, under Code Cleanup
-    click 280 $(( $(project_y src Shop.Core) + 480 )); pause 0.3
+    debug_shot sync-namespaces-menu
+    # Sync Namespaces is 550 px below the project row, under Code Cleanup (at 480, 1.6's place, 1.7's menu has Pack)
+    click 280 $(( $(project_y src Shop.Core) + 550 )); pause 0.3
     # The confirmation, drawn in the window: Sync, the second of two buttons (Cancel, Sync)
     center_dialog; pause 2.5
     debug_shot sync-namespaces-dialog
@@ -1074,8 +1067,10 @@ if wants startup-project; then (
     reset
     key ctrl+p; type_text "Shop.Web/Program.cs"; pause 1.5; key Return; pause 2
     tree_focus; tree_open Contoso src
-    # The status bar item (left, after the problems): a click opens the picker of the projects that can start
-    click 170 988; pause 2
+    # The status bar item (left, after Problems' and the Error List's counters, 1.7): a click opens the picker of the projects
+    # that can start (at 170, 1.6's place, the click opened the Error List)
+    debug_shot startup-project-before
+    click 245 988; pause 2
     shot startup-project 1120x1000+0+0
     key Escape
 ) & scene_wait startup-project; fi
@@ -1942,16 +1937,18 @@ if wants scaffolding; then (
     if wait_editor scaffolding; then
         pause 5
         close_panel
-        # Razor Pages using Entity Framework (CRUD), the eighth scaffolder, opened: its page offers the classes of Shop.Web
-        # and the projects it references, and the sample's ShopDbContext
-        click 660 369; pause 1.5
+        # Razor Pages using Entity Framework (CRUD), the tenth scaffolder (rows 28 px apart from 173; 1.7 added the two API
+        # with read/write endpoints before it), opened: its page offers the classes of Shop.Web and the projects it references,
+        # and the sample's ShopDbContext
+        click 660 425; pause 1.5
         debug_shot scaffolding-tab
-        double_click 660 369; pause 5
-        # Model class: Customer, the fourth in the list (BuildInfoGenerator, BulkDiscount, CatalogClient, Customer, ...:
-        # alphabetical, a class added to the sample before it moves it)
+        # Add (below the list, at the right) opens its page
+        click 1552 692; pause 5
+        # Model class: Customer, the third in the list (BulkDiscount, CatalogClient, Customer, ...: alphabetical, a class added
+        # to the sample before it moves it)
         click 1118 137; pause 1
         debug_shot scaffolding-list
-        click 760 $(( 163 + 3 * 22 )); pause 1.5
+        click 760 $(( 163 + 2 * 22 )); pause 1.5
         xdotool mousemove 1000 960; pause 1
         shot scaffolding
     fi
@@ -2106,6 +2103,8 @@ if wants publish-azure; then (
     # VS Code's question before it opens the site (LaunchSiteAfterPublish): Cancel
     key Escape; pause 1
     command "Notifications: Clear All Notifications" 1
+    # The publish's terminal (dotnet publish) is done: closed, it no longer covers the profile's summary
+    command "Terminal: Kill All Terminals" 2
     close_panel
     xdotool mousemove 1000 990; pause 1
     debug_shot azure-5
@@ -2272,6 +2271,212 @@ XML
     (cd "$SOLUTION" && dotnet restore Contoso.slnx -v q -nologo >/dev/null)
     sleep 3
 ) & scene_wait nuget-local-folder; fi
+
+if wants file-properties; then (
+    scene_start file-properties
+    reset
+    # F4 on Labels.resx (Shop.Web/Resources): the Properties tab with its Build Action, Custom Tool and the read-only names
+    tree_focus; tree_open Contoso src Shop.Web Resources
+    tree_select "Labels.resx"
+    debug_shot file-properties-tree
+    key F4
+    wait_editor file-properties || exit 1
+    pause 6
+    close_panel
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot file-properties
+    shot file-properties 1600x720+0+0
+    command "View: Close All Editors" 1
+) & scene_wait file-properties; fi
+
+if wants exception-settings; then (
+    scene_start exception-settings
+    reset
+    # The Exception Settings window (Ctrl+Alt+E): the search narrowed to "Argument"
+    command ".NET: Exception Settings" 3
+    wait_editor exception-settings || exit 1
+    pause 4
+    close_panel
+    debug_shot exception-settings-1
+    # Search (below the window's notes): Argument; System.ArgumentNullException (the second type left) ticked
+    click 800 267; type_text "Argument"; pause 2
+    click 563 370; pause 1
+    debug_shot exception-settings-2
+    xdotool mousemove 1000 990; pause 0.5
+    shot exception-settings 1600x600+0+0
+    # (unticked again: the choice is the workspace's, a later debugging scene would stop on it)
+    click 563 370; pause 1
+    command "View: Close All Editors" 1
+) & scene_wait exception-settings; fi
+
+if wants service-reference-config; then (
+    scene_start service-reference-config
+    # A WCF reference as Visual Studio makes it (Connected Services/CatalogService: ConnectedService.json and the WSDL of the
+    # fixture of check-service-reference-config) in Shop.Web of the work copy; its menu > Configure Service Reference...: the tab
+    # with the stored address, namespace and options. Deleted afterwards
+    ref="$SOLUTION/src/Shop.Web/Connected Services/CatalogService"
+    mkdir -p "$ref"
+    cp "$REPO/src/__fixtures__/service-reference-config/Client/Connected Services/Catalog/Catalog.wsdl" "$ref/"
+    cat > "$ref/ConnectedService.json" <<'JSON'
+{
+  "ProviderId": "Microsoft.VisualStudio.ConnectedService.Wcf",
+  "Version": "15.0.40203.910",
+  "GettingStartedDocument": {
+    "Uri": "https://go.microsoft.com/fwlink/?linkid=858517"
+  },
+  "ExtendedData": {
+    "inputs": [
+      "https://catalog.contoso.com/CatalogService.svc?wsdl"
+    ],
+    "collectionTypes": [
+      "System.Collections.Generic.List`1",
+      "System.Collections.Generic.Dictionary`2"
+    ],
+    "namespaceMappings": [
+      "*, Shop.Web.CatalogService"
+    ],
+    "outputFile": "Reference.cs",
+    "targetFramework": "net10.0",
+    "typeReuseMode": "All"
+  }
+}
+JSON
+    sleep 3
+    reset
+    tree_focus; tree_open Contoso src Shop.Web "Connected Services"
+    # Shop.Web's rows: Dependencies, Properties, wwwroot, Connected Services, and in it CatalogService (five rows below Shop.Web)
+    y=$(( $(shop_web_y) + 100 ))
+    click 200 "$y"; pause 1
+    click 400 "$y" 3; pause 1.5
+    debug_shot service-reference-config-menu
+    # Configure Service Reference... (the menu's third entry: Add, Update Service Reference, Configure Service Reference...)
+    click 520 $(( y + 66 )); pause 1
+    wait_editor service-reference-config || exit 1
+    pause 5
+    close_panel
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot service-reference-config
+    shot service-reference-config 1600x700+0+0
+    command "View: Close All Editors" 1
+    rm -rf "$SOLUTION/src/Shop.Web/Connected Services"
+    sleep 3
+) & scene_wait service-reference-config; fi
+
+if wants error-list-status-bar; then (
+    scene_start error-list-status-bar
+    reset
+    # The Error List's entry in the status bar (after Problems' counter) with its tooltip: the build's warnings of the sample
+    tree_focus; tree_open Contoso src
+    xdotool mousemove 1000 600; pause 1
+    debug_shot error-list-status-bar-1
+    xdotool mousemove 145 989; pause 3
+    debug_shot error-list-status-bar
+    shot error-list-status-bar 760x200+0+800
+    xdotool mousemove 1000 600
+) & scene_wait error-list-status-bar; fi
+
+if wants scaffolding-more; then (
+    scene_start scaffolding-more
+    # The scaffolders of 1.7 in Shop.Web's list: with a Views folder (MVC: Razor View - Empty, Razor View) and AddRazorComponents
+    # in Program.cs (Blazor: Razor Component, Razor Components using Entity Framework) the list has every category, as Visual
+    # Studio's for such a project; then the page of API with read/write endpoints. Both put back afterwards
+    web="$SOLUTION/src/Shop.Web"
+    cp "$web/Program.cs" "$WORK/Program.cs.orig"
+    mkdir -p "$web/Views/Home"
+    printf '<h1>Home</h1>\n' > "$web/Views/Home/Index.cshtml"
+    sed -i '0,/^var app = builder.Build();/s//builder.Services.AddRazorComponents();\n&/' "$web/Program.cs"
+    sleep 3
+    reset
+    tree_focus; tree_open Contoso src
+    y="$(shop_web_y)"
+    click 165 "$y" 3; pause 1.5
+    click 280 $(( y + 77 )); pause 1.2
+    click 520 $(( y + 77 + 3 * 24 ))
+    if wait_editor scaffolding-more; then
+        pause 5
+        close_panel
+        # Razor Component selected (the thirteenth row): its description at the right
+        click 660 509; pause 1
+        xdotool mousemove 1000 990; pause 0.5
+        debug_shot scaffolding-more-list
+        shot scaffolding-list 1600x720+0+0
+        # API with read/write endpoints: the ninth (rows 28 px apart from 173; Razor View - Empty and Razor View are in the list),
+        # Model class Customer (the third, as in the scaffolding scene)
+        click 660 397; pause 1
+        # Add (below the list, at the right) opens its page
+        click 1552 692; pause 5
+        click 1118 137; pause 1.5
+        debug_shot scaffolding-more-models
+        click 760 $(( 163 + 2 * 22 )); pause 1.5
+        debug_shot scaffolding-more-endpoints
+        xdotool mousemove 1000 990; pause 0.5
+        shot scaffolding-api-endpoints 1600x560+0+0
+    fi
+    command "View: Close All Editors" 1
+    cp "$WORK/Program.cs.orig" "$web/Program.cs"
+    rm -rf "$web/Views"
+    sleep 3
+) & scene_wait scaffolding-more; fi
+
+if wants ef-reverse-engineer; then (
+    scene_start ef-reverse-engineer
+    # Entity Framework > Reverse Engineer... on Shop.Core with a SQLite database of the work copy (shop.db: Customers, Orders,
+    # Products, AuditLog and the view BigOrders, made with node:sqlite as check-ef-reverse-engineer does): the wizard's three
+    # pages, connection, objects (efcpt installed for the repository through the question), options; then Cancel. Needs nuget.org
+    keep_copy "$SOLUTION/.config/dotnet-tools.json" "$WORK/dotnet-tools.json.orig"
+    node -e '
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(process.argv[1]);
+db.exec(`CREATE TABLE Customers (Id INTEGER PRIMARY KEY, Name TEXT NOT NULL, Email TEXT);
+CREATE TABLE Orders (Id INTEGER PRIMARY KEY, CustomerId INTEGER NOT NULL REFERENCES Customers(Id), Total REAL NOT NULL);
+CREATE TABLE Products (Id INTEGER PRIMARY KEY, Name TEXT NOT NULL, Price REAL NOT NULL);
+CREATE TABLE AuditLog (Id INTEGER PRIMARY KEY, Text TEXT);
+CREATE VIEW BigOrders AS SELECT Id, Total FROM Orders WHERE Total > 100;`);
+db.close();' "$SOLUTION/shop.db"
+    reset
+    tree_focus; tree_open Contoso src
+    y="$(project_y src Shop.Core)"
+    # Entity Framework (265 px below a class library's row), Reverse Engineer... its first entry
+    click 165 "$y" 3; pause 1.5
+    debug_shot ef-reverse-engineer-menu
+    click 260 $(( y + 265 )); pause 1.5
+    debug_shot ef-reverse-engineer-submenu
+    click 560 $(( y + 265 )); pause 2
+    wait_editor ef-reverse-engineer || exit 1
+    pause 5
+    close_panel
+    debug_shot ef-reverse-engineer-1
+    # Database provider (SQL Server, SQLite, PostgreSQL): SQLite; the connection string
+    click 1118 168; pause 1
+    debug_shot ef-reverse-engineer-providers
+    click 700 216; pause 1.5
+    click 1000 202; type_text "Data Source=$SOLUTION/shop.db"; pause 1
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot ef-reverse-engineer-connection
+    shot ef-reverse-engineer-connection 1600x520+0+0
+    # Next (at the right, below the connection's note): the question to install efcpt (for this repository, the first button),
+    # then the objects
+    click 1550 266; pause 3
+    debug_shot ef-reverse-engineer-question
+    # (Install Globally, Cancel, Install for this Repository: the default, at the right)
+    key Return
+    for _ in $(seq 180); do grep -qi 'efcorepowertools' "$SOLUTION/.config/dotnet-tools.json" 2>/dev/null && break; sleep 1; done
+    pause 15
+    debug_shot ef-reverse-engineer-objects-1
+    # AuditLog unticked (the first table): 4 of 5 selected
+    click 506 228; pause 1
+    xdotool mousemove 1000 990; pause 0.5
+    shot ef-reverse-engineer-objects 1600x700+0+0
+    # Next: the options
+    click 1550 665; pause 3
+    xdotool mousemove 1000 990; pause 0.5
+    debug_shot ef-reverse-engineer-options
+    shot ef-reverse-engineer-options 1600x700+0+0
+    key Escape
+    command "View: Close All Editors" 1
+    put_back "$SOLUTION/.config/dotnet-tools.json" "$WORK/dotnet-tools.json.orig"
+    rm -f "$SOLUTION/shop.db" "$SOLUTION/src/Shop.Core/efpt.config.json"
+) & scene_wait ef-reverse-engineer; fi
 
 # --- the website's images (site/assets/images): zoomed crops of the part that matters, at full size ------------------
 # Each scene: SHOT_DIR points shot and record_stop at the website's folder; crops are WxH+X+Y of the 1600x1000 screen

@@ -82,11 +82,14 @@ describe('checkCSharpExtension', () => {
          * An extensions folder as VS Code keeps it: extensions.json listing `ids` (lowercase ids, each with its folder), the folders, an
          * enabled extension in it; `missing` are listed without a folder, `obsolete` are in `.obsolete` (uninstalled, not yet cleaned up)
          */
-        const extensionsFolder = (ids: string[], { missing = [] as string[], obsolete = [] as string[] } = {}) => {
+        const extensionsFolder = (ids: string[], { missing = [] as string[], obsolete = [] as string[], unlisted = [] as string[], everyProfile = [] as string[] } = {}) => {
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csharp-check-'));
             const all = [...ids, ...missing, ...obsolete];
-            fs.writeFileSync(path.join(dir, 'extensions.json'), JSON.stringify(all.map(id => ({ identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0` }))));
-            for (const id of [...ids, ...obsolete]) {
+            fs.writeFileSync(path.join(dir, 'extensions.json'), JSON.stringify(all.map(id => ({
+                identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0`, ...(everyProfile.includes(id) && { metadata: { isApplicationScoped: true } }),
+            }))));
+            // `unlisted`: a folder that only another profile's list names
+            for (const id of [...ids, ...obsolete, ...unlisted]) {
                 fs.mkdirSync(path.join(dir, `${id}-1.0.0`));
             }
             if (obsolete.length) {
@@ -132,45 +135,78 @@ describe('checkCSharpExtension', () => {
             expect(env.commands).toEqual([['workbench.extensions.installExtension', 'ms-dotnettools.csharp']]);
         });
 
-        describe('in a profile other than the default', () => {
+        describe('with VS Code profiles (nit 19: the extensions folder lists only the default profile\'s)', () => {
+            const NOT_ON = 'A C# extension is needed to debug projects and update namespaces. ms-dotnettools.csharp is not turned on in this VS Code profile: its page installs or enables it.';
+            const TURNED_OFF = 'A C# extension is needed to debug projects and update namespaces. ms-dotnettools.csharp is installed but turned off.';
             /**
-             * VS Code's user data folder with a profile whose extensions.json lists `ids`; the profile's global storage (where this
-             * extension's `globalStorageUri` points) is next to it. The extensions themselves stay in the shared extensions folder
+             * A user data folder as VS Code keeps it: `User/globalStorage/storage.json` naming the other profiles, each with its folder
+             * `User/profiles/<location>` and, when `ids` is given, its own extensions.json (entries pointing into the shared folder)
              */
-            const profile = (ids: string[]) => {
-                const location = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'csharp-check-user-')), 'User', 'profiles', '-6a1b2c3d');
-                const globalStorage = path.join(location, 'globalStorage', 'shinobi.dotnet');
+            const userData = (profiles: { ids?: string[]; useDefaultExtensions?: boolean }[]) => {
+                const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csharp-check-user-'));
+                const globalStorage = path.join(dir, 'User', 'globalStorage');
                 fs.mkdirSync(globalStorage, { recursive: true });
-                fs.writeFileSync(path.join(location, 'extensions.json'), JSON.stringify(ids.map(id => ({ identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0` }))));
-                return { scheme: 'file', fsPath: globalStorage };
+                fs.writeFileSync(path.join(globalStorage, 'storage.json'), JSON.stringify({
+                    profileAssociations: { workspaces: {}, emptyWindows: {} },
+                    userDataProfiles: profiles.map((profile, i) => ({
+                        location: `-${i}abc`, name: `Profile ${i}`, ...(profile.useDefaultExtensions && { useDefaultFlags: { extensions: true } }),
+                    })),
+                }));
+                profiles.forEach((profile, i) => {
+                    const folder = path.join(dir, 'User', 'profiles', `-${i}abc`);
+                    fs.mkdirSync(folder, { recursive: true });
+                    if (profile.ids) {
+                        fs.writeFileSync(path.join(folder, 'extensions.json'), JSON.stringify(profile.ids.map(id => ({ identifier: { id }, version: '1.0.0', relativeLocation: `${id}-1.0.0` }))));
+                    }
+                });
+                return { globalStorageUri: { fsPath: path.join(globalStorage, 'shinobi.dotnet') } };
             };
-            const inProfile = (globalStorageUri: unknown) => ({ ...context(), globalStorageUri });
+            const contextIn = (data: { globalStorageUri: { fsPath: string } }) => ({ ...context(), ...data }) as any;
 
-            test("reads the active profile's list: turned off there is turned off, also when the default profile lacks it", async () => {
-                const enabled = extensionsFolder(['shinobi.dotnet']);
-                fs.mkdirSync(path.join(path.dirname(enabled), 'ms-dotnettools.csharp-1.0.0'));
-                env.extensionPaths = [enabled];
+            test.each([
+                ['another profile without extensions (no extensions.json of its own)', [{}]],
+                ['another profile with other extensions only', [{ ids: ['shinobi.dotnet'] }]],
+                ['two other profiles, one of them with it', [{ ids: ['ms-dotnettools.csharp'] }, {}]],
+            ])('installed in the default profile only, %s: does not claim "turned off", Show opens its page (Install or Enable)', async (_name, profiles) => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp'])];
                 env.choice = 'Show';
-                await checkCSharpExtension(inProfile(profile(['shinobi.dotnet', 'ms-dotnettools.csharp'])) as any);
-                expect(env.warnings).toEqual(['A C# extension is needed to debug projects and update namespaces. ms-dotnettools.csharp is installed but turned off.']);
+                await checkCSharpExtension(contextIn(userData(profiles)));
+                expect(env.warnings).toEqual([NOT_ON]);
                 expect(env.commands).toEqual([['extension.open', 'ms-dotnettools.csharp']]);
             });
 
-            test('one installed in the default profile only is not installed in this one: Install', async () => {
+            test('installed in another profile only (not in the default one): not "turned off" either', async () => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet'], { unlisted: ['ms-dotnettools.csharp'] })];
+                await checkCSharpExtension(contextIn(userData([{ ids: ['ms-dotnettools.csharp'] }])));
+                expect(env.warnings).toEqual([NOT_ON]);
+            });
+
+            test.each([
+                ['every profile has it', [{ ids: ['ms-dotnettools.csharp'] }, { ids: ['shinobi.dotnet', 'ms-dotnettools.csharp'] }]],
+                ['the other profile uses the default profile\'s extensions', [{ useDefaultExtensions: true }]],
+                ['no other profile (storage.json lists none)', []],
+            ])('installed in the default profile and %s: "installed but turned off" as before', async (_name, profiles) => {
                 env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp'])];
-                env.choice = 'Install';
-                await checkCSharpExtension(inProfile(profile(['shinobi.dotnet'])) as any);
+                await checkCSharpExtension(contextIn(userData(profiles)));
+                expect(env.warnings).toEqual([TURNED_OFF]);
+            });
+
+            test('installed for every profile ("Apply Extension to all Profiles"): "turned off" also where the profile does not list it', async () => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp'], { everyProfile: ['ms-dotnettools.csharp'] })];
+                await checkCSharpExtension(contextIn(userData([{}])));
+                expect(env.warnings).toEqual([TURNED_OFF]);
+            });
+
+            test('a profile\'s entry whose folder is gone from the shared folder does not count', async () => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet'])];
+                await checkCSharpExtension(contextIn(userData([{ ids: ['ms-dotnettools.csharp'] }])));
                 expect(env.warnings).toEqual([expect.stringContaining('Install ms-dotnettools.csharp or muhammad-sammy.csharp')]);
-                expect(env.commands).toEqual([['workbench.extensions.installExtension', 'ms-dotnettools.csharp']]);
             });
 
-            test("a profile without its own list (it uses the default profile's extensions) reads the default's", async () => {
-                env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp'])];
-                const storage = profile([]);
-                fs.unlinkSync(path.join(storage.fsPath, '..', '..', 'extensions.json'));
-                env.choice = 'Show';
-                await checkCSharpExtension(inProfile(storage) as any);
-                expect(env.commands).toEqual([['extension.open', 'ms-dotnettools.csharp']]);
+            test('one known as turned off wins over one maybe installed: the Open VSX one in every profile, Microsoft\'s in the default only', async () => {
+                env.extensionPaths = [extensionsFolder(['shinobi.dotnet', 'ms-dotnettools.csharp', 'muhammad-sammy.csharp'])];
+                await checkCSharpExtension(contextIn(userData([{ ids: ['muhammad-sammy.csharp'] }])));
+                expect(env.warnings).toEqual(['A C# extension is needed to debug projects and update namespaces. muhammad-sammy.csharp is installed but turned off.']);
             });
         });
 

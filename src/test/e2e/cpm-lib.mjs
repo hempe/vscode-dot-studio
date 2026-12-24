@@ -1,16 +1,12 @@
 // Helpers of the Central Package Management checks (check-cpm-*.mjs): a copy of src/__fixtures__/central-packages/cpm whose packages come
 // from a local feed (packages packed with `dotnet pack` into a folder in the check's /tmp copy, served by startFeed), a throwaway HOME,
 // and the NuGet manager's controls (the version dropdown, the buttons, the lists).
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareFixture, isolateHome, sh, startFeed, findFrame, contextMenu, runCommand, expandPath, launch as launchCode } from './lib.mjs';
 
 /** lib.mjs's launch with the passwords kept in a file (no keyring asked for, also on a desktop without one) */
 export const launch = (ws, options = {}) => launchCode(ws, { ...options, args: ['--password-store=basic', ...(options.args ?? [])] });
-
-// The user's package cache, read before isolateHome changes HOME
-const realPackages = join(homedir(), '.nuget', 'packages');
 
 /** The versions on the local feed: SourceLink has no newer version (Updates must not list it), the others have */
 export const FEED = {
@@ -23,11 +19,10 @@ export const FEED = {
 
 /**
  * Copy of the cpm fixture (with `files` added or replaced, path below the folder -> text) with its own HOME and a nuget.config that has
- * only the local feed (`packages`: id -> versions), restored once. Returns { ws, feed, read, write, pack }: `read`/`write` take a path below
- * the folder, `pack(id, version)` adds a package to the feed. `frameworks`: target frameworks of projects the check writes later (net10.0),
- * besides those of the fixture's projects (with `files`), for the targeting packs on the feed.
+ * only the local feed (`packages`: id -> versions), restored once (isolateHome seeds the framework packs the SDK lacks). Returns { ws, feed, read, write, pack }: `read`/`write` take a path below
+ * the folder, `pack(id, version)` adds a package to the feed.
  */
-export async function prepareCpm({ settings = {}, files = {}, packages = FEED, restore = 'Central.slnx', frameworks = [] } = {}) {
+export async function prepareCpm({ settings = {}, files = {}, packages = FEED, restore = 'Central.slnx' } = {}) {
     const ws = prepareFixture('central-packages/cpm', settings, files);
     isolateHome(ws);
     const feedDir = join(ws.work, 'feed');
@@ -40,19 +35,6 @@ export async function prepareCpm({ settings = {}, files = {}, packages = FEED, r
     const built = await sh({ folder: lib }, 'dotnet build -c Release --disable-build-servers -nologo -v q');
     const pack = (id, version) => sh({ folder: lib }, `dotnet pack --no-build -c Release --disable-build-servers -nologo -v q -p:PackageId=${id} -p:Version=${version} -o "${feedDir}"`);
     for (const [id, versions] of Object.entries(packages)) for (const version of versions) await pack(id, version);
-    // A machine whose SDK lacks a targeting pack of a framework the projects target (Arch's .NET 8 SDK: the ASP.NET Core pack; an SDK 11
-    // without the ASP.NET Core 10 pack: NU1102 Microsoft.AspNetCore.App.Ref 10.0.x in Legacy's net8.0;net10.0) restores it as a package:
-    // the copies of those majors from the user's cache go on the feed (the CI runners have the packs and need none)
-    for (const major of targetedMajors(ws.folder, frameworks)) {
-        for (const pack of ['microsoft.aspnetcore.app.ref', 'microsoft.netcore.app.ref']) {
-            const dir = join(realPackages, pack);
-            if (!existsSync(dir)) continue;
-            for (const version of readdirSync(dir).filter(v => v.startsWith(`${major}.`))) {
-                const file = join(dir, version, `${pack}.${version}.nupkg`);
-                if (existsSync(file)) copyFileSync(file, join(feedDir, `${pack}.${version}.nupkg`));
-            }
-        }
-    }
     const feed = await startFeed(feedDir);
     writeFileSync(join(ws.folder, 'nuget.config'), `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
     const restored = restore ? await sh(ws, `dotnet restore ${restore} --disable-build-servers`) : '';
@@ -60,19 +42,6 @@ export async function prepareCpm({ settings = {}, files = {}, packages = FEED, r
     const read = rel => readFileSync(join(ws.folder, rel), 'utf8');
     const write = (rel, text) => { mkdirSync(join(ws.folder, rel, '..'), { recursive: true }); writeFileSync(join(ws.folder, rel), text); };
     return { ws, feed, read, write, pack };
-}
-
-/** The majors of the .NET frameworks (net8.0 -> 8) in the project files below folder (the fixture with `files`) and in `frameworks` */
-function targetedMajors(folder, frameworks) {
-    const texts = [...frameworks];
-    const walk = dir => {
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
-            if (entry.isDirectory()) { if (!['bin', 'obj', 'node_modules'].includes(entry.name)) walk(join(dir, entry.name)); }
-            else if (/\.(cs|fs|vb)proj$|\.props$/.test(entry.name)) texts.push(readFileSync(join(dir, entry.name), 'utf8'));
-        }
-    };
-    walk(folder);
-    return [...new Set(texts.flatMap(text => [...text.matchAll(/\bnet(\d+)\.\d+\b/g)].map(m => m[1])))];
 }
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

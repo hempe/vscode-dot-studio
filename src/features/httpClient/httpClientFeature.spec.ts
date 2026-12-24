@@ -19,7 +19,6 @@ const mockState = {
     status: { text: '', tooltip: '', visible: false, name: '', command: '' },
     diagnostics: new Map<string, any[]>(),
     contentProvider: undefined as any,
-    codeLensProvider: undefined as any,
     cancel: undefined as (() => void) | undefined,
     progressTitles: [] as string[],
     extensions: new Set<string>(),
@@ -65,7 +64,6 @@ jest.mock('vscode', () => {
                 delete: (uri: { toString(): string }) => mockState.diagnostics.delete(uri.toString()),
                 dispose: () => undefined,
             }),
-            registerCodeLensProvider: (_selector: unknown, provider: unknown) => { mockState.codeLensProvider = provider; return { dispose: () => undefined }; },
             setTextDocumentLanguage: async (document: any, language: string) => { mockState.languageSet.push(language); document.languageId = language; return document; },
         },
         window: {
@@ -153,7 +151,7 @@ beforeEach(() => {
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'http-feature-'));
     Object.assign(mockState, {
         activeTextEditor: undefined, textDocuments: [], documents: new Map(), listeners: {}, information: [], errors: [], shown: [],
-        quickPick: undefined, quickPickItems: [], diagnostics: new Map(), contentProvider: undefined, codeLensProvider: undefined,
+        quickPick: undefined, quickPickItems: [], diagnostics: new Map(), contentProvider: undefined,
         cancel: undefined, progressTitles: [], extensions: new Set(), executed: [], languageSet: [],
     });
     mockState.status.text = '';
@@ -205,7 +203,7 @@ describe('activateHttpClient: Send request', () => {
         expect(mockState.languageSet).toEqual(['http']);
         expect(mockState.shown[0].options).toEqual({ viewColumn: vscode.ViewColumn.Beside, preserveFocus: true, preview: false });
         // ... and the response document is not a request document: no code lenses on it
-        expect(mockState.codeLensProvider.provideCodeLenses(mockState.shown[0].document)).toEqual([]);
+        expect(feature.provideCodeLenses(mockState.shown[0].document)).toEqual([]);
     });
 
     it('a variable without a value stops the request with a message naming it', async () => {
@@ -424,9 +422,9 @@ describe('activateHttpClient: warnings and code lenses', () => {
     });
 
     it('puts a Send request lens on each request line, with the document and line as arguments', () => {
-        activateHttpClient(makeContext());
+        const feature = activateHttpClient(makeContext());
         const document = httpDocument(path.join(folder, 'a.http'), 'GET http://a/\n\n###\n\nPOST http://b/\n');
-        const lenses = mockState.codeLensProvider.provideCodeLenses(document);
+        const lenses: any[] = feature.provideCodeLenses(document as any);
         expect(lenses.map((lens: any) => [lens.range.startLine, lens.command.title, lens.command.command, lens.command.arguments[1]])).toEqual([
             [0, 'Send request', 'shinobi.http.sendRequest', 0],
             [4, 'Send request', 'shinobi.http.sendRequest', 4],

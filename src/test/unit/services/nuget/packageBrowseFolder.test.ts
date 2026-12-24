@@ -55,10 +55,10 @@ describe('Browse with a local folder source', () => {
         expect(results.map(pkg => pkg.id).sort()).toEqual(['Contoso.Core', 'Contoso.Remote']);
     });
 
-    it('does not search a disabled folder, chosen or under All', async () => {
+    it('does not search a disabled folder, chosen or under All (with nothing else enabled, All says there is no source to search, #188)', async () => {
         jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([folder(false)]);
         expect(await PackageBrowseService.searchPackages({ query: 'contoso', source: 'Folder' })).toEqual([]);
-        expect(await PackageBrowseService.searchPackages({ query: 'contoso' })).toEqual([]);
+        await expect(PackageBrowseService.searchPackages({ query: 'contoso' })).rejects.toThrow(/No package source to search/);
     });
 
     it('follows Package Source Mapping: the local Serilog is left out, Contoso.Core stays', async () => {

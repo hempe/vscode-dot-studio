@@ -120,6 +120,23 @@ async function replayApp(args: string[], discovers = true) {
     return { kill: () => socket.destroy(), output: () => '' };
 }
 
+/** A test app that discovers `discovered` and answers a run with `results` (Microsoft.Testing.Platform nodes) */
+async function scriptedApp(args: string[], discovered: object[], results: object[]) {
+    const socket = net.connect(Number(args[args.indexOf('--client-port') + 1]), '127.0.0.1');
+    const reader = new MessageReader();
+    const updates = (nodes: object[]) => frame({ jsonrpc: '2.0', method: 'testing/testUpdates/tests', params: { runId: 'r', changes: nodes.map(node => ({ node })) } });
+    socket.on('data', chunk => {
+        for (const message of reader.push(chunk as Buffer) as any[]) {
+            const reply = (result: unknown) => socket.write(frame({ jsonrpc: '2.0', id: message.id, result }));
+            if (message.method === 'initialize') reply(recording[0].result);
+            if (message.method === 'testing/discoverTests') { socket.write(updates(discovered)); reply({}); }
+            if (message.method === 'testing/runTests') { socket.write(updates(results)); reply({ attachments: [] }); }
+            if (message.method === 'exit') socket.end();
+        }
+    });
+    return { kill: () => socket.destroy(), output: () => '' };
+}
+
 const mock = vscode as any;
 const projectPath = '/repo/X3/X3.csproj';
 const native = (p: string) => path.normalize(p);
@@ -213,6 +230,29 @@ describe('TestExplorer', () => {
         const message = testRun.messages.get('Fails');
         expect(message.message).toMatch(/^Assert.Equal\(\) Failure: Values differ[\s\S]*at X3.Math.MathTests.Fails\(\)/);
         expect(message.location.range.startLine).toBe(4);
+    });
+
+    it('names the row in the message of a theory row found at run time (#187: xUnit reports it with the theory\'s id)', async () => {
+        const node = (name: string, state: string, extra: object = {}) => ({ uid: 'h', 'display-name': `X3.Math.MathTests.${name}`, 'node-type': 'action', 'execution-state': state,
+            'location.type': 'X3.Math.MathTests', 'location.method': 'HasArea(X3.Shape)', 'location.file': '/repo/X3/MathTests.cs', 'location.line-start': 6, ...extra });
+        const tests = explorer({ start: async (_project: unknown, args: string[]) => scriptedApp(args,
+            [node('HasArea', 'discovered')],
+            [node('HasArea(shape: Shape -1)', 'in-progress'), node('HasArea(shape: Shape -1)', 'failed', { 'error.message': 'Assert.True() Failure' }),
+                node('HasArea(shape: Shape 2)', 'in-progress'), node('HasArea(shape: Shape 2)', 'passed')]) });
+        await tests.refresh(false);
+        const [run] = mock.controller.profiles;
+        await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+
+        const [testRun] = mock.runs;
+        expect(testRun.events).toEqual(expect.arrayContaining(['failed HasArea', 'passed HasArea']));
+        expect(testRun.messages.get('HasArea').message).toBe('HasArea(shape: Shape -1): Assert.True() Failure');
+    });
+
+    it('leaves the message of a test as it is when the result has the test\'s own name', async () => {
+        await explorer().refresh(false);
+        const [run] = mock.controller.profiles;
+        await run.handler({ include: undefined, exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+        expect(mock.runs[0].messages.get('Fails').message).toMatch(/^Assert.Equal\(\) Failure/);
     });
 
     describe('the time estimate in the status bar', () => {

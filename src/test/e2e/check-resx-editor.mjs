@@ -4,7 +4,7 @@
 // Remove, saved with File: Save; the files keep everything else (header comment, schema, a file resource) as it was; a broken culture file written from outside says why (file, line, column) until it is fixed; Open XML.
 // Also: culture detection (Messages.Web.resx is a file of its own, Messages.fr.resx a culture), a culture file opens the whole table,
 // a comment edited and cleared, Shift+Enter and Escape, an emptied translation leaves the culture file, Undo of a rename in every file,
-// a culture cell changed alone marks the tab dirty, Undo and Revert File undo it, closing asks (Don't Save leaves the file as it was, Save saves it) (#106),
+// a culture cell changed alone marks the tab dirty, Undo and Revert File undo it, closing asks (Don't Save leaves the file as it was, Save saves it) (#106), and no second tab opens for the culture file (#158),
 // a change from outside and an entry only in a culture file, Add Language... (refusals, the new file, its column), Remove of a file
 // resource (the file stays), a read-only file, the link of the Designer.cs note, and dotnet build: the satellite assemblies.
 import { chmodSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -276,6 +276,10 @@ try {
             return until(async () => await dirty() > 0);
         };
         check('changing only the de cell marks the tab dirty', await change());
+        // #158: VS Code opens a file left dirty without an editor in a background tab of its own (its default editor: this one), 0.8 s
+        // after the change; the resource editor closes it again, so only the Strings.resx tab stays, as in Visual Studio
+        await win.waitForTimeout(2500); // deliberate: the tab would come within this; checks that none stays
+        check('no second tab for Strings.de.resx (#158)', !(await editorTabs(win)).includes('Strings.de.resx'), JSON.stringify(await editorTabs(win)));
         await runCommand(win, 'Undo');
         check('Undo in the tab undoes the de change', await until(async () => await cell().inputValue({ timeout: 1000 }) === shown), await cell().inputValue());
         check('and the tab is clean again', await until(async () => await dirty() === 0));

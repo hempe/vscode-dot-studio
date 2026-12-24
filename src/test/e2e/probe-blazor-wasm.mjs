@@ -6,11 +6,10 @@
 // The browser listens on CDP port 9333 (browserConfig.port), where the probe clicks the counter's button.
 import { chromium } from 'playwright-core';
 import { cpSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { mkdtempSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { launch, check, runCommand, tempRoot } from './lib.mjs';
+import { launch, check, runCommand, tempRoot, extensionsHome } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const ext = process.env.EXT ?? 'ms';
@@ -33,8 +32,8 @@ if (ext === 'ms') {
     link(root, 'ms-dotnettools.csharp-');
     link(root, 'ms-dotnettools.vscode-dotnet-runtime-');
 } else {
-    link(join(homedir(), '.vscode-oss/extensions'), 'muhammad-sammy.csharp-');
-    link(join(homedir(), '.vscode-oss/extensions'), 'ms-dotnettools.vscode-dotnet-runtime-');
+    link(join(extensionsHome, '.vscode-oss/extensions'), 'muhammad-sammy.csharp-');
+    link(join(extensionsHome, '.vscode-oss/extensions'), 'ms-dotnettools.vscode-dotnet-runtime-');
 }
 
 // port: the legacy path (useVSDbg false) would talk to the browser through a pipe; with vsdbg the C# extension sets its own

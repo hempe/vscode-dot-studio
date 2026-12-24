@@ -6,6 +6,10 @@ As in Visual Studio, the list depends on the project: the **Razor View** scaffol
 
 ![Add New Scaffolded Item on Shop.Web, the page of Razor Pages using Entity Framework (CRUD): Model class Customer (Shop.Web.Models), DbContext class ShopDbContext (Shop.Web.Data), Database provider SQLite (the one the project uses), Reference script libraries and Use a layout page ticked](images/scaffolding.png)
 
+![The list of Add New Scaffolded Item in a web project with MVC and Blazor: the MVC controllers, Razor View - Empty and Razor View, the API controllers, API with read/write endpoints (with and without Entity Framework), the Razor Pages, Razor Component and Razor Components using Entity Framework (CRUD), and Identity; Razor Component selected, its description at the right](images/scaffolding-list.png)
+
+![The page of API with read/write endpoints on Shop.Web: Model class Customer (Shop.Web.Models), Endpoint class CustomerEndpoints, Enable OpenAPI ticked, with Back, Cancel and Add](images/scaffolding-api-endpoints.png)
+
 | Category | Scaffolder | What it asks | What it writes |
 |---|---|---|---|
 | MVC | **MVC Controller - Empty** | Controller name | A controller with an `Index` action |
@@ -35,6 +39,8 @@ As in Visual Studio, the list depends on the project: the **Razor View** scaffol
 **Database provider:** SQL Server, SQLite, PostgreSQL or Azure Cosmos DB. For an existing DbContext it is the one the project (or a project it references) uses and cannot be changed; for a new DbContext you choose (SQL Server is preselected when the project has no provider yet, as in Visual Studio).
 
 **Identity's page** is in the order of Visual Studio's Add Identity dialog: the layout page, **Override all files**, the list of every page Identity can override (in one list with a filter above it; greyed out while Override all files is ticked), the DbContext class (an existing one or **New DbContext...**, the default, because Identity needs an `IdentityDbContext`), the database provider, the user class and Overwrite existing files. Identity's pages are Razor Pages: in a project that registers no Razor Pages (a Web API with controllers only) the page says to add `builder.Services.AddRazorPages()` and `app.MapRazorPages()` to `Program.cs`. The generator does not add them (it writes the pages, `Pages/Shared/_Layout.cshtml`, the DbContext and `AddDefaultIdentity`, the same as Visual Studio), and without them the pages cannot be reached.
+
+**After Identity in a project that has `AddDbContext` lines:** Microsoft's generator (`dotnet-aspnet-codegenerator` 10.0) then writes Identity's `AddDefaultIdentity<IdentityUser>(...).AddEntityFrameworkStores<ShopWebContext>()` into `Program.cs` but leaves out the line that registers `ShopWebContext` (in a project without such lines it writes it). The app cannot start that way, and every scaffolder with Entity Framework after it fails in the generator ("Unable to resolve service for type DbContextOptions<...>"), with an existing DbContext as with a new one. The tab finds this before the generator runs and says which line to add, for example `builder.Services.AddDbContext<ShopWebContext>(options => options.UseSqlite(connectionString));` (the database provider from the connection string the generator wrote to `appsettings.json`, or the project's only provider package); when it cannot tell the provider, it says what to register. Add the line before the Identity registration and click **Add** again. Identity itself and the scaffolders without Entity Framework are not affected.
 
 **Layout page:** empty uses the layout of the `_ViewStart.cshtml`; a path such as `~/Views/Shared/_AdminLayout.cshtml` uses that one. Unticking **Use a layout page** writes complete HTML pages. **Create as a partial view** (Razor View) writes a view without a title or layout, to render with `<partial name="_Row" />`.
 

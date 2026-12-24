@@ -3,7 +3,10 @@ jest.mock('../../../../services/solution/solutionService', () => ({ SolutionServ
 jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
 jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
 
-import { EfDeps, runEfForm, startupOf } from '../../../../services/entityFramework/efCommands';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { EfDeps, findNewMigration, runEfForm, startupOf } from '../../../../services/entityFramework/efCommands';
 import { Ef6Invocation } from '../../../../services/entityFramework/efCommandLine';
 import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
 
@@ -14,7 +17,10 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     isExecutable: project => project.endsWith('Web.csproj'),
     framework: () => undefined,
     confirm: async message => { calls.push(`confirm ${message}`); return true; },
-    run: async (file, args, cwd, label) => { calls.push(`run ${label} in ${cwd}: ${file} ${args.join(' ')}`); },
+    run: async (file, args, cwd, label) => { calls.push(`run ${label} in ${cwd}: ${file} ${args.join(' ')}`); return 0; },
+    findMigration: async () => undefined,
+    open: async file => { calls.push(`open ${file}`); },
+    now: () => 1000,
     scriptPath: fileName => `/tmp/ef/${fileName}`,
     script: async (args, cwd, file, keep) => { calls.push(`script ${file}${keep ? ' (kept)' : ''} in ${cwd}: ${args.join(' ')}`); },
     fail: (message, error) => { calls.push(`fail ${message} ${String(error)}`); },
@@ -36,6 +42,40 @@ describe('runEfForm with EF Core', () => {
     it('runs the command of the form in a task, with the startup project', async () => {
         expect(await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps())).toEqual({ kind: 'started' });
         expect(calls).toEqual(['run Add Migration AddOrders (Data) in /w/Data: dotnet ef migrations add AddOrders --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
+    });
+
+    it('opens the new migration once dotnet ef migrations add succeeded, like Add-Migration in Visual Studio (#157)', async () => {
+        const looked: string[] = [];
+        let end: (code: number | undefined) => void = () => undefined;
+        const opened = new Promise<void>(resolve => {
+            void runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({
+                now: () => 5000,
+                run: () => new Promise(resolveRun => { end = resolveRun; }),
+                findMigration: async (folder, name, since) => { looked.push(`${folder} ${name} ${since}`); return '/w/Data/Migrations/20261223120000_AddOrders.cs'; },
+                open: async file => { calls.push(`open ${file}`); resolve(); },
+            })).then(outcome => {
+                // The tab closes when the task started, not when it ended
+                expect(outcome).toEqual({ kind: 'started' });
+                expect(looked).toEqual([]);
+                end(0);
+            });
+        });
+        await opened;
+        expect(looked).toEqual(['/w/Data AddOrders 5000']);
+        expect(calls).toEqual(['open /w/Data/Migrations/20261223120000_AddOrders.cs']);
+    });
+
+    it('opens nothing when Add Migration failed, or the file is not found, or after the other commands', async () => {
+        const findMigration = jest.fn(async () => '/w/Data/Migrations/1_AddOrders.cs');
+        await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => 1, findMigration }));
+        await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => undefined, findMigration }));
+        await runEfForm('updateDatabase', values(), [], deps({ findMigration }));
+        await runEfForm('removeMigration', values(), [], deps({ findMigration }));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: asserts that nothing opens; the open after the task is microtasks only, all done before this macrotask
+        expect(findMigration).not.toHaveBeenCalled();
+        await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps());
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: as above
+        expect(calls.filter(call => call.startsWith('open'))).toEqual([]);
     });
 
     it('refuses what the form would refuse (a name that is no class name), and runs nothing', async () => {
@@ -129,6 +169,18 @@ describe('runEfForm with EF6', () => {
         ]);
     });
 
+    it('opens the new migration from the project folder (not ef6\'s output folder) once it was added (#157)', async () => {
+        const looked: string[] = [];
+        await new Promise<void>(resolve => {
+            void runEfForm('addMigration', v6({ name: 'Initial' }), [], deps({
+                findMigration: async (folder, name) => { looked.push(`${folder} ${name}`); return '/w/Data/Migrations/202612231200000_Initial.cs'; },
+                open: async file => { calls.push(`open ${file}`); resolve(); },
+            }));
+        });
+        expect(looked).toEqual(['/w/Data Initial']);
+        expect(calls[calls.length - 1]).toBe('open /w/Data/Migrations/202612231200000_Initial.cs');
+    });
+
     it('a library needs no startup project (ef6 reads only its configuration file)', async () => {
         expect(await runEfForm('enableMigrations', v6({ startupProject: '' }), [], deps())).toEqual({ kind: 'started' });
         expect(calls[1]).toBe('ef6 /w/Data/Data.csproj -');
@@ -177,5 +229,35 @@ describe('startupOf', () => {
         expect(startupOf(values({ startupProject: '' }))).toBeUndefined();
         expect(startupOf(values({ startupProject: '/w/Data/Data.csproj' }))).toBeUndefined();
         expect(startupOf(values())).toBe('/w/Web/Web.csproj');
+    });
+});
+
+describe('findNewMigration (the file Add Migration opens, #157)', () => {
+    it('finds <timestamp>_<name>.cs, not its Designer file, the snapshot, an older migration or one in bin/obj', async () => {
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ef-find-'));
+        try {
+            const write = (file: string, time?: number) => {
+                const full = path.join(folder, file);
+                fs.mkdirSync(path.dirname(full), { recursive: true });
+                fs.writeFileSync(full, '// migration');
+                if (time !== undefined) {
+                    fs.utimesSync(full, time / 1000, time / 1000);
+                }
+                return full;
+            };
+            const since = Date.now() - 1000;
+            write('Data/Migrations/20200101000000_AddOrders.cs', since - 60000);
+            write('obj/Debug/20261223120000_AddOrders.cs');
+            write('Data/Migrations/20261223120000_AddOrders.Designer.cs');
+            write('Data/Migrations/ShopContextModelSnapshot.cs');
+            write('Data/Migrations/20261223120000_AddOrdersAndMore.cs');
+            const expected = write('Data/Migrations/20261223120000_AddOrders.cs');
+
+            expect(await findNewMigration(folder, 'AddOrders', since)).toBe(expected);
+            expect(await findNewMigration(folder, 'Unknown', since)).toBeUndefined();
+            expect(await findNewMigration(path.join(folder, 'missing'), 'AddOrders', since)).toBeUndefined();
+        } finally {
+            fs.rmSync(folder, { recursive: true, force: true });
+        }
     });
 });

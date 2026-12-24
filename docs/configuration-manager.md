@@ -22,6 +22,8 @@ The same choices are in the toolbar's Debug dropdown and in the command palette:
 - **Rename** an entry. Each project keeps its own names: after renaming the solution configuration `Release` to `Prod`, every project that built in its own `Release` still does. The active one stays active under its new name.
 - **Remove** an entry. The last one cannot be removed.
 
+A name that cannot be used (one that is taken, or with a character a project file cannot take) is refused with a message at the top of the tab, under its title, which stays until **Dismiss** or your next change, as Visual Studio's message box does.
+
 ![Configuration Manager with Edit Platforms... open: the solution platforms Any CPU and x64 with Rename and Remove, a new platform's name, Copy settings from Any CPU and Create new project platforms ticked, then Add](images/configuration-manager-edit-platforms.png)
 
 ## Project contexts

@@ -8,5 +8,6 @@
   "gif-fsharp-order": 8,
   "gif-code-coverage": 12,
   "site-hotreload": 8,
-  "site-coverage": 12
+  "site-coverage": 12,
+  "ef-reverse-engineer": 12
 }

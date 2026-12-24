@@ -22,7 +22,7 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 
 ![Shop.Web's NuGet manager on Installed: the right-click menu of Microsoft.EntityFrameworkCore.Design (10.0.13 installed, 11.0.1 available) with Block Updates](images/nuget-block-updates.png)
 
-**Install or Update:** as in Visual Studio, the button next to **Version** says **Update** when every selected project already has the package (on any tab; for a newer or an older version), and is greyed out while the version they have is the one selected; otherwise it says **Install**. **Uninstall** is below it.
+**Install or Update:** as in Visual Studio, the button next to **Version** says **Update** when every selected project already has the package (on any tab; for a newer or an older version), and is greyed out while the version they have is the one selected; otherwise it says **Install**, and installs into the selected projects that don't have that version yet. **Uninstall** is below it: it removes the package from the selected projects that have it, and is greyed out while none of them has it (a package on Browse that the project doesn't reference).
 
 **Transitive packages:** Install makes one a direct reference, e.g. to pin a newer version with a security fix; they have no Uninstall, since only the package that brings them in can be removed. Solution Explorer: [Dependencies > Packages](solution-explorer.md#dependencies) shows the same tree under each package.
 
@@ -40,6 +40,8 @@ With `shinobi.nuget.checkForUpdates` off, nothing is underlined and the hover ha
 ![NuGet in a project file: Serilog 4.1.0 underlined, its hover with the newer version, Ctrl+Space lists the versions inside Version="", Ctrl+. > Update Serilog in NuGet Package Manager... opens Shop.Core's manager on Updates](images/nuget-in-project-files.gif)
 
 ## Package sources and Package Source Mapping
+
+The manager, the help in project files and the update notes in the tree use exactly the sources NuGet uses for the solution: those `dotnet nuget list source` reports from the solution folder (every `NuGet.Config` from there up, your user config, the machine-wide ones, merged with their `<clear/>` and disabled sources), plus a solution-level `.nuget/NuGet.Config` as Visual Studio reads it. nuget.org is asked only when one of them lists it, or when there is no user config at all (NuGet's default then lists nuget.org). A configuration that clears nuget.org and lists only an internal feed sends no search text, package name, icon or README request to nuget.org. When the sources cannot be read (an invalid `NuGet.Config`), or a search fails, Browse shows "Search failed: ..." with the reason; a configuration without an enabled feed or package folder says that there is no source to search.
 
 With the setting **`shinobi.nuget.packageSources`** (off by default) the manager manages package sources like Visual Studio's options page, and follows Package Source Mapping.
 
@@ -159,13 +161,21 @@ After Consolidate or Update Selected, the Installed and Updates tabs show the ne
 
 Edits to `Directory.Packages.props`, to any file it imports (directly or through other imports, also one that only defines properties used as versions), or to another props file that defines package versions, made by hand or by `git checkout`, show in the tree and in open NuGet managers after a moment (the projects that use the file are evaluated again: those whose `Directory.Packages.props` is the file or imports it, and those below it). Imports whose path depends on properties other than `$(MSBuildThisFileDirectory)` are not followed. A props file outside the opened folder is checked when you switch to the NuGet manager (the tree shows its changes after that, or after a project file changes). A props file that imports no package versions yet is not watched until it has one.
 
+## Behind a proxy
+
+The manager's own requests (Browse, Installed, Updates and the package details) go through VS Code's proxy, like every request of VS Code: the `http.proxy` setting, else `HTTPS_PROXY` / `HTTP_PROXY` of the environment VS Code was started with, else the system's proxy. A proxy that asks for a user name and password gets them from the address (`http://user:password@proxy:3128`) or, when the address has none, from VS Code's **Proxy Authentication Required** login.
+
+The `dotnet` commands the manager runs (Install, Update and Uninstall with their restore, the vulnerability check) get the same proxy: `http.proxy` (with the credentials in its address) and `http.noProxy` are passed to them as `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`; without the setting they use the proxy variables of the environment, as `dotnet restore` in a terminal does. Credentials typed into VS Code's login are not passed on (VS Code keeps them to itself): for `dotnet`, put them in the proxy's address, in the environment variables, or in NuGet's `http_proxy.user` / `http_proxy.password` configuration. `http.proxySupport` set to `off` leaves the `dotnet` commands' environment as it is.
+
 ## Private feeds
 
 Feeds and credentials come from `NuGet.Config`, found like NuGet finds them: every `NuGet.Config` from the solution folder up, then your user configuration. Credentials go in `<packageSourceCredentials>` with `Username` and `ClearTextPassword`; this works for Azure DevOps, GitHub Packages, GitLab, Artifactory, MyGet and others.
 
+**Tokens in environment variables**, as NuGet reads them: a `Username` or `ClearTextPassword` value can name an environment variable between `%` signs (`<add key="ClearTextPassword" value="%AZDO_PAT%" />`), on every system; `$AZDO_PAT` is not expanded, and a variable that is not set is sent as written, as NuGet does. The variable `NuGetPackageSourceCredentials_<source name>` (the name as in `<packageSources>`, `Username=az;Password=<token>`, optionally `;ValidAuthenticationTypes=basic`) is used before any `NuGet.Config`, as by NuGet. The extension sees the environment VS Code was started with: after changing a variable, restart VS Code.
+
 **The `.nuget` folder:** Visual Studio also reads a solution-level `.nuget/NuGet.Config` (the NuGet.exe-era location). `dotnet restore` and the other command line tools do **not**: for them only `nuget.config` in the solution folder (or above it) and the user config count, so a restore fails with `NU1101` for packages of a private feed that only that file names. The NuGet manager reads the `.nuget` file like Visual Studio (feeds and credentials), and the extension offers to fix the cause: when the solution opens, **Move** puts the file at `nuget.config` in the solution folder (the old file goes), **Copy** keeps both, **Not Now** asks again next time, **Don't Ask Again** turns it off for the solution (setting `shinobi.solution.offerNugetConfigMove`). After a failed restore or build the same question comes once per session. Scripts that point at the old path with `--configfile` need the new path after a move.
 
-**When a feed rejects its credentials** (an expired token), a message says which feed, where its credentials are (file and line), what to do for that kind of feed, and offers **Enter New Token...**, which stores the new token as `ClearTextPassword`. It works without restarting.
+**When a feed rejects its credentials** (an expired token), a message says which feed, where its credentials are (file and line), what to do for that kind of feed, and offers **Enter New Token...**, which stores the new token as `ClearTextPassword`. It works without restarting. A token kept in an environment variable is not overwritten: the message names the variable (a `%NAME%` in the file, or `NuGetPackageSourceCredentials_<name>`), says when it is not set, and has no **Enter New Token...**; set the variable to the new token and restart VS Code.
 
 **Not supported:** encrypted `Password` values. Visual Studio encrypts them with Windows DPAPI, which nothing outside Windows can read. Use `ClearTextPassword`, or the Azure Artifacts Credential Provider, which covers restore and build.
 

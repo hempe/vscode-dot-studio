@@ -8,11 +8,13 @@
 // end to show both are heard); a long unbreakable description (Microsoft.AspNetCore.TestHost 8.0.0: "...built from the source code at
 // https://github.com/dotnet/aspnetcore/tree/<hash>") keeps its row within the list and is cut at two lines, also in a narrow window;
 // the package list scrolls on its own with the mouse wheel on Browse, Installed, Updates and Consolidate in a short window, the page
-// does not. The labels with the network off: check-nuget-advisories.mjs (a local feed that goes off).
+// does not; on Browse a package the ticked project does not have leaves Uninstall disabled (#150), with it installed Update is
+// disabled and Uninstall enabled, with a second project without it both Install and Uninstall are enabled. The labels with the network
+// off: check-nuget-advisories.mjs (a local feed that goes off).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, launch, openSolutionExplorer, openNuGetManager, expandPath, isolateHome, sh, check, part } from './lib.mjs';
-import { openTab, packageRow, search, tickProject, until } from './cpm-lib.mjs';
+import { button, openTab, packageRow, search, tickProject, until } from './cpm-lib.mjs';
 
 const ws = prepareWorkspace({}, {
     'src/Shop.Legacy/Shop.Legacy.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net472</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="NETStandard.Library" Version="1.6.1" />\n  </ItemGroup>\n</Project>\n',
@@ -205,9 +207,23 @@ try {
         await packageRow(manager, 'Humanizer.Core').click();
         await manager.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 });
         await tickProject(manager, 'Shop.Core');
-        await manager.getByRole('button', { name: 'Install', exact: true }).click();
+        // #150, as in Visual Studio: Uninstall is disabled while no selected project has the package
+        const enabled = name => button(manager, name).isEnabled().catch(() => undefined);
+        check('Browse, a package Shop.Core does not have: Install enabled, Uninstall disabled',
+            await until(win, async () => await enabled('Install') === true && await enabled('Uninstall') === false, 15),
+            `Install ${await enabled('Install')}, Uninstall ${await enabled('Uninstall')}`);
+        await button(manager, 'Install').click();
         const project = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
         check('the install went through', await until(win, async () => readFileSync(project, 'utf8').includes('Humanizer.Core'), 120), readFileSync(project, 'utf8'));
+        check('installed in Shop.Core, its version selected: Update disabled, Uninstall enabled',
+            await until(win, async () => await enabled('Update') === false && await enabled('Uninstall') === true, 60),
+            `Update ${await enabled('Update')}, Uninstall ${await enabled('Uninstall')}`);
+        // With Shop.Worker (without it) ticked too: Install for Shop.Worker, Uninstall for Shop.Core
+        await tickProject(manager, 'Shop.Worker');
+        check('Shop.Core with it and Shop.Worker without: Install and Uninstall enabled',
+            await until(win, async () => await enabled('Install') === true && await enabled('Uninstall') === true, 15),
+            `Install ${await enabled('Install')}, Uninstall ${await enabled('Uninstall')}`);
+        await tickProject(manager, 'Shop.Worker', false);
         await win.waitForTimeout(3000); // deliberate: no violation may come within 3 s of the install (there is no state to wait for)
         const seen = [...cspMessages];
         const violations = await cspViolations();

@@ -5,7 +5,7 @@ import { exec, execFileSync, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 
 // Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs
 export { readText, waitForFileContent, waitForJsonFile } from './files.mjs';
@@ -51,8 +51,17 @@ setInterval(async () => {
     process.exit(1);
 }, 10000).unref();
 
+/** What a check ends itself when run-check.mjs ends it over its budget (async, done within BUDGET_CLEANUP_MS): processes that are not
+ *  below the check's own process, which run-check.mjs kills, e.g. Aspire's DCP, which detaches from the AppHost that starts it */
+const budgetCleanups = [];
+export const BUDGET_CLEANUP_MS = 40000;
+export function onBudget(cleanup) {
+    budgetCleanups.push(cleanup);
+}
+
 // run-check.mjs: the check's time budget (budgets.json) is used up. Say the part and the Playwright calls still waiting, take a
-// screenshot and exit; run-check.mjs then kills VS Code and what else the check started
+// screenshot, run the check's own cleanups (onBudget) and exit; run-check.mjs then kills VS Code and what else the check started
+// (it waits up to 60 s for this)
 if (process.send) {
     process.on('message', async message => {
         if (message?.type !== 'budget') return;
@@ -61,6 +70,11 @@ if (process.send) {
         console.log(`FAIL  time budget of ${message.minutes} min used up${currentPart ? ` in the part "${currentPart}"` : ''}; ${calls.length ? `waiting on ${calls.join(', ')}` : 'no Playwright call running'}`);
         const shot = join(shotsDir, `pw-budget-${(process.argv[1] ?? 'check').replace(/^.*[\\/]/, '').replace(/[^\w]+/g, '-')}.png`);
         await Promise.race([lastWindow?.screenshot({ path: shot, timeout: 15000 }).then(() => console.log(`      screenshot ${shot}`)), new Promise(r => setTimeout(r, 20000))]).catch(() => {});
+        if (budgetCleanups.length) {
+            const done = Promise.allSettled(budgetCleanups.map(cleanup => Promise.resolve().then(cleanup)))
+                .then(results => results.filter(r => r.status === 'rejected').forEach(r => console.log(`      cleanup failed: ${r.reason?.message ?? r.reason}`)));
+            if (await Promise.race([done.then(() => true), new Promise(r => setTimeout(r, BUDGET_CLEANUP_MS))]) !== true) console.log(`      the cleanup did not finish in ${BUDGET_CLEANUP_MS / 1000} s`);
+        }
         process.exit(1);
     });
     process.channel?.unref(); // the channel must not keep a finished check running
@@ -84,8 +98,63 @@ export function prepareWorkspace(settings = {}, files = {}) {
 const template = join(tempRoot, 'shinobi-pw-profile-template');
 
 /** Where launch({ csharp }) takes the C# extension from: <home>/.vscode/extensions (Microsoft's), .vscode-oss (Open VSX), .vscode-prerelease
- *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too) */
-export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? homedir();
+ *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too).
+ *  The real home folder, read before useHome below moves HOME: the only thing a check takes from it, the installed extensions */
+const realHome = homedir();
+export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? realHome;
+
+/**
+ * Points everything that finds the user's dotnet and NuGet state through the environment at `home`: HOME and DOTNET_CLI_HOME (the
+ * user's NuGet.Config with its feed credentials, global tools, the dev certificate, the template cache), on Windows USERPROFILE,
+ * APPDATA and LOCALAPPDATA (NuGet ignores HOME there), and the package cache at `packages`. NuGet and Azure Artifacts variables of the
+ * environment (NUGET_HTTP_CACHE_PATH, VSS_NUGET_EXTERNAL_FEED_ENDPOINTS with feed tokens, ...) and the XDG folders (NuGet's HTTP
+ * cache, the trash) would still name the user's: they go, and `httpCache` (when given) becomes NuGet's HTTP cache.
+ */
+function useHome(home, packages, httpCache) {
+    for (const name of Object.keys(process.env)) {
+        if (/^(NUGET_|VSS_NUGET_|XDG_(CONFIG|DATA|CACHE)_HOME$)/i.test(name)) delete process.env[name];
+    }
+    process.env.HOME = home;
+    process.env.DOTNET_CLI_HOME = home;
+    process.env.NUGET_PACKAGES = packages;
+    if (httpCache) process.env.NUGET_HTTP_CACHE_PATH = httpCache;
+    if (process.platform === 'win32') {
+        process.env.USERPROFILE = home;
+        process.env.APPDATA = join(home, 'AppData', 'Roaming');
+        process.env.LOCALAPPDATA = join(home, 'AppData', 'Local');
+        mkdirSync(process.env.APPDATA, { recursive: true });
+        mkdirSync(process.env.LOCALAPPDATA, { recursive: true });
+    }
+    mkdirSync(home, { recursive: true });
+}
+
+/** NuGet's folders of the checks that keep the HOME of their process (no isolateHome): a package cache and an HTTP cache shared by
+ *  them and the Jest tests (scripts/ci/jestHome.js; a package is downloaded once, not per run), never the user's; on Linux under /var/tmp
+ *  (/tmp is RAM); SHINOBI_TEST_NUGET names another folder */
+export const checksNuGet = process.env.SHINOBI_TEST_NUGET
+    ?? (process.platform === 'linux' && existsSync('/var/tmp') ? '/var/tmp/shinobi-test-nuget' : join(tempRoot, 'shinobi-test-nuget'));
+
+/**
+ * Every check runs with a HOME of its own from the moment it imports this file, before it can start `dotnet` or VS Code: a folder of
+ * this process (deleted when it ends) with the shared package cache of the checks (checksNuGet). Nothing a check, VS Code, the C#
+ * extension or a `dotnet` they start reads or writes is the user's (no NuGet.Config with private feeds, no package cache, no tools).
+ * isolateHome(ws) goes further: a HOME and a package cache of the run's own (a check that writes the user's NuGet.Config or needs an
+ * empty cache). src/test/unit/e2e/checkIsolation.test.ts keeps it so.
+ */
+export const processHome = mkdtempSync(join(tempRoot, `shinobi-pw-home-${process.pid}-`));
+// The HOMEs of ended checks: a process the check started (a dotnet build server, NuGet) can write into it after the exit below deleted it
+for (const name of readdirSync(tempRoot)) {
+    const pid = Number(/^shinobi-pw-home-(\d+)-/.exec(name)?.[1]);
+    if (!pid || pid === process.pid) continue;
+    let alive = true;
+    try { process.kill(pid, 0); } catch (e) { alive = e.code === 'EPERM'; }
+    if (!alive) try { rmSync(join(tempRoot, name), { recursive: true, force: true }); } catch { /* still held (Windows): the next check's turn */ }
+}
+useHome(processHome, join(checksNuGet, 'packages'), join(checksNuGet, 'http-cache'));
+// The user's global .NET tools (~/.dotnet/tools on PATH) are not the check's either: a tool it needs, it installs into its own HOME
+process.env.PATH = (process.env.PATH ?? '').split(delimiter).filter(dir => resolve(dir) !== resolve(realHome, '.dotnet', 'tools')).join(delimiter);
+console.log(`HOME ${processHome}, NUGET_PACKAGES ${process.env.NUGET_PACKAGES} (the check's own, not the user's)`);
+process.on('exit', () => { try { rmSync(processHome, { recursive: true, force: true }); } catch { /* a process of VS Code still holds a file (Windows) */ } });
 
 /** Links the installed C# extension (and the .NET runtime extension it needs) into the run's extensions folder, as capture.sh does
  *  (`csharp` as launch() takes it). Before anything is installed there: VS Code registers a folder's extensions in its extensions.json once
@@ -577,22 +646,68 @@ export async function chinese(ws, options = {}) {
     return ['--locale=zh-cn'];
 }
 
-/** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch(). */
+/**
+ * The shared cache of the framework packs the installed SDKs lack (a package cache of the checks, never the user's): an SDK whose dotnet root has
+ * no packs/Microsoft.AspNetCore.App.Ref/<version> (Arch's .NET 11 SDK carries only 11's; other installs miss others) restores the pack as a NuGet
+ * package, for web projects and, as a transitive framework reference, for every net8.0/net10.0 project. A check whose nuget.config lists only its
+ * local feed then fails to restore ("Unable to find package Microsoft.AspNetCore.App.Ref") unless the package cache already has it. Filled from
+ * nuget.org once (later runs restore nothing), on Linux under /var/tmp (/tmp is RAM); PW_REF_PACKS names another folder.
+ */
+export const refPacksCache = process.env.PW_REF_PACKS
+    ?? (process.platform === 'linux' && existsSync('/var/tmp') ? '/var/tmp/shinobi-pw-ref-packs' : join(tempRoot, 'shinobi-pw-ref-packs'));
+/** The frameworks of the checks' projects whose packs the cache gets */
+const refPackFrameworks = ['net8.0', 'net10.0'];
+let refPacksRestored = false;
+
+/** Restores a web project of each framework against nuget.org into refPacksCache (once per process): what the SDKs lack lands there; with
+ *  everything already there (or in the SDKs) nothing is downloaded. Its own HOME: the user's NuGet.Config is not read. */
+function restoreRefPacks() {
+    if (refPacksRestored) return;
+    refPacksRestored = true;
+    const probe = mkdtempSync(join(tempRoot, 'shinobi-pw-refpacks-'));
+    const home = join(probe, 'home');
+    mkdirSync(join(probe, 'app'), { recursive: true });
+    mkdirSync(join(home, 'AppData', 'Roaming'), { recursive: true });
+    writeFileSync(join(probe, 'app', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFrameworks>${refPackFrameworks.join(';')}</TargetFrameworks></PropertyGroup></Project>\n`);
+    writeFileSync(join(probe, 'app', 'nuget.config'), '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />\n  </packageSources>\n</configuration>\n');
+    const env = {
+        ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'),
+        DOTNET_CLI_HOME: home, NUGET_PACKAGES: refPacksCache, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+    };
+    try {
+        mkdirSync(refPacksCache, { recursive: true });
+        execFileSync('dotnet', ['restore', '--disable-build-servers', '-nologo'], { cwd: join(probe, 'app'), env, encoding: 'utf8', stdio: 'pipe', timeout: 300000 });
+    } catch (e) {
+        console.log(`NOTE  the framework packs could not be restored into ${refPacksCache} (a check with only a local feed may fail to restore):\n${`${e.stdout ?? ''}${e.stderr ?? ''}`.trim() || e.message}`);
+    }
+    rmSync(probe, { recursive: true, force: true });
+}
+
+/** Copies the packs of refPacksCache (see there) into a package cache: a restore with only a local feed then finds them */
+export function seedRefPacks(packages) {
+    restoreRefPacks();
+    if (!existsSync(refPacksCache)) return;
+    for (const id of readdirSync(refPacksCache)) {
+        for (const version of readdirSync(join(refPacksCache, id))) {
+            const source = join(refPacksCache, id, version);
+            // A package folder is complete once NuGet wrote its .nupkg.metadata (last); a half one of a restore that broke off stays out
+            if (!existsSync(join(source, '.nupkg.metadata'))) continue;
+            const target = join(packages, id, version);
+            if (!existsSync(target)) cpSync(source, target, { recursive: true });
+        }
+    }
+}
+
+/** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch().
+ *  The package cache starts with the framework packs the SDKs lack (seedRefPacks), so a check with only a local feed restores offline. */
 export function isolateHome(ws) {
     const home = join(ws.work, 'home');
-    process.env.HOME = home;
-    // Windows: NuGet and .NET look at USERPROFILE (package cache) and APPDATA (the user's NuGet.Config), not HOME
-    if (process.platform === 'win32') {
-        process.env.USERPROFILE = home;
-        // The package cache named, not left to USERPROFILE: NuGet finds the profile folder through Windows (the known folder), and a
-        // package a check deletes from home\.nuget\packages stayed in the runner's own cache (check-nuget-config-offers.mjs, run 50408482202)
-        process.env.NUGET_PACKAGES = join(home, '.nuget', 'packages');
-        process.env.APPDATA = join(home, 'AppData', 'Roaming');
-        process.env.LOCALAPPDATA = join(home, 'AppData', 'Local');
-        mkdirSync(process.env.APPDATA, { recursive: true });
-        mkdirSync(process.env.LOCALAPPDATA, { recursive: true });
-    }
-    mkdirSync(home, { recursive: true });
+    // The package cache named on every system: an NUGET_PACKAGES of the environment would be the user's own, and on Windows NuGet finds the
+    // profile folder through Windows (the known folder), not USERPROFILE: a package a check deleted from home\.nuget\packages stayed in the
+    // runner's own cache (check-nuget-config-offers.mjs, run 50408482202)
+    useHome(home, join(home, '.nuget', 'packages'));
+    console.log(`HOME ${home}, NUGET_PACKAGES ${process.env.NUGET_PACKAGES} (isolateHome: the run's own)`);
+    seedRefPacks(process.env.NUGET_PACKAGES);
     return home;
 }
 
@@ -633,9 +748,11 @@ export async function openNuGetManager(win) {
  * Options: `authorize(req)` false answers 401 (a feed that needs a token); `description(id)` the package's description; `nugetOrg: true` behaves as nuget.org does
  * for SemVer 2 versions (dotted prerelease labels, build metadata): search leaves them out without `semVerLevel=2.0.0`, the unversioned registration leaves them out,
  * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. `packageTypes` (id -> type, e.g. `{ 'demo-tool': 'DotnetTool' }`; others are `Dependency`):
- * a search with `packageType=` lists only the packages of that type, as nuget.org does. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
+ * a search with `packageType=` lists only the packages of that type, as nuget.org does. `origin(port)`: the start of its addresses (default
+ * `http://127.0.0.1:<port>`; a name only a proxy of the check knows makes every request go through that proxy, an https address one in front
+ * of it; the server still listens on 127.0.0.1). Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, port (where it listens), requests, close }.
  */
-export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, authors = () => 'Me', nugetOrg = false, packageTypes = {} } = {}) {
+export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, authors = () => 'Me', nugetOrg = false, packageTypes = {}, origin = port => `http://127.0.0.1:${port}` } = {}) {
     const { createServer } = await import('node:http');
     const { gzipSync } = await import('node:zlib');
     const { readdirSync: ls, readFileSync: read } = await import('node:fs');
@@ -648,7 +765,7 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
         const url = new URL(req.url, 'http://x');
         requests.push({ path: url.pathname + url.search, authorization: req.headers.authorization, agent: req.headers['user-agent'] });
         if (authorize && !authorize(req)) { res.statusCode = 401; res.setHeader('www-authenticate', 'Basic realm="feed"'); return res.end(); }
-        const base = `http://127.0.0.1:${server.address().port}`;
+        const base = origin(server.address().port);
         const json = (body, gzip = false) => {
             res.setHeader('content-type', 'application/json; charset=utf-8');
             if (!gzip) return res.end(JSON.stringify(body));
@@ -688,7 +805,7 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
         res.statusCode = 404; res.end();
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
-    return { url: `http://127.0.0.1:${server.address().port}/v3/index.json`, requests, close: () => { server.closeAllConnections?.(); server.close(); } };
+    return { url: `${origin(server.address().port)}/v3/index.json`, port: server.address().port, requests, close: () => { server.closeAllConnections?.(); server.close(); } };
 }
 
 

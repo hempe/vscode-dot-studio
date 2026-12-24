@@ -17,5 +17,5 @@ export function knownWatchCrash(output) {
         && text.includes('HotReloadMSBuildWorkspace.UpdateFileContentAsync');
     const exited = /dotnetwatchexitedwithcode-?\d+/.test(text);
     if (!crashed || !exited) return null;
-    return { name: 'dotnet watch crashed on an added file (Roslyn: Unexpected true in HotReloadMSBuildWorkspace.UpdateFileContentAsync, dotnet/sdk#55335)', entry: ENTRY };
+    return { name: 'Crash of dotnet watch on an added file (Roslyn: Unexpected true in HotReloadMSBuildWorkspace.UpdateFileContentAsync, dotnet/sdk#55335)', entry: ENTRY };
 }

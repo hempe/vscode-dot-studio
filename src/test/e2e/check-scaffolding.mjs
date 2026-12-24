@@ -12,8 +12,16 @@
 //   into Pages, Razor Pages using Entity Framework (CRUD) into Pages/Products: each file where Visual Studio puts it, with the folder's namespace
 // - Identity: every page of the generator in one list (checkbox left of its label, readable), the filter, a new DbContext (SQLite), Login and
 //   Register in Areas/Identity, Program.cs registers it
+// - after Identity (its DbContext left unregistered by the generator in a Program.cs with AddDbContext lines, #151) an Entity Framework
+//   scaffolder says so and which line to add, without running the generator; with that line added it works
+// - a new DbContext with PostgreSQL and one with SQL Server (API Controller with EF, in Shop.Api: a web project without EF): the provider's
+//   package asked for and added, Data/<context>.cs written, registered with UseNpgsql / UseSqlServer in Program.cs, its connection string in
+//   appsettings.json, `dotnet build` of Shop.Api succeeds
+// - a net8.0 web project (Shop.Web8): the packages question names CodeGeneration.Design 8.x, the 10.0 generator writes the controller,
+//   `dotnet build` succeeds; needs the ASP.NET Core 8 runtime (the part fails and says so without it)
 // - no generated file has the generator's placeholder MyApp.Namespace; `dotnet build` of Shop.Web succeeds
 // Needs the .NET 10 SDK; restores from nuget.org.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
@@ -28,7 +36,19 @@ const ws = prepareFixture('entity-framework', {}, {
     // #113: a project Shop.Data references only as an analyzer (as the Contoso sample's source generator): its classes are no models
     'Shop.Generators/Shop.Generators.csproj': '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework></PropertyGroup></Project>\n',
     'Shop.Generators/BuildInfoGenerator.cs': 'namespace Shop.Generators\n{\n    public class BuildInfoGenerator { }\n}\n',
+    // A web project without Entity Framework, for a new DbContext with PostgreSQL and with SQL Server (appsettings.json gets their connection strings)
+    'Shop.Api/Shop.Api.csproj': '<Project Sdk="Microsoft.NET.Sdk.Web">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n\n</Project>\n',
+    'Shop.Api/Program.cs': 'var builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddControllers();\n\nvar app = builder.Build();\napp.MapControllers();\napp.Run();\n',
+    'Shop.Api/Order.cs': 'namespace Shop.Api;\n\npublic class Order\n{\n    public int Id { get; set; }\n    public string Name { get; set; } = "";\n}\n',
+    'Shop.Api/appsettings.json': '{\n  "Logging": {\n    "LogLevel": {\n      "Default": "Information"\n    }\n  }\n}\n',
+    // A net8.0 web project: CodeGeneration.Design 8.x with the 10.0 generator (needs the ASP.NET Core 8 runtime)
+    'Shop.Web8/Shop.Web8.csproj': '<Project Sdk="Microsoft.NET.Sdk.Web">\n\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n\n</Project>\n',
+    'Shop.Web8/Program.cs': 'var builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddControllers();\n\nvar app = builder.Build();\napp.MapControllers();\napp.Run();\n',
 });
+const solutionFile = join(ws.folder, 'Shop.slnx');
+writeFileSync(solutionFile, readFileSync(solutionFile, 'utf8').replace('</Solution>', '  <Project Path="Shop.Api/Shop.Api.csproj" />\n  <Project Path="Shop.Web8/Shop.Web8.csproj" />\n</Solution>'));
+// The net8.0 project's generator runs on the project's own framework: ASP.NET Core 8 (DOTNET_ROOT may name a .NET with it, see the README)
+const aspNetCore8 = /Microsoft\.AspNetCore\.App 8\./.test(execFileSync('dotnet', ['--list-runtimes'], { encoding: 'utf8' }));
 const dataProject = join(ws.folder, 'Shop.Data', 'Shop.Data.csproj');
 writeFileSync(dataProject, readFileSync(dataProject, 'utf8').replace('</Project>',
     '  <ItemGroup>\n    <ProjectReference Include="..\\Shop.Generators\\Shop.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />\n  </ItemGroup>\n\n</Project>'));
@@ -258,6 +278,103 @@ try {
             'Shop.Web.Areas.Identity.Pages.Account', 420);
         check('with the new DbContext registered in Program.cs', await until(() => /AddDefaultIdentity/.test(read(join(web, 'Program.cs'))) && /ShopWebContext/.test(read(join(web, 'Program.cs'))), 30),
             read(join(web, 'Program.cs')));
+    });
+
+    // #151: Identity left ShopWebContext unregistered (Program.cs has AddDbContext lines): every Entity Framework scaffolder would fail in
+    // Microsoft's generator. The tab says so and which line to add, before the generator runs; with that line added the scaffolder works
+    await part('after Identity: its DbContext unregistered', async () => {
+        const programFile = join(web, 'Program.cs');
+        const program = read(programFile);
+        check('Identity left ShopWebContext unregistered (the generator\'s bug this part is about)',
+            /AddEntityFrameworkStores<ShopWebContext>/.test(program) && !/AddDbContext<ShopWebContext>/.test(program), program);
+        const wiz = await openScaffolder('Shop.Web', 'API Controller with actions, using Entity Framework');
+        await pick(wiz, '#model', 'AuditEntry (Shop.Web)');
+        await pick(wiz, '#context', 'AuditContext (Shop.Web)');
+        await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+        const line = 'builder.Services.AddDbContext<ShopWebContext>(options => options.UseSqlite(connectionString));';
+        const alert = wiz.locator('.error[role=alert]');
+        let text = '';
+        await until(async () => (text = await alert.innerText({ timeout: 1000 }).catch(() => '')).includes(line), 60);
+        check('the tab says ShopWebContext is not registered and which line to add to Program.cs',
+            /Program\.cs registers Identity with AddEntityFrameworkStores<ShopWebContext>\(\) but does not register ShopWebContext/.test(text) && text.includes(line), text);
+        check('the generator did not run (no controller written)', !existsSync(join(web, 'AuditEntriesController.cs')));
+        // The line as the message says, before the Identity registration; then Add again in the same tab
+        writeFileSync(programFile, program.replace(/^builder\.Services\.AddDefaultIdentity/m, `${line}\n$&`));
+        await waitForFileContent(programFile, text => text.includes(line));
+        await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+        await expectFiles('API Controller with actions, using Entity Framework (after Identity, its DbContext registered)', ['AuditEntriesController.cs'], 'Shop.Web');
+    });
+
+    /** The tool question when a part runs on its own (PARTS=...): the tool for the repository */
+    const answerTool = async question => {
+        if (question && /dotnet-aspnet-codegenerator/.test(question.text)) {
+            await question.press('Install for this Repository');
+            return modal(win, 240);
+        }
+        return question;
+    };
+
+    // A new DbContext with PostgreSQL and with SQL Server, in Shop.Api (a web project without Entity Framework, so its Program.cs is as
+    // `dotnet new` leaves it): the packages asked for and added (the provider's among them), the generator writes the class, registers it
+    // with that provider in Program.cs and adds its connection string to appsettings.json. Not in Shop.Web: after Identity there the
+    // generator could not create a new DbContext: Identity leaves its own DbContext unregistered there (#151)
+    const api = join(ws.folder, 'Shop.Api');
+    for (const [provider, contextName, packageText, use] of [
+        ['PostgreSQL', 'ShopPgContext', /Npgsql\.EntityFrameworkCore\.PostgreSQL 10\.\d+\.\d+/, /UseNpgsql\(/],
+        ['SQL Server', 'ShopSqlContext', /Microsoft\.EntityFrameworkCore\.SqlServer 10\.\d+\.\d+/, /UseSqlServer\(/],
+    ]) {
+        await part(`new DbContext with ${provider}`, async () => {
+            const wiz = await openScaffolder('Shop.Api', 'API Controller with actions, using Entity Framework');
+            await pick(wiz, '#model', 'Order (Shop.Api)');
+            await pick(wiz, '#context', 'New DbContext...');
+            await wiz.locator('#new-context').fill(`Shop.Api.Data.${contextName}`);
+            check(`${provider}: the provider can be chosen for a new DbContext`, !await wiz.locator('#provider').isDisabled());
+            await pick(wiz, '#provider', provider);
+            const name = `Orders${contextName.replace(/^Shop|Context$/g, '')}Controller`;
+            await wiz.locator('#name').fill(name);
+            await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+            const packages = await answerTool(await modal(win, 120));
+            check(`${provider}: the packages question lists the provider's package`, !!packages && packageText.test(packages.text), packages?.text);
+            await packages?.press('Add Packages');
+            const controller = await waitForFileContent(join(api, `${name}.cs`), NAMESPACE, { seconds: 420 });
+            check(`${provider}: ${name}.cs written with the namespace Shop.Api`, controller.ok && NAMESPACE.exec(controller.text)?.[1] === 'Shop.Api', controller.text);
+            const classFile = await waitForFileContent(join(api, 'Data', `${contextName}.cs`), new RegExp(`class ${contextName}\\b`));
+            check(`${provider}: the generator writes Data/${contextName}.cs`, classFile.ok, classFile.text);
+            const program = await waitForFileContent(join(api, 'Program.cs'), text => text.includes(contextName) && use.test(text));
+            check(`${provider}: Program.cs registers it with ${use.source.replace(/\\\($/, '')}`, program.ok, program.text);
+            const settings = await waitForFileContent(join(api, 'appsettings.json'), text => text.includes(contextName) && /ConnectionStrings/.test(text));
+            check(`${provider}: appsettings.json gets its connection string`, settings.ok, settings.text);
+            const packageId = packageText.source.split(' ')[0].replace(/\\/g, '');
+            const project = await waitForFileContent(join(api, 'Shop.Api.csproj'), text => text.includes(`"${packageId}"`));
+            check(`${provider}: ${packageId} is in Shop.Api.csproj`, project.ok, project.text);
+            await until(async () => !(await editorTabs(win)).some(tab => /Scaffolded/.test(tab)), 60);
+            await settle(win, tree);
+        });
+    }
+    await part('build Shop.Api', async () => {
+        const build = await sh(ws, 'dotnet build Shop.Api/Shop.Api.csproj 2>&1');
+        check('dotnet build of Shop.Api succeeds with both new DbContexts', /Build succeeded/.test(build) && /\b0 Error\(s\)/.test(build), build.slice(-1500));
+    });
+
+    await part('net8.0 web project', async () => {
+        if (!aspNetCore8) {
+            check('the ASP.NET Core 8 runtime is installed (dotnet --list-runtimes; DOTNET_ROOT can name a .NET that has it)', false);
+            return;
+        }
+        const web8 = join(ws.folder, 'Shop.Web8');
+        const wiz = await openScaffolder('Shop.Web8', 'API Controller - Empty');
+        await wiz.getByRole('button', { name: 'Add', exact: true }).click();
+        const packages = await answerTool(await modal(win, 120));
+        check('net8.0: the packages question names CodeGeneration.Design 8.x (the project\'s framework), not 10.x',
+            !!packages && /Microsoft\.VisualStudio\.Web\.CodeGeneration\.Design 8\.\d+\.\d+/.test(packages.text), packages?.text);
+        await packages?.press('Add Packages');
+        const controller = await waitForFileContent(join(web8, 'ValuesController.cs'), NAMESPACE, { seconds: 420 });
+        check('net8.0: the 10.0 generator writes ValuesController.cs with the namespace Shop.Web8', controller.ok && NAMESPACE.exec(controller.text)?.[1] === 'Shop.Web8', controller.text);
+        const project = await waitForFileContent(join(web8, 'Shop.Web8.csproj'), /Microsoft\.VisualStudio\.Web\.CodeGeneration\.Design" Version="8\./);
+        check('net8.0: CodeGeneration.Design 8.x is in Shop.Web8.csproj', project.ok, project.text);
+        await until(async () => !(await editorTabs(win)).some(tab => /Scaffolded/.test(tab)), 60);
+        const build = await sh(ws, 'dotnet build Shop.Web8/Shop.Web8.csproj 2>&1');
+        check('dotnet build of Shop.Web8 succeeds', /Build succeeded/.test(build) && /\b0 Error\(s\)/.test(build), build.slice(-1500));
     });
 
     await part('no placeholder namespace', async () => {
