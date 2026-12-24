@@ -19,7 +19,7 @@ import {
 const code = process.env.PW_LANG ?? 'zh-cn';
 const { name: languageName } = uiLanguage(code);
 // Texts that are the same word in English and this language, as in Visual Studio's own translation (its NuGet manager's "Updates" tab)
-const same = { de: ['Updates', 'Code', 'Build'] }[code] ?? [];
+const same = { de: ['Updates', 'Code', 'Build'], 'pt-br': ['Build'] }[code] ?? [];
 const { text: tr, nls } = translations(code, { same });
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
