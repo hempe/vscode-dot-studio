@@ -31,7 +31,8 @@ import {
 // The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
 const tfm = appFramework();
 
-// The fixture's framework major (retargeted to appFramework()): the Identity packages follow it
+// The fixture's framework major (retargeted to appFramework()): Identity.UI and the packages of Shop.Api (no EF Core) follow it; what is
+// built on EF Core follows Shop.Web's EF Core (10.0.16 in the fixture), whatever the framework (#203)
 const major = appFrameworkMajor();
 
 const ws = prepareFixture('entity-framework', {}, {
@@ -277,7 +278,7 @@ try {
         await wiz.getByRole('button', { name: 'Add', exact: true }).click();
         const packages = await modal(win, 120);
         check('the packages question lists the Identity packages', !!packages && new RegExp(`Microsoft\\.AspNetCore\\.Identity\\.UI ${major}\\.`).test(packages.text)
-            && new RegExp(`Microsoft\\.AspNetCore\\.Identity\\.EntityFrameworkCore ${major}\\.`).test(packages.text), packages?.text);
+            && /Microsoft\.AspNetCore\.Identity\.EntityFrameworkCore 10\./.test(packages.text), packages?.text);
         await packages?.press('Add Packages');
         await expectFiles('Identity', ['Areas/Identity/Pages/Account/Login.cshtml', 'Areas/Identity/Pages/Account/Login.cshtml.cs', 'Areas/Identity/Pages/Account/Register.cshtml.cs'],
             'Shop.Web.Areas.Identity.Pages.Account', 420);
