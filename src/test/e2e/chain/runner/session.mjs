@@ -75,8 +75,11 @@ export class Session {
             await L.installExtension(this.ws, this.capture.vsix);
             writeFileSync(installed, this.capture.vsix);
         }
+        // locale: VS Code in another display language (the Chinese side tour): the language pack installed into the run's extensions
+        // folder and VS Code started once to register it (lib/chinese.mjs), the first time only; every start then gets --locale
+        if (options.locale) await this.setUpLocale(options);
         const { app, win } = await L.launch(this.ws, {
-            ...options, userSettings: { ...chainProfile(), ...(options.userSettings ?? {}), ...userSettings }, env,
+            ...options, args: [...(options.args ?? []), ...(options.locale ? [`--locale=${options.locale}`] : [])], userSettings: { ...chainProfile(), ...(options.userSettings ?? {}), ...userSettings }, env,
             // a capture run as capture.sh: with the C# extension (its CodeLens and no hint that one is missing)
             ...(this.capture ? { extensionPath: null, csharp: options.csharp ?? true } : {}),
         });
@@ -92,6 +95,15 @@ export class Session {
             await sidebarWidth(win);
         }
         return this;
+    }
+
+    /** The language pack of `options.locale` in the run's profile, once per workspace copy (a marker in its extensions folder) */
+    async setUpLocale(options) {
+        if (options.locale !== 'zh-cn') throw new Error(`launch.locale ${options.locale}: only zh-cn has a language pack set-up (lib/chinese.mjs)`);
+        const marker = join(this.ws.work, 'extensions', '.shinobi-locale');
+        if (existsSync(marker)) return;
+        await L.chinese(this.ws, { csharp: options.csharp ?? false });
+        writeFileSync(marker, options.locale);
     }
 
     /** The pids below VS Code now (the baseline of a step, for the reset) */
