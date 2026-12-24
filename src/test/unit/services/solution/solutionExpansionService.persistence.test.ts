@@ -1,9 +1,10 @@
+import { describe, expect, it, vi } from "vitest";
 import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 
 // Mock vscode and context
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}), { virtual: true });
 
 describe('SolutionExpansionService Dependencies Persistence Fix', () => {
 
@@ -27,7 +28,7 @@ describe('SolutionExpansionService Dependencies Persistence Fix', () => {
             // Mock context with saved expansion state including Dependencies nodes
             const mockContext = {
                 workspaceState: {
-                    get: jest.fn(() => [
+                    get: vi.fn(() => [
                         'project:/workspace/ProjectA.csproj',           // Project node
                         'deps:/workspace/ProjectA.csproj',             // Dependencies node
                         'deps:/workspace/ProjectA.csproj:projects',    // Projects category

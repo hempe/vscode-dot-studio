@@ -1,5 +1,7 @@
 // The vscode glue of the Endpoints Explorer: the web projects and their endpoints as tree rows, the refresh on file changes (not on
 // build output), and Generate Request into a closed or an open `<project>.http`
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -17,7 +19,7 @@ const mockState = {
     editor: undefined as any,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Uri {
         constructor(public scheme: string, public fsPath: string) {}
         static file(file: string) { return new Uri('file', file); }
@@ -68,7 +70,7 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../services/solution/solutionService', () => ({
+vi.mock('../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockState.activeSolution,
         onDidChangeActiveSolution: (listener: Listener) => { mockState.solutionChanged = listener; return { dispose: () => undefined }; },
@@ -105,7 +107,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
     fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -174,31 +176,31 @@ describe('Endpoints Explorer tree', () => {
 
 describe('Endpoints Explorer refresh', () => {
     it('a changed, new or deleted source file refreshes once after 500 ms, build output does not', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         activate();
         mockState.watcher.change(vscode.Uri.file('/s/Api/obj/Debug/net10.0/Api.AssemblyInfo.cs'));
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(fired).toBe(0);
 
         mockState.watcher.change(vscode.Uri.file('/s/Api/Program.cs'));
         mockState.watcher.create(vscode.Uri.file('/s/Api/New.cs'));
-        jest.advanceTimersByTime(499);
+        vi.advanceTimersByTime(499);
         expect(fired).toBe(0);
         mockState.watcher.delete(vscode.Uri.file('/s/Api/Old.cs'));
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         expect(fired).toBe(1);
 
         mockState.solutionChanged!(undefined);
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         expect(fired).toBe(2);
     });
 
     it('a pending refresh is dropped when the feature is disposed; refresh() fires at once', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { feature, context } = activate();
         mockState.watcher.change(vscode.Uri.file('/s/Api/Program.cs'));
         context.subscriptions.forEach(subscription => subscription.dispose?.());
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(fired).toBe(0);
         feature.refresh();
         expect(fired).toBe(1);

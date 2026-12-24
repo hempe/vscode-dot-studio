@@ -1,9 +1,11 @@
 // The context key behind F5/Ctrl+F5 and the Solution Explorer is set from what the folders hold (review A7-9)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ workspace: {}, window: {}, commands: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: {}, window: {}, commands: {} }), { virtual: true });
 
 import { workspaceHasDotnetFiles } from '../../../../services/solution/dotnetWorkspace';
 

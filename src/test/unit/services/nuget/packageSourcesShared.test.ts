@@ -1,6 +1,8 @@
 // The list of package sources is read once for a burst of callers (enriching 150 packages asked for it 150 times, one dotnet process each)
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 
@@ -9,12 +11,12 @@ describe('PackageBrowseService.getPackageSources', () => {
     beforeEach(() => {
         reads = 0;
         PackageBrowseService.invalidateSources();
-        jest.spyOn(PackageBrowseService as any, 'getSourcesFromDotnetCli').mockImplementation(async () => {
+        vi.spyOn(PackageBrowseService as any, 'getSourcesFromDotnetCli').mockImplementation(async () => {
             reads++;
             return [{ name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false }];
         });
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     it('reads the sources once for callers that come one after the other', async () => {
         await PackageBrowseService.getPackageSources();
@@ -31,7 +33,7 @@ describe('PackageBrowseService.getPackageSources', () => {
     });
 
     it('reads them again after the time is up', async () => {
-        const now = jest.spyOn(Date, 'now');
+        const now = vi.spyOn(Date, 'now');
         now.mockReturnValue(1_000);
         await PackageBrowseService.getPackageSources();
         now.mockReturnValue(1_000 + 6_000);
@@ -41,11 +43,11 @@ describe('PackageBrowseService.getPackageSources', () => {
 });
 
 describe('PackageSharedService.enrichWithBrowseMetadata', () => {
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     it('passes on the versions of each source, for the Package source of Installed', async () => {
-        const { PackageSharedService } = jest.requireActual('../../../../services/nuget/packageSharedService');
-        jest.spyOn(PackageBrowseService, 'getPackageDetails').mockResolvedValue({
+        const { PackageSharedService } = await vi.importActual('../../../../services/nuget/packageSharedService');
+        vi.spyOn(PackageBrowseService, 'getPackageDetails').mockResolvedValue({
             id: 'Serilog', currentVersion: '3.0.0', versions: ['3.0.0'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'birs'],
             sourceVersions: { 'nuget.org': ['3.0.0'], birs: ['2.0.0'] },
         });

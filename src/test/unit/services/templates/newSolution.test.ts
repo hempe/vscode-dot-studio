@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { withDotnet } from '../../testSupport/dotnet';
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: { createOutputChannel: () => ({ appendLine: () => { } }) },
 }), { virtual: true });
 

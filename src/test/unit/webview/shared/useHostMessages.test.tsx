@@ -1,4 +1,6 @@
 // A webview's typed listener for the extension's messages: each message goes to the handler of its type
+import { describe, expect, it, vi } from "vitest";
+
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { useHostMessages } from '../../../../webview/shared/useHostMessages';
@@ -11,8 +13,8 @@ const post = (data: unknown) => act(() => { window.dispatchEvent(new MessageEven
 
 describe('useHostMessages', () => {
     it('hands each message to the handler of its type', () => {
-        const count = jest.fn();
-        const reset = jest.fn();
+        const count = vi.fn();
+        const reset = vi.fn();
         renderHook(() => useHostMessages<Message>({ count, reset }));
 
         post({ type: 'count', payload: { by: 2 } });
@@ -23,7 +25,7 @@ describe('useHostMessages', () => {
     });
 
     it('ignores types without a handler, and data that is not a message', () => {
-        const count = jest.fn();
+        const count = vi.fn();
         renderHook(() => useHostMessages<Message, 'count'>({ count }));
 
         post({ type: 'reset' });
@@ -58,9 +60,9 @@ describe('useHostMessages', () => {
     });
 
     it('adds one listener, and removes it when the component goes', () => {
-        const added = jest.spyOn(window, 'addEventListener');
-        const removed = jest.spyOn(window, 'removeEventListener');
-        const count = jest.fn();
+        const added = vi.spyOn(window, 'addEventListener');
+        const removed = vi.spyOn(window, 'removeEventListener');
+        const count = vi.fn();
         const { rerender, unmount } = renderHook(() => useHostMessages<Message, 'count'>({ count }));
         rerender();
         rerender();

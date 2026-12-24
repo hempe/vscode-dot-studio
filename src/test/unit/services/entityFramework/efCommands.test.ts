@@ -1,7 +1,9 @@
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
-jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
+vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EfDeps, runEfForm, startupOf } from '../../../../services/entityFramework/efCommands';
 import { Ef6Invocation } from '../../../../services/entityFramework/efCommandLine';

@@ -1,29 +1,31 @@
 // Add, update and remove WCF service references from the Solution Explorer: the questions asked, the tool install and the messages
 const mockWindow = {
-    showQuickPick: jest.fn(),
-    showInputBox: jest.fn(),
-    showOpenDialog: jest.fn(),
-    showWarningMessage: jest.fn(),
-    showErrorMessage: jest.fn(),
-    showInformationMessage: jest.fn(),
-    withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-    createOutputChannel: jest.fn(() => mockOutput),
+    showQuickPick: vi.fn(),
+    showInputBox: vi.fn(),
+    showOpenDialog: vi.fn(),
+    showWarningMessage: vi.fn(),
+    showErrorMessage: vi.fn(),
+    showInformationMessage: vi.fn(),
+    withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+    createOutputChannel: vi.fn(() => mockOutput),
 };
-const mockOutput = { appendLine: jest.fn(), show: jest.fn() };
+const mockOutput = { appendLine: vi.fn(), show: vi.fn() };
 const mockWorkspace: { workspaceFolders: { uri: { fsPath: string } }[] } = { workspaceFolders: [] };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: mockWindow,
     workspace: mockWorkspace,
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
-jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: jest.fn() }));
-jest.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: jest.fn() } }));
-jest.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: jest.fn() }));
-jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));
-jest.mock('../../../../services/serviceReferences/serviceReferenceGenerator', () => ({ generateServiceReference: jest.fn(), removeServiceReference: jest.fn() }));
-jest.mock('../../../../services/grpc/grpcReferenceService', () => ({ addGrpcReference: jest.fn() }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: vi.fn() } }));
+vi.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: vi.fn() }));
+vi.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: vi.fn() } }));
+vi.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: vi.fn() }));
+vi.mock('../../../../services/tools/dotnetTools', () => ({ findTool: vi.fn(), installTool: vi.fn(), restoreTools: vi.fn() }));
+vi.mock('../../../../services/serviceReferences/serviceReferenceGenerator', () => ({ generateServiceReference: vi.fn(), removeServiceReference: vi.fn() }));
+vi.mock('../../../../services/grpc/grpcReferenceService', () => ({ addGrpcReference: vi.fn() }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -56,7 +58,7 @@ describe('WCF service references', () => {
     const inputBoxes = () => mockWindow.showInputBox.mock.calls.map(([options]: [InputOptions]) => options);
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         mockWindow.withProgress.mockImplementation((_options: unknown, task: () => Promise<unknown>) => task());
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-svcref-')));
         projectPath = path.join(dir, 'App', 'App.csproj');
@@ -71,7 +73,7 @@ describe('WCF service references', () => {
     });
 
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -273,7 +275,7 @@ describe('WCF service references', () => {
 
         it('says what is wrong with a reference whose metadata file is broken', async () => {
             const folder = writeReference('Broken', '{ "ExtendedData": { "inputs": [] } }');
-            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
             await updateServiceReference(folder);
             expect(mockWindow.showErrorMessage).toHaveBeenCalledWith(expect.stringContaining('has no inputs'));
             expect(generateServiceReference).not.toHaveBeenCalled();

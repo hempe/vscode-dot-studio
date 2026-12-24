@@ -1,10 +1,12 @@
-jest.mock('vscode', () => ({
-    window: { createOutputChannel: jest.fn(() => ({ appendLine: jest.fn(), show: jest.fn() })) },
+vi.mock('vscode', () => ({
+    window: { createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })) },
     workspace: { workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
     ProgressLocation: { Notification: 15 },
-    EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+    EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';

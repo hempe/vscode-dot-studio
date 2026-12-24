@@ -1,8 +1,10 @@
 // The NuGet manager keeps its search results across refreshes, walks the list it shows and says when something failed (review A3-3, A3-4, A3-6)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 // vscrui is ESM only: plain stand-ins
-jest.mock('vscrui', () => {
+vi.mock('vscrui', () => {
     const React = require('react');
     return {
         Checkbox: (p: any) => React.createElement('input', { type: 'checkbox', checked: !!p.checked, disabled: p.disabled, onChange: (e: any) => p.onChange?.(e.target.checked) }),
@@ -18,9 +20,9 @@ jest.mock('vscrui', () => {
 (Element.prototype as any).scrollIntoView = () => { };
 
 const mockSent: any[] = [];
-jest.mock('../../../../webview/shared/backend', () => ({
-    ...jest.requireActual('../../../../webview/shared/backend'),
-    sendToNuGetBackend: (message: unknown) => { mockSent.push(message); },
+vi.mock('../../../../webview/shared/backend', async () => ({
+    ...(await vi.importActual('../../../../webview/shared/backend')),
+    sendToNuGetBackend: (message: unknown) => { mockSent.push(message); }
 }));
 
 import { App } from '../../../../webview/nuget-view/App';
@@ -539,18 +541,18 @@ describe('NuGet manager: refresh and package source', () => {
     describe('vulnerable and deprecated packages', () => {
         const installed = (id: string, version: string) => ({ ...pkg(id), currentVersion: version, version });
         const open = () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             mockSent.length = 0;
             const view = render(<App />);
             post({ type: 'nugetData', payload: { installedPackages: [installed('Newtonsoft.Json', '12.0.1'), installed('Serilog', '4.0.0'), installed('WindowsAzure.Storage', '9.3.3')], projects: [project], searchResults: [] } });
             return view;
         };
-        afterEach(() => jest.useRealTimers());
+        afterEach(() => vi.useRealTimers());
 
         it('asks the host once for the advisories after the data, and labels the flagged packages', () => {
             open();
             expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toEqual([]);
-            act(() => { jest.advanceTimersByTime(1000); });
+            act(() => { vi.advanceTimersByTime(1000); });
             expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toHaveLength(1);
 
             post({ type: 'packageAdvisories', payload: { advisories: {
@@ -579,7 +581,7 @@ describe('NuGet manager: refresh and package source', () => {
         });
 
         it('the Vulnerable checkbox lists the transitive packages that are vulnerable too, and opens that section', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { container } = render(<App />);
             post({ type: 'nugetData', payload: {
                 installedPackages: [installed('Serilog', '4.0.0')],
@@ -600,7 +602,7 @@ describe('NuGet manager: refresh and package source', () => {
         });
 
         it('a package used in two versions is flagged when the older one is vulnerable, though the list shows the newest', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { container } = render(<App />);
             post({ type: 'nugetData', payload: {
                 installedPackages: [{ ...installed('Serilog', '4.0.0'), versionsInUse: ['4.0.0'] }],
@@ -617,7 +619,7 @@ describe('NuGet manager: refresh and package source', () => {
         });
 
         it('the details of a transitive package do not list who references it, the project list says how', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { container } = render(<App />);
             post({ type: 'nugetData', payload: {
                 installedPackages: [installed('Serilog', '4.0.0')],

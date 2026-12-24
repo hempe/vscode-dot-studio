@@ -11,7 +11,7 @@ interface FakePanel {
 }
 const mockPanels: FakePanel[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -44,11 +44,13 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '<html></html>' } }));
-jest.mock('../../../../services/entityFramework/efCommands', () => ({}));
-jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/debug/startupState', () => ({ startupState: { project: () => null } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '<html></html>' } }));
+vi.mock('../../../../services/entityFramework/efCommands', () => ({}));
+vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/debug/startupState', () => ({ startupState: { project: () => null } }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { EfFormEnv, openEfForm } from '../../../../webview/providers/EfFormPanel';

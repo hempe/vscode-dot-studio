@@ -1,4 +1,6 @@
 // Temporary solutions: opened from projects without a solution, saved with dotnet where the user wants (runs the .NET SDK)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,7 +13,7 @@ const ui = {
     inputBox: undefined as string | undefined,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -31,9 +33,9 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { SolutionService } from '../../../../services/solution/solutionService';
@@ -54,7 +56,7 @@ let storage: string;
 let app: string;
 
 beforeEach(() => {
-    jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+    vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
     const base = fs.mkdtempSync(path.join(os.tmpdir(), 'temp-solution-service-'));
     repo = path.join(base, 'repo');
     storage = path.join(base, 'storage', 'temp-solutions');

@@ -1,8 +1,9 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     EventEmitter: class { private listeners: Array<(e: unknown) => void> = []; event = (l: (e: unknown) => void) => { this.listeners.push(l); return { dispose: () => { } }; }; fire(e: unknown) { this.listeners.forEach(l => l(e)); } dispose() { } },
     extensions: { getExtension: () => undefined },
     window: { showErrorMessage: async () => undefined },
@@ -45,7 +46,7 @@ import { RunAdapter } from '../../../../../services/debug/run/runWithoutDebugger
 
 describe('the adapter of a run without a debugger', () => {
     const fakeProcess = () => {
-        const child = Object.assign(new EventEmitter(), { pid: 4242, exitCode: null as number | null, stdout: new EventEmitter(), stderr: new EventEmitter(), kill: jest.fn() });
+        const child = Object.assign(new EventEmitter(), { pid: 4242, exitCode: null as number | null, stdout: new EventEmitter(), stderr: new EventEmitter(), kill: vi.fn() });
         return child;
     };
     const setup = (platform: NodeJS.Platform = 'linux') => {
@@ -85,7 +86,7 @@ describe('the adapter of a run without a debugger', () => {
     });
 
     it('Stop ends the process group (Linux, macOS) or the process tree (Windows)', () => {
-        const kill = jest.spyOn(process, 'kill').mockImplementation(() => true);
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
         const linux = setup('linux');
         linux.request('launch');
         linux.request('disconnect');

@@ -1,15 +1,17 @@
 const applied: unknown[] = [];
 const disabled: string[] = [];
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     CodeActionKind: {
         RefactorExtract: 'refactor.extract', RefactorRewrite: 'refactor.rewrite',
         RefactorMove: { value: 'refactor.move', append: (part: string) => `refactor.move.${part}` },
     },
     CodeAction: class { command: unknown; constructor(public title: string, public kind: unknown) {} },
-    window: { showInformationMessage: jest.fn(), showErrorMessage: jest.fn() },
+    window: { showInformationMessage: vi.fn(), showErrorMessage: vi.fn() },
     workspace: { getConfiguration: () => ({ get: (_key: string, fallback: unknown) => (disabled.length > 0 ? disabled : fallback) }) },
 }), { virtual: true });
-jest.mock('../../../../services/refactoring/applyResult', () => ({ applyServerResult: async (...args: unknown[]) => { applied.push(args); return true; } }));
+vi.mock('../../../../services/refactoring/applyResult', () => ({ applyServerResult: async (...args: unknown[]) => { applied.push(args); return true; } }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as vscode from 'vscode';
 import { EXTRACT_LOCAL_FUNCTION_CHECKED, EXTRACT_METHOD_CHECKED, ExtractMethodChecked, editsOf } from '../../../../services/refactoring/extractMethodChecked';
@@ -33,8 +35,8 @@ describe('editsOf', () => {
 });
 
 describe('ExtractMethodChecked', () => {
-    const request = jest.fn();
-    const document = jest.fn();
+    const request = vi.fn();
+    const document = vi.fn();
     const make = (extraction = EXTRACT_METHOD_CHECKED) => new ExtractMethodChecked({ request, document } as never, extraction);
     beforeEach(() => { disabled.length = 0; request.mockReset(); document.mockReset(); applied.length = 0; });
 

@@ -1,11 +1,13 @@
 // The nodes and marks the features add to the Solution Explorer's tree (test projects, Aspire orchestration, Connected Services with
 // service references and gRPC, Dependencies > Packages and Analyzers), built from a real solution on disk the way the webview gets them:
 // the project nodes from the tree service, the children through the expansion service.
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -25,22 +27,22 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 // MSBuild's answer whether a project whose test packages come from a props file is a test project
-const mockConfirm = jest.fn<Promise<boolean>, [string]>();
-jest.mock('../../../../services/testing/testProjects', () => ({
-    ...jest.requireActual('../../../../services/testing/testProjects'),
-    confirmTestProject: (projectPath: string) => mockConfirm(projectPath),
+const mockConfirm = vi.fn<Promise<boolean>, [string]>();
+vi.mock('../../../../services/testing/testProjects', async () => ({
+    ...(await vi.importActual('../../../../services/testing/testProjects')),
+    confirmTestProject: (projectPath: string) => mockConfirm(projectPath)
 }));
 
 // MSBuild's list of analyzers
-jest.mock('../../../../services/diagnostics/analyzers', () => ({
-    ...jest.requireActual('../../../../services/diagnostics/analyzers'),
-    queryAnalyzers: async () => ({ analyzers: ['Microsoft.CodeAnalysis.NetAnalyzers'], generatedDir: undefined }),
+vi.mock('../../../../services/diagnostics/analyzers', async () => ({
+    ...(await vi.importActual('../../../../services/diagnostics/analyzers')),
+    queryAnalyzers: async () => ({ analyzers: ['Microsoft.CodeAnalysis.NetAnalyzers'], generatedDir: undefined })
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -95,9 +97,9 @@ describe('the nodes the features add to the tree', () => {
             + '  <Project Path="Svc/Svc.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n');
 
         mockConfirm.mockResolvedValue(true);
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
-        jest.spyOn(ProjectItemsService.instance, 'get').mockImplementation(projectPath => projectPath === at('Api', 'Api.csproj')
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'get').mockImplementation(projectPath => projectPath === at('Api', 'Api.csproj')
             ? parseMsbuildItems(JSON.stringify({
                 Items: {
                     Compile: [{ Identity: 'Program.cs', FullPath: at('Api', 'Program.cs') }],
@@ -106,7 +108,7 @@ describe('the nodes the features add to the tree', () => {
             }), at('Api'))
             : undefined);
         // Central Package Management: the version is in Directory.Packages.props
-        jest.spyOn(ProjectItemsService.instance, 'packages').mockImplementation(projectPath => projectPath === at('Web', 'Web.csproj')
+        vi.spyOn(ProjectItemsService.instance, 'packages').mockImplementation(projectPath => projectPath === at('Web', 'Web.csproj')
             ? parseMsbuildPackages(JSON.stringify({
                 Properties: { ManagePackageVersionsCentrally: 'true', DirectoryPackagesPropsPath: at('Directory.Packages.props') },
                 Items: {
@@ -116,9 +118,9 @@ describe('the nodes the features add to the tree', () => {
             }), projectPath)
             : undefined);
         solution = new Solution(at('App.slnx'));
-        jest.spyOn(SolutionService, 'getActiveSolution').mockReturnValue(solution);
+        vi.spyOn(SolutionService, 'getActiveSolution').mockReturnValue(solution);
     });
-    afterEach(() => { solution.dispose(); fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); mockConfirm.mockReset(); });
+    afterEach(() => { solution.dispose(); fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); mockConfirm.mockReset(); });
 
     const loaded = async () => {
         await solution.ready;

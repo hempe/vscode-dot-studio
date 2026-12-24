@@ -1,4 +1,6 @@
 // Loading an invalid solution reports why, once, instead of silently showing an empty tree
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +10,7 @@ const ui = {
     folder: '',
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -40,12 +42,12 @@ describe('SolutionService.discoverAndInitializeSolution with an invalid .slnx', 
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'solution-load-')));
         slnxPath = path.join(dir, 'Test.slnx');
         ui.errors = [];
-        jest.spyOn(SolutionDiscovery, 'discoverAndSelectSolution').mockResolvedValue(slnxPath);
+        vi.spyOn(SolutionDiscovery, 'discoverAndSelectSolution').mockResolvedValue(slnxPath);
     });
 
     afterEach(() => {
         SolutionService.dispose();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 

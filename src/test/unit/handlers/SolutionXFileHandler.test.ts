@@ -1,11 +1,12 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SolutionXFileHandler } from '../../../handlers/SolutionXFileHandler';
 import * as fs from 'fs';
 
 // Mock fs
-jest.mock('fs', () => ({
+vi.mock('fs', () => ({
     promises: {
-        readFile: jest.fn(),
-        writeFile: jest.fn(),
+        readFile: vi.fn(),
+        writeFile: vi.fn(),
     },
 }));
 
@@ -15,7 +16,7 @@ describe('SolutionXFileHandler', () => {
 
     beforeEach(() => {
         handler = new SolutionXFileHandler(mockFilePath);
-        jest.clearAllMocks();
+        vi.clearAllMocks();
     });
 
     describe('constructor', () => {

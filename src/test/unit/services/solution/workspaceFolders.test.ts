@@ -2,7 +2,9 @@ const folders = [
     { name: 'web', uri: { fsPath: '/repos/web' } },
     { name: 'api', uri: { fsPath: '/repos/api' } },
 ];
-jest.mock('vscode', () => ({ workspace: { get workspaceFolders() { return folders; } } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { get workspaceFolders() { return folders; } } }), { virtual: true });
+
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { setActiveSolutionPath, solutionWorkspaceFolder, workspaceFolderOf } from '../../../../services/solution/workspaceFolders';
 

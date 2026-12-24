@@ -3,6 +3,8 @@
  * them by their running times (issue #74). Each shard computes the split on its own, so the split has to give every file to
  * exactly one shard, whatever order Jest lists the files in.
  */
+import { describe, expect, it } from "vitest";
+
 import * as path from 'path';
 
 const sequencer = require('../../../../scripts/ci/jestSequencer');

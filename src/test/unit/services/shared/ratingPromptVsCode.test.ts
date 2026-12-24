@@ -1,10 +1,12 @@
 // The review question in VS Code: two minutes after a solution opened, only when due, the right store, and its answers remembered
 const ui = { answer: undefined as string | undefined, asked: [] as string[], opened: [] as string[], scheme: 'vscode' };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     env: { get uriScheme() { return ui.scheme; }, openExternal: async (uri: { value: string }) => { ui.opened.push(uri.value); } },
     Uri: { parse: (value: string) => ({ value }) },
     window: { showInformationMessage: async (message: string) => { ui.asked.push(message); return ui.answer; } },
 }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RatingPrompt } from '../../../../services/shared/ratingPromptVsCode';
 
@@ -18,12 +20,12 @@ const DAY = 24 * 60 * 60 * 1000;
 const due = () => ({ firstUse: Date.now() - 30 * DAY, useDays: ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'], asked: 0 });
 
 describe('RatingPrompt', () => {
-    beforeEach(() => { jest.useFakeTimers(); Object.assign(ui, { answer: undefined, asked: [], opened: [], scheme: 'vscode' }); });
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); Object.assign(ui, { answer: undefined, asked: [], opened: [], scheme: 'vscode' }); });
+    afterEach(() => vi.useRealTimers());
 
     const run = async (state: Memento) => {
         new RatingPrompt(state as never).solutionOpened();
-        await jest.advanceTimersByTimeAsync(2 * 60 * 1000);
+        await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
     };
 
     it('asks nothing on a fresh install', async () => {
@@ -34,11 +36,11 @@ describe('RatingPrompt', () => {
     it('when due, asks once, two minutes after a solution opened, naming the Marketplace in VS Code', async () => {
         const state = new Memento();
         state.values.set('shinobi.rating', due());
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         new RatingPrompt(state as never).solutionOpened();
-        await jest.advanceTimersByTimeAsync(60 * 1000);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
         expect(ui.asked).toEqual([]);
-        await jest.advanceTimersByTimeAsync(60 * 1000);
+        await vi.advanceTimersByTimeAsync(60 * 1000);
         expect(ui.asked).toHaveLength(1);
         expect(ui.asked[0]).toContain('Visual Studio Marketplace');
     });

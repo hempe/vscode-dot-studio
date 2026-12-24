@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -15,7 +16,7 @@ const env = {
     unloaded: [] as string[],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
         getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }),
@@ -35,27 +36,26 @@ jest.mock('vscode', () => ({
     },
 }), { virtual: true });
 
-jest.mock('../../../../../services/debug/monoDebug', () => ({
-    ...jest.requireActual('../../../../../services/debug/monoDebug'),
-    ensureMonoDebugging: async () => env.monoOk,
+vi.mock('../../../../../services/debug/monoDebug', async () => ({
+    ...(await vi.importActual('../../../../../services/debug/monoDebug')),
+    ensureMonoDebugging: async () => env.monoOk
 }));
-jest.mock('../../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return 'Debug'; }, get activePlatform() { return 'Any CPU'; } },
 }));
-jest.mock('../../../../../services/build/dotnetTaskProvider', () => ({
+vi.mock('../../../../../services/build/dotnetTaskProvider', () => ({
     DOTNET_TASK_TYPE: 'shinobi-dotnet',
     createDotnetTask: (definition: any) => ({ definition }),
 }));
-jest.mock('../../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => env.solution },
 }));
-jest.mock('../../../../../services/solution/unloadedProjects', () => ({
+vi.mock('../../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { buildTarget: (solutionPath: string) => solutionPath, isUnloaded: (_solutionPath: string, projectPath: string) => env.unloaded.includes(projectPath) },
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-jest.mock('../../../../../services/debug/launch/targetFramework', () =>
-    require('../../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../../services/debug/launch/targetFramework', async () => require('../../../testSupport/targetPath').withoutMsbuild(await vi.importActual('../../../../../services/debug/launch/targetFramework')));
 
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
 import { startupState } from '../../../../../services/debug/startupState';

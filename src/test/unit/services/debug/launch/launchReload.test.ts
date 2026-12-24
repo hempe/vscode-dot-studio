@@ -7,7 +7,7 @@ const vs = {
     compounds: undefined as unknown,
     asked: [] as Array<{ section: string; scope: unknown }>,
 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getConfiguration: (section: string, scope: unknown) => {
             vs.asked.push({ section, scope });
@@ -16,16 +16,18 @@ jest.mock('vscode', () => ({
     },
 }), { virtual: true });
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { waitForLaunchConfiguration } from '../../../../../services/debug/launch/launchReload';
 
 describe('waitForLaunchConfiguration', () => {
     const folder = { uri: { fsPath: '/work' } } as never;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         Object.assign(vs, { configurations: [], compounds: [], asked: [] });
     });
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     const settled = (promise: Promise<unknown>) => {
         let done = false;
@@ -36,10 +38,10 @@ describe('waitForLaunchConfiguration', () => {
     it('resolves true once VS Code knows the configuration, not before', async () => {
         const wait = waitForLaunchConfiguration(folder, 'Startup', 5000);
         const done = settled(wait);
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(done()).toBe(false);
         vs.configurations = [{ name: 'Attach' }, { name: 'Startup' }];
-        await jest.advanceTimersByTimeAsync(100);
+        await vi.advanceTimersByTimeAsync(100);
         expect(done()).toBe(true);
         expect(await wait).toBe(true);
         expect(vs.asked[0]).toEqual({ section: 'launch', scope: folder });
@@ -52,7 +54,7 @@ describe('waitForLaunchConfiguration', () => {
 
     it('gives up after the deadline (false), so Set as Startup Project never hangs', async () => {
         const wait = waitForLaunchConfiguration(folder, 'Startup', 2000);
-        await jest.advanceTimersByTimeAsync(2100);
+        await vi.advanceTimersByTimeAsync(2100);
         expect(await wait).toBe(false);
     });
 

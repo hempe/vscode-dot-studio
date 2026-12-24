@@ -1,6 +1,8 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: jest.fn() }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: vi.fn() }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';

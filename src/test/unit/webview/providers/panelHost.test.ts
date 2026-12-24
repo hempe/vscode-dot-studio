@@ -1,5 +1,7 @@
 // The editor tabs' shared lifecycle (panelHost.ts): how a tab is made, answers its page, keeps one tab per key, follows the
 // open solution and lets go of everything it listened to when it closes
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -18,9 +20,9 @@ interface FakePanel {
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
-const mockShell = jest.fn((..._args: unknown[]) => '<shell>');
+const mockShell = vi.fn((..._args: unknown[]) => '<shell>');
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (viewType: string, title: string, column: unknown, options: unknown) => {
             let received: Listener[] = [];
@@ -28,7 +30,7 @@ jest.mock('vscode', () => ({
             const panel: FakePanel = {
                 viewType, title, column, options,
                 posted: [],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -49,7 +51,7 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1, Beside: -2 },
     Uri: { joinPath: (base: { path: string }, ...parts: string[]) => ({ path: [base.path, ...parts].join('/') }) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: (...args: unknown[]) => mockShell(...args) } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: (...args: unknown[]) => mockShell(...args) } }));
 
 import { followActiveSolution, OpenPanels, PanelHost } from '../../../../webview/providers/panelHost';
 import type { Logger } from '../../../../core/logger';
@@ -59,13 +61,13 @@ type Req = { type: 'ready' } | { type: 'save' } | { type: 'go' } | { type: 'set'
 const requests: MessageSchema<Req> = { ready: {}, save: {}, go: {}, set: { key: is.string } };
 
 const extensionUri = { path: '/ext' } as never;
-const log = { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn(), trace: jest.fn() } as unknown as Logger & { error: jest.Mock };
+const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn(), trace: vi.fn() } as unknown as Logger & { error: jest.Mock };
 const last = () => mockPanels[mockPanels.length - 1];
-const disposable = () => ({ dispose: jest.fn() });
+const disposable = () => ({ dispose: vi.fn() });
 
 beforeEach(() => {
     mockPanels.length = 0;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 
 describe('PanelHost', () => {
@@ -113,7 +115,7 @@ describe('PanelHost', () => {
     });
 
     it("'log' only logs a failure; a function of its own decides", async () => {
-        const own = jest.fn();
+        const own = vi.fn();
         new PanelHost({ viewType: 'x', title: 'X', extensionUri, log }).onRequest(requests, async () => { throw new Error('a'); }, 'log');
         await last().receive({ type: 'ready' });
         expect(last().posted).toEqual([]);
@@ -135,7 +137,7 @@ describe('PanelHost', () => {
     });
 
     it('a request its contract does not allow is logged and dropped: no handler, no answer, no crash', async () => {
-        const handle = jest.fn();
+        const handle = vi.fn();
         new PanelHost({ viewType: 'x', title: 'X', extensionUri, log }).onRequest(requests, handle);
         for (const request of [{ type: 'installPackage' }, { type: 'set', key: 7 }, { type: 'set' }, 'ready', null, undefined, { type: 'constructor' }]) {
             await expect(last().receive(request)).resolves.toBeDefined();
@@ -160,7 +162,7 @@ describe('PanelHost', () => {
         const host = new PanelHost({ viewType: 'x', title: 'X', extensionUri, log });
         const a = disposable();
         const b = disposable();
-        const closed = jest.fn();
+        const closed = vi.fn();
         host.onRequest(requests, async () => undefined);
         host.register(a, b);
         host.onDidDispose(closed);
@@ -178,7 +180,7 @@ describe('PanelHost', () => {
         const host = new PanelHost({ viewType: 'x', title: 'X', extensionUri, log });
         host.dispose();
         const late = disposable();
-        const closed = jest.fn();
+        const closed = vi.fn();
         expect(host.register(late)).toBe(late);
         host.onDidDispose(closed);
         expect(late.dispose).toHaveBeenCalledTimes(1);
@@ -266,7 +268,7 @@ describe('followActiveSolution', () => {
         const source = fakeSource();
         source.active = 'one';
         const watched: Record<string, { dispose: jest.Mock }> = {};
-        const changed = jest.fn();
+        const changed = vi.fn();
         followActiveSolution(host, source, solution => [watched[solution as string] = disposable()], changed);
         expect(Object.keys(watched)).toEqual(['one']);
         expect(changed).not.toHaveBeenCalled();
@@ -280,7 +282,7 @@ describe('followActiveSolution', () => {
     it('no solution: nothing to watch; closing the tab stops listening to both', () => {
         const host = new PanelHost({ viewType: 'x', title: 'X', extensionUri, log });
         const source = fakeSource();
-        const watch = jest.fn(() => [disposable()]);
+        const watch = vi.fn(() => [disposable()]);
         followActiveSolution(host, source, watch);
         expect(watch).not.toHaveBeenCalled();
         source.active = 'one';

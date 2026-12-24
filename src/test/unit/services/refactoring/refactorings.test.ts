@@ -3,16 +3,16 @@ const typeActions = new Map<string, unknown[]>();
 const typeRuns: Array<[string, unknown[]]> = [];
 const checkedRuns: Array<[string, unknown[]]> = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     CodeActionKind: { RefactorExtract: 'refactor.extract', RefactorRewrite: 'refactor.rewrite', RefactorMove: 'refactor.move' },
     Uri: { joinPath: (base: { fsPath: string }, part: string) => ({ fsPath: `${base.fsPath}/${part}` }) },
 }), { virtual: true });
-jest.mock('../../../../services/refactoring/csharpServer', () => ({
+vi.mock('../../../../services/refactoring/csharpServer', () => ({
     SERVER_EXTENSION_PATHS: ['out/a.dll'],
     CSharpServer: class { constructor(public paths: string[]) { } },
 }));
-jest.mock('../../../../services/refactoring/applyResult', () => ({ showRefactoringFailure: (title: string, error: unknown) => failures.push([title, error]) }));
-jest.mock('../../../../services/refactoring/typeRefactoring', () => ({
+vi.mock('../../../../services/refactoring/applyResult', () => ({ showRefactoringFailure: (title: string, error: unknown) => failures.push([title, error]) }));
+vi.mock('../../../../services/refactoring/typeRefactoring', () => ({
     TypeRefactoring: class {
         constructor(_server: unknown, public spec: { command: string; actionTitle: string }) { }
         async provideCodeActions() { return typeActions.get(this.spec.command) ?? []; }
@@ -22,8 +22,8 @@ jest.mock('../../../../services/refactoring/typeRefactoring', () => ({
         }
     },
 }));
-jest.mock('../../../../services/refactoring/extractMethodChecked', () => {
-    const actual = jest.requireActual('../../../../services/refactoring/extractMethodChecked');
+vi.mock('../../../../services/refactoring/extractMethodChecked', async () => {
+    const actual = await vi.importActual('../../../../services/refactoring/extractMethodChecked');
     return {
         ...actual,
         ExtractMethodChecked: class {
@@ -33,6 +33,8 @@ jest.mock('../../../../services/refactoring/extractMethodChecked', () => {
         },
     };
 });
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Refactorings } from '../../../../services/refactoring/refactorings';
 import { REFACTORING_COMMANDS } from '../../../../services/refactoring/refactoringCommands';
@@ -48,7 +50,7 @@ describe('Refactorings (the refactoring chunk)', () => {
     });
 
     it('has a command for each refactoring that the startup code registers before the chunk loads', () => {
-        const refactorings = new Refactorings(undefined, jest.fn());
+        const refactorings = new Refactorings(undefined, vi.fn());
         expect([...refactorings.commands()].sort()).toEqual([...REFACTORING_COMMANDS].sort());
     });
 
@@ -60,7 +62,7 @@ describe('Refactorings (the refactoring chunk)', () => {
     it('offers the actions of every refactoring, in the order they were registered one by one', async () => {
         typeActions.set('shinobi.refactor.extractInterface', ['interface']);
         typeActions.set('shinobi.refactor.changeSignature', ['signature']);
-        const refactorings = new Refactorings(undefined, jest.fn());
+        const refactorings = new Refactorings(undefined, vi.fn());
         const actions = await refactorings.provideCodeActions({} as never, {} as never, {} as never, {} as never);
         expect(actions).toEqual([
             'checked:shinobi.refactor.extractMethodChecked',
@@ -71,7 +73,7 @@ describe('Refactorings (the refactoring chunk)', () => {
     });
 
     it('runs the refactoring of a command with its arguments', async () => {
-        const refactorings = new Refactorings(undefined, jest.fn());
+        const refactorings = new Refactorings(undefined, vi.fn());
         await refactorings.run('shinobi.refactor.pullUp', ['uri', 'position']);
         await refactorings.run('shinobi.refactor.extractMethodChecked', ['uri', 'range']);
         expect(typeRuns).toEqual([['shinobi.refactor.pullUp', ['uri', 'position']]]);
@@ -79,14 +81,14 @@ describe('Refactorings (the refactoring chunk)', () => {
     });
 
     it('shows a failure under the refactoring\'s title', async () => {
-        const refactorings = new Refactorings(undefined, jest.fn());
+        const refactorings = new Refactorings(undefined, vi.fn());
         await refactorings.run('shinobi.refactor.extractInterface', ['fail']);
         expect(failures).toHaveLength(1);
         expect(failures[0][0]).toMatch(/Extract interface/i);
     });
 
     it('finds the server extension next to the extension', () => {
-        const refactorings = new Refactorings({ fsPath: '/ext' } as never, jest.fn());
+        const refactorings = new Refactorings({ fsPath: '/ext' } as never, vi.fn());
         expect((refactorings.server as unknown as { paths: string[] }).paths).toEqual(['/ext/out/a.dll']);
     });
 });

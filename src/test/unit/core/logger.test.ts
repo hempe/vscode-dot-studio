@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspect } from 'util';
 import { logger, setLogSink } from '../../../core/logger';
 
@@ -43,7 +44,7 @@ describe('logger', () => {
     });
 
     it('logs to the console without a channel (tests, scripts)', () => {
-        const spy = jest.spyOn(console, 'warn').mockImplementation(() => { });
+        const spy = vi.spyOn(console, 'warn').mockImplementation(() => { });
         logger('Build').warn('No solution');
         expect(spy).toHaveBeenCalledWith(expect.stringMatching(/\[WRN\] Build: No solution$/));
         spy.mockRestore();

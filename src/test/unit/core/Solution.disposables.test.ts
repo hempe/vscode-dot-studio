@@ -1,6 +1,8 @@
 // What the Solution subscribes to is released with what it belongs to (architecture findings 4 and 5, 1.9 plan B6): the listeners
 // of the solution file's watcher with that watcher (Save As of a temporary solution, `retarget`, replaces it), the forwarding of
 // a project's events with that project (a project removed from the solution file on disk)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,7 +13,7 @@ interface FakeEmitter { disposed: boolean; subscriptions: Subscription[] }
 const watchers: FakeWatcher[] = [];
 const emitters: FakeEmitter[] = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const subscribe = (list: Subscription[]) => (listener: (value?: unknown) => unknown, thisArg?: unknown, disposables?: Array<{ dispose(): void }>) => {
         const subscription: Subscription = { disposed: false, listener: thisArg ? listener.bind(thisArg) : listener };
         list.push(subscription);
@@ -49,9 +51,9 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../core/Solution';
@@ -71,7 +73,7 @@ describe('the Solution releases what it subscribed to', () => {
     beforeEach(() => {
         watchers.length = 0;
         emitters.length = 0;
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-disposables-')));
         for (const project of ['A/A.csproj', 'B/B.csproj']) {
             fs.mkdirSync(path.join(dir, path.dirname(project)));
@@ -85,7 +87,7 @@ describe('the Solution releases what it subscribed to', () => {
     afterEach(() => {
         solution?.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('retarget twice: one watcher of the solution file and its three listeners are left', async () => {

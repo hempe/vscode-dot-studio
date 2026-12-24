@@ -1,5 +1,7 @@
 // Paste into the folder the item came from, as in Visual Studio: a copy gets "Name - Copy.cs" (no question about replacing the item
 // with itself), a cut leaves everything as it was
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -7,7 +9,7 @@ import * as path from 'path';
 const questions: string[] = [];
 const errors: string[] = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const nodeFs = require('fs');
     return {
         Uri: { file: (p: string) => ({ fsPath: p }) },
@@ -29,7 +31,7 @@ jest.mock('vscode', () => {
         l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_m, i) => String(args[Number(i)])) },
     };
 }, { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { pasteOne } from '../../../../services/solution/actions/fileActions';
 

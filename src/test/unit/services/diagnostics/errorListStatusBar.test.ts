@@ -1,7 +1,7 @@
 const settings: Record<string, unknown> = {};
 const configListeners: ((event: { affectsConfiguration: (key: string) => boolean }) => void)[] = [];
 const items: any[] = [];
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
     DiagnosticTag: { Unnecessary: 1 },
     StatusBarAlignment: { Left: 1, Right: 2 },
@@ -21,6 +21,8 @@ jest.mock('vscode', () => ({
         },
     },
 }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { ErrorListStatusBar, ERROR_LIST_STATUS_BAR_SETTING } from '../../../../services/diagnostics/errorListStatusBar';
 import { collectDiagnostics } from '../../../../services/diagnostics/diagnosticsService';
@@ -76,9 +78,23 @@ describe('Error List in the status bar', () => {
 
     test("counts what the Error List lists: the language server's live results replace the build's for an open file", () => {
         const A = '/repo/Api/A.cs', B = '/repo/Api/B.cs';
-        const uri = (fsPath: string) => ({ fsPath, scheme: 'file' }) as any;
-        const build = (line: number, severity: number) => ({ severity, message: `m${line} [/repo/Api/Api.csproj]`, source: 'cpp', code: 'CS0103', range: { start: { line } } }) as any;
-        const live = (line: number, severity: number) => ({ severity, message: `m${line}`, code: { value: 'CS0103' }, range: { start: { line } } }) as any;
+        const uri = (fsPath: string) => (({
+            fsPath,
+            scheme: 'file'
+        }) as any);
+        const build = (line: number, severity: number) => (({
+            severity,
+            message: `m${line} [/repo/Api/Api.csproj]`,
+            source: 'cpp',
+            code: 'CS0103',
+            range: { start: { line } }
+        }) as any);
+        const live = (line: number, severity: number) => (({
+            severity,
+            message: `m${line}`,
+            code: { value: 'CS0103' },
+            range: { start: { line } }
+        }) as any);
         const set = (...paths: string[]) => new Set(paths.map(p => normalizePath(p)));
         const tracker = new LiveDiagnostics(() => true);
 

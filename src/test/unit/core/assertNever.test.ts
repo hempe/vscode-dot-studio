@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from "vitest";
 import { assertNever } from '../../../core/assertNever';
 
 type Message = { type: 'a' } | { type: 'b' };
@@ -25,13 +26,13 @@ function complete(message: Message, report: (value: unknown) => void): void {
 
 describe('assertNever', () => {
     it('reports, without throwing, a message the switch does not know (an older webview sent it)', () => {
-        const report = jest.fn();
+        const report = vi.fn();
         complete({ type: 'c' } as unknown as Message, report);
         expect(report).toHaveBeenCalledWith({ type: 'c' });
     });
 
     it('lets a known message through without a report', () => {
-        const report = jest.fn();
+        const report = vi.fn();
         complete({ type: 'b' }, report);
         forgotten({ type: 'a' }, report);
         expect(report).not.toHaveBeenCalled();

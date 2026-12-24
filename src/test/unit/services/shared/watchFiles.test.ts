@@ -1,6 +1,8 @@
 // The activation's file watchers (solution, project, launchSettings.json, Directory.Build.props) and their listeners go into the
 // extension's subscriptions (architecture finding 12): before, the three `onDidX(...)` disposables of each watcher were dropped and
 // the listeners only died with their watcher
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -8,7 +10,7 @@ interface FakeListener { listener: (uri: unknown) => unknown; disposed: boolean 
 interface FakeWatcher { glob: unknown; disposed: boolean; listeners: Record<string, FakeListener[]> }
 const watchers: FakeWatcher[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         createFileSystemWatcher: (glob: unknown) => {
             const watcher: FakeWatcher = { glob, disposed: false, listeners: { create: [], change: [], delete: [] } };

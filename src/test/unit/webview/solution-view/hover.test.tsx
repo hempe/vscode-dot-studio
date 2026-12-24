@@ -1,11 +1,13 @@
 // The row under the mouse gets its highlight without rendering the tree (review A3-8)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render } from '@testing-library/react';
 import { SolutionTree } from '../../../../webview/solution-view/components/SolutionTree';
 
 // Every render of a row asks dropRules.isDraggable once (TreeNode is memoized, so it cannot be spied on itself)
-jest.mock('../../../../core/dropRules', () => {
-    const actual = jest.requireActual('../../../../core/dropRules');
-    return { ...actual, isDraggable: jest.fn(actual.isDraggable) };
+vi.mock('../../../../core/dropRules', async () => {
+    const actual = await vi.importActual('../../../../core/dropRules');
+    return { ...actual, isDraggable: vi.fn(actual.isDraggable) };
 });
 const isDraggable = require('../../../../core/dropRules').isDraggable as jest.Mock;
 
@@ -16,11 +18,11 @@ const projects = [
 
 describe('hover in the Solution Explorer', () => {
     // Fake timers: the tree's 100 ms debounces after mounting run by moving the clock, not by waiting for them
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
     const mount = async () => {
         const view = render(<SolutionTree projects={projects} onProjectAction={() => { }} onExpandNode={() => { }} onCollapseNode={() => { }} markers={{} as any} />);
-        await act(async () => { await jest.advanceTimersByTimeAsync(100); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(100); });
         return view;
     };
 

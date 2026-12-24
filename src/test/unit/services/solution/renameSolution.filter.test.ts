@@ -1,9 +1,11 @@
 // Renaming the solution while a solution filter is open: the filter follows the new name and stays open
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: { showErrorMessage: async () => undefined, showWarningMessage: async () => undefined, showInformationMessage: async () => undefined },
     commands: { executeCommand: async () => undefined },
     workspace: { getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }), textDocuments: [] },
@@ -11,7 +13,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 const mockOpened: string[] = [];
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => undefined,
         openSolution: async (p: string) => { mockOpened.push(p); return null; },

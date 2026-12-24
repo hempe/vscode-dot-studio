@@ -3,7 +3,7 @@ const posted: unknown[] = [];
 let receive: (message: unknown) => void = () => undefined;
 let disposeListener: () => void = () => undefined;
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     Uri: { joinPath: (...parts: unknown[]) => parts.join('/') },
     ViewColumn: { Active: -1 },
     window: {
@@ -24,8 +24,10 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 let palette = { keyword: '#569cd6' };
-jest.mock('../../../../services/refactoring/themeColors', () => ({ activeSyntaxPalette: () => palette }));
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '<html></html>' } }));
+vi.mock('../../../../services/refactoring/themeColors', () => ({ activeSyntaxPalette: () => palette }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '<html></html>' } }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import { RefactoringPanel } from '../../../../webview/providers/RefactoringPanel';
 

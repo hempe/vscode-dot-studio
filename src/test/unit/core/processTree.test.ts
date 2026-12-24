@@ -1,4 +1,6 @@
 // Cancel ends a process with everything it started (#43: Cancel in the Testing view during a build left the tools of the build running)
+import { afterEach, describe, expect, it, vi } from "vitest";
+
 import * as childProcess from 'child_process';
 import { execFileInTree, killProcessTree } from '../../../core/processTree';
 
@@ -66,22 +68,22 @@ async function until(condition: () => boolean, ms: number): Promise<boolean> {
 });
 
 describe('killProcessTree', () => {
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     it('on Windows ends the tree with taskkill', () => {
-        const execFile = jest.fn();
+        const execFile = vi.fn();
         killProcessTree(4242, 'win32', execFile as unknown as typeof childProcess.execFile);
         expect(execFile).toHaveBeenCalledWith('taskkill', ['/pid', '4242', '/T', '/F'], expect.any(Function));
     });
 
     it('elsewhere signals the process group', () => {
-        const kill = jest.spyOn(process, 'kill').mockImplementation(() => true);
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
         killProcessTree(4242, 'linux');
         expect(kill).toHaveBeenCalledWith(-4242, 'SIGTERM');
     });
 
     it('after the process itself exited, signals only its group (its pid may be another process by now)', () => {
-        const kill = jest.spyOn(process, 'kill').mockImplementation(() => { throw new Error('ESRCH'); });
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => { throw new Error('ESRCH'); });
         killProcessTree(4242, 'linux', childProcess.execFile, true);
         expect(kill.mock.calls).toEqual([[-4242, 'SIGTERM']]);
     });

@@ -3,7 +3,7 @@ const questions: string[] = [];
 let answer: string | undefined;
 let noTrash = false;
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         fs: {
             delete: async (uri: { fsPath: string }, options: { recursive: boolean; useTrash: boolean }) => {
@@ -17,9 +17,13 @@ jest.mock('vscode', () => ({
     window: { showWarningMessage: async (message: string) => { questions.push(message); return answer; } },
 }), { virtual: true });
 
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { deleteToTrash } from './deleteToTrash';
 
-const uri = (fsPath: string) => ({ fsPath }) as any;
+const uri = (fsPath: string) => (({
+    fsPath
+}) as any);
 
 beforeEach(() => {
     calls.length = 0;
@@ -51,7 +55,7 @@ describe('deleteToTrash', () => {
 
     describe('another failure than a missing trash: its own message, no offer to delete permanently (review of PR #30)', () => {
         const failing = async (error: Error, run: () => Promise<void>) => {
-            const { workspace } = jest.requireMock('vscode');
+            const { workspace } = await vi.importMock('vscode');
             const original = workspace.fs.delete;
             workspace.fs.delete = async () => { throw error; };
             try {
@@ -88,7 +92,7 @@ describe('deleteToTrash', () => {
     it('passes on an error of the permanent delete', async () => {
         noTrash = true;
         answer = 'Delete Permanently';
-        const { workspace } = jest.requireMock('vscode');
+        const { workspace } = await vi.importMock('vscode');
         const original = workspace.fs.delete;
         workspace.fs.delete = async () => { throw new Error('EACCES'); };
         try {

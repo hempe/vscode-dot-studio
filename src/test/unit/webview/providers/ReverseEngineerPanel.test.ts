@@ -1,4 +1,6 @@
 // The Reverse Engineer tab on the host: what happens around Generate (the flows themselves: reverseEngineer.test.ts)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,9 +14,9 @@ interface FakePanel {
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
-const mockShowInformationMessage = jest.fn();
+const mockShowInformationMessage = vi.fn();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: () => {
             const received: Listener[] = [];
@@ -42,29 +44,29 @@ jest.mock('vscode', () => ({
             return panel;
         },
         showInformationMessage: (...args: unknown[]) => mockShowInformationMessage(...args),
-        createOutputChannel: () => ({ appendLine: jest.fn(), show: jest.fn() }),
+        createOutputChannel: () => ({ appendLine: vi.fn(), show: vi.fn() }),
     },
     Uri: { joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }) },
     ViewColumn: { Active: -1 },
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
 
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
     PanelWebview: { getHtmlForWebview: () => '<html></html>' },
 }));
-jest.mock('../../../../services/tools/toolInstallOffer', () => ({}));
-jest.mock('../../../../services/tools/dotnetTools', () => ({}));
-jest.mock('../../../../services/project/items/projectItemsService', () => ({}));
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({}));
-jest.mock('../../../../services/code/namespaceService', () => ({}));
-jest.mock('../../../../services/debug/debugConfigService', () => ({}));
-jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
-jest.mock('../../../../webview/providers/ScaffoldWizardPanel', () => ({ scaffoldDeps: {} }));
+vi.mock('../../../../services/tools/toolInstallOffer', () => ({}));
+vi.mock('../../../../services/tools/dotnetTools', () => ({}));
+vi.mock('../../../../services/project/items/projectItemsService', () => ({}));
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({}));
+vi.mock('../../../../services/code/namespaceService', () => ({}));
+vi.mock('../../../../services/debug/debugConfigService', () => ({}));
+vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
+vi.mock('../../../../webview/providers/ScaffoldWizardPanel', () => ({ scaffoldDeps: {} }));
 
-const mockReverseEngineer = jest.fn();
-jest.mock('../../../../services/entityFramework/reverseEngineer', () => ({
-    ...jest.requireActual('../../../../services/entityFramework/reverseEngineer'),
-    reverseEngineer: (...args: unknown[]) => mockReverseEngineer(...args),
+const mockReverseEngineer = vi.fn();
+vi.mock('../../../../services/entityFramework/reverseEngineer', async () => ({
+    ...(await vi.importActual('../../../../services/entityFramework/reverseEngineer')),
+    reverseEngineer: (...args: unknown[]) => mockReverseEngineer(...args)
 }));
 
 import { openReverseEngineer } from '../../../../webview/providers/ReverseEngineerPanel';
@@ -74,7 +76,7 @@ let project: string;
 
 beforeEach(() => {
     mockPanels.length = 0;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'revenge-'));
     project = path.join(root, 'Shop.csproj');
     fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />\n');

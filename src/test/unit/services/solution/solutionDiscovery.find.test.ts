@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const ui = { picks: 0 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showQuickPick: async (items: any[]) => { ui.picks++; return items[1]; },
     },

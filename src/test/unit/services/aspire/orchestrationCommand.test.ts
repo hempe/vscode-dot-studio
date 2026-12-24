@@ -6,27 +6,29 @@ const ui = {
     errors: [] as string[],
     picks: [] as string[],
 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
-        showInformationMessage: jest.fn(async (message: string, ...rest: unknown[]) => {
+        showInformationMessage: vi.fn(async (message: string, ...rest: unknown[]) => {
             ui.infos.push(message);
             // Modal questions take the next answer; plain messages none
             return typeof rest[0] === 'object' ? ui.answers.shift() : undefined;
         }),
-        showWarningMessage: jest.fn(async (message: string) => { ui.warnings.push(message); return undefined; }),
-        showErrorMessage: jest.fn(async (message: string) => { ui.errors.push(message); return undefined; }),
-        showQuickPick: jest.fn(async (items: { label: string }[]) => { ui.picks.push(items.map(item => item.label).join(',')); return items[items.length - 1]; }),
-        withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+        showWarningMessage: vi.fn(async (message: string) => { ui.warnings.push(message); return undefined; }),
+        showErrorMessage: vi.fn(async (message: string) => { ui.errors.push(message); return undefined; }),
+        showQuickPick: vi.fn(async (items: { label: string }[]) => { ui.picks.push(items.map(item => item.label).join(',')); return items[items.length - 1]; }),
+        withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
     },
     workspace: { textDocuments: openDocuments },
     ProgressLocation: { Notification: 15 },
     env: { language: 'en' },
 }), { virtual: true });
-jest.mock('../../../../services/templates/templateService', () => ({ dotnet: jest.fn() }));
-jest.mock('../../../../services/templates/templateCache', () => ({ readTemplates: jest.fn(), forgetTemplates: jest.fn() }));
-jest.mock('../../../../services/debug/aspire/aspireHints', () => ({ showAppHostHints: jest.fn() }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: {} }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: {} }));
+vi.mock('../../../../services/templates/templateService', () => ({ dotnet: vi.fn() }));
+vi.mock('../../../../services/templates/templateCache', () => ({ readTemplates: vi.fn(), forgetTemplates: vi.fn() }));
+vi.mock('../../../../services/debug/aspire/aspireHints', () => ({ showAppHostHints: vi.fn() }));
+vi.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: {} }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: {} }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -103,7 +105,7 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
                 setStartupProject: async (project, ask, profile) => { startup = { project, ask, profile }; },
             }),
             readTemplates: async () => templatesInstalled ? [template('aspire-apphost'), template('aspire-servicedefaults'), template('webapp')] : [template('webapp')],
-            forgetTemplates: jest.fn(),
+            forgetTemplates: vi.fn(),
             dotnet: fakeDotnet,
             addReference: async (project, reference) => {
                 const relative = path.relative(path.dirname(project), reference);
@@ -348,7 +350,7 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
         });
 
         it('cancelling either pick changes nothing', async () => {
-            const vscode = jest.requireMock('vscode');
+            const vscode = await vi.importMock('vscode');
             appHostProject('A.AppHost');
             appHostProject('B.AppHost');
             defaultsProject('A.ServiceDefaults');
@@ -389,7 +391,7 @@ describe('Add > .NET Aspire Orchestrator Support', () => {
 
         await addAspireOrchestratorSupport(web, deps);
 
-        const { showInformationMessage } = jest.requireMock('vscode').window;
+        const { showInformationMessage } = (await vi.importMock('vscode')).window;
         expect(showInformationMessage.mock.calls.at(-1)[1].detail)
             .toBe('Creates the project Shop.AppHost with dotnet new and adds it to the solution, registers Shop.Web in the AppHost and references ServiceDefaults from it.');
         expect(commands).toEqual([['new', 'aspire-apphost', '-n', 'Shop.AppHost', '-o', path.join(dir, 'Shop.AppHost')]]);

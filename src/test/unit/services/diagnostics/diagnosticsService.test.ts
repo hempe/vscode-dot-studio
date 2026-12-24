@@ -1,8 +1,10 @@
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
     DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
-    extensions: { getExtension: jest.fn() },
+    extensions: { getExtension: vi.fn() },
 }), { virtual: true });
+
+import { describe, expect, it, test, vi } from "vitest";
 
 import * as vscode from 'vscode';
 
@@ -14,9 +16,18 @@ const WITHOUT_INFOS = { errors: true, warnings: true, infos: false };
 
 const Error = 0, Warning = 1, Information = 2, Hint = 3;
 
-const uri = (fsPath: string, scheme = 'file') => ({ fsPath, scheme }) as any;
+const uri = (fsPath: string, scheme = 'file') => (({
+    fsPath,
+    scheme
+}) as any);
 const diag = (severity: number, line: number, message: string, code?: string | { value: string }, tags?: number[]) =>
-    ({ severity, message, code, tags, range: { start: { line } } }) as any;
+    (({
+        severity,
+        message,
+        code,
+        tags,
+        range: { start: { line } }
+    }) as any);
 
 describe('countDiagnostics', () => {
     test('counts errors and warnings per file', () => {
@@ -67,7 +78,13 @@ describe('countDiagnostics', () => {
 describe('collectDiagnostics', () => {
     const at = (line: number, character = 0) => ({ start: { line, character } });
     const full = (severity: number, line: number, message: string, code?: string | { value: string }, tags?: number[]) =>
-        ({ severity, message, code, tags, range: at(line) }) as any;
+        (({
+            severity,
+            message,
+            code,
+            tags,
+            range: at(line)
+        }) as any);
 
     test('lists deduplicated errors, warnings and messages with the project suffix stripped', () => {
         const files = collectForA([

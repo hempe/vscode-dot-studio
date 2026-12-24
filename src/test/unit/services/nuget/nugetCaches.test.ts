@@ -1,5 +1,7 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
-jest.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredentials: jest.fn(), reportRejectedInOutput: jest.fn(), configStartDir: () => '/nowhere' }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredentials: vi.fn(), reportRejectedInOutput: vi.fn(), configStartDir: () => '/nowhere' }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -13,8 +15,8 @@ import { PackageInstalledService } from '../../../../services/nuget/packageInsta
 // Finding 19 of the architecture review: six caches, each with its own invalidation; Refresh reached four of them
 describe('the one invalidation of the NuGet caches', () => {
     it('calls every registered cache, and no longer one that unregistered', async () => {
-        const first = jest.fn();
-        const second = jest.fn(async () => undefined);
+        const first = vi.fn();
+        const second = vi.fn(async () => undefined);
         const stopFirst = onNuGetCachesInvalidated(first);
         const stopSecond = onNuGetCachesInvalidated(second);
         await invalidateNuGetCaches();
@@ -40,7 +42,7 @@ describe('the one invalidation of the NuGet caches', () => {
         let cleared = false;
         const stopSlow = onNuGetCachesInvalidated(() => new Promise<void>(resolve => setTimeout(() => { cleared = true; resolve(); }, 10)));
         const stopBroken = onNuGetCachesInvalidated(() => { throw new Error('broken'); });
-        const after = jest.fn();
+        const after = vi.fn();
         const stopAfter = onNuGetCachesInvalidated(after);
         await invalidateNuGetCaches();
         expect(cleared).toBe(true);
@@ -49,7 +51,7 @@ describe('the one invalidation of the NuGet caches', () => {
     });
 
     it('clears a LookupCache (the hover, underline and version completion of project files)', async () => {
-        const lookup = jest.fn(async () => ({ id: 'Serilog' }));
+        const lookup = vi.fn(async () => ({ id: 'Serilog' }));
         const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 });
         await cache.get('serilog');
         await invalidateNuGetCaches();
@@ -61,7 +63,7 @@ describe('the one invalidation of the NuGet caches', () => {
     it('does not reach a LookupCache once it is disposed', async () => {
         const cache = new LookupCache<{ id: string }>(async () => ({ id: 'Serilog' }), { foundMs: 600_000, failedMs: 30_000 });
         cache.dispose();
-        const clear = jest.spyOn(cache, 'clear');
+        const clear = vi.spyOn(cache, 'clear');
         await invalidateNuGetCaches();
         expect(clear).not.toHaveBeenCalled();
     });
@@ -76,13 +78,13 @@ describe('Refresh and source edits clear all of the NuGet caches', () => {
         service.initializeCache(dir);
     });
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         service.persistentCache = null;
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
     it('the requests, the package details and the service indexes of the V3 client (memory and disk)', async () => {
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (url: any) =>
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (url: any) =>
             url.endsWith('index.json') && !url.includes('/reg/')
                 ? { statusCode: 200, body: JSON.stringify({ resources: [{ '@type': 'RegistrationsBaseUrl', '@id': 'https://feed/reg/' }] }) }
                 : { statusCode: 404, body: '' });
@@ -98,7 +100,7 @@ describe('Refresh and source edits clear all of the NuGet caches', () => {
     });
 
     it('the list of sources', async () => {
-        const read = jest.spyOn(PackageBrowseService as any, 'readPackageSources').mockResolvedValue([]);
+        const read = vi.spyOn(PackageBrowseService as any, 'readPackageSources').mockResolvedValue([]);
         await PackageBrowseService.getPackageSources();
         await PackageBrowseService.getPackageSources();
         expect(read).toHaveBeenCalledTimes(1);
@@ -108,7 +110,7 @@ describe('Refresh and source edits clear all of the NuGet caches', () => {
     });
 
     it('the shared answers of `dotnet list package`', async () => {
-        const list = jest.spyOn(PackageInstalledService as any, 'listProjectPackages').mockResolvedValue([]);
+        const list = vi.spyOn(PackageInstalledService as any, 'listProjectPackages').mockResolvedValue([]);
         await PackageInstalledService.getProjectPackages('/nowhere/App.csproj');
         await PackageInstalledService.getProjectPackages('/nowhere/App.csproj');
         expect(list).toHaveBeenCalledTimes(1);

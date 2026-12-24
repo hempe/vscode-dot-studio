@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {}, Uri: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {}, Uri: {} }), { virtual: true });
+
+import { describe, expect, it, vi } from "vitest";
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 

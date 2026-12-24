@@ -1,4 +1,6 @@
 // Delete and Remove Link on linked files: SolutionActionService with a stubbed solution, on files in a temp folder
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -11,7 +13,7 @@ const ui = {
     picks: [] as string[][],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const nodeFs = require('fs');
     return {
         Uri: { file: (p: string) => ({ fsPath: p }) },
@@ -61,7 +63,7 @@ describe('linked files: Delete and Remove Link', () => {
         fs.mkdirSync(path.dirname(projectPath), { recursive: true });
         fs.writeFileSync(projectPath, content);
         fs.writeFileSync(path.join(dir, name, 'Program.cs'), '');
-        projects.set(projectPath, { name, projectPath, reevaluateItems: jest.fn() });
+        projects.set(projectPath, { name, projectPath, reevaluateItems: vi.fn() });
         items.set(projectPath, parseMsbuildItems(JSON.stringify({
             Items: { Compile: [
                 { Identity: 'Program.cs', FullPath: path.join(dir, name, 'Program.cs') },
@@ -84,13 +86,13 @@ describe('linked files: Delete and Remove Link', () => {
         fs.writeFileSync(shared, 'namespace Shared;\n');
         items = new Map();
         projects = new Map();
-        jest.spyOn(ProjectItemsService.instance, 'get').mockImplementation(projectPath => items.get(projectPath));
+        vi.spyOn(ProjectItemsService.instance, 'get').mockImplementation(projectPath => items.get(projectPath));
         (SolutionService.current as any).activeSolution = { projects };
     });
 
     afterEach(() => {
         (SolutionService.current as any).activeSolution = undefined;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 

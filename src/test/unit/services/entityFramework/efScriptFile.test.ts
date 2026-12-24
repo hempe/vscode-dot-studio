@@ -1,7 +1,9 @@
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/debug/startupState', () => ({ startupState: { project: () => null } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/debug/startupState', () => ({ startupState: { project: () => null } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';

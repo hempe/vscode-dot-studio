@@ -1,11 +1,13 @@
 // The one owner of the startup project (architecture findings #2, #9, #21): read once and cached, read again when launch.json
 // or tasks.json change or after a write of ours, one "startup changed" event, and one debounced invalidation for the
 // sources that make the Startup configuration stale (solution configuration, unloaded projects, settings, ...)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined } }), { virtual: true });
 
 import { readStartupFiles, StartupState } from '../../../../services/debug/startupState';
 import { NO_STARTUP, StartupSnapshot } from '../../../../services/debug/launch/startupBuild';
@@ -21,7 +23,7 @@ describe('StartupState', () => {
     let changes: number;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         folder = '/ws';
         disk = { '/ws': snapshot('/ws/App/App.csproj', 'net10.0') };
         reads = [];
@@ -36,7 +38,7 @@ describe('StartupState', () => {
 
     afterEach(() => {
         state.dispose();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('reads the files once and serves every later read from its cache', () => {
@@ -88,7 +90,7 @@ describe('StartupState', () => {
         state.filesChanged();
         state.filesChanged();
         expect(state.project()).toBe('/ws/App/App.csproj');
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         expect(state.project()).toBe('/ws/Other/Other.csproj');
         expect(reads).toEqual(['/ws', '/ws']);
         expect(changes).toBe(1);
@@ -97,7 +99,7 @@ describe('StartupState', () => {
     it('a file change that leaves the state as it was fires nothing', () => {
         state.project();
         state.filesChanged();
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         expect(changes).toBe(0);
     });
 
@@ -116,7 +118,7 @@ describe('StartupState', () => {
             state.project();
             const done = Promise.all([state.invalidate('configuration'), state.invalidate('unloaded projects'), state.invalidate('settings')]);
             expect(rewrites).toBe(0);
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
             await done;
             expect(rewrites).toBe(1);
             expect(state.framework()).toBe('net9.0');
@@ -126,7 +128,7 @@ describe('StartupState', () => {
         it('fires also when the rewrite changed nothing: what shows the startup state looks again (the solution configuration changed)', async () => {
             state.useRewrite(async () => { rewrites++; });
             const done = state.invalidate('configuration');
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
             await done;
             expect(rewrites).toBe(1);
             expect(changes).toBe(1);
@@ -146,9 +148,9 @@ describe('StartupState', () => {
                 running--;
             });
             const first = state.invalidate('one');
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
             const second = state.invalidate('two');
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
             expect(rewrites).toBe(1);
             release();
             await first;
@@ -160,11 +162,11 @@ describe('StartupState', () => {
         it('a failed rewrite still reads the files and fires, and the next invalidation runs', async () => {
             state.useRewrite(async () => { rewrites++; throw new Error('MSBuild failed'); });
             const done = state.invalidate('configuration');
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
             await expect(done).resolves.toBeUndefined();
             expect(changes).toBe(1);
             const again = state.invalidate('configuration');
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
             await again;
             expect(rewrites).toBe(2);
         });
@@ -172,7 +174,7 @@ describe('StartupState', () => {
         it('without a rewrite (before the activation set it) it only reads the files again', async () => {
             const bare = new StartupState({ folder: () => '/ws', read: () => disk['/ws'], delayMs: 100 });
             const done = bare.invalidate('configuration');
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
             await expect(done).resolves.toBeUndefined();
             bare.dispose();
         });

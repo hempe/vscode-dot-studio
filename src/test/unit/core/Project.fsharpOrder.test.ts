@@ -1,13 +1,15 @@
-jest.mock('vscode', () => {
-    const watcher = () => ({ onDidCreate: jest.fn(), onDidChange: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
+vi.mock('vscode', () => {
+    const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
 }, { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -26,10 +28,10 @@ describe('F# project tree in compile order', () => {
 
     beforeEach(() => {
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'project-fsharp-order-')));
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
     });
-    afterEach(() => { project?.dispose(); fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { project?.dispose(); fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     const open = async (file: string, compile: string[], none: string[] = []) => {
         for (const item of [...compile, ...none]) {
@@ -44,7 +46,7 @@ describe('F# project tree in compile order', () => {
                 None: none.map(item => ({ Identity: item, FullPath: at(item) })),
             },
         }), dir)!;
-        jest.spyOn(ProjectItemsService.instance, 'get').mockImplementation(p => p === projectPath ? items : undefined);
+        vi.spyOn(ProjectItemsService.instance, 'get').mockImplementation(p => p === projectPath ? items : undefined);
         project = new Project(projectPath, { name: path.parse(file).name, path: file, guid: 'g', typeGuid: 't' } as never);
         while (!project.isInitialized) {
             await new Promise(resolve => setTimeout(resolve, 5));

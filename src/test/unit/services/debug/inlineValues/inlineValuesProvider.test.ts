@@ -6,7 +6,7 @@ const mockSettings = {
     disposed: 0,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class DebugStackFrame {
         constructor(public session: unknown, public threadId: number, public frameId: number) {}
     }
@@ -42,6 +42,8 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as vscode from 'vscode';
 import { CSharpInlineValuesProvider, registerInlineValues } from '../../../../../services/debug/inlineValues/inlineValuesProvider';
 
@@ -55,7 +57,7 @@ const source = 'class C\n{\n    void M()\n    {\n        var count = 1;\n       
 
 function sessionWithCount(value: string) {
     return {
-        customRequest: jest.fn(async (command: string) => command === 'scopes'
+        customRequest: vi.fn(async (command: string) => command === 'scopes'
             ? { scopes: [{ variablesReference: 1 }] }
             : { variables: [{ name: 'count [int]', value }] }),
     };
@@ -92,7 +94,7 @@ describe('CSharpInlineValuesProvider session', () => {
 describe('CSharpInlineValuesProvider values', () => {
     it('reads only the cheap scopes with variables, and names only the variables the debugger has', async () => {
         const session = {
-            customRequest: jest.fn(async (command: string, args: { variablesReference?: number }) => command === 'scopes'
+            customRequest: vi.fn(async (command: string, args: { variablesReference?: number }) => command === 'scopes'
                 ? { scopes: [{ variablesReference: 1 }, { variablesReference: 2, expensive: true }, { variablesReference: 0 }] }
                 : { variables: args.variablesReference === 1 ? [{ name: 'other', value: '1' }] : [{ name: 'count', value: '5' }] }),
         };

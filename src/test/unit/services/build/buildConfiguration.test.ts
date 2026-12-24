@@ -1,6 +1,6 @@
 const contexts: Record<string, unknown> = {};
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     commands: {
         executeCommand: async (command: string, key: string, value: unknown) => {
             if (command === 'setContext') {
@@ -9,6 +9,8 @@ jest.mock('vscode', () => ({
         },
     },
 }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuildConfiguration, solutionConfigurations, solutionPlatforms } from '../../../../services/build/buildConfiguration';
 import { SolutionFile } from '../../../../types/solution';

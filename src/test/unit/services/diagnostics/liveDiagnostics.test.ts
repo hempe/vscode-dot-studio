@@ -1,6 +1,8 @@
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
 }), { virtual: true });
+
+import { describe, expect, test, vi } from "vitest";
 
 import { isBuildDiagnostic, LiveDiagnostics } from '../../../../services/diagnostics/liveDiagnostics';
 import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
@@ -8,11 +10,25 @@ import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollu
 const Error = 0, Warning = 1, Hint = 3;
 const A = '/repo/Api/A.cs';
 const B = '/repo/Api/B.cs';
-const uri = (fsPath: string) => ({ fsPath, scheme: 'file' }) as any;
+const uri = (fsPath: string) => (({
+    fsPath,
+    scheme: 'file'
+}) as any);
 const build = (line: number, message: string, severity = Error) =>
-    ({ severity, message: `${message} [/repo/Api/Api.csproj]`, source: 'cpp', code: 'CS0103', range: { start: { line } } }) as any;
+    (({
+        severity,
+        message: `${message} [/repo/Api/Api.csproj]`,
+        source: 'cpp',
+        code: 'CS0103',
+        range: { start: { line } }
+    }) as any);
 const live = (line: number, message: string, severity = Error) =>
-    ({ severity, message, code: { value: 'CS0103' }, range: { start: { line } } }) as any;
+    (({
+        severity,
+        message,
+        code: { value: 'CS0103' },
+        range: { start: { line } }
+    }) as any);
 const files = (...paths: string[]) => new Set(paths.map(p => normalizePath(p)));
 const messages = (entries: readonly (readonly [any, readonly any[]])[], path: string) =>
     entries.filter(([u]) => u.fsPath === path).flatMap(([, ds]) => ds.map(d => d.message));

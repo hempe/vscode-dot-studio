@@ -7,6 +7,8 @@
  * - the chain (src/test/e2e/chain/run.mjs) imports lib.mjs before anything else; a chapter with `ownHome` gets a HOME of its run on top;
  * - Jest's globalSetup (scripts/ci/jestHome.js) does the same for the workers and every dotnet a test starts.
  */
+import { describe, expect, it } from "vitest";
+
 import { spawnSync } from 'child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { tmpdir, userInfo } from 'os';

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const env = {
     /** What `dotnet dev-certs` prints, or an error to fail with */
     output: '[]' as string | Error,
@@ -18,7 +19,7 @@ const env = {
     editorFolder: undefined as { name: string; uri: { fsPath: string } } | undefined,
 };
 
-jest.mock('child_process', () => ({
+vi.mock('child_process', () => ({
     execFile: (_file: string, args: string[], _options: unknown, callback: (error: Error | null, stdout: string) => void) => {
         env.execCalls.push(args);
         const done = () => env.output instanceof Error ? callback(env.output, '') : callback(null, env.output);
@@ -30,7 +31,7 @@ jest.mock('child_process', () => ({
     },
 }));
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getConfiguration: () => ({ get: () => env.setting }),
         get workspaceFolders() { return env.folders; },
@@ -59,16 +60,16 @@ const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0)); // del
 
 /** A fresh module state per test: the check is once per session, kept in the module */
 function load() {
-    jest.resetModules();
+    vi.resetModules();
     return require('../../../../../services/debug/devCert/devCertCheck') as typeof import('../../../../../services/debug/devCert/devCertCheck');
 }
 
 describe('devCertCheck', () => {
     let mod: typeof import('../../../../../services/debug/devCert/devCertCheck');
-    const context = () => ({
+    const context = () => (({
         globalState: { get: () => env.dismissed, update: async (key: string, value: unknown) => { env.updates.push([key, value]); } },
-        subscriptions: [] as unknown[],
-    }) as any;
+        subscriptions: [] as unknown[]
+    }) as any);
 
     beforeEach(() => {
         Object.assign(env, { output: '[]', hold: undefined, execCalls: [], setting: true, dismissed: false, updates: [], warnings: [], infos: [],
@@ -246,7 +247,9 @@ describe('devCertCheck', () => {
         const os = require('os') as typeof import('os');
         const path = require('path') as typeof import('path');
         let workspace: string;
-        const folder = () => ({ uri: { fsPath: workspace } }) as any;
+        const folder = () => (({
+            uri: { fsPath: workspace }
+        }) as any);
         const resolve = (config: Record<string, unknown>) =>
             new mod.DevCertDebugConfigurationProvider().resolveDebugConfiguration(folder(), config as any);
 

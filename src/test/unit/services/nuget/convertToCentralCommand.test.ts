@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ window: {} }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('vscode', () => ({ window: {} }), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { ConvertHost, convertToCentralPackageManagement } from '../../../../services/nuget/convertToCentralCommand';
 import { collectConversionInput, writeConversion } from '../../../../services/nuget/convertToCentralFiles';
@@ -38,12 +39,12 @@ describe('Convert to Central Package Management (the command)', () => {
         a = write('repo/src/A/A.csproj', csproj('    <PackageReference Include="Serilog" Version="3.0.0" />'));
         b = write('repo/src/B/B.csproj', csproj('    <PackageReference Include="Serilog" Version="3.1.1" PrivateAssets="all" />'));
         host = {
-            ask: jest.fn(),
-            refuse: jest.fn().mockResolvedValue(undefined),
-            addSolutionItem: jest.fn().mockResolvedValue(undefined),
-            restore: jest.fn().mockResolvedValue({ success: true, message: 'restored' }),
-            reevaluate: jest.fn().mockResolvedValue(undefined),
-            report: jest.fn().mockResolvedValue(undefined),
+            ask: vi.fn(),
+            refuse: vi.fn().mockResolvedValue(undefined),
+            addSolutionItem: vi.fn().mockResolvedValue(undefined),
+            restore: vi.fn().mockResolvedValue({ success: true, message: 'restored' }),
+            reevaluate: vi.fn().mockResolvedValue(undefined),
+            report: vi.fn().mockResolvedValue(undefined),
         };
     });
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -111,7 +112,7 @@ describe('Convert to Central Package Management (the command)', () => {
     it('writes a project file MSBuild holds open for a moment (Windows: EBUSY) once it is free, instead of undoing the conversion', async () => {
         const realWrite = fs.promises.writeFile;
         let busy = 1;
-        const spy = jest.spyOn(fs.promises, 'writeFile').mockImplementation(async (file, ...rest) => {
+        const spy = vi.spyOn(fs.promises, 'writeFile').mockImplementation(async (file, ...rest) => {
             if (file === a && busy-- > 0) {
                 throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
             }

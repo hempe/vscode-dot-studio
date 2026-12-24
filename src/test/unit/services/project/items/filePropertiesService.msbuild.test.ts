@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: jest.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: vi.fn() } }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';

@@ -1,5 +1,7 @@
 // The vscode glue of the .http client: Send request (variables, environments, secrets, named requests, failures), the response tab,
 // the environment in the status bar, the warnings for undefined variables and the code lenses
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -32,7 +34,7 @@ const on = (name: string) => (listener: Listener) => {
     return { dispose: () => undefined };
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Uri {
         constructor(public scheme: string, public path: string, public query = '') {}
         get fsPath() { return this.path; }
@@ -111,8 +113,8 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-const mockSend = jest.fn();
-jest.mock('./send', () => ({ sendRequest: (...args: unknown[]) => mockSend(...args) }));
+const mockSend = vi.fn();
+vi.mock('./send', () => ({ sendRequest: (...args: unknown[]) => mockSend(...args) }));
 
 import * as vscode from 'vscode';
 import { activateHttpClient } from './httpClientFeature';

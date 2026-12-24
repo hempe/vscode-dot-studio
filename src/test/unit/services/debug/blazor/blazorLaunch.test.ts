@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const settings = { values: {} as Record<string, unknown>, updates: [] as unknown[][] };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getConfiguration: () => ({
             inspect: () => settings.values,

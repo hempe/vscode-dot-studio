@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 
 const env = {
@@ -16,7 +17,7 @@ const env = {
     platform: 'Any CPU',
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         get terminals() { return env.terminals; },
         createTerminal: (options: any) => {
@@ -42,30 +43,30 @@ jest.mock('vscode', () => ({
     ThemeIcon: class { constructor(public id: string) { } },
 }), { virtual: true });
 
-jest.mock('../../../../../services/debug/debugConfigService', () => ({
+vi.mock('../../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: {
         startFramework: async () => env.framework,
         startLaunchProfile: () => env.profile,
     },
 }));
-jest.mock('../../../../../services/debug/startupState', () => ({ startupState: { project: () => env.startupProject } }));
+vi.mock('../../../../../services/debug/startupState', () => ({ startupState: { project: () => env.startupProject } }));
 
 // The shell that runs dotnet watch (its own tests: watchShell.spec.ts; sh on Linux and macOS, PowerShell on Windows; #66)
-jest.mock('../../../../../services/debug/hotReload/watchShell', () => ({
+vi.mock('../../../../../services/debug/hotReload/watchShell', () => ({
     watchShell: (platform: string, command: string, args: string[], message: string) =>
         ({ shellPath: `shell of ${platform}`, shellArgs: [command, message, '--', ...args] }),
 }));
 
-jest.mock('../../../../../services/build/activeBuild', () => ({
+vi.mock('../../../../../services/build/activeBuild', () => ({
     activeProjectBuild: () => ({ configuration: 'Debug', platform: env.platform }),
 }));
 
 const devCertChecks: any[][] = [];
-jest.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
+vi.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
     checkDevCertificateBeforeStart: (profiles: any[]) => { devCertChecks.push(profiles); },
 }));
 
-jest.mock('../../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => ({
             solutionPath: path.resolve('Contoso.slnx'),
@@ -74,7 +75,7 @@ jest.mock('../../../../../services/solution/solutionService', () => ({
     },
 }));
 
-jest.mock('../../../../../services/solution/unloadedProjects', () => ({
+vi.mock('../../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { isUnloaded: (_solution: string, projectPath: string) => env.unloaded.includes(projectPath) },
 }));
 

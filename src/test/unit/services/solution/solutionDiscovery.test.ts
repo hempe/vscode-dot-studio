@@ -1,22 +1,23 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import * as vscode from 'vscode';
 
 // Mock dependencies
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
-        showQuickPick: jest.fn(),
-        showInformationMessage: jest.fn(),
-        showInputBox: jest.fn(),
-        showErrorMessage: jest.fn()
+        showQuickPick: vi.fn(),
+        showInformationMessage: vi.fn(),
+        showInputBox: vi.fn(),
+        showErrorMessage: vi.fn()
     },
-    commands: { executeCommand: jest.fn() }
+    commands: { executeCommand: vi.fn() }
 }), { virtual: true });
 
 describe('SolutionDiscovery', () => {
     let mockVscode: jest.Mocked<typeof vscode>;
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         mockVscode = vscode as jest.Mocked<typeof vscode>;
     });
 

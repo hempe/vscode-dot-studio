@@ -1,8 +1,9 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as path from 'path';
 
 const translated = new Map<string, string>();
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     l10n: {
         t: (message: string, ...args: string[]) => (translated.get(message) ?? message).replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]),
     },
@@ -46,7 +47,7 @@ describe('resxErrorReason', () => {
         const keys: string[] = [];
         translated.clear();
         for (const problem of problems) {
-            const spy = jest.spyOn(require('vscode').l10n, 't');
+            const spy = vi.spyOn(require('vscode').l10n, 't');
             resxErrorReason(new ResxError(problem));
             keys.push(spy.mock.calls[0][0] as string);
             spy.mockRestore();

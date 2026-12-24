@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ window: { showWarningMessage: jest.fn() } }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('vscode', () => ({ window: { showWarningMessage: vi.fn() } }), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { OperationsHost, changePackageVersions } from '../../../../services/nuget/centralPackageOperations';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
@@ -26,16 +27,16 @@ describe('central versions written as properties (real MSBuild)', () => {
             [name, (await service.evaluatePackages(csproj(name)))?.references.map(reference => `${reference.id} ${reference.version}`)])));
     };
     const host = (answer: string | undefined): jest.Mocked<OperationsHost> => ({
-        ask: jest.fn().mockResolvedValue(answer),
-        states: jest.fn().mockImplementation(async () => {
+        ask: vi.fn().mockResolvedValue(answer),
+        states: vi.fn().mockImplementation(async () => {
             const service = new ProjectItemsService();
             return Promise.all(['A', 'B'].map(async name => ({ name, path: csproj(name), packages: await service.evaluatePackages(csproj(name)) })));
         }),
-        install: jest.fn(),
-        uninstall: jest.fn(),
-        restore: jest.fn().mockResolvedValue({ success: true, message: 'restored' }),
-        solutionPath: jest.fn().mockReturnValue(undefined),
-        reevaluate: jest.fn().mockResolvedValue(undefined),
+        install: vi.fn(),
+        uninstall: vi.fn(),
+        restore: vi.fn().mockResolvedValue({ success: true, message: 'restored' }),
+        solutionPath: vi.fn().mockReturnValue(undefined),
+        reevaluate: vi.fn().mockResolvedValue(undefined),
     });
 
     beforeEach(() => {

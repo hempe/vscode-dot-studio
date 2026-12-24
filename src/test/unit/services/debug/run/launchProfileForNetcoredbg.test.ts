@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 // Which C# extensions are installed: the Open VSX one (netcoredbg) and/or Microsoft's
 const installed = new Set<string>();
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     EventEmitter: class { event = () => ({ dispose: () => { } }); fire() { } dispose() { } },
     extensions: { getExtension: (id: string) => (installed.has(id) ? { id } : undefined) },
 }), { virtual: true });

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -5,7 +6,7 @@ import * as path from 'path';
 const ui = { choices: [] as (string | undefined)[], messages: [] as string[], offerDisabled: false };
 const state = new Map<string, unknown>();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'offerSlnxConversion' && ui.offerDisabled ? false : fallback }) },
     window: {
         showInformationMessage: async (message: string, ...items: any[]) => {

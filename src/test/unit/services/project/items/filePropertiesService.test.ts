@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: jest.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: vi.fn() } }), { virtual: true });
+
+import { describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import { FilePropertiesService, evaluateFile, parseFileEvaluation, primaryItemType, type RunMsbuildArgs } from '../../../../../services/project/items/filePropertiesService';
@@ -43,7 +45,7 @@ function fakeIo(initial: string) {
         dirty: false,
         writes: [] as string[],
         failWith: undefined as Error | undefined,
-        read: jest.fn(async (_file: string): Promise<string> => {
+        read: vi.fn(async (_file: string): Promise<string> => {
             if (io.text === undefined) {
                 throw new Error('ENOENT');
             }
@@ -52,7 +54,7 @@ function fakeIo(initial: string) {
         readSync: () => io.text,
         exists: () => io.text !== undefined,
         isDirty: () => io.dirty,
-        write: jest.fn(async (_file: string, before: string, after: string): Promise<void> => {
+        write: vi.fn(async (_file: string, before: string, after: string): Promise<void> => {
             if (io.failWith) {
                 throw io.failWith;
             }
@@ -77,7 +79,7 @@ function fakeMsbuild(answer: (text: string) => string, io: ReturnType<typeof fak
 }
 
 /** knownType: the item type the tree knows (null: the project does not contain the file) */
-const service = (io: ReturnType<typeof fakeIo>, run: RunMsbuildArgs, knownType: string | null = 'None', projectChanged = jest.fn(async () => undefined), file = data) =>
+const service = (io: ReturnType<typeof fakeIo>, run: RunMsbuildArgs, knownType: string | null = 'None', projectChanged = vi.fn(async () => undefined), file = data) =>
     new FilePropertiesService(projectPath, file, io as unknown as PropertiesIo, run, () => knownType ?? undefined, projectChanged);
 
 describe('parseFileEvaluation', () => {
@@ -291,7 +293,7 @@ describe('FilePropertiesService writes', () => {
     it('a value: an Update item, then the project evaluates its items again', async () => {
         const io = fakeIo(project('<PackageReference Include="Serilog" />'));
         const { run } = fakeMsbuild(sdk(), io);
-        const projectChanged = jest.fn(async () => undefined);
+        const projectChanged = vi.fn(async () => undefined);
         const files = service(io, run, 'None', projectChanged);
         await files.evaluate();
         expect(await files.setMetadata('CopyToOutputDirectory', ' PreserveNewest ')).toEqual({ ok: true });
@@ -303,7 +305,7 @@ describe('FilePropertiesService writes', () => {
     it('an unsaved project file is edited in its editor: the items are evaluated again only after the save', async () => {
         const io = fakeIo(project());
         io.dirty = true;
-        const projectChanged = jest.fn(async () => undefined);
+        const projectChanged = vi.fn(async () => undefined);
         await service(io, fakeMsbuild(sdk(), io).run, 'None', projectChanged).setMetadata('Generator', 'ResXFileCodeGenerator');
         expect(io.writes).toHaveLength(1);
         expect(projectChanged).not.toHaveBeenCalled();

@@ -1,4 +1,6 @@
 // Solution folder and solution item actions, run through SolutionActionService against real .sln/.slnx files
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,7 +13,7 @@ const ui = {
     questions: [] as string[],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -40,9 +42,9 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../core/Solution';
@@ -55,7 +57,7 @@ import { ProjectActionCmd } from '../../../types/commands/project-action';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
 // The Projects created here would ask MSBuild for their items (a `dotnet msbuild` per project): not in unit tests
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
 
 // As written by `dotnet new sln` + `dotnet sln add src/Lib/Lib.csproj --solution-folder Libs`
 const slnContent = `

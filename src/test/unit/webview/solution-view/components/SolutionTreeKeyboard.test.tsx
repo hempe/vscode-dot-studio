@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from '@testing-library/react';
 import { SolutionTree } from '../../../../../webview/solution-view/components/SolutionTree';
 import { NodeIdString } from '../../../../../types/nodeId';
@@ -13,8 +14,8 @@ const projects: ProjectNode[] = [{
 }];
 
 describe('SolutionTree keyboard', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     const setup = () => {
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} />);
@@ -42,7 +43,7 @@ describe('SolutionTree keyboard', () => {
         expect(focused()).toBe('Pricing.cs');
 
         // A pause starts a new search, from the next node on (wrapping around)
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         press('a');
         expect(focused()).toBe('App');
         press('a');

@@ -2,6 +2,8 @@
 // createFileSystemWatcher as a string is a glob: a folder named "Contoso [v2]" or "{copy}" never matches it (seen in VS Code with
 // check-watchers-paths.mjs), and VS Code drops events outside the workspace for string patterns. A RelativePattern on the file's folder
 // matches the file name only, whatever the folder is called.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -9,7 +11,7 @@ import * as path from 'path';
 const patterns: unknown[] = [];
 let workspaceFolder: string | undefined;
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -34,16 +36,16 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../core/Solution';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => jest.restoreAllMocks());
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+afterEach(() => vi.restoreAllMocks());
 
 /** Where a pattern points: the folder of a RelativePattern and its glob */
 const target = (pattern: unknown) => {

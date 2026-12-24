@@ -1,10 +1,12 @@
 // Solution.moveToSolutionFolder: drag & drop of projects, solution folders and solution items, on a copy of
 // src/__fixtures__/solution-hierarchy
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -23,15 +25,15 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution, SolutionNodeMove } from '../../../core/Solution';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
 
 const fixture = path.join(__dirname, '../../../__fixtures__/solution-hierarchy');
 

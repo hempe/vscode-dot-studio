@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({ l10n: { t: (message: string) => message, bundle: { 'Hello {0}': '你好 {0}', 'a </script> b': 'x' } } }), { virtual: true });
+vi.mock('vscode', () => ({ l10n: { t: (message: string) => message, bundle: { 'Hello {0}': '你好 {0}', 'a </script> b': 'x' } } }), { virtual: true });
+
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { webviewL10n } from '../../../core/i18n';
 import { resetTranslations, t } from '../../../webview/shared/i18n';

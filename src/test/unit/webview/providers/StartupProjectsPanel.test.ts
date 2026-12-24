@@ -1,4 +1,6 @@
 // The Configure Startup Projects tab on the host: what its messages change (single startup project, profiles) and the state it sends
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as path from 'path';
 
 type Listener = (value: any) => any;
@@ -11,7 +13,7 @@ interface FakePanel {
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
-const mockShowInformationMessage = jest.fn();
+const mockShowInformationMessage = vi.fn();
 const mockListeners: Record<string, Listener[]> = {};
 const mockOn = (name: string) => (listener: Listener) => {
     (mockListeners[name] ??= []).push(listener);
@@ -21,7 +23,7 @@ const fire = (name: string) => [...(mockListeners[name] ?? [])].forEach(listener
 const listening = (name: string) => (mockListeners[name] ?? []).length;
 const mockWatched: string[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -29,7 +31,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -60,31 +62,31 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 let mockSolution: any;
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         onDidChangeActiveSolution: (listener: Listener) => mockOn('activeSolution')(listener),
     },
 }));
 const mockStartupProject: { path?: string } = {};
-jest.mock('../../../../services/debug/launch/launchProfiles', () => ({
+vi.mock('../../../../services/debug/launch/launchProfiles', () => ({
     launchProfileNames: (project: string) => project.endsWith('Web.csproj') ? ['https', 'http'] : [],
 }));
-jest.mock('../../../../services/debug/startupState', () => ({
+vi.mock('../../../../services/debug/startupState', () => ({
     startupState: { project: () => mockStartupProject.path ?? null, invalidate: (reason: string) => mockInvalidateStartup(reason) },
 }));
 const mockUnloaded = new Set<string>();
-jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (_sln: string, project: string) => mockUnloaded.has(project) } }));
+vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (_sln: string, project: string) => mockUnloaded.has(project) } }));
 
 /** The two profile files in memory, and what the startup choice (workspace state) holds */
 const mockFiles: Record<'shared' | 'user', { profiles: any[]; error?: string }> = { shared: { profiles: [] }, user: { profiles: [] } };
 const mockChoice: { active?: { name: string; source: 'shared' | 'user' }; remembered?: string } = {};
-const mockChooseSingle = jest.fn(async () => { mockChoice.active = undefined; });
-const mockChooseProfile = jest.fn(async (_sln: string, active: { name: string; source: 'shared' | 'user' }) => { mockChoice.active = active; });
+const mockChooseSingle = vi.fn(async () => { mockChoice.active = undefined; });
+const mockChooseProfile = vi.fn(async (_sln: string, active: { name: string; source: 'shared' | 'user' }) => { mockChoice.active = active; });
 const mockWrites: Array<{ source: string; names: string[] }> = [];
-jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
+vi.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
     readStartupProfiles: (solutionPath: string) => {
         const base = solutionPath.replace(/\.slnx?$/, '');
         return {
@@ -109,10 +111,10 @@ jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
         chooseProfile: (...args: unknown[]) => (mockChooseProfile as any)(...args),
     },
 }));
-const mockSetStartupProject = jest.fn(async (_solution: unknown, _project: string) => undefined);
-jest.mock('../../../../services/debug/startupProject', () => ({ setStartupProject: (solution: unknown, project: string) => mockSetStartupProject(solution, project) }));
-const mockInvalidateStartup = jest.fn(async (_reason: string) => undefined);
-jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({
+const mockSetStartupProject = vi.fn(async (_solution: unknown, _project: string) => undefined);
+vi.mock('../../../../services/debug/startupProject', () => ({ setStartupProject: (solution: unknown, project: string) => mockSetStartupProject(solution, project) }));
+const mockInvalidateStartup = vi.fn(async (_reason: string) => undefined);
+vi.mock('../../../../services/debug/startupProfiles/startProfile', () => ({
     currentSingle: () => ({ projectPath: 'single' }),
 }));
 
@@ -142,7 +144,7 @@ const lastState = () => [...panel().posted].reverse().find(message => message.ty
 /** The types of the messages the panel sent */
 const types = () => panel().posted.map(message => message.type);
 
-beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
     mockSolution = fakeSolution('Shop');
     mockFiles.shared = { profiles: [] };
@@ -152,7 +154,7 @@ beforeEach(() => {
     mockStartupProject.path = undefined;
     mockUnloaded.clear();
     mockWrites.length = 0;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 afterEach(() => {
     mockPanels.forEach(open => open.dispose());

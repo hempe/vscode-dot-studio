@@ -1,27 +1,29 @@
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
-        withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-        showInformationMessage: jest.fn(),
-        showWarningMessage: jest.fn(),
-        showErrorMessage: jest.fn(),
+        withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+        showInformationMessage: vi.fn(),
+        showWarningMessage: vi.fn(),
+        showErrorMessage: vi.fn(),
     },
     ProgressLocation: { Notification: 15 },
-    Uri: { joinPath: jest.fn(() => ({})) },
+    Uri: { joinPath: vi.fn(() => ({})) },
 }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
-jest.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
-jest.mock('../../../../services/nuget/nugetManagerService', () => ({
-    NuGetManagerService: { getSolutionNuGetData: jest.fn(), getProjectNuGetData: jest.fn() },
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
+vi.mock('../../../../services/nuget/nugetManagerService', () => ({
+    NuGetManagerService: { getSolutionNuGetData: vi.fn(), getProjectNuGetData: vi.fn() },
 }));
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
-    changePackageVersions: jest.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
-    consolidatePackages: jest.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
-    uninstallPackages: jest.fn(),
-    setUpdatesBlocked: jest.fn().mockResolvedValue({ cancelled: false, results: [] }),
-    solutionProjectStates: jest.fn().mockResolvedValue([{ name: 'A', path: '/repo/A/A.csproj' }, { name: 'B', path: '/repo/B/B.csproj' }]),
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
+    changePackageVersions: vi.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
+    consolidatePackages: vi.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
+    uninstallPackages: vi.fn(),
+    setUpdatesBlocked: vi.fn().mockResolvedValue({ cancelled: false, results: [] }),
+    solutionProjectStates: vi.fn().mockResolvedValue([{ name: 'A', path: '/repo/A/A.csproj' }, { name: 'B', path: '/repo/B/B.csproj' }]),
 }));
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
@@ -45,14 +47,14 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         const webview = {
             options: {},
             html: '',
-            postMessage: jest.fn(),
-            onDidReceiveMessage: jest.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }),
+            postMessage: vi.fn(),
+            onDidReceiveMessage: vi.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }),
         };
         const panel = {
             webview,
             active: true,
-            onDidDispose: jest.fn(),
-            onDidChangeViewState: jest.fn((listener: (event: unknown) => void) => { viewState = listener; }),
+            onDidDispose: vi.fn(),
+            onDidChangeViewState: vi.fn((listener: (event: unknown) => void) => { viewState = listener; }),
         };
         const document = { uri: { toString: () => 'untitled:NuGet.nuget', query: 'context=solution&target=%2Frepo%2FApp.sln' } };
         await provider.resolveCustomTextEditor(document as any, panel as any, {} as any);
@@ -66,12 +68,12 @@ describe('NuGetCustomEditorProvider refreshes', () => {
 
     let subscription: { dispose: jest.Mock };
     beforeEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         packagesVersion = 1;
         installedVersion = '1.0.0';
-        subscription = { dispose: jest.fn() };
-        jest.spyOn(ProjectItemsService.instance, 'onDidEvaluate').mockImplementation(listener => { evaluated = listener; return subscription; });
-        jest.spyOn(ProjectItemsService.instance, 'packagesVersion').mockImplementation(() => packagesVersion);
+        subscription = { dispose: vi.fn() };
+        vi.spyOn(ProjectItemsService.instance, 'onDidEvaluate').mockImplementation(listener => { evaluated = listener; return subscription; });
+        vi.spyOn(ProjectItemsService.instance, 'packagesVersion').mockImplementation(() => packagesVersion);
         (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementation(async () => ({
             installedPackages: [{ id: 'Serilog', currentVersion: installedVersion }],
             outdatedPackages: [],
@@ -80,7 +82,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
             projects: [],
         }));
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     test('after Consolidate the Installed data is sent again, with the new versions', async () => {
         const { webview, receive } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
@@ -102,7 +104,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('Block Updates (right-click a package row) blocks it in the solution\'s projects of the manager in front, then shows the new data', async () => {
-        const { setUpdatesBlocked } = jest.requireMock('../../../../services/nuget/centralPackageOperations');
+        const { setUpdatesBlocked } = await vi.importMock('../../../../services/nuget/centralPackageOperations');
         const provider = new NuGetCustomEditorProvider({} as any, {} as any);
         const { webview } = await openEditor(provider);
         installedVersion = '[1.0.0]';
@@ -114,8 +116,8 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('a failed Block Updates says why', async () => {
-        const { setUpdatesBlocked } = jest.requireMock('../../../../services/nuget/centralPackageOperations');
-        const { window } = jest.requireMock('vscode');
+        const { setUpdatesBlocked } = await vi.importMock('../../../../services/nuget/centralPackageOperations');
+        const { window } = await vi.importMock('vscode');
         setUpdatesBlocked.mockResolvedValueOnce({ cancelled: false, results: [{ success: false, message: 'Error installing Serilog: offline' }] });
         await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
 
@@ -125,7 +127,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('an evaluation with new package versions refreshes the open editors once, with their prerelease choice', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const provider = new NuGetCustomEditorProvider({} as any, {} as any);
         evaluated('/repo/App/App.csproj');
         const { webview, receive } = await openEditor(provider);
@@ -135,7 +137,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
 
         // Same packages: nothing to show
         evaluated('/repo/App/App.csproj');
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(NuGetManagerService.getSolutionNuGetData).not.toHaveBeenCalled();
 
         // Directory.Packages.props changed: two projects evaluated, one refresh
@@ -143,7 +145,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         installedVersion = '2.0.0';
         evaluated('/repo/App/App.csproj');
         evaluated('/repo/Lib/Lib.csproj');
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         await flush();
         expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledTimes(1);
         expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true, { transitiveDetails: false });
@@ -231,7 +233,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('coming to the front re-checks the props files no watcher sees', async () => {
-        const onFocus = jest.fn().mockResolvedValue(undefined);
+        const onFocus = vi.fn().mockResolvedValue(undefined);
         const { viewState } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any, onFocus));
         viewState({ webviewPanel: { active: false } });
         expect(onFocus).not.toHaveBeenCalled();
@@ -240,7 +242,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('dispose ends the evaluation subscription and a pending refresh', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const provider = new NuGetCustomEditorProvider({} as any, {} as any);
         await openEditor(provider);
         (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockClear();
@@ -248,7 +250,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         evaluated('/repo/App/App.csproj');
         provider.dispose();
         expect(subscription.dispose).toHaveBeenCalled();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         await flush();
         expect(NuGetManagerService.getSolutionNuGetData).not.toHaveBeenCalled();
     });

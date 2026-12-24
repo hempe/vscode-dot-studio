@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -22,14 +23,14 @@ const answer = (kind: 'warning' | 'info') => async (text: string, ...buttons: st
     return env.answers.shift();
 };
 
-jest.mock('../../../../../services/tools/toolInstallOffer', () => ({
+vi.mock('../../../../../services/tools/toolInstallOffer', () => ({
     ensureTool: async (request: unknown) => {
         env.toolRequests.push(request);
         return env.installScope;
     },
 }));
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => env.extensions.includes(id) ? { id } : undefined },
     window: { showWarningMessage: answer('warning'), showInformationMessage: answer('info') },
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
@@ -43,7 +44,7 @@ jest.mock('vscode', () => ({
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 
 function load() {
-    jest.resetModules();
+    vi.resetModules();
     return require('../../../../../services/debug/aspire/aspireHints') as typeof import('../../../../../services/debug/aspire/aspireHints');
 }
 

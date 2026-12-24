@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({ commands: { executeCommand: jest.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ commands: { executeCommand: vi.fn() } }), { virtual: true });
+
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as vscode from 'vscode';
 import { ShowAllFiles } from '../../../../services/solution/showAllFiles';
@@ -34,7 +36,7 @@ describe('ShowAllFiles', () => {
 
     test('toggle does nothing before a solution is set', async () => {
         const state = memento();
-        const update = jest.spyOn(state, 'update');
+        const update = vi.spyOn(state, 'update');
         ShowAllFiles.initialize(state as never);
         expect(await ShowAllFiles.toggle()).toBe(false);
         expect(update).not.toHaveBeenCalled();

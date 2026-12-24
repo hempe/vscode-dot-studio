@@ -19,7 +19,7 @@ interface FakePanel {
 const panels: FakePanel[] = [];
 const watched: string[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -27,7 +27,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 closed: false,
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 posted: [] as any[],
                 webview: {
                     html: '',
@@ -46,7 +46,7 @@ jest.mock('vscode', () => ({
             panels.push(panel);
             return panel;
         },
-        showTextDocument: jest.fn(async () => undefined),
+        showTextDocument: vi.fn(async () => undefined),
     },
     workspace: {
         createFileSystemWatcher: (pattern: { base: string; pattern: string }) => {
@@ -61,28 +61,30 @@ jest.mock('vscode', () => ({
         },
         onDidSaveTextDocument: on('save'),
         onDidChangeTextDocument: on('edit'),
-        openTextDocument: jest.fn(async (file: string) => ({ uri: { fsPath: file } })),
+        openTextDocument: vi.fn(async (file: string) => ({ uri: { fsPath: file } })),
     },
     RelativePattern: class { constructor(readonly base: string, readonly pattern: string) { } },
     Range: class { constructor(readonly startLine: number, readonly startCharacter: number, readonly endLine: number, readonly endCharacter: number) { } },
     ViewColumn: { Beside: -2 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
-jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
 const ownFiles = new Set<string>();
-jest.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
+vi.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
 let mockSolution: { solutionPath: string; projects: Map<string, { reevaluateItems: jest.Mock }>; onDidChange(listener: Listener): { dispose(): void } } | undefined;
 const solutionOf = (solutionPath: string, projects: string[]) =>
-    ({ solutionPath, projects: new Map(projects.map(project => [project, { reevaluateItems: jest.fn(async () => undefined) }])), onDidChange: on(`solutionChange:${solutionPath}`) });
+    ({ solutionPath, projects: new Map(projects.map(project => [project, { reevaluateItems: vi.fn(async () => undefined) }])), onDidChange: on(`solutionChange:${solutionPath}`) });
 let mockSwitching = false;
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         onDidChangeActiveSolution: (listener: Listener) => on('activeSolution')(listener),
         get switching() { return mockSwitching; },
     },
 }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -108,11 +110,11 @@ function fakeService(projectPath: string, file: string, projectChanged: () => Pr
         projectPath,
         file,
         projectChanged,
-        read: jest.fn(async () => state(file, 'pending')),
-        evaluate: jest.fn(async () => state(file, 'done')),
-        invalidate: jest.fn(),
-        setItemType: jest.fn(async () => ({ ok: true })),
-        setMetadata: jest.fn(async () => ({ ok: false, message: '{0} changed while saving. Try again.', messageArgs: ['App.csproj'] })),
+        read: vi.fn(async () => state(file, 'pending')),
+        evaluate: vi.fn(async () => state(file, 'done')),
+        invalidate: vi.fn(),
+        setItemType: vi.fn(async () => ({ ok: true })),
+        setMetadata: vi.fn(async () => ({ ok: false, message: '{0} changed while saving. Try again.', messageArgs: ['App.csproj'] })),
     };
 }
 

@@ -1,4 +1,6 @@
 // A webview that fails shows why instead of a blank page (C# Solution Explorer's #21 and #57 had blank views no test caught)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
@@ -8,8 +10,8 @@ import { mount } from '../../../../webview/shared/mount';
 const Broken = (): React.ReactElement => { throw new Error('boom in render'); };
 
 describe('mount', () => {
-    beforeEach(() => { document.body.innerHTML = '<div id="root"></div>'; jest.spyOn(console, 'error').mockImplementation(() => { }); });
-    afterEach(() => jest.restoreAllMocks());
+    beforeEach(() => { document.body.innerHTML = '<div id="root"></div>'; vi.spyOn(console, 'error').mockImplementation(() => { }); });
+    afterEach(() => vi.restoreAllMocks());
 
     it('renders the app into #root', async () => {
         await act(async () => { mount(<p>hello</p>); });

@@ -1,5 +1,7 @@
 // The Exception Settings page: Visual Studio's layout (Break When Thrown checkboxes, the Additional Actions column, a row's context
 // for the native context menu), search and filter, selection, keys, the add row, the stop and the notes
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/exception-settings/App';
 import type { ExceptionRowContext, ExceptionSettingsRequest, ExceptionSettingsState } from '../../../../types/exceptionSettings';
@@ -43,7 +45,7 @@ beforeEach(() => {
     Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.textContent ?? ''); };
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 function setup(state: ExceptionSettingsState = baseState()) {
     sent = [];

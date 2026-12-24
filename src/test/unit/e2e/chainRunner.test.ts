@@ -3,6 +3,8 @@
  * operations on a temp repository, the scenario key, the process filter of a reset). The modules are ESM, so each case runs in a node
  * child process, as files.test.ts does (so jsdom, the default environment, is fine: jest.setup.js needs its window).
  */
+import { describe, expect, it } from "vitest";
+
 import { execFile, execFileSync } from 'child_process';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';

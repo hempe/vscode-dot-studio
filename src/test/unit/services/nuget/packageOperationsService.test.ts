@@ -1,6 +1,11 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
-jest.mock('../../../../services/nuget/dotnetCli', () => ({ ...jest.requireActual('../../../../services/nuget/dotnetCli'), execDotnet: jest.fn() }));
-jest.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedInOutput: jest.fn() }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('../../../../services/nuget/dotnetCli', async () => ({
+    ...(await vi.importActual('../../../../services/nuget/dotnetCli')),
+    execDotnet: vi.fn()
+}));
+vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedInOutput: vi.fn() }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { reportRejectedInOutput } from '../../../../services/nuget/feedAuth';

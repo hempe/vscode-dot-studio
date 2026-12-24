@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { Select } from '../../../../webview/shared/Select';
 
 const options = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }, { value: 'c', label: 'Gamma' }];
 
-function setup(onChange = jest.fn()) {
+function setup(onChange = vi.fn()) {
     const Host = () => {
         const [value, setValue] = useState('a');
         return <Select aria-label="Letter" value={value} options={options} onChange={v => { onChange(v); setValue(v); }} />;

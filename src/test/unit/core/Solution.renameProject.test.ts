@@ -1,10 +1,12 @@
 // Solution.renameProject is all or nothing (review A1-15): when the solution file or a referencing project cannot be written (read-only,
 // locked by another program on Windows), the project file gets its old name back and every file written so far its old text
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -26,16 +28,16 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../core/Solution';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => jest.restoreAllMocks());
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+afterEach(() => vi.restoreAllMocks());
 
 const project = (refs: string[] = []) => `<Project Sdk="Microsoft.NET.Sdk">\r\n  <ItemGroup>\r\n${refs.map(r => `    <ProjectReference Include="${r}" />\r\n`).join('')}  </ItemGroup>\r\n</Project>\r\n`;
 

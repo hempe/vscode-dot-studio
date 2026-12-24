@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const contexts = new Map<string, unknown>();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     commands: {
         executeCommand: async (command: string, key: string, value: unknown) => {
             if (command === 'setContext') {

@@ -19,7 +19,7 @@ const mockState = {
     result: { code: 0, output: 'done' },
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: () => {
             const received: Listener[] = [];
@@ -59,17 +59,17 @@ jest.mock('vscode', () => ({
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
 
-jest.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html></html>' } }));
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html></html>' } }));
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => mockState.solution ? { solutionPath: '/s/App.sln' } : undefined, onDidChangeActiveSolution: () => ({ dispose() {} }) },
 }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ workspaceFolderOf: () => ({ uri: { fsPath: '/s' } }) }));
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
-jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: {} }));
-jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: async () => undefined }));
-jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: {} }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ workspaceFolderOf: () => ({ uri: { fsPath: '/s' } }) }));
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
+vi.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: {} }));
+vi.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: async () => undefined }));
+vi.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: {} }));
 let mockInstallDone: ((result: unknown) => void) | undefined;
-jest.mock('../../../../services/tools/dotnetTools', () => ({
+vi.mock('../../../../services/tools/dotnetTools', () => ({
     installTool: (id: string, scope: string, options: { version?: string }) => {
         mockState.calls.push(`install ${id} ${scope} ${options.version ?? ''}`.trim());
         return id === 'slow' ? new Promise(resolve => { mockInstallDone = resolve; }) : Promise.resolve(mockState.result);
@@ -77,18 +77,20 @@ jest.mock('../../../../services/tools/dotnetTools', () => ({
     updateTool: async (id: string, scope: string, options: { from: string; version?: string }) => { mockState.calls.push(`update ${id} ${scope} ${options.from}>${options.version}`); return mockState.result; },
     uninstallTool: async (id: string, scope: string) => { mockState.calls.push(`uninstall ${id} ${scope}`); return mockState.result; },
 }));
-jest.mock('../../../../services/tools/toolInstallOffer', () => ({
+vi.mock('../../../../services/tools/toolInstallOffer', () => ({
     showFailure: async (message: string) => { mockState.failures.push(message); },
     restoreWithProgress: async (cwd: string) => { mockState.calls.push(`restore ${cwd}`); if (mockState.result.code !== 0) { throw new Error('restore failed'); } },
     toolsOutput: () => ({ appendLine: () => undefined }),
 }));
-const mockReadCommands = jest.fn();
-jest.mock('../../../../services/tools/toolsCatalog', () => ({
-    ...jest.requireActual('../../../../services/tools/toolsCatalog'),
+const mockReadCommands = vi.fn();
+vi.mock('../../../../services/tools/toolsCatalog', async () => ({
+    ...(await vi.importActual('../../../../services/tools/toolsCatalog')),
     readToolsState: async () => ({ tools: [] }),
     readToolCommands: (...args: unknown[]) => mockReadCommands(...args),
-    searchTools: async (query: string) => { if (query === 'bad') { throw new Error('feed down'); } return [{ id: query }]; },
+    searchTools: async (query: string) => { if (query === 'bad') { throw new Error('feed down'); } return [{ id: query }]; }
 }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DotnetToolsPanel } from '../../../../webview/providers/DotnetToolsPanel';
 
@@ -165,7 +167,7 @@ describe('Manage .NET Tools', () => {
     it('restore: busy around it, the state again also when it fails (the failure is the handler\'s error)', async () => {
         await panel.receive({ type: 'restore' });
         mockState.result = { code: 1, output: '' };
-        const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await panel.receive({ type: 'restore' });
         logged.mockRestore();
         expect(mockState.calls).toEqual(['restore /s', 'restore /s']);
@@ -208,7 +210,7 @@ describe('Manage .NET Tools', () => {
 
     it('without a solution: show says to open one, and a request to an open tab is an error', async () => {
         mockState.solution = false;
-        const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await panel.receive({ type: 'ready' });
         logged.mockRestore();
         expect(panel.posted).toEqual([{ type: 'error', message: 'No solution is open.' }]);

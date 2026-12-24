@@ -1,4 +1,4 @@
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const items: any[] = [];
     return {
         items,
@@ -12,6 +12,8 @@ jest.mock('vscode', () => {
         },
     };
 }, { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as vscode from 'vscode';
 import { TestRunStatus } from '../../../../services/testing/testRunStatus';
@@ -31,16 +33,16 @@ describe('TestRunStatus (the status bar item of a test run)', () => {
     const clock = () => now;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         mock.items.length = 0;
         now = 0;
     });
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('shows while the run runs, estimating before it has a basis', () => {
         const status = new TestRunStatus(store(), [], clock);
         status.expect(['a', 'b', 'c']);
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
 
         const [item] = mock.items;
         expect(item.visible).toBe(true);
@@ -57,7 +59,7 @@ describe('TestRunStatus (the status bar item of a test run)', () => {
 
         now = 30_000;
         status.result('a', 30_000);
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(shown()).toBe('Tests: 1/3 · about 2 min left');
         status.end();
     });
@@ -70,7 +72,7 @@ describe('TestRunStatus (the status bar item of a test run)', () => {
         status.result('t0', 100);
         now = 80_000;
         for (let i = 1; i <= 10; i++) status.result(`t${i}`, 100);
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
 
         // 10 tests in 20 s since the first result, 39 left: 78 s, about 1 min
         expect(shown()).toBe('Tests: 11/50 · about 1 min left');
@@ -82,11 +84,11 @@ describe('TestRunStatus (the status bar item of a test run)', () => {
         const status = new TestRunStatus(store(durations), [], clock);
         status.expect(['a']);
         status.projectStarted(true);
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(shown()).toBe('Tests: 0/1 · running…');
 
         status.projectEnded(true);
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(shown()).toBe('Tests: 0/1 · less than a minute left');
         status.end();
     });
@@ -97,7 +99,7 @@ describe('TestRunStatus (the status bar item of a test run)', () => {
         status.result('a', 5);
         status.result('a', 5);
         status.result('b', 5);
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
 
         expect(shown()).toMatch(/^Tests: 2\/2 · /);
         status.end();
@@ -111,7 +113,7 @@ describe('TestRunStatus (the status bar item of a test run)', () => {
         status.result('b');
 
         status.end();
-        jest.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(5000);
 
         expect(mock.items[0].disposed).toBe(true);
         expect(durations.saved).toEqual([{ run: 1, tests: { a: { ms: 120, seen: 1 } } }]);

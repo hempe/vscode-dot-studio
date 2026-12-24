@@ -1,12 +1,14 @@
 // Cut on several selected nodes: projects and solution folders go to the solution clipboard (Paste moves them in the solution),
 // never to the file clipboard (a Paste into a folder would move the .csproj files on disk)
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: { showWarningMessage: async () => undefined, showErrorMessage: async () => undefined },
     workspace: { fs: {} },
     Uri: { file: (p: string) => ({ fsPath: p }) },
     l10n: { t: (message: string) => message },
 }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleMultiAction } from '../../../../services/solution/actions/multiSelect';
 import { clipboard, solutionClipboard } from '../../../../services/solution/actions/fileActions';

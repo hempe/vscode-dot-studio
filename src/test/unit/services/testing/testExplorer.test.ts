@@ -1,8 +1,9 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as net from 'net';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Collection {
         private readonly map = new Map<string, any>();
         constructor(private readonly owner?: any) { }
@@ -1577,7 +1578,7 @@ describe('testBuildArgs (the build before a test run)', () => {
 
     it('runs in a process tree that Cancel ends as a whole, not through execFile\'s signal, which ends dotnet only (#43)', async () => {
         const processTree = require('../../../../core/processTree');
-        const inTree = jest.spyOn(processTree, 'execFileInTree').mockImplementation((...args: unknown[]) => {
+        const inTree = vi.spyOn(processTree, 'execFileInTree').mockImplementation((...args: unknown[]) => {
             (args[4] as (error: Error | null, stdout: string, stderr: string) => void)(null, 'Build succeeded.', '');
             return undefined as never;
         });

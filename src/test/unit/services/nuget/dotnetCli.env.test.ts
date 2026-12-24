@@ -1,9 +1,11 @@
 // The extension's `dotnet` gets the extension host's HOME (and USERPROFILE) unchanged: NuGet finds the user's NuGet.Config, package
 // cache and its own state below it, and with no home folder it writes .local/share/NuGet/Migrations into the working folder instead
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 
-jest.mock('child_process', () => ({
-    execFile: jest.fn((_file: string, _args: string[], _options: unknown, callback: (error: Error | null, result: { stdout: string; stderr: string }) => void) => {
+vi.mock('child_process', () => ({
+    execFile: vi.fn((_file: string, _args: string[], _options: unknown, callback: (error: Error | null, result: { stdout: string; stderr: string }) => void) => {
         callback(null, { stdout: '', stderr: '' });
     }),
 }));
@@ -37,11 +39,11 @@ describe('execDotnet keeps the home folder', () => {
     });
 });
 
-describe('the extension\'s processes keep the home folder', () => {
+describe('the extension\'s processes keep the home folder', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const fs = jest.requireActual('fs') as typeof import('fs');
+    const fs = await vi.importActual('fs') as typeof import('fs');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const path = jest.requireActual('path') as typeof import('path');
+    const path = await vi.importActual('path') as typeof import('path');
     const src = path.resolve(__dirname, '../../../..');
 
     /** Calls that start a process with an `env: {...}` that does not start from process.env (so HOME and USERPROFILE would be gone) */

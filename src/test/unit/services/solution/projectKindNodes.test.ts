@@ -1,9 +1,11 @@
 // The tree tells the webview which projects are web and test projects (their icons), from a real solution on disk
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -22,9 +24,9 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -51,7 +53,7 @@ describe('project kinds in the tree', () => {
     };
 
     beforeEach(() => {
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'project-kind-nodes-')));
         const write = (relative: string, text: string) => {
             fs.mkdirSync(path.dirname(path.join(dir, relative)), { recursive: true });
@@ -62,7 +64,7 @@ describe('project kinds in the tree', () => {
         write('Lib/Lib.csproj', '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
         write('App.slnx', '<Solution>\n  <Project Path="Web/Web.csproj" />\n  <Project Path="Tests/Tests.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n');
     });
-    afterEach(() => { solution?.dispose(); solution = undefined; fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { solution?.dispose(); solution = undefined; fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     it('marks the web project and the test project, not the library', async () => {
         const projects = ((await SolutionTreeService.buildSolutionTree(await open()))[0].children ?? []) as ProjectNode[];

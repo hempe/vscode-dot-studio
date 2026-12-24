@@ -1,6 +1,8 @@
 // activate() with a fake VS Code: the wiring that only the real editor used to show (architecture findings 8, 10, 12; plan step 7).
 // Every command of package.json is registered once, everything registered is released with the extension, the Solution Explorer
 // shows without taking the focus at start (bbdf3c38), F5 checks the HTTPS development certificate (#50).
+import { afterEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,7 +13,7 @@ const mockRegistrations: Registration[] = [];
 const mockExecuted: { command: string; args: unknown[] }[] = [];
 const mockConfiguration: Record<string, unknown> = {};
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     let next = 0;
     /** A stand-in for any part of the API the test does not look at: callable, constructible, every property another stand-in */
     const stand = (): any => new Proxy(function () { /* stand-in */ }, {
@@ -294,17 +296,17 @@ describe('activate', () => {
         const document = { languageId: 'csharp', uri: { scheme: 'file', fsPath: path.join(os.tmpdir(), 'App', 'Lib', 'Class1.cs') } };
         const switched = () => mockExecuted.filter(entry => entry.command === 'csharp.changeProjectContext').map(entry => entry.args[1]);
 
-        afterEach(() => jest.restoreAllMocks());
+        afterEach(() => vi.restoreAllMocks());
 
         it('switches the open files to the picked framework, refreshes the tree, and Auto switches nothing back', async () => {
             activateOnce();
-            jest.spyOn(SolutionService, 'getActiveSolution').mockReturnValue({
+            vi.spyOn(SolutionService, 'getActiveSolution').mockReturnValue({
                 solutionPath,
                 projects: new Map([[projectPath, { name: 'Lib', projectPath, frameworks: ['net8.0', 'net10.0'] }]]),
                 // Without a pick, the startup project's framework
                 getActiveFramework: () => 'net8.0',
             } as never);
-            const refresh = jest.spyOn(SolutionWebviewProvider.prototype, 'refresh').mockImplementation(() => undefined);
+            const refresh = vi.spyOn(SolutionWebviewProvider.prototype, 'refresh').mockImplementation(() => undefined);
             (vscode.workspace as unknown as { textDocuments: unknown[] }).textDocuments = [document];
             try {
                 // Auto first: a switch it made (to the startup project's net8.0) would come before the pick's

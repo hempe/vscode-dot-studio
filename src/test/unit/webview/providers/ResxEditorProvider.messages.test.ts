@@ -11,14 +11,14 @@ const mockVscode: {
     documents: new Map(),
     applies: true,
     listeners: {},
-    executeCommand: jest.fn(),
-    showInputBox: jest.fn(),
-    writeFile: jest.fn(),
+    executeCommand: vi.fn(),
+    showInputBox: vi.fn(),
+    writeFile: vi.fn(),
 };
 
 interface MockDocument { uri: { fsPath: string; path: string; scheme: string; toString(): string; with(change: { path: string }): unknown }; text: string; isDirty: boolean; getText(): string; positionAt(offset: number): number; save(): Promise<boolean> }
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => undefined };
     class WorkspaceEdit {
         public size = 0;
@@ -68,7 +68,9 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import * as os from 'os';

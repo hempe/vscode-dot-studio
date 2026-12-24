@@ -1,11 +1,13 @@
 // The Test Explorer end to end with real dotnet: xUnit v3 and MSTest runner projects, built, discovered and run
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { cannotRun } from '../../testSupport/cannotRun';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Collection {
         private readonly map = new Map<string, any>();
         constructor(private readonly owner?: any) { }
@@ -176,7 +178,7 @@ public class MultiTests
 };
 
 describe('Test Explorer with dotnet', () => {
-    jest.setTimeout(600000);
+    vi.setTimeout(600000);
     let dir: string;
 
     beforeAll(() => {

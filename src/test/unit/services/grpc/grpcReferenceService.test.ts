@@ -1,10 +1,12 @@
-jest.mock('vscode', () => ({
-    window: { createOutputChannel: jest.fn(() => ({ appendLine: jest.fn(), show: jest.fn() })) },
+vi.mock('vscode', () => ({
+    window: { createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })) },
     workspace: { workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
     ProgressLocation: { Notification: 15 },
-    EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+    EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { spawnSync } from 'child_process';
 import { describeWithDotnet, hasDotnet, withDotnet } from '../../testSupport/dotnet';
@@ -602,10 +604,10 @@ describeWithDotnet('addGrpcReference to a project with an older Google.Protobuf,
 });
 
 describe('vscodeGrpcHost.dependencyMinimum', () => {
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     test('the highest lower bound over the target frameworks of that version; undefined without such a dependency', async () => {
-        jest.spyOn(PackageBrowseService, 'getPackageDetails').mockResolvedValue({
+        vi.spyOn(PackageBrowseService, 'getPackageDetails').mockResolvedValue({
             id: 'Grpc.AspNetCore', currentVersion: '2.84.0', dependencies: {
                 '2.84.0': [{ id: 'Google.Protobuf', range: '[3.30.0, )' }, { id: 'google.protobuf', range: '[3.35.1, )' }, { id: 'Grpc.Tools', range: '[2.84.0, )' }],
             },

@@ -1,13 +1,15 @@
 // The activation's startup wiring (src/activation/startup.ts): what makes the Startup configuration stale, the tree's bold startup
 // project and the status bar. These were closures and static listeners in activate() and activation/state.ts, seen only in the real editor.
+import { describe, expect, it, vi } from "vitest";
+
 import { extensionsChanged, registerStartup, StartupDeps, unloadedProjectsChanged } from '../../../activation/startup';
 
 /** A fake event: records its listener, `fire` calls it */
 function fakeEvent<T = void>() {
     const listeners: ((value: T) => unknown)[] = [];
-    const subscribe = jest.fn((listener: (value: T) => unknown) => {
+    const subscribe = vi.fn((listener: (value: T) => unknown) => {
         listeners.push(listener);
-        return { dispose: jest.fn(() => { listeners.splice(listeners.indexOf(listener), 1); }) };
+        return { dispose: vi.fn(() => { listeners.splice(listeners.indexOf(listener), 1); }) };
     });
     return Object.assign(subscribe, { fire: (value: T) => listeners.forEach(listener => listener(value)), listeners });
 }
@@ -22,20 +24,20 @@ function fakeDeps(overrides: Partial<StartupDeps> = {}) {
         extensions: fakeEvent(),
         configuration: fakeEvent<{ affectsConfiguration(section: string): boolean }>(),
     };
-    const statusBar = { refresh: jest.fn(), dispose: jest.fn() };
+    const statusBar = { refresh: vi.fn(), dispose: vi.fn() };
     const base = {
-        startup: { project: jest.fn((): string | null => '/repo/Web/Web.csproj'), invalidate: jest.fn(async () => undefined), onDidChange: events.startupChanged },
+        startup: { project: vi.fn((): string | null => '/repo/Web/Web.csproj'), invalidate: vi.fn(async () => undefined), onDidChange: events.startupChanged },
         buildConfigurationChanged: events.buildConfiguration,
         startupChoiceChanged: events.startupChoice,
         unloadedProjectsChanged: events.unloadedProjects,
         unloadedVisibilityChanged: events.unloadedVisibility,
         extensionsChanged: events.extensions,
         configurationChanged: events.configuration,
-        isAspireAppHost: jest.fn(() => false),
-        activeSolution: jest.fn(() => ({ solutionPath: '/repo/App.sln', projects: new Map([['/repo/Web/Web.csproj', {}], ['/repo/Lib/Lib.csproj', {}]]) })),
-        applyUnloadedToLanguageServer: jest.fn(async () => undefined),
-        refreshTree: jest.fn(),
-        createStatusBar: jest.fn(() => statusBar),
+        isAspireAppHost: vi.fn(() => false),
+        activeSolution: vi.fn(() => ({ solutionPath: '/repo/App.sln', projects: new Map([['/repo/Web/Web.csproj', {}], ['/repo/Lib/Lib.csproj', {}]]) })),
+        applyUnloadedToLanguageServer: vi.fn(async () => undefined),
+        refreshTree: vi.fn(),
+        createStatusBar: vi.fn(() => statusBar),
     };
     const deps = { ...base, ...overrides } as typeof base;
     return { deps, events, statusBar };
@@ -98,7 +100,7 @@ describe('unloadedProjectsChanged', () => {
     });
 
     it('without a solution the language server is left alone', () => {
-        const { deps } = fakeDeps({ activeSolution: jest.fn(() => undefined) });
+        const { deps } = fakeDeps({ activeSolution: vi.fn(() => undefined) });
         unloadedProjectsChanged(deps);
         expect(deps.startup.invalidate).toHaveBeenCalledWith('unloaded projects');
         expect(deps.applyUnloadedToLanguageServer).not.toHaveBeenCalled();
@@ -107,7 +109,7 @@ describe('unloadedProjectsChanged', () => {
 
 describe('extensionsChanged', () => {
     it('an Aspire AppHost as startup project: the Startup configuration is written again (it starts through the Aspire extension)', () => {
-        const { deps } = fakeDeps({ isAspireAppHost: jest.fn(() => true) });
+        const { deps } = fakeDeps({ isAspireAppHost: vi.fn(() => true) });
         extensionsChanged(deps);
         expect(deps.startup.invalidate).toHaveBeenCalledWith('extensions changed');
     });

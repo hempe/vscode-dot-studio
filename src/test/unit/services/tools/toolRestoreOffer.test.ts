@@ -1,16 +1,18 @@
 // After a clone: one message offering `dotnet tool restore` when the manifest's tools are not restored
 const mockWindow = {
-    showInformationMessage: jest.fn(),
-    showErrorMessage: jest.fn(),
-    withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-    createOutputChannel: jest.fn(() => ({ appendLine: jest.fn(), show: jest.fn() })),
+    showInformationMessage: vi.fn(),
+    showErrorMessage: vi.fn(),
+    withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+    createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })),
 };
-jest.mock('vscode', () => ({ window: mockWindow, workspace: { workspaceFolders: [] }, ProgressLocation: { Notification: 15 } }), { virtual: true });
-jest.mock('../../../../services/tools/dotnetTools', () => ({
-    ...jest.requireActual('../../../../services/tools/dotnetTools'),
-    restoreTools: jest.fn(),
-    isToolRestored: jest.fn(),
+vi.mock('vscode', () => ({ window: mockWindow, workspace: { workspaceFolders: [] }, ProgressLocation: { Notification: 15 } }), { virtual: true });
+vi.mock('../../../../services/tools/dotnetTools', async () => ({
+    ...(await vi.importActual('../../../../services/tools/dotnetTools')),
+    restoreTools: vi.fn(),
+    isToolRestored: vi.fn()
 }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -21,7 +23,7 @@ import { offerToolRestore, restoreToolsCommand } from '../../../../services/tool
 describe('offering dotnet tool restore', () => {
     let repo: string;
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         repo = fs.mkdtempSync(path.join(os.tmpdir(), 'restore-'));
         fs.writeFileSync(path.join(repo, 'dotnet-tools.json'), JSON.stringify({ version: 1, isRoot: true, tools: {
             'dotnet-ef': { version: '8.0.0', commands: ['dotnet-ef'] }, csharpier: { version: '1.0.0', commands: ['csharpier'] },

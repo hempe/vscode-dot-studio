@@ -1,6 +1,7 @@
+import { describe, expect, test, vi } from "vitest";
 import { render, screen } from '@testing-library/react';
 // vscrui ships ES modules only: plain stand-ins for the controls these components use
-jest.mock('vscrui', () => {
+vi.mock('vscrui', () => {
     const React = require('react');
     return {
         Dropdown: () => null,
@@ -38,7 +39,7 @@ describe('the details pane\'s install button (#125)', () => {
 
     const actions = (selected: string[], version: string | null) => (
         <PackageActions selectedPackage={newtonsoft} selectedVersion={version} selectedProjects={new Set(selected)} initializing={false} projects={projects}
-            onVersionChange={jest.fn()} onInstallUpdate={jest.fn()} onUninstall={jest.fn()} getVersionOptions={() => []} />
+            onVersionChange={vi.fn()} onInstallUpdate={vi.fn()} onUninstall={vi.fn()} getVersionOptions={() => []} />
     );
     const primary = () => screen.getAllByRole('button')[0] as HTMLButtonElement;
 

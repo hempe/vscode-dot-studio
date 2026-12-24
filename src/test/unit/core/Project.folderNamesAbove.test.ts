@@ -3,16 +3,18 @@
 // absolute path outside one. Nuke's build/_build.csproj, a repository under ~/coverage/ or ~/build/ got no live updates.
 const workspaceFolders: { uri: { fsPath: string } }[] = [];
 
-jest.mock('vscode', () => {
-    const watcher = () => ({ onDidCreate: jest.fn(), onDidChange: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
+vi.mock('vscode', () => {
+    const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders, getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders, getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
 }, { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -50,13 +52,13 @@ describe.each([
             workspaceFolders.push({ uri: { fsPath: path.join(root, workspaceFolder) } });
         }
         ProjectItemsService.instance.invalidate(projectPath);
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }] },
         }), dir));
     });
-    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); jest.restoreAllMocks(); workspaceFolders.length = 0; });
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); vi.restoreAllMocks(); workspaceFolders.length = 0; });
 
     const newProject = async () => {
         const project = new Project(projectPath, { name: 'App', path: 'App.csproj', guid: 'g', typeGuid: 't' } as never);
@@ -72,13 +74,13 @@ describe.each([
         const file = path.join(dir, relative);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, '');
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             await project.handleFileCreated({ fsPath: file });
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             return evaluate.mock.calls.length;
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     };
 
@@ -88,7 +90,7 @@ describe.each([
 
     test('an edit of the project file is read again', async () => {
         const project = await newProject();
-        const parse = jest.spyOn(project as unknown as { parseProjectFile(): Promise<void> }, 'parseProjectFile');
+        const parse = vi.spyOn(project as unknown as { parseProjectFile(): Promise<void> }, 'parseProjectFile');
         fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup /></Project>');
         await project.handleFileChanged({ fsPath: projectPath });
         expect(parse).toHaveBeenCalledTimes(1);

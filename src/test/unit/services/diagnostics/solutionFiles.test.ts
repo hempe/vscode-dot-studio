@@ -1,8 +1,9 @@
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}), { virtual: true });
 const active = { solution: undefined as unknown };
 const unloaded = new Set<string>();
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => active.solution } }));
-jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (_: string, project: string) => unloaded.has(project) } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => active.solution } }));
+vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (_: string, project: string) => unloaded.has(project) } }));
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 import { activeSolutionFiles } from '../../../../services/diagnostics/solutionFiles';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
@@ -27,10 +28,10 @@ describe('activeSolutionFiles', () => {
             [core, items(path.dirname(core), [{ Identity: 'Orders\\Order.cs', FullPath: order }, { Identity: '..\\Shared\\Money.cs', FullPath: shared, Link: 'Money.cs' }])],
             [web, items(path.dirname(web), [{ Identity: 'Program.cs', FullPath: path.join(root, 'Shop.Web', 'Program.cs') }])],
         ]);
-        jest.spyOn(ProjectItemsService.instance, 'get').mockImplementation(project => lists.get(project));
-        jest.spyOn(ProjectItemsService.instance, 'version').mockImplementation(project => lists.has(project) ? 1 : 0);
+        vi.spyOn(ProjectItemsService.instance, 'get').mockImplementation(project => lists.get(project));
+        vi.spyOn(ProjectItemsService.instance, 'version').mockImplementation(project => lists.has(project) ? 1 : 0);
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     it('lists the files of each project, a linked file at its own path', () => {
         const files = activeSolutionFiles();

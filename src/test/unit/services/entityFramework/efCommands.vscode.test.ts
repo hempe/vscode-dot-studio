@@ -1,22 +1,22 @@
 // The VS Code side of the Entity Framework commands (efCommands.ts: vscodeDeps and efToolDeps): what the user sees and
 // which dotnet processes and tasks start; the flow itself is in efCommands.test.ts with replaced deps
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Task { constructor(public definition: unknown, public scope: unknown, public name: string, public source: string, public execution: unknown, public problemMatchers: unknown) { } }
     class ProcessExecution { constructor(public process: string, public args: string[], public options: unknown) { } }
     const file = (fsPath: string) => ({ fsPath, toString: () => fsPath });
     return {
         window: {
-            showInputBox: jest.fn(),
-            showQuickPick: jest.fn(),
-            showWarningMessage: jest.fn(),
-            showErrorMessage: jest.fn(),
-            showSaveDialog: jest.fn(),
-            showTextDocument: jest.fn(),
-            withProgress: jest.fn((_options: unknown, task: () => unknown) => task()),
-            createOutputChannel: jest.fn(),
+            showInputBox: vi.fn(),
+            showQuickPick: vi.fn(),
+            showWarningMessage: vi.fn(),
+            showErrorMessage: vi.fn(),
+            showSaveDialog: vi.fn(),
+            showTextDocument: vi.fn(),
+            withProgress: vi.fn((_options: unknown, task: () => unknown) => task()),
+            createOutputChannel: vi.fn(),
         },
-        workspace: { openTextDocument: jest.fn(async (options: unknown) => options) },
-        tasks: { executeTask: jest.fn() },
+        workspace: { openTextDocument: vi.fn(async (options: unknown) => options) },
+        tasks: { executeTask: vi.fn() },
         Task,
         ProcessExecution,
         TaskScope: { Workspace: 'workspace' },
@@ -24,22 +24,24 @@ jest.mock('vscode', () => {
         Uri: { file, joinPath: (base: { fsPath: string }, name: string) => file(`${base.fsPath}/${name}`) },
     };
 }, { virtual: true });
-jest.mock('../../../../services/nuget/dotnetCli', () => ({
-    ...jest.requireActual('../../../../services/nuget/dotnetCli'),
-    execDotnet: jest.fn(),
+vi.mock('../../../../services/nuget/dotnetCli', async () => ({
+    ...(await vi.importActual('../../../../services/nuget/dotnetCli')),
+    execDotnet: vi.fn()
 }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
-jest.mock('../../../../services/debug/startupState', () => ({ startupState: { project: jest.fn(() => null) } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: jest.fn(() => undefined) }));
-jest.mock('../../../../services/entityFramework/efToolVersion', () => ({
-    ...jest.requireActual('../../../../services/entityFramework/efToolVersion'),
-    ensureEfTool: jest.fn(async () => true),
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: vi.fn() } }));
+vi.mock('../../../../services/debug/startupState', () => ({ startupState: { project: vi.fn(() => null) } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: vi.fn(() => undefined) }));
+vi.mock('../../../../services/entityFramework/efToolVersion', async () => ({
+    ...(await vi.importActual('../../../../services/entityFramework/efToolVersion')),
+    ensureEfTool: vi.fn(async () => true)
 }));
-jest.mock('../../../../services/tools/toolInstallOffer', () => ({ ensureTool: jest.fn(), showFailure: jest.fn(), toolsOutput: jest.fn() }));
-jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), updateTool: jest.fn() }));
-jest.mock('../../../../services/project/items/projectItemsService', () => ({ ProjectItemsService: { instance: { evaluatePackages: jest.fn() } } }));
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { getPackageDetails: jest.fn() } }));
-jest.mock('../../../../features/loaders', () => ({ featureContext: jest.fn() }));
+vi.mock('../../../../services/tools/toolInstallOffer', () => ({ ensureTool: vi.fn(), showFailure: vi.fn(), toolsOutput: vi.fn() }));
+vi.mock('../../../../services/tools/dotnetTools', () => ({ findTool: vi.fn(), updateTool: vi.fn() }));
+vi.mock('../../../../services/project/items/projectItemsService', () => ({ ProjectItemsService: { instance: { evaluatePackages: vi.fn() } } }));
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { getPackageDetails: vi.fn() } }));
+vi.mock('../../../../features/loaders', () => ({ featureContext: vi.fn() }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -61,7 +63,7 @@ import { featureContext } from '../../../../features/loaders';
 const window = vscode.window as unknown as Record<string, jest.Mock>;
 const exec = execDotnet as jest.Mock;
 const executeTask = vscode.tasks.executeTask as unknown as jest.Mock;
-const output = { appendLine: jest.fn(), show: jest.fn() };
+const output = { appendLine: vi.fn(), show: vi.fn() };
 
 let root: string;
 let data: string;
@@ -99,7 +101,7 @@ function lastTask() {
 }
 
 beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ef-vscode-'));
     data = project('Data', true);
     web = project('Web', true);
@@ -309,7 +311,7 @@ describe('dotnet-ef for the Entity Framework commands (efToolDeps)', () => {
 
     it('updates the tool with progress, writes the output, and shows a failure', async () => {
         const deps = await toolDeps();
-        const tools = { appendLine: jest.fn(), show: jest.fn() };
+        const tools = { appendLine: vi.fn(), show: vi.fn() };
         (toolsOutput as jest.Mock).mockReturnValue(tools);
         (updateTool as jest.Mock).mockResolvedValueOnce({ code: 0, output: 'Tool updated.' });
         await expect(deps.update('/w', 'global', '9.0.5', '10.0.1')).resolves.toBe(true);

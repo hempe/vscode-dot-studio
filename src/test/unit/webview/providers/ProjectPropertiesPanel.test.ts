@@ -19,7 +19,7 @@ interface FakePanel {
 const panels: FakePanel[] = [];
 const watched: string[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -27,7 +27,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 closed: false,
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 posted: [] as any[],
                 webview: {
                     html: '',
@@ -46,9 +46,9 @@ jest.mock('vscode', () => ({
             panels.push(panel);
             return panel;
         },
-        showTextDocument: jest.fn(async () => ({ revealRange: jest.fn() })),
-        showInformationMessage: jest.fn(),
-        showQuickPick: jest.fn(),
+        showTextDocument: vi.fn(async () => ({ revealRange: vi.fn() })),
+        showInformationMessage: vi.fn(),
+        showQuickPick: vi.fn(),
         activeTextEditor: undefined,
     },
     workspace: {
@@ -64,7 +64,7 @@ jest.mock('vscode', () => ({
         },
         onDidSaveTextDocument: on('save'),
         onDidChangeTextDocument: on('edit'),
-        openTextDocument: jest.fn(async (file: string) => ({ uri: { fsPath: file } })),
+        openTextDocument: vi.fn(async (file: string) => ({ uri: { fsPath: file } })),
     },
     RelativePattern: class { constructor(readonly base: string, readonly pattern: string) { } },
     Range: class { constructor(readonly startLine: number, readonly startCharacter: number, readonly endLine: number, readonly endCharacter: number) { } },
@@ -73,24 +73,26 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
-jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug', onDidChange: (listener: Listener) => on('configuration')(listener) } }));
 const ownFiles = new Set<string>();
-jest.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
+vi.mock('../../../../services/shared/ownWrites', () => ({ OwnWrites: { isOwn: (file: string) => ownFiles.has(file) } }));
 /** The active solution: its projects, and `solutionChange:<path>` fires its onDidChange */
 let mockSolution: { solutionPath: string; projects: Map<string, unknown>; onDidChange(listener: Listener): { dispose(): void } } | undefined;
 const solutionOf = (solutionPath: string, projects: string[]) =>
     ({ solutionPath, projects: new Map(projects.map(project => [project, {}])), onDidChange: on(`solutionChange:${solutionPath}`) });
 /** SolutionService.switching: another solution is being opened in place of the active one */
 let mockSwitching = false;
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         onDidChangeActiveSolution: (listener: Listener) => on('activeSolution')(listener),
         get switching() { return mockSwitching; },
     },
 }));
-jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: () => false } }));
+vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: () => false } }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as vscode from 'vscode';
 import { waitFor } from '@testing-library/react';
@@ -109,19 +111,19 @@ function fakeService(projectPath: string) {
     return {
         projectPath,
         launchSettingsPath: '/repo/App/Properties/launchSettings.json',
-        originFiles: jest.fn(() => ['/repo/Directory.Build.props']),
-        read: jest.fn(async () => state(projectPath, 'pending')),
-        evaluate: jest.fn(async () => state(projectPath, 'done')),
-        selectFramework: jest.fn(async () => state(projectPath, 'done')),
-        invalidate: jest.fn(),
-        setProperty: jest.fn(async () => ({ ok: true })),
-        overrideProperty: jest.fn(async () => ({ ok: true })),
-        clearProperty: jest.fn(async () => ({ ok: false, message: 'A project needs a target framework.' })),
-        addProfile: jest.fn(async () => ({ ok: true })),
-        renameProfile: jest.fn(async () => ({ ok: true })),
-        duplicateProfile: jest.fn(async () => ({ ok: true })),
-        deleteProfile: jest.fn(async () => ({ ok: true })),
-        setProfileFields: jest.fn(async () => ({ ok: true })),
+        originFiles: vi.fn(() => ['/repo/Directory.Build.props']),
+        read: vi.fn(async () => state(projectPath, 'pending')),
+        evaluate: vi.fn(async () => state(projectPath, 'done')),
+        selectFramework: vi.fn(async () => state(projectPath, 'done')),
+        invalidate: vi.fn(),
+        setProperty: vi.fn(async () => ({ ok: true })),
+        overrideProperty: vi.fn(async () => ({ ok: true })),
+        clearProperty: vi.fn(async () => ({ ok: false, message: 'A project needs a target framework.' })),
+        addProfile: vi.fn(async () => ({ ok: true })),
+        renameProfile: vi.fn(async () => ({ ok: true })),
+        duplicateProfile: vi.fn(async () => ({ ok: true })),
+        deleteProfile: vi.fn(async () => ({ ok: true })),
+        setProfileFields: vi.fn(async () => ({ ok: true })),
     };
 }
 

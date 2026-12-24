@@ -8,7 +8,7 @@ const env = {
     extensions: new Map<string, any>(),
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     commands: {
         executeCommand: async (command: string, ...args: any[]) => {
             // the relay is registered as well: the command asks it again, and it has to stay out of the way then
@@ -40,6 +40,8 @@ jest.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => env.extensions.get(id) },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { executeRename, registerRenameRelay, renameRelay, takeRename } from '../../../../services/code/renameRelay';
@@ -88,13 +90,13 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
     });
 
     it('forgets a rename that was never applied after a while', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             await relayed().provideRenameEdits(doc as any, 'pos' as any, 'Widget', {} as any);
-            jest.advanceTimersByTime(10 * 60_000);
+            vi.advanceTimersByTime(10 * 60_000);
             expect(takeRename('Widget')).toBe(false);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 

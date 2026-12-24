@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 import { configurationProfileName, NO_STARTUP, parseStartupBuild, parseStartupState, sameStartup, STARTUP_DEBUG_TYPES } from '../../../../../services/debug/launch/startupBuild';
 
@@ -38,10 +39,10 @@ describe('parseStartupBuild', () => {
     });
 
     it('the debug types are those the extension writes (Blazor WebAssembly and Run without debugger included)', () => {
-        jest.isolateModules(() => {
-            jest.doMock('vscode', () => ({}), { virtual: true });
-            const { BLAZOR_DEBUG_TYPE } = jest.requireActual('../../../../../services/debug/blazor/blazorLaunch');
-            const { RUN_DEBUG_TYPE } = jest.requireActual('../../../../../services/debug/run/runWithoutDebugger');
+        vi.isolateModules(async () => {
+            vi.doMock('vscode', () => ({}), { virtual: true });
+            const { BLAZOR_DEBUG_TYPE } = await vi.importActual('../../../../../services/debug/blazor/blazorLaunch');
+            const { RUN_DEBUG_TYPE } = await vi.importActual('../../../../../services/debug/run/runWithoutDebugger');
             expect(STARTUP_DEBUG_TYPES).toEqual(expect.arrayContaining([BLAZOR_DEBUG_TYPE, RUN_DEBUG_TYPE]));
         });
     });

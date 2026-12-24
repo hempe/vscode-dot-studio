@@ -1,6 +1,8 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
 
 // The sources the NuGet manager reads from `dotnet nuget list source` (review A4-8, A4-9)
+import { describe, expect, it, vi } from "vitest";
+
 import { parseSourceList } from '../../../../services/nuget/packageBrowseService';
 
 describe('parseSourceList', () => {

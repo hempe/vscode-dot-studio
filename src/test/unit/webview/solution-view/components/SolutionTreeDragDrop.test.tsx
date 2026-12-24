@@ -1,11 +1,12 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as path from 'path';
 import { act, createEvent, fireEvent, render } from '@testing-library/react';
 
 const sent: any[] = [];
-jest.mock('../../../../../webview/shared/backend', () => ({
-    ...jest.requireActual('../../../../../webview/shared/backend'),
-    sendToSolutionBackend: (message: unknown) => sent.push(message),
+vi.mock('../../../../../webview/shared/backend', async () => ({
+    ...(await vi.importActual('../../../../../webview/shared/backend')),
+    sendToSolutionBackend: (message: unknown) => sent.push(message)
 }));
 
 import { DRAG_DATA_TYPE, SolutionTree } from '../../../../../webview/solution-view/components/SolutionTree';
@@ -32,7 +33,7 @@ describe('SolutionTree drag & drop', () => {
     beforeEach(() => { sent.length = 0; });
 
     const setup = (tree: ProjectNode[] = projects) => {
-        const onExpandNode = jest.fn();
+        const onExpandNode = vi.fn();
         const { container } = render(<SolutionTree projects={tree} onProjectAction={() => { }} onExpandNode={onExpandNode} />);
         const row = (name: string) => [...container.querySelectorAll('.tree-node')].find(el => el.textContent === name)!;
         const data: Record<string, string> = {};
@@ -88,7 +89,7 @@ describe('SolutionTree drag & drop', () => {
     // check-drag-drop.mjs ("A selection moves together") on the Windows runner moved b and c without a (1.6): the selection is the
     // webview's own, a click and the Ctrl+clicks right after it need no answer from the extension, after refused and cancelled drags too
     it('a click and Ctrl+clicks right after it, without waiting for the extension, drag all three; after refused and cancelled drags', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const files = ['a.txt', 'b.txt', 'c.txt', 'd.txt'].map(name => node('file', name));
             const tree = [node('solution', 'App', [node('project', 'Web', [
@@ -120,10 +121,10 @@ describe('SolutionTree drag & drop', () => {
             expect(moves()).toEqual([{ nodeIds: ['a.txt', 'b.txt', 'c.txt'], targetNodeId: 'Target', copy: false }]);
 
             // The clicks' timers running late change nothing
-            act(() => { jest.runOnlyPendingTimers(); });
+            act(() => { vi.runOnlyPendingTimers(); });
             expect(selected()).toEqual(['a.txt', 'b.txt', 'c.txt']);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -192,35 +193,35 @@ describe('SolutionTree drag & drop', () => {
     });
 
     it('hovering a collapsed folder for a moment expands it', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const { drag, onExpandNode } = setup();
             drag('dragStart', 'A.cs');
             drag('dragOver', 'Models');
-            act(() => { jest.advanceTimersByTime(400); });
+            act(() => { vi.advanceTimersByTime(400); });
             // dragover repeats while the pointer rests: the timer keeps running
             drag('dragOver', 'Models');
-            act(() => { jest.advanceTimersByTime(200); });
+            act(() => { vi.advanceTimersByTime(200); });
             expect(onExpandNode).not.toHaveBeenCalled();
-            act(() => { jest.advanceTimersByTime(200); });
+            act(() => { vi.advanceTimersByTime(200); });
             expect(onExpandNode).toHaveBeenCalledWith('Models');
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('leaving the folder earlier does not expand it', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const { drag, onExpandNode } = setup();
             drag('dragStart', 'A.cs');
             drag('dragOver', 'Models');
-            act(() => { jest.advanceTimersByTime(300); });
+            act(() => { vi.advanceTimersByTime(300); });
             drag('dragOver', 'A.cs');
-            act(() => { jest.advanceTimersByTime(1000); });
+            act(() => { vi.advanceTimersByTime(1000); });
             expect(onExpandNode).not.toHaveBeenCalled();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 

@@ -1,13 +1,15 @@
-jest.mock('vscode', () => {
-    const watcher = () => ({ onDidCreate: jest.fn(), onDidChange: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
+vi.mock('vscode', () => {
+    const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
 }, { virtual: true });
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -35,9 +37,9 @@ describe('Project dependencies with Central Package Management', () => {
         // What the parser sees: no versions
         fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <PackageReference Include="Serilog" />\n'
             + '    <PackageReference Include="Newtonsoft.Json" VersionOverride="13.0.2" />\n    <ProjectReference Include="..\\Lib\\Lib.csproj" />\n  </ItemGroup>\n</Project>\n');
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
     });
-    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     const evaluated = () => parseMsbuildPackages(JSON.stringify({
         Properties: { ManagePackageVersionsCentrally: 'true', DirectoryPackagesPropsPath: props },
@@ -63,12 +65,12 @@ describe('Project dependencies with Central Package Management', () => {
         .map(child => child.name);
 
     test('before MSBuild has evaluated the project, the tree shows what the project file says', async () => {
-        jest.spyOn(ProjectItemsService.instance, 'packages').mockReturnValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'packages').mockReturnValue(undefined);
         expect(packageNames(await newProject())).toEqual(['Newtonsoft.Json', 'Serilog']);
     });
 
     test('then the central versions, the override and the global package', async () => {
-        jest.spyOn(ProjectItemsService.instance, 'packages').mockReturnValue(evaluated());
+        vi.spyOn(ProjectItemsService.instance, 'packages').mockReturnValue(evaluated());
         const project = await newProject();
         expect(packageNames(project)).toEqual(['Microsoft.SourceLink.GitHub (8.0.0, global)', 'Newtonsoft.Json (13.0.2, override)', 'Serilog (3.1.1)']);
         expect(project.dependencies.filter(dependency => dependency.type === 'ProjectReference').map(dependency => dependency.name)).toEqual(['Lib']);
@@ -84,14 +86,14 @@ describe('Project dependencies with Central Package Management', () => {
                 PackageVersion: [{ Identity: 'Serilog', Version: '3.1.1', DefiningProjectFullPath: props }],
             },
         }), projectPath);
-        jest.spyOn(ProjectItemsService.instance, 'packages').mockReturnValue(fromProps);
+        vi.spyOn(ProjectItemsService.instance, 'packages').mockReturnValue(fromProps);
         const project = await newProject();
         expect(project.dependencies.find(dependency => dependency.name === 'Serilog')).toEqual(
             { name: 'Serilog', version: '3.1.1', type: 'PackageReference', versionSource: 'central', versionFile: props, inherited: true });
     });
 
     test('the dependency node ids keep the plain version', async () => {
-        jest.spyOn(ProjectItemsService.instance, 'packages').mockReturnValue(evaluated());
+        vi.spyOn(ProjectItemsService.instance, 'packages').mockReturnValue(evaluated());
         const project = await newProject();
         const node = project.getDependenciesByCategory(NodeIdService.parse(NodeIdService.generateDependencyCategoryId(projectPath, 'packages')))
             .find(child => child.name.startsWith('Newtonsoft.Json'))!;

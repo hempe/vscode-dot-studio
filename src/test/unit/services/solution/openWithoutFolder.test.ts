@@ -1,5 +1,7 @@
 // #103: a solution file opened in a window without a folder opens the solution, like Visual Studio: the window reopens on its folder
 // (vscode.openFolder, same window) and that solution is the one the Solution Explorer opens there
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,7 +18,7 @@ const vs = {
     answer: undefined as string | undefined,
     editorListener: undefined as ((editor: { document: Doc } | undefined) => void) | undefined,
 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return vs.folders; },
         get textDocuments() { return vs.documents; },

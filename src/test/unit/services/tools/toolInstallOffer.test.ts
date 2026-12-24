@@ -1,20 +1,22 @@
 // Making sure a tool a feature needs is there: found, restored, or installed for the repository or globally after asking
 const mockWindow = {
-    showWarningMessage: jest.fn(),
-    showErrorMessage: jest.fn(),
-    showInformationMessage: jest.fn(),
-    withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-    createOutputChannel: jest.fn(() => mockOutput),
+    showWarningMessage: vi.fn(),
+    showErrorMessage: vi.fn(),
+    showInformationMessage: vi.fn(),
+    withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+    createOutputChannel: vi.fn(() => mockOutput),
 };
-const mockOutput = { appendLine: jest.fn(), show: jest.fn() };
+const mockOutput = { appendLine: vi.fn(), show: vi.fn() };
 const mockWorkspace: { workspaceFolders: { uri: { fsPath: string } }[] } = { workspaceFolders: [] };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: mockWindow,
     workspace: mockWorkspace,
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
-jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));
+vi.mock('../../../../services/tools/dotnetTools', () => ({ findTool: vi.fn(), installTool: vi.fn(), restoreTools: vi.fn() }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { findTool, installTool, restoreTools } from '../../../../services/tools/dotnetTools';
@@ -24,7 +26,7 @@ const QUESTION = 'Entity Framework needs dotnet-ef.';
 
 describe('ensureTool', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         mockWorkspace.workspaceFolders = [{ uri: { fsPath: '/repo' } }];
         (installTool as jest.Mock).mockResolvedValue({ code: 0, output: 'installed' });
         (restoreTools as jest.Mock).mockResolvedValue({ code: 0, output: 'restored' });
@@ -94,7 +96,7 @@ describe('ensureTool', () => {
     });
 
     it('writes to the output the caller gives', async () => {
-        const own = { appendLine: jest.fn(), show: jest.fn() };
+        const own = { appendLine: vi.fn(), show: vi.fn() };
         (findTool as jest.Mock).mockResolvedValue(undefined);
         mockWindow.showWarningMessage.mockResolvedValueOnce('Install Globally');
         await ensureTool({ packageId: 'dotnet-svcutil', cwd: '/repo', question: QUESTION, output: () => own });

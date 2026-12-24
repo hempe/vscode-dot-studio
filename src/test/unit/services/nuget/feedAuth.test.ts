@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -5,7 +6,7 @@ import * as path from 'path';
 const ui = { warnings: [] as string[], choices: [] as (string | undefined)[], inputs: [] as string[], infos: [] as string[], opened: [] as string[] };
 const workspace = { dir: '' };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { get workspaceFolders() { return [{ uri: { fsPath: workspace.dir } }]; } },
     window: {
         showWarningMessage: async (message: string) => { ui.warnings.push(message); return ui.choices.shift(); },
@@ -20,7 +21,7 @@ jest.mock('vscode', () => ({
     Range: class { constructor(public start: unknown, public end: unknown) { } },
 }), { virtual: true });
 
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { basicAuth, reportRejectedCredentials, reportRejectedInOutput, setFeedSources } from '../../../../services/nuget/feedAuth';
 import { readSourceCredential } from '../../../../services/nuget/nugetCredentials';
@@ -80,10 +81,10 @@ describe('rejected feed credentials', () => {
         expect(ui.opened).toEqual([configFile]);
 
         const now = Date.now();
-        jest.spyOn(Date, 'now').mockReturnValue(now + 61000);
+        vi.spyOn(Date, 'now').mockReturnValue(now + 61000);
         await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
         expect(ui.warnings).toHaveLength(2);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('finds rejected feeds in dotnet output', async () => {

@@ -11,18 +11,18 @@ const mockPanels: FakePanel[] = [];
 const mockConfigListeners: Listener[] = [];
 /** settings.json of the user and the workspace */
 const mockStore: { user: Record<string, unknown>; workspace: Record<string, unknown> } = { user: {}, workspace: {} };
-const mockUpdate = jest.fn();
-const mockExecute = jest.fn();
+const mockUpdate = vi.fn();
+const mockExecute = vi.fn();
 let mockFolders: unknown[] | undefined;
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: () => {
             const received: Listener[] = [];
             const disposed: Listener[] = [];
             const panel = {
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -62,7 +62,9 @@ jest.mock('vscode', () => ({
     Uri: { joinPath: () => ({}) },
     env: { language: 'en' },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { OptionsPanel } from '../../../../webview/providers/OptionsPanel';
 
@@ -93,7 +95,7 @@ beforeEach(() => {
     mockStore.user = {};
     mockStore.workspace = {};
     mockFolders = [{ uri: {} }];
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 afterEach(() => panel()?.dispose());
 

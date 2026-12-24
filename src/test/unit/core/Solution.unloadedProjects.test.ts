@@ -1,11 +1,13 @@
 // Unloaded projects are not evaluated by MSBuild until they are reloaded
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const watchers: Array<{ pattern: any; change: Array<() => unknown> }> = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -34,9 +36,9 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { waitFor } from '@testing-library/react';
@@ -60,12 +62,12 @@ describe('Solution with unloaded projects', () => {
         const values = new Map<string, unknown>();
         UnloadedProjects.initialize({ get: (key: string) => values.get(key), update: async (key: string, value: unknown) => { values.set(key, value); } } as never);
         // No MSBuild in the unit tests
-        evaluate = jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        evaluate = vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
     });
 
     afterEach(() => {
         solution?.dispose();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 

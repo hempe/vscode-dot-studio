@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -76,8 +77,8 @@ describe('optionArgs', () => {
 describe('readTemplates (review A6-7)', () => {
     it('runs dotnet in the solution folder, where global.json picks the SDK', async () => {
         const calls: { args: string[]; cwd?: string }[] = [];
-        jest.resetModules();
-        jest.doMock('child_process', () => ({
+        vi.resetModules();
+        vi.doMock('child_process', () => ({
             execFile: (_file: string, args: string[], options: { cwd?: string }, callback: (error: null, stdout: string) => void) => {
                 calls.push({ args, cwd: options.cwd });
                 callback(null, '');
@@ -89,7 +90,7 @@ describe('readTemplates (review A6-7)', () => {
             await readTemplates('/repo/sdk8');
             await readTemplates('/repo/sdk10');
         } finally {
-            jest.dontMock('child_process');
+            vi.dontMock('child_process');
         }
 
         // Every call runs in its folder (no cache file exists here, so nothing is kept between calls)
@@ -104,17 +105,17 @@ describe('readTemplates (review A6-7)', () => {
         const read: string[] = [];
         const saved = process.env.DOTNET_CLI_HOME;
         if (cliHome === undefined) delete process.env.DOTNET_CLI_HOME; else process.env.DOTNET_CLI_HOME = cliHome;
-        jest.resetModules();
-        jest.doMock('child_process', () => ({
+        vi.resetModules();
+        vi.doMock('child_process', () => ({
             execFile: (_file: string, args: string[], _options: unknown, callback: (error: null, stdout: string) => void) =>
                 callback(null, args[0] === '--version' ? '10.0.100\n' : ''),
         }));
-        const readFile = jest.spyOn(fs.promises, 'readFile').mockImplementation(async file => { read.push(String(file)); return '{"TemplateInfo":[]}'; });
+        const readFile = vi.spyOn(fs.promises, 'readFile').mockImplementation(async file => { read.push(String(file)); return '{"TemplateInfo":[]}'; });
         const { readTemplates } = require('../../../../services/templates/templateCache');
         try {
             await readTemplates(`/repo/home-${where}`);
         } finally {
-            jest.dontMock('child_process');
+            vi.dontMock('child_process');
             readFile.mockRestore();
             if (saved === undefined) delete process.env.DOTNET_CLI_HOME; else process.env.DOTNET_CLI_HOME = saved;
         }
@@ -134,8 +135,8 @@ describe('template names in VS Code\'s language (vscode-solution-explorer\'s #23
 
     it('dotnet new list writes the template cache in that language', async () => {
         const envs: (string | undefined)[] = [];
-        jest.resetModules();
-        jest.doMock('child_process', () => ({
+        vi.resetModules();
+        vi.doMock('child_process', () => ({
             execFile: (_file: string, _args: string[], options: { env?: NodeJS.ProcessEnv }, callback: (error: null, stdout: string) => void) => {
                 envs.push(options.env?.DOTNET_CLI_UI_LANGUAGE);
                 callback(null, '');
@@ -145,7 +146,7 @@ describe('template names in VS Code\'s language (vscode-solution-explorer\'s #23
         try {
             await readTemplates('/repo/lang', 'zh-cn');
         } finally {
-            jest.dontMock('child_process');
+            vi.dontMock('child_process');
         }
         expect(envs).toEqual(['zh-Hans', 'zh-Hans']);
     });
@@ -164,19 +165,19 @@ describe('readTemplates while another dotnet new rewrites the cache', () => {
 
     async function readTwice(contents: (attempt: number) => string, folder: string) {
         let reads = 0;
-        jest.resetModules();
-        jest.doMock('child_process', () => ({
+        vi.resetModules();
+        vi.doMock('child_process', () => ({
             execFile: (_file: string, args: string[], _options: unknown, callback: (error: null, stdout: string) => void) =>
                 callback(null, args[0] === '--version' ? '10.0.100\n' : ''),
         }));
-        const readFile = jest.spyOn(fs.promises, 'readFile').mockImplementation(async () => contents(++reads));
+        const readFile = vi.spyOn(fs.promises, 'readFile').mockImplementation(async () => contents(++reads));
         const { readTemplates } = require('../../../../services/templates/templateCache');
         try {
             const first: TemplateInfo[] = await readTemplates(folder);
             const second: TemplateInfo[] = await readTemplates(folder);
             return { first, second, reads };
         } finally {
-            jest.dontMock('child_process');
+            vi.dontMock('child_process');
             readFile.mockRestore();
         }
     }

@@ -1,14 +1,14 @@
 // What the host does with the toolbar's messages: its buttons run commands, its configuration menu sets the configuration or
 // platform, and nothing the webview makes up is run
 const mockExecuted: string[] = [];
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     commands: { executeCommand: async (command: string) => { mockExecuted.push(command); } },
     window: {}, workspace: { workspaceFolders: [], getConfiguration: () => ({ get: (_k: string, d: unknown) => d }) },
     Uri: { joinPath: () => ({}) }, EventEmitter: class { event = () => ({ dispose() { } }); fire() { } dispose() { } },
 }), { virtual: true });
-const mockSet = jest.fn();
-const mockSetPlatform = jest.fn();
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+const mockSet = vi.fn();
+const mockSetPlatform = vi.fn();
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
         available: ['Debug', 'Release'], availablePlatforms: ['Any CPU', 'x64'], active: 'Debug', activePlatform: 'Any CPU',
         set: (...args: unknown[]) => mockSet(...args), setPlatform: (...args: unknown[]) => mockSetPlatform(...args),
@@ -16,10 +16,12 @@ jest.mock('../../../../services/build/buildConfiguration', () => ({
     },
     solutionConfigurations: () => [], solutionPlatforms: () => [],
 }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
-jest.mock('../../../../services/shared/settings', () => ({ Settings: {} }));
-jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({ refreshStartup: async () => { } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('../../../../services/shared/settings', () => ({ Settings: {} }));
+vi.mock('../../../../services/debug/startupProfiles/startProfile', () => ({ refreshStartup: async () => { } }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SolutionWebviewProvider } from '../../../../webview/providers/SolutionWebviewProvider';
 
@@ -44,7 +46,7 @@ describe('toolbar messages on the host', () => {
     });
 
     it('sets the framework the menu picked, only when the startup project has it', async () => {
-        const setActiveFramework = jest.fn(async () => { });
+        const setActiveFramework = vi.fn(async () => { });
         const instance = provider() as any;
         instance._frameworkService = { getFrameworkOptions: () => [{ label: 'Auto', value: undefined }, { label: '.NET 10.0', value: 'net10.0' }], setActiveFramework };
         const message = (payload: object) => instance._handleMessage({ type: 'toolbarAction', payload });

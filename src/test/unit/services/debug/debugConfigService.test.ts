@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -20,7 +21,7 @@ const env = {
     launchConfigurations: undefined as unknown,
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
         getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'console' ? (env.console ?? fallback) : key === 'configurations' ? env.launchConfigurations : fallback }),
@@ -34,18 +35,17 @@ jest.mock('vscode', () => ({
     },
 }), { virtual: true });
 
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; } },
 }));
 
-jest.mock('../../../../services/debug/aspire/aspireHints', () => ({
+vi.mock('../../../../services/debug/aspire/aspireHints', () => ({
     installedExtensions: () => env.installed,
     showAppHostHints: (projectPath: string) => { env.hintsShown.push(projectPath); },
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-jest.mock('../../../../services/debug/launch/targetFramework', () =>
-    require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../services/debug/launch/targetFramework', async () => require('../../testSupport/targetPath').withoutMsbuild(await vi.importActual('../../../../services/debug/launch/targetFramework')));
 
 import { waitFor } from '@testing-library/react';
 import { targetPathFromMsbuild } from '../../testSupport/targetPath';
@@ -225,7 +225,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
-        jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+        vi.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
             await new Promise(resolve => setTimeout(resolve, String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
@@ -234,14 +234,14 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
         expect(startupState.project()).toBe(other);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('a refresh asked for while Set as Startup Project is writing keeps the new startup project (it read the old one back)', async () => {
         const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
-        const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+        const asked = vi.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
             await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
@@ -254,7 +254,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         expect(startupState.project()).toBe(other);
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('a refresh does not write the startup project back over launch.json and tasks.json written from outside while it waited for MSBuild', async () => {
@@ -262,7 +262,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
         let slow = false;
-        const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+        const asked = vi.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
             await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
@@ -282,7 +282,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         expect(startupState.project()).toBe(other);
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('builds and runs the active configuration', async () => {

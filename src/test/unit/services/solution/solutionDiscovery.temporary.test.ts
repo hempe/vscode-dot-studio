@@ -1,10 +1,12 @@
 // Folders and files without a solution: what the Solution Explorer opens
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const ui = { offered: 0 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showQuickPick: async () => undefined,
         showInformationMessage: async () => { ui.offered++; return undefined; },
@@ -89,9 +91,9 @@ describe('SolutionDiscovery.discover', () => {
     // #52: the discovery waited for the answer, and the tree's updates (a solution created or opened meanwhile) waited behind it
     it('does not wait for the answer to the offer, and offers once while it is open', async () => {
         touch('readme.txt');
-        const vscode = jest.requireMock('vscode');
+        const vscode = await vi.importMock('vscode');
         let answer: (choice: string | undefined) => void = () => undefined;
-        const shown = jest.spyOn(vscode.window, 'showInformationMessage').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+        const shown = vi.spyOn(vscode.window, 'showInformationMessage').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
         try {
             expect(await SolutionDiscovery.discover([root])).toBeNull();
             expect(await SolutionDiscovery.discover([root])).toBeNull();
@@ -112,7 +114,7 @@ describe('SolutionDiscovery.discover', () => {
         touch('package.json');
         // A notification nobody has answered yet: its promise stays pending until the end of the test
         let answer: (value: null) => void = () => undefined;
-        const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockReturnValue(new Promise<null>(resolve => { answer = resolve; }));
+        const offer = vi.spyOn(SolutionDiscovery, 'offerSolution').mockReturnValue(new Promise<null>(resolve => { answer = resolve; }));
         try {
             const result = await Promise.race([SolutionDiscovery.discover([root]), new Promise(resolve => setTimeout(() => resolve('still waiting'), 200))]);
             expect(result).toBeNull();
@@ -129,7 +131,7 @@ describe('SolutionDiscovery.discover', () => {
         const unhandled: unknown[] = [];
         const listener = (reason: unknown) => unhandled.push(reason);
         process.on('unhandledRejection', listener);
-        const offer = jest.spyOn(SolutionDiscovery, 'offerSolution').mockRejectedValueOnce(new Error('command failed'));
+        const offer = vi.spyOn(SolutionDiscovery, 'offerSolution').mockRejectedValueOnce(new Error('command failed'));
         try {
             expect(await SolutionDiscovery.discover([root])).toBeNull();
             await new Promise(resolve => setTimeout(resolve, 10)); // deliberate: an unhandled rejection is reported a moment later; checks none comes

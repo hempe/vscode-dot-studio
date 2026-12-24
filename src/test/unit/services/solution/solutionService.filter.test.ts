@@ -1,4 +1,6 @@
 // Opening a solution filter (.slnf): its solution opens with only the filter's projects loaded, and the filter is remembered
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -7,7 +9,7 @@ const ui = {
     errors: [] as string[],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -25,13 +27,13 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../../services/solution/slnxMigration', () => ({
-    offerSlnxMigration: jest.fn(async () => undefined),
+vi.mock('../../../../services/solution/slnxMigration', () => ({
+    offerSlnxMigration: vi.fn(async () => undefined),
 }));
 
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { waitFor } from '@testing-library/react';
@@ -60,7 +62,7 @@ describe('SolutionService.openSolution with a solution filter', () => {
     let evaluate: jest.SpyInstance;
 
     beforeEach(() => {
-        evaluate = jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        evaluate = vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'solution-filter-')));
         slnx = path.join(dir, 'App.slnx');
         web = path.join(dir, 'Web', 'Web.csproj');
@@ -74,16 +76,16 @@ describe('SolutionService.openSolution with a solution filter', () => {
         fs.writeFileSync(filter, JSON.stringify({ solution: { path: 'App.slnx', projects: ['Web\\Web.csproj'] } }, null, 2));
         UnloadedProjects.initialize(new Memento() as never);
         remembered = [];
-        jest.spyOn(SolutionDiscovery, 'remember').mockImplementation(async file => { remembered.push(file); });
+        vi.spyOn(SolutionDiscovery, 'remember').mockImplementation(async file => { remembered.push(file); });
         ui.errors = [];
-        jest.mocked(offerSlnxMigration).mockClear();
+        vi.mocked(offerSlnxMigration).mockClear();
     });
 
     afterEach(() => {
         SolutionService.dispose();
         UnloadedProjects.closeFilter(slnx);
         UnloadedVisibility.set(undefined);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 

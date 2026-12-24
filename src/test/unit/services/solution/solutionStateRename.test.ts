@@ -1,5 +1,7 @@
 // A saved temporary solution: what was remembered for its temporary path moves to the saved file
-jest.mock('vscode', () => ({ commands: { executeCommand: async () => undefined } }), { virtual: true });
+vi.mock('vscode', () => ({ commands: { executeCommand: async () => undefined } }), { virtual: true });
+
+import { describe, expect, it, vi } from "vitest";
 
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
 import { FrameworkChoice } from '../../../../services/project/frameworkChoice';

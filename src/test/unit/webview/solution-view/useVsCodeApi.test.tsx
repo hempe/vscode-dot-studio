@@ -1,12 +1,14 @@
 // The Solution Explorer webview's link to the extension: what it asks for, and how the tree follows the extension's messages
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, renderHook } from '@testing-library/react';
 import { useVsCodeApi } from '../../../../webview/solution-view/hooks/useVsCodeApi';
 import { ProjectNode, SolutionData } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
 import { SolutionUiCmd } from '../../../../types/commands/ui';
 
-const postMessage = jest.fn();
-(window as unknown as { acquireVsCodeApi: () => unknown }).acquireVsCodeApi = () => ({ postMessage, setState: jest.fn(), getState: jest.fn() });
+const postMessage = vi.fn();
+(window as unknown as { acquireVsCodeApi: () => unknown }).acquireVsCodeApi = () => ({ postMessage, setState: vi.fn(), getState: vi.fn() });
 
 const id = (name: string) => name as NodeIdString;
 const node = (name: string, type: ProjectNode['type'], children?: ProjectNode[]): ProjectNode =>

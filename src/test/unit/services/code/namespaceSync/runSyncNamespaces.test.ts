@@ -1,43 +1,44 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const showInformationMessage = jest.fn();
-const showWarningMessage = jest.fn();
-const executeCommand = jest.fn();
+const showInformationMessage = vi.fn();
+const showWarningMessage = vi.fn();
+const executeCommand = vi.fn();
 let hasCSharp = true;
 let confirm: string | undefined = 'Sync';
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showInformationMessage: (...a: unknown[]) => showInformationMessage(...a),
         showWarningMessage: (...a: unknown[]) => showWarningMessage(...a),
-        createOutputChannel: () => ({ clear: jest.fn(), appendLine: jest.fn(), show: jest.fn() }),
-        withProgress: (_o: unknown, task: (p: unknown, t: unknown) => Promise<void>) => task({ report: jest.fn() }, { isCancellationRequested: false }),
+        createOutputChannel: () => ({ clear: vi.fn(), appendLine: vi.fn(), show: vi.fn() }),
+        withProgress: (_o: unknown, task: (p: unknown, t: unknown) => Promise<void>) => task({ report: vi.fn() }, { isCancellationRequested: false }),
     },
-    workspace: { saveAll: jest.fn().mockResolvedValue(true), openTextDocument: jest.fn().mockResolvedValue({}), applyEdit: jest.fn(), textDocuments: [] },
+    workspace: { saveAll: vi.fn().mockResolvedValue(true), openTextDocument: vi.fn().mockResolvedValue({}), applyEdit: vi.fn(), textDocuments: [] },
     commands: { executeCommand: (...a: unknown[]) => executeCommand(...a) },
     Uri: { file: (f: string) => ({ fsPath: f, toString: () => f }) },
     Position: class { constructor(public line: number, public character: number) { } },
     Range: class { constructor(public start: unknown, public end: unknown) { } },
     ProgressLocation: { Notification: 15 },
 }), { virtual: true });
-jest.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
+vi.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
     hasCSharpExtension: () => hasCSharp,
     recommendedCSharpExtension: () => 'muhammad-sammy.csharp',
 }));
-jest.mock('../../../../../services/code/namespaceService', () => ({
+vi.mock('../../../../../services/code/namespaceService', async () => ({
     NamespaceService: {
-        parseNamespaceFromContent: jest.requireActual('../../../../../services/code/namespaceService').NamespaceService?.parseNamespaceFromContent,
-        calculateExpectedNamespace: jest.fn().mockResolvedValue('Demo'),
-    },
+        parseNamespaceFromContent: (await vi.importActual('../../../../../services/code/namespaceService')).NamespaceService?.parseNamespaceFromContent,
+        calculateExpectedNamespace: vi.fn().mockResolvedValue('Demo'),
+    }
 }));
 
 import { runSyncNamespaces, syncFileNamespace } from '../../../../../services/code/namespaceSync/runSyncNamespaces';
 
 let dir: string;
 beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     hasCSharp = true;
     confirm = 'Sync';
     showInformationMessage.mockImplementation(async (text: string) => (/^Sync namespaces/.test(text) ? confirm : undefined));
@@ -80,8 +81,8 @@ describe('runSyncNamespaces', () => {
     });
 });
 
-describe('syncFileNamespace', () => {
-    const vscode = jest.requireMock('vscode');
+describe('syncFileNamespace', async () => {
+    const vscode = await vi.importMock('vscode');
     const changeNamespace = { title: "Change namespace to 'Demo'", edit: { entries: () => [] } };
 
     beforeEach(() => vscode.workspace.applyEdit.mockResolvedValue(true));
@@ -124,7 +125,7 @@ describe('syncFileNamespace', () => {
         vscode.window.withProgress = (o: { cancellable?: boolean; title?: string }, task: (p: unknown, t: unknown) => Promise<unknown>) => {
             options.push(o);
             setTimeout(() => { token.isCancellationRequested = true; }, 50);
-            return task({ report: jest.fn() }, token);
+            return task({ report: vi.fn() }, token);
         };
         try {
             const started = Date.now();
@@ -142,7 +143,7 @@ describe('syncFileNamespace', () => {
         let asks = 0;
         executeCommand.mockImplementation(async () => (++asks === 1 ? [changeNamespace] : []));
         const original = vscode.window.withProgress;
-        vscode.window.withProgress = jest.fn();
+        vscode.window.withProgress = vi.fn();
         try {
             expect(await syncFileNamespace(file, Date.now() + 5000, 10)).toBe(true);
             expect(vscode.window.withProgress).not.toHaveBeenCalled();

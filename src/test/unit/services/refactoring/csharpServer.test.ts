@@ -1,7 +1,7 @@
-const exportsOf = { experimental: { sendServerRequest: jest.fn() } };
-const showWarningMessage = jest.fn(async (..._args: unknown[]) => undefined as string | undefined);
-const openExternal = jest.fn();
-jest.mock('vscode', () => ({
+const exportsOf = { experimental: { sendServerRequest: vi.fn() } };
+const showWarningMessage = vi.fn(async (..._args: unknown[]) => undefined as string | undefined);
+const openExternal = vi.fn();
+vi.mock('vscode', () => ({
     extensions: {
         getExtension: (id: string) => id === 'muhammad-sammy.csharp'
             ? { id, packageJSON: { version: '2.200.0' }, isActive: true, exports: exportsOf } : undefined,
@@ -11,6 +11,8 @@ jest.mock('vscode', () => ({
     Uri: { parse: (value: string) => ({ value }) },
     CancellationTokenSource: class { token = {}; },
 }), { virtual: true });
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { setLogSink } from '../../../../core/logger';
@@ -251,7 +253,7 @@ describe('CSharpServer', () => {
     });
 
     it('logs an error of the handler as an error, not as a warning (it is a bug, not a refusal) (#37)', async () => {
-        const sink = { trace: jest.fn(), debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+        const sink = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
         setLogSink(sink);
         try {
             send.mockImplementation(async (type: { method: string }) => type.method.includes('activate') ? {} : { response: JSON.stringify({ value: null, error: 'InvalidOperationException: Sequence contains no elements' }) });

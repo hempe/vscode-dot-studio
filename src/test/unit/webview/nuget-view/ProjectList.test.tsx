@@ -1,11 +1,13 @@
-jest.mock('vscrui', () => ({ Checkbox: ({ checked, onChange }: { checked: boolean; onChange(): void }) => <input type="checkbox" checked={checked} onChange={onChange} /> }));
+vi.mock('vscrui', () => ({ Checkbox: ({ checked, onChange }: { checked: boolean; onChange(): void }) => <input type="checkbox" checked={checked} onChange={onChange} /> }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 const mockSent: unknown[] = [];
-jest.mock('../../../../webview/shared/backend', () => ({
-    ...jest.requireActual('../../../../webview/shared/backend'),
-    sendToNuGetBackend: (message: unknown) => { mockSent.push(message); },
+vi.mock('../../../../webview/shared/backend', async () => ({
+    ...(await vi.importActual('../../../../webview/shared/backend')),
+    sendToNuGetBackend: (message: unknown) => { mockSent.push(message); }
 }));
 import ProjectList from '../../../../webview/nuget-view/components/ProjectList';
 

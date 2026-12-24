@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from "vitest";
 // The form tabs (wizard shell: Add New Project/Item, scaffolding, Publish, ...) show a field's problem text and the error box
 // with at least 4.5:1 contrast (WCAG AA) in VS Code's default themes (#110: errorForeground on white is 3.35:1 in Light Modern)
 
@@ -34,8 +35,8 @@ function resolve(value: string, theme: Record<string, string>): string | undefin
 
 function page(): string {
     let result = '';
-    jest.isolateModules(() => {
-        jest.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
+    vi.isolateModules(() => {
+        vi.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
         const { PanelWebview } = require('../../../../../webview/providers/views/PanelWebview');
         result = PanelWebview.getHtmlForWebview({}, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' }, 'T') as string;
     });

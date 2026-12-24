@@ -1,12 +1,14 @@
 // Run settings with real dotnet: a team's .runsettings (RunSettingsFilePath in Directory.Build.props) reaches NUnit
 // tests through VSTest and MSTest runner tests through Microsoft.Testing.Platform's VSTest bridge
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { cannotRun } from '../../testSupport/cannotRun';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Collection {
         private readonly map = new Map<string, any>();
         constructor(private readonly owner?: any) { }
@@ -120,7 +122,7 @@ public class SettingsTests
 };
 
 describe('Test Explorer with a run settings file and dotnet', () => {
-    jest.setTimeout(600000);
+    vi.setTimeout(600000);
     let dir: string;
 
     beforeAll(() => {

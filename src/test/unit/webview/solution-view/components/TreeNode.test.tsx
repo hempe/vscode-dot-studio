@@ -1,4 +1,6 @@
 // import React from 'react';
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TreeNode } from '../../../../../webview/solution-view/components/TreeNode/TreeNode';
@@ -6,12 +8,12 @@ import { NodeIdString } from '../../../../../types/nodeId';
 import { ProjectNode } from '../../../../../types';
 
 describe('TreeNode Focus and Selection States', () => {
-  const mockOnProjectAction = jest.fn();
-  const mockOnToggleExpand = jest.fn();
-  const mockOnNodeClick = jest.fn();
-  const mockOnNodeFocus = jest.fn();
-  const mockOnRenameConfirm = jest.fn();
-  const mockOnRenameCancel = jest.fn();
+  const mockOnProjectAction = vi.fn();
+  const mockOnToggleExpand = vi.fn();
+  const mockOnNodeClick = vi.fn();
+  const mockOnNodeFocus = vi.fn();
+  const mockOnRenameConfirm = vi.fn();
+  const mockOnRenameCancel = vi.fn();
 
   let user: ReturnType<typeof userEvent.setup>;
 
@@ -84,23 +86,23 @@ describe('TreeNode Focus and Selection States', () => {
     });
 
     test('a click on a project selects it at once; its expansion still waits for a possible double click', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const project = { ...fileNode, type: 'project' as const, name: 'Api', nodeId: 'project:/test/Api.csproj' as NodeIdString, hasChildren: true };
         render(<TreeNode {...defaultProps} node={project} />);
         fireEvent.click(screen.getByText('Api'));
         expect(mockOnNodeClick).toHaveBeenCalledWith('project:/test/Api.csproj');
         expect(mockOnToggleExpand).not.toHaveBeenCalled();
-        act(() => { jest.advanceTimersByTime(300); });
+        act(() => { vi.advanceTimersByTime(300); });
         expect(mockOnToggleExpand).toHaveBeenCalledTimes(1);
         // A double click opens the project file and does not toggle
         mockOnToggleExpand.mockClear();
         fireEvent.click(screen.getByText('Api'));
         fireEvent.doubleClick(screen.getByText('Api'));
-        act(() => { jest.advanceTimersByTime(300); });
+        act(() => { vi.advanceTimersByTime(300); });
         expect(mockOnToggleExpand).not.toHaveBeenCalled();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 

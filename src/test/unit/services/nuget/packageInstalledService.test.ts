@@ -1,17 +1,19 @@
 // The Installed tab: the packages of a project (dotnet list package) and of the open solution (its model)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
 const mockSolution: { current: unknown } = { current: undefined };
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution.current } }));
-jest.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: jest.fn() }));
-jest.mock('../../../../services/nuget/packageSharedService', () => ({
-    PackageSharedService: { enrichWithBrowseMetadata: jest.fn(async (packages: unknown[]) => packages.map(pkg => ({ ...(pkg as object), description: 'enriched' }))) },
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution.current } }));
+vi.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: vi.fn() }));
+vi.mock('../../../../services/nuget/packageSharedService', () => ({
+    PackageSharedService: { enrichWithBrowseMetadata: vi.fn(async (packages: unknown[]) => packages.map(pkg => ({ ...(pkg as object), description: 'enriched' }))) },
 }));
-const mockEvaluate = jest.fn();
-jest.mock('../../../../services/project/items/projectItemsService', () => ({
+const mockEvaluate = vi.fn();
+vi.mock('../../../../services/project/items/projectItemsService', () => ({
     ProjectItemsService: { instance: { evaluatePackages: (...args: unknown[]) => mockEvaluate(...args) } },
 }));
 
@@ -49,11 +51,11 @@ beforeEach(() => {
     execDotnetMock.mockReset();
     mockEvaluate.mockReset().mockResolvedValue(undefined);
     mockSolution.current = undefined;
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -68,7 +70,7 @@ const modelProject = (name: string, dependencies: unknown[], frameworks = ['net8
     projectPath: path.join(dir, `${name}.csproj`),
     frameworks,
     dependencies,
-    evaluateItems: jest.fn(async () => undefined),
+    evaluateItems: vi.fn(async () => undefined),
 });
 
 describe('PackageInstalledService.getProjectPackages', () => {
@@ -153,7 +155,7 @@ describe('PackageInstalledService.getAllProjectsInfoFromActiveSolution', () => {
     });
 
     it('lists no projects when evaluating them fails', async () => {
-        const broken = { ...modelProject('App', []), evaluateItems: jest.fn(async () => { throw new Error('msbuild crashed'); }) };
+        const broken = { ...modelProject('App', []), evaluateItems: vi.fn(async () => { throw new Error('msbuild crashed'); }) };
         mockSolution.current = solutionWith(broken);
 
         expect(await PackageInstalledService.getAllProjectsInfoFromActiveSolution()).toEqual([]);

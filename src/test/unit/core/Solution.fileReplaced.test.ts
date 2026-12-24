@@ -1,6 +1,8 @@
 // A solution file replaced on disk (git checkout, sed -i, an editor's safe write: a new file renamed over the old one)
 // reaches the watcher as a deletion followed by a creation or a change. Visual Studio reloads the solution then; only a
 // file that stays gone closes it.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +10,7 @@ import * as path from 'path';
 type Handler = () => unknown;
 const watchers: Array<{ pattern: unknown; create: Handler[]; change: Handler[]; remove: Handler[] }> = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -30,14 +32,14 @@ jest.mock('vscode', () => {
             workspaceFolders: undefined,
             getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }),
         },
-        window: { showWarningMessage: jest.fn(async () => undefined) },
+        window: { showWarningMessage: vi.fn(async () => undefined) },
         commands: { executeCommand: async () => undefined },
     };
 }, { virtual: true });
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import * as vscode from 'vscode';
@@ -45,7 +47,7 @@ import { Solution } from '../../../core/Solution';
 import { FILE_GONE_MS } from '../../../core/fileGone';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
 
 const ONE_FOLDER = '<Solution>\n  <Folder Name="/src/" />\n</Solution>\n';
 const TWO_FOLDERS = '<Solution>\n  <Folder Name="/src/" />\n  <Folder Name="/tools/" />\n</Solution>\n';
@@ -77,11 +79,11 @@ describe('a replaced solution file', () => {
         changed = 0;
         solution.onDidClose(() => closed++);
         solution.onDidChange(() => changed++);
-        jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         solution.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
     });
@@ -97,7 +99,7 @@ describe('a replaced solution file', () => {
         // The watcher's handler returns the reload: done once fire returns
         await fire(watcher().create);
 
-        jest.advanceTimersByTime(FILE_GONE_MS * 2);
+        vi.advanceTimersByTime(FILE_GONE_MS * 2);
 
         expect(closed).toBe(0);
         expect(solution.isInitialized).toBe(true);
@@ -111,7 +113,7 @@ describe('a replaced solution file', () => {
         fs.writeFileSync(file, TWO_FOLDERS);
         await fire(watcher().change);
 
-        jest.advanceTimersByTime(FILE_GONE_MS * 2);
+        vi.advanceTimersByTime(FILE_GONE_MS * 2);
 
         expect(closed).toBe(0);
         expect(solution.isInitialized).toBe(true);
@@ -125,7 +127,7 @@ describe('a replaced solution file', () => {
 
         // The grace timer starts the reload without anyone awaiting it
         const reloaded = nextChange();
-        jest.advanceTimersByTime(FILE_GONE_MS);
+        vi.advanceTimersByTime(FILE_GONE_MS);
         await reloaded;
 
         expect(closed).toBe(0);
@@ -137,7 +139,7 @@ describe('a replaced solution file', () => {
         await fire(watcher().change);
         expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
 
-        jest.advanceTimersByTime(FILE_GONE_MS);
+        vi.advanceTimersByTime(FILE_GONE_MS);
         expect(closed).toBe(1);
     });
 
@@ -145,11 +147,11 @@ describe('a replaced solution file', () => {
         fs.rmSync(file);
         await fire(watcher().remove);
 
-        jest.advanceTimersByTime(FILE_GONE_MS - 1);
+        vi.advanceTimersByTime(FILE_GONE_MS - 1);
         expect(closed).toBe(0);
         expect(solution.isInitialized).toBe(true);
 
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(closed).toBe(1);
         expect(solution.isInitialized).toBe(false);
     });

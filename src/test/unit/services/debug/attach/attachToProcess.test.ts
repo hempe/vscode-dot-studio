@@ -1,5 +1,5 @@
-const mockExecFile = jest.fn();
-jest.mock('child_process', () => ({ execFile: (...args: unknown[]) => mockExecFile(...args) }));
+const mockExecFile = vi.fn();
+vi.mock('child_process', () => ({ execFile: (...args: unknown[]) => mockExecFile(...args) }));
 
 /**
  * The picker (createQuickPick): it opens at once, busy, while the processes are listed. `answer` runs when the items arrive and
@@ -15,7 +15,7 @@ let closeEarly = false;
 /** Enter pressed while the list is still loading (nothing to select yet) */
 let acceptEarly = false;
 let pick: FakePick | undefined;
-const mockCreateQuickPick = jest.fn(() => {
+const mockCreateQuickPick = vi.fn(() => {
     const hide: Array<() => void> = [];
     const accept: Array<() => void> = [];
     let items: unknown[] = [];
@@ -32,12 +32,12 @@ const mockCreateQuickPick = jest.fn(() => {
             }
         },
         selectedItems: [], busy: false,
-        show: jest.fn(() => {
+        show: vi.fn(() => {
             fake.busyWhenShown = fake.busy;
             if (acceptEarly) { accept.forEach(h => h()); }
             if (closeEarly) { fake.hide(); }
         }),
-        dispose: jest.fn(),
+        dispose: vi.fn(),
         hide: () => hide.forEach(h => h()),
         onDidHide: h => { hide.push(h); return { dispose() { } }; },
         onDidAccept: h => { accept.push(h); return { dispose() { } }; },
@@ -45,12 +45,12 @@ const mockCreateQuickPick = jest.fn(() => {
     pick = fake;
     return fake;
 });
-const mockStartDebugging = jest.fn();
-const mockInfo = jest.fn();
-const mockWarning = jest.fn();
-const mockError = jest.fn();
+const mockStartDebugging = vi.fn();
+const mockInfo = vi.fn();
+const mockWarning = vi.fn();
+const mockError = vi.fn();
 let csharp = true;
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createQuickPick: () => mockCreateQuickPick(),
         showInformationMessage: (...args: unknown[]) => mockInfo(...args),
@@ -60,12 +60,14 @@ jest.mock('vscode', () => ({
     debug: { startDebugging: (...args: unknown[]) => mockStartDebugging(...args) },
     env: { uriScheme: 'vscode' },
 }), { virtual: true });
-jest.mock('../../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ name: 'folder' }) }));
-jest.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
+vi.mock('../../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ name: 'folder' }) }));
+vi.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
     hasCSharpExtension: () => csharp,
     recommendedCSharpExtension: () => 'ms-dotnettools.csharp',
 }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { attachToProcess } from '../../../../../services/debug/attach/attachToProcess';
 
@@ -84,7 +86,7 @@ function listings(processes: string | Error, ports: string | Error | { ss: strin
 }
 
 beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     csharp = true;
     answer = () => undefined;
     closeEarly = false;

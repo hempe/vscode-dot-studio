@@ -1,34 +1,36 @@
 // The Sources tab messages: only with the setting, validated and confirmed on the host
 let enabled = false;
-const mockVscode = { showWarningMessage: jest.fn() };
-jest.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: jest.fn(() => ({})) } }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => enabled } }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
-jest.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
-jest.mock('../../../../services/nuget/nugetManagerService', () => ({ NuGetManagerService: { getSolutionNuGetData: jest.fn(async () => ({ installedPackages: [], outdatedPackages: [], projects: [] })) } }));
+const mockVscode = { showWarningMessage: vi.fn() };
+vi.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: vi.fn(() => ({})) } }), { virtual: true });
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => enabled } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
+vi.mock('../../../../services/nuget/nugetManagerService', () => ({ NuGetManagerService: { getSolutionNuGetData: vi.fn(async () => ({ installedPackages: [], outdatedPackages: [], projects: [] })) } }));
 const sources = [{ name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true }];
 const mockManage = {
-    addSource: jest.fn(async () => undefined),
-    removeSource: jest.fn(async () => undefined),
-    setSourceEnabled: jest.fn(async () => undefined),
-    listManagedSources: jest.fn(async () => sources),
+    addSource: vi.fn(async () => undefined),
+    removeSource: vi.fn(async () => undefined),
+    setSourceEnabled: vi.fn(async () => undefined),
+    listManagedSources: vi.fn(async () => sources),
 };
-jest.mock('../../../../services/nuget/sourceManagement', () => ({
-    ...jest.requireActual('../../../../services/nuget/sourceManagement'),
+vi.mock('../../../../services/nuget/sourceManagement', async () => ({
+    ...(await vi.importActual('../../../../services/nuget/sourceManagement')),
     addSource: (...args: unknown[]) => (mockManage.addSource as any)(...args),
     removeSource: (...args: unknown[]) => (mockManage.removeSource as any)(...args),
     setSourceEnabled: (...args: unknown[]) => (mockManage.setSourceEnabled as any)(...args),
-    listManagedSources: () => mockManage.listManagedSources(),
+    listManagedSources: () => mockManage.listManagedSources()
 }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 
 const open = async () => {
     const provider = new NuGetCustomEditorProvider({} as any, {} as any);
     let receive: (message: unknown) => Promise<void> = async () => { };
-    const webview = { options: {}, html: '', postMessage: jest.fn(), onDidReceiveMessage: jest.fn((l: any) => { receive = l; }) };
-    const panel = { webview, active: true, onDidDispose: jest.fn(), onDidChangeViewState: jest.fn() };
+    const webview = { options: {}, html: '', postMessage: vi.fn(), onDidReceiveMessage: vi.fn((l: any) => { receive = l; }) };
+    const panel = { webview, active: true, onDidDispose: vi.fn(), onDidChangeViewState: vi.fn() };
     await provider.resolveCustomTextEditor({ uri: { toString: () => 'untitled:NuGet.nuget', query: 'context=solution&target=%2Frepo%2FApp.sln' } } as any, panel as any, {} as any);
     webview.postMessage.mockClear();
     return { webview, send: (message: unknown) => receive(message) };

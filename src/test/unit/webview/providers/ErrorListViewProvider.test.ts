@@ -1,5 +1,5 @@
 const settings: Record<string, boolean> = {};
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getConfiguration: () => ({ get: (key: string, fallback: boolean) => settings[key] ?? fallback, inspect: () => undefined }),
         onDidChangeConfiguration: () => ({ dispose: () => undefined }),
@@ -7,8 +7,10 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async () => undefined },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/ErrorListWebview', () => ({ ErrorListWebview: { getHtmlForWebview: () => '' } }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../webview/providers/views/ErrorListWebview', () => ({ ErrorListWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { ErrorListViewProvider } from '../../../../webview/providers/ErrorListViewProvider';
 

@@ -1,6 +1,8 @@
 // #64: Roslyn's solution/open adds the projects of what it opens and never removes any (probed 2026-12-19 with ms-dotnettools.csharp
 // 11.10.7: after Contoso.slnx, the filter of Shop.Web and Shop.Core left Shop.Worker's file in its project context and its warning in
 // Problems), and a restart reopens the C# extension's own solution: only a new window drops projects.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -35,7 +37,7 @@ describe('LanguageServerProjects: the projects the server keeps although what it
     });
 
     it('reads the start once', async () => {
-        const start = jest.fn(async () => [web, core, worker]);
+        const start = vi.fn(async () => [web, core, worker]);
         const server = new LanguageServerProjects(start);
         await server.open([web, core]);
         await server.open([web]);

@@ -2,7 +2,7 @@
 const mockSettings: Record<string, Record<string, unknown>> = {};
 const mockExtensions: { extensionPath: string; packageJSON?: unknown }[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getConfiguration: (section: string) => ({
             get: (key: string) => mockSettings[section]?.[key],
@@ -12,6 +12,8 @@ jest.mock('vscode', () => ({
         get all() { return mockExtensions; },
     },
 }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';

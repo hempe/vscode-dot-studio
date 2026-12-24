@@ -1,9 +1,10 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}), { virtual: true });
 
 const env = { projects: [] as any[] };
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => ({ isInitialized: true, solutionPath: 'Central.slnx', projects: new Map(env.projects.map(project => [project.projectPath, project])) }),
     },
@@ -21,7 +22,7 @@ const project = (name: string, dependencies: object[]) => ({
     projectPath: path.resolve(`/repo/${name}/${name}.csproj`),
     frameworks: ['net8.0'],
     dependencies,
-    evaluateItems: jest.fn().mockResolvedValue(undefined),
+    evaluateItems: vi.fn().mockResolvedValue(undefined),
 });
 
 describe('VersionUtils.isOutdated', () => {
@@ -51,7 +52,7 @@ describe('VersionUtils.isOutdated', () => {
 });
 
 describe('NuGet data of a solution with Central Package Management', () => {
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     test('versions and sources come from the evaluated dependencies, never "Unknown"', async () => {
         env.projects = [project('App', [
@@ -68,7 +69,7 @@ describe('NuGet data of a solution with Central Package Management', () => {
     });
 
     test('regression: the Updates list is empty when every package is current (it listed all CPM packages)', async () => {
-        jest.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
+        vi.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
             { id: 'Serilog', currentVersion: '3.1.1', projectPath: appPath, projectName: 'App', versionSource: 'central', versions: ['3.1.1', '3.0.0'] },
             { id: 'Unknown.Version', currentVersion: '', projectPath: appPath, projectName: 'App', versions: ['2.0.0'] },
             { id: 'Newer.Than.Stable', currentVersion: '2.0.0-rc.1', projectPath: appPath, projectName: 'App', versions: ['2.0.0-rc.1', '1.0.0'] },
@@ -77,7 +78,7 @@ describe('NuGet data of a solution with Central Package Management', () => {
     });
 
     test('a central package with a newer version is listed once', async () => {
-        jest.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
+        vi.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
             { id: 'Serilog', currentVersion: '3.1.1', projectPath: appPath, projectName: 'App', versionSource: 'central', versions: ['4.0.0', '3.1.1'] },
             { id: 'Serilog', currentVersion: '3.1.1', projectPath: path.resolve('/repo/Web/Web.csproj'), projectName: 'Web', versionSource: 'central', versions: ['4.0.0', '3.1.1'] },
         ]);
@@ -87,7 +88,7 @@ describe('NuGet data of a solution with Central Package Management', () => {
     test('as Visual Studio: an exact version ([4.1.0]) gets no update, a range only one inside it', async () => {
         const web = path.resolve('/repo/Web/Web.csproj');
         const versions = ['5.0.0', '4.2.0', '4.1.0'];
-        jest.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
+        vi.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
             { id: 'Blocked', currentVersion: '[4.1.0]', projectPath: appPath, projectName: 'App', versions },
             { id: 'Constrained', currentVersion: '[4.1.0,5.0)', projectPath: appPath, projectName: 'App', versions },
             { id: 'Nothing.Inside', currentVersion: '[4.2.0,5.0)', projectPath: appPath, projectName: 'App', versions },
@@ -136,11 +137,11 @@ describe('withVersionSources (project context: dotnet list, marked from the eval
         expect(withVersionSources(listed, evaluated).map(pkg => pkg.currentVersion)).toEqual(['[8.0.0]', '8.0.0']);
 
         // and the project's manager lists it so
-        jest.spyOn(PackageInstalledService, 'getProjectPackages').mockResolvedValue(listed);
-        const { ProjectItemsService } = jest.requireActual('../../../../services/project/items/projectItemsService');
-        jest.spyOn(ProjectItemsService.instance, 'evaluatePackages').mockResolvedValue(evaluated);
-        const { PackageSharedService } = jest.requireActual('../../../../services/nuget/packageSharedService');
-        jest.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => packages);
+        vi.spyOn(PackageInstalledService, 'getProjectPackages').mockResolvedValue(listed);
+        const { ProjectItemsService } = await vi.importActual('../../../../services/project/items/projectItemsService');
+        vi.spyOn(ProjectItemsService.instance, 'evaluatePackages').mockResolvedValue(evaluated);
+        const { PackageSharedService } = await vi.importActual('../../../../services/nuget/packageSharedService');
+        vi.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => packages);
         expect((await PackageInstalledService.getProjectPackagesWithMetadata(legacy))[0].currentVersion).toBe('[8.0.0]');
     });
 

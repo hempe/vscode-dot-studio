@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}), { virtual: true });
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EfToolDeps, efCoreVersion, ensureEfTool, majorOf, newestOfMajor } from '../../../../services/entityFramework/efToolVersion';
 

@@ -1,10 +1,12 @@
 // The offer to move .nuget/NuGet.Config next to the solution (startup, and after a failed restore)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const ui = { info: [] as string[], errors: [] as string[], enabled: true, memento: {} as Record<string, unknown> };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showInformationMessage: async (message: string) => { ui.info.push(message); return undefined; },
         showErrorMessage: async (message: string) => { ui.errors.push(message); return undefined; },

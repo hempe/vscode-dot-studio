@@ -1,5 +1,7 @@
 // features.json maps every source file, jest test and Playwright check to a feature, so `npm run affected` (scripts/affected.js)
 // can pick the tests a change needs. A new file outside every feature's globs fails here: add it to its feature (or to core).
+import { describe, expect, it } from "vitest";
+
 import * as path from 'path';
 
 interface Feature { files?: string[]; jest?: string[]; checks?: string[] }

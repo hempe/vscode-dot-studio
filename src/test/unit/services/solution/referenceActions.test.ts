@@ -1,5 +1,7 @@
 // The reference actions of the Solution Explorer (NuGet manager, Add Project/Assembly Reference, Restore, Remove
 // dependency) against real project files in a temp folder
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -15,7 +17,7 @@ const ui = {
     commandFails: false,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Task {
         group: unknown;
         constructor(public definition: any, public scope: unknown, public name: string, public source: string, public execution: any) { }
@@ -50,7 +52,7 @@ jest.mock('vscode', () => {
 // Removing a package runs `dotnet remove package` (and may ask about Central Package Management): not run here
 const uninstalls: { id: string; projects: readonly string[] }[] = [];
 let uninstallOutcome = { cancelled: false, results: [{ success: true }] };
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
     uninstallPackages: async (id: string, projects: readonly string[]) => { uninstalls.push({ id, projects }); return uninstallOutcome; },
 }));
 
@@ -77,8 +79,8 @@ const write = (p: string, content: string) => { fs.mkdirSync(path.dirname(p), { 
 
 beforeEach(() => {
     // The handlers log their failures; the tests check what the user is shown
-    jest.spyOn(console, 'error').mockImplementation(() => { });
-    jest.spyOn(console, 'warn').mockImplementation(() => { });
+    vi.spyOn(console, 'error').mockImplementation(() => { });
+    vi.spyOn(console, 'warn').mockImplementation(() => { });
     Object.assign(ui, { answer: undefined, warnings: [], errors: [], commands: [], tasks: [], openDialog: undefined, commandFails: false });
     uninstalls.length = 0;
     uninstallOutcome = { cancelled: false, results: [{ success: true }] };
@@ -89,7 +91,7 @@ beforeEach(() => {
     write(lib, projectXml());
 });
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     fs.rmSync(dir, { recursive: true, force: true });
 });
 

@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ window: { showWarningMessage: jest.fn() } }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('vscode', () => ({ window: { showWarningMessage: vi.fn() } }), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { OperationsHost, changePackageVersions, consolidatePackages, setUpdatesBlocked, uninstallPackages } from '../../../../services/nuget/centralPackageOperations';
 import { ProjectState } from '../../../../services/nuget/centralPackagePlan';
@@ -51,13 +52,13 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cpm-operations-')));
         fs.cpSync(fixture, root, { recursive: true });
         host = {
-            ask: jest.fn(),
-            states: jest.fn().mockImplementation(async () => states()),
-            install: jest.fn().mockResolvedValue({ success: true, message: 'installed' }),
-            uninstall: jest.fn().mockResolvedValue({ success: true, message: 'uninstalled' }),
-            restore: jest.fn().mockResolvedValue({ success: true, message: 'restored' }),
-            solutionPath: jest.fn().mockReturnValue(path.join(root, 'Central.slnx')),
-            reevaluate: jest.fn().mockResolvedValue(undefined),
+            ask: vi.fn(),
+            states: vi.fn().mockImplementation(async () => states()),
+            install: vi.fn().mockResolvedValue({ success: true, message: 'installed' }),
+            uninstall: vi.fn().mockResolvedValue({ success: true, message: 'uninstalled' }),
+            restore: vi.fn().mockResolvedValue({ success: true, message: 'restored' }),
+            solutionPath: vi.fn().mockReturnValue(path.join(root, 'Central.slnx')),
+            reevaluate: vi.fn().mockResolvedValue(undefined),
         };
     });
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));

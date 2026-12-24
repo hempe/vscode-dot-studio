@@ -1,5 +1,5 @@
 const listeners: ((session: any) => void)[] = [];
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     debug: {
         onDidTerminateDebugSession: (listener: (session: any) => void) => {
             listeners.push(listener);
@@ -7,6 +7,8 @@ jest.mock('vscode', () => ({
         },
     },
 }), { virtual: true });
+
+import { describe, expect, it, vi } from "vitest";
 
 import { orphanedDevServers, parseProcesses, stopOrphanedDevServers } from '../../../../../services/debug/blazor/orphanedDevServer';
 

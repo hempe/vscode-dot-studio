@@ -1,11 +1,12 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}), { virtual: true });
 
 const env = { projectPath: '', directChildren: [] as any[] };
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => ({
             getActiveFramework: () => null,

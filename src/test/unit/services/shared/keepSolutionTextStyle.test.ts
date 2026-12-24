@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -64,7 +65,7 @@ describe('keepSolutionTextStyle (dotnet sln add/remove rewrite the whole file wi
     });
 
     it('runs the command when the file cannot be read before', async () => {
-        const run = jest.fn(async () => undefined);
+        const run = vi.fn(async () => undefined);
         await keepSolutionTextStyle(path.join(dir, 'missing.sln'), run);
         expect(run).toHaveBeenCalled();
     });

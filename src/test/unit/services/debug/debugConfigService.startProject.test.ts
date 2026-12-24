@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -13,7 +14,7 @@ const env = {
     monoOk: true,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const listeners = new Set<(event: any) => void>();
     return {
         workspace: {
@@ -49,28 +50,27 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../../services/debug/monoDebug', () => ({
-    ...jest.requireActual('../../../../services/debug/monoDebug'),
-    ensureMonoDebugging: async () => env.monoOk,
+vi.mock('../../../../services/debug/monoDebug', async () => ({
+    ...(await vi.importActual('../../../../services/debug/monoDebug')),
+    ensureMonoDebugging: async () => env.monoOk
 }));
 
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return 'Debug'; } },
 }));
 
-jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
+vi.mock('../../../../services/build/dotnetTaskProvider', () => ({
     DOTNET_TASK_TYPE: 'shinobi-dotnet',
     createDotnetTask: (definition: any) => ({ definition }),
 }));
 
 const devCertChecks: any[][] = [];
-jest.mock('../../../../services/debug/devCert/devCertCheck', () => ({
+vi.mock('../../../../services/debug/devCert/devCertCheck', () => ({
     checkDevCertificateBeforeStart: (profiles: any[]) => { devCertChecks.push(profiles); },
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-jest.mock('../../../../services/debug/launch/targetFramework', () =>
-    require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../services/debug/launch/targetFramework', async () => require('../../testSupport/targetPath').withoutMsbuild(await vi.importActual('../../../../services/debug/launch/targetFramework')));
 
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
 

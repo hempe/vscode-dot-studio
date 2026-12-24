@@ -1,11 +1,13 @@
 // Add Existing Project with a project type `dotnet sln add` cannot handle: a shared project (.shproj) makes it throw
 // ("The imported file ... CodeSharing ... appears to be part of a Visual Studio component"), and so do .vcxproj, .pyproj,
 // .njsproj and .wapproj; a plain .proj exits 0 without adding it. The solution entry is written the way Visual Studio writes it.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -24,14 +26,14 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 // What `dotnet sln add` does on this machine for these types: throws for the Visual Studio-only ones, nothing for a plain .proj
-const dotnetSlnAdd = jest.fn();
-jest.mock('../../../services/solution/dotnetSlnAdd', () => ({ dotnetSlnAdd: (...args: unknown[]) => dotnetSlnAdd(...args) }));
+const dotnetSlnAdd = vi.fn();
+vi.mock('../../../services/solution/dotnetSlnAdd', () => ({ dotnetSlnAdd: (...args: unknown[]) => dotnetSlnAdd(...args) }));
 
 import { Solution } from '../../../core/Solution';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
@@ -70,7 +72,7 @@ describe('Add Existing Project for a project dotnet sln add cannot add', () => {
     let solution: Solution | undefined;
 
     beforeEach(() => {
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'add-other-project-')));
         fs.cpSync(fixture, dir, { recursive: true });
         fs.writeFileSync(path.join(dir, 'Test.sln'), SLN_WITHOUT_SHARED);
@@ -82,7 +84,7 @@ describe('Add Existing Project for a project dotnet sln add cannot add', () => {
             }
         });
     });
-    afterEach(() => { solution?.dispose(); solution = undefined; fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { solution?.dispose(); solution = undefined; fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     const open = async (file: string) => {
         solution = new Solution(path.join(dir, file));

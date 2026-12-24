@@ -1,4 +1,6 @@
 // The Publish tab on the host: its messages read and write the project's publish profiles and run `dotnet publish`
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -14,17 +16,17 @@ interface FakePanel {
 }
 const mockPanels: FakePanel[] = [];
 const mockWindow = {
-    showInputBox: jest.fn(),
-    showWarningMessage: jest.fn(),
-    showInformationMessage: jest.fn(),
-    showTextDocument: jest.fn(),
-    showOpenDialog: jest.fn(),
-    showErrorMessage: jest.fn(),
+    showInputBox: vi.fn(),
+    showWarningMessage: vi.fn(),
+    showInformationMessage: vi.fn(),
+    showTextDocument: vi.fn(),
+    showOpenDialog: vi.fn(),
+    showErrorMessage: vi.fn(),
 };
-const mockOpenExternal = jest.fn();
-const mockClipboard = jest.fn();
+const mockOpenExternal = vi.fn();
+const mockClipboard = vi.fn();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -32,7 +34,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -56,16 +58,16 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
-jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { available: ['Debug', 'Release'] } }));
-jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net8.0'] }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { available: ['Debug', 'Release'] } }));
+vi.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net8.0'] }));
 const mockTasks: any[] = [];
-const mockRunTask = jest.fn();
-jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
+const mockRunTask = vi.fn();
+vi.mock('../../../../services/build/dotnetTaskProvider', () => ({
     DOTNET_TASK_TYPE: 'dotnet',
     createDotnetTask: (definition: unknown) => definition,
 }));
-jest.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
+vi.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
 
 import { PublishPanel } from '../../../../webview/providers/PublishPanel';
 
@@ -91,7 +93,7 @@ const open = async () => {
     await panel().receive({ type: 'ready' });
 };
 
-beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-panel-'));
     project = path.join(root, 'App', 'App.csproj');
@@ -101,7 +103,7 @@ beforeEach(() => {
     stateStore = {};
 
     mockTasks.length = 0;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 afterEach(() => {
     mockPanels.forEach(open => open.dispose());
@@ -307,7 +309,7 @@ describe('Publish tab', () => {
             writeContainer('ContainerProfile', containerProfileXml(defaultContainerSettings('x64'), 'app', true));
             mockWindow.showInformationMessage.mockResolvedValueOnce('Add and Publish');
             await open();
-            const write = jest.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
+            const write = vi.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
             try {
                 await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
             } finally {

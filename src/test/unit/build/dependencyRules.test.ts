@@ -2,6 +2,8 @@
 // findings). The imports that break a rule today are listed in dependencyRules.baseline.json: that list may only
 // shrink. A new violation fails, and so does a listed one that no longer occurs (take it out of the baseline, so it
 // cannot come back unnoticed). Each entry is `rule: from -> to`, paths relative to src/.
+import { describe, expect, it } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 import { builtinModules } from 'module';

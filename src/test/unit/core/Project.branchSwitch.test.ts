@@ -4,7 +4,7 @@
 type Handler = (uri: { fsPath: string }) => unknown;
 const watchers: { pattern: unknown; create: Handler[]; change: Handler[]; remove: Handler[] }[] = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const watcher = (pattern: unknown) => {
         const entry = { pattern, create: [] as Handler[], change: [] as Handler[], remove: [] as Handler[] };
         watchers.push(entry);
@@ -12,13 +12,15 @@ jest.mock('vscode', () => {
         return { onDidCreate: on(entry.create), onDidChange: on(entry.change), onDidDelete: on(entry.remove), dispose: () => undefined };
     };
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
 }, { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -45,17 +47,17 @@ describe('a branch switch that rewrites 500 files of a project', () => {
             fs.writeFileSync(path.join(dir, 'Models', `Model${i}.cs`), '');
         }
         ProjectItemsService.instance.invalidate(projectPath);
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
         msbuildRuns = 0;
         // MSBuild lists the files of Models/ (the old branch's names: the new ones are unknown until it runs again)
-        jest.spyOn(ProjectItemsService.instance as unknown as { run(projectPath: string): Promise<string> }, 'run').mockImplementation(async () => {
+        vi.spyOn(ProjectItemsService.instance as unknown as { run(projectPath: string): Promise<string> }, 'run').mockImplementation(async () => {
             msbuildRuns++;
             await new Promise(resolve => setTimeout(resolve, 20)); // deliberate: an MSBuild run takes a moment
             const files = fs.readdirSync(path.join(dir, 'Models'));
             return JSON.stringify({ Items: { Compile: files.map(file => ({ Identity: `Models/${file}`, FullPath: path.join(dir, 'Models', file) })) } });
         });
     });
-    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     const settled = () => new Promise(resolve => setTimeout(resolve, 600)); // deliberate: lets the watchers of the initial expand go quiet before the measuring starts; no assertion follows
 
@@ -73,7 +75,7 @@ describe('a branch switch that rewrites 500 files of a project', () => {
         await settled();
         const fire = (project as unknown as { _changeEmitter: { fire: jest.Mock } })._changeEmitter.fire;
         fire.mockClear();
-        const parse = jest.spyOn(project as unknown as { parseProjectFile(): Promise<void> }, 'parseProjectFile');
+        const parse = vi.spyOn(project as unknown as { parseProjectFile(): Promise<void> }, 'parseProjectFile');
         msbuildRuns = 0;
 
         // The checkout: every file of the old branch goes, every file of the new one comes, the project file changes once

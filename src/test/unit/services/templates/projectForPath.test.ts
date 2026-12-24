@@ -1,9 +1,10 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ window: { createOutputChannel: () => ({ appendLine: () => { } }) } }), { virtual: true });
+vi.mock('vscode', () => ({ window: { createOutputChannel: () => ({ appendLine: () => { } }) } }), { virtual: true });
 
 const projects = new Map<string, unknown>();
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ projects }) },
 }));
 

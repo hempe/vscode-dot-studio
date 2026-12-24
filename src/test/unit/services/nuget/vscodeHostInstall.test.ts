@@ -1,20 +1,22 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { vscodeHost } from '../../../../services/nuget/centralPackageOperations';
 import { PackageOperationsService } from '../../../../services/nuget/packageOperationsService';
 
 describe('vscodeHost.install', () => {
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     it('adds the package without a restore: the operations restore once for all the projects they changed', async () => {
-        const install = jest.spyOn(PackageOperationsService, 'installPackage').mockResolvedValue({ success: true, message: 'ok' });
+        const install = vi.spyOn(PackageOperationsService, 'installPackage').mockResolvedValue({ success: true, message: 'ok' });
         await vscodeHost.install('/repo/App/App.csproj', 'Serilog', '4.0.0');
         expect(install).toHaveBeenCalledWith({ packageId: 'Serilog', version: '4.0.0', projectPath: '/repo/App/App.csproj', noRestore: true });
     });
 });
 
-describe('cliFailureReason', () => {
-    const { cliFailureReason } = jest.requireActual('../../../../services/nuget/dotnetCli') as typeof import('../../../../services/nuget/dotnetCli');
+describe('cliFailureReason', async () => {
+    const { cliFailureReason } = await vi.importActual('../../../../services/nuget/dotnetCli') as typeof import('../../../../services/nuget/dotnetCli');
 
     it('gives the error line of the output: the CLI prints it to stdout, the exception only says "Command failed"', () => {
         const error = Object.assign(new Error('Command failed: dotnet add X.csproj package Acme.RuleSet --no-restore\n'), {

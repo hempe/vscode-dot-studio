@@ -1,6 +1,8 @@
 // A project file replaced on disk (git checkout, sed -i, an editor's safe write) reaches the watcher as a deletion followed by
 // a creation or a change. The project stays alive and reads its file again; one whose file stays gone is shown unavailable
 // (the tree checks the file), still watched, so it comes back when the file does.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -9,7 +11,7 @@ import { setImmediate as realImmediate } from 'timers';
 type Handler = (uri: { fsPath: string }) => unknown;
 const watchers: { pattern: unknown; create: Handler[]; change: Handler[]; remove: Handler[]; disposed: boolean }[] = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const watcher = (pattern: unknown) => {
         const entry = { pattern, create: [] as Handler[], change: [] as Handler[], remove: [] as Handler[], disposed: false };
         watchers.push(entry);
@@ -23,17 +25,17 @@ jest.mock('vscode', () => {
         dispose() { this.listeners = []; }
     }
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
         EventEmitter,
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
 }, { virtual: true });
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Project } from '../../../core/Project';
@@ -59,7 +61,7 @@ describe('a replaced project file', () => {
 
     beforeEach(async () => {
         watchers.length = 0;
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-project-replaced-')));
         projectPath = path.join(dir, 'App.csproj');
         fs.writeFileSync(projectPath, NET8);
@@ -69,14 +71,14 @@ describe('a replaced project file', () => {
         }
         changes = 0;
         project.onDidChange(() => changes++);
-        jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         project.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('stays alive and reads the new file when it is deleted and created again', async () => {
@@ -86,7 +88,7 @@ describe('a replaced project file', () => {
         fs.writeFileSync(projectPath, NET10);
         await fire(projectWatcher().create);
         await settle();
-        jest.advanceTimersByTime(FILE_GONE_MS * 2);
+        vi.advanceTimersByTime(FILE_GONE_MS * 2);
         await settle();
 
         expect(project.isInitialized).toBe(true);
@@ -123,11 +125,11 @@ describe('a replaced project file', () => {
     it('tells the tree after the grace time when the file stays gone, and keeps watching for it', async () => {
         fs.rmSync(projectPath);
         await fire(projectWatcher().remove);
-        jest.advanceTimersByTime(FILE_GONE_MS - 1);
+        vi.advanceTimersByTime(FILE_GONE_MS - 1);
         await settle();
         expect(changes).toBe(0);
 
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         await settle();
         expect(changes).toBe(1);
         expect(projectWatcher().disposed).toBe(false);

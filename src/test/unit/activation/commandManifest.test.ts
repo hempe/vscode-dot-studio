@@ -1,10 +1,12 @@
 // package.json's commands are generated from the features' declarations (src/activation/contributions/*.manifest.ts) by
 // `npm run generate:manifest`, the way core/contextMenus.ts generates the Solution Explorer's (`npm run generate:menus`).
+import { describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 import { applyCommandContributions, buildCommandNls, commandManifest } from '../../../activation/contributions/commandManifest';
 
-jest.mock('vscode', () => ({ commands: { registerCommand: () => ({ dispose: () => undefined }) } }), { virtual: true });
+vi.mock('vscode', () => ({ commands: { registerCommand: () => ({ dispose: () => undefined }) } }), { virtual: true });
 
 // After the mock: the registry's modules import vscode
 const { featureCommands } = require('../../../activation/contributions') as typeof import('../../../activation/contributions');

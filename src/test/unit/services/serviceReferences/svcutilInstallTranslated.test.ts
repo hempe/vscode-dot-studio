@@ -1,33 +1,35 @@
 // The question to install dotnet-svcutil speaks VS Code's language, its buttons too (they were English in a Chinese VS Code)
 const mockWindow = {
-    showQuickPick: jest.fn(),
-    showInputBox: jest.fn(),
-    showWarningMessage: jest.fn(),
-    showErrorMessage: jest.fn(),
-    showInformationMessage: jest.fn(),
-    withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-    createOutputChannel: jest.fn(() => ({ appendLine: jest.fn(), show: jest.fn() })),
+    showQuickPick: vi.fn(),
+    showInputBox: vi.fn(),
+    showWarningMessage: vi.fn(),
+    showErrorMessage: vi.fn(),
+    showInformationMessage: vi.fn(),
+    withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+    createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })),
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: mockWindow,
     workspace: { workspaceFolders: [] },
     ProgressLocation: { Notification: 15 },
     // Every translated text is marked, so one that skips the translation shows
     l10n: { t: (message: string) => `«${message}»` },
 }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
-jest.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: jest.fn() }));
-jest.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: jest.fn() } }));
-jest.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: jest.fn() }));
-jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn(), installTool: jest.fn(), restoreTools: jest.fn() }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: vi.fn() } }));
+vi.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: vi.fn() }));
+vi.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: vi.fn() } }));
+vi.mock('../../../../services/serviceReferences/svcutil', () => ({ runSvcutil: vi.fn() }));
+vi.mock('../../../../services/tools/dotnetTools', () => ({ findTool: vi.fn(), installTool: vi.fn(), restoreTools: vi.fn() }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { findTool, installTool } from '../../../../services/tools/dotnetTools';
 import { ensureSvcutil } from '../../../../services/serviceReferences/serviceReferenceService';
 
 describe('installing dotnet-svcutil, in the language of VS Code', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         (findTool as jest.Mock).mockResolvedValue(undefined);
         (installTool as jest.Mock).mockResolvedValue({ code: 0, output: '' });
     });

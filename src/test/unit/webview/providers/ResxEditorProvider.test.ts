@@ -6,7 +6,7 @@ const mockWorkspace: { tabs: unknown[]; textDocuments: unknown[]; openTextDocume
     applyEdit: async () => true,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => undefined };
     const event = () => disposable;
     class RelativePattern {
@@ -45,12 +45,14 @@ jest.mock('vscode', () => {
             get textDocuments() { return mockWorkspace.textDocuments; },
             openTextDocument: (uri: { fsPath: string }) => mockWorkspace.openTextDocument(uri),
             applyEdit: (edit: unknown) => mockWorkspace.applyEdit(edit),
-            fs: { readFile: async (uri: { fsPath: string }) => (jest.requireActual('fs') as typeof import('fs')).readFileSync(uri.fsPath) },
+            fs: { readFile: async (uri: { fsPath: string }) => (await vi.importActual('fs') as typeof import('fs')).readFileSync(uri.fsPath) },
         },
     };
 }, { virtual: true });
 
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import * as os from 'os';
@@ -62,14 +64,14 @@ const resx = '<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <data name="Hell
 
 describe('ResxEditorProvider refresh', () => {
     it('still posts its state when the folder is gone (no unhandled rejection from reading the folder)', async () => {
-        jest.useFakeTimers();
-        const unhandled = jest.fn();
+        vi.useFakeTimers();
+        const unhandled = vi.fn();
         process.on('unhandledRejection', unhandled);
         try {
             const file = path.join(os.tmpdir(), 'resx-folder-that-does-not-exist', 'Strings.resx');
             const uri = { fsPath: file, scheme: 'file', toString: () => `file://${file}` };
             const document = { uri, getText: () => resx, isDirty: false };
-            const postMessage = jest.fn(async () => true);
+            const postMessage = vi.fn(async () => true);
             const panel = {
                 webview: { options: {}, html: '', postMessage, onDidReceiveMessage: () => ({ dispose: () => undefined }), asWebviewUri: () => ({}) },
                 onDidDispose: () => ({ dispose: () => undefined }),
@@ -77,13 +79,13 @@ describe('ResxEditorProvider refresh', () => {
             new ResxEditorProvider({} as never).resolveCustomTextEditor(document as never, panel as never);
 
             mockListeners.onDidDelete?.();
-            jest.advanceTimersByTime(100);
-            jest.useRealTimers();
+            vi.advanceTimersByTime(100);
+            vi.useRealTimers();
             await waitFor(() => expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'state', state: expect.objectContaining({ designer: undefined }) })));
             expect(unhandled).not.toHaveBeenCalled();
         } finally {
             process.off('unhandledRejection', unhandled);
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });
@@ -95,7 +97,7 @@ describe('ResxEditorProvider save of the culture files', () => {
         fs.writeFileSync(path.join(folder, 'Strings.fr.resx'), resx);
         const documentFor = (file: string) => {
             const uri = { fsPath: file, path: file, scheme: 'file', toString: () => `file://${file}`, with: ({ path: other }: { path: string }) => uriFor(other) };
-            return { uri, getText: () => resx, isDirty: false, positionAt: (offset: number) => offset, save: jest.fn(async () => false) };
+            return { uri, getText: () => resx, isDirty: false, positionAt: (offset: number) => offset, save: vi.fn(async () => false) };
         };
         const uriFor = (file: string) => documents[file].uri;
         const neutralPath = path.join(folder, 'Strings.resx');
@@ -109,7 +111,7 @@ describe('ResxEditorProvider save of the culture files', () => {
         mockWorkspace.applyEdit = async () => { fr.isDirty = true; return true; };
 
         let receive: (request: unknown) => void = () => undefined;
-        const postMessage = jest.fn(async (_message: unknown) => true);
+        const postMessage = vi.fn(async (_message: unknown) => true);
         const panel = {
             webview: { options: {}, html: '', postMessage, onDidReceiveMessage: (listener: (request: unknown) => void) => { receive = listener; return { dispose: () => undefined }; }, asWebviewUri: () => ({}) },
             onDidDispose: () => ({ dispose: () => undefined }),
@@ -137,7 +139,7 @@ describe('ResxEditorProvider save of the culture files', () => {
         fs.writeFileSync(path.join(folder, 'Strings.de.resx'), resx);
         const documentFor = (file: string) => {
             const uri = { fsPath: file, path: file, scheme: 'file', toString: () => `file://${file}`, with: ({ path: other }: { path: string }) => documents[other].uri };
-            const document = { uri, getText: () => resx, isDirty: false, positionAt: (offset: number) => offset, save: jest.fn(async () => { document.isDirty = false; return true; }) };
+            const document = { uri, getText: () => resx, isDirty: false, positionAt: (offset: number) => offset, save: vi.fn(async () => { document.isDirty = false; return true; }) };
             return document;
         };
         const neutralPath = path.join(folder, 'Strings.resx');
@@ -146,7 +148,7 @@ describe('ResxEditorProvider save of the culture files', () => {
         const de = documents[dePath];
         mockWorkspace.textDocuments = Object.values(documents);
         mockWorkspace.openTextDocument = async uri => documents[uri.fsPath];
-        const postMessage = jest.fn(async (_message: unknown) => true);
+        const postMessage = vi.fn(async (_message: unknown) => true);
         const panel = {
             webview: { options: {}, html: '', postMessage, onDidReceiveMessage: () => ({ dispose: () => undefined }), asWebviewUri: () => ({}) },
             onDidDispose: () => ({ dispose: () => undefined }),
@@ -172,7 +174,7 @@ describe('ResxEditorProvider save of the culture files', () => {
         fs.writeFileSync(path.join(folder, 'Strings.de.resx'), resx);
         const documentFor = (file: string) => {
             const uri = { fsPath: file, path: file, scheme: 'file', toString: () => `file://${file}`, with: ({ path: other }: { path: string }) => documents[other].uri };
-            return { uri, getText: () => resx, isDirty: false, positionAt: (offset: number) => offset, save: jest.fn(async () => true) };
+            return { uri, getText: () => resx, isDirty: false, positionAt: (offset: number) => offset, save: vi.fn(async () => true) };
         };
         const neutralPath = path.join(folder, 'Strings.resx');
         const dePath = path.join(folder, 'Strings.de.resx');
@@ -180,10 +182,10 @@ describe('ResxEditorProvider save of the culture files', () => {
         const de = documents[dePath];
         mockWorkspace.textDocuments = Object.values(documents);
         mockWorkspace.openTextDocument = async uri => documents[uri.fsPath];
-        const vscode = jest.requireMock('vscode') as { TabInputText: new (uri: unknown) => unknown };
+        const vscode = await vi.importMock('vscode') as { TabInputText: new (uri: unknown) => unknown };
         mockWorkspace.tabs = [{ input: new vscode.TabInputText(de.uri) }];
         const panel = {
-            webview: { options: {}, html: '', postMessage: jest.fn(async () => true), onDidReceiveMessage: () => ({ dispose: () => undefined }), asWebviewUri: () => ({}) },
+            webview: { options: {}, html: '', postMessage: vi.fn(async () => true), onDidReceiveMessage: () => ({ dispose: () => undefined }), asWebviewUri: () => ({}) },
             onDidDispose: () => ({ dispose: () => undefined }),
         };
         new ResxEditorProvider({} as never).resolveCustomTextEditor(documents[neutralPath] as never, panel as never);
@@ -213,7 +215,7 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
             const document = {
                 uri, text: fs.readFileSync(file, 'utf8'), isDirty: false, positionAt: (offset: number) => offset,
                 getText: () => document.text,
-                save: jest.fn(async () => { fs.writeFileSync(file, document.text); document.isDirty = false; return true; }),
+                save: vi.fn(async () => { fs.writeFileSync(file, document.text); document.isDirty = false; return true; }),
             };
             return document;
         };
@@ -243,7 +245,7 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
         };
         let receive: (request: unknown) => void = () => undefined;
         let disposePanel: () => void = () => undefined;
-        const postMessage = jest.fn(async (_message: unknown) => true);
+        const postMessage = vi.fn(async (_message: unknown) => true);
         const panel = {
             webview: { options: {}, html: '', postMessage, onDidReceiveMessage: (listener: (request: unknown) => void) => { receive = listener; return { dispose: () => undefined }; }, asWebviewUri: () => ({}) },
             onDidDispose: (listener: () => void) => { disposePanel = listener; return { dispose: () => undefined }; },

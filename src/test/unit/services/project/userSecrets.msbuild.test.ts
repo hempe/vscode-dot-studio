@@ -1,11 +1,13 @@
 // When MSBuild cannot evaluate the UserSecretsId, no new id is written (review A6-5)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 
 const ui = { errors: [] as string[], shown: [] as string[] };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showErrorMessage: (message: string) => { ui.errors.push(message); },
         showTextDocument: async (uri: { fsPath: string }) => { ui.shown.push(uri.fsPath); },

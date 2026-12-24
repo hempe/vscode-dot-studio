@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 import { buildErrorRows, MISCELLANEOUS_FILES, summarizeErrorList } from '../../../../services/diagnostics/errorList';
 import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
@@ -7,7 +8,12 @@ const root = path.resolve('/repo');
 const p = (...parts: string[]) => path.join(root, ...parts);
 
 const diag = (severity: ListedSeverity, line: number, character = 0, code = 'X1'): ListedDiagnostic =>
-    ({ severity, message: `${severity} at ${line}`, code, range: { start: { line, character } } }) as ListedDiagnostic;
+    (({
+        severity,
+        message: `${severity} at ${line}`,
+        code,
+        range: { start: { line, character } }
+    }) as ListedDiagnostic);
 
 const files = (entries: Record<string, ListedDiagnostic[]>) =>
     new Map<string, FileDiagnostics>(Object.entries(entries).map(([file, diagnostics]) =>
@@ -66,17 +72,17 @@ describe('buildErrorRows on Windows (path.win32, process.platform win32)', () =>
         Object.defineProperty(process, 'platform', { value: 'win32' });
         try {
             let result: T | undefined;
-            jest.isolateModules(() => {
-                jest.doMock('path', () => jest.requireActual<typeof import('path')>('path').win32);
+            vi.isolateModules(async () => {
+                vi.doMock('path', async () => (await vi.importActual<typeof import('path')>('path')).win32);
                 result = fn({
-                    errorList: jest.requireActual('../../../../services/diagnostics/errorList'),
-                    rollup: jest.requireActual('../../../../services/diagnostics/diagnosticsRollup'),
+                    errorList: await vi.importActual('../../../../services/diagnostics/errorList'),
+                    rollup: await vi.importActual('../../../../services/diagnostics/diagnosticsRollup'),
                 });
             });
             return result as T;
         } finally {
             Object.defineProperty(process, 'platform', platform);
-            jest.dontMock('path');
+            vi.dontMock('path');
         }
     };
     const project = { name: 'Shop.Core', path: 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\ws\\Contoso\\src\\Shop.Core\\Shop.Core.csproj' };

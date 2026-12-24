@@ -1,4 +1,6 @@
 // Exclude From Project / Include In Project from the outer project's tree, on a file in the folder of a nested project
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -6,7 +8,7 @@ import * as path from 'path';
 
 const ui = { warnings: [] as string[], errors: [] as string[] };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }

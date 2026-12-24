@@ -1,10 +1,12 @@
 // SolutionService's state is an instance (architecture finding 7, 1.9 "the solution model's lifetime"): two sessions do not share
 // the active solution, its listeners or the opening queue, and the static SolutionService is a front of `SolutionService.current`
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];

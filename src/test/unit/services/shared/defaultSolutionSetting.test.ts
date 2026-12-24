@@ -1,9 +1,11 @@
 // dotnet.defaultSolution is a window setting of the C# extension: written at workspace level (per folder it refuses, found in the real
 // VS Code 2026-12-08), relative in a single-folder window, absolute in a multi-root workspace
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as path from 'path';
 
 const mockConfig = { value: '' as string | undefined, writes: [] as [string, unknown, unknown][], folders: [] as { uri: { fsPath: string } }[] };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return mockConfig.folders; },
         getConfiguration: () => ({

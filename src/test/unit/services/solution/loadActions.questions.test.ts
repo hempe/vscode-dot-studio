@@ -1,4 +1,6 @@
 // Unload closes the project's editors (asking once to save changed ones), Reload asks to save an unsaved project file — as in Visual Studio
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as path from 'path';
 
 class MockTabInputText {
@@ -17,7 +19,7 @@ const mockUi = {
     closed: [] as MockTab[],
     calls: [] as string[],
 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     TabInputText: MockTabInputText,
     window: {
         showWarningMessage: async (...args: unknown[]) => { mockUi.warnings.push(args); mockUi.calls.push('ask'); return mockUi.answer; },
@@ -38,7 +40,7 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 const mockSolutionService = { active: undefined as unknown };
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => mockSolutionService.active },
 }));
 
@@ -59,7 +61,7 @@ const core = path.join(root, 'Core', 'Core.csproj');
 const plugin = path.join(root, 'Web', 'Plugins', 'Plugin', 'Plugin.csproj');
 
 const doc = (fsPath: string, isDirty = false): MockDocument => {
-    const document: MockDocument = { uri: { fsPath }, isDirty, save: jest.fn(async () => { document.isDirty = false; mockUi.calls.push(`save ${fsPath}`); return true; }) };
+    const document: MockDocument = { uri: { fsPath }, isDirty, save: vi.fn(async () => { document.isDirty = false; mockUi.calls.push(`save ${fsPath}`); return true; }) };
     mockUi.documents.push(document);
     return document;
 };

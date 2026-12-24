@@ -12,6 +12,8 @@
  * carries `// deliberate: <why>` on its line; on a helper's definition the comment covers all its calls. A sleep on a line with
  * `for (` / `while (`, or right inside a block opened by one, is the pause of a polling loop (check, wait, check again) and is fine.
  */
+import { describe, expect, it } from "vitest";
+
 import { readdirSync, readFileSync } from 'fs';
 import { join, relative, resolve } from 'path';
 

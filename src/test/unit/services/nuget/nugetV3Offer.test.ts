@@ -1,13 +1,14 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const showInfo = jest.fn();
-const showError = jest.fn();
+const showInfo = vi.fn();
+const showError = vi.fn();
 let enabled = true;
-jest.mock('vscode', () => ({ window: { showInformationMessage: (...args: unknown[]) => showInfo(...args), showErrorMessage: (...args: unknown[]) => showError(...args) }, workspace: { workspaceFolders: [] } }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { offerNuGetV3Migration: () => enabled } }));
-jest.mock('../../../../services/nuget/feedAuth', () => ({ isInWorkspace: () => true }));
+vi.mock('vscode', () => ({ window: { showInformationMessage: (...args: unknown[]) => showInfo(...args), showErrorMessage: (...args: unknown[]) => showError(...args) }, workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { offerNuGetV3Migration: () => enabled } }));
+vi.mock('../../../../services/nuget/feedAuth', () => ({ isInWorkspace: () => true }));
 
 import { isLegacyNuGetOrgUrl, legacyNuGetOrgSources, NuGetV3Offer, offerNuGetV3Migration, upgradeNuGetOrgSources } from '../../../../services/nuget/nugetV3Offer';
 
@@ -81,7 +82,7 @@ describe('offerNuGetV3Migration', () => {
     });
     afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-    const deps = (answer: string | undefined, editable = true) => ({ ask: jest.fn().mockResolvedValue(answer), configFiles: () => [{ file, editable }] });
+    const deps = (answer: string | undefined, editable = true) => ({ ask: vi.fn().mockResolvedValue(answer), configFiles: () => [{ file, editable }] });
 
     it('asks, and Update writes the V3 address', async () => {
         const d = deps('Update');

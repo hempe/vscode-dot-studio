@@ -10,11 +10,11 @@ const fire = (name: string, value?: unknown) => [...(mockListeners[name] ?? [])]
 const listening = (name: string) => (mockListeners[name] ?? []).length;
 
 const mockExecuted: unknown[][] = [];
-const mockShowInformationMessage = jest.fn();
+const mockShowInformationMessage = vi.fn();
 const mockEditor: { current?: { document: { uri: { fsPath: string; scheme: string } } } } = {};
 const mockActiveTab: { input?: unknown } = {};
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class TabInputText { constructor(readonly uri: unknown) { } }
     class TabInputCustom { constructor(readonly uri: unknown) { } }
     return {
@@ -32,14 +32,14 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../../webview/providers/views/SolutionWebview', () => ({ SolutionWebView: { getHtmlForWebview: () => '<html>tree</html>' } }));
+vi.mock('../../../../webview/providers/views/SolutionWebview', () => ({ SolutionWebView: { getHtmlForWebview: () => '<html>tree</html>' } }));
 
 let mockSolution: any;
-const mockDiscover = jest.fn();
-const mockOpenSolution = jest.fn(async (_path: string) => null);
+const mockDiscover = vi.fn();
+const mockOpenSolution = vi.fn(async (_path: string) => null);
 const mockClosed = { path: undefined as string | undefined };
-const mockReopen = jest.fn((_path: string): Promise<unknown> | undefined => undefined);
-jest.mock('../../../../services/solution/solutionService', () => ({
+const mockReopen = vi.fn((_path: string): Promise<unknown> | undefined => undefined);
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         discoverAndInitializeSolution: () => mockDiscover(),
@@ -48,13 +48,13 @@ jest.mock('../../../../services/solution/solutionService', () => ({
         reopenIfReappeared: (p: string) => mockReopen(p),
     },
 }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }) }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }) }));
 const mockTrackActiveItem = { on: false };
 const mockPreviewSelectedItems = { on: false };
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { trackActiveItem: () => mockTrackActiveItem.on, previewSelectedItems: () => mockPreviewSelectedItems.on } }));
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { trackActiveItem: () => mockTrackActiveItem.on, previewSelectedItems: () => mockPreviewSelectedItems.on } }));
 
-const mockShowAllFiles = { on: false, setSolution: jest.fn(), toggle: jest.fn(async () => { mockShowAllFiles.on = !mockShowAllFiles.on; }) };
-jest.mock('../../../../services/solution/showAllFiles', () => ({
+const mockShowAllFiles = { on: false, setSolution: vi.fn(), toggle: vi.fn(async () => { mockShowAllFiles.on = !mockShowAllFiles.on; }) };
+vi.mock('../../../../services/solution/showAllFiles', () => ({
     ShowAllFiles: {
         isOn: () => mockShowAllFiles.on,
         setSolution: (...args: unknown[]) => mockShowAllFiles.setSolution(...args),
@@ -63,8 +63,8 @@ jest.mock('../../../../services/solution/showAllFiles', () => ({
 }));
 
 let mockTree: any[] = [];
-const mockBuildTree = jest.fn(async () => mockTree);
-jest.mock('../../../../services/solution/solutionTreeService', () => ({
+const mockBuildTree = vi.fn(async () => mockTree);
+vi.mock('../../../../services/solution/solutionTreeService', () => ({
     SolutionTreeService: {
         buildSolutionTree: () => mockBuildTree(),
         findNodeById: (id: string, nodes: any[]) => {
@@ -85,8 +85,8 @@ jest.mock('../../../../services/solution/solutionTreeService', () => ({
     },
 }));
 
-const mockActions = { handleProjectAction: jest.fn(), handleMultiAction: jest.fn(), moveNodes: jest.fn() };
-jest.mock('../../../../services/solution/solutionActionService', () => ({
+const mockActions = { handleProjectAction: vi.fn(), handleMultiAction: vi.fn(), moveNodes: vi.fn() };
+vi.mock('../../../../services/solution/solutionActionService', () => ({
     SolutionActionService: {
         multiSelectActions: ['deleteFile', 'removeProject', 'removeSolutionItem', 'removeDependency', 'copy', 'cut', 'build', 'rebuild', 'clean'],
         handleProjectAction: (...args: unknown[]) => mockActions.handleProjectAction(...args),
@@ -96,23 +96,23 @@ jest.mock('../../../../services/solution/solutionActionService', () => ({
 }));
 
 const mockExpansion: Record<string, jest.Mock> = {
-    restoreExpansionStates: jest.fn(async () => undefined),
-    openSolutionFolders: jest.fn(() => true),
-    openSolutionFolderPaths: jest.fn(() => []),
-    solutionFolderPath: jest.fn(() => undefined),
-    pathsAfterMove: jest.fn(() => []),
-    revealDrop: jest.fn(async () => []),
-    handleExpandNode: jest.fn(async () => undefined),
-    handleCollapseNode: jest.fn(async () => undefined),
-    collapseAll: jest.fn(),
-    revealPath: jest.fn(async () => undefined),
+    restoreExpansionStates: vi.fn(async () => undefined),
+    openSolutionFolders: vi.fn(() => true),
+    openSolutionFolderPaths: vi.fn(() => []),
+    solutionFolderPath: vi.fn(() => undefined),
+    pathsAfterMove: vi.fn(() => []),
+    revealDrop: vi.fn(async () => []),
+    handleExpandNode: vi.fn(async () => undefined),
+    handleCollapseNode: vi.fn(async () => undefined),
+    collapseAll: vi.fn(),
+    revealPath: vi.fn(async () => undefined),
 };
-jest.mock('../../../../services/solution/solutionExpansionService', () => ({
+vi.mock('../../../../services/solution/solutionExpansionService', () => ({
     SolutionExpansionService: new Proxy({}, { get: (_target, name: string) => (...args: unknown[]) => (mockExpansion as any)[name](...args) }),
 }));
 
-const mockNewItems = { addNewItem: jest.fn(), addFile: jest.fn(), addFolder: jest.fn(), createFile: jest.fn(), createFolder: jest.fn() };
-jest.mock('../../../../webview/providers/solution/newItemHandlers', () => ({
+const mockNewItems = { addNewItem: vi.fn(), addFile: vi.fn(), addFolder: vi.fn(), createFile: vi.fn(), createFolder: vi.fn() };
+vi.mock('../../../../webview/providers/solution/newItemHandlers', () => ({
     handleAddNewItemAction: (...args: unknown[]) => mockNewItems.addNewItem(...args),
     handleAddFileAction: (...args: unknown[]) => mockNewItems.addFile(...args),
     handleAddFolderAction: (...args: unknown[]) => mockNewItems.addFolder(...args),
@@ -120,14 +120,14 @@ jest.mock('../../../../webview/providers/solution/newItemHandlers', () => ({
     handleCreateFolderAction: (...args: unknown[]) => mockNewItems.createFolder(...args),
 }));
 
-jest.mock('../../../../services/diagnostics/diagnosticsRollup', () => ({
+vi.mock('../../../../services/diagnostics/diagnosticsRollup', () => ({
     computeMarkers: (projects: unknown[], counts: unknown) => ({ projects: projects.length, counts }),
     scopeOf: (node: { name: string }) => ({ files: [node.name] }),
 }));
-jest.mock('../../../../services/project/items/projectItemsService', () => ({ ProjectItemsService: { instance: { get: () => undefined } } }));
+vi.mock('../../../../services/project/items/projectItemsService', () => ({ ProjectItemsService: { instance: { get: () => undefined } } }));
 
-const mockBuild = { setAvailable: jest.fn(), setAvailablePlatforms: jest.fn(), set: jest.fn(), setPlatform: jest.fn() };
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+const mockBuild = { setAvailable: vi.fn(), setAvailablePlatforms: vi.fn(), set: vi.fn(), setPlatform: vi.fn() };
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
         active: 'Debug', activePlatform: 'Any CPU', available: ['Debug', 'Release'], availablePlatforms: ['Any CPU'],
         setAvailable: (...args: unknown[]) => mockBuild.setAvailable(...args),
@@ -138,17 +138,19 @@ jest.mock('../../../../services/build/buildConfiguration', () => ({
     solutionConfigurations: () => ['Debug', 'Release'],
     solutionPlatforms: () => ['Any CPU'],
 }));
-const mockStartup: Record<string, jest.Mock> = { updateContext: jest.fn(), activeProfileName: jest.fn(() => undefined) };
-jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
+const mockStartup: Record<string, jest.Mock> = { updateContext: vi.fn(), activeProfileName: vi.fn(() => undefined) };
+vi.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
     StartupChoice: {
         updateContext: (...args: unknown[]) => mockStartup.updateContext(...args),
         activeProfileName: (...args: unknown[]) => mockStartup.activeProfileName(...args),
     },
 }));
-const mockInvalidateStartup = jest.fn(async (_reason: string) => undefined);
-jest.mock('../../../../services/debug/startupState', () => ({
+const mockInvalidateStartup = vi.fn(async (_reason: string) => undefined);
+vi.mock('../../../../services/debug/startupState', () => ({
     startupState: { invalidate: (reason: string) => mockInvalidateStartup(reason), snapshot: { projectPath: null, framework: null, profileCompound: false } },
 }));
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SolutionWebviewProvider } from '../../../../webview/providers/SolutionWebviewProvider';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
@@ -171,10 +173,10 @@ function fakeSolution(solutionPath = '/repo/Shop.sln') {
     return {
         solutionPath,
         solutionFile: { projects: [] },
-        projects: new Map([['/repo/App/App.csproj', { reloadFileTree: jest.fn(async () => undefined), refresh: jest.fn(async () => undefined), reevaluateItems: jest.fn(async () => undefined) }]]),
-        refresh: jest.fn(async () => undefined),
+        projects: new Map([['/repo/App/App.csproj', { reloadFileTree: vi.fn(async () => undefined), refresh: vi.fn(async () => undefined), reevaluateItems: vi.fn(async () => undefined) }]]),
+        refresh: vi.fn(async () => undefined),
         getActiveFramework: () => 'net10.0',
-        forceRefreshAllProjects: jest.fn(async () => undefined),
+        forceRefreshAllProjects: vi.fn(async () => undefined),
         getProject: (_path: string) => undefined,
         onDidChange: (listener: Listener) => mockOn(`solutionChange:${solutionPath}`)(listener),
         onDidParse: (listener: Listener) => mockOn(`solutionParse:${solutionPath}`)(listener),
@@ -189,7 +191,7 @@ function fakeView() {
         visible: true,
         description: undefined as string | undefined,
         posted: [] as any[],
-        show: jest.fn(),
+        show: vi.fn(),
         webview: {
             html: '',
             options: undefined as any,
@@ -204,13 +206,13 @@ function fakeView() {
     return view;
 }
 
-const framework = { setSolution: jest.fn(), getFrameworkOptions: () => [{ label: 'Auto', value: undefined }, { label: '.NET 10.0', value: 'net10.0' }], getActiveFramework: () => 'net10.0', setActiveFramework: jest.fn() };
+const framework = { setSolution: vi.fn(), getFrameworkOptions: () => [{ label: 'Auto', value: undefined }, { label: '.NET 10.0', value: 'net10.0' }], getActiveFramework: () => 'net10.0', setActiveFramework: vi.fn() };
 const diagnostics = { counts: { errors: 1 }, onDidChange: (listener: Listener) => mockOn('diagnostics')(listener) };
 const iconTheme = { themeRoot: undefined as any, payloadFor: () => ({ name: 'seti' }), onDidChange: (listener: Listener) => mockOn('iconTheme')(listener) };
 const context = { workspaceState: { get: () => [], update: async () => undefined } };
 
 /** Lets the debounced rebuild of the tree run */
-const rebuild = () => jest.advanceTimersByTimeAsync(150);
+const rebuild = () => vi.advanceTimersByTimeAsync(150);
 
 function create() {
     const provider = new SolutionWebviewProvider({} as any, context as any, framework as any, diagnostics as any, iconTheme as any);
@@ -227,9 +229,9 @@ async function loaded() {
     return created;
 }
 
-beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     for (const key of Object.keys(mockListeners)) {
         delete mockListeners[key];
     }
@@ -245,9 +247,9 @@ beforeEach(() => {
     mockPreviewSelectedItems.on = false;
     mockShowAllFiles.on = false;
     iconTheme.themeRoot = undefined;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
-afterEach(() => { jest.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('loading the tree', () => {
     it('loads the solution once the view opens and sends the tree, its markers, the toolbar and the icon theme', async () => {
@@ -325,15 +327,15 @@ describe('loading the tree', () => {
     it('writes the Startup configuration again when a project\'s target frameworks change, with the framework picked for the solution (#57)', async () => {
         const { DebugConfigService } = require('../../../../services/debug/debugConfigService');
         const { FrameworkChoice } = require('../../../../services/project/frameworkChoice');
-        const changed = jest.spyOn(DebugConfigService, 'startupFrameworksChanged').mockResolvedValue(undefined);
-        jest.spyOn(FrameworkChoice, 'get').mockImplementation(solutionPath => solutionPath === '/repo/Shop.sln' ? 'net8.0' : undefined);
+        const changed = vi.spyOn(DebugConfigService, 'startupFrameworksChanged').mockResolvedValue(undefined);
+        vi.spyOn(FrameworkChoice, 'get').mockImplementation(solutionPath => solutionPath === '/repo/Shop.sln' ? 'net8.0' : undefined);
         try {
             await loaded();
             fire('projectFrameworks:/repo/Shop.sln', '/repo/App/App.csproj');
             expect(changed).toHaveBeenCalledWith('/repo/App/App.csproj', 'net8.0');
         } finally {
-            jest.restoreAllMocks();
-            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.restoreAllMocks();
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
         }
     });
 
@@ -402,7 +404,7 @@ describe('the active file', () => {
         const { view } = await loaded();
         mockEditor.current = { document: { uri: { fsPath: '/repo/App/B.cs', scheme: 'file' } } };
         fire('activeEditor', mockEditor.current);
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileB, focus: false } }]);
         expect(view.show).not.toHaveBeenCalled();
     });
@@ -448,7 +450,7 @@ describe('Sync with Active Document', () => {
     it('uses the file of the active custom editor tab', async () => {
         mockExpansion.revealPath.mockResolvedValue(fileA);
         const { provider, view } = await loaded();
-        const vscode = jest.requireMock('vscode');
+        const vscode = await vi.importMock('vscode');
         mockActiveTab.input = new vscode.TabInputCustom({ fsPath: '/repo/App/A.resx', scheme: 'file' });
         await provider.syncWithActiveDocument();
         expect(mockExpansion.revealPath).toHaveBeenCalledWith('/repo/App/A.resx', expect.anything(), expect.anything());
@@ -486,7 +488,7 @@ describe('tree messages', () => {
         mockPreviewSelectedItems.on = true;
         const { view } = await loaded();
         await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         const open = mockExecuted.find(args => args[0] === 'vscode.open') as [string, { fsPath: string }, unknown] | undefined;
         expect(open?.[1].fsPath).toBe('/repo/App/A.cs');
         expect(open?.[2]).toEqual({ preview: true, preserveFocus: true });
@@ -497,14 +499,14 @@ describe('tree messages', () => {
         mockTree[0].children[0].children[0].itemState = 'missing';
         const { view } = await loaded();
         await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         expect(mockExecuted.some(args => args[0] === 'vscode.open')).toBe(false);
     });
 
     it('Preview Selected Items off: a focused file opens nothing', async () => {
         const { view } = await loaded();
         await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         expect(mockExecuted.some(args => args[0] === 'vscode.open')).toBe(false);
     });
 
@@ -580,7 +582,7 @@ describe('tree messages', () => {
             const { provider, view } = await loaded();
             await view.send({ type: 'moveNodes', payload: { nodeIds: [fileA], targetNodeId: projectId } });
             await rebuild();
-            await jest.advanceTimersByTimeAsync(11000);
+            await vi.advanceTimersByTimeAsync(11000);
             provider.refresh();
             await rebuild();
             expect(mockExpansion.revealDrop).toHaveBeenCalledTimes(1);
@@ -656,7 +658,7 @@ describe('project actions', () => {
         await action(view, { action: 'addNewItem', nodeId: projectId });
         mockNewItems.addNewItem.mock.calls[0][2]('/repo/App/Gone.cs');
         await rebuild();
-        await jest.advanceTimersByTimeAsync(11000);
+        await vi.advanceTimersByTimeAsync(11000);
         provider.refresh();
         await rebuild();
         expect(mockExpansion.revealPath).toHaveBeenCalledTimes(1);
@@ -676,7 +678,7 @@ describe('project actions', () => {
         await action(view, { action: 'openFile', nodeId: fileA });
         expect(mockActions.handleProjectAction).toHaveBeenCalledWith({ action: 'openFile', nodeId: fileA });
         expect(mockSolution.forceRefreshAllProjects).not.toHaveBeenCalled();
-        await jest.advanceTimersByTimeAsync(150);
+        await vi.advanceTimersByTimeAsync(150);
         expect(view.posted).toEqual([]);
     });
 
@@ -703,7 +705,7 @@ describe('project actions', () => {
 
     it('does not refresh for a node id without a path', async () => {
         const { view } = await loaded();
-        const parse = jest.spyOn(NodeIdService, 'parse').mockReturnValueOnce({ type: 'file' } as any);
+        const parse = vi.spyOn(NodeIdService, 'parse').mockReturnValueOnce({ type: 'file' } as any);
         await action(view, { action: 'deleteFile', nodeId: fileA });
         parse.mockRestore();
         expect(mockActions.handleProjectAction).toHaveBeenCalled();

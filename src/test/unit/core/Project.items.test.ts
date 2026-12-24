@@ -1,13 +1,15 @@
-jest.mock('vscode', () => {
-    const watcher = () => ({ onDidCreate: jest.fn(), onDidChange: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
+vi.mock('vscode', () => {
+    const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
 }, { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -31,13 +33,13 @@ describe('Project file tree with the item overlay', () => {
         fs.writeFileSync(path.join(dir, 'Program.cs'), '');
         fs.writeFileSync(path.join(dir, 'Old.cs'), '');
         ProjectItemsService.instance.invalidate(projectPath);
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
         // No MSBuild in the tests: the item list is what `get` returns
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
     });
-    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
-    const withItems = () => jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+    const withItems = () => vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
         Items: { Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }, { Identity: 'App.csproj', FullPath: projectPath }] },
     }), dir));
     const newProject = async () => {
@@ -69,7 +71,7 @@ describe('Project file tree with the item overlay', () => {
         fs.mkdirSync(sub);
         fs.writeFileSync(path.join(sub, 'A.cs'), '');
         fs.writeFileSync(path.join(sub, 'B.cs'), '');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [{ Identity: 'Sub/A.cs', FullPath: path.join(sub, 'A.cs') }] },
         }), dir));
         const project = await newProject();
@@ -88,7 +90,7 @@ describe('Project file tree with the item overlay', () => {
     test('reloadFileTree reads the folders again and redraws once, without parsing the project file', async () => {
         const project = await newProject();
         await project.getRootChildren();
-        const parse = jest.spyOn(project as unknown as { parseProjectFile(): Promise<void> }, 'parseProjectFile');
+        const parse = vi.spyOn(project as unknown as { parseProjectFile(): Promise<void> }, 'parseProjectFile');
         fs.writeFileSync(path.join(dir, 'New.cs'), '');
         fired(project).mockClear();
         await project.reloadFileTree();
@@ -114,7 +116,7 @@ describe('Project file tree with the item overlay', () => {
     test('offers Remove Link on linked files (also in old-style projects), not Exclude', async () => {
         fs.writeFileSync(projectPath, '<Project ToolsVersion="15.0"></Project>');
         const outside = path.join(os.tmpdir(), 'Elsewhere', 'Common.cs');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [{ Identity: outside, FullPath: outside, Link: 'Common.cs' }] },
         }), dir));
         const children = await (await newProject()).getFolderChildren(dir);
@@ -125,7 +127,7 @@ describe('Project file tree with the item overlay', () => {
         const tools = path.join(dir, 'Tools');
         fs.mkdirSync(tools);
         fs.writeFileSync(path.join(tools, 'T.cs'), '');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [{ Identity: 'Tools/T.cs', FullPath: path.join(tools, 'T.cs') }] },
         }), dir));
         const project = new Project(projectPath, { name: 'App', path: 'App.csproj', guid: 'g', typeGuid: 't' } as never, () => false,
@@ -143,7 +145,7 @@ describe('Project file tree with the item overlay', () => {
         fs.mkdirSync(path.join(tools, 'Sub'), { recursive: true });
         fs.writeFileSync(path.join(tools, 'T.cs'), '');
         fs.writeFileSync(path.join(tools, 'Sub', 'S.cs'), '');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [
                 { Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') },
                 { Identity: 'Tools/T.cs', FullPath: path.join(tools, 'T.cs') },
@@ -171,7 +173,7 @@ describe('Project file tree with the item overlay', () => {
         fs.mkdirSync(path.join(dir, 'Sub'));
         fs.writeFileSync(path.join(dir, 'Sub', 'A.cs'), '');
         const outside = path.join(os.tmpdir(), 'Elsewhere', 'Common.cs');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [
                 { Identity: 'Sub/A.cs', FullPath: path.join(dir, 'Sub', 'A.cs') },
                 { Identity: outside, FullPath: outside, Link: 'Shared/Common.cs' },
@@ -188,7 +190,7 @@ describe('Project file tree with the item overlay', () => {
     test('redraws when the evaluation changed the item list', async () => {
         const project = await newProject();
         await project.getRootChildren();
-        jest.spyOn(ProjectItemsService.instance, 'version').mockReturnValueOnce(1).mockReturnValueOnce(2);
+        vi.spyOn(ProjectItemsService.instance, 'version').mockReturnValueOnce(1).mockReturnValueOnce(2);
         fired(project).mockClear();
         await project.evaluateItems();
         expect(fired(project)).toHaveBeenCalledTimes(1);
@@ -199,8 +201,8 @@ describe('Project file tree with the item overlay', () => {
         const project = await newProject();
         await project.getRootChildren();
         (ProjectItemsService.instance.evaluate as jest.Mock).mockResolvedValue(items.getMockImplementation()!(projectPath));
-        jest.spyOn(ProjectItemsService.instance, 'version').mockReturnValue(7);
-        const load = jest.spyOn(project, 'loadFolderChildren');
+        vi.spyOn(ProjectItemsService.instance, 'version').mockReturnValue(7);
+        const load = vi.spyOn(project, 'loadFolderChildren');
         fired(project).mockClear();
         await project.evaluateItems();
         expect(fired(project)).not.toHaveBeenCalled();
@@ -212,8 +214,8 @@ describe('Project file tree with the item overlay', () => {
         const project = await newProject();
         await project.getRootChildren();
         (ProjectItemsService.instance.evaluate as jest.Mock).mockResolvedValue(items.getMockImplementation()!(projectPath));
-        jest.spyOn(ProjectItemsService.instance, 'version').mockReturnValue(7);
-        const load = jest.spyOn(project, 'loadFolderChildren');
+        vi.spyOn(ProjectItemsService.instance, 'version').mockReturnValue(7);
+        const load = vi.spyOn(project, 'loadFolderChildren');
         fired(project).mockClear();
         await project.showConfiguration();
         expect(load).toHaveBeenCalledWith(dir);
@@ -231,16 +233,16 @@ describe('Project file tree with the item overlay', () => {
         const project = await newProject();
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         evaluate.mockClear();
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             for (let i = 0; i < 20; i++) {
                 await create(project, `New${i}.cs`);
             }
             expect(evaluate).not.toHaveBeenCalled();
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(evaluate).toHaveBeenCalledTimes(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -252,23 +254,23 @@ describe('Project file tree with the item overlay', () => {
     };
 
     test('deleting files the item list includes causes one evaluation', async () => {
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { None: ['a.txt', 'b.txt', 'c.txt'].map(name => ({ Identity: name, FullPath: path.join(dir, name) })) },
         }), dir));
         ['a.txt', 'b.txt', 'c.txt'].forEach(name => fs.writeFileSync(path.join(dir, name), ''));
         const project = await newProject();
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         evaluate.mockClear();
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             for (const name of ['a.txt', 'b.txt', 'c.txt']) {
                 await remove(project, name);
             }
             expect(evaluate).not.toHaveBeenCalled();
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(evaluate).toHaveBeenCalledTimes(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -277,13 +279,13 @@ describe('Project file tree with the item overlay', () => {
         const project = await newProject();
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         evaluate.mockClear();
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             await remove(project, 'Old.cs');
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(evaluate).not.toHaveBeenCalled();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -291,43 +293,43 @@ describe('Project file tree with the item overlay', () => {
         const project = await newProject();
         (ProjectItemsService.instance.evaluate as jest.Mock).mockRestore();
         const finishers: (() => void)[] = [];
-        const run = jest.spyOn(ProjectItemsService.instance as unknown as { run(projectPath: string): Promise<string> }, 'run')
+        const run = vi.spyOn(ProjectItemsService.instance as unknown as { run(projectPath: string): Promise<string> }, 'run')
             .mockImplementation(() => new Promise<string>(resolve => finishers.push(() => resolve(JSON.stringify({
                 Items: { Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }] },
             })))));
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             for (let i = 0; i < 5; i++) {
                 await create(project, `First${i}.cs`);
             }
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(run).toHaveBeenCalledTimes(1);
             for (let burst = 0; burst < 3; burst++) {
                 for (let i = 0; i < 5; i++) {
                     await create(project, `Later${burst}-${i}.cs`);
                 }
-                await jest.advanceTimersByTimeAsync(1000);
+                await vi.advanceTimersByTimeAsync(1000);
             }
             // An edit of the project file (Include, Exclude) evaluates again; resolves when the evaluation it asked for ends
             const edited = project.reevaluateItems();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             expect(run).toHaveBeenCalledTimes(1);
             finishers.shift()!();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             expect(run).toHaveBeenCalledTimes(2);
             finishers.shift()!();
             await edited;
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(run).toHaveBeenCalledTimes(2);
             expect(ProjectItemsService.instance.get(projectPath)?.isIncluded(path.join(dir, 'Program.cs'))).toBe(true);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     test('the watcher event of a project file edit already evaluated (Include, Exclude) does not evaluate again', async () => {
         const project = await newProject();
-        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+        const invalidate = vi.spyOn(ProjectItemsService.instance, 'invalidate');
         const changed = (project as unknown as { handleFileChanged(uri: { fsPath: string }): Promise<void> });
         fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><Compile Remove="Old.cs" /></ItemGroup></Project>');
         await project.reevaluateItems();
@@ -340,7 +342,7 @@ describe('Project file tree with the item overlay', () => {
 
     test('the watcher event of a package edit of the NuGet manager does not evaluate (the manager does, after the restore)', async () => {
         const project = await newProject();
-        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+        const invalidate = vi.spyOn(ProjectItemsService.instance, 'invalidate');
         const changed = (project as unknown as { handleFileChanged(uri: { fsPath: string }): Promise<void> });
         fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Serilog" VersionOverride="4.0.0" /></ItemGroup></Project>');
         OwnWrites.record(projectPath);
@@ -355,16 +357,16 @@ describe('Project file tree with the item overlay', () => {
         withItems();
         const project = await newProject();
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
-        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+        const invalidate = vi.spyOn(ProjectItemsService.instance, 'invalidate');
         evaluate.mockClear();
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             await create(project, 'Program.cs');
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(evaluate).not.toHaveBeenCalled();
             expect(invalidate).not.toHaveBeenCalled();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -373,36 +375,36 @@ describe('Project file tree with the item overlay', () => {
         const project = await newProject();
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         evaluate.mockClear();
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             await create(project, 'New.cs');
             project.dispose();
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(evaluate).not.toHaveBeenCalled();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     test('does not redraw a project whose tree was never loaded (collapsed)', async () => {
         const project = await newProject();
-        jest.spyOn(ProjectItemsService.instance, 'version').mockReturnValueOnce(1).mockReturnValueOnce(2);
-        const load = jest.spyOn(project, 'loadFolderChildren');
+        vi.spyOn(ProjectItemsService.instance, 'version').mockReturnValueOnce(1).mockReturnValueOnce(2);
+        const load = vi.spyOn(project, 'loadFolderChildren');
         fired(project).mockClear();
         await project.evaluateItems();
         expect(fired(project)).not.toHaveBeenCalled();
         expect(load).not.toHaveBeenCalled();
     });
 
-    const evaluatedAt = (at: number) => jest.spyOn(ProjectItemsService.instance, 'evaluatedAt').mockReturnValue(at);
-    const scheduled = (project: Project) => jest.spyOn(project as unknown as { scheduleReevaluation(): void }, 'scheduleReevaluation');
+    const evaluatedAt = (at: number) => vi.spyOn(ProjectItemsService.instance, 'evaluatedAt').mockReturnValue(at);
+    const scheduled = (project: Project) => vi.spyOn(project as unknown as { scheduleReevaluation(): void }, 'scheduleReevaluation');
     const afterDebounce = () => new Promise(resolve => setTimeout(resolve, 500)); // deliberate: only before checks that nothing (more) happens
 
     test('a folder read from disk with a file the item list lacks, newer than the evaluation, evaluates again (collapsed project opened)', async () => {
         withItems();
         evaluatedAt(Date.now() - 60000);
         const project = await newProject();
-        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+        const invalidate = vi.spyOn(ProjectItemsService.instance, 'invalidate');
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         evaluate.mockClear();
         fs.writeFileSync(path.join(dir, 'Coupon.cs'), '');
@@ -420,7 +422,7 @@ describe('Project file tree with the item overlay', () => {
         fs.mkdirSync(path.join(sub, 'Coupons'), { recursive: true });
         fs.writeFileSync(path.join(sub, 'A.cs'), '');
         fs.writeFileSync(path.join(sub, 'Coupons', 'Coupon.cs'), '');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }, { Identity: 'Sub/A.cs', FullPath: path.join(sub, 'A.cs') }] },
         }), dir));
         const project = await newProject();
@@ -438,7 +440,7 @@ describe('Project file tree with the item overlay', () => {
         // evaluated a minute after Old.cs was written
         evaluatedAt(Date.now() + 60000);
         const project = await newProject();
-        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+        const invalidate = vi.spyOn(ProjectItemsService.instance, 'invalidate');
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         evaluate.mockClear();
         fired(project).mockClear();
@@ -466,7 +468,7 @@ describe('Project file tree with the item overlay', () => {
         const project = await newProject();
         (ProjectItemsService.instance.evaluate as jest.Mock).mockRestore();
         const listing = (...files: string[]) => JSON.stringify({ Items: { Compile: files.map(file => ({ Identity: file, FullPath: path.join(dir, file) })) } });
-        const run = jest.spyOn(ProjectItemsService.instance as unknown as { run(projectPath: string): Promise<string> }, 'run')
+        const run = vi.spyOn(ProjectItemsService.instance as unknown as { run(projectPath: string): Promise<string> }, 'run')
             .mockResolvedValueOnce(listing('Program.cs'))
             .mockResolvedValueOnce(listing('Program.cs', 'Coupon.cs'));
         await project.evaluateItems();
@@ -488,7 +490,7 @@ describe('Project file tree with the item overlay', () => {
     test('an empty disk folder that holds linked files can be expanded', async () => {
         fs.mkdirSync(path.join(dir, 'Shared'));
         const outside = path.join(os.tmpdir(), 'Elsewhere', 'Common.cs');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [
                 { Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') },
                 { Identity: outside, FullPath: outside, Link: 'Shared/Common.cs' },
@@ -502,12 +504,12 @@ describe('Project file tree with the item overlay', () => {
     test('a failed evaluation is tried again by itself after its delay, and a redraw follows when that gives a list', async () => {
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         // A delay a slow CI machine (Windows) cannot pass before the first check
-        jest.spyOn(ProjectItemsService.instance, 'retryDelay').mockReturnValueOnce(300).mockReturnValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'retryDelay').mockReturnValueOnce(300).mockReturnValue(undefined);
         const project = await newProject();
         await project.getRootChildren();
         await waitFor(() => expect(evaluate).toHaveBeenCalledTimes(1));
         let version = 0;
-        jest.spyOn(ProjectItemsService.instance, 'version').mockImplementation(() => version);
+        vi.spyOn(ProjectItemsService.instance, 'version').mockImplementation(() => version);
         evaluate.mockImplementation(async () => { version = 1; return undefined; });
         fired(project).mockClear();
         await waitFor(() => {
@@ -525,7 +527,7 @@ describe('Project file tree with the item overlay', () => {
         evaluate.mockClear();
         await project.loadFolderChildren(dir);
         expect(evaluate).not.toHaveBeenCalled();
-        jest.spyOn(ProjectItemsService.instance, 'retryDue').mockReturnValue(true);
+        vi.spyOn(ProjectItemsService.instance, 'retryDue').mockReturnValue(true);
         await project.loadFolderChildren(dir);
         expect(evaluate).toHaveBeenCalledTimes(1);
     });
@@ -540,13 +542,13 @@ describe('Project file tree with the item overlay', () => {
         project.collapseFolder(sub);
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
         evaluate.mockClear();
-        jest.spyOn(ProjectItemsService.instance, 'retryDue').mockReturnValue(true);
+        vi.spyOn(ProjectItemsService.instance, 'retryDue').mockReturnValue(true);
         await project.expandFolder(sub);
         expect(evaluate).toHaveBeenCalledTimes(1);
     });
 
     test('dispose cancels a pending retry', async () => {
-        jest.spyOn(ProjectItemsService.instance, 'retryDelay').mockReturnValueOnce(20).mockReturnValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'retryDelay').mockReturnValueOnce(20).mockReturnValue(undefined);
         const project = await newProject();
         await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: lets the first evaluation fail and schedule its retry
         const evaluate = ProjectItemsService.instance.evaluate as jest.Mock;
@@ -569,9 +571,9 @@ describe('Project file tree with the item overlay', () => {
         await project.getFolderChildren(inner);
         expect([...project.getCollapsedState().keys()].map(key => path.relative(dir, key))).toEqual([path.join('Sub', 'Inner'), '', 'Sub']);
         let version = 0;
-        jest.spyOn(ProjectItemsService.instance, 'version').mockImplementation(() => version);
+        vi.spyOn(ProjectItemsService.instance, 'version').mockImplementation(() => version);
         (ProjectItemsService.instance.evaluate as jest.Mock).mockImplementation(async () => { version = 1; return undefined; });
-        const load = jest.spyOn(project, 'loadFolderChildren');
+        const load = vi.spyOn(project, 'loadFolderChildren');
         await project.evaluateItems();
         expect(load.mock.calls.map(([folder]) => path.relative(dir, folder))).toEqual(['', 'Sub', path.join('Sub', 'Inner')]);
         // The subfolder's new listing is in the tree, not thrown away by reading its parent afterwards
@@ -603,7 +605,7 @@ describe('Project file tree with the item overlay', () => {
             fs.mkdirSync(path.join(dir, name));
             fs.writeFileSync(path.join(dir, name, 'File.cs'), '');
         }
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: ['build', 'packages', 'obj'].map(name => ({ Identity: `${name}/File.cs`, FullPath: path.join(dir, name, 'File.cs') })) },
         }), dir));
         const names = (await (await newProject()).loadFolderChildren(dir)).map(node => node.name);
@@ -614,7 +616,7 @@ describe('Project file tree with the item overlay', () => {
     });
 
     test('Dependencies > Frameworks lists the shared frameworks MSBuild evaluates, implicit ones included', async () => {
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: {
                 Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }],
                 FrameworkReference: [
@@ -637,7 +639,7 @@ describe('Project file tree with the item overlay', () => {
 
     test('Frameworks shows the FrameworkReference written in the project file while MSBuild has not answered', async () => {
         fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App" /></ItemGroup></Project>');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(undefined);
         const project = await newProject();
 
         const frameworks = project.getDependencies().find(category => category.name === 'Frameworks')!;
@@ -656,11 +658,11 @@ describe('Project file tree after the items changed', () => {
         fs.mkdirSync(path.join(dir, 'Pages'));
         fs.writeFileSync(path.join(dir, 'Pages', 'Index.cshtml'), '');
         fs.writeFileSync(path.join(dir, 'Pages', 'Index.cshtml.cs'), '');
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(undefined);
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(undefined);
     });
-    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     test('a file keeps the files nested under it when its folder is read again (Index.cshtml.cs under Index.cshtml)', async () => {
         const project = new Project(projectPath, { name: 'Web', path: 'Web.csproj', guid: 'g', typeGuid: 't' } as never);

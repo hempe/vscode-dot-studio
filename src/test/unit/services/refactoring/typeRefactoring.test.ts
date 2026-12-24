@@ -1,13 +1,16 @@
 const edits: { replace: unknown[]; created: unknown[] } = { replace: [], created: [] };
 const saved: string[] = [];
 const dirty = new Set<string>();
-const picked = jest.fn();
+const picked = vi.fn();
 const disabled: string[] = [];
-const document = jest.fn();
-const existsSync = jest.fn(() => false);
+const document = vi.fn();
+const existsSync = vi.fn(() => false);
 
-jest.mock('fs', () => ({ ...jest.requireActual('fs'), existsSync: (...args: unknown[]) => (existsSync as (...a: unknown[]) => boolean)(...args) }));
-jest.mock('vscode', () => ({
+vi.mock('fs', async () => ({
+    ...(await vi.importActual('fs')),
+    existsSync: (...args: unknown[]) => (existsSync as (...a: unknown[]) => boolean)(...args)
+}));
+vi.mock('vscode', () => ({
     CodeActionKind: {
         RefactorExtract: 'refactor.extract', RefactorRewrite: 'refactor.rewrite',
         RefactorMove: { value: 'refactor.move', append: (part: string) => ({ value: `refactor.move.${part}` }) },
@@ -23,7 +26,7 @@ jest.mock('vscode', () => ({
     },
     ProgressLocation: { Window: 10 },
     window: {
-        showInformationMessage: jest.fn(), showErrorMessage: jest.fn(), showWarningMessage: jest.fn(),
+        showInformationMessage: vi.fn(), showErrorMessage: vi.fn(), showWarningMessage: vi.fn(),
         withProgress: async (_options: unknown, task: () => Promise<unknown>) => task(),
     },
     workspace: {
@@ -32,7 +35,9 @@ jest.mock('vscode', () => ({
         getConfiguration: () => ({ get: (_key: string, fallback: unknown) => (disabled.length > 0 ? disabled : fallback) }),
     },
 }), { virtual: true });
-jest.mock('../../../../services/refactoring/newFileRefresh', () => ({ refreshProjectForNewFile: () => false }));
+vi.mock('../../../../services/refactoring/newFileRefresh', () => ({ refreshProjectForNewFile: () => false }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as vscode from 'vscode';
 import { TypeRefactoring } from '../../../../services/refactoring/typeRefactoring';

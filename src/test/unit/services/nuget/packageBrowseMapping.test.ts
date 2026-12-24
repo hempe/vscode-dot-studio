@@ -1,10 +1,12 @@
 // Browse follows Package Source Mapping when the setting is on: a package counts only from a source the mapping lets provide it
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
 let enabled = true;
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => enabled } }));
-jest.mock('../../../../services/nuget/packageSourceMappingFiles', () => ({
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => enabled } }));
+vi.mock('../../../../services/nuget/packageSourceMappingFiles', () => ({
     readSourceMapping: () => ({ 'nuget.org': ['*'], 'Company Feed': ['Company.*'] }),
 }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { allowedBySourceMapping, sourcesProviding, PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 
@@ -30,13 +32,13 @@ describe('allowedBySourceMapping', () => {
 
 describe('PackageBrowseService.searchPackages with Package Source Mapping', () => {
     beforeEach(() => {
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([source('nuget.org'), source('Company Feed')]);
-        jest.spyOn(PackageBrowseService as any, 'searchSingleSource').mockImplementation(async (s: any) => [
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([source('nuget.org'), source('Company Feed')]);
+        vi.spyOn(PackageBrowseService as any, 'searchSingleSource').mockImplementation(async (s: any) => [
             { id: 'Company.Core', currentVersion: s.name === 'nuget.org' ? '9.9.9' : '1.0.0', versions: [], source: s.name },
             { id: 'Serilog', currentVersion: '4.0.0', versions: [], source: s.name },
         ]);
     });
-    afterEach(() => { jest.restoreAllMocks(); enabled = true; });
+    afterEach(() => { vi.restoreAllMocks(); enabled = true; });
 
     it('keeps the private package from the private feed, though nuget.org has a higher version of that id', async () => {
         const results = await PackageBrowseService.searchPackages({ query: 'serilog' });
@@ -71,11 +73,11 @@ describe('sourcesProviding (the feed filter of Updates and Consolidate, #11)', (
 });
 
 describe('PackageBrowseService.getPackageDetails with Package Source Mapping', () => {
-    afterEach(() => { jest.restoreAllMocks(); enabled = true; });
+    afterEach(() => { vi.restoreAllMocks(); enabled = true; });
 
     it('keeps the versions of the mapped sources only: the Package source of Installed offers no version from a source the mapping refuses', async () => {
-        const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
-        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: {
+        const { NuGetV3Service } = await vi.importActual('../../../../services/nuget/nugetV3Service');
+        vi.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: {
             id: 'Company.Core', currentVersion: '9.9.9', versions: ['9.9.9'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'Company Feed'],
             sourceVersions: { 'nuget.org': ['9.9.9'], 'Company Feed': ['1.0.0'] },
         }, failures: [] });
@@ -88,12 +90,12 @@ describe('PackageBrowseService.getPackageDetails with Package Source Mapping', (
 });
 
 describe('PackageBrowseService.lookupPackageDetails: the reason with the answer', () => {
-    afterEach(() => { jest.restoreAllMocks(); });
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('passes on why each source gave no package', async () => {
-        const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
+        const { NuGetV3Service } = await vi.importActual('../../../../services/nuget/nugetV3Service');
         const failures = [{ source: 'Company Feed', reason: 'status 401' }];
-        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: null, failures, error: 'No package details for X (Company Feed: status 401)' });
+        vi.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: null, failures, error: 'No package details for X (Company Feed: status 401)' });
 
         const result = await PackageBrowseService.lookupPackageDetails('X', source('Company Feed') as any);
 
@@ -102,8 +104,8 @@ describe('PackageBrowseService.lookupPackageDetails: the reason with the answer'
     });
 
     it('a lookup that throws is a failure with its reason, not an exception', async () => {
-        const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
-        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockRejectedValue(new Error('boom'));
+        const { NuGetV3Service } = await vi.importActual('../../../../services/nuget/nugetV3Service');
+        vi.spyOn(NuGetV3Service, 'lookupPackageDetails').mockRejectedValue(new Error('boom'));
 
         const result = await PackageBrowseService.lookupPackageDetails('X', source('a') as any);
 

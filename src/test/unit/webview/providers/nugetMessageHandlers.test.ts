@@ -1,30 +1,32 @@
 // The NuGet manager's requests on the host: data for the tabs, search, install, uninstall, update, consolidate, icons
 const mockWindow = {
-    withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-    showInformationMessage: jest.fn(),
-    showWarningMessage: jest.fn(),
-    showErrorMessage: jest.fn(),
+    withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+    showInformationMessage: vi.fn(),
+    showWarningMessage: vi.fn(),
+    showErrorMessage: vi.fn(),
 };
-jest.mock('vscode', () => ({ window: mockWindow, ProgressLocation: { Notification: 15 } }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => true } }));
+vi.mock('vscode', () => ({ window: mockWindow, ProgressLocation: { Notification: 15 } }), { virtual: true });
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => true } }));
 const mockSolution: { active: unknown; folder: unknown } = { active: undefined, folder: undefined };
-jest.mock('../../../../services/solution/solutionService', () => ({
-    SolutionService: { getActiveSolution: () => mockSolution.active, discoverAndInitializeSolution: jest.fn() },
+vi.mock('../../../../services/solution/solutionService', () => ({
+    SolutionService: { getActiveSolution: () => mockSolution.active, discoverAndInitializeSolution: vi.fn() },
 }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => mockSolution.folder }));
-jest.mock('../../../../services/nuget/nugetManagerService', () => ({
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => mockSolution.folder }));
+vi.mock('../../../../services/nuget/nugetManagerService', () => ({
     NuGetManagerService: {
-        getSolutionNuGetData: jest.fn(), getProjectNuGetData: jest.fn(), searchPackages: jest.fn(), usesNuGetOrg: jest.fn(),
+        getSolutionNuGetData: vi.fn(), getProjectNuGetData: vi.fn(), searchPackages: vi.fn(), usesNuGetOrg: vi.fn(),
     },
 }));
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
-    changePackageVersions: jest.fn(), consolidatePackages: jest.fn(), uninstallPackages: jest.fn(),
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
+    changePackageVersions: vi.fn(), consolidatePackages: vi.fn(), uninstallPackages: vi.fn(),
 }));
-jest.mock('../../../../services/nuget/sourceManagement', () => ({
-    ...jest.requireActual('../../../../services/nuget/sourceManagement'),
-    listManagedSources: jest.fn(async () => { throw new Error('no dotnet'); }),
-    setSourceEnabled: jest.fn(async () => { throw new Error('locked config'); }),
+vi.mock('../../../../services/nuget/sourceManagement', async () => ({
+    ...(await vi.importActual('../../../../services/nuget/sourceManagement')),
+    listManagedSources: vi.fn(async () => { throw new Error('no dotnet'); }),
+    setSourceEnabled: vi.fn(async () => { throw new Error('locked config'); })
 }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
@@ -42,21 +44,21 @@ const uninstall = uninstallPackages as jest.Mock;
 
 const solution = { type: 'solution' as const, target: '/repo/App.sln' };
 const project = { type: 'project' as const, target: '/repo/App/App.csproj' };
-const host = { update: jest.fn(async () => undefined) };
+const host = { update: vi.fn(async () => undefined) };
 let webview: { postMessage: jest.Mock };
 const sent = (type: string) => webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.type === type);
 const lastSent = (type: string) => sent(type).slice(-1)[0];
 
 beforeEach(() => {
-    jest.clearAllMocks();
-    webview = { postMessage: jest.fn() };
+    vi.clearAllMocks();
+    webview = { postMessage: vi.fn() };
     mockSolution.active = { solutionPath: '/repo/App.sln' };
     mockSolution.folder = undefined;
     mockWindow.withProgress.mockImplementation((_options: unknown, task: () => Promise<unknown>) => task());
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe('ensureActiveSolution', () => {
     it('opens the solution of the workspace when the manager was restored before it', async () => {
@@ -154,9 +156,10 @@ describe('handleGetConsolidatePackages', () => {
 });
 
 describe('handleInstallPackage', () => {
-    const install = (projects: string[] | undefined, extra: object = {}) => ({
-        type: 'installPackage', payload: { package: { id: 'Serilog' }, version: '4.0.0', projects, includePrerelease: false, ...extra },
-    }) as any;
+    const install = (projects: string[] | undefined, extra: object = {}) => (({
+        type: 'installPackage',
+        payload: { package: { id: 'Serilog' }, version: '4.0.0', projects, includePrerelease: false, ...extra }
+    }) as any);
 
     it('refuses an install without a project chosen', async () => {
         await handleInstallPackage(install([]), webview as any, solution, host);
@@ -211,9 +214,10 @@ describe('handleInstallPackage', () => {
 });
 
 describe('handleUninstallPackage', () => {
-    const remove = (projects: string[] | undefined) => ({
-        type: 'uninstallPackage', payload: { package: { id: 'Serilog' }, projects, includePrerelease: true },
-    }) as any;
+    const remove = (projects: string[] | undefined) => (({
+        type: 'uninstallPackage',
+        payload: { package: { id: 'Serilog' }, projects, includePrerelease: true }
+    }) as any);
 
     it('refuses an uninstall without a project chosen', async () => {
         await handleUninstallPackage(remove(undefined), webview as any, solution, host);
@@ -249,7 +253,10 @@ describe('handleUninstallPackage', () => {
 });
 
 describe('handleBulkUpdatePackages', () => {
-    const update = (packages: unknown[], includePrerelease = false) => ({ type: 'bulkUpdatePackages', payload: { packages, includePrerelease } }) as any;
+    const update = (packages: unknown[], includePrerelease = false) => (({
+        type: 'bulkUpdatePackages',
+        payload: { packages, includePrerelease }
+    }) as any);
     const serilog = { id: 'Serilog', versions: ['3.0.0', '4.0.0', '5.0.0-beta'], projects: [{ path: '/repo/A.csproj' }, { path: '/repo/B.csproj' }] };
 
     it('warns when no package is chosen', async () => {
@@ -323,7 +330,10 @@ describe('handleBulkUpdatePackages', () => {
 });
 
 describe('handleBulkConsolidatePackages', () => {
-    const consolidateCmd = (packages: unknown[], includePrerelease = false) => ({ type: 'bulkConsolidatePackages', payload: { packages, includePrerelease } }) as any;
+    const consolidateCmd = (packages: unknown[], includePrerelease = false) => (({
+        type: 'bulkConsolidatePackages',
+        payload: { packages, includePrerelease }
+    }) as any);
     const serilog = { id: 'Serilog', currentVersion: '3.0.0', versions: ['3.0.0', '4.0.0', '5.0.0-rc.1'] };
 
     beforeEach(() => manager.getSolutionNuGetData.mockResolvedValue({ consolidatePackages: [] }));
