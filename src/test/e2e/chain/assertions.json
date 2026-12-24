@@ -2300,6 +2300,7 @@
         "netcoredbg-exec:it offers Fix It and Learn More",
         "netcoredbg-exec:Fix It makes netcoredbg executable",
         "netcoredbg-exec:and says so",
+        "netcoredbg-exec:macOS: it says F5 may still start nothing there, and names Microsoft's C# extension",
         "netcoredbg-exec:only that file: the other files of its folder keep their permission",
         "netcoredbg-exec:F5 starts the app under netcoredbg (it wrote started.txt)",
         "netcoredbg-exec:no second message about netcoredbg at F5"
