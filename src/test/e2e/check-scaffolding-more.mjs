@@ -14,7 +14,13 @@
 // Needs the .NET 10 SDK; restores from nuget.org.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, modal, editorTabs, isolateHome, sh, settle, part, check } from './lib.mjs';
+import { prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, modal, editorTabs, isolateHome, sh, settle, part, check, appFramework, appFrameworkMajor } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
+// The packages follow the project's framework major (11.x on net11.0); the code generation package takes the newest major up to it
+// (no stable 11 on 2026-12-24: 10.x)
+const codeGenerationDesign = new RegExp(String.raw`Microsoft\.VisualStudio\.Web\.CodeGeneration\.Design (\d+)\.\d+\.\d+`);
 
 const NOT_FOUND = '@page "/not-found"\n\n<h1>Our own not-found page</h1>\n';
 const ws = prepareFixture('entity-framework', {}, {
@@ -36,7 +42,7 @@ app.Run();
     'Shop.Blazor/Shop.Blazor.csproj': `<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>${tfm}</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -165,8 +171,8 @@ try {
             && ['Install for this Repository', 'Install Globally'].every(b => tool.buttons.includes(b)), JSON.stringify(tool));
         await tool?.press('Install for this Repository');
         const packages = await modal(win, 240);
-        check('then asks before adding the packages: the code generation package and Microsoft.AspNetCore.OpenApi of .NET 10', !!packages
-            && /Microsoft\.VisualStudio\.Web\.CodeGeneration\.Design 10\.\d+\.\d+/.test(packages.text) && /Microsoft\.AspNetCore\.OpenApi 10\.\d+\.\d+/.test(packages.text)
+        check(`then asks before adding the packages: the code generation package and Microsoft.AspNetCore.OpenApi of .NET ${appFrameworkMajor()}`, !!packages
+            && codeGenerationDesign.test(packages.text) && new RegExp(String.raw`Microsoft\.AspNetCore\.OpenApi ${appFrameworkMajor()}\.\d+\.\d+`).test(packages.text)
             && !/EntityFrameworkCore/.test(packages.text), packages?.text);
         await packages?.press('Add Packages');
         await expectFiles('API with read/write endpoints', web, ['Endpoints/ProductEndpoints.cs'], 'Shop.Web.Endpoints', 420);
@@ -236,8 +242,8 @@ try {
         await wiz.getByRole('button', { name: 'Add', exact: true }).click();
         const packages = await modal(win, 120);
         check('asks for the packages, QuickGrid\'s Entity Framework adapter and the database developer page among them', !!packages
-            && ['Microsoft.VisualStudio.Web.CodeGeneration.Design', 'Microsoft.EntityFrameworkCore.Tools', 'Microsoft.EntityFrameworkCore.Sqlite',
-                'Microsoft.AspNetCore.Components.QuickGrid.EntityFrameworkAdapter', 'Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore'].every(id => new RegExp(`${id.replace(/\./g, '\\.')} 10\\.`).test(packages.text)),
+            && codeGenerationDesign.test(packages.text) && ['Microsoft.EntityFrameworkCore.Tools', 'Microsoft.EntityFrameworkCore.Sqlite',
+                'Microsoft.AspNetCore.Components.QuickGrid.EntityFrameworkAdapter', 'Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore'].every(id => new RegExp(`${id.replace(/\./g, '\\.')} ${appFrameworkMajor()}\\.`).test(packages.text)),
         packages?.text);
         await packages?.press('Add Packages');
         const pages = ['Create', 'Delete', 'Details', 'Edit', 'Index'].map(p => `Components/Admin/MoviePages/${p}.razor`);

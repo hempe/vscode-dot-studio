@@ -6,16 +6,19 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part, terminalText, closeActiveEditor } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part, terminalText, closeActiveEditor, appFramework } from './lib.mjs';
 import { waitForCSharp } from './lib-refactor.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 /** The check with the C# extension that `csharp` names for launch (true: the one installed, 'open-vsx': muhammad-sammy.csharp) */
 export async function errorListLive(csharp) {
     const ws = prepareWorkspace({});
     execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
     const { app, win } = await launch(ws, { csharp });
-    const dll = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
+    const dll = join(ws.folder, `src/Shop.Web/bin/Debug/${tfm}/Shop.Web.dll`);
     const frameWith = async selector => {
         for (let i = 0; i < 60; i++) {
             for (const f of win.frames()) if (await f.locator(selector).count().catch(() => 0) > 0) return f;
@@ -145,7 +148,7 @@ export async function errorListLiveTasks(csharp) {
     const original = readFileSync(order, 'utf8');
     execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
     const { app, win } = await launch(ws, { csharp });
-    const dll = join(ws.folder, 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll');
+    const dll = join(ws.folder, `src/Shop.Core/bin/Debug/${tfm}/Shop.Core.dll`);
     const frameWith = async selector => {
         for (let i = 0; i < 60; i++) {
             for (const f of win.frames()) if (await f.locator(selector).count().catch(() => 0) > 0) return f;

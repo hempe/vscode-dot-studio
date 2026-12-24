@@ -12,9 +12,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, settle, check, part, expandPath, contextMenu, runCommand, pickQuick, sh, screenshotFailure,
-} from './lib.mjs';
+    prepareFixture, launch, openSolutionExplorer, settle, check, part, expandPath, contextMenu, runCommand, pickQuick, sh, screenshotFailure, appFramework, appFrameworkMajor } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 if (process.platform !== 'linux') {
     console.log('SKIP  check-net-framework-mono.mjs runs on Linux only (Mono)');
@@ -129,16 +131,16 @@ try {
         check('Ctrl+F5 on net48: MARKER and the arguments reach it', out?.marker === 'from-profile' && JSON.stringify(out?.args) === JSON.stringify(['one', 'two words']), JSON.stringify(out));
     });
 
-    await part('net48;net10.0 written into the open project: F5 debugs net10.0', async () => {
-        writeFileSync(project, readFileSync(project, 'utf8').replace('<TargetFramework>net48</TargetFramework>', '<TargetFrameworks>net48;net10.0</TargetFrameworks>'));
+    await part(`net48;${tfm} written into the open project: F5 debugs ${tfm}`, async () => {
+        writeFileSync(project, readFileSync(project, 'utf8').replace('<TargetFramework>net48</TargetFramework>', `<TargetFrameworks>net48;${tfm}</TargetFrameworks>`));
         // The project's watcher reads it again and the extension writes Startup for the newest framework (GitHub issue #57: it kept net48)
         const rewritten = await until(async () => startup()?.type === 'coreclr', 90);
-        check('the edit alone writes Startup again, for net10.0 (no reload)', rewritten, JSON.stringify(startup()));
+        check(`the edit alone writes Startup again, for ${tfm} (no reload)`, rewritten, JSON.stringify(startup()));
         const out = await run('F5');
         console.log(`      F5: ${JSON.stringify(out)}; Startup: ${JSON.stringify(startup())}`);
-        check('F5 on net48;net10.0: launch.json\'s Startup has the type coreclr and the net10.0 program', startup()?.type === 'coreclr' && /net10\.0/.test(startup()?.program ?? ''), JSON.stringify(startup()));
-        check('F5 on net48;net10.0: the program runs on .NET 10, not Mono', !out?.mono && /\.NET 10/.test(out?.framework ?? ''), JSON.stringify(out));
-        check('F5 on net48;net10.0: in the debugger', out?.debuggerAttached === true, JSON.stringify(out));
+        check(`F5 on net48;${tfm}: launch.json's Startup has the type coreclr and the ${tfm} program`, startup()?.type === 'coreclr' && (startup()?.program ?? '').includes(tfm), JSON.stringify(startup()));
+        check(`F5 on net48;${tfm}: the program runs on .NET ${appFrameworkMajor()}, not Mono`, !out?.mono && new RegExp(`\\.NET ${appFrameworkMajor()}\\b`).test(out?.framework ?? ''), JSON.stringify(out));
+        check(`F5 on net48;${tfm}: in the debugger`, out?.debuggerAttached === true, JSON.stringify(out));
     });
 
     await part('Select Framework > net48: F5 switches to Mono', async () => {

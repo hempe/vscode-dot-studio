@@ -5,8 +5,11 @@
 // Not covered: the C# language server question (needs the C# extension and two solutions: unit tests and manual-testing.md).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels, sh, rowInfo, renameRow, solutionToolbar } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rows, settle, check, part, editorTabs, quickInput, modal, contextMenuOn, contextMenu, answerFileDialog, menuLabels, sh, rowInfo, renameRow, solutionToolbar, appFramework } from './lib.mjs';
 import { expect } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace({});
 // The solution lists a project whose file is missing (a branch without it): Visual Studio's "unavailable"
@@ -16,7 +19,7 @@ const coreProject = join(ws.folder, 'src/Shop.Core/Shop.Core.csproj');
 writeFileSync(coreProject, readFileSync(coreProject, 'utf8').replace('</Project>', '  <ItemGroup>\n    <Compile Include="Deleted.cs" />\n  </ItemGroup>\n</Project>'));
 // Dependencies > Projects: Shop.Core brings a package and a project to Shop.Web (the sample's own are private: an analyzer, PrivateAssets)
 mkdirSync(join(ws.folder, 'src/Shop.Shared'), { recursive: true });
-writeFileSync(join(ws.folder, 'src/Shop.Shared/Shop.Shared.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+writeFileSync(join(ws.folder, 'src/Shop.Shared/Shop.Shared.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`);
 writeFileSync(coreProject, readFileSync(coreProject, 'utf8').replace('</Project>', '  <ItemGroup>\n    <PackageReference Include="SQLitePCLRaw.core" Version="2.1.13" />\n    <ProjectReference Include="..\\Shop.Shared\\Shop.Shared.csproj" />\n  </ItemGroup>\n</Project>'));
 // A file to rename by case only (Windows and macOS file systems ignore case: the "new" name exists already)
 writeFileSync(join(ws.folder, 'src/Shop.Core/notes.txt'), 'notes\n');

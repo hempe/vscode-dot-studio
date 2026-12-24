@@ -10,8 +10,11 @@
 // - no icon, README or package request for a Company package reached the nuget.org stand-in or the window's nuget.org route
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, isolateHome, sh, startFeed, check, part, openSolutionExplorer, openNuGetManager, settle, screenshotFailure } from './lib.mjs';
+import { prepareWorkspace, isolateHome, sh, startFeed, check, part, openSolutionExplorer, openNuGetManager, settle, screenshotFailure, appFramework } from './lib.mjs';
 import { launch, until, openTab, search, selectPackage, packageRow, text } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const STAND_IN = 'api.nuget.org';
@@ -75,7 +78,7 @@ await part('icons', async () => {
     mkdirSync(join(folder, '.vscode'), { recursive: true });
     writeFileSync(join(folder, '.vscode', 'settings.json'), '{}');
     writeFileSync(join(folder, 'Icons.slnx'), '<Solution>\n  <Project Path="App/App.csproj" />\n</Solution>\n');
-    writeFileSync(join(folder, 'App', 'App.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="Company.Icons" Version="1.0.0" />\n    <PackageReference Include="Public.Lib" Version="1.0.0" />\n  </ItemGroup>\n</Project>\n');
+    writeFileSync(join(folder, 'App', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="Company.Icons" Version="1.0.0" />\n    <PackageReference Include="Public.Lib" Version="1.0.0" />\n  </ItemGroup>\n</Project>\n`);
     writeFileSync(join(folder, 'App', 'Class1.cs'), 'namespace App; public class Class1 {}\n');
     const privateDir = join(ws.work, 'company-feed');
     const publicDir = join(ws.work, 'nuget-org-feed');

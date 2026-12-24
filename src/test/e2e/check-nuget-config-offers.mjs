@@ -11,8 +11,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, isolateHome, userNuGetConfig, sh, startFeed, check, part, openSolutionExplorer, openNuGetManager, settle, contextMenu,
-    waitForToast, runCommand, screenshotFailure } from './lib.mjs';
+    waitForToast, runCommand, screenshotFailure, appFramework } from './lib.mjs';
 import { launch, until, openTab, search, packageRow, text } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const basic = (user, password) => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
 
@@ -23,7 +26,7 @@ function appWorkspace(settings = {}, packages = []) {
     for (const entry of readdirSync(ws.folder)) if (entry !== '.vscode') rmSync(join(ws.folder, entry), { recursive: true, force: true });
     mkdirSync(join(ws.folder, 'App'), { recursive: true });
     writeFileSync(join(ws.folder, 'Feeds.slnx'), '<Solution>\n  <Project Path="App/App.csproj" />\n</Solution>\n');
-    writeFileSync(join(ws.folder, 'App', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n${packages.map(([id, v]) => `    <PackageReference Include="${id}" Version="${v}" />\n`).join('')}  </ItemGroup>\n</Project>\n`);
+    writeFileSync(join(ws.folder, 'App', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n${packages.map(([id, v]) => `    <PackageReference Include="${id}" Version="${v}" />\n`).join('')}  </ItemGroup>\n</Project>\n`);
     writeFileSync(join(ws.folder, 'App', 'Class1.cs'), 'namespace App; public class Class1 {}\n');
     return ws;
 }
@@ -71,7 +74,7 @@ async function secretPackages(work) {
     const lib = join(work, 'pkg-src');
     const feedDir = join(work, 'feed');
     mkdirSync(lib, { recursive: true });
-    writeFileSync(join(lib, 'Pkg.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><PackageId>Secret.Lib</PackageId><Authors>Me</Authors></PropertyGroup></Project>');
+    writeFileSync(join(lib, 'Pkg.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${tfm}</TargetFramework><PackageId>Secret.Lib</PackageId><Authors>Me</Authors></PropertyGroup></Project>`);
     writeFileSync(join(lib, 'C.cs'), 'public class C {}');
     await sh({ folder: lib }, 'dotnet build -c Release --disable-build-servers -nologo -v q');
     for (const v of ['1.0.0', '2.0.0']) await sh({ folder: lib }, `dotnet pack --no-build -c Release --disable-build-servers -nologo -v q -p:Version=${v} -o "${feedDir}"`);

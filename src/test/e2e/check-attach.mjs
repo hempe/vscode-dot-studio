@@ -16,7 +16,7 @@ import { copyFileSync, cpSync, existsSync, readdirSync, renameSync } from 'node:
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { prepareWorkspace, sampleFramework, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickInput, pickQuick, toasts, waitForToast,
+import { prepareWorkspace, appFramework, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickInput, pickQuick, toasts, waitForToast,
     clearToasts, screenshotFailure, solutionToolbar } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -26,7 +26,7 @@ const project = join(ws.folder, 'src', 'Shop.Web');
 const build = await promisify(execFile)('dotnet', ['build', join(project, 'Shop.Web.csproj')], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
     .then(r => ({ ok: true, output: r.stdout }), e => ({ ok: false, output: `${e.stdout ?? ''}${e.stderr ?? ''}${e.message}` }));
 check('Shop.Web builds', build.ok, build.output.slice(-1500));
-const out = join(project, 'bin', 'Debug', sampleFramework());
+const out = join(project, 'bin', 'Debug', appFramework());
 const apphost = join(out, windows ? 'Shop.Web.exe' : 'Shop.Web');
 
 // A .NET program that is not the solution's: Shop.Web's output under another name, outside the solution's folder

@@ -9,9 +9,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    tempRoot, launch, openSolutionExplorer, expandPath, rows, runCommand, quickItems, pickQuick, settle, check, part, screenshotFailure, contextMenu, rowByName,
-} from './lib.mjs';
+    tempRoot, launch, openSolutionExplorer, expandPath, rows, runCommand, quickItems, pickQuick, settle, check, part, screenshotFailure, contextMenu, rowByName, appFramework } from './lib.mjs';
 import { waitForCSharp } from './lib-refactor.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'Fw');
@@ -19,10 +21,10 @@ const region = (cls, what) => `namespace Lib;\n\npublic static class ${cls}\n{\n
 const files = {
     '.vscode/settings.json': '{}',
     'Fw.slnx': '<Solution>\n  <Project Path="App/App.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n',
-    'Lib/Lib.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFrameworks>net10.0;net471</TargetFrameworks>\n    <LangVersion>latest</LangVersion>\n  </PropertyGroup>\n</Project>\n',
+    'Lib/Lib.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFrameworks>${tfm};net471</TargetFrameworks>\n    <LangVersion>latest</LangVersion>\n  </PropertyGroup>\n</Project>\n`,
     'Lib/Which.cs': region('Which', 'which'),
     'Lib/Other.cs': region('Other', 'other'),
-    'App/App.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include="..\\Lib\\Lib.csproj" />\n  </ItemGroup>\n</Project>\n',
+    'App/App.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include="..\\Lib\\Lib.csproj" />\n  </ItemGroup>\n</Project>\n`,
     'App/Program.cs': 'System.Console.WriteLine(Lib.Which.Name);\n',
 };
 for (const [path, text] of Object.entries(files)) { mkdirSync(join(folder, path, '..'), { recursive: true }); writeFileSync(join(folder, path), text); }
@@ -105,15 +107,15 @@ try {
     await part('net471 picked', async () => {
         await openFile('Lib/Which.cs');
         // The server starts a file on one of its frameworks: net10.0 is picked first, to know where the switch starts from
-        const items = await select(/^net10\.0/);
-        check('Select Framework lists net471 and net10.0 (Lib\'s, not only the startup project\'s)', items.some(i => /^net471/.test(i)) && items.some(i => /^net10\.0/.test(i)), JSON.stringify(items));
-        check('net10.0: Which.cs is in Lib (net10.0)', await until(async () => /Lib \(net10\.0\)/.test(await projectContext()), 60), await projectContext());
+        const items = await select(new RegExp(String.raw`^${tfm.replace('.', '\\.')}`));
+        check(`Select Framework lists net471 and ${tfm} (Lib's, not only the startup project's)`, items.some(i => /^net471/.test(i)) && items.some(i => i.startsWith(tfm)), JSON.stringify(items));
+        check(`${tfm}: Which.cs is in Lib (${tfm})`, await until(async () => (await projectContext()).includes(`Lib (${tfm})`), 60), await projectContext());
         // the inactive region's colour shows once the server has classified the file
         const start = await until(async () => { const r = await regions('which'); return r.framework === INACTIVE && r.modern && r.modern !== INACTIVE && r; }, 60);
-        check('net10.0: the #if NET471 region is inactive, the #else region active', !!start, JSON.stringify(await regions('which')));
+        check(`${tfm}: the #if NET471 region is inactive, the #else region active`, !!start, JSON.stringify(await regions('which')));
         const depsBefore = await dependencies();
-        console.log(`note: Lib's Dependencies on net10.0: ${JSON.stringify(depsBefore)}`);
-        check('net10.0: Lib\'s Dependencies > Frameworks has Microsoft.NETCore.App', frameworksOf(depsBefore).includes('Microsoft.NETCore.App'), JSON.stringify(depsBefore));
+        console.log(`note: Lib's Dependencies on ${tfm}: ${JSON.stringify(depsBefore)}`);
+        check(`${tfm}: Lib's Dependencies > Frameworks has Microsoft.NETCore.App`, frameworksOf(depsBefore).includes('Microsoft.NETCore.App'), JSON.stringify(depsBefore));
 
         await select(/^net471/);
         const context = await until(async () => { const t = await projectContext(); return /Lib \(net471\)/.test(t) && t; }, 30);
@@ -133,7 +135,7 @@ try {
     await part('App keeps its framework', async () => {
         const launchJson = join(folder, '.vscode/launch.json');
         const text = existsSync(launchJson) ? readFileSync(launchJson, 'utf8') : '';
-        check('App (net10.0 only) keeps net10.0 in the Startup configuration', /App[\\/]+bin[\\/]+Debug[\\/]+net10\.0/.test(text) && !/net471/.test(text), text.slice(0, 800));
+        check(`App (${tfm} only) keeps ${tfm} in the Startup configuration`, new RegExp(`App[\\\\/]+bin[\\\\/]+Debug[\\\\/]+${tfm.replace('.', '\\.')}`).test(text) && !/net471/.test(text), text.slice(0, 800));
     });
 
     await part('Auto', async () => {

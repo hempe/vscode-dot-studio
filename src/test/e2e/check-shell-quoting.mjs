@@ -12,20 +12,23 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { join } from 'node:path';
 import {
     launch, openSolutionExplorer, expandPath, contextMenu, contextMenuOn, modal, findFrame, answerFileDialog, waitForToast,
-    clearToasts, terminalText, isolateHome, sh, startFeed, settle, part, tempRoot, check, closeActiveEditor } from './lib.mjs';
+    clearToasts, terminalText, isolateHome, sh, startFeed, settle, part, tempRoot, check, closeActiveEditor, appFramework } from './lib.mjs';
 import { openTab, selectPackage, button, search, text, rowIndex } from './cpm-lib.mjs';
 import { logText } from './lib-refactor.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'R&D', "John's Projects");
 const ws = { work, folder };
 const evil = 'Evil$(touch PWNED)';
 const write = (rel, content) => { mkdirSync(join(folder, rel, '..'), { recursive: true }); writeFileSync(join(folder, rel), content); };
-const lib = (extra = '') => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n${extra}\n</Project>\n`;
+const lib = (extra = '') => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n${extra}\n</Project>\n`;
 write('.vscode/settings.json', '{}');
 write('Shop(2)/Shop.Lib.csproj', lib());
 write('Shop(2)/Greeter.cs', 'namespace Shop.Lib;\n\npublic static class Greeter { public static string Hello() => "Hello"; }\n');
-write('App/App.csproj', `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n  <ItemGroup>\n    <ProjectReference Include="..\\Shop(2)\\Shop.Lib.csproj" />\n  </ItemGroup>\n\n</Project>\n`);
+write('App/App.csproj', `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n  <ItemGroup>\n    <ProjectReference Include="..\\Shop(2)\\Shop.Lib.csproj" />\n  </ItemGroup>\n\n</Project>\n`);
 write('App/Program.cs', 'System.Console.WriteLine(Shop.Lib.Greeter.Hello());\n');
 write('App/error-pages/404.html', '<h1>Not found</h1>\n');
 write('Tool/Tool.csproj', lib());
@@ -78,8 +81,8 @@ try {
         check(`${name}: it ends with its result`, finished, output.slice(-600));
         check(`${name}: no error in its terminal`, !/exit code: [1-9]|: error |syntax error|unexpected EOF|command not found/i.test(output), output.slice(-600));
     };
-    const appDll = join(folder, 'App/bin/Debug/net10.0/App.dll');
-    const libDll = join(folder, 'Shop(2)/bin/Debug/net10.0/Shop.Lib.dll');
+    const appDll = join(folder, `App/bin/Debug/${tfm}/App.dll`);
+    const libDll = join(folder, `Shop(2)/bin/Debug/${tfm}/Shop.Lib.dll`);
 
     await part('Build, Rebuild, Clean and Restore on the solution', async () => {
         await task('Build', () => contextMenu(win, tree, 'Quoting', ['Build']), () => existsSync(appDll) && existsSync(libDll));

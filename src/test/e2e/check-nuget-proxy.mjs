@@ -15,8 +15,11 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, isolateHome, sh, startFeed, check, part, openSolutionExplorer, openNuGetManager, settle, modal, screenshotFailure, toasts, waitForFileContent } from './lib.mjs';
+import { prepareWorkspace, isolateHome, sh, startFeed, check, part, openSolutionExplorer, openNuGetManager, settle, modal, screenshotFailure, toasts, waitForFileContent, appFramework } from './lib.mjs';
 import { launch, until, openTab, search, selectPackage, chooseVersion, packageRow, text, button } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const USER = 'shinobi';
 const PASSWORD = 'pr0xy';
@@ -117,7 +120,7 @@ async function prepare({ https = false } = {}) {
     mkdirSync(join(folder, '.vscode'), { recursive: true });
     writeFileSync(join(folder, '.vscode', 'settings.json'), '{}');
     writeFileSync(join(folder, 'Proxied.slnx'), '<Solution>\n  <Project Path="App/App.csproj" />\n</Solution>\n');
-    writeFileSync(join(folder, 'App', 'App.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="Proxy.Lib" Version="1.0.0" />\n  </ItemGroup>\n</Project>\n');
+    writeFileSync(join(folder, 'App', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="Proxy.Lib" Version="1.0.0" />\n  </ItemGroup>\n</Project>\n`);
     writeFileSync(join(folder, 'App', 'Class1.cs'), 'namespace App; public class Class1 {}\n');
     const feedDir = join(ws.work, 'feed');
     const lib = join(ws.work, 'pkg');

@@ -27,8 +27,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import {
     prepareWorkspace, isolateHome, sh, startFeed, launch, openSolutionExplorer, contextMenu, menuLabels, findFrame, waitForToast, clearToasts,
-    runCommand, settle, part, check, samePath, installExtension,
-} from './lib.mjs';
+    runCommand, settle, part, check, samePath, installExtension, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace();
 const home = isolateHome(ws);
@@ -48,7 +50,7 @@ async function packProject(name, project, versions, code = `System.Console.Write
     }
 }
 const toolProject = (id, description) => `<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><PackAsTool>true</PackAsTool>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>${tfm}</TargetFramework><PackAsTool>true</PackAsTool>
   <ToolCommandName>${id}</ToolCommandName><PackageId>${id}</PackageId><Authors>Tool Author</Authors><Description>${description}</Description></PropertyGroup>
 </Project>`;
 // 1.2.0-beta.1: a prerelease, offered only with Include prerelease

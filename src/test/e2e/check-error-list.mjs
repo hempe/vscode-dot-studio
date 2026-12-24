@@ -13,9 +13,12 @@
 // Show Error Help opens the help page, Go To Location the file at the line.
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal, contextMenuOn } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal, contextMenuOn, appFramework } from './lib.mjs';
 import { recordOpenedUrls, openedUrls } from './lib-refactor.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
@@ -31,7 +34,7 @@ const frameWith = async selector => {
 try {
     const tree = await openSolutionExplorer(win);
     await win.keyboard.press('Control+Shift+b');
-    const dll = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
+    const dll = join(ws.folder, `src/Shop.Web/bin/Debug/${tfm}/Shop.Web.dll`);
     for (let i = 0; i < 90 && !existsSync(dll); i++) await win.waitForTimeout(2000);
     // runCommand waits for the palette and its row (typed at once, the text once went nowhere and the Error List never opened)
     await runCommand(win, 'Show Error List');

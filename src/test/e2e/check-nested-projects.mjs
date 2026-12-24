@@ -6,9 +6,12 @@
 //   without a reload (a Compile Remove in Directory.Build.props removes nothing: the SDK's default items come after it)
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, contextMenuOn, sh, part, settle, check, solutionToolbar, closeWorkbenchHover } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, contextMenuOn, sh, part, settle, check, solutionToolbar, closeWorkbenchHover, appFramework } from './lib.mjs';
 
-const lib = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
+
+const lib = `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`;
 const ws = prepareWorkspace({}, {
     'nest/Outer/Outer.csproj': lib,
     'nest/Outer/Outer.cs': 'namespace Outer;\n\npublic class O { }\n',

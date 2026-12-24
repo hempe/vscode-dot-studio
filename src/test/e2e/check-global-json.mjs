@@ -4,10 +4,13 @@
 // and Add writes the item (API Controller with read/write actions) without "Invalid option(s)"; without a global.json the 10.0 templates show.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, runCommand, sh, part, check, waitForFileContent } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, runCommand, sh, part, check, waitForFileContent, sdkFramework } from './lib.mjs';
+
+// The newest SDK's own framework (net11.0 with SDK 11): what the wizard offers without a global.json
+const newest = sdkFramework();
 
 const sdks = await sh({ folder: '.' }, 'dotnet --list-sdks');
-check('an 8.0 SDK and a newer one are installed (the check needs both)', /^8\.0\./m.test(sdks) && /^(9|10)\./m.test(sdks), sdks);
+check('an 8.0 SDK and a newer one are installed (the check needs both)', /^8\.0\./m.test(sdks) && /^(9|1\d)\./m.test(sdks), sdks);
 
 async function wizard(ws, name, body) {
     const { app, win } = await launch(ws);
@@ -42,7 +45,7 @@ const pinned = prepareWorkspace({}, { 'global.json': JSON.stringify({ sdk: { ver
 await wizard(pinned, 'pinned', async ({ win, wiz }) => {
     const list = await frameworks(wiz);
     check('pinned: the framework option lists net8.0', list.some(t => t.startsWith('net8.0')), JSON.stringify(list));
-    check('and not net10.0', !list.some(t => t.startsWith('net10.0')), JSON.stringify(list));
+    check(`and not ${newest}`, !list.some(t => t.startsWith(newest)), JSON.stringify(list));
     await wiz.getByRole('button', { name: 'Create', exact: true }).click();
     const created = join(pinned.folder, 'ConsoleApp1', 'ConsoleApp1', 'ConsoleApp1.csproj');
     for (let i = 0; i < 60 && !existsSync(created); i++) await win.waitForTimeout(1000);
@@ -63,7 +66,7 @@ await wizard(pinned, 'pinned', async ({ win, wiz }) => {
 const free = prepareWorkspace({});
 await wizard(free, 'free', async ({ wiz }) => {
     const list = await frameworks(wiz);
-    check('without global.json the framework option lists net10.0', list.some(t => t.startsWith('net10.0')), JSON.stringify(list));
+    check(`without global.json the framework option lists ${newest}`, list.some(t => t.startsWith(newest)), JSON.stringify(list));
 });
 
 // Add New Item: a folder's context menu > Add > New Item... lists the item templates of the SDK that global.json selects

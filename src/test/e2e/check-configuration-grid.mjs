@@ -8,8 +8,11 @@
 // Not covered: F5 and Pack using the mapped configuration.
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check, waitForFileContent, runCommand, repo } from './lib.mjs';
+import { prepareWorkspace, prepareFixture, launch, openSolutionExplorer, findFrame, sh, writeSln, part, check, waitForFileContent, runCommand, repo, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async () => {
     const ws = prepareWorkspace({});
@@ -78,7 +81,7 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] configurations`, async
 // The Platform column against `dotnet build`: the fixture's solution has Any CPU and x64; App (its project file says it builds for both) is set to x64
 // under Debug|Any CPU in the grid, and `dotnet build` of the solution in Debug|Any CPU writes App/bin/x64/Debug
 await part('platform column', async () => {
-    const project = platforms => `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n${platforms ? `    <Platforms>${platforms}</Platforms>\n` : ''}  </PropertyGroup>\n</Project>\n`;
+    const project = platforms => `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n${platforms ? `    <Platforms>${platforms}</Platforms>\n` : ''}  </PropertyGroup>\n</Project>\n`;
     const ws = prepareFixture('configurations', {}, { 'src/App/App.csproj': project('AnyCPU;x64'), 'src/App/App.cs': 'namespace App;\n\npublic class Thing { }\n', 'src/Lib/Lib.csproj': project() });
     // One solution in the folder (the .sln twin would make the extension ask which one)
     rmSync(join(ws.folder, 'Sample.sln'));
@@ -96,10 +99,10 @@ await part('platform column', async () => {
         const slnx = await waitForFileContent(join(ws.folder, 'Sample.slnx'), /Project Path="src\/App\/App\.csproj"[^>]*>[\s\S]*?<Platform[^>]*Project="x64"/, { seconds: 10 });
         check('[platform] the solution maps App to x64 under Debug|Any CPU', slnx.ok, slnx.text);
         const output = await sh(ws, 'dotnet build Sample.slnx -c Debug -p:Platform="Any CPU" -nologo');
-        const x64 = join(ws.folder, 'src/App/bin/x64/Debug/net10.0/App.dll');
+        const x64 = join(ws.folder, `src/App/bin/x64/Debug/${tfm}/App.dll`);
         check('[platform] dotnet build of the solution writes App/bin/x64/Debug', existsSync(x64), output.slice(-800));
         check('[platform] and not App/bin/Debug (Any CPU)', !existsSync(join(ws.folder, 'src/App/bin/Debug')));
-        check('[platform] Lib stays Any CPU (bin/Debug)', existsSync(join(ws.folder, 'src/Lib/bin/Debug/net10.0/Lib.dll')), output.slice(-800));
+        check('[platform] Lib stays Any CPU (bin/Debug)', existsSync(join(ws.folder, `src/Lib/bin/Debug/${tfm}/Lib.dll`)), output.slice(-800));
     } finally { await app.close(); }
 });
 
@@ -109,7 +112,7 @@ const machineOf = file => { const bytes = readFileSync(file); return bytes.readU
 // A project's own platforms (#143), the user's case: the solution has Any CPU and x64 made as a copy of it, so every project builds in Any CPU under x64.
 // App's Platform dropdown > <New...> x64 with "Create new solution platforms", a build in Debug|x64, then <Edit...> Rename and Remove.
 for (const kind of ['slnx', 'sln']) await part(`[${kind}] project platforms`, async () => {
-    const project = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n'
+    const project = `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n`
         + '  <PropertyGroup Condition="\'$(Configuration)|$(Platform)\'==\'Debug|AnyCPU\'">\n    <DefineConstants>$(DefineConstants);FROM_ANYCPU</DefineConstants>\n  </PropertyGroup>\n\n</Project>\n';
     const onAnyCpu = path => `  <Project Path="${path}">\n    <Platform Solution="*|x64" Project="Any CPU" />\n  </Project>\n`;
     const slnx = '<Solution>\n  <Configurations>\n    <BuildType Name="Debug" />\n    <BuildType Name="Release" />\n    <Platform Name="Any CPU" />\n    <Platform Name="x64" />\n  </Configurations>\n'
@@ -158,7 +161,7 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] project platforms`, as
 
         // dotnet build of the solution in Debug|x64 builds App as x64
         const output = await sh(ws, `dotnet build Sample.${kind} -c Debug -p:Platform=x64 -nologo`);
-        const dll = join(ws.folder, 'src/App/bin/x64/Debug/net10.0/App.dll');
+        const dll = join(ws.folder, `src/App/bin/x64/Debug/${tfm}/App.dll`);
         check(`[${kind}] dotnet build in Debug|x64 writes App/bin/x64/Debug`, existsSync(dll), output.slice(-800));
         check(`[${kind}] as a 64-bit assembly (PlatformTarget x64)`, existsSync(dll) && machineOf(dll) === 0x8664, existsSync(dll) ? machineOf(dll).toString(16) : 'no dll');
 
@@ -191,9 +194,9 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] project platforms`, as
 // project's <New...> configuration without "Create new solution configurations" (only the pair shown), its <Edit...> Rename and Remove,
 // Escape and Cancel on the dialogs, and `dotnet build` of the solution in Debug|x64 and in the new configuration.
 for (const kind of ['slnx', 'sln']) await part(`[${kind}] solution lists with project entries`, async () => {
-    const app = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n'
+    const app = `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n`
         + '  <PropertyGroup Condition="\'$(Configuration)|$(Platform)\'==\'Release|AnyCPU\'">\n    <DefineConstants>$(DefineConstants);FROM_RELEASE</DefineConstants>\n  </PropertyGroup>\n\n</Project>\n';
-    const lib = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n'
+    const lib = `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n`
         + '  <PropertyGroup Condition="\'$(OS)\'==\'Windows_NT\'">\n    <Platforms>AnyCPU;x86</Platforms>\n  </PropertyGroup>\n</Project>\n';
     // The fixture's .sln without its x64 lines: Debug and Release, Any CPU only
     const sln = readFileSync(join(repo, 'src/__fixtures__/configurations/Sample.sln'), 'utf8').split('\n').filter(line => !/x64/.test(line)).join('\n');
@@ -233,9 +236,9 @@ for (const kind of ['slnx', 'sln']) await part(`[${kind}] solution lists with pr
         const libOnAny = kind === 'sln' ? /\{22222222-2222-2222-2222-222222222222\}\.Debug\|x64\.ActiveCfg = Debug\|Any CPU/ : /<Project Path="src\/Lib\/Lib\.csproj" \/>/;
         await checkEventually(`[${kind}] the solution builds App as x64 and Lib as Any CPU under Debug|x64`, text, value => appOnX64.test(value) && libOnAny.test(value), { detail: value => value.slice(-1500) });
         const x64Build = await sh(ws, `dotnet build Sample.${kind} -c Debug -p:Platform=x64 -nologo`);
-        const dll = join(ws.folder, 'src/App/bin/x64/Debug/net10.0/App.dll');
+        const dll = join(ws.folder, `src/App/bin/x64/Debug/${tfm}/App.dll`);
         check(`[${kind}] dotnet build in Debug|x64 builds App as a 64-bit assembly in bin/x64/Debug, Lib in bin/Debug`,
-            existsSync(dll) && machineOf(dll) === 0x8664 && existsSync(join(ws.folder, 'src/Lib/bin/Debug/net10.0/Lib.dll')), x64Build.slice(-800));
+            existsSync(dll) && machineOf(dll) === 0x8664 && existsSync(join(ws.folder, `src/Lib/bin/Debug/${tfm}/Lib.dll`)), x64Build.slice(-800));
 
         // The active platform renamed: it stays active under its new name (#145)
         await choose('Active solution platform', 'x64');

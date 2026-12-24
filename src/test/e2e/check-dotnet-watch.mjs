@@ -31,12 +31,12 @@ import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, quickItems,
-    terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath, sampleFramework,
+    terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath, appFramework,
 } from './lib.mjs';
 import { expectedFailure } from './lib-refactor.mjs';
 
-// The sample's framework (net10.0, PW_TFM retargets it)
-const tfm = sampleFramework();
+// The sample's framework (written for net10.0, retargeted to appFramework())
+const tfm = appFramework();
 
 const windows = process.platform === 'win32';
 

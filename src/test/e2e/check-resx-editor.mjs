@@ -11,8 +11,10 @@ import { chmodSync, existsSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, screenshotFailure, expandPath, rowByName, editorTabs,
-    closeActiveEditor, quickInput, answerInput, modal, sh, readText, waitForFileContent,
-} from './lib.mjs';
+    closeActiveEditor, quickInput, answerInput, modal, sh, readText, waitForFileContent, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const neutral = `<?xml version="1.0" encoding="utf-8"?>
 <root>
@@ -451,7 +453,7 @@ try {
     await part('dotnet build: the cultures become satellite assemblies', async () => {
         const out = await sh(ws, 'dotnet build src/Shop.Web/Shop.Web.csproj 2>&1');
         check('dotnet build of Shop.Web passes with the files the editor wrote', /Build succeeded/.test(out) && !/\berror\b/i.test(out.replace(/0 Error\(s\)/, '')), out.slice(-1500));
-        const bin = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0');
+        const bin = join(ws.folder, `src/Shop.Web/bin/Debug/${tfm}`);
         const satellites = existsSync(bin) ? readdirSync(bin).filter(d => existsSync(join(bin, d, 'Shop.Web.resources.dll'))) : [];
         check('satellite assemblies for de, fr and the added it; none for Web', ['de', 'fr', 'it'].every(c => satellites.includes(c)) && !satellites.some(c => /^web$/i.test(c)), JSON.stringify(satellites));
     });

@@ -5,15 +5,18 @@
 // file gets the PackageReference, the package moves to the top-level list).
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, runCommand, check, part } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, contextMenu, findFrame, runCommand, check, part, appFramework } from './lib.mjs';
 import { closeEditors, packageRow, until, text } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace({});
 const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
     await win.keyboard.press('Control+Shift+b');
-    const dll = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
+    const dll = join(ws.folder, `src/Shop.Web/bin/Debug/${tfm}/Shop.Web.dll`);
     for (let i = 0; i < 90 && !existsSync(dll); i++) await win.waitForTimeout(2000);
     await win.waitForTimeout(2000);
 

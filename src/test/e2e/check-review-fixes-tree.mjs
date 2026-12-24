@@ -15,10 +15,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync
 import { join, relative } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, rowsNamed, rowByName, contextMenu, contextMenuOn, renameRow, modal, waitForToast, clearToasts,
-    editorTabs, isolateHome, sh, settle, part, writeSln, tempRoot, check,
-} from './lib.mjs';
+    editorTabs, isolateHome, sh, settle, part, writeSln, tempRoot, check, appFramework } from './lib.mjs';
 import { expect } from './expect.mjs';
 import { prepareCpm, launch as launchCpm, openProjectManager, openTab, selectPackage, chooseVersion, button, closeEditors } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const until = async (win, fn, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
 const toastTexts = async win => JSON.stringify(await win.locator('.notification-toast').allInnerTexts());
@@ -49,9 +51,9 @@ const deepest = async (tree, name) => (await rowsNamed(tree, name)).sort((a, b) 
     mkdirSync(join(ws.folder, 'Lib'), { recursive: true });
     writeFileSync(join(ws.folder, '.vscode/settings.json'), '{}');
     // As `dotnet new console -o .` writes it, next to the solution; it compiles Lib's file too (no Remove), like the real thing
-    writeFileSync(join(ws.folder, 'Side.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n');
+    writeFileSync(join(ws.folder, 'Side.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`);
     writeFileSync(join(ws.folder, 'Program.cs'), 'Console.WriteLine("Hello, World!");\n');
-    writeFileSync(join(ws.folder, 'Lib/Lib.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n');
+    writeFileSync(join(ws.folder, 'Lib/Lib.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`);
     writeFileSync(join(ws.folder, 'Lib/Class1.cs'), 'namespace Lib;\n\npublic class Class1 { }\n');
     writeSln(ws, 'Side.sln', { '': ['Side.csproj', 'Lib/Lib.csproj'] });
     // A solution item as Visual Studio writes it into a .sln: with a backslash
@@ -114,7 +116,7 @@ const appProject = crlf(`<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- App: references to remove one by one -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>${tfm}</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
@@ -143,7 +145,7 @@ const appProject = crlf(`<Project Sdk="Microsoft.NET.Sdk">
 
 </Project>
 `);
-const library = '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n';
+const library = `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`;
 {
     const sample = join(import.meta.dirname, '../../../scripts/screenshots/sample');
     const slnx = readFileSync(join(sample, 'Contoso.slnx'), 'utf8').replace('  <Folder Name="/tests/">',

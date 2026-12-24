@@ -19,9 +19,9 @@ on:
         required: false
         default: ''
       tfm:
-        description: 'Target framework of the apps (PW_TFM), e.g. "net11.0" or "sdk" (the SDK''s own version); empty: the sample and fixtures as written (net10.0)'
+        description: 'Target framework of the apps (PW_TFM, src/test/e2e/frameworks.mjs): the sample, the fixtures and the apps the checks write, e.g. "net10.0"; empty: the SDK''s own version'
         required: false
-        default: ''
+        default: 'net11.0'
       repeat:
         description: 'Runs of each check (a flaky check: 5 runs in one dispatch); checks x runs per system must stay within 256'
         required: false

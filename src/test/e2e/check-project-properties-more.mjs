@@ -16,17 +16,20 @@ import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, findFrame, editorTabs, pickQuick, quickItems,
-    modal, part, check, closeActiveEditor, samePath } from './lib.mjs';
+    modal, part, check, closeActiveEditor, samePath, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const slnx = readFileSync(join(import.meta.dirname, '../../../scripts/screenshots/sample/Contoso.slnx'), 'utf8')
     .replace('<Project Path="src/Shop.Core/Shop.Core.csproj" />', '<Project Path="src/Multi/Multi.csproj" />\n    <Project Path="src/Pinned/Pinned.csproj" />\n    <Project Path="src/Shop.Core/Shop.Core.csproj" />');
 const ws = prepareWorkspace({}, {
     'Contoso.slnx': slnx,
-    'src/Multi/Multi.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n\n</Project>\n',
+    'src/Multi/Multi.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFrameworks>${tfm};net8.0</TargetFrameworks>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n\n</Project>\n`,
     'src/Multi/Class1.cs': 'namespace Multi;\n\npublic class Class1\n{\n}\n',
-    'src/Multi/Directory.Build.props': '<Project>\n  <PropertyGroup Condition="\'$(TargetFramework)\' == \'net8.0\'">\n    <Authors>Eight</Authors>\n  </PropertyGroup>\n  <PropertyGroup Condition="\'$(TargetFramework)\' == \'net10.0\'">\n    <Authors>Ten</Authors>\n  </PropertyGroup>\n</Project>\n',
+    'src/Multi/Directory.Build.props': `<Project>\n  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">\n    <Authors>Eight</Authors>\n  </PropertyGroup>\n  <PropertyGroup Condition="'$(TargetFramework)' == '${tfm}'">\n    <Authors>Ten</Authors>\n  </PropertyGroup>\n</Project>\n`,
     'src/Multi/Directory.Build.targets': '<Project>\n  <PropertyGroup>\n    <Nullable>disable</Nullable>\n  </PropertyGroup>\n</Project>\n',
-    'src/Pinned/Pinned.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n',
+    'src/Pinned/Pinned.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`,
     'src/Pinned/Program.cs': 'System.Console.WriteLine("pinned");\n',
     'src/Pinned/global.json': '{\n  "sdk": {\n    "version": "1.0.100",\n    "rollForward": "disable"\n  }\n}\n',
 });
@@ -104,12 +107,12 @@ try {
         if (!page) return;
         await evaluated(page);
         const picker = page.locator('#framework');
-        check('a multi-targeting project has the framework picker, on its first framework', /net10\.0/.test(await picker.innerText().catch(() => '')), await page.locator('.pp-header').innerText().catch(() => ''));
+        check('a multi-targeting project has the framework picker, on its first framework', (await picker.innerText().catch(() => '')).includes(tfm), await page.locator('.pp-header').innerText().catch(() => ''));
         const assemblyName = page.locator('#property-AssemblyName');
         check('Assembly name (not set: the SDK\'s value) is editable once MSBuild answered', await until(async () => await assemblyName.evaluate(e => !e.readOnly, undefined, { timeout: 1000 }).catch(() => false)), await assemblyName.evaluate(e => e.outerHTML).catch(() => 'none'));
         await page.getByRole('tab', { name: 'Package' }).click();
         const authors = page.locator('#property-Authors');
-        check('net10.0: Authors is the value set for net10.0 (Ten)', await until(async () => await authors.inputValue({ timeout: 1000 }).catch(() => '') === 'Ten'), await authors.inputValue().catch(() => ''));
+        check(`${tfm}: Authors is the value set for ${tfm} (Ten)`, await until(async () => await authors.inputValue({ timeout: 1000 }).catch(() => '') === 'Ten'), await authors.inputValue().catch(() => ''));
 
         // While MSBuild evaluates the framework picked, what it has not answered is locked: watched in the page, Application shown
         await page.getByRole('tab', { name: 'Application' }).click();

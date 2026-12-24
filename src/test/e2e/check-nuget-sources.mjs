@@ -9,7 +9,10 @@
 // NuGet at a folder of the check instead of /etc/opt) is listed with its file, Remove edits it, and a read-only one is refused with the reason (#41).
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, openNuGetManager, isolateHome, userNuGetConfig, sh, startFeed, check, modal } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, openNuGetManager, isolateHome, userNuGetConfig, sh, startFeed, check, modal, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace({ 'shinobi.nuget.packageSources': true });
 const home = isolateHome(ws);
@@ -22,7 +25,7 @@ mkdirSync(localFeed, { recursive: true });
 const other = join(ws.work, 'other-feed');
 mkdirSync(other, { recursive: true });
 mkdirSync(feed, { recursive: true }); mkdirSync(lib, { recursive: true });
-writeFileSync(join(lib, 'PrivLib.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Authors>Me</Authors></PropertyGroup></Project>');
+writeFileSync(join(lib, 'PrivLib.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${tfm}</TargetFramework><Authors>Me</Authors></PropertyGroup></Project>`);
 writeFileSync(join(lib, 'C.cs'), 'public class C {}');
 const pack = version => sh({ folder: lib }, `dotnet pack -c Release -p:Version=${version} -o "${feed}"`);
 await pack('1.0.0'); await pack('2.0.0');

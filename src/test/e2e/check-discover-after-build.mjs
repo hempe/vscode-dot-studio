@@ -4,8 +4,11 @@
 import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, check, part, runCommand, appFramework } from './lib.mjs';
 import { testingView, brief } from './lib-testing.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 for (const discover of [true, false]) await part(`discoverAfterBuild: ${discover}`, async () => {
     console.log(`discoverAfterBuild: ${discover}`);
@@ -24,7 +27,7 @@ for (const discover of [true, false]) await part(`discoverAfterBuild: ${discover
         await win.waitForTimeout(process.env.CI ? 30000 : 5000);
 
         await win.keyboard.press('Control+Shift+b');
-        const dll = join(ws.folder, 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll');
+        const dll = join(ws.folder, `tests/Shop.Core.Tests/bin/Debug/${tfm}/Shop.Core.Tests.dll`);
         for (let i = 0; i < 90 && !existsSync(dll); i++) await win.waitForTimeout(2000);
         if (discover) {
             for (let i = 0; i < 60 && await notBuilt() > 0; i++) await win.waitForTimeout(1000);
