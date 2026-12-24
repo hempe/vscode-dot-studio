@@ -78,6 +78,8 @@ export class Session {
         // locale: VS Code in another display language (the Chinese side tour): the language pack installed into the run's extensions
         // folder and VS Code started once to register it (lib/chinese.mjs), the first time only; every start then gets --locale
         if (options.locale) await this.setUpLocale(options);
+        // install: extensions from the gallery in the run's extensions folder (chapter 11's third-party colour theme), the first time only
+        if (options.install?.length) await this.setUpExtensions(options);
         const { app, win } = await L.launch(this.ws, {
             ...options, args: [...(options.args ?? []), ...(options.locale ? [`--locale=${options.locale}`] : [])], userSettings: { ...chainProfile(), ...(options.userSettings ?? {}), ...userSettings }, env,
             // a capture run as capture.sh: with the C# extension (its CodeLens and no hint that one is missing)
@@ -104,6 +106,18 @@ export class Session {
         if (existsSync(marker)) return;
         await L.chinese(this.ws, { csharp: options.csharp ?? false });
         writeFileSync(marker, options.locale);
+    }
+
+    /** The extensions of `options.install` in the run's extensions folder, once per workspace copy (a marker each); the C# extension
+     *  linked first: VS Code registers the folder's extensions at the first install and drops a link made later (lib.mjs linkCSharp) */
+    async setUpExtensions(options) {
+        if (options.csharp) L.linkCSharp(this.ws, options.csharp, { microsoftOnly: options.microsoftOnly });
+        for (const id of options.install) {
+            const marker = join(this.ws.work, 'extensions', `.shinobi-installed-${id}`);
+            if (existsSync(marker)) continue;
+            await L.installExtension(this.ws, id);
+            writeFileSync(marker, id);
+        }
     }
 
     /** The pids below VS Code now (the baseline of a step, for the reset) */
