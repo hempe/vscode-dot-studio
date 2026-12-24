@@ -1932,10 +1932,13 @@
         "lib-error-list-live:the C# language server loaded the solution#2",
         "lib-error-list-live:Ctrl+Shift+B builds",
         "lib-error-list-live:with the default build task of tasks.json, \"my build\"",
+        "lib-error-list-live:${when}: the build's CS0168 is in Shop.Core",
         "lib-error-list-live:after \"my build\": CS0168 and CS8602",
+        "lib-error-list-live:before ${name}: double-clicking CS0168 opens Order.cs",
         "lib-error-list-live:before ${name}: fixed in the open file, CS0168 leaves",
         "lib-error-list-live:before ${name}: written back into the closed file, CS0168 does not show without a build",
-        "lib-error-list-live:${name} builds"
+        "lib-error-list-live:${name} builds",
+        "lib-error-list-live:${name} counts as a build: the closed file's changed result (CS0168) shows"
       ]
     },
     "lib-external-changes": {

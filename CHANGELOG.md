@@ -18,6 +18,10 @@ Stable, 2026-12-24.
 - **dotnet watch on Windows with a source generator of your own** ([#114](https://github.com/hempe/vscode-dot-studio/issues/114)): a rude edit's rebuild can fail with MSB3027 because `dotnet watch` (SDK 11.0.101) itself holds the generator's dll; what to do is in [Run & Debug](docs/run-and-debug.md) (a bug of `dotnet watch`, not of the extension).
 - **Your own build tasks on Windows** ([#70](https://github.com/hempe/vscode-dot-studio/issues/70)): a `shell` task's output arrives cut at the terminal's width, so a path in a subfolder cannot be found; [Error List](docs/error-list.md) recommends `process` tasks on Windows.
 - **Positron** is named in the requirements: the extension's VSCodium check runs in it too.
+## 1.9.0
+Unreleased.
+### Fixed
+- **Error List: a build task's path cut to its file name finds a file in a subfolder** ([#70](https://github.com/hempe/vscode-dot-studio/issues/70)): on Windows a `shell` build task of your own in `tasks.json` can report `\Order.cs` for `src\Shop.Core\Orders\Order.cs`, because MSBuild's lines arrive broken at the terminal's width. 1.6 found such a file only when it was directly in its project's folder; now the entry goes to the one file of that name among the solution's projects' files (those of the project the message names, when it names one), so it is listed under its project and opens. With two files of that name it stays under Miscellaneous Files, as before ([Error List](docs/error-list.md)).
 
 ## 1.7.0
 Pre-release, 2026-12-24.
