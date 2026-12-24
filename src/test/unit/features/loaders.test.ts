@@ -37,10 +37,9 @@ const context = { extensionUri, workspaceState, extension: { packageJSON: { name
 // left them unset and the tab failed later. Now the loader hands them the context as an argument, bound into what it returns.
 describe('features loaded before the activation', () => {
     it('fail at the load, not later with an extension folder that is not set', async () => {
-        let load: Promise<unknown> | undefined;
         vi.resetModules();
         const fresh = (await import('../../../features/loaders'));
-        load = fresh.publishPanel();
+        const load = fresh.publishPanel();
         await expect(load).rejects.toThrow(/before the activation/);
     });
 });

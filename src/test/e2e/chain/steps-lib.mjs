@@ -1,6 +1,6 @@
 // Helpers the chapters and side tours share: the Solution Explorer's rows, capture.sh's start of a scene (the tree collapsed, no editor,
 // no question left open), Quick Open, the wizards' template search. Everything through `ctx` (no lib.mjs or Playwright import: list-ids.mjs
-// imports the chapters under jest).
+// imports the chapters under Vitest).
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';

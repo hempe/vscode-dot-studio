@@ -40,9 +40,7 @@ describe('execDotnet keeps the home folder', () => {
 });
 
 describe('the extension\'s processes keep the home folder', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const fs = await vi.importActual<typeof import('fs')>('fs') as typeof import('fs');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const path = await vi.importActual<typeof import('path')>('path') as typeof import('path');
     const src = path.resolve(__dirname, '../../../..');
 

@@ -3,7 +3,7 @@ import { assertNever } from '../../../core/assertNever';
 
 type Message = { type: 'a' } | { type: 'b' };
 
-/** A switch that forgot `b`: ts-jest compiles this file, so the expected error is checked too */
+/** A switch that forgot `b`: `npm run typecheck` checks this file, so the expected error is checked too */
 function forgotten(message: Message, report: (value: unknown) => void): void {
     switch (message.type) {
         case 'a':

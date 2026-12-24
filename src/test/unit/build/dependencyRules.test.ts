@@ -163,7 +163,7 @@ describe('dependency rules', () => {
     });
 });
 
-// Prints the violations for a new baseline: UPDATE_DEPENDENCY_BASELINE=1 npx jest dependencyRules. Only to take out
+// Prints the violations for a new baseline: UPDATE_DEPENDENCY_BASELINE=1 npx vitest run dependencyRules. Only to take out
 // fixed entries; a new violation is fixed, not added
 if (process.env.UPDATE_DEPENDENCY_BASELINE === '1') {
     fs.writeFileSync(baselineFile, JSON.stringify(violations(), null, 2) + '\n');

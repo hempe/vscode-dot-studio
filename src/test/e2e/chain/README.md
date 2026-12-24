@@ -40,7 +40,7 @@ when any assertion failed or the run stopped.
 ## Writing a chapter
 
 One file per chapter, `scenario/NN-name.mjs` (a chapter may be split into `02a-`, `02b-`: the runner joins them in file order). The
-module shape is checked by `runner/scenario.mjs` (and its jest test, `src/test/unit/e2e/chainRunner.test.ts`) before anything starts:
+module shape is checked by `runner/scenario.mjs` (and its unit test, `src/test/unit/e2e/chainRunner.test.ts`) before anything starts:
 
 ```js
 export default {
@@ -75,7 +75,7 @@ export default {
   a file the extension wrote once: `ctx.file` waits for the expected content (Windows writes files empty first).
 - `win`, `app` and the frames are guarded: once the step is over (budget used up, or reset) every use throws, so a step still running
   in the background cannot click into the next one.
-- A chapter imports neither `lib.mjs` nor Playwright at the top level: `list-ids.mjs` imports every chapter under jest, without VS Code,
+- A chapter imports neither `lib.mjs` nor Playwright at the top level: `list-ids.mjs` imports every chapter under Vitest, without VS Code,
   to check the assertion targets (`src/test/unit/build/e2eAssertionCoverage.test.ts`). Reach them through `ctx.L` and `ctx.win`.
 - After changing a check's labels or a chapter's steps, run `npm run generate:assertions` (`npm run affected` picks the coverage test).
 - A chapter's first steps should not depend on its editors or panels being open: after a restart VS Code starts with the workspace and

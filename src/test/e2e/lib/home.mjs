@@ -38,7 +38,7 @@ function useHome(home, packages, httpCache) {
 }
 
 /** NuGet's folders of the checks that keep the HOME of their process (no isolateHome): a package cache and an HTTP cache shared by
- *  them and the Jest tests (scripts/ci/jestHome.js; a package is downloaded once, not per run), never the user's; on Linux under /var/tmp
+ *  them and the unit tests (scripts/ci/testHome.js; a package is downloaded once, not per run), never the user's; on Linux under /var/tmp
  *  (/tmp is RAM); SHINOBI_TEST_NUGET names another folder */
 export const checksNuGet = process.env.SHINOBI_TEST_NUGET
     ?? (process.platform === 'linux' && existsSync('/var/tmp') ? '/var/tmp/shinobi-test-nuget' : join(tempRoot, 'shinobi-test-nuget'));
