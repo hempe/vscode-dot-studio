@@ -14,7 +14,7 @@ on:
         options: [ubuntu-latest, windows-latest, macos-latest]
         default: ubuntu-latest
       chapters:
-        description: 'CHAPTERS (empty: chapters 1-9 and every side tour)'
+        description: 'CHAPTERS (empty: chapters 1-11 and the side tours but S-open-vsx-csharp)'
         required: false
         default: ''
       budget:
@@ -90,13 +90,14 @@ jobs:
         working-directory: src/test/e2e
         run: node ci-install-csharp.mjs
 
-      # Chapters 1-9 and the side tours (run.mjs's default is the main chapters only); the output goes to a file that tail shows here
+      # Chapters 1-11 and the side tours (run.mjs's default is the main chapters only); not S-open-vsx-csharp: the Open VSX C# extension
+      # installed beside Microsoft's would be linked into every chapter with { csharp: true } (check-error-list-live-open-vsx.mjs keeps it on CI); the output goes to a file that tail shows here
       # (a process left behind then holds the file, not the step's output), and on Windows a watchdog kills the process tree a minute
       # after the limit, in case Git Bash's timeout does not reach node.exe (playwright-os.yml's reasons, runs 51186640461, 51436801649)
       - name: Run the chain
         working-directory: src/test/e2e
         env:
-          CHAPTERS: ${{ inputs.chapters != '' && inputs.chapters || '1-9,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks' }}
+          CHAPTERS: ${{ inputs.chapters != '' && inputs.chapters || '1-11,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp' }}
           PW_BUDGET: ${{ inputs.budget }}
           PW_LOG: ${{ inputs.log }}
         run: |

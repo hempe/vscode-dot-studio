@@ -33,8 +33,9 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
 
-On CI (by hand, for a system we don't have locally): `.github/workflows/chain.yml` runs it in one job per system, chapters 1-9 and
-every side tour by default, and keeps `CHAIN_OUT` (with the run's output) as the artifact `chain-<os>`. Until that file is on master,
+On CI (by hand, for a system we don't have locally): `.github/workflows/chain.yml` runs it in one job per system, chapters 1-11 and
+every side tour but `S-open-vsx-csharp` by default (installed beside Microsoft's, the Open VSX C# extension would be linked into every
+chapter), and keeps `CHAIN_OUT` (with the run's output) as the artifact `chain-<os>`. Until that file is on master,
 a branch starts it through the Playwright checks workflow: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
 os=windows-latest` (`checks=chain:3,7` for some chapters). DEVELOPER.md, "CI", has the rest.
 

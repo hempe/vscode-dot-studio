@@ -21,6 +21,8 @@
   "drag-drop-namespaces:and Update Namespace writes it": "step:2.19/file-moved-and-updated",
   "explorer-location:location explorer: the tree is in VS Code's Explorer (side bar)": "step:2.21/in-the-explorer",
   "explorer-location:as a section of the Explorer (its pane header says Solution Explorer)": "step:2.21/in-the-explorer",
+  "explorer-location:the tree works: the solution row is visible": "step:2.21/run",
+  "explorer-location:and expands (Contoso > src)": "step:2.21/run",
   "explorer-location:the activity bar has no Solution Explorer item of its own then (the container is empty)": "step:2.21/in-the-explorer",
   "explorer-location:location sidebar: back in its own container in the side bar": "step:2.22/own-container",
   "explorer-location:no longer a section of VS Code's Explorer": "step:2.22/own-container"

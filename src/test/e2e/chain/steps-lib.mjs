@@ -6,8 +6,13 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import { join } from 'node:path';
 import { ownHomeEnv } from './runner/fixtures.mjs';
 
-/** The names of the rows with a context (the tree's own element first, then the rows) */
-export const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
+/** The names of the rows with a context (the tree's own element first, then the rows); without the text only a screen reader gets (a
+ *  row's problems, ", 2 warnings", in a visually hidden span since the accessibility pass, #94) */
+export const names = tree => tree.locator('[data-vscode-context]').evaluateAll(list => list.map(e => {
+    let text = e.textContent ?? '';
+    for (const hidden of e.querySelectorAll('.visually-hidden')) text = text.replace(hidden.textContent ?? '', '');
+    return text.trim();
+}));
 /** The rows' names only (a row's text also has its icon: a C# file's is a glyph of the theme's icon font) */
 export const rowNames = async tree => (await tree.locator('.tree-node .node-name').allTextContents()).map(t => t.trim());
 export const focusedRow = async tree => (await tree.locator('.tree-node.focused .node-name').first().textContent({ timeout: 2000 }).catch(() => ''))?.trim();

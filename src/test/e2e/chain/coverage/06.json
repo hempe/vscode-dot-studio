@@ -8,6 +8,7 @@
   "test-explorer:MultipliesByQuantity errored (the sample throws)": "step:6.1/errored",
   "test-explorer:parameterized cases are listed and passed (xUnit v2)": "step:6.1/parameterized-cases",
   "test-explorer:parameterized cases are listed and passed (NUnit)": "step:6.1/parameterized-cases",
+  "test-explorer:the xUnit v2 test NoDiscountBelowTen and an NUnit case of CountsQuantities are listed": ["step:6.1/passed", "step:6.1/parameterized-cases"],
   "test-time-estimate:it counts the results": "step:6.1/status-bar-counts",
   "test-time-estimate:it is gone when the run ends": "step:6.1/status-bar-counts",
   "test-time-estimate:it is gone when the run ends#2": "step:6.4/status-bar-counts"

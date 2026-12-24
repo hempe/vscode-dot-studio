@@ -1,4 +1,7 @@
 {
+  "open-without-solution:the folder opens as a temporary solution, \"Contoso (not saved)\"": "step:S-temporary-solution.1/projects-at-the-root",
   "open-without-solution:with its projects at the root (no solution folders)": "step:S-temporary-solution.1/projects-at-the-root",
-  "open-without-solution:the tree shows the saved solution": "step:S-temporary-solution.2/tree-shows-the-solution"
+  "open-without-solution:the tree shows the saved solution": "step:S-temporary-solution.2/tree-shows-the-solution",
+  "finding-solutions:the folder opens as the temporary solution \"loose (not saved)\"": "step:S-temporary-solution.1/projects-at-the-root",
+  "finding-solutions:with both projects": "step:S-temporary-solution.1/projects-at-the-root"
 }
