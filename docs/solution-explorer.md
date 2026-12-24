@@ -283,6 +283,32 @@ A folder with a solution and a filter still opens the solution: as in Visual Stu
 
 ![A solution filter open: "Contoso Shop (2 of 9 projects)" with the funnel, and the solution's menu with Show Unloaded Projects and Save As Solution Filter...](images/solution-filter.png)
 
+## Large solutions
+
+Measured on a generated solution of 500 SDK-style class libraries in 20 nested solution folders, 20,000 files (40 per project), project references and three packages from a private feed (`scripts/big-solution/generate.mjs` writes it, `.sln` and `.slnx`; `src/test/e2e/probe-big-solution.mjs` measures it in VS Code). A laptop with 16 threads and 30 GB of memory, VS Code under Xvfb without a GPU, without a C# extension (the language server's load is its own):
+
+| What | Time |
+|---|---|
+| The tree's first row after the window opened | 2–3 s (the solution node; it opens with its 20 folders in 0.3 s) |
+| MSBuild reads every project (in the background, the tree works meanwhile) | 29 s (`.slnx`) to 39 s (`.sln`); 8 `dotnet msbuild` at once, about 210–270 s of their CPU |
+| Open a solution folder, 560 rows showing | 45 ms |
+| Click a row, or move with the arrow keys, 560 to 850 rows showing | 13–27 ms (one or two frames) |
+| Type-to-find (typing a project's name) | 14 ms for the last key |
+| Open a project (40 files), a folder in it | 60–80 ms |
+| Show All Files on a project, on and off | 0.2–0.5 s |
+| Sync with Active Document (a file of a closed project) | 0.2 s |
+| NuGet manager for the solution: Installed, Updates | 0.15–0.6 s, 0.15–0.25 s |
+| `dotnet build` of the whole solution (`-m:6`) | 27 s |
+
+The extension host stays at 230–330 MB, the whole window (VS Code with its processes, the 8 MSBuild processes at their peak) at 2.5 GB.
+
+What to know with a solution of this size:
+
+- **MSBuild reads every project once after opening**, at most half the processor's threads at a time; a project's tree shows its files from disk until then. A changed project file, or a props file it imports, is read again; a `Directory.Build.props` that every project imports makes MSBuild read all of them again, the same half minute in the background; [unloading projects](#unload-and-reload-projects) or opening a [solution filter](#solution-filters) leaves them out.
+- **Every visible row is in the page** (no virtualization): a click or a key renders only the rows it changes, but each row is still laid out by the page, so many thousands of open rows (hundreds of projects open with their folders) make scrolling and opening slower; close what you don't need (**Collapse All** in the toolbar).
+- **The search in the tree** is Visual Studio's type-to-find (type the start of a name); for files by name use VS Code's Go to File (Ctrl+P), which is not slowed by the solution.
+- The NuGet manager reads packages from feeds; a local folder as a package source is used by restore but not listed in the manager ([NuGet](nuget.md)).
+
 ## Moving the Solution Explorer
 
 `shinobi.solutionExplorer.location`:

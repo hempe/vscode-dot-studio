@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { SolutionTreeProps } from '../types';
 import { TreeNode } from './TreeNode/TreeNode';
 import { LoadingBar } from '../../shared/LoadingBar';
@@ -26,6 +26,19 @@ const AUTO_EXPAND_DELAY_MS = 700;
 const HINT_OPEN_DELAY_MS = 300;
 /** Time to move the mouse from the marker onto the hint */
 const HINT_CLOSE_DELAY_MS = 250;
+
+/**
+ * A function that keeps its identity across renders and calls the latest `fn`: the rows (TreeNode, memoized) get the same handlers
+ * on every render, so a click renders only the rows it changes. For event handlers only (not called during render).
+ */
+function useStableHandler<T extends (...args: never[]) => unknown>(fn: T): T {
+    const latest = useRef(fn);
+    useLayoutEffect(() => {
+        latest.current = fn;
+    });
+    return useCallback(((...args: Parameters<T>) => latest.current(...args)) as T, []);
+}
+
 export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectAction, onExpandNode, onCollapseNode, markers }) => {
     const treeRef = useRef<HTMLDivElement>(null);
     // Backend controls all expansion state - no local expansion management
@@ -126,16 +139,6 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     };
 
 
-    // Convert the projects data into tree structure - backend controls expansion state
-    const buildTreeNodes = useCallback((projects: any[]): ProjectNode[] => {
-        const result = projects.map(project => ({
-            ...project, // Preserve all properties from original data including expanded state
-            children: project.children ? buildTreeNodes(project.children) : undefined
-        }));
-
-        return result;
-    }, []);
-
     // Flatten tree nodes for keyboard navigation
     const flattenNodes = useCallback((nodes: ProjectNode[], level: number = 0): Array<{ node: ProjectNode, level: number }> => {
         const result: Array<{ node: ProjectNode, level: number }> = [];
@@ -148,7 +151,8 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
         return result;
     }, []);
 
-    const treeNodes = React.useMemo(() => buildTreeNodes(projects), [buildTreeNodes, projects]);
+    // The extension's tree as it is (mergeTreeData keeps the objects of unchanged nodes, which the memoized rows compare)
+    const treeNodes: ProjectNode[] = projects;
 
     const handleToggleExpand = useCallback((nodeId: NodeIdString, _nodeType: NodeType) => {
         log.debug(`Toggle expand request for nodeId: ${nodeId}`);
@@ -566,7 +570,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
 
     // Delay showing the loading bar to avoid flashing for quick operations
     const [showLoadingBar, setShowLoadingBar] = useState(false);
-    const isLoading = hasLoadingNode(treeNodes);
+    const isLoading = React.useMemo(() => hasLoadingNode(treeNodes), [hasLoadingNode, treeNodes]);
 
     useEffect(() => {
         let timeout: NodeJS.Timeout;
@@ -613,6 +617,23 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
         return () => clearTimeout(timeoutId);
     }, [treeNodes, findNodeById]);
 
+    // The rows' handlers, the same functions on every render (the rows are memoized)
+    const stable = {
+        projectAction: useStableHandler(handleProjectActionWrapper),
+        toggleExpand: useStableHandler(handleToggleExpand),
+        nodeClick: useStableHandler(handleNodeClick),
+        nodeFocus: useStableHandler(handleNodeFocus),
+        renameConfirm: useStableHandler(handleRenameConfirm),
+        renameCancel: useStableHandler(handleRenameCancel),
+        nodeContextMenu: useStableHandler(handleNodeContextMenu),
+        dragStart: useStableHandler(handleNodeDragStart),
+        dragOver: useStableHandler(handleNodeDragOver),
+        drop: useStableHandler(handleNodeDrop),
+        dragEnd: useStableHandler(endDrag),
+        hover: useStableHandler(handleNodeHover),
+        markerHover: useStableHandler(handleMarkerHover),
+    };
+
     return (
         <div
             ref={treeRef}
@@ -646,24 +667,24 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                     key={nodeIdToKey(node.nodeId)}
                     node={node}
                     level={0}
-                    onProjectAction={handleProjectActionWrapper}
-                    onToggleExpand={handleToggleExpand}
-                    onNodeClick={handleNodeClick}
-                    onNodeFocus={handleNodeFocus}
-                    onRenameConfirm={handleRenameConfirm}
-                    onRenameCancel={handleRenameCancel}
+                    onProjectAction={stable.projectAction}
+                    onToggleExpand={stable.toggleExpand}
+                    onNodeClick={stable.nodeClick}
+                    onNodeFocus={stable.nodeFocus}
+                    onRenameConfirm={stable.renameConfirm}
+                    onRenameCancel={stable.renameCancel}
                     selectedNodeIds={selectedNodeIds}
-                    onNodeContextMenu={handleNodeContextMenu}
+                    onNodeContextMenu={stable.nodeContextMenu}
                     focusedNodeId={focusedNodeId}
                     renamingNodeId={renamingNodeId}
                     markers={markers}
                     dropTargetId={dropTargetId}
-                    onNodeDragStart={handleNodeDragStart}
-                    onNodeDragOver={handleNodeDragOver}
-                    onNodeDrop={handleNodeDrop}
-                    onNodeDragEnd={endDrag}
-                    onNodeHover={handleNodeHover}
-                    onMarkerHover={handleMarkerHover}
+                    onNodeDragStart={stable.dragStart}
+                    onNodeDragOver={stable.dragOver}
+                    onNodeDrop={stable.drop}
+                    onNodeDragEnd={stable.dragEnd}
+                    onNodeHover={stable.hover}
+                    onMarkerHover={stable.markerHover}
                 />
             ))}
             {hint && (

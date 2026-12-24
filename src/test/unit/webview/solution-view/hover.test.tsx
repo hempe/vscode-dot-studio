@@ -1,7 +1,13 @@
 // The row under the mouse gets its highlight without rendering the tree (review A3-8)
 import { act, fireEvent, render } from '@testing-library/react';
 import { SolutionTree } from '../../../../webview/solution-view/components/SolutionTree';
-import * as TreeNodeModule from '../../../../webview/solution-view/components/TreeNode/TreeNode';
+
+// Every render of a row asks dropRules.isDraggable once (TreeNode is memoized, so it cannot be spied on itself)
+jest.mock('../../../../core/dropRules', () => {
+    const actual = jest.requireActual('../../../../core/dropRules');
+    return { ...actual, isDraggable: jest.fn(actual.isDraggable) };
+});
+const isDraggable = require('../../../../core/dropRules').isDraggable as jest.Mock;
 
 const projects = [
     { nodeId: 'a', type: 'project', name: 'First', fileName: 'First.csproj', expanded: false, hasChildren: false },
@@ -31,14 +37,13 @@ describe('hover in the Solution Explorer', () => {
     });
 
     it('does not render the rows again when the mouse moves', async () => {
-        const spy = jest.spyOn(TreeNodeModule, 'TreeNode');
         const { container } = await mount();
         const rows = [...container.querySelectorAll('.tree-node')];
-        spy.mockClear();
+        isDraggable.mockClear();
 
         fireEvent.mouseMove(rows[0], { movementX: 1 });
         fireEvent.mouseMove(rows[1], { movementX: 1 });
 
-        expect(spy).not.toHaveBeenCalled();
+        expect(isDraggable).not.toHaveBeenCalled();
     });
 });

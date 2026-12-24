@@ -238,6 +238,7 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
+        "src/test/e2e/probe-big-solution.mjs",
         "src/test/e2e/check-port-tree-basics.mjs",
         "src/test/e2e/check-vs-basics.mjs",
         "src/test/e2e/check-drag-drop*.mjs",
