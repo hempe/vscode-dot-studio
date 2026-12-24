@@ -1,8 +1,7 @@
 // Chapter 0, the smoke chapter: the runner's own check on Contoso (open, tree, build). Runs only when asked (CHAPTERS=0) or when it is
 // the only chapter. CHAIN_SELFTEST=1 adds a step that fails on purpose after changing the workspace (the reset must undo it: 0.5 checks)
-// and one that hangs the window (the runner must restart VS Code and go on: 0.7 checks). Step 0.8 is the captures' own check of a
-// webview PNG (CM0 of the 1.9 plan: project-properties.png, the state capture.sh's scene of that name photographs; chapter 5 takes it
-// over). CM0's steps 0.9-0.11 (context-menu.png, solution-explorer.gif) are chapter 2's 2.8-2.10 now.
+// and one that hangs the window (the runner must restart VS Code and go on: 0.7 checks). CM0's captures moved to the chapters that own
+// their images: 0.8 (project-properties.png) is chapter 5's 5.2, 0.9-0.11 (context-menu.png, solution-explorer.gif) chapter 2's 2.8-2.10.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processTable } from '../runner/processes.mjs';
@@ -10,30 +9,6 @@ import { processTable } from '../runner/processes.mjs';
 const selftest = process.env.CHAIN_SELFTEST === '1';
 const SLEEPER = 'chain-selftest-sleeper';
 const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
-const focusedRow = async tree => (await tree.locator('.tree-node.focused .node-name').first().textContent({ timeout: 2000 }).catch(() => ''))?.trim();
-const propertiesPage = ctx => ctx.L.findFrame(ctx.win, /Shop\.Web\s+Configuration: Debug/, 30);
-/** capture.sh's start of a scene: the tree collapsed (the toolbar's Collapse All), then the solution and src opened */
-async function openToSrc(ctx, tree) {
-    await tree.getByRole('button', { name: 'Collapse All' }).click();
-    // (the tree's own element is the first with a context: the solution row is the second)
-    await ctx.waitFor(async () => (await names(tree)).length === 2, 15, 200);
-    await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
-}
-
-const DIRECTORY_BUILD_PROPS = '<Project>\n  <PropertyGroup>\n    <LangVersion>latest</LangVersion>\n  </PropertyGroup>\n</Project>\n';
-
-/**
- * Type-to-find in the Solution Explorer (as a person navigates, and as capture.sh's scene did): types the name and waits until its row
- * has the focus. The tree joins letters typed within 1 s into one search (SolutionTree.tsx), so a name typed sooner after the one
- * before first lets that second pass.
- */
-async function typeToFind(ctx, tree, name) {
-    const since = Date.now() - (ctx.state.lastTyped ?? 0);
-    if (since < 1100) await new Promise(resolve => setTimeout(resolve, 1100 - since));
-    await ctx.win.keyboard.type(name);
-    ctx.state.lastTyped = Date.now();
-    if (!await ctx.waitFor(async () => await focusedRow(tree) === name, 10, 200)) throw new Error(`type-to-find "${name}" focused ${await focusedRow(tree)}`);
-}
 const readme = ctx => ctx.at('README.md');
 
 const failOnPurpose = {
@@ -168,46 +143,6 @@ export default {
                     return { ok, detail: JSON.stringify(await names(tree)) };
                 },
             }],
-        },
-        {
-            id: '0.8', title: 'Properties (Alt+Enter) shows the Build page with a value inherited from Directory.Build.props', budget: 120, detour: true,
-            tour: {
-                do: 'Add a Directory.Build.props with `<LangVersion>latest</LangVersion>`, select **Shop.Web**, press **Alt+Enter**, open **Build**.',
-                expect: 'The Build page shows Nullable "enable" (set in Shop.Web.csproj) and Language version "latest", Inherited from Directory.Build.props.',
-                doc: 'docs/project-properties.md',
-            },
-            run: async ctx => {
-                writeFileSync(ctx.at('Directory.Build.props'), DIRECTORY_BUILD_PROPS);
-                const tree = await ctx.tree();
-                await openToSrc(ctx, tree);
-                // focused by type-to-find, as a person with the keyboard (a click on the row would also open it)
-                await typeToFind(ctx, tree, 'Shop.Web');
-                await ctx.win.keyboard.press('Alt+Enter');
-                const page = await propertiesPage(ctx);
-                if (!page) throw new Error('the Properties tab did not open');
-                await page.getByRole('tab', { name: 'Build' }).click();
-                // as capture.sh: the panel the build opened closed, the pointer off the page
-                await ctx.pose({ panel: 'closed', pointer: 'away', toasts: 'clear' });
-            },
-            expect: [{
-                id: '0.8/inherited-langversion',
-                check: async ctx => {
-                    const page = await propertiesPage(ctx);
-                    const value = () => page.locator('#property-LangVersion').inputValue().catch(() => '');
-                    const ok = await ctx.waitFor(async () => await value() === 'latest', 30);
-                    return { ok, detail: `LangVersion shows "${await value()}"` };
-                },
-            }],
-            capture: {
-                file: 'docs/images/project-properties.png', panel: 'closed',
-                shows: async ctx => {
-                    const page = await propertiesPage(ctx);
-                    return [
-                        { name: 'the Build page selected', locator: page.getByRole('tab', { name: 'Build', selected: true }) },
-                        { name: 'Language version', locator: page.locator('#property-LangVersion') },
-                    ];
-                },
-            },
         },
     ],
 };

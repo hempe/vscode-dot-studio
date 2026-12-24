@@ -1,0 +1,10 @@
+{
+  "code-coverage:the editor marks covered and missed lines": "step:S-code-coverage.3/covered",
+  "code-coverage:9 lines covered: Add, Subtract and Multiply (tested on net10.0 only, merged with net8.0)": "step:S-code-coverage.3/covered",
+  "code-coverage:Divide's lines missed": "step:S-code-coverage.3/covered",
+  "code-coverage:the Test Coverage view lists Calculator.cs": "step:S-code-coverage.3/coverage-view",
+  "code-coverage:Excluded.cs is left out (the .runsettings excludes Calc.Excluded)": "step:S-code-coverage.3/coverage-view",
+  "code-coverage:no test files (coverlet leaves the test assembly out)": "step:S-code-coverage.3/coverage-view",
+  "code-coverage:a build clears the coverage": "step:S-code-coverage.3/build-clears",
+  "code-coverage:coverage is shown again": "step:S-code-coverage.5/covered"
+}

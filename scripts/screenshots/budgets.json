@@ -1,6 +1,4 @@
 {
   "default": 6,
-  "tests": 10,
-  "gif-code-coverage": 12,
-  "site-coverage": 12
+  "gif-dev-cert": 3
 }
