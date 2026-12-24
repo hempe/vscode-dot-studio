@@ -21,7 +21,6 @@ import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { offerToolRestore } from './services/tools/toolRestoreOffer';
 import { registerRenameSync } from './services/code/renameSync';
-import { setFeedSources } from './services/nuget/feedAuth';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck } from './services/debug/devCert/devCertCheck';
@@ -39,9 +38,6 @@ import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServe
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
-import { PackageUpdateNotes } from './services/nuget/packageUpdateNotes';
-import { setPackageUpdateNotes } from './services/nuget/packageNodes';
-import { isPackageFile } from './services/nuget/projectFilePackages';
 import { applyUnloadedToLanguageServer, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
 import { registerHttpClient } from './features/httpClient/entry';
 import { registerEndpointsExplorer } from './features/endpoints/entry';
@@ -53,11 +49,14 @@ import { registerFeatureCommands } from './activation/contributions';
 import { registerTreeNodeContributors } from './activation/contributions/treeNodes';
 import { registerWatchers } from './activation/watchers';
 import { registerSolutionExplorerLocation } from './activation/solutionExplorerLocation';
+import { registerStartup } from './activation/startup';
+import { registerNuGet } from './activation/nuget';
+import { BuildConfiguration } from './services/build/buildConfiguration';
+import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 
 const logger = loggerFn('Extensions');
 
-// The custom editors' view types (package.json), here so that registering them does not need their code
-const NUGET_EDITOR_VIEW_TYPE = 'shinobi.nugetPackageManager';
+// The resource editor's view type (package.json), here so that registering it does not need its code
 const RESX_EDITOR_VIEW_TYPE = 'shinobi.resxEditor';
 // The kinds of the refactorings' code actions (Refactorings.metadata in the refactoring chunk)
 const REFACTORING_METADATA: vscode.CodeActionProviderMetadata = {
@@ -91,13 +90,6 @@ export function activate(context: vscode.ExtensionContext) {
     registerEndpointsExplorer(context);
     new EditorConfigHint().register(context);
     initAspireHints(context);
-    // An AppHost starts through Microsoft's Aspire extension once it is installed (and as a coreclr program again without it)
-    context.subscriptions.push(vscode.extensions.onDidChange(() => {
-        const startup = startupState.project();
-        if (startup && isAspireAppHostFile(startup)) {
-            void startupState.invalidate('extensions changed');
-        }
-    }));
 
     // The workspace folder a file belongs to (multi-root workspaces)
     const rootOf = (filePath: string) => workspaceFolderOf(filePath)?.uri.fsPath;
@@ -105,8 +97,6 @@ export function activate(context: vscode.ExtensionContext) {
     // A solution or project file opened without a folder reopens the window on its folder (#103)
     registerOpenWithoutFolder(context);
     registerRenameSync(context);
-    // The expired-token message needs the configured sources to know which feed a request went to
-    setFeedSources(async () => (await features.packageBrowse()).PackageBrowseService.getPackageSources());
 
     // The Test Explorer loads after the activation in a .NET workspace (updateDotnetContext), or with the first request for tests
     let testExplorer: TestExplorer | undefined;
@@ -181,37 +171,18 @@ export function activate(context: vscode.ExtensionContext) {
         }
     }));
 
-    // Dependencies > Packages notes newer versions (the Updates tab's answer); a new evaluation (an update, a restore) asks again
-    const packageUpdateNotes = new PackageUpdateNotes(Settings.nugetCheckForUpdates, async projectPath => (await features.nugetManagerService()).NuGetManagerService.outdatedForTree(projectPath));
-    setPackageUpdateNotes(packageUpdateNotes);
-    context.subscriptions.push(
-        packageUpdateNotes.onDidChange(() => solutionWebviewProvider.refresh()),
-        ProjectItemsService.instance.onDidEvaluate(projectPath => packageUpdateNotes.invalidate(projectPath)),
-    );
-
-    // NuGet in project files and Directory.*.props: completion of ids and versions, the newer version in the hover, outdated versions underlined.
-    // Its code (with the feeds' client) loads with the first such file opened in an editor (nothing to complete or underline before)
-    let projectFileNuGet: Promise<void> | undefined;
-    const projectFileNuGetFor = (documents: readonly vscode.TextDocument[]) => {
-        if (!projectFileNuGet && documents.some(document => document.uri.scheme === 'file' && isPackageFile(document.fileName))) {
-            projectFileNuGet = features.projectFileNuGet()
-                .then(({ ProjectFileNuGet }) => { context.subscriptions.push(...new ProjectFileNuGet().register()); })
-                .catch(error => { projectFileNuGet = undefined; logger.error('NuGet in project files did not load:', error); });
-        }
-    };
-    projectFileNuGetFor(vscode.workspace.textDocuments);
-    context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => projectFileNuGetFor([document])));
-
-    // Files Directory.Packages.props imports (and props outside the workspace, re-checked when the NuGet editor gets focus)
-    const centralPackageWatchers = new CentralPackageWatchers(reevaluateProjectsUsing);
-    context.subscriptions.push(centralPackageWatchers);
-
-    // The NuGet Package Manager editor, made when the first one opens
-    const nugetEditorProvider = features.lazy(() => features.nugetEditor().then(({ NuGetCustomEditorProvider }) => {
-        const provider = new NuGetCustomEditorProvider(context.extensionUri, context, () => centralPackageWatchers.recheck());
-        context.subscriptions.push(provider);
-        return provider;
-    }));
+    // NuGet: newer versions under Dependencies > Packages, NuGet in project files, the central package watchers, the NuGet manager's editor
+    const nuget = registerNuGet({
+        subscriptions: context.subscriptions,
+        refreshTree: () => solutionWebviewProvider.refresh(),
+        checkForUpdates: Settings.nugetCheckForUpdates,
+        projectEvaluated: listener => ProjectItemsService.instance.onDidEvaluate(listener),
+        outdatedForTree: async projectPath => (await features.nugetManagerService()).NuGetManagerService.outdatedForTree(projectPath),
+        packageSources: async () => (await features.packageBrowse()).PackageBrowseService.getPackageSources(),
+        loadProjectFileNuGet: async () => new (await features.projectFileNuGet()).ProjectFileNuGet().register(),
+        createCentralPackageWatchers: () => new CentralPackageWatchers(reevaluateProjectsUsing),
+        loadEditorProvider: async onFocus => new (await features.nugetEditor()).NuGetCustomEditorProvider(context.extensionUri, context, onFocus),
+    });
 
     context.subscriptions.push(
         vscode.window.registerWebviewViewProvider(
@@ -221,11 +192,8 @@ export function activate(context: vscode.ExtensionContext) {
     );
     registerSolutionExplorerLocation(context);
 
-    // The custom editors: their code loads with the first editor of their kind
+    // The custom editors (the NuGet manager's: registerNuGet): their code loads with the first editor of their kind
     context.subscriptions.push(
-        vscode.window.registerCustomEditorProvider(NUGET_EDITOR_VIEW_TYPE, {
-            resolveCustomTextEditor: async (document, panel, token) => (await nugetEditorProvider()).resolveCustomTextEditor(document, panel, token),
-        }),
         // .resx files open in the resource editor, as in Visual Studio (Reopen Editor With... > Text Editor for the XML)
         vscode.window.registerCustomEditorProvider(RESX_EDITOR_VIEW_TYPE, {
             resolveCustomTextEditor: async (document, panel) => {
@@ -251,7 +219,7 @@ export function activate(context: vscode.ExtensionContext) {
             errorList,
             frameworkDropdown: frameworkDropdownService,
             testExplorer: loadTestExplorer,
-            nugetEditorProvider,
+            nugetEditorProvider: nuget.editorProvider,
             rootOf,
         }),
         ...registerNativeContextMenuCommands(solutionWebviewProvider),
@@ -287,10 +255,6 @@ export function activate(context: vscode.ExtensionContext) {
                 await SolutionService.getActiveSolution()?.forceRefreshAllProjects();
                 solutionWebviewProvider.refresh();
             }
-            // The Startup configuration in launch.json carries the console: write it again
-            if (event.affectsConfiguration('shinobi.debug.console') || event.affectsConfiguration('shinobi.build.maxCpuCount') || event.affectsConfiguration('shinobi.build.reuseNodes')) {
-                await startupState.invalidate('settings');
-            }
             // The toolbar button follows the setting, also when it is changed in the Settings editor
             if (event.affectsConfiguration('shinobi.solutionExplorer.previewSelectedItems')) {
                 solutionWebviewProvider.refreshToolbar();
@@ -320,26 +284,21 @@ export function activate(context: vscode.ExtensionContext) {
         })
     );
 
-    // Unloaded projects are left out of the build and of the startup profile's launches
-    context.subscriptions.push(UnloadedProjects.onDidChange(() => {
-        // The startup configuration leaves them out (its change refreshes the tree); the tree shows them unloaded
-        void startupState.invalidate('unloaded projects');
-        solutionWebviewProvider.refresh();
-        // As in Visual Studio, an unloaded project is gone for IntelliSense too: the C# language server opens a filter of the others
-        const solution = SolutionService.getActiveSolution();
-        if (solution) {
-            void applyUnloadedToLanguageServer(solution.solutionPath, [...solution.projects.keys()]);
-        }
-    }));
-    // Show/Hide Unloaded Projects: only the tree changes (what is loaded stays)
-    context.subscriptions.push(UnloadedVisibility.onDidChange(() => solutionWebviewProvider.refresh()));
-
-    // The startup project (and launch profile) in the status bar, like Visual Studio's start button
-    const startupStatusBar = registerStartupStatusBar();
-    context.subscriptions.push(startupStatusBar);
-    // The one "startup changed" event (startupState, set up in activation/state.ts): the tree shows the startup project in bold
-    // (the status bar listens itself)
-    context.subscriptions.push(startupState.onDidChange(() => solutionWebviewProvider.refresh()));
+    // The startup project: what makes its Startup configuration stale, the tree's bold project, the status bar (Visual Studio's start button)
+    const startupStatusBar = registerStartup(context.subscriptions, {
+        startup: startupState,
+        buildConfigurationChanged: listener => BuildConfiguration.onDidChange(listener),
+        startupChoiceChanged: listener => StartupChoice.onDidChange(listener),
+        unloadedProjectsChanged: listener => UnloadedProjects.onDidChange(listener),
+        unloadedVisibilityChanged: listener => UnloadedVisibility.onDidChange(listener),
+        extensionsChanged: listener => vscode.extensions.onDidChange(listener),
+        configurationChanged: listener => vscode.workspace.onDidChangeConfiguration(listener),
+        isAspireAppHost: isAspireAppHostFile,
+        activeSolution: () => SolutionService.getActiveSolution(),
+        applyUnloadedToLanguageServer,
+        refreshTree: () => solutionWebviewProvider.refresh(),
+        createStatusBar: registerStartupStatusBar,
+    });
 
     // Solution and project files, launchSettings.json, Directory.Build.props/targets and Directory.Packages.props
     registerWatchers(context.subscriptions, {

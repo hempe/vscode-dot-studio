@@ -62,6 +62,8 @@
         "src/activation/contributions/other.manifest.ts",
         "src/activation/contributions/commandManifest.ts",
         "src/features/featureContext.ts",
+        "!src/activation/startup.ts",
+        "!src/activation/nuget.ts",
         "!src/handlers/SlnEditor.ts",
         "!src/handlers/SlnxEditor.ts",
         "!src/handlers/ISolutionEditor.ts",
@@ -399,6 +401,7 @@
         "src/webview/providers/StartupProjectsPanel.ts",
         "src/types/startupProjects.ts",
         "src/activation/contributions/debug.ts",
+        "src/activation/startup.ts",
         "src/activation/contributions/debug.manifest.ts"
       ],
       "jest": [
@@ -407,6 +410,8 @@
         "src/test/unit/webview/startup-view/**",
         "src/test/unit/webview/providers/StartupProjectsPanel.test.ts",
         "src/test/unit/activation/contributions.test.ts",
+        "src/test/unit/activation/startup.test.ts",
+        "src/test/unit/activation/activate.test.ts",
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
@@ -535,6 +540,7 @@
         "src/types/nugetManager.ts",
         "src/core/dependencyNodes.ts",
         "src/activation/contributions/nuget.ts",
+        "src/activation/nuget.ts",
         "src/activation/contributions/nuget.manifest.ts"
       ],
       "jest": [
@@ -545,6 +551,8 @@
         "src/test/unit/core/Project.packages.test.ts",
         "src/test/unit/core/dependencyNodes.test.ts",
         "src/test/unit/activation/contributions.test.ts",
+        "src/test/unit/activation/nuget.test.ts",
+        "src/test/unit/activation/activate.test.ts",
         "src/test/unit/services/solution/featureTreeNodes.test.ts",
         "src/test/unit/activation/commandManifest.test.ts"
       ],

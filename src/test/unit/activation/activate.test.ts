@@ -94,7 +94,7 @@ jest.mock('vscode', () => {
             activeTextEditor: undefined,
             visibleTextEditors: [],
             tabGroups: { all: [], onDidChangeTabs: event('tabGroups.onDidChangeTabs') },
-            createStatusBarItem: () => partial(Object.assign(token('statusBarItem', ''), { show: () => undefined, hide: () => undefined })),
+            createStatusBarItem: (id?: unknown) => partial(Object.assign(token('statusBarItem', typeof id === 'string' ? id : ''), { show: () => undefined, hide: () => undefined })),
             showInformationMessage: async () => undefined,
             showWarningMessage: async () => undefined,
             showErrorMessage: async () => undefined,
@@ -251,6 +251,20 @@ describe('activate', () => {
     it('hands the extension context to the features loaded on first use', () => {
         activateOnce();
         expect(featureContext()?.extensionUri).toBeDefined();
+    });
+
+    // The startup wiring (activation/startup.ts): Visual Studio's start button in the status bar, and every source of a stale Startup
+    // configuration listened to (the solution configuration, the startup choice, unloaded projects, extensions, settings)
+    it('registers the startup project\'s status bar item', () => {
+        activateOnce();
+        expect(registered('statusBarItem').map(registration => registration.id)).toContain('shinobi.startupProject');
+    });
+
+    // The NuGet wiring (activation/nuget.ts): the NuGet Package Manager opens as a custom editor; its code loads with the first one
+    it('registers the NuGet Package Manager\'s editor and the opening of project files (NuGet in project files)', () => {
+        activateOnce();
+        expect(registered('customEditor').map(registration => registration.id)).toEqual(expect.arrayContaining(['shinobi.nugetPackageManager', 'shinobi.resxEditor']));
+        expect(registered('workspace.onDidOpenTextDocument').length).toBeGreaterThanOrEqual(1);
     });
 
     // Plan step 8: the tree shows the features' nodes (test projects, Aspire, Connected Services, packages) only when they are registered

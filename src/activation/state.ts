@@ -50,12 +50,8 @@ export function initState(context: vscode.ExtensionContext): void {
     // it without importing debug; the tree and the status bar follow its one change event.
     startupState.useRewrite(refreshStartup);
     SolutionService.setStartupReader(startupState);
-    context.subscriptions.push(
-        // The sources that make the Startup configuration stale (the others: settings, unloaded projects, extensions, launchSettings.json)
-        BuildConfiguration.onDidChange(() => startupState.invalidate('solution configuration')),
-        StartupChoice.onDidChange(() => startupState.invalidate('startup choice')),
-        { dispose: () => startupState.dispose() },
-    );
+    // The sources that make the Startup configuration stale are wired in activation/startup.ts
+    context.subscriptions.push({ dispose: () => startupState.dispose() });
     for (const stale of staleTempFolders(temporaryRoot, Date.now())) {
         fs.promises.rm(stale, { recursive: true, force: true }).catch(error => log.warn(`Could not delete ${stale}:`, error));
     }
