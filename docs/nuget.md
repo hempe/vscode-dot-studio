@@ -127,6 +127,12 @@ After Consolidate or Update Selected, the Installed and Updates tabs show the ne
 
 Edits to `Directory.Packages.props`, to any file it imports (directly or through other imports, also one that only defines properties used as versions), or to another props file that defines package versions, made by hand or by `git checkout`, show in the tree and in open NuGet managers after a moment (the projects that use the file are evaluated again: those whose `Directory.Packages.props` is the file or imports it, and those below it). Imports whose path depends on properties other than `$(MSBuildThisFileDirectory)` are not followed. A props file outside the opened folder is checked when you switch to the NuGet manager (the tree shows its changes after that, or after a project file changes). A props file that imports no package versions yet is not watched until it has one.
 
+## Behind a proxy
+
+The manager's own requests (Browse, Installed, Updates and the package details) go through VS Code's proxy, like every request of VS Code: the `http.proxy` setting, else `HTTPS_PROXY` / `HTTP_PROXY` of the environment VS Code was started with, else the system's proxy. A proxy that asks for a user name and password gets them from the address (`http://user:password@proxy:3128`) or, when the address has none, from VS Code's **Proxy Authentication Required** login.
+
+The `dotnet` commands the manager runs (Install, Update and Uninstall with their restore, the vulnerability check) get the same proxy: `http.proxy` (with the credentials in its address) and `http.noProxy` are passed to them as `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`; without the setting they use the proxy variables of the environment, as `dotnet restore` in a terminal does. Credentials typed into VS Code's login are not passed on (VS Code keeps them to itself): for `dotnet`, put them in the proxy's address, in the environment variables, or in NuGet's `http_proxy.user` / `http_proxy.password` configuration. `http.proxySupport` set to `off` leaves the `dotnet` commands' environment as it is.
+
 ## Private feeds
 
 Feeds and credentials come from `NuGet.Config`, found like NuGet finds them: every `NuGet.Config` from the solution folder up, then your user configuration. Credentials go in `<packageSourceCredentials>` with `Username` and `ClearTextPassword`; this works for Azure DevOps, GitHub Packages, GitLab, Artifactory, MyGet and others.

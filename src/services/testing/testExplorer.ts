@@ -322,6 +322,17 @@ interface ProjectCoverage {
 }
 
 /** `Namespace.Class.Method` of a Microsoft.Testing.Platform test, as VSTest's filter and TRX name it */
+/**
+ * The name of a theory row that xUnit found only while running (`[MemberData]` whose data is not serializable): its result comes with
+ * the id of the discovered theory and the row's own name (`X.Tests.HasArea(shape: Shape -1)` for `X.Tests.HasArea`). The theory is one
+ * item, as in Visual Studio, so its message names the row: `HasArea(shape: Shape -1)` (#187). Undefined for a result with the test's own name.
+ */
+function rowName(discovered: TestNode | undefined, result: TestNode, label: string): string | undefined {
+    const name = discovered?.['display-name'];
+    const reported = result['display-name'];
+    return name && reported !== name && reported.startsWith(`${name}(`) ? `${label}${reported.slice(name.length)}` : undefined;
+}
+
 function fullyQualifiedName(node: TestNode): string {
     return node['location.type'] && node['location.method']
         ? `${node['location.type']}.${node['location.method'].replace(/\(.*$/, '')}`
@@ -986,7 +997,9 @@ export class TestExplorer implements vscode.Disposable {
                 case 'skipped': run.skipped(item); status?.result(item.id, 0); break;
                 case 'failed':
                 case 'errored': {
-                    const text = outcome.stackTrace ? `${outcome.message}\n\n${outcome.stackTrace}` : outcome.message;
+                    const row = rowName(this.nodes.get(item), node, item.label);
+                    const failure = row ? `${row}: ${outcome.message}` : outcome.message;
+                    const text = outcome.stackTrace ? `${failure}\n\n${outcome.stackTrace}` : failure;
                     const message = outcome.expected !== undefined
                         ? vscode.TestMessage.diff(text, outcome.expected, outcome.actual ?? '')
                         : new vscode.TestMessage(text);

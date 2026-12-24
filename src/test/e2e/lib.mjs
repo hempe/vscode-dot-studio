@@ -615,9 +615,11 @@ export async function openNuGetManager(win) {
  * Options: `authorize(req)` false answers 401 (a feed that needs a token); `description(id)` the package's description; `nugetOrg: true` behaves as nuget.org does
  * for SemVer 2 versions (dotted prerelease labels, build metadata): search leaves them out without `semVerLevel=2.0.0`, the unversioned registration leaves them out,
  * the `RegistrationsBaseUrl/3.6.0` one has them and is gzipped. `packageTypes` (id -> type, e.g. `{ 'demo-tool': 'DotnetTool' }`; others are `Dependency`):
- * a search with `packageType=` lists only the packages of that type, as nuget.org does. Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, requests, close }.
+ * a search with `packageType=` lists only the packages of that type, as nuget.org does. `origin(port)`: the start of its addresses (default
+ * `http://127.0.0.1:<port>`; a name only a proxy of the check knows makes every request go through that proxy, an https address one in front
+ * of it; the server still listens on 127.0.0.1). Every request is kept in `requests` ({ path, authorization, agent: the User-Agent }). Returns { url, port (where it listens), requests, close }.
  */
-export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, authors = () => 'Me', nugetOrg = false, packageTypes = {} } = {}) {
+export async function startFeed(dir, { authorize, description = id => `${id} from the private feed`, authors = () => 'Me', nugetOrg = false, packageTypes = {}, origin = port => `http://127.0.0.1:${port}` } = {}) {
     const { createServer } = await import('node:http');
     const { gzipSync } = await import('node:zlib');
     const { readdirSync: ls, readFileSync: read } = await import('node:fs');
@@ -630,7 +632,7 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
         const url = new URL(req.url, 'http://x');
         requests.push({ path: url.pathname + url.search, authorization: req.headers.authorization, agent: req.headers['user-agent'] });
         if (authorize && !authorize(req)) { res.statusCode = 401; res.setHeader('www-authenticate', 'Basic realm="feed"'); return res.end(); }
-        const base = `http://127.0.0.1:${server.address().port}`;
+        const base = origin(server.address().port);
         const json = (body, gzip = false) => {
             res.setHeader('content-type', 'application/json; charset=utf-8');
             if (!gzip) return res.end(JSON.stringify(body));
@@ -670,7 +672,7 @@ export async function startFeed(dir, { authorize, description = id => `${id} fro
         res.statusCode = 404; res.end();
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
-    return { url: `http://127.0.0.1:${server.address().port}/v3/index.json`, requests, close: () => { server.closeAllConnections?.(); server.close(); } };
+    return { url: `${origin(server.address().port)}/v3/index.json`, port: server.address().port, requests, close: () => { server.closeAllConnections?.(); server.close(); } };
 }
 
 

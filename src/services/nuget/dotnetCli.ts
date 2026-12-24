@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { t } from '../../core/i18n';
+import { dotnetProxyEnvironment, ProxySettings } from './proxyEnvironment';
 
 const execFileAsync = promisify(execFile);
 
@@ -9,7 +10,19 @@ const execFileAsync = promisify(execFile);
  * are never interpreted (`Foo;touch x` is one argument). Rejects when the command exits with an error, like `exec`.
  */
 export function execDotnet(args: readonly string[], options: { cwd?: string; timeout?: number; env?: NodeJS.ProcessEnv } = {}): Promise<{ stdout: string; stderr: string }> {
-    return execFileAsync('dotnet', [...args], { ...options, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    const base = options.env ?? process.env;
+    const env = dotnetProxyEnvironment(base, proxySettings());
+    return execFileAsync('dotnet', [...args], { ...options, ...(env !== base || options.env ? { env } : {}), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+}
+
+/** VS Code's proxy settings (none where `vscode` is not there: unit tests, scripts) */
+function proxySettings(): ProxySettings {
+    try {
+        const http = (require('vscode') as typeof import('vscode')).workspace?.getConfiguration?.('http');
+        return http ? { proxy: http.get<string>('proxy'), noProxy: http.get<string[]>('noProxy'), support: http.get<string>('proxySupport') } : {};
+    } catch {
+        return {};
+    }
 }
 
 /**
