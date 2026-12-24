@@ -1,6 +1,11 @@
 // The NuGet manager's messages from its webview, the versions of feeds that answer late, Block Updates and opening a manager
 // (at a package): which handler gets a message, what the webview is sent, what the user is told when something fails
+/** Translations vscode.l10n.t hands back in a test (English when empty) */
+const mockTranslations = new Map<string, string>();
 jest.mock('vscode', () => ({
+    l10n: {
+        t: (message: string, ...args: string[]) => (mockTranslations.get(message) ?? message).replace(/\{(\d+)\}/g, (_: string, i: string) => args[Number(i)]),
+    },
     window: {
         withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
         showErrorMessage: jest.fn(),
@@ -316,6 +321,27 @@ describe('opening a manager', () => {
             ['NuGet Package Manager - Shop Solution.nuget', 'solution'],
             ['NuGet Package Manager - Solution.nuget', 'solution'],
             ['NuGet Package Manager.nuget', 'project'],
+        ]);
+    });
+
+    it('names the tab in VS Code\'s language, the .nuget that picks the editor kept', async () => {
+        mockTranslations.set('NuGet Package Manager - {0}', 'NuGet-Paket-Manager - {0}');
+        mockTranslations.set('NuGet Package Manager - {0} Solution', 'NuGet-Paket-Manager - Projektmappe {0}');
+        mockTranslations.set('NuGet Package Manager - Solution', 'NuGet-Paket-Manager - Projektmappe');
+        mockTranslations.set('NuGet Package Manager', 'NuGet-Paket-Manager');
+        try {
+            await NuGetCustomEditorProvider.openNuGetManager('/repo/App/App.csproj');
+            await NuGetCustomEditorProvider.openNuGetManagerForSolution('/repo/Shop.slnx');
+            await NuGetCustomEditorProvider.openNuGetManagerForSolution();
+            await NuGetCustomEditorProvider.openNuGetManager();
+        } finally {
+            mockTranslations.clear();
+        }
+        expect(executeCommand.mock.calls.map(([, uri]) => uri.path)).toEqual([
+            'NuGet-Paket-Manager - App.nuget',
+            'NuGet-Paket-Manager - Projektmappe Shop.nuget',
+            'NuGet-Paket-Manager - Projektmappe.nuget',
+            'NuGet-Paket-Manager.nuget',
         ]);
     });
 
