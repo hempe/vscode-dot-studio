@@ -57,8 +57,8 @@ try {
         await expandPath(win, tree, ['Sdk8', 'App', 'Dependencies', 'Packages']);
         let found = false;
         for (let i = 0; i < 60 && !found; i++) {
+            if (i > 0) await win.waitForTimeout(1000);
             found = await rowByName(tree, 'Newtonsoft.Json*').count() > 0;
-            if (!found) await win.waitForTimeout(1000);
         }
         check('App > Dependencies > Packages lists Newtonsoft.Json', found);
     });
@@ -86,9 +86,9 @@ try {
         const listed = async tab => {
             await manager.getByRole('tab', { name: tab }).first().click();
             for (let i = 0; i < 90; i++) {
-                const text = await manager.locator('body').innerText().catch(() => '');
+                if (i > 0) await win.waitForTimeout(1000);
+                const text = await manager.locator('body').innerText({ timeout: 1000 }).catch(() => '');
                 if (/Newtonsoft\.Json/.test(text)) return true;
-                await win.waitForTimeout(1000);
             }
             return false;
         };
