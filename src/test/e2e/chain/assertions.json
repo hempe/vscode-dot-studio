@@ -981,7 +981,7 @@
         "dotnet-watch:no crash: dotnet watch runs on",
         "dotnet-watch:and no notification",
         "dotnet-watch:closed, nothing is left",
-        "dotnet-watch:a notification names the cause: \"dotnet watch of Shop.Web ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335)...\"",
+        "dotnet-watch:a notification names the cause: \"dotnet watch of Shop.Web ended: a new static file (in wwwroot, or a new .css next to a page or component) made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335)...\"",
         "dotnet-watch:the terminal shows the crash's stack trace and \"dotnet watch exited with code 1\"",
         "dotnet-watch:the notification has Start Again",
         "dotnet-watch:Start Again: a new dotnet watch with the same command line (Shop.Web, --launch-profile http, Debug)",

@@ -1781,7 +1781,7 @@
   "dotnet test ended with exit code {0} and reported no results.": "dotnet test ended with exit code {0} and reported no results.",
   "dotnet was not found: is the .NET SDK installed and on the PATH?": "dotnet was not found: is the .NET SDK installed and on the PATH?",
   "dotnet watch exited with code {0}. Press any key to close the terminal.": "dotnet watch exited with code {0}. Press any key to close the terminal.",
-  "dotnet watch of {0} ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.": "dotnet watch of {0} ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.",
+  "dotnet watch of {0} ended: a new static file (in wwwroot, or a new .css next to a page or component) made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.": "dotnet watch of {0} ended: a new static file (in wwwroot, or a new .css next to a page or component) made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.",
   "dotnet-ef is not installed: Run asks again.": "dotnet-ef is not installed: Run asks again.",
   "dotnet-ef {0} is installed; the project uses EF Core {1}.": "dotnet-ef {0} is installed; the project uses EF Core {1}.",
   "efcpt {0} is installed; the project uses EF Core {1}, so the code it generates may not build.": "efcpt {0} is installed; the project uses EF Core {1}, so the code it generates may not build.",
