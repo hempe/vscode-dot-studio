@@ -5,6 +5,7 @@
 // for it (Marketplace and Open VSX).
 const LANGUAGES = [
     { code: 'de', name: 'German', languagePack: 'MS-CEINTL.vscode-language-pack-de' },
+    { code: 'es', name: 'Spanish', languagePack: 'MS-CEINTL.vscode-language-pack-es' },
     { code: 'zh-cn', name: 'Simplified Chinese', languagePack: 'MS-CEINTL.vscode-language-pack-zh-hans' },
 ];
 
