@@ -23,13 +23,28 @@ const AUTO_EXPAND_DELAY_MS = 700;
 const HINT_OPEN_DELAY_MS = 300;
 /** Time to move the mouse from the marker onto the hint */
 const HINT_CLOSE_DELAY_MS = 250;
+/**
+ * Drag diagnostics for the Playwright checks (#185): off unless the page has an array `window.__shinobiDragLog`, which a check sets;
+ * then the tree's drag handlers push what they saw and what they sent to the extension (names, not node ids)
+ */
+const dragLog = (event: string, detail: Record<string, unknown>) => {
+    const sink = (window as { __shinobiDragLog?: unknown }).__shinobiDragLog;
+    if (Array.isArray(sink)) {
+        sink.push({ t: Math.round(performance.now()), event, ...detail });
+    }
+};
 export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectAction, onExpandNode, onCollapseNode, markers }) => {
     const treeRef = useRef<HTMLDivElement>(null);
     // Backend controls all expansion state - no local expansion management
     // Multi-select: the selected nodes, and where a Shift+click range starts
     const [selection, setSelection] = useState<NodeIdString[]>([]);
     const [selectionAnchor, setSelectionAnchor] = useState<NodeIdString>();
+    // Counts the user's selections (clicks, keys); `selectionAtDrop` is the count when a drop was sent. The extension selects what a
+    // drop moved once its tree shows it, which on Windows can be seconds later: a selection made since then is kept (#185)
+    const userSelections = useRef(0);
+    const selectionAtDrop = useRef(0);
     const setSelectedNodeId = (nodeId: NodeIdString | undefined) => {
+        userSelections.current++;
         setSelection(nodeId ? [nodeId] : []);
         setSelectionAnchor(nodeId);
     };
@@ -55,6 +70,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
 
     const handleNodeClick = (nodeId: NodeIdString, modifiers?: { toggle?: boolean; range?: boolean }) => {
         log.debug(`Node clicked: ${nodeId}`);
+        userSelections.current++;
         setFocusedNodeId(nodeId);
         if (modifiers?.range && selectionAnchor) {
             const ids = flatNodes.map(item => item.node.nodeId);
@@ -96,6 +112,9 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                 setFocusedNodeId(message.payload.nodeId);
                 setRenamingNodeId(message.payload.nodeId);
             } else if (message.type === 'selectNode') {
+                if (message.payload.afterDrop && userSelections.current !== selectionAtDrop.current) {
+                    return;
+                }
                 setSelection(message.payload.nodeIds?.length ? [...message.payload.nodeIds] : [message.payload.nodeId]);
                 setSelectionAnchor(message.payload.nodeId);
                 setFocusedNodeId(message.payload.nodeId);
@@ -176,6 +195,13 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     const [dropTargetId, setDropTargetId] = useState<NodeIdString | undefined>();
     const expandTimer = useRef<{ nodeId: NodeIdString; timer: ReturnType<typeof setTimeout> } | undefined>(undefined);
     const dropNodes = React.useMemo(() => dropNodeIndex(treeNodes), [treeNodes]);
+    /** The last dragover logged (row, effect): dragLog logs a dragover only when that changes */
+    const lastDragOver = useRef<string | undefined>(undefined);
+    useEffect(() => {
+        if (draggedIds.current.length > 0) {
+            dragLog('tree update', { dragged: draggedIds.current.length });
+        }
+    }, [treeNodes]);
 
     const clearExpandTimer = () => {
         if (expandTimer.current) {
@@ -241,6 +267,8 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
             const node = dropNodes.get(id);
             return !!node && isDraggable(node);
         });
+        const names = (list: readonly NodeIdString[]) => list.map(id => findNodeById(id, treeNodes)?.name ?? '?');
+        dragLog('dragstart', { row: names([nodeId])[0], selection: names(selection), dragged: names(ids), renaming: !!renamingNodeId });
         // Also cancels the native drag of an icon image in a row that cannot be dragged
         if (renamingNodeId || ids.length === 0) {
             e.preventDefault();
@@ -259,6 +287,10 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
 
     const handleNodeDragOver = (nodeId: NodeIdString, e: React.DragEvent) => {
         const verdict = dropVerdict(nodeId, e);
+        if (lastDragOver.current !== `${nodeId} ${verdict?.effect} ${verdict?.nodes.length}`) {
+            lastDragOver.current = `${nodeId} ${verdict?.effect} ${verdict?.nodes.length}`;
+            dragLog('dragover', { row: findNodeById(nodeId, treeNodes)?.name, dragged: draggedIds.current.length, effect: verdict?.nodes.length ? verdict.effect : 'none' });
+        }
         if (!verdict || verdict.nodes.length === 0) {
             // No preventDefault: the pointer shows that the drop is not allowed
             setDropTargetId(undefined);
@@ -283,7 +315,9 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
         }
     };
 
-    const endDrag = () => {
+    const endDrag = (source = 'dragend') => {
+        dragLog(source, { dragged: draggedIds.current.length });
+        lastDragOver.current = undefined;
         draggedIds.current = [];
         setDropTargetId(undefined);
         setHoveredNodeId(undefined);
@@ -292,14 +326,16 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
 
     const handleNodeDrop = (nodeId: NodeIdString, e: React.DragEvent) => {
         const verdict = dropVerdict(nodeId, e);
+        dragLog('drop', { row: findNodeById(nodeId, treeNodes)?.name, dragged: draggedIds.current.length, sent: verdict?.nodes.map(node => findNodeById(node.nodeId, treeNodes)?.name) ?? null });
         if (verdict && verdict.nodes.length > 0) {
             e.preventDefault();
+            selectionAtDrop.current = userSelections.current;
             sendToBackend({
                 type: 'moveNodes',
                 payload: { nodeIds: verdict.nodes.map(node => node.nodeId), targetNodeId: nodeId, copy: verdict.effect === 'copy' },
             });
         }
-        endDrag();
+        endDrag('drop end');
     };
 
     useEffect(() => {
@@ -432,7 +468,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                 case 'Enter':
                     e.preventDefault();
                     const focusedNode = flatNodes[currentIndex].node;
-                    if (focusedNode.type === 'file' || focusedNode.type === 'generatedFile' || focusedNode.type === 'grpcReference') {
+                    if (focusedNode.type === 'file' || focusedNode.type === 'generatedFile' || focusedNode.type === 'grpcReference' || focusedNode.type === 'openApiReference') {
                         // Open file like double-click
                         onProjectAction({
                             action: 'openFile',

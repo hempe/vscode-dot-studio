@@ -135,6 +135,111 @@ describe('generateServiceReference', () => {
         expect(fs.readFileSync(projectPath, 'utf8')).toBe(before);
         expect(added).toEqual([]);
     });
+
+    describe('with the options of Configure Service Reference', () => {
+        const folder = () => path.join(project, 'Connected Services', 'CardOperations');
+        const configure = (change: Record<string, unknown>) => {
+            const ref = readServiceReference(folder());
+            return { ...ref, options: { ...ref.options, ...change } as typeof ref.options };
+        };
+        const run = (reference: ReturnType<typeof configure>, calls: string[][] = [], fail = false) => generateServiceReference({
+            projectPath, reference, targetFramework: 'net10.0', svcutil: fakeSvcutil(calls, fail), addPackage,
+        });
+        const outside = () => {
+            const dir = path.join(project, '..', `${path.basename(project)}-wsdl`);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'Cards2.wsdl'), '<definitions><types><xs:schema><xs:import schemaLocation="Types.xsd" /></xs:schema></types></definitions>');
+            fs.writeFileSync(path.join(dir, 'Types.xsd'), '<schema />');
+            return dir;
+        };
+
+        it('passes every option to svcutil (with the project\'s framework) and stores them', async () => {
+            const options = { sync: true, internalTypeAccess: true, collectionTypes: ['System.Collections.Generic.List`1', 'System.Collections.Hashtable'], futureKey: 'kept' };
+            let passed: Record<string, unknown> = {};
+            const svcutil: Svcutil = async (args, cwd) => {
+                passed = JSON.parse(fs.readFileSync(path.join(cwd, args[1], 'dotnet-svcutil.params.json'), 'utf8')).options;
+                return fakeSvcutil([])(args, cwd);
+            };
+            const result = await generateServiceReference({ projectPath, reference: configure(options), targetFramework: 'net10.0', svcutil, addPackage });
+            expect(result.success).toBe(true);
+            expect(passed).toMatchObject({ ...options, targetFramework: 'net10.0', messageContract: true });
+            expect(JSON.parse(fs.readFileSync(path.join(folder(), 'ConnectedService.json'), 'utf8')).ExtendedData).toMatchObject({ ...options, targetFramework: 'net10.0' });
+        });
+
+        it('a WSDL elsewhere is copied in with the schemas it imports and stored by its name; the old WSDL stays', async () => {
+            const dir = outside();
+            const result = await run(configure({ inputs: [path.join(dir, 'Cards2.wsdl')] }));
+            expect(result.success).toBe(true);
+            expect(JSON.parse(fs.readFileSync(path.join(folder(), 'ConnectedService.json'), 'utf8')).ExtendedData.inputs).toEqual(['Cards2.wsdl']);
+            expect(['Cards2.wsdl', 'Types.xsd', 'CardOperations.wsdl'].every(f => fs.existsSync(path.join(folder(), f)))).toBe(true);
+            fs.rmSync(dir, { recursive: true });
+        });
+
+        it('with further inputs, svcutil gets the schemas a WSDL imports as inputs too (it follows imports only for a single input); they are not stored', async () => {
+            const dir = outside();
+            fs.writeFileSync(path.join(folder(), 'Extra.xsd'), '<schema />');
+            let passed: string[] = [];
+            const svcutil: Svcutil = async (args, cwd) => {
+                passed = JSON.parse(fs.readFileSync(path.join(cwd, args[1], 'dotnet-svcutil.params.json'), 'utf8')).options.inputs;
+                return fakeSvcutil([])(args, cwd);
+            };
+            const result = await generateServiceReference({
+                projectPath, reference: configure({ inputs: [path.join(dir, 'Cards2.wsdl'), 'Extra.xsd'] }), targetFramework: 'net10.0', svcutil, addPackage,
+            });
+            expect(result.success).toBe(true);
+            expect(passed).toEqual(['Cards2.wsdl', 'Extra.xsd', 'Types.xsd']);
+            expect(JSON.parse(fs.readFileSync(path.join(folder(), 'ConnectedService.json'), 'utf8')).ExtendedData.inputs).toEqual(['Cards2.wsdl', 'Extra.xsd']);
+            fs.rmSync(dir, { recursive: true });
+        });
+
+        it('a single WSDL: svcutil follows its imports itself, the inputs stay as they are', async () => {
+            const dir = outside();
+            let passed: string[] = [];
+            const svcutil: Svcutil = async (args, cwd) => {
+                passed = JSON.parse(fs.readFileSync(path.join(cwd, args[1], 'dotnet-svcutil.params.json'), 'utf8')).options.inputs;
+                return fakeSvcutil([])(args, cwd);
+            };
+            await generateServiceReference({ projectPath, reference: configure({ inputs: [path.join(dir, 'Cards2.wsdl')] }), targetFramework: 'net10.0', svcutil, addPackage });
+            expect(passed).toEqual(['Cards2.wsdl']);
+            fs.rmSync(dir, { recursive: true });
+        });
+
+        it('a WSDL in a subfolder of the reference stays where it is, by its relative path', async () => {
+            fs.mkdirSync(path.join(folder(), 'wsdl'));
+            fs.copyFileSync(path.join(folder(), 'CardOperations.wsdl'), path.join(folder(), 'wsdl', 'V2.wsdl'));
+            const result = await run(configure({ inputs: [path.join('wsdl', 'V2.wsdl')] }));
+            expect(result.success).toBe(true);
+            expect(JSON.parse(fs.readFileSync(path.join(folder(), 'ConnectedService.json'), 'utf8')).ExtendedData.inputs).toEqual(['wsdl/V2.wsdl']);
+            expect(fs.existsSync(path.join(folder(), 'V2.wsdl'))).toBe(false);
+        });
+
+        it('failing: the reference folder, its metadata and the project file stay as they were, the new WSDL is not copied', async () => {
+            const dir = outside();
+            fs.writeFileSync(path.join(folder(), 'Reference.cs'), '// old');
+            const json = fs.readFileSync(path.join(folder(), 'ConnectedService.json'), 'utf8');
+            const csproj = fs.readFileSync(projectPath, 'utf8');
+            const listing = fs.readdirSync(folder()).sort();
+            const result = await run(configure({ inputs: [path.join(dir, 'Cards2.wsdl')], sync: true }), [], true);
+            expect(result.success).toBe(false);
+            expect(fs.readFileSync(path.join(folder(), 'ConnectedService.json'), 'utf8')).toBe(json);
+            expect(fs.readFileSync(path.join(folder(), 'Reference.cs'), 'utf8')).toBe('// old');
+            expect(fs.readFileSync(projectPath, 'utf8')).toBe(csproj);
+            expect(fs.readdirSync(folder()).sort()).toEqual(listing);
+            fs.rmSync(dir, { recursive: true });
+        });
+
+        it('a reference made with the dotnet-svcutil command keeps its params file and format', async () => {
+            fs.rmSync(path.join(folder(), 'ConnectedService.json'));
+            const params = { providerId: 'Microsoft.Tools.ServiceModel.Svcutil', version: '8.0.0', options: { inputs: ['CardOperations.wsdl'], namespaceMappings: ['*, Cards'], outputFile: 'Reference.cs', targetFramework: 'net8.0' } };
+            fs.writeFileSync(path.join(folder(), 'dotnet-svcutil.params.json'), JSON.stringify(params, null, 2) + '\n');
+            const result = await run(configure({ sync: true }));
+            expect(result.success).toBe(true);
+            expect(fs.existsSync(path.join(folder(), 'ConnectedService.json'))).toBe(false);
+            const written = JSON.parse(fs.readFileSync(path.join(folder(), 'dotnet-svcutil.params.json'), 'utf8'));
+            expect(Object.keys(written)).toEqual(['providerId', 'version', 'options']);
+            expect(written.options).toEqual({ ...params.options, sync: true, targetFramework: 'net10.0' });
+        });
+    });
 });
 
 describe('explainSvcutilFailure', () => {
@@ -142,6 +247,17 @@ describe('explainSvcutilFailure', () => {
         expect(explainSvcutilFailure("Error: The project reference specification 'System.ServiceModel' does not have a file path."))
             .toContain('<Reference Include="System.ServiceModel" />');
         expect(explainSvcutilFailure('Error: cannot load metadata')).toBe('Error: cannot load metadata');
+    });
+
+    it('a collection type outside the core library (dotnet-svcutil 8.0.0 cannot load it): names the types that work', () => {
+        const output = "Error: No type could be loaded for the value 'System.Collections.ObjectModel.ObservableCollection`1' passed to the --collectionType option. "
+            + 'Ensure that the assembly this type belongs to is specified via the --reference option.';
+        const explained = explainSvcutilFailure(output);
+        expect(explained.startsWith(output)).toBe(true);
+        expect(explained).toMatch(/System\.Collections\.ObjectModel\.ObservableCollection`1 is not in the core library/);
+        expect(explained).toMatch(/System\.Array, System\.Collections\.Generic\.List`1, System\.Collections\.ObjectModel\.Collection`1/);
+        expect(explained).toMatch(/System\.Collections\.Generic\.Dictionary`2 and System\.Collections\.Hashtable/);
+        expect(explained).toMatch(/Configure Service Reference/);
     });
 });
 

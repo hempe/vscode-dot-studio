@@ -4,7 +4,10 @@
 // "Test Explorer: running a single test, Run Tests from the Solution Explorer's menu": the Testing view's row action Run Test on one xUnit v2
 // test and on one NUnit case runs that test only (every other test stays "not run"); Run Tests in the Solution Explorer's menu of
 // Shop.Core.XUnit2Tests gives results to that project's tests only. Debugging tests: check-debug-tests.mjs.
-import { prepareWorkspace, launch, openSolutionExplorer, check, part, expandPath, contextMenu } from './lib.mjs';
+// A test project mapped to Release in the Configuration Manager is built and run in Release (#148).
+import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { prepareWorkspace, launch, openSolutionExplorer, check, part, expandPath, contextMenu, runCommand, findFrame, waitForFileContent } from './lib.mjs';
 import { testingView, brief } from './lib-testing.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -116,7 +119,7 @@ try {
     await failed.dblclick();
     await checkEventually('a double-click on a failed test opens its file', () => win.locator('.tab[aria-label*="OrderTests.cs"], .tab[aria-label*="BulkDiscountTests.cs"]').count(), n => n > 0, { timeout: 10000 });
     const lineOf = status => Number(status.match(/Ln (\d+)/)?.[1] ?? 0);
-    await checkEventually('at the test\'s line', () => win.locator('.statusbar').innerText().then(t => t.replace(/\s+/g, ' ')),
+    await checkEventually('at the test\'s line', () => win.locator('.statusbar').innerText({ timeout: 1000 }).then(t => t.replace(/\s+/g, ' ')),
         status => lineOf(status) >= 14 && lineOf(status) <= 25, { detail: status => status.slice(0, 160) });
 
     // The Testing view's filter shows the matching rows opened, whatever the walk above reached on a busy machine
@@ -135,4 +138,30 @@ try {
     await win.keyboard.press('Backspace');
     all.splice(0, all.length, ...seen.values());
     check('parameterized cases are listed and passed (NUnit)', all.some(r => /CountsQuantities/.test(r.text) && r.state === 'passed'), JSON.stringify(all.filter(r => /NUnit|Count/.test(r.text)).map(r => `${r.text.slice(0, 70)} [${r.state}]`)));
+
+    // The 1.7 audit (#148): the Test Explorer builds and runs a test project in the configuration the Configuration Manager maps it to.
+    // Shop.Core.XUnit2Tests set to Release under Debug|Any CPU; its Debug output deleted: Run Tests in the Solution Explorer builds it in
+    // Release (not Debug again) and its tests get results from that build.
+    await part('a test project mapped to Release in the Configuration Manager', async () => {
+        const project = join(ws.folder, 'tests/Shop.Core.XUnit2Tests');
+        await runCommand(win, '.NET: Configuration Manager...');
+        const cm = await findFrame(win, /Configuration Manager[\s\S]*Shop\.Core\.XUnit2Tests/, 40);
+        check('the Configuration Manager opens', !!cm);
+        if (!cm) return;
+        await cm.getByLabel('Shop.Core.XUnit2Tests configuration', { exact: true }).click();
+        await cm.getByRole('option', { name: 'Release', exact: true }).click();
+        const mapped = await waitForFileContent(join(ws.folder, 'Contoso.slnx'), /Shop\.Core\.XUnit2Tests\.csproj">\s*<BuildType Solution="Debug\|Any CPU" Project="Release" \/>/, { seconds: 15 });
+        check('the solution builds Shop.Core.XUnit2Tests in Release under Debug', mapped.ok, mapped.text.slice(-600));
+        rmSync(join(project, 'bin'), { recursive: true, force: true });
+        await t.clearResults();
+        const entries = await runAndRead(async () => {
+            const frame = await openSolutionExplorer(win);
+            await expandPath(win, frame, ['Contoso', 'tests']);
+            await contextMenu(win, frame, 'Shop.Core.XUnit2Tests', ['Run Tests']);
+        }, t.leaves(await t.walk(), 'Shop.Core.XUnit2Tests >').map(e => e.key));
+        const mine = t.leaves(entries, 'Shop.Core.XUnit2Tests >');
+        check('its tests get results (NoDiscountBelowTen passed, FailsOnPurpose failed)', mine.find(e => e.name === 'NoDiscountBelowTen')?.state === 'passed' && mine.find(e => e.name === 'FailsOnPurpose')?.state === 'failed', brief(mine));
+        check('the run built it in Release (bin/Release), not in Debug (#148: bin/Debug again)', existsSync(join(project, 'bin/Release')) && !existsSync(join(project, 'bin/Debug')),
+            `Release ${existsSync(join(project, 'bin/Release'))}, Debug ${existsSync(join(project, 'bin/Debug'))}`);
+    });
 } finally { await app.close(); }

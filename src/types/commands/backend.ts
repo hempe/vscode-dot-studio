@@ -51,6 +51,8 @@ export declare type AddSourceCmd = {
 }
 export declare type RemoveSourceCmd = { readonly type: 'removeSource', readonly payload: { readonly name: string } }
 export declare type SetSourceEnabledCmd = { readonly type: 'setSourceEnabled', readonly payload: { readonly name: string, readonly enabled: boolean } }
+/** Browse... next to the address: a folder picker on the host (answered with `sourceFolderPicked`) */
+export declare type PickSourceFolderCmd = { readonly type: 'pickSourceFolder' }
 
 /** The refresh button: the caches of the feeds are dropped and everything is read again */
 export declare type RefreshNuGetCmd = {
@@ -203,4 +205,5 @@ export declare type BackendCmd =
     GetSourcesCmd |
     AddSourceCmd |
     RemoveSourceCmd |
-    SetSourceEnabledCmd;
+    SetSourceEnabledCmd |
+    PickSourceFolderCmd;

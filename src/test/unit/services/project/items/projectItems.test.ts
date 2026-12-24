@@ -143,6 +143,7 @@ describe('ITEM_TYPES', () => {
         ['EmbeddedResource', '*.resx'], ['Page', 'WPF *.xaml'], ['Resource', 'WPF images'], ['ApplicationDefinition', 'WPF App.xaml'],
         ['SplashScreen', 'WPF'], ['AdditionalFiles', 'analyzer inputs'], ['RazorComponent', 'Razor'], ['RazorGenerate', 'Razor'],
         ['Protobuf', 'Grpc.Tools *.proto'],
+        ['OpenApiReference', 'NSwag.ApiDescription.Client: the OpenAPI document of an OpenAPI reference'],
         ['CodeAnalysisDictionary', 'VS build action'], ['DesignData', 'VS build action'],
         ['DesignDataWithDesignTimeCreatableTypes', 'VS build action'], ['EntityDeploy', 'VS build action (*.edmx)'],
         ['Fakes', 'VS build action'], ['Shadow', 'VS build action'], ['XamlAppDef', 'VS build action'],

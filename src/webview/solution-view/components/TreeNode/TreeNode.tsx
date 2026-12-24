@@ -5,7 +5,7 @@ import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 import { sln } from '../../../../core/utils';
-import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, ENTITY_FRAMEWORK_PROJECT, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, IN_WEB_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
+import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, CAN_REVERSE_ENGINEER, ENTITY_FRAMEWORK_6_PROJECT, ENTITY_FRAMEWORK_MENU, ENTITY_FRAMEWORK_PROJECT, MIGRATIONS_PROJECT, HAS_EFPT_CONFIG, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, IN_WEB_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -101,7 +101,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
         clearClickTimeout();
 
         // Double click opens file for file types, project files, and solution files
-        if (node.type === 'file' || node.type === 'generatedFile' || node.type === 'solutionItem' || node.type === 'project' || node.type === 'solution' || node.type === 'grpcReference') {
+        if (node.type === 'file' || node.type === 'generatedFile' || node.type === 'solutionItem' || node.type === 'project' || node.type === 'solution' || node.type === 'grpcReference' || node.type === 'openApiReference') {
             log.debug(`Opening file: ${node.name}`);
             onProjectAction({
                 action: 'openFile',
@@ -275,6 +275,7 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
             case 'connectedServices': return { icon: 'plug', color: iconColor('neutral') };
             case 'frameworkReference': return { icon: 'server-environment', color: iconColor('neutral') };
             case 'grpcReference': return { icon: 'radio-tower', color: iconColor('neutral') };
+            case 'openApiReference': return { icon: 'globe', color: iconColor('neutral') };
             default: return { icon: 'file', color: iconColor('neutral') };
         }
     };
@@ -339,7 +340,12 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
                     contextValue: node.contextValue,
                     ...(isInTestProject && { [IN_TEST_PROJECT]: true }),
                     ...(isInWebProject && { [IN_WEB_PROJECT]: true }),
+                    ...((node.usesEntityFramework || node.usesEntityFramework6 || node.canReverseEngineer) && { [ENTITY_FRAMEWORK_MENU]: true }),
                     ...(node.usesEntityFramework && { [ENTITY_FRAMEWORK_PROJECT]: true }),
+                    ...(node.usesEntityFramework6 && { [ENTITY_FRAMEWORK_6_PROJECT]: true }),
+                    ...((node.usesEntityFramework || node.usesEntityFramework6) && { [MIGRATIONS_PROJECT]: true }),
+                    ...(node.canReverseEngineer && { [CAN_REVERSE_ENGINEER]: true }),
+                    ...(node.hasEfptConfig && { [HAS_EFPT_CONFIG]: true }),
                     ...(node.canAddAspireOrchestration && { [ASPIRE_ORCHESTRATION_CANDIDATE]: true }),
                     ...(node.filterName && { [FILTER_OPEN]: true }),
                     ...(node.hasUnloadedProjects && { [HAS_UNLOADED_PROJECTS]: true }),

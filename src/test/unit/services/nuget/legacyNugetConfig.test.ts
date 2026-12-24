@@ -52,6 +52,11 @@ describe('legacy solution-level NuGet.Config', () => {
         ]);
     });
 
+    it('resolves a folder\'s relative path against the .nuget folder, as NuGet does', () => {
+        const nugetDir = path.join(dir, '.nuget');
+        expect(legacyConfigSources(CONFIG, nugetDir).find(source => source.name === 'Local')?.url).toBe(path.join(dir, 'packages'));
+    });
+
     it('adds the sources of the file that the CLI did not list, keeping the CLI order and not duplicating', () => {
         legacy();
         const cli = [{ name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false }];

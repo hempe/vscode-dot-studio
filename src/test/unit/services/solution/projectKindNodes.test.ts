@@ -67,6 +67,45 @@ describe('project kinds in the tree', () => {
         });
     });
 
+    it('marks the C# projects for Reverse Engineer, and those with an EF Core Power Tools configuration for Refresh from Database', async () => {
+        fs.writeFileSync(path.join(dir, 'Lib', 'efpt.config.json'), '{}');
+        fs.mkdirSync(path.join(dir, 'Basic'));
+        fs.writeFileSync(path.join(dir, 'Basic', 'Basic.vbproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+        fs.writeFileSync(path.join(dir, 'Basic', 'efpt.config.json'), '{}');
+        solution.dispose();
+        fs.writeFileSync(path.join(dir, 'App.slnx'), '<Solution>\n  <Project Path="Web/Web.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n  <Project Path="Basic/Basic.vbproj" />\n</Solution>\n');
+        solution = new Solution(path.join(dir, 'App.slnx'));
+        await solution.ready;
+        for (const project of solution.projects.values()) {
+            while (!project.isInitialized) {
+                await new Promise(resolve => setTimeout(resolve, 5));
+            }
+        }
+        const projects = ((await SolutionTreeService.buildSolutionTree(solution))[0].children ?? []) as ProjectNode[];
+        expect(Object.fromEntries(projects.map(p => [p.name, [!!p.canReverseEngineer, !!p.hasEfptConfig]]))).toEqual({
+            Web: [true, false],
+            Lib: [true, true],
+            Basic: [false, false],
+        });
+    });
+
+    it('every project can be made the startup project; the startup library keeps Pack, the startup test project gets no run items (#135)', async () => {
+        await solution.ready;
+        for (const project of solution.projects.values()) {
+            while (!project.isInitialized) {
+                await new Promise(resolve => setTimeout(resolve, 5));
+            }
+        }
+        const contextValues = async (startup: string) => {
+            jest.spyOn(solution, 'getStartupProject').mockReturnValue(path.join(dir, startup));
+            const projects = ((await SolutionTreeService.buildSolutionTree(solution))[0].children ?? []) as ProjectNode[];
+            return Object.fromEntries(projects.map(p => [p.name, p.contextValue]));
+        };
+        expect(await contextValues('Web/Web.csproj')).toEqual({ Web: 'startup', Tests: 'notStartable', Lib: 'library' });
+        expect(await contextValues('Lib/Lib.csproj')).toEqual({ Web: 'executable', Tests: 'notStartable', Lib: 'startupLibrary' });
+        expect(await contextValues('Tests/Tests.csproj')).toEqual({ Web: 'executable', Tests: 'startupNotStartable', Lib: 'library' });
+    });
+
     it('a project the solution lists but whose file is missing is "unavailable", as in Visual Studio', async () => {
         solution.dispose();
         fs.writeFileSync(path.join(dir, 'App.slnx'), '<Solution>\n  <Project Path="Lib/Lib.csproj" />\n  <Project Path="Gone/Gone.csproj" />\n</Solution>\n');

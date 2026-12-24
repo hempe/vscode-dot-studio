@@ -553,7 +553,7 @@ describe('tree messages', () => {
             provider.refresh();
             await rebuild();
             expect(mockExpansion.revealDrop.mock.calls.map(call => call[3])).toEqual([true, false]);
-            expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileB, nodeIds: [fileB], focus: false } }]);
+            expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileB, nodeIds: [fileB], focus: false, afterDrop: true } }]);
         });
 
         it('stops looking for moved nodes after a while', async () => {
@@ -864,5 +864,31 @@ describe('title bar commands and file changes', () => {
         expect(listening('activeEditor')).toBe(0);
         expect(listening('solutionChange:/repo/Shop.sln')).toBe(0);
         expect(listening('solutionParse:/repo/Shop.sln')).toBe(0);
+    });
+});
+
+describe('listeners of a view (#129)', () => {
+    /** A view whose listeners are counted on their own channels, apart from the other views */
+    function countedView(name: string) {
+        const view = fakeView();
+        Object.assign(view.webview, { onDidReceiveMessage: mockOn(`${name}:message`) });
+        return Object.assign(view, { onDidChangeVisibility: mockOn(`${name}:visibility`), onDidDispose: mockOn(`${name}:disposed`) });
+    }
+
+    it('resolving twice and disposing the first leaves none of the first view\'s listeners and keeps the second\'s', () => {
+        const provider = new SolutionWebviewProvider({} as any, context as any, framework as any, diagnostics as any, iconTheme as any);
+        provider.resolveWebviewView(countedView('first') as any, {} as any, {} as any);
+        provider.resolveWebviewView(countedView('second') as any, {} as any, {} as any);
+        fire('first:disposed');
+        expect(listening('first:message')).toBe(0);
+        expect(listening('first:visibility')).toBe(0);
+        expect(listening('first:disposed')).toBe(0);
+        expect(listening('second:message')).toBe(1);
+        expect(listening('second:visibility')).toBe(1);
+        expect(listening('activeEditor')).toBe(1);
+        fire('second:disposed');
+        expect(listening('second:message')).toBe(0);
+        expect(listening('second:visibility')).toBe(0);
+        expect(listening('activeEditor')).toBe(0);
     });
 });

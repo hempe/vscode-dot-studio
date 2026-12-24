@@ -100,9 +100,9 @@ await part('project managers and Set for This Project Only', async () => {
         check('no Set for This Project Only for Polly on Legacy (CPM off)', await button(manager, 'Set for This Project Only').count() === 0 && await button(manager, 'Update').count() === 1);
         // #125, as Visual Studio: an installed package's button is Update (not Install), disabled while the installed version is selected
         check('Installed > Polly: the button says Update, not Install', await button(manager, 'Install').count() === 0);
-        check('with the installed version selected, Update is disabled', await until(win, async () => !await button(manager, 'Update').isEnabled(), 15));
+        check('with the installed version selected, Update is disabled', await until(win, async () => !await button(manager, 'Update').isEnabled({ timeout: 1000 }), 15));
         await chooseVersion(win, manager, '8.2.0');
-        check('with another version selected, Update is enabled', await until(win, async () => button(manager, 'Update').isEnabled(), 15));
+        check('with another version selected, Update is enabled', await until(win, async () => button(manager, 'Update').isEnabled({ timeout: 1000 }), 15));
     } finally { await app.close(); cpm.feed.close(); }
 });
 

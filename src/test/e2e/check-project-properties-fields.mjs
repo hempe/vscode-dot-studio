@@ -83,7 +83,7 @@ const { app, win } = await launch(ws);
 const until = async (condition, seconds = 20) => {
     let value;
     for (let i = 0; i < seconds * 4; i++) {
-        value = await condition();
+        value = await Promise.resolve().then(condition).catch(() => undefined); // a read that timed out: not yet
         if (value) return value;
         await win.waitForTimeout(250);
     }
@@ -103,14 +103,14 @@ try {
     };
     const field = tag => page.locator(`#property-${tag}`);
     const fieldBox = tag => page.locator('.pp-field').filter({ has: field(tag) });
-    const editable = async tag => until(async () => await field(tag).count() === 1 && !await field(tag).evaluate(e => e.readOnly || e.disabled).catch(() => true), 30);
+    const editable = async tag => until(async () => await field(tag).count() === 1 && !await field(tag).evaluate(e => e.readOnly || e.disabled, undefined, { timeout: 1000 }).catch(() => true), 30);
     /** Fills a text field. Again when the field's value came in while Playwright filled it: a field turns editable when MSBuild's
      *  answer arrives and shows the value of that answer a moment later, between Playwright's select-all and its typing, which then
      *  added the text to it (Contoso.FieldsContoso.Fields.Pkg) */
     const fill = async (tag, value) => {
         for (let attempt = 0; attempt < 5; attempt++) {
             await field(tag).fill(value);
-            if (await until(async () => await field(tag).inputValue() === value, 1)) return;
+            if (await until(async () => await field(tag).inputValue({ timeout: 1000 }) === value, 1)) return;
         }
     };
     /** Types into a text field and presses Enter; waits until the project file has the declaration */
@@ -148,13 +148,13 @@ try {
         await field('TargetFrameworks').press('Enter');
         check('Target framework "net10.0;net8.0" writes <TargetFrameworks> in place of <TargetFramework>',
             await until(() => /\t\t<TargetFrameworks>net10\.0;net8\.0<\/TargetFrameworks>\r\n/.test(lib()) && !/<TargetFramework>/.test(lib())), lib());
-        check('and the header offers the framework to show', await until(async () => /Target framework to show/.test(await page.locator('body').innerText()), 60));
+        check('and the header offers the framework to show', await until(async () => /Target framework to show/.test(await page.locator('body').innerText({ timeout: 1000 })), 60));
         await editable('TargetFrameworks');
         await fill('TargetFrameworks', 'net10.0');
         await field('TargetFrameworks').press('Enter');
         check('one framework writes <TargetFramework> again, on the same line',
             await until(() => lib().split('\r\n')[4] === '\t\t<TargetFramework>net10.0</TargetFramework>' && !/<TargetFrameworks>/.test(lib())), lib());
-        check('and the framework list goes away', await until(async () => !/Target framework to show/.test(await page.locator('body').innerText()), 60));
+        check('and the framework list goes away', await until(async () => !/Target framework to show/.test(await page.locator('body').innerText({ timeout: 1000 })), 60));
 
         await pick('OutputType', 'Exe', /\t\t<OutputType>Exe<\/OutputType>\r\n/);
         await pick('OutputType', 'Library', /\t\t<OutputType>Library<\/OutputType>\r\n/);
@@ -165,11 +165,11 @@ try {
     await part('Build', async () => {
         await page.getByRole('tab', { name: 'Build' }).click();
         await tick('TreatWarningsAsErrors', /\t\t<TreatWarningsAsErrors>true<\/TreatWarningsAsErrors>\r\n/);
-        check('the checkbox shows ticked', await until(() => field('TreatWarningsAsErrors').isChecked()));
+        check('the checkbox shows ticked', await until(() => field('TreatWarningsAsErrors').isChecked({ timeout: 1000 })));
         await setText('NoWarn', '$(NoWarn);CS0168');
         await setText('LangVersion', 'latest');
         const pre = page.getByLabel('Pre-build event', { exact: true });
-        await until(async () => await pre.count() === 1 && await pre.isEditable());
+        await until(async () => await pre.count() === 1 && await pre.isEditable({ timeout: 1000 }));
         await pre.click();
         await pre.fill('echo shinobi-pre-build');
         // Written when the field is left (Enter adds a line)
@@ -189,14 +189,14 @@ try {
         const before = lib();
         await fill('PackageId', 'Not.This');
         await field('PackageId').press('Escape');
-        check('Escape puts the old value back', await until(async () => await field('PackageId').inputValue() === 'Contoso.Fields.Pkg', 5), await field('PackageId').inputValue());
+        check('Escape puts the old value back', await until(async () => await field('PackageId').inputValue({ timeout: 1000 }) === 'Contoso.Fields.Pkg', 5), await field('PackageId').inputValue());
         await page.getByRole('tab', { name: 'Package' }).click();
         await win.waitForTimeout(1500); // deliberate: a write would come within this; nothing to wait for when none comes
         check('and writes nothing', lib() === before, lib());
 
         // Authors is declared as $(Company): the field shows the expression and what it evaluates to
         check('Authors declared as $(Company) says "Evaluates to Contoso Ltd"',
-            await until(async () => await field('Authors').inputValue() === '$(Company)' && /Evaluates to Contoso Ltd/.test(await fieldBox('Authors').innerText()), 60), await fieldBox('Authors').innerText());
+            await until(async () => await field('Authors').inputValue({ timeout: 1000 }) === '$(Company)' && /Evaluates to Contoso Ltd/.test(await fieldBox('Authors').innerText({ timeout: 1000 })), 60), await fieldBox('Authors').innerText());
         await setText('Authors', 'Ann');
         check('Authors replaces the expression on its own line', lib().split('\r\n')[6] === '\t\t<Authors>Ann</Authors>', lib());
         await setText('Description', 'Fields lib');
@@ -205,7 +205,7 @@ try {
         // Repository URL is declared only for Debug
         const repo = fieldBox('RepositoryUrl');
         check('Repository URL declared under a Condition is Conditional and read only',
-            await until(async () => /Conditional/.test(await repo.innerText()) && await field('RepositoryUrl').evaluate(e => e.readOnly)), await repo.innerText());
+            await until(async () => /Conditional/.test(await repo.innerText({ timeout: 1000 })) && await field('RepositoryUrl').evaluate(e => e.readOnly, undefined, { timeout: 1000 })), await repo.innerText());
         check('and names the condition', /Condition: .*\$\(Configuration\)' == 'Debug'/.test(await repo.innerText()), await repo.innerText());
         const declared = lib().split('\r\n').findIndex(line => line.includes('<RepositoryUrl>')) + 1;
         await repo.getByRole('button', { name: 'Show Repository URL in project file' }).click();
@@ -270,7 +270,7 @@ try {
         check('Show dotnet run messages is ticked (the default) while the profile has no key', await page.locator('#profile-dotnetRunMessages').isChecked());
         await page.locator('#profile-dotnetRunMessages').click();
         check('unticked, it writes false (#118)', await until(() => profile('App').dotnetRunMessages === false), launchSettings());
-        check('and stays unticked', await until(async () => !await page.locator('#profile-dotnetRunMessages').isChecked()));
+        check('and stays unticked', await until(async () => !await page.locator('#profile-dotnetRunMessages').isChecked({ timeout: 1000 })));
 
         await choose('Tool');
         check('an Executable profile has the Executable field', await until(async () => await page.locator('#profile-executablePath').count() === 1));
@@ -280,16 +280,16 @@ try {
         await choose('App');
         await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
         const name = page.getByLabel('Profile name');
-        check('Duplicate proposes "App (copy)"', await until(async () => await name.inputValue().catch(() => '') === 'App (copy)'));
+        check('Duplicate proposes "App (copy)"', await until(async () => await name.inputValue({ timeout: 1000 }).catch(() => '') === 'App (copy)'));
         await name.press('Enter');
         check('Duplicate writes "App (copy)" with the same fields', await until(() => profile('App (copy)').commandLineArgs === 'one two' && profile('App (copy)').environmentVariables?.MARK === 'a=b'), launchSettings());
 
         const beforeRename = launchSettings();
-        await until(async () => ((await page.locator('[role=option][aria-selected=true]').innerText().catch(() => '')).trim()).startsWith('App (copy)'));
+        await until(async () => ((await page.locator('[role=option][aria-selected=true]').innerText({ timeout: 1000 }).catch(() => '')).trim()).startsWith('App (copy)'));
         await page.getByRole('button', { name: 'Rename', exact: true }).click();
         await name.fill('Tool');
         await name.press('Enter');
-        check('renaming it to Tool is refused in the page', await until(async () => /A profile named Tool already exists/.test(await page.locator('body').innerText()), 5));
+        check('renaming it to Tool is refused in the page', await until(async () => /A profile named Tool already exists/.test(await page.locator('body').innerText({ timeout: 1000 })), 5));
         await name.press('Escape');
         check('and writes nothing', launchSettings() === beforeRename, launchSettings());
 

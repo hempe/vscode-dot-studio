@@ -215,7 +215,7 @@ writeFileSync(join(restClient, 'package.json'), JSON.stringify({ name: 'rest-cli
 const { app, win } = await launch(ws, {
     env: { HOME: home, ...(process.platform === 'win32' ? { USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming') } : {}), SHINOBI_HTTP_CHECK: 'from-process' },
 });
-const until = async (f, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await f()) return true; await win.waitForTimeout(500); } return false; };
+const until = async (f, seconds = 20) => { for (let i = 0; i < seconds * 2; i++) { if (await Promise.resolve().then(f).catch(() => false)) return true; await win.waitForTimeout(500); } return false; };
 const activeLenses = () => win.locator('.editor-group-container.active .codelens-decoration a', { hasText: 'Send request' });
 /** The text of the response tab (the editor group whose active tab is a response) */
 const responseText = async () => (await win.locator('.editor-group-container').filter({ has: win.locator('.tab.active', { hasText: /^\s*Response / }) })
@@ -279,7 +279,7 @@ try {
     await part('the .http file: language, lenses, environment', async () => {
         await focusTab('requests.http');
         const language = win.locator('#status\\.editor\\.mode');
-        check('the status bar\'s language is HTTP', await until(async () => (await language.innerText().catch(() => '')).trim() === 'HTTP'), await language.innerText().catch(() => ''));
+        check('the status bar\'s language is HTTP', await until(async () => (await language.innerText({ timeout: 1000 }).catch(() => '')).trim() === 'HTTP'), await language.innerText().catch(() => ''));
         check('a "Send request" lens above the first request', await until(async () => await activeLenses().count() > 0), String(await activeLenses().count()));
         const spans = () => win.locator('.editor-group-container.active .monaco-editor .view-lines .view-line > span > span')
             .evaluateAll(all => all.map(span => ({ text: span.textContent.trim(), plain: /\bmtk1\b/.test(span.className) })));
@@ -409,7 +409,7 @@ try {
         await pickQuick(win, /^mine\b/);
         check('the status bar shows mine (an environment of the .user file only)', await until(async () => /\bmine$/.test(await envStatusText())), await envStatusText());
         await openFile('other.rest');
-        check('a .rest file is HTTP too', await until(async () => (await win.locator('#status\\.editor\\.mode').innerText().catch(() => '')).trim() === 'HTTP'));
+        check('a .rest file is HTTP too', await until(async () => (await win.locator('#status\\.editor\\.mode').innerText({ timeout: 1000 }).catch(() => '')).trim() === 'HTTP'));
         check('with its lens', await until(async () => await activeLenses().count() === 1));
         await activeLenses().first().click();
         check('it is sent with the chosen environment', await until(() => last('/rest-file')?.headers['x-env'] === 'mine-tag'), JSON.stringify(last('/rest-file')?.headers));
@@ -423,7 +423,7 @@ try {
     await part('Problems: only the undefined variable', async () => {
         await win.keyboard.press('Control+Shift+m');
         const problems = win.locator('.markers-panel');
-        check('the Problems panel names undefinedThing', await until(async () => (await problems.innerText().catch(() => '')).includes('undefinedThing')), await problems.innerText().catch(() => ''));
+        check('the Problems panel names undefinedThing', await until(async () => (await problems.innerText({ timeout: 1000 }).catch(() => '')).includes('undefinedThing')), await problems.innerText().catch(() => ''));
         const text = await problems.innerText().catch(() => '');
         check('and no other variable (environment, .user, request variables, functions)', (text.match(/is not defined in the \.http file/g) ?? []).length === 1, text);
         await win.keyboard.press('Control+j');
@@ -455,7 +455,7 @@ try {
 
     await part('Endpoints Explorer: opened from the Command Palette, the list', async () => {
         await runCommand(win, 'Endpoints Explorer: Focus on Endpoints Explorer View');
-        check('Focus on Endpoints Explorer View opens it', await until(async () => await header.getAttribute('aria-expanded').catch(() => '') === 'true'));
+        check('Focus on Endpoints Explorer View opens it', await until(async () => await header.getAttribute('aria-expanded', { timeout: 1000 }).catch(() => '') === 'true'));
         // The list renders the rows it has room for: the Solution Explorer collapsed and the panel closed give it the side bar's height
         const solutionHeader = win.locator('.pane-header', { hasText: /^\s*Solution Explorer/i }).first();
         if (await solutionHeader.getAttribute('aria-expanded') === 'true') await solutionHeader.click();
@@ -484,7 +484,7 @@ try {
         check('a route parameter with a number constraint: @id=0 above the request', await until(() => fileText('TodoApi/TodoApi.http').includes('@id=0\nGET {{TodoApi_HostAddress}}/todos/{{id}}\nAccept: application/json\n\n###')), fileText('TodoApi/TodoApi.http'));
         const getLine = fileText('TodoApi/TodoApi.http').split('\n').indexOf('GET {{TodoApi_HostAddress}}/todos/{{id}}') + 1;
         check('the cursor is on the new request', await until(async () => await cursorLine() === getLine, 5), `${await cursorLine()} (expected ${getLine})`);
-        check('the editor shows the file\'s text', await until(async () => (await win.locator('.editor-group-container.active .view-lines').innerText()).replace(/\u00a0/g, ' ').includes('/todos/{{id}}'), 5));
+        check('the editor shows the file\'s text', await until(async () => (await win.locator('.editor-group-container.active .view-lines').innerText({ timeout: 1000 })).replace(/\u00a0/g, ' ').includes('/todos/{{id}}'), 5));
         await generate('/api/WeatherForecast/{city} GET');
         check('a route parameter without constraint: @city=string', await until(() => fileText('TodoApi/TodoApi.http').includes('@city=string\nGET {{TodoApi_HostAddress}}/api/WeatherForecast/{{city}}')), fileText('TodoApi/TodoApi.http'));
         // edited and not saved: the request goes into the editor, the unsaved text stays

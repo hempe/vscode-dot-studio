@@ -137,6 +137,11 @@ export declare type UpdateServiceReferenceActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type ConfigureServiceReferenceActionCmd = {
+    readonly action: 'configureServiceReference';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type RemoveServiceReferenceActionCmd = {
     readonly action: 'removeServiceReference';
     readonly nodeId: NodeIdString;
@@ -149,6 +154,26 @@ export declare type UpdateGrpcReferenceActionCmd = {
 
 export declare type RemoveGrpcReferenceActionCmd = {
     readonly action: 'removeGrpcReference';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type UpdateOpenApiReferenceActionCmd = {
+    readonly action: 'updateOpenApiReference';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type ConfigureOpenApiReferenceActionCmd = {
+    readonly action: 'configureOpenApiReference';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type ViewOpenApiGeneratedCodeActionCmd = {
+    readonly action: 'viewOpenApiGeneratedCode';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type RemoveOpenApiReferenceActionCmd = {
+    readonly action: 'removeOpenApiReference';
     readonly nodeId: NodeIdString;
 }
 
@@ -341,8 +366,8 @@ export declare type RemoveMigrationActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
-export declare type UpdateDatabaseToMigrationActionCmd = {
-    readonly action: 'updateDatabaseToMigration';
+export declare type EnableMigrationsActionCmd = {
+    readonly action: 'enableMigrations';
     readonly nodeId: NodeIdString;
 }
 
@@ -363,6 +388,21 @@ export declare type BundleMigrationsActionCmd = {
 
 export declare type OptimizeDbContextActionCmd = {
     readonly action: 'optimizeDbContext';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type DropDatabaseActionCmd = {
+    readonly action: 'dropDatabase';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type ReverseEngineerActionCmd = {
+    readonly action: 'reverseEngineer';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type RefreshFromDatabaseActionCmd = {
+    readonly action: 'refreshFromDatabase';
     readonly nodeId: NodeIdString;
 }
 
@@ -432,6 +472,12 @@ export declare type PropertiesActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** The Properties tab of a file (Visual Studio's Properties window, F4) */
+export declare type FilePropertiesActionCmd = {
+    readonly action: 'fileProperties';
+    readonly nodeId: NodeIdString;
+}
+
 /** Save Solution As... on a temporary solution */
 export declare type SaveSolutionAsActionCmd = {
     readonly action: 'saveSolutionAs';
@@ -470,9 +516,14 @@ export type ProjectActionCmd =
     | AddScaffoldedItemActionCmd
     | AddNewItemActionCmd
     | UpdateServiceReferenceActionCmd
+    | ConfigureServiceReferenceActionCmd
     | RemoveServiceReferenceActionCmd
     | UpdateGrpcReferenceActionCmd
     | RemoveGrpcReferenceActionCmd
+    | UpdateOpenApiReferenceActionCmd
+    | ConfigureOpenApiReferenceActionCmd
+    | ViewOpenApiGeneratedCodeActionCmd
+    | RemoveOpenApiReferenceActionCmd
     | PasteActionCmd
     | StartRenameActionCmd
     | CollapseParentActionCmd
@@ -506,11 +557,14 @@ export type ProjectActionCmd =
     | AddMigrationActionCmd
     | UpdateDatabaseActionCmd
     | RemoveMigrationActionCmd
-    | UpdateDatabaseToMigrationActionCmd
+    | EnableMigrationsActionCmd
     | GenerateScriptActionCmd
     | ListMigrationsActionCmd
     | BundleMigrationsActionCmd
     | OptimizeDbContextActionCmd
+    | DropDatabaseActionCmd
+    | ReverseEngineerActionCmd
+    | RefreshFromDatabaseActionCmd
     | UnloadProjectActionCmd
     | ReloadProjectActionCmd
     | LoadDirectDependenciesActionCmd
@@ -525,4 +579,5 @@ export type ProjectActionCmd =
     | SaveSolutionAsActionCmd
     | CodeCleanupActionCmd
     | SyncNamespacesActionCmd
-    | PropertiesActionCmd;
+    | PropertiesActionCmd
+    | FilePropertiesActionCmd;

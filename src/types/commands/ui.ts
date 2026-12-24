@@ -56,6 +56,12 @@ export declare type PackageSourceVersionsCmd = {
     }
 }
 
+/** The folder picked with Browse... on the Sources tab, for the address of a new source */
+export declare type SourceFolderPickedCmd = {
+    readonly type: 'sourceFolderPicked',
+    readonly payload: { readonly path: string }
+}
+
 export declare type PackageSourcesCmd = {
     readonly type: 'packageSources',
     readonly payload: {
@@ -191,6 +197,8 @@ export declare type SelectNodeCmd = {
         readonly nodeIds?: readonly NodeIdString[],
         /** Move the keyboard focus to the tree; not when only following the active editor */
         readonly focus?: boolean,
+        /** The nodes a drop moved: the tree ignores it when the user has selected something since the drop */
+        readonly afterDrop?: boolean,
     }
 }
 
@@ -250,4 +258,5 @@ export declare type UICmd =
     ToolbarStateCmd |
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
-    PackageSourcesCmd;
+    PackageSourcesCmd |
+    SourceFolderPickedCmd;

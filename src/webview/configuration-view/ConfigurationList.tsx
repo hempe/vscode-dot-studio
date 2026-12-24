@@ -16,6 +16,8 @@ export const ConfigurationList: React.FC<Props> = ({ kind, names, active, post }
     const [draft, setDraft] = useState('');
     const [newName, setNewName] = useState('');
     const [chosenCopy, setChosenCopy] = useState<string>();
+    // Visual Studio's "Create new project configurations/platforms", ticked by default as there
+    const [createInProjects, setCreateInProjects] = useState(true);
     const copyFrom = chosenCopy && names.includes(chosenCopy) ? chosenCopy : active;
     const noun = kind === 'configuration' ? t('configuration') : t('platform');
 
@@ -31,7 +33,9 @@ export const ConfigurationList: React.FC<Props> = ({ kind, names, active, post }
         if (!name) {
             return;
         }
-        post(kind === 'configuration' ? { type: 'addConfiguration', name, copyFrom } : { type: 'addPlatform', name, copyFrom });
+        post(kind === 'configuration'
+            ? { type: 'addConfiguration', name, copyFrom, createProjectConfigurations: createInProjects }
+            : { type: 'addPlatform', name, copyFrom, createProjectPlatforms: createInProjects });
         setNewName('');
     };
 
@@ -67,6 +71,10 @@ export const ConfigurationList: React.FC<Props> = ({ kind, names, active, post }
                 <label>{t('Copy settings from')}</label>
                 <Select aria-label={t('Copy settings from')} value={copyFrom} onChange={setChosenCopy}
                     options={names.map(name => ({ value: name, label: name }))} />
+                <label className="check">
+                    <input type="checkbox" checked={createInProjects} onChange={e => setCreateInProjects(e.target.checked)} />
+                    {kind === 'configuration' ? t('Create new project configurations') : t('Create new project platforms')}
+                </label>
                 <button className="action primary" disabled={!newName.trim()} onClick={add}>{t('Add')}</button>
             </div>
         </section>

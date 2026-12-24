@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { DbProvider, ScaffoldCategory, ScaffoldInit, ScaffoldRequest, ScaffolderId, ScaffolderInfo, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
+import { DbProvider, ScaffoldCategory, ScaffoldInit, ScaffoldRequest, ScaffolderId, ScaffolderInfo, ScaffoldTemplate, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
 import { NameProblem, PROVIDER_NAMES, defaultName, nameProblem } from '../../services/scaffolding/scaffolders';
 import { Select } from '../shared/Select';
 import { ButtonBar, WizardChooser, WizardRow } from '../shared/Wizard';
@@ -19,14 +19,27 @@ const ICONS: Readonly<Record<ScaffolderId, string>> = {
     apiControllerEmpty: 'plug',
     apiControllerActions: 'symbol-method',
     apiControllerEf: 'database',
+    razorViewEmpty: 'file',
+    razorView: 'file-code',
+    minimalApi: 'globe',
+    minimalApiEf: 'database',
     razorPageEmpty: 'file-code',
     razorPagesEf: 'database',
+    razorComponentEmpty: 'symbol-misc',
+    razorComponentsEf: 'database',
     identity: 'person',
 };
 
+/** The label of the name field */
+const nameLabel = (id: ScaffolderId) => /Controller/.test(id) ? t('Controller name')
+    : id.startsWith('razorView') ? t('View name')
+        : id.startsWith('minimalApi') ? t('Endpoint class')
+            : id === 'razorComponentEmpty' ? t('Component name') : t('Razor Page name');
+
 const problemText = (problem: NameProblem) => problem === 'empty' ? t('Enter a name.')
     : problem === 'identifier' ? t('The name must be a valid C# identifier (letters, digits and _, not starting with a digit).')
-        : t("A controller's name must end with 'Controller'.");
+        : problem === 'controllerSuffix' ? t("A controller's name must end with 'Controller'.")
+            : t("A component's name must start with an uppercase letter.");
 
 /** `Product (Shop.Web)`: the name, then its namespace */
 const typeLabel = (fullName: string, name: string) => {
@@ -71,6 +84,9 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
     const [fileFilter, setFileFilter] = useState('');
     const [userClass, setUserClass] = useState('');
     const [overwrite, setOverwrite] = useState(false);
+    const [template, setTemplate] = useState<ScaffoldTemplate>('CRUD');
+    const [partialView, setPartialView] = useState(false);
+    const [openApi, setOpenApi] = useState(true);
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
     const submitted = useRef(false);
@@ -113,9 +129,14 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
         setSelected(scaffolder);
         setModel(firstModel);
         // Identity needs an IdentityDbContext: a new one unless you pick yours
-        setContext(scaffolder.id === 'identity' ? NEW_CONTEXT : init.dbContexts[0]?.fullName ?? NEW_CONTEXT);
+        // A view's DbContext is optional and starts empty, as in Visual Studio
+        setContext(scaffolder.id === 'identity' ? NEW_CONTEXT : scaffolder.optionalDbContext ? '' : init.dbContexts[0]?.fullName ?? NEW_CONTEXT);
         setProvider(init.provider);
-        setName(defaultName(scaffolder.id, firstModel));
+        const firstTemplate = scaffolder.templates?.[0] ?? 'CRUD';
+        setTemplate(firstTemplate);
+        setPartialView(false);
+        setOpenApi(true);
+        setName(defaultName(scaffolder.id, firstModel, firstTemplate));
         setNameEdited(false);
         setError(undefined);
         setPage('configure');
@@ -159,11 +180,11 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
     const isNewContext = context === NEW_CONTEXT;
     const problem = selected.needsName ? nameProblem(selected.id, name) : undefined;
     const isIdentity = selected.id === 'identity';
+    const needsModel = (selected.usesEntityFramework && !isIdentity) || !!selected.needsModel;
     const missing = !!problem
-        || (selected.usesEntityFramework && !isIdentity && !model)
+        || (needsModel && !model)
         || (selected.usesEntityFramework && !(isNewContext ? newContextName.trim() : context))
         || (isIdentity && !overrideAll && files.length === 0);
-    const isController = /Controller/.test(selected.id);
 
     const add = () => {
         if (missing || busy || submitted.current) {
@@ -174,13 +195,18 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
         const request: ScaffoldRequest = {
             scaffolder: selected.id,
             ...(selected.needsName ? { name: name.trim() } : {}),
+            ...(selected.templates ? { template } : {}),
+            ...(selected.needsModel ? { model } : {}),
+            ...(selected.optionalDbContext && context ? { dbContext: context, provider } : {}),
+            ...(selected.openApi ? { openApi } : {}),
+            ...(selected.viewOptions === 'view' ? { partialView, referenceScripts: selected.id === 'razorView' && referenceScripts, useLayout, layout: layout.trim() } : {}),
             ...(selected.usesEntityFramework ? {
                 ...(isIdentity ? {} : { model }),
                 dbContext: isNewContext ? newContextName.trim() : context,
                 newDbContext: isNewContext,
                 provider,
             } : {}),
-            ...(selected.viewOptions !== 'none' ? { generateViews: selected.viewOptions === 'pages' || generateViews, referenceScripts, useLayout, layout: layout.trim() } : {}),
+            ...(selected.viewOptions === 'controller' || selected.viewOptions === 'pages' ? { generateViews: selected.viewOptions === 'pages' || generateViews, referenceScripts, useLayout, layout: layout.trim() } : {}),
             ...(isIdentity ? { layout: layout.trim(), identityFiles: overrideAll ? [] : files, userClass: userClass.trim(), overwrite } : {}),
         };
         api.postMessage({ type: 'create', request: selected.viewOptions === 'controller' ? { ...request, identityFiles: [], userClass: '', overwrite: false } : request });
@@ -188,7 +214,7 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
 
     const nameField = selected.needsName && (
         <div className="field">
-            <label htmlFor="name">{isController ? t('Controller name') : t('Razor Page name')}</label>
+            <label htmlFor="name">{nameLabel(selected.id)}</label>
             <input id="name" type="text" value={name} onChange={e => { setName(e.target.value); setNameEdited(true); }}
                 onKeyDown={e => { if (e.key === 'Enter') { add(); } }} autoFocus />
             {problem && <div className="problem">{problemText(problem)}</div>}
@@ -224,6 +250,48 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
             <input id="layout" type="text" value={layout} disabled={!enabled} placeholder={placeholder} onChange={e => setLayout(e.target.value)} />
             <div className="hint">{t('Leave empty if it is set in a Razor _viewstart file')}</div>
         </div>
+    );
+
+    const followName = (nextModel: string, nextTemplate: ScaffoldTemplate) => { if (!nameEdited) { setName(defaultName(selected.id, nextModel, nextTemplate)); } };
+
+    const templateField = selected.templates && (
+        <div className="field">
+            <label htmlFor="template">{t('Template')}</label>
+            <Select id="template" value={template} onChange={value => { setTemplate(value as ScaffoldTemplate); followName(model, value as ScaffoldTemplate); }}
+                options={selected.templates.map(name => ({ value: name, label: name }))} />
+        </div>
+    );
+
+    const modelField = needsModel && (
+        <div className="field">
+            <label htmlFor="model">{t('Model class')}</label>
+            <Select id="model" value={model} onChange={value => { setModel(value); followName(value, template); }}
+                options={init.models.map(m => ({ value: m.fullName, label: typeLabel(m.fullName, m.name) }))} />
+            {init.models.length === 0 && <div className="problem">{t('The project has no classes to scaffold: add a model class first.')}</div>}
+        </div>
+    );
+
+    const optionalContextField = selected.optionalDbContext && (
+        <div className="field">
+            <label htmlFor="context">{t('DbContext class')}</label>
+            <Select id="context" value={context} onChange={setContext}
+                options={[{ value: '', label: t('(none)') }, ...init.dbContexts.map(c => ({ value: c.fullName, label: typeLabel(c.fullName, c.name) }))]} />
+            <div className="hint">{t('Optional: the generator reads the keys of the model from it.')}</div>
+        </div>
+    );
+
+    const openApiField = selected.openApi && (
+        <Check id="openapi" label={t('Enable OpenAPI')} checked={openApi} onChange={setOpenApi} />
+    );
+
+    const viewFields = selected.viewOptions === 'view' && (
+        <>
+            <h2>{t('Options')}</h2>
+            <Check id="partial" label={t('Create as a partial view')} checked={partialView} onChange={setPartialView} />
+            {selected.id === 'razorView' && <Check id="scripts" label={t('Reference script libraries')} checked={referenceScripts} onChange={setReferenceScripts} />}
+            <Check id="use-layout" label={t('Use a layout page')} checked={useLayout} disabled={partialView} onChange={setUseLayout} />
+            {layoutField(!partialView && useLayout, '~/Views/Shared/_Layout.cshtml')}
+        </>
     );
 
     const viewsEnabled = selected.viewOptions === 'pages' || generateViews;
@@ -267,16 +335,31 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
     return (
         <>
             <h1>{t('Add {0}', t(selected.name))}</h1>
-            {isIdentity ? identityFields : (
+            {isIdentity ? identityFields : selected.viewOptions === 'view' ? (
                 <>
-                    {selected.usesEntityFramework && (
-                        <div className="field">
-                            <label htmlFor="model">{t('Model class')}</label>
-                            <Select id="model" value={model} onChange={value => { setModel(value); if (!nameEdited) { setName(defaultName(selected.id, value)); } }}
-                                options={init.models.map(m => ({ value: m.fullName, label: typeLabel(m.fullName, m.name) }))} />
-                            {init.models.length === 0 && <div className="problem">{t('The project has no classes to scaffold: add a model class first.')}</div>}
-                        </div>
-                    )}
+                    {nameField}
+                    {templateField}
+                    {modelField}
+                    {optionalContextField}
+                    {viewFields}
+                </>
+            ) : selected.id.startsWith('minimalApi') ? (
+                <>
+                    {modelField}
+                    {nameField}
+                    {openApiField}
+                    {contextFields}
+                </>
+            ) : selected.id.startsWith('razorComponent') ? (
+                <>
+                    {templateField}
+                    {modelField}
+                    {contextFields}
+                    {nameField}
+                </>
+            ) : (
+                <>
+                    {modelField}
                     {contextFields}
                     {selected.viewOptions !== 'none' && (
                         <>

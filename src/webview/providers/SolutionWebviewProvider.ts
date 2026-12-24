@@ -121,7 +121,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
                 this._cachedSolutionData = solutionData;
                 if (dropped.length > 0) {
-                    sendToUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false } });
+                    sendToUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false, afterDrop: true } });
                 }
                 if (created) {
                     sendToUi(this.webview, { type: 'selectNode', payload: { nodeId: created, focus: false } });
@@ -161,31 +161,23 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
         webviewView.webview.html = SolutionWebView.getHtmlForWebview(this._extensionUri, webviewView.webview);
 
-        webviewView.webview.onDidReceiveMessage(
-            message => this._handleMessage(message),
-            undefined,
-            []
-        );
+        // The listeners of this view go with it: the view is resolved twice (sidebar and secondary sidebar) and again after
+        // a move, and disposing an older view must not drop the listeners of one resolved after it (#129)
+        const listeners: vscode.Disposable[] = [];
+        listeners.push(webviewView.webview.onDidReceiveMessage(message => this._handleMessage(message)));
 
         // A hidden view can't have focus, so stop keyboard shortcuts from targeting it
-        webviewView.onDidChangeVisibility(() => {
+        listeners.push(webviewView.onDidChangeVisibility(() => {
             if (!webviewView.visible) {
                 this._focusedNodeId = undefined;
                 vscode.commands.executeCommand('setContext', FOCUSED_NODE_TYPE_CONTEXT, '');
             }
-        });
+        }));
 
         // Track active editor changes to highlight the active file in the tree (a view that is resolved again, after it
         // was disposed, must not leave the listener of the old one behind)
         this._activeEditorListener?.dispose();
-        webviewView.onDidDispose(() => {
-            this._activeEditorListener?.dispose();
-            this._activeEditorListener = undefined;
-            if (this._view === webviewView) {
-                this._view = undefined;
-            }
-        });
-        this._activeEditorListener = vscode.window.onDidChangeActiveTextEditor(editor => {
+        const activeEditorListener = vscode.window.onDidChangeActiveTextEditor(editor => {
             if (editor && this._view?.visible && Settings.trackActiveItem()) {
                 void this.syncWithActiveDocument({ track: true });
             }
@@ -199,6 +191,17 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 });
             }
         });
+        this._activeEditorListener = activeEditorListener;
+        listeners.push(activeEditorListener);
+        listeners.push(webviewView.onDidDispose(() => {
+            listeners.forEach(listener => listener.dispose());
+            if (this._activeEditorListener === activeEditorListener) {
+                this._activeEditorListener = undefined;
+            }
+            if (this._view === webviewView) {
+                this._view = undefined;
+            }
+        }));
 
         // Send current active file on initial load
         if (vscode.window.activeTextEditor && this._view) {

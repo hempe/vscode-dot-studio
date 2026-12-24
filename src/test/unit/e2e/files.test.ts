@@ -91,4 +91,23 @@ describe('e2e files.mjs', () => {
         expect(result.ok).toBe(true);
         expect(result.json).toEqual({ a: 2 });
     });
+
+    it('writeFileWhenFree retries a write the file refuses (EBUSY while another process has it open) until it goes through', async () => {
+        const result = await run(`
+            const f = join(dir, 'App.csproj');
+            let calls = 0;
+            const write = (file, text) => { calls++; if (calls < 3) { const e = new Error('busy'); e.code = 'EBUSY'; throw e; } fs.writeFileSync(file, text); };
+            await m.writeFileWhenFree(f, '<Project />', { seconds: 5, interval: 10, write });
+            return { calls, text: fs.readFileSync(f, 'utf8') };`);
+        expect(result).toEqual({ calls: 3, text: '<Project />' });
+    });
+
+    it('writeFileWhenFree throws other errors at once, and EBUSY after its deadline', async () => {
+        const result = await run(`
+            const fail = code => () => { const e = new Error(code); e.code = code; throw e; };
+            const other = await m.writeFileWhenFree(join(dir, 'x'), '', { write: fail('EACCES') }).then(() => 'ok', e => e.code);
+            const busy = await m.writeFileWhenFree(join(dir, 'y'), '', { seconds: 0.2, interval: 20, write: fail('EBUSY') }).then(() => 'ok', e => e.code);
+            return { other, busy };`);
+        expect(result).toEqual({ other: 'EACCES', busy: 'EBUSY' });
+    });
 });

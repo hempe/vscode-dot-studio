@@ -1,15 +1,19 @@
 // Add New Scaffolded Item: the messages between the wizard (webview) and the extension. No vscode/node imports.
 
 export type ScaffolderId =
-    | 'mvcControllerEmpty' | 'mvcControllerActions' | 'mvcControllerEf'
-    | 'apiControllerEmpty' | 'apiControllerActions' | 'apiControllerEf'
+    | 'mvcControllerEmpty' | 'mvcControllerActions' | 'mvcControllerEf' | 'razorViewEmpty' | 'razorView'
+    | 'apiControllerEmpty' | 'apiControllerActions' | 'apiControllerEf' | 'minimalApi' | 'minimalApiEf'
     | 'razorPageEmpty' | 'razorPagesEf'
+    | 'razorComponentEmpty' | 'razorComponentsEf'
     | 'identity';
+
+/** The template of Razor View and Razor Components using Entity Framework, as Visual Studio's dialogs name them */
+export type ScaffoldTemplate = 'CRUD' | 'Create' | 'Delete' | 'Details' | 'Edit' | 'List';
 
 /** The database providers `dotnet aspnet-codegenerator -dbProvider` knows */
 export type DbProvider = 'sqlserver' | 'sqlite' | 'postgres' | 'cosmos';
 
-export type ScaffoldCategory = 'MVC' | 'API' | 'Razor Pages' | 'Identity';
+export type ScaffoldCategory = 'MVC' | 'API' | 'Razor Pages' | 'Razor Component' | 'Identity';
 
 export interface ScaffolderInfo {
     readonly id: ScaffolderId;
@@ -17,12 +21,30 @@ export interface ScaffolderInfo {
     /** English; the wizard shows the translation */
     readonly name: string;
     readonly description: string;
-    /** Asks a name (controllers, the empty Razor page) */
+    /** Asks a name (controllers, the empty Razor page, views, endpoints classes, components) */
     readonly needsName: boolean;
     /** Asks the model class and the DbContext (Entity Framework scaffolders) */
     readonly usesEntityFramework: boolean;
-    /** Asks for views: generate them (MVC only), reference script libraries, layout */
-    readonly viewOptions: 'none' | 'controller' | 'pages';
+    /** Asks for views: generate them (MVC only), reference script libraries, layout; `view`: also a partial view */
+    readonly viewOptions: 'none' | 'controller' | 'pages' | 'view';
+    /** Asks a model class without Entity Framework (Razor View, API with read/write endpoints) */
+    readonly needsModel?: boolean;
+    /** Offers a DbContext that may stay empty (Razor View) */
+    readonly optionalDbContext?: boolean;
+    /** The templates to choose from (Razor View, Razor Components using Entity Framework) */
+    readonly templates?: readonly ScaffoldTemplate[];
+    /** Asks Enable OpenAPI (the minimal API endpoints) */
+    readonly openApi?: boolean;
+    /** Offered only in projects with MVC (Razor views) or Blazor (Razor components), as Visual Studio does */
+    readonly requires?: 'mvc' | 'blazor';
+}
+
+/** What decides which scaffolders a project gets */
+export interface ProjectFeatures {
+    /** Controllers with views: `AddControllersWithViews`, `AddMvc`, a controller route, or a Views folder */
+    readonly mvc: boolean;
+    /** Razor components: `AddRazorComponents`, `AddServerSideBlazor`, `MapRazorComponents` or `MapBlazorHub` */
+    readonly blazor: boolean;
 }
 
 /** A class of the project (or a project it references) */
@@ -66,6 +88,12 @@ export interface ScaffoldRequest {
     readonly identityFiles?: readonly string[];
     readonly userClass?: string;
     readonly overwrite?: boolean;
+    /** Razor View, Razor Components using Entity Framework */
+    readonly template?: ScaffoldTemplate;
+    /** Razor views: a partial view (no layout) */
+    readonly partialView?: boolean;
+    /** The minimal API endpoints: Enable OpenAPI */
+    readonly openApi?: boolean;
 }
 
 /** Webview → extension */

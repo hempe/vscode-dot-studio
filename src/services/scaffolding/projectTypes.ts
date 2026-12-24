@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { TypeChoice } from '../../types/scaffolding';
+import { ProjectFeatures, TypeChoice } from '../../types/scaffolding';
 import { namespaceSegment } from '../templates/itemTemplates';
 
 /**
@@ -149,12 +149,35 @@ export function newDbContextName(projectPath: string, projectContent: string): s
     return `${rootNamespace(projectPath, projectContent)}.Data.${name.replace(/[^A-Za-z0-9_]/g, '')}Context`;
 }
 
-/** Whether the project registers Razor Pages (`AddRazorPages()` / `MapRazorPages()` in a C# file of its folder, `Program.cs` or `Startup.cs`) */
-export function usesRazorPages(projectDir: string): boolean {
+/** The code of the C# files of the project's folder (`Program.cs`, `Startup.cs`), comments and strings blanked out */
+function startupCode(projectDir: string): string {
     try {
         return fs.readdirSync(projectDir).filter(file => file.endsWith('.cs'))
-            .some(file => /\b(AddRazorPages|MapRazorPages)\s*\(/.test(withoutCommentsAndStrings(fs.readFileSync(path.join(projectDir, file), 'utf8'))));
+            .map(file => withoutCommentsAndStrings(fs.readFileSync(path.join(projectDir, file), 'utf8'))).join('\n');
     } catch {
-        return false;
+        return '';
     }
+}
+
+/** Whether the project registers Razor Pages (`AddRazorPages()` / `MapRazorPages()` in a C# file of its folder, `Program.cs` or `Startup.cs`) */
+export function usesRazorPages(projectDir: string): boolean {
+    return /\b(AddRazorPages|MapRazorPages)\s*\(/.test(startupCode(projectDir));
+}
+
+/**
+ * Whether the project has MVC (controllers with views registered in `Program.cs` or `Startup.cs`, or a `Views` folder) and Blazor
+ * (Razor components or Blazor Server registered): Visual Studio offers its Razor View scaffolders with MVC, its Razor Component ones with Blazor
+ */
+export function projectFeatures(projectDir: string): ProjectFeatures {
+    const code = startupCode(projectDir);
+    let views = false;
+    try {
+        views = fs.statSync(path.join(projectDir, 'Views')).isDirectory();
+    } catch {
+        // no Views folder
+    }
+    return {
+        mvc: views || /\b(AddControllersWithViews|AddMvc|MapControllerRoute|MapDefaultControllerRoute|MapAreaControllerRoute)\s*[(<]/.test(code),
+        blazor: /\b(AddRazorComponents|AddServerSideBlazor|MapRazorComponents|MapBlazorHub)\s*[(<]/.test(code),
+    };
 }

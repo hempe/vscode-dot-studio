@@ -27,7 +27,7 @@ A new setting of the extension shows in the tab without further work: the page c
 | `shinobi.solutionExplorer.fileNesting` | `default` | Visual Studio's File Nesting: `off` (every file in its folder), `default` (code-behind, designer files, `appsettings.*.json`, resources, parts of a partial class: `Order.Lines.cs` under `Order.cs`) or `web` (also `site.ts` > `site.js` > `site.min.js`, `.map` files, `.scss` > `.css`) |
 | `shinobi.solutionExplorer.trackActiveItem` | `false` | Select the active editor's file in the tree whenever you switch files, like Visual Studio's "Track Active Item in Solution Explorer". It doesn't move the keyboard focus. Without it, use Sync with Active Document (Ctrl+[, S) |
 | `shinobi.solutionExplorer.previewSelectedItems` | `true` | Show the file the Solution Explorer's focus is on (a click, the arrow keys) in the preview tab while the focus stays in the tree, like Visual Studio's "Preview Selected Items"; the toolbar button turns it on and off |
-| `shinobi.solution.openFolderOfFile` | `true` | A solution file (`.sln`, `.slnx`, `.slnf`) or project file opened in a window without a folder (a double-click in the file manager, `code App.sln`, File > Open File...) reopens the window on the file's folder, where the Solution Explorer opens that solution, also when the folder has several; with unsaved files it asks first. Off: the file opens as text, and the Error List and Solution Explorer say they need a folder |
+| `shinobi.solution.openFolderOfFile` | `true` | A solution file (`.sln`, `.slnx`, `.slnf`) or project file opened in VS Code (a double-click in the file manager, `code App.sln`, File > Open File...) opens that solution in the Solution Explorer on the file's folder, also when the folder has several: a window without a folder reopens on it (with unsaved files it asks first); a window with another folder or solution stays as it is and a new window opens, as Visual Studio opens a new instance. Off: the file opens as text, and without a folder the Error List and Solution Explorer say they need one |
 | `shinobi.solution.offerSlnxConversion` | `true` | Offer to convert a `.sln` to `.slnx` when it opens ("Don't Ask Again" turns it off for one solution) |
 | `shinobi.solution.offerNugetConfigMove` | `true` | When a solution has a Visual Studio-era `.nuget/NuGet.Config` and no `nuget.config` next to it, offer to move it there (`dotnet restore` does not read the `.nuget` folder; "Don't Ask Again" turns it off for one solution) |
 
@@ -44,6 +44,7 @@ A new setting of the extension shows in the tab without further work: the page c
 | `shinobi.diagnostics.showErrors` | `true` | Errors in the Error List and the Solution Explorer (the Error List's Errors toggle) |
 | `shinobi.diagnostics.showWarnings` | `true` | Warnings, likewise (Warnings toggle) |
 | `shinobi.diagnostics.showInfos` | `false` | Infos and suggestions, Visual Studio's "Messages" (Messages toggle); replaces `shinobi.solutionExplorer.diagnostics.showInfos` |
+| `shinobi.errorList.statusBar` | `true` | The Error List's error and warning counts in the status bar; a click shows the Error List |
 
 ### Run & Debug
 

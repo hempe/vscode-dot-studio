@@ -11,6 +11,8 @@ import { sln } from '../../core/utils';
 import { RequestQueue } from '../../core/requestQueue';
 import { SolutionService } from '../solution/solutionService';
 import { BuildConfiguration } from '../build/buildConfiguration';
+import { activeProjectBuild } from '../build/activeBuild';
+import { platformProperty } from '../build/configurationManager/configurationManager';
 import { DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
 import { EMIT_GENERATED_FILES } from '../diagnostics/analyzers';
 import { Settings } from '../shared/settings';
@@ -33,6 +35,7 @@ import { locateClass } from './classLocation';
 import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
 import { findMissingRuntime, missingRuntimeMessage } from './missingRuntime';
 import { DebounceManager } from '../shared/debounceManager';
+import { attachAndWaitForBreakpoints } from './attachReady';
 
 const log = logger('TestExplorer');
 
@@ -44,12 +47,14 @@ export interface TestExplorerDeps {
     /** The target frameworks of a multi-targeted project; none for a project with one. ProjectReadError when MSBuild can't read the project */
     frameworks(projectPath: string): Promise<string[]>;
     /** MSBuild's view of a test project, for `framework` when it is multi-targeted. ProjectReadError when MSBuild can't read the project */
-    evaluate(projectPath: string, configuration: string, framework?: string): Promise<TestProject | undefined>;
+    evaluate(projectPath: string, configuration: string, framework?: string, platform?: string): Promise<TestProject | undefined>;
     platform(): NodeJS.Platform;
     /** Saves the open edits, so the build that comes next sees them (Visual Studio saves before Run Tests builds) */
     saveAll?(): Promise<void>;
     /** Builds the project (for one framework of a multi-targeted project); false when the build failed or `signal` stopped it */
-    build(projectPath: string, configuration: string, output: (text: string) => void, targetFramework?: string, signal?: AbortSignal): Promise<boolean>;
+    build(projectPath: string, configuration: string, output: (text: string) => void, targetFramework?: string, signal?: AbortSignal, platform?: string): Promise<boolean>;
+    /** The configuration and platform the active solution configuration builds the project in (the Configuration Manager's grid) */
+    projectBuild?(projectPath: string): ProjectBuild;
     /** Starts the test app with the server arguments, in the debugger for debug runs, with extra environment variables */
     start(project: TestProject, args: string[], debug: boolean, environment: Readonly<Record<string, string>>): Promise<TestApp>;
     /** Starts vstest.console in design mode, connecting to the port (VSTest projects) */
@@ -176,7 +181,7 @@ async function startVsTestConsole(project: TestProject, port: number): Promise<T
 }
 
 async function attachToTestHost(project: TestProject, processId: number): Promise<boolean> {
-    return vscode.debug.startDebugging(solutionWorkspaceFolder(), {
+    return attachAndWaitForBreakpoints(vscode.debug, solutionWorkspaceFolder(), {
         type: testDebugType(project, process.platform) ?? 'coreclr',
         request: 'attach',
         name: `Debug tests: ${path.parse(project.projectPath).name}`,
@@ -190,8 +195,8 @@ async function attachToTestHost(project: TestProject, processId: number): Promis
  * (taskkill /T) nor in its process group, so the tool of an `Exec` task that ran in it outlived Cancel (#43); the build's own nodes
  * are its children and end with it
  */
-export function testBuildArgs(projectPath: string, configuration: string, targetFramework: string | undefined, emitGeneratedFiles: boolean, buildOptions: readonly string[], verbosity: TestVerbosity = 'minimal'): string[] {
-    return ['build', projectPath, '--configuration', configuration, ...(targetFramework ? ['--framework', targetFramework] : []),
+export function testBuildArgs(projectPath: string, configuration: string, targetFramework: string | undefined, emitGeneratedFiles: boolean, buildOptions: readonly string[], verbosity: TestVerbosity = 'minimal', platform?: string): string[] {
+    return ['build', projectPath, '--configuration', configuration, ...platformProperty(platform), ...(targetFramework ? ['--framework', targetFramework] : []),
         '-nologo', '-consoleLoggerParameters:NoSummary', ...(emitGeneratedFiles ? [EMIT_GENERATED_FILES] : []), ...testBuildVerbosityArgs(verbosity),
         ...buildOptions.filter(option => option !== NO_NODE_REUSE), NO_NODE_REUSE];
 }
@@ -205,10 +210,11 @@ const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     frameworks: testFrameworks,
     evaluate: evaluateTestProject,
     platform: () => process.platform,
-    build: (projectPath, configuration, output, targetFramework, signal) => new Promise(resolve => {
+    projectBuild: activeProjectBuild,
+    build: (projectPath, configuration, output, targetFramework, signal, platform) => new Promise(resolve => {
         // Cancel ends the build with the tools it started (#43); the output is not capped (thousands of warnings are more than
         // execFile's default 1 MiB, which killed the build and reported it as failed)
-        execFileInTree('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity()),
+        execFileInTree('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity(), platform),
             { cwd: path.dirname(projectPath), timeout: 600000 }, signal, (error, stdout, stderr) => {
                 output(`${stdout}${stderr}`);
                 resolve(!error);
@@ -289,10 +295,41 @@ const terminal = (text: string) => text.replace(/\r?\n/g, '\r\n');
 export const NOT_BUILT = 'not built yet: Run or refresh builds it';
 
 /** One test item per project, and per target framework when the project has several */
+/** A token cancelled when either of the two is (they stay subscribed until `dispose`) */
+function eitherToken(first: vscode.CancellationToken, second: vscode.CancellationToken | undefined): { token: vscode.CancellationToken; dispose(): void } {
+    const listeners = new Set<(value: unknown) => unknown>();
+    let cancelled = false;
+    const cancel = () => {
+        if (!cancelled) {
+            cancelled = true;
+            listeners.forEach(listener => listener(undefined));
+        }
+    };
+    const subscriptions = [first, second].flatMap(token => token ? [token.onCancellationRequested(cancel)] : []);
+    const token: vscode.CancellationToken = {
+        get isCancellationRequested() { return cancelled || first.isCancellationRequested || !!second?.isCancellationRequested; },
+        onCancellationRequested: (listener: (value: unknown) => unknown) => {
+            listeners.add(listener);
+            return { dispose: () => { listeners.delete(listener); } };
+        },
+    };
+    return { token, dispose: () => subscriptions.forEach(subscription => subscription.dispose()) };
+}
+
 const stateKey = (project: TestProject) => project.targetFramework ? `${project.projectPath}|${project.targetFramework}` : project.projectPath;
+
+/** A project's configuration and platform */
+export interface ProjectBuild {
+    configuration: string;
+    platform: string;
+}
+
+const buildKey = (target: ProjectBuild) => `${target.configuration}|${target.platform}`;
 
 interface ProjectState {
     project: TestProject;
+    /** The configuration and platform it was evaluated for (buildKey): another one has another test app */
+    target?: string;
     item: vscode.TestItem;
     discoveredAt?: number;
     /** MSBuild could not read the project file at the last look: the item says why and keeps its tests until it reads again */
@@ -356,8 +393,8 @@ export class TestExplorer implements vscode.Disposable {
             }
         };
         this.controller.refreshHandler = () => this.refresh(true);
-        this.controller.createRunProfile('Run', vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
-        this.controller.createRunProfile('Debug', vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
+        this.controller.createRunProfile(t('Run'), vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
+        this.controller.createRunProfile(t('Debug'), vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
         if (this.deps.coverage) {
             const profile = this.controller.createRunProfile(t('Run with Coverage'), vscode.TestRunProfileKind.Coverage, (request, token) => this.run(request, token, false, true), true);
             this.coverage = this.deps.coverage.view(this.controller, profile);
@@ -476,7 +513,6 @@ export class TestExplorer implements vscode.Disposable {
     }
 
     private async doRefresh(build: boolean, only?: ReadonlySet<string>): Promise<void> {
-        const configuration = BuildConfiguration.active;
         const candidates = this.deps.projects().filter(projectPath => {
             try {
                 return isTestProjectCandidate(this.deps.readProject(projectPath));
@@ -494,10 +530,12 @@ export class TestExplorer implements vscode.Disposable {
         // After a change of some project files: those, and the candidates no refresh has looked at yet (new in the solution, or a test package added)
         const seen = this.seen;
         this.seen = new Set(candidates.map(projectPath => this.pathKey(projectPath)));
-        const evaluated = only ? candidates.filter(projectPath => only.has(this.pathKey(projectPath)) || !seen.has(this.pathKey(projectPath))) : candidates;
+        // ... and those the solution now builds in another configuration or platform (the Configuration Manager's grid)
+        const remapped = (projectPath: string) => [...this.states.values()].some(state => state.project.projectPath === projectPath && state.target !== buildKey(this.targetOf(projectPath)));
+        const evaluated = only ? candidates.filter(projectPath => only.has(this.pathKey(projectPath)) || !seen.has(this.pathKey(projectPath)) || remapped(projectPath)) : candidates;
 
         // A few test projects at a time: each step starts dotnet (MSBuild, the build, the test app)
-        await Promise.all(evaluated.map(projectPath => dotnetQueue.next(() => this.refreshProject(projectPath, configuration, build).catch(error => {
+        await Promise.all(evaluated.map(projectPath => dotnetQueue.next(() => this.refreshProject(projectPath, build).catch(error => {
             if (!(error instanceof ProjectReadError)) {
                 throw error;
             }
@@ -526,7 +564,14 @@ export class TestExplorer implements vscode.Disposable {
     }
 
     /** Evaluates a test project again (each framework), builds it when asked, and discovers what changed */
-    private async refreshProject(projectPath: string, configuration: string, build: boolean): Promise<void> {
+    /** What the active solution configuration builds the project in, as Visual Studio's Test Explorer builds and runs it */
+    private targetOf(projectPath: string): ProjectBuild {
+        return this.deps.projectBuild?.(projectPath) ?? { configuration: BuildConfiguration.active, platform: BuildConfiguration.activePlatform };
+    }
+
+    private async refreshProject(projectPath: string, build: boolean): Promise<void> {
+        const target = this.targetOf(projectPath);
+        const { configuration, platform } = target;
         const frameworks = await this.deps.frameworks(projectPath);
         // Items of frameworks the project no longer has (or of the project as a whole, now that it has several) go at once, not
         // after the other frameworks were evaluated and discovered
@@ -539,7 +584,7 @@ export class TestExplorer implements vscode.Disposable {
         const kept = new Set<string>();
         // Every target framework is tested, as in Visual Studio. Their builds share obj/, so one after the other
         for (const framework of frameworks.length > 0 ? frameworks : [undefined]) {
-            const project = await this.deps.evaluate(projectPath, configuration, framework);
+            const project = await this.deps.evaluate(projectPath, configuration, framework, platform);
             if (!project) {
                 continue;
             }
@@ -563,6 +608,7 @@ export class TestExplorer implements vscode.Disposable {
                 // What MSBuild says now (a restore since, a run settings file set)
                 state.project = project;
             }
+            state.target = buildKey(target);
             // It reads again: what discovery says from here on
             if (state.unreadable) {
                 delete state.unreadable;
@@ -571,14 +617,14 @@ export class TestExplorer implements vscode.Disposable {
             }
             if (build) {
                 let output = '';
-                if (!await buildQueue.next(() => this.deps.build(projectPath, configuration, text => { output += text; }, project.targetFramework))) {
+                if (!await buildQueue.next(() => this.deps.build(projectPath, configuration, text => { output += text; }, project.targetFramework, undefined, platform))) {
                     state.item.error = buildFailure(output);
                     log.info(`${path.basename(projectPath)}: ${buildFailure(output)}`);
                     continue;
                 }
                 // The build restored it: MSBuild now knows whether it is a test project and how its tests run
                 if (state.project.notRestored) {
-                    const restored = await this.deps.evaluate(projectPath, configuration, framework);
+                    const restored = await this.deps.evaluate(projectPath, configuration, framework, platform);
                     if (!restored) {
                         kept.delete(key);
                         continue;
@@ -754,7 +800,7 @@ export class TestExplorer implements vscode.Disposable {
         return result;
     }
 
-    private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean, withCoverage = false): Promise<void> {
+    private async run(request: vscode.TestRunRequest, requestToken: vscode.CancellationToken, debug: boolean, withCoverage = false): Promise<void> {
         // Coverage shown so far was measured on other code or tests than this run's
         if (!withCoverage) {
             this.coverage?.clear('a test run started');
@@ -787,9 +833,12 @@ export class TestExplorer implements vscode.Disposable {
         }
 
         const run = this.controller.createTestRun(request);
+        // The Testing view's Cancel cancels the run's own token; the handler's token is only the profile's (a run started from the
+        // Solution Explorer has none that Cancel reaches, #147)
+        const linked = eitherToken(requestToken, run.token);
+        const token = linked.token;
         // The time left in the status bar; not for Debug, where breakpoints are no test time
         const status = debug ? undefined : new TestRunStatus(this.deps.durations, [...byProject.values()].flatMap(({ items }) => [...items].map(item => item.id)));
-        const configuration = BuildConfiguration.active;
         // VSTest projects with the same vstest.console and run settings file run in one session, as in Visual Studio:
         // that is where the run settings' MaxCpuCount runs test assemblies in parallel. Projects that run through
         // Mono's vstest.console (.NET Framework outside Windows) are a group of their own.
@@ -809,7 +858,8 @@ export class TestExplorer implements vscode.Disposable {
                 }
                 items.forEach(item => run.enqueued(item));
                 let output = '';
-                const built = await this.deps.build(state.project.projectPath, configuration, text => { output += text; run.appendOutput(terminal(text)); }, state.project.targetFramework, cancelled.signal);
+                const target = this.targetOf(state.project.projectPath);
+                const built = await this.deps.build(state.project.projectPath, target.configuration, text => { output += text; run.appendOutput(terminal(text)); }, state.project.targetFramework, cancelled.signal, target.platform);
                 if (token.isCancellationRequested) {
                     break;
                 }
@@ -817,9 +867,14 @@ export class TestExplorer implements vscode.Disposable {
                     items.forEach(item => { run.errored(item, new vscode.TestMessage(buildFailure(output))); status?.result(item.id); });
                     continue;
                 }
-                // Evaluated before its first restore: how its tests run (Microsoft.Testing.Platform or VSTest) is known now
-                if (state.project.notRestored) {
-                    state.project = await this.deps.evaluate(state.project.projectPath, configuration, state.project.targetFramework).catch(() => undefined) ?? state.project;
+                // Evaluated before its first restore: how its tests run (Microsoft.Testing.Platform or VSTest) is known now.
+                // Evaluated for another configuration or platform (the grid changed since): its test app is another one
+                if (state.project.notRestored || state.target !== buildKey(target)) {
+                    const evaluated = await this.deps.evaluate(state.project.projectPath, target.configuration, state.project.targetFramework, target.platform).catch(() => undefined);
+                    if (evaluated) {
+                        state.project = evaluated;
+                        state.target = buildKey(target);
+                    }
                 }
                 // Not discovered for this build yet (never built, or a framework not built before): discover first,
                 // so the results have tests to go to and the tree fills in
@@ -851,6 +906,7 @@ export class TestExplorer implements vscode.Disposable {
             }
         } finally {
             cancelListener.dispose();
+            linked.dispose();
             status?.end();
             run.end();
         }
@@ -898,7 +954,8 @@ export class TestExplorer implements vscode.Disposable {
             if (coverage.answers.get(project.projectPath) === 'added') {
                 // Added after this run's build: built again with it; a failed build is reported as run() does (not run on the old build)
                 let output = '';
-                const built = await this.deps.build(project.projectPath, BuildConfiguration.active, text => { output += text; run.appendOutput(terminal(text)); }, project.targetFramework, signal);
+                const target = this.targetOf(project.projectPath);
+                const built = await this.deps.build(project.projectPath, target.configuration, text => { output += text; run.appendOutput(terminal(text)); }, project.targetFramework, signal, target.platform);
                 if (token.isCancellationRequested) {
                     return;
                 }
@@ -1082,7 +1139,7 @@ export class TestExplorer implements vscode.Disposable {
         const trxFileName = 'results.trx';
         const args = vstestCoverageArgs({
             projectPath: project.projectPath,
-            configuration: BuildConfiguration.active,
+            ...this.targetOf(project.projectPath),
             targetFramework: project.targetFramework,
             collector: withCoverage.collector === 'coverlet.collector' ? 'coverlet.collector' : 'vstest',
             settingsFile: project.runSettingsPath ?? coverageDeps.solutionRunSettings(),

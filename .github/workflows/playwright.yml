@@ -18,6 +18,10 @@ on:
         description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace": the logs of every window are kept as an artifact (empty: none)'
         required: false
         default: ''
+      repeat:
+        description: 'Runs of each check (a flaky check: 5 runs in one dispatch); checks x runs per system must stay within 256'
+        required: false
+        default: '1'
 
 permissions:
   contents: read
@@ -30,18 +34,21 @@ jobs:
       timeouts: ${{ steps.list.outputs.timeouts }}
       linux: ${{ steps.list.outputs.linux }}
       windows: ${{ steps.list.outputs.windows }}
+      runs: ${{ steps.list.outputs.runs }}
     steps:
       - uses: actions/checkout@v7
       - id: list
         env:
           CHECKS: ${{ inputs.checks }}
           OS: ${{ inputs.os }}
+          REPEAT: ${{ inputs.repeat }}
         run: |
           if [ -z "$CHECKS" ]; then CHECKS=$(cd src/test/e2e && ls check-*.mjs); fi
           echo "checks=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c .)" >> "$GITHUB_OUTPUT"
-          # The job limit of each check: its time budget (budgets.json, which run-check.mjs enforces) + 8 minutes for the setup
+          # The job limit of each check: its time budget (budgets.json, which run-check.mjs enforces) + 10 minutes for the setup
           # (up to 5 min on Windows) and the screenshots; a hang in the setup then also ends early
-          echo "timeouts=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c --slurpfile b src/test/e2e/budgets.json 'map({key: ., value: (($b[0][.] // $b[0].default) + 8)}) | from_entries')" >> "$GITHUB_OUTPUT"
+          echo "timeouts=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c --slurpfile b src/test/e2e/budgets.json 'map({key: ., value: (($b[0][.] // $b[0].default) + 10)}) | from_entries')" >> "$GITHUB_OUTPUT"
+          echo "runs=$(seq 1 "${REPEAT:-1}" | jq -s -c .)" >> "$GITHUB_OUTPUT"
           if [ "$OS" != windows-latest ]; then echo 'linux=true' >> "$GITHUB_OUTPUT"; fi
           if [ "$OS" != ubuntu-latest ]; then echo 'windows=true' >> "$GITHUB_OUTPUT"; fi
 
@@ -55,6 +62,7 @@ jobs:
       os: ubuntu-latest
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
+      runs: ${{ needs.list.outputs.runs }}
       log: ${{ inputs.log }}
 
   windows:
@@ -65,4 +73,5 @@ jobs:
       os: windows-latest
       checks: ${{ needs.list.outputs.checks }}
       timeouts: ${{ needs.list.outputs.timeouts }}
+      runs: ${{ needs.list.outputs.runs }}
       log: ${{ inputs.log }}
