@@ -19,7 +19,7 @@
         "noUnusedParameters": true,
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
-        "types": ["node", "jest"]
+        "types": ["node", "vitest/globals"]
     },
     "exclude": ["node_modules", "out", "src/test/e2e"]
 }

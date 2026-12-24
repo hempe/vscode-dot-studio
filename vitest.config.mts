@@ -13,6 +13,8 @@ export default defineConfig({
     test: {
         root,
         environment: 'jsdom',
+        // describe/it/expect/vi without an import, as in Jest (and Testing Library's automatic cleanup after each test needs a global afterEach)
+        globals: true,
         include: ['src/**/*.{test,spec}.{ts,tsx}'],
         // The Playwright checks (src/test/e2e, run with its run.sh) are no Vitest tests
         exclude: ['**/node_modules/**', 'src/test/e2e/**'],
