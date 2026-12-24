@@ -40,12 +40,12 @@ describe('NuGet manager', () => {
     it('data of the last time is shown but read-only until the new data comes', () => {
         render(<App />);
         post({ type: 'nugetData', payload: { installedPackages: [pkg('Serilog')], projects: [project], searchResults: [], stale: true } });
-        expect(screen.getByRole('status').textContent).toContain('Showing the last result');
+        expect(screen.getAllByRole('status').map(status => status.textContent).join()).toContain('Showing the last result');
         expect(screen.getAllByText('Serilog').length).toBeGreaterThan(0);
         expect(screen.getAllByPlaceholderText('Initializing...').length).toBeGreaterThan(0);
 
         post({ type: 'nugetData', payload: { installedPackages: [pkg('Serilog')], projects: [project], searchResults: [] } });
-        expect(screen.queryByRole('status')).toBeNull();
+        expect(screen.getAllByRole('status').map(status => status.textContent).join()).not.toContain('Showing the last result');
         expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
     });
 

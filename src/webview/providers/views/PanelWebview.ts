@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { allScrollbarsCss } from './scrollbar';
+import { accessibilityCss } from './accessibilityCss';
 import { getNonce } from './nonce';
 import { webviewL10n, webviewLanguage } from '../../../core/i18n';
 
@@ -104,10 +105,11 @@ export class PanelWebview {
         table.grid tr:hover td { background: var(--vscode-list-hoverBackground); }
         input[type=checkbox]:focus-visible, button.action:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
         a.link { color: var(--vscode-textLink-foreground); cursor: pointer; }
+        ${accessibilityCss()}
     </style>
 </head>
 <body>
-    <div id="root"></div>
+    <main id="root"></main>
     <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

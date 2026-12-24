@@ -59,12 +59,53 @@ describe('Error List', () => {
 
     it('filters a column by its values', () => {
         renderList();
-        fireEvent.click(screen.getByLabelText('Filter project'));
-        const menu = screen.getByRole('menu');
+        fireEvent.click(screen.getByRole('button', { name: 'Filter Project' }));
+        const menu = screen.getByRole('group', { name: 'Filter Project' });
         fireEvent.click(within(menu).getByLabelText('Api'));
         expect(codes()).toEqual(['CS0168']);
         fireEvent.click(within(menu).getByLabelText('(Select all)'));
         expect(codes()).toHaveLength(4);
+    });
+
+    // #94: keyboard only and screen readers
+    it('the sort headers take the focus and sort with Enter and Space', () => {
+        renderList();
+        const sort = screen.getByRole('button', { name: 'Sort by Code' });
+        expect(sort.tabIndex).toBe(0);
+        fireEvent.keyDown(sort, { key: 'Enter' });
+        expect(codes()).toEqual(['CA1822', 'CS0103', 'CS0168', 'IDE0090']);
+        fireEvent.keyDown(sort, { key: ' ' });
+        expect(codes()).toEqual(['IDE0090', 'CS0168', 'CS0103', 'CA1822']);
+    });
+
+    it('Escape closes a column filter and gives the focus back to its button', () => {
+        renderList();
+        const button = screen.getByRole('button', { name: 'Filter Code' });
+        fireEvent.click(button);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        const group = screen.getByRole('group', { name: 'Filter Code' });
+        fireEvent.keyDown(within(group).getByLabelText('(Select all)'), { key: 'Escape' });
+        expect(screen.queryByRole('group', { name: 'Filter Code' })).toBeNull();
+        expect(document.activeElement).toBe(button);
+    });
+
+    it('Up, Down, Home and End move between the rows', () => {
+        renderList();
+        const [, first, second, , last] = screen.getAllByRole('row');
+        first.focus();
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(second);
+        fireEvent.keyDown(second, { key: 'ArrowUp' });
+        expect(document.activeElement).toBe(first);
+        fireEvent.keyDown(first, { key: 'End' });
+        expect(document.activeElement).toBe(last);
+        fireEvent.keyDown(last, { key: 'Home' });
+        expect(document.activeElement).toBe(first);
+    });
+
+    it('a row\'s severity icon has a name, not only its colour', () => {
+        renderList();
+        expect(screen.getAllByRole('img').map(icon => icon.getAttribute('aria-label'))).toEqual(['Error', 'Warning', 'Message', 'Warning']);
     });
 
     it('hides severities whose toggle is off and sends toggles to the extension', () => {

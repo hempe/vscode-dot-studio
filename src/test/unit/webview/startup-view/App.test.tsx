@@ -51,13 +51,13 @@ describe('Configure Startup Projects App', () => {
         const sent = setup(state());
         expect(sent).toEqual([{ type: 'ready' }]);
         expect((screen.getByLabelText('Single startup project', { selector: 'input' }) as HTMLInputElement).checked).toBe(true);
-        expect(screen.getByRole('button', { name: 'Single startup project' }).textContent).toContain('Shop.Web');
+        expect(screen.getByRole('combobox', { name: 'Single startup project' }).textContent).toContain('Shop.Web');
         expect(screen.queryByLabelText('Profile name')).toBeNull();
     });
 
     it('the dropdown lists the startable projects and posts setSingle', () => {
         const sent = setup(state());
-        fireEvent.click(screen.getByRole('button', { name: 'Single startup project' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Single startup project' }));
         expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['Shop.Web', 'Shop.Worker']);
         fireEvent.click(screen.getByRole('option', { name: 'Shop.Worker' }));
         expect(last(sent)).toEqual({ type: 'setSingle', project: 'Shop.Worker/Shop.Worker.csproj' });

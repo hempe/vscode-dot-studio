@@ -106,19 +106,19 @@ describe('languages, as Visual Studio\'s language filter (#195)', () => {
     ];
     const rows = () => within(screen.getByRole('listbox', { name: 'Templates' })).getAllByRole('option').map(o => o.textContent);
     const pickLanguage = (label: string) => {
-        fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Language' }));
         fireEvent.click(within(screen.getByRole('listbox', { name: 'Language' })).getByText(label));
     };
 
     it('starts with the language used last and lists that language\'s templates (and those without a language)', () => {
         renderWizard({ ...projectInit, templates, language: 'VB' });
-        expect(screen.getByRole('button', { name: 'Language' })).toHaveTextContent('Visual Basic');
+        expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('Visual Basic');
         expect(rows()).toEqual(['Solution FileSolution', 'Console AppVisual Basic · Common, Console', 'Class LibraryVisual Basic · Common, Library']);
     });
 
     it('offers All languages and C#, F#, Visual Basic in Visual Studio\'s order; each language\'s template is its own entry', () => {
         renderWizard({ ...projectInit, templates, language: 'C#' });
-        fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Language' }));
         expect(within(screen.getByRole('listbox', { name: 'Language' })).getAllByRole('option').map(o => o.textContent))
             .toEqual(['All languages', 'C#', 'F#', 'Visual Basic']);
         fireEvent.click(within(screen.getByRole('listbox', { name: 'Language' })).getByText('All languages'));
@@ -139,7 +139,7 @@ describe('languages, as Visual Studio\'s language filter (#195)', () => {
 
     it('shows all languages when the one used last has no templates, and no filter for one language or for items', () => {
         renderWizard({ ...projectInit, templates, language: 'Q#' });
-        expect(screen.getByRole('button', { name: 'Language' })).toHaveTextContent('All languages');
+        expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('All languages');
         cleanup();
         renderWizard(projectInit);
         expect(screen.queryByRole('button', { name: 'Language' })).toBeNull();

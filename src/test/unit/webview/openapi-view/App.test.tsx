@@ -81,7 +81,7 @@ describe('OpenAPI form', () => {
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Configure OpenAPI Reference: pets.json');
         expect(input('URL').readOnly).toBe(true);
         expect(screen.queryByRole('button', { name: 'Browse...' })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Code generation language' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Code generation language' }));
         fireEvent.click(screen.getAllByRole('option').find(option => option.textContent === 'TypeScript')!);
         fireEvent.click(finish());
         expect(saves(sent)[0]).toEqual(expect.objectContaining({ settings: { namespace: 'A', className: '', codeGenerator: 'NSwagTypeScript', options: '' } }));

@@ -97,7 +97,7 @@ Moving a file below a file that uses it breaks the build, as in Visual Studio (`
 
 ## Keyboard
 
-Click a node or use the arrow keys: Up/Down move, Right expands, Left collapses or goes to the parent, Enter opens a file or expands a node, Home/End go to the first/last node. Type a name to jump to it, like in Visual Studio.
+Click a node or use the arrow keys: Up/Down move, Right expands (on an expanded node it goes to its first child), Left collapses or goes to the parent, Enter opens a file or expands a node, Space selects the node, Home/End go to the first/last node, Page Up/Page Down move ten nodes. Type a name to jump to it, like in Visual Studio. Screen readers read the tree as VS Code's own trees: see [Accessibility](accessibility.md).
 
 | Key | Command |
 |---|---|

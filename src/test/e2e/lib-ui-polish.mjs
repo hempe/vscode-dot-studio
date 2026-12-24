@@ -116,6 +116,8 @@ export function auditPage({ base, scope, contrastOnly }) {
     const overflowing = [];
     for (const el of all) {
         const style = getComputedStyle(el);
+        // text only for screen readers (a 1 px box clipped away on purpose: the tree's ", 2 warnings", #94) is not shown
+        if (el.closest('.visually-hidden')) continue;
         // a push button whose label wrapped and runs out of its height (a fixed height and a narrow window)
         if (el.matches('button, [role=button]') && el.scrollHeight > el.clientHeight + 2 && ownText(el)) {
             add('clipped', el, `label ${el.scrollHeight}px tall in a button of ${el.clientHeight}px (it wrapped)`);

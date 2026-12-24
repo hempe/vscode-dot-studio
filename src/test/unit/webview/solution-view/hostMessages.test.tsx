@@ -54,7 +54,7 @@ const recorded: { [K in SolutionUiCmd['type']]: Recorded<Extract<SolutionUiCmd, 
             },
         },
         loaded: true,
-        shows: container => expect(container.querySelector('[aria-label="Solution Configuration"]')?.textContent).toBe('Release | x64'),
+        shows: container => expect(container.querySelector('[aria-label^="Solution Configuration"]')?.textContent).toBe('Release | x64'),
     },
     addTemporaryNode: {
         message: { type: 'addTemporaryNode', payload: { nodeId: id('new'), nodeType: 'file', parentNodeId: id('project') } }, loaded: true,

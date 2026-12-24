@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { t } from '../../shared/i18n';
 
 interface TwoPanelProps<T> {
@@ -12,6 +12,17 @@ interface TwoPanelProps<T> {
 
 /** The list on the left and the details of the selected package on the right, as in every tab of the manager */
 export function TwoPanel<T>({ left, onKeyDown, selection, children }: TwoPanelProps<T>) {
+    // The list keeps the focus while Up and Down move the selection: the selected row is its active descendant, so a screen reader
+    // reads it (the rows are in the list boxes of PackageList, one per section)
+    const list = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const selected = list.current?.querySelector<HTMLElement>('[role=option][aria-selected=true]');
+        if (selected?.id) {
+            list.current?.setAttribute('aria-activedescendant', selected.id);
+        } else {
+            list.current?.removeAttribute('aria-activedescendant');
+        }
+    });
     return (
         // minWidth 0 on the row and both columns: a long unbroken word (a commit URL in a description, an author) must not widen the
         // list beyond its 40% and push the details out of view (#111)
@@ -32,6 +43,9 @@ export function TwoPanel<T>({ left, onKeyDown, selection, children }: TwoPanelPr
                     overscrollBehavior: 'contain',
                     maxHeight: '100%'
                 }}
+                ref={list}
+                role="group"
+                aria-label={t('Packages')}
                 tabIndex={0}
                 onKeyDown={onKeyDown}
             >
