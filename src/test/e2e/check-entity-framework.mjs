@@ -213,7 +213,7 @@ try {
         check('the terminal ran dotnet ef migrations add with the project and the context', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
         // Like Visual Studio's Add-Migration (#157): the new migration opens, not its Designer file
         await checkEventually('the new migration opens in the editor (the active tab), not its .Designer.cs',
-            async () => (await win.locator('.editor-group-container.active .tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim(),
+            async () => (await win.locator('.editor-group-container.active .tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim(),
             tab => tab === migrationFile('Initial'), { timeout: 30000 });
         check('no tab of the Designer file', !(await editorTabs(win)).some(t => /\.Designer\.cs$/.test(t)), JSON.stringify(await editorTabs(win)));
 

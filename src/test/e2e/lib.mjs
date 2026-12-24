@@ -1251,18 +1251,6 @@ export async function printDragLog(frame, label) {
     console.log(`  (drag log, ${label}: ${text || 'nothing'})`);
 }
 
-/**
- * Prints what the page and the tree logged for the last drag (#185: on the Windows runner a drop sometimes never reached the extension),
- * one line, and forgets it; `label` names the drag; `frame`: the tree's frame or a locator in it. dragover is logged by the tree only when its row or effect changes.
- */
-export async function printDragLog(frame, label) {
-    const entries = await frame.evaluate(() => { const taken = window.__shinobiDragLog; if (taken) window.__shinobiDragLog = []; return taken; }).catch(e => [{ error: String(e) }]);
-    if (!entries) return; // recordDragEvents was not called in that frame
-    const t0 = entries[0]?.t ?? 0;
-    const text = entries.map(({ t, page, event, ...rest }) => `${(t ?? t0) - t0} ${page ? `page:${page}` : `tree:${event}`} ${JSON.stringify(rest)}`).join(' | ');
-    console.log(`  (drag log, ${label}: ${text || 'nothing'})`);
-}
-
 /** The effects recorded over the row with this name, without repeats in a row (`['move']`, `['none']`) */
 export const effectsOver = (events, name) => events.over.filter(e => e.name === name).map(e => e.effect).filter((e, i, all) => i === 0 || all[i - 1] !== e);
 

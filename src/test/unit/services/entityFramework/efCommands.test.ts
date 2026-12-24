@@ -71,10 +71,10 @@ describe('runEfForm with EF Core', () => {
         await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => undefined, findMigration }));
         await runEfForm('updateDatabase', values(), [], deps({ findMigration }));
         await runEfForm('removeMigration', values(), [], deps({ findMigration }));
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: asserts that nothing opens; the open after the task is microtasks only, all done before this macrotask
         expect(findMigration).not.toHaveBeenCalled();
         await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps());
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: as above
         expect(calls.filter(call => call.startsWith('open'))).toEqual([]);
     });
 

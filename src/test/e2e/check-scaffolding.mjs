@@ -294,7 +294,7 @@ try {
         const line = 'builder.Services.AddDbContext<ShopWebContext>(options => options.UseSqlite(connectionString));';
         const alert = wiz.locator('.error[role=alert]');
         let text = '';
-        await until(async () => (text = await alert.innerText().catch(() => '')).includes(line), 60);
+        await until(async () => (text = await alert.innerText({ timeout: 1000 }).catch(() => '')).includes(line), 60);
         check('the tab says ShopWebContext is not registered and which line to add to Program.cs',
             /Program\.cs registers Identity with AddEntityFrameworkStores<ShopWebContext>\(\) but does not register ShopWebContext/.test(text) && text.includes(line), text);
         check('the generator did not run (no controller written)', !existsSync(join(web, 'AuditEntriesController.cs')));

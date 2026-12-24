@@ -10,7 +10,7 @@
 // started leave that tree (a detached start, a parent that has ended) and kept running after a budget kill (check-aspire.mjs, Linux,
 // 1.6 release run). The processes of the check's run are also those whose environment has SHINOBI_CHECK_RUN of this run (Linux: every
 // process the check starts inherits it, DCP and its services too) or whose command line or working folder is in a work folder the check
-// announced (lib.mjs's launch() sends it over the IPC channel; Windows has no other way to tell: another process's environment is not
+// announced (lib.mjs's launch sends it over the IPC channel; Windows has no other way to tell: another process's environment is not
 // readable there, and a process whose parent has ended keeps a parent id that leads nowhere).
 import { execFileSync, spawn } from 'node:child_process';
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
