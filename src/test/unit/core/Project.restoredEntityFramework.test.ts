@@ -3,7 +3,6 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { setImmediate as realImmediate } from 'timers';
 
 type Handler = (uri: { fsPath: string }) => unknown;
 const watchers: { pattern: unknown; create: Handler[]; change: Handler[]; remove: Handler[] }[] = [];
@@ -63,18 +62,14 @@ describe('Entity Framework from the restored packages (#206)', () => {
     let assetsPath: string;
     let project: Project | undefined;
 
-    const settle = async () => {
-        for (let i = 0; i < 20; i++) {
-            await new Promise(resolve => realImmediate(resolve));
-        }
-    };
     const open = async () => {
         project = new Project(projectPath, { name: 'Dal', path: 'Dal.csproj', guid: 'g', typeGuid: 't' } as never);
         await project.ready;
         return project;
     };
     const assetsWatcher = () => watchers.find(entry => (entry.pattern as { pattern?: string }).pattern === 'obj/project.assets.json');
-    const fire = async (list: Handler[]) => { await Promise.all(list.map(handler => handler({ fsPath: assetsPath }))); await settle(); };
+    // The handlers return the read of project.assets.json they start: awaiting them is waiting for that read (no fixed number of ticks)
+    const fire = async (list: Handler[]) => { await Promise.all(list.map(handler => handler({ fsPath: assetsPath }))); };
 
     beforeEach(() => {
         watchers.length = 0;

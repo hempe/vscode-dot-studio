@@ -250,7 +250,8 @@ export class Project {
 
         // A restore (re)writes project.assets.json: Entity Framework that another package brings in shows up then (#206)
         const assets = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(projectDir, 'obj/project.assets.json'));
-        const restored = () => { void this.restoreChanged(); };
+        // Returns the read (VS Code ignores it) so that whoever fires the event can wait for it
+        const restored = () => this.restoreChanged();
         assets.onDidCreate(restored, this, this._disposables);
         assets.onDidChange(restored, this, this._disposables);
         assets.onDidDelete(restored, this, this._disposables);
