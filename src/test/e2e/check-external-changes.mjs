@@ -14,9 +14,12 @@
 // the check prints where it is. Runs without the C# extension (the Error List is the build's); CSHARP=1 adds it (live diagnostics too).
 import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, part, rowByName } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, part, rowByName, appFramework } from './lib.mjs';
 import { treeMatchesDisk, openErrorList, same, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const BURST = Number(process.env.BURST ?? 40);
 const classText = (name, body = '') => `namespace Shop.Core.Orders;\n\npublic class ${name}\n{\n${body}}\n`;
@@ -87,7 +90,7 @@ try {
     await part('the Error List after builds with changes from outside', async () => {
         writeFileSync(join(orders, 'Broken.cs'), classText('Broken', '    public int Value = "not a number";\n'));
         writeFileSync(join(orders, 'Doomed.cs'), classText('Doomed', '    public int Value = "not a number either";\n'));
-        const dll = join(core, 'bin/Debug/net10.0/Shop.Core.dll');
+        const dll = join(core, `bin/Debug/${tfm}/Shop.Core.dll`);
         await win.keyboard.press('Control+Shift+b');
         const listed = await openErrorList(win);
         await checkEventually('the build lists both errors (Broken.cs, Doomed.cs) and the two warnings', listed,

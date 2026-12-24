@@ -14,8 +14,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, findFrame, editorTabs, part, check, settle, solutionToolbar, chinese, zh,
-} from './lib.mjs';
+    prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, findFrame, editorTabs, part, check, settle, solutionToolbar, chinese, zh, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const resx = '<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>\n'
     + '  <resheader name="version"><value>2.0</value></resheader>\n  <data name="Hello" xml:space="preserve"><value>Hello</value></data>\n</root>\n';
@@ -26,10 +28,10 @@ const ws = prepareWorkspace({}, {
     'src/Shop.Core/debugonly.txt': 'debug\n',
     'src/Shop.Core/Excluded.txt': 'excluded\n',
     'src/Shop.Wpf/Shop.Wpf.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <OutputType>WinExe</OutputType>\n'
-        + '    <TargetFramework>net10.0-windows</TargetFramework>\n    <UseWPF>true</UseWPF>\n    <EnableWindowsTargeting>true</EnableWindowsTargeting>\n  </PropertyGroup>\n\n</Project>\n',
+        + `    <TargetFramework>${tfm}-windows</TargetFramework>\n    <UseWPF>true</UseWPF>\n    <EnableWindowsTargeting>true</EnableWindowsTargeting>\n  </PropertyGroup>\n\n</Project>\n`,
     'src/Shop.Wpf/MainWindow.xaml': '<Window x:Class="Shop.Wpf.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Shop" />\n',
-    'src/Shop.Multi/Shop.Multi.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>\n  </PropertyGroup>\n\n'
-        + '  <ItemGroup>\n    <None Update="ten.json" Condition="\'$(TargetFramework)\' == \'net10.0\'">\n      <CopyToOutputDirectory>Always</CopyToOutputDirectory>\n    </None>\n'
+    'src/Shop.Multi/Shop.Multi.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFrameworks>${tfm};net8.0</TargetFrameworks>\n  </PropertyGroup>\n\n`
+        + `  <ItemGroup>\n    <None Update="ten.json" Condition="'$(TargetFramework)' == '${tfm}'">\n      <CopyToOutputDirectory>Always</CopyToOutputDirectory>\n    </None>\n`
         + '    <None Update="eight.json" Condition="\'$(TargetFramework)\' == \'net8.0\'">\n      <CopyToOutputDirectory>Always</CopyToOutputDirectory>\n    </None>\n  </ItemGroup>\n\n</Project>\n',
     'src/Shop.Multi/ten.json': '{}\n',
     'src/Shop.Multi/eight.json': '{}\n',
@@ -177,8 +179,8 @@ try {
         await expandPath(win, tree, ['Shop.Multi']);
         await f4(tree, 'ten.json');
         page = await tabOf('ten.json', 'Shop.Multi');
-        check('MSBuild answers for net10.0;net8.0', !!page && await evaluated(page) && /None/.test(await shown(page, 'item-type')), page && await page.locator('body').innerText());
-        check('a value under net10.0 (the first) shows: Copy always', /Copy always/.test(await shown(page, 'metadata-CopyToOutputDirectory')), await shown(page, 'metadata-CopyToOutputDirectory'));
+        check(`MSBuild answers for ${tfm};net8.0`, !!page && await evaluated(page) && /None/.test(await shown(page, 'item-type')), page && await page.locator('body').innerText());
+        check(`a value under ${tfm} (the first) shows: Copy always`, /Copy always/.test(await shown(page, 'metadata-CopyToOutputDirectory')), await shown(page, 'metadata-CopyToOutputDirectory'));
         await f4(tree, 'eight.json');
         page = await tabOf('eight.json', 'Shop.Multi');
         await evaluated(page);

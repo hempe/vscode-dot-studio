@@ -13,9 +13,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     tempRoot, launch, openSolutionExplorer, expandPath, check, part, runCommand, answerFileDialog, writeSln, modal, screenshotFailure,
-    waitForToast, quickItems, editorTabs,
-} from './lib.mjs';
+    waitForToast, quickItems, editorTabs, appFramework } from './lib.mjs';
 import { expect } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 4; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await new Promise(r => setTimeout(r, 250)); } return false; };
 
@@ -30,7 +32,7 @@ function workspace(name) {
 /** A console project `dir/Name/Name.csproj` */
 function project(dir, name) {
     mkdirSync(join(dir, name), { recursive: true });
-    writeFileSync(join(dir, name, `${name}.csproj`), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+    writeFileSync(join(dir, name, `${name}.csproj`), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`);
     writeFileSync(join(dir, name, 'Program.cs'), `System.Console.WriteLine("${name}");\n`);
 }
 

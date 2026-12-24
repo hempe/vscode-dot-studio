@@ -12,8 +12,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, findFrame, editorTabs, part, check, sh, settle,
-} from './lib.mjs';
+    prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, findFrame, editorTabs, part, check, sh, settle, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareWorkspace({}, {
     'src/Shop.Core/data.json': '{ "data": 1 }\n',
@@ -225,8 +227,8 @@ try {
     await part('dotnet build', async () => {
         const output = await sh(ws, `dotnet build src/Shop.Web/Shop.Web.csproj -nologo -v q -clp:NoSummary && echo BUILD-OK`);
         check('dotnet build of Shop.Web (and Shop.Core) passes', /BUILD-OK/.test(output), output.slice(-1500));
-        const coreBin = join(ws.folder, 'src', 'Shop.Core', 'bin', 'Debug', 'net10.0');
-        const webBin = join(ws.folder, 'src', 'Shop.Web', 'bin', 'Debug', 'net10.0');
+        const coreBin = join(ws.folder, 'src', 'Shop.Core', 'bin', 'Debug', tfm);
+        const webBin = join(ws.folder, 'src', 'Shop.Web', 'bin', 'Debug', tfm);
         check('data.json (Copy always) is copied to Shop.Core\'s output', existsSync(join(coreBin, 'data.json')));
         check('shared.json (linked, Copy if newer) is copied to Shop.Core\'s output', existsSync(join(coreBin, 'shared.json')));
         check('logo.txt (Do not copy) is not', !existsSync(join(coreBin, 'Resources', 'logo.txt')));

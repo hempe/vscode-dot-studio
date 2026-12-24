@@ -26,11 +26,13 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join, relative } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, editorTabs, isolateHome, sh, settle, part, check,
-    readText, waitForFileContent, sampleFramework,
-} from './lib.mjs';
+    readText, waitForFileContent, appFrameworkMajor, appFramework } from './lib.mjs';
 
-// The fixture's framework major (10; PW_TFM moves it): the Identity packages follow it
-const major = /^net(\d+)\./.exec(sampleFramework())?.[1] ?? '10';
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
+
+// The fixture's framework major (retargeted to appFramework()): the Identity packages follow it
+const major = appFrameworkMajor();
 
 const ws = prepareFixture('entity-framework', {}, {
     'Shop.Web/Controllers/readme.txt': 'Controllers go here.\n',
@@ -40,7 +42,7 @@ const ws = prepareFixture('entity-framework', {}, {
     'Shop.Generators/Shop.Generators.csproj': '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework></PropertyGroup></Project>\n',
     'Shop.Generators/BuildInfoGenerator.cs': 'namespace Shop.Generators\n{\n    public class BuildInfoGenerator { }\n}\n',
     // A web project without Entity Framework, for a new DbContext with PostgreSQL and with SQL Server (appsettings.json gets their connection strings)
-    'Shop.Api/Shop.Api.csproj': '<Project Sdk="Microsoft.NET.Sdk.Web">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n\n</Project>\n',
+    'Shop.Api/Shop.Api.csproj': `<Project Sdk="Microsoft.NET.Sdk.Web">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n\n</Project>\n`,
     'Shop.Api/Program.cs': 'var builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddControllers();\n\nvar app = builder.Build();\napp.MapControllers();\napp.Run();\n',
     'Shop.Api/Order.cs': 'namespace Shop.Api;\n\npublic class Order\n{\n    public int Id { get; set; }\n    public string Name { get; set; } = "";\n}\n',
     'Shop.Api/appsettings.json': '{\n  "Logging": {\n    "LogLevel": {\n      "Default": "Information"\n    }\n  }\n}\n',
@@ -306,6 +308,7 @@ try {
         await waitForFileContent(programFile, text => text.includes(line));
         await wiz.getByRole('button', { name: 'Add', exact: true }).click();
         await expectFiles('API Controller with actions, using Entity Framework (after Identity, its DbContext registered)', ['AuditEntriesController.cs'], 'Shop.Web');
+        if (!existsSync(join(web, 'AuditEntriesController.cs'))) console.log(`note: the tab says: ${(await wiz.locator('body').innerText({ timeout: 2000 }).catch(() => '(nothing)')).slice(-1500)}`);
     });
 
     /** The tool question when a part runs on its own (PARTS=...): the tool for the repository */
@@ -318,13 +321,13 @@ try {
     };
 
     // A new DbContext with PostgreSQL and with SQL Server, in Shop.Api (a web project without Entity Framework, so its Program.cs is as
-    // `dotnet new` leaves it): the packages asked for and added (the provider's among them), the generator writes the class, registers it
+    // `dotnet new` leaves it; its packages follow its framework's major): the packages asked for and added (the provider's among them), the generator writes the class, registers it
     // with that provider in Program.cs and adds its connection string to appsettings.json. Not in Shop.Web: after Identity there the
     // generator could not create a new DbContext: Identity leaves its own DbContext unregistered there (#151)
     const api = join(ws.folder, 'Shop.Api');
     for (const [provider, contextName, packageText, use] of [
-        ['PostgreSQL', 'ShopPgContext', /Npgsql\.EntityFrameworkCore\.PostgreSQL 10\.\d+\.\d+/, /UseNpgsql\(/],
-        ['SQL Server', 'ShopSqlContext', /Microsoft\.EntityFrameworkCore\.SqlServer 10\.\d+\.\d+/, /UseSqlServer\(/],
+        ['PostgreSQL', 'ShopPgContext', new RegExp(String.raw`Npgsql\.EntityFrameworkCore\.PostgreSQL ${major}\.\d+\.\d+`), /UseNpgsql\(/],
+        ['SQL Server', 'ShopSqlContext', new RegExp(String.raw`Microsoft\.EntityFrameworkCore\.SqlServer ${major}\.\d+\.\d+`), /UseSqlServer\(/],
     ]) {
         await part(`new DbContext with ${provider}`, async () => {
             const wiz = await openScaffolder('Shop.Api', 'API Controller with actions, using Entity Framework');

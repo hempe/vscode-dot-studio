@@ -8,11 +8,13 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
     prepareWorkspace, launch, openSolutionExplorer, rowByName, settle, check, part, runCommand, pickQuick, waitForToast, clearToasts, toasts,
-    editorTabs, screenshotFailure, quickInput,
-} from './lib.mjs';
+    editorTabs, screenshotFailure, quickInput, appFramework } from './lib.mjs';
 import { logText, cursorOnName } from './lib-refactor.mjs';
 
-const project = references => `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n${references}</Project>\n`;
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
+
+const project = references => `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n${references}</Project>\n`;
 const ws = prepareWorkspace({ 'dotnet.defaultSolution': 'Contoso.slnx' }, {
     'Other.slnx': '<Solution>\n  <Project Path="Other/App/App.csproj" />\n  <Project Path="Other/Lib/Lib.csproj" />\n</Solution>\n',
     'Other/Lib/Lib.csproj': project(''),

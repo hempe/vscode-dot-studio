@@ -9,10 +9,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, settle, check, part, expandPath, rowByName, contextMenu, runCommand, quickItems,
-    findFrame, startFeed, sh, waitForToast, clearToasts, modal, terminalText, tempRoot,
-} from './lib.mjs';
+    findFrame, startFeed, sh, waitForToast, clearToasts, modal, terminalText, tempRoot, appFramework } from './lib.mjs';
 import { search, selectPackage, button, openTab, text, until, closeEditors } from './cpm-lib.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 // One local package for the manager (nuget.org stays a source: the fixture's Newtonsoft.Json and the reference assemblies come from it)
 const feedDir = mkdtempSync(join(tempRoot, 'shinobi-pw-feed-'));
@@ -51,7 +53,7 @@ try {
             });
 
             await part(`[${format}] Build`, async () => {
-                const outputs = ['Legacy.App/bin/Debug/net48/Legacy.App.exe', 'Multi.Lib/bin/Debug/net48/Multi.Lib.dll', 'Multi.Lib/bin/Debug/net10.0/Multi.Lib.dll'];
+                const outputs = ['Legacy.App/bin/Debug/net48/Legacy.App.exe', 'Multi.Lib/bin/Debug/net48/Multi.Lib.dll', `Multi.Lib/bin/Debug/${tfm}/Multi.Lib.dll`];
                 await contextMenu(win, tree, 'NetFramework', ['Build']);
                 const built = await until(win, async () => outputs.every(file => existsSync(join(ws.folder, file))), 240);
                 check(`[${format}] Build on the solution writes ${outputs.join(', ')}`, built,
@@ -66,9 +68,9 @@ try {
                     await runCommand(win, 'Select Framework');
                     items = await quickItems(win);
                     await win.keyboard.press('Escape');
-                    return items.some(item => /\bnet48\b/.test(item)) && items.some(item => /\bnet10\.0\b/.test(item));
+                    return items.some(item => /\bnet48\b/.test(item)) && items.some(item => new RegExp(String.raw`\b${tfm.replace('.', '\\.')}\b`).test(item));
                 }, 60);
-                check(`[${format}] Select Framework lists net48 and net10.0 (Multi.Lib's)`, items.some(item => /\bnet48\b/.test(item)) && items.some(item => /\bnet10\.0\b/.test(item)), JSON.stringify(items));
+                check(`[${format}] Select Framework lists net48 and ${tfm} (Multi.Lib's)`, items.some(item => /\bnet48\b/.test(item)) && items.some(item => new RegExp(String.raw`\b${tfm.replace('.', '\\.')}\b`).test(item)), JSON.stringify(items));
             });
 
             await part(`[${format}] NuGet install and remove on Legacy.App`, async () => {

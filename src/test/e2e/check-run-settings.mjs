@@ -11,8 +11,11 @@
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand } from './lib.mjs';
+import { tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, appFramework } from './lib.mjs';
 import { testingView, hasResult, brief, watchAttach } from './lib-testing.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'RunSettings');
@@ -93,16 +96,16 @@ const files = {
   <DataCollectionRunSettings><DataCollectors><DataCollector friendlyName="XPlat Code Coverage" /></DataCollectors></DataCollectionRunSettings>
 </RunSettings>
 `,
-    'A/A.csproj': nunitProject('net10.0'),
+    'A/A.csproj': nunitProject(tfm),
     'A/SettingsTests.cs': nunitTests('A'),
     'A/SleepTests.cs': sleepTests('A'),
-    'B/B.csproj': nunitProject('net10.0'),
+    'B/B.csproj': nunitProject(tfm),
     'B/SettingsTests.cs': nunitTests('B'),
     'B/SleepTests.cs': sleepTests('B'),
     'C/C.csproj': nunitProject('net8.0'),
     'C/SettingsTests.cs': nunitTests('C'),
     'MR/MR.csproj': `<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableMSTestRunner>true</EnableMSTestRunner></PropertyGroup>
+  <PropertyGroup><TargetFramework>${tfm}</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableMSTestRunner>true</EnableMSTestRunner></PropertyGroup>
   <ItemGroup><PackageReference Include="MSTest" Version="4.0.1" /></ItemGroup>
 </Project>
 `,

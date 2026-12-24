@@ -13,9 +13,12 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execSync } from 'node:child_process';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, part, expandPath, contextMenu, runCommand, tempRoot, findFrame, waitForFileContent } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, settle, check, part, expandPath, contextMenu, runCommand, tempRoot, findFrame, waitForFileContent, appFramework } from './lib.mjs';
 import { testingView, brief, hasResult } from './lib-testing.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 async function contoso() {
     const ws = prepareWorkspace({});
@@ -215,7 +218,7 @@ async function theories() {
     const folder = join(work, 'Theories');
     const files = {
         'Theories.slnx': '<Solution>\n  <Project Path="Rows.Tests/Rows.Tests.csproj" />\n</Solution>\n',
-        'Rows.Tests/Rows.Tests.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <OutputType>Exe</OutputType>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="xunit.v3" Version="3.2.2" />\n    <Using Include="Xunit" />\n  </ItemGroup>\n</Project>\n',
+        'Rows.Tests/Rows.Tests.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n    <OutputType>Exe</OutputType>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="xunit.v3" Version="3.2.2" />\n    <Using Include="Xunit" />\n  </ItemGroup>\n</Project>\n`,
         'Rows.Tests/RowTests.cs': THEORIES,
         '.vscode/settings.json': '{}\n',
     };

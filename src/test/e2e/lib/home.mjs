@@ -103,8 +103,9 @@ process.on('exit', () => { try { rmSync(processHome, { recursive: true, force: t
  */
 export const refPacksCache = process.env.PW_REF_PACKS
     ?? (process.platform === 'linux' && existsSync('/var/tmp') ? '/var/tmp/shinobi-pw-ref-packs' : join(tempRoot, 'shinobi-pw-ref-packs'));
-/** The frameworks of the checks' projects whose packs the cache gets */
-const refPackFrameworks = ['net8.0', 'net10.0'];
+/** The frameworks of the checks' projects whose packs the cache gets: 8 and 10, and PW_TFM's (frameworks.mjs; unset, the SDK's own,
+ *  whose packs the SDK has) */
+const refPackFrameworks = () => [...new Set(['net8.0', 'net10.0', ...(/^net\d+\.\d+$/.test(process.env.PW_TFM ?? '') ? [process.env.PW_TFM] : [])])];
 let refPacksRestored = false;
 
 /** Restores a web project of each framework against nuget.org into refPacksCache (once per process): what the SDKs lack lands there; with
@@ -116,7 +117,7 @@ function restoreRefPacks() {
     const home = join(probe, 'home');
     mkdirSync(join(probe, 'app'), { recursive: true });
     mkdirSync(join(home, 'AppData', 'Roaming'), { recursive: true });
-    writeFileSync(join(probe, 'app', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFrameworks>${refPackFrameworks.join(';')}</TargetFrameworks></PropertyGroup></Project>\n`);
+    writeFileSync(join(probe, 'app', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFrameworks>${refPackFrameworks().join(';')}</TargetFrameworks></PropertyGroup></Project>\n`);
     writeFileSync(join(probe, 'app', 'nuget.config'), '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />\n  </packageSources>\n</configuration>\n');
     const env = {
         ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'),

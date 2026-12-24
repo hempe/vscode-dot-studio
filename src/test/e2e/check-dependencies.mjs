@@ -6,15 +6,18 @@
 // shows under Frameworks without a reload.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check, recordDragEvents, takeDragEvents } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, part, check, recordDragEvents, takeDragEvents, appFramework } from './lib.mjs';
 import { expect } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 /** Waits until fn() is truthy (expect.poll, up to `timeout` ms); resolves to whether it got so */
 const until = (fn, timeout = 10000) => expect.poll(fn, { timeout }).toBeTruthy().then(() => true, () => false);
 
 const library = framework => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${framework}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`;
 // Two more libraries in the solution: Old (net8.0) and Shop.Extra (net10.0)
-const ws = prepareWorkspace({}, { 'src/Old/Old.csproj': library('net8.0'), 'src/Shop.Extra/Shop.Extra.csproj': library('net10.0') });
+const ws = prepareWorkspace({}, { 'src/Old/Old.csproj': library('net8.0'), 'src/Shop.Extra/Shop.Extra.csproj': library(tfm) });
 const slnxPath = join(ws.folder, 'Contoso.slnx');
 writeFileSync(slnxPath, readFileSync(slnxPath, 'utf8').replace('<Folder Name="/src/">', '<Folder Name="/src/">\n    <Project Path="src/Old/Old.csproj" />\n    <Project Path="src/Shop.Extra/Shop.Extra.csproj" />'));
 const csproj = p => readFileSync(join(ws.folder, 'src', p), 'utf8');
@@ -113,7 +116,7 @@ try {
     const oldDependencies = row('Dependencies', all.slice(0, all.indexOf('Dependencies', all.indexOf('Old'))).filter(n => n === 'Dependencies').length);
     await drag(row('Shop.Core'), oldDependencies);
     const incompatible = await toast();
-    check('Shop.Core (net10.0) onto Old (net8.0): the SDK\'s message', /incompatible targeted frameworks/i.test(incompatible) && /net8\.0/.test(incompatible), incompatible);
+    check(`Shop.Core (${tfm}) onto Old (net8.0): the SDK's message`, /incompatible targeted frameworks/i.test(incompatible) && /net8\.0/.test(incompatible), incompatible);
     check('and Old.csproj is unchanged', csproj('Old/Old.csproj') === oldBefore, csproj('Old/Old.csproj'));
 
     // A FrameworkReference written from outside (EnableWindowsTargeting: Linux evaluates Microsoft.WindowsDesktop.App only with it)

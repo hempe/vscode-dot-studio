@@ -17,8 +17,10 @@ import { join } from 'node:path';
 import { platform } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, menuLabels, findFrame, modal, editorTabs, waitForToast, clearToasts, isolateHome, sh, settle, part, check, rowByName, openContextMenu,
-} from './lib.mjs';
+    prepareFixture, launch, openSolutionExplorer, expandPath, menuLabels, findFrame, modal, editorTabs, waitForToast, clearToasts, isolateHome, sh, settle, part, check, rowByName, openContextMenu, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareFixture('reverse-engineer');
 const home = isolateHome(ws);
@@ -101,7 +103,7 @@ try {
         await wiz.getByRole('button', { name: 'Next', exact: true }).click();
 
         const tool = await modal(win, 120);
-        check('efcpt is missing: install efcpt 10.x (the project targets net10.0) for the repository or globally',
+        check(`efcpt is missing: install efcpt 10.x (the project targets ${tfm}) for the repository or globally`,
             !!tool && /Install efcpt 10\.\d+\.\d+ \(for EF Core 10\)/.test(tool.text) && /ErikEJ\.EFCorePowerTools\.Cli/.test(tool.text)
             && ['Install for this Repository', 'Install Globally'].every(b => tool.buttons.includes(b)), JSON.stringify(tool));
         await tool?.press(globalTool ? 'Install Globally' : 'Install for this Repository');

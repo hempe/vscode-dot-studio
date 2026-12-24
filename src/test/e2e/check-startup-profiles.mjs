@@ -32,8 +32,11 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, settle, check, part, runCommand, quickItems, pickQuick, contextMenu, expandPath,
-    waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot, sampleFramework, solutionToolbar,
+    waitForToast, clearToasts, screenshotFailure, findFrame, menuLabels, rowByName, tempRoot, appFramework, solutionToolbar,
 } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 // Linux only: the browser stand-in is an xdg-open script, Shop.Web's process is found by its port with `ss`
 if (process.platform !== 'linux') {
@@ -93,7 +96,7 @@ const slnLaunch = JSON.stringify([{
 async function workspace({ vscode = true } = {}) {
     const port = await freePort();
     const ws = prepareWorkspace({}, {
-        'src/Shop.Cli/Shop.Cli.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n',
+        'src/Shop.Cli/Shop.Cli.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm}</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n`,
         'src/Shop.Cli/CliMain.cs': CLI,
         'Directory.Build.targets': '<Project>\n  <Target Name="LogBuild" AfterTargets="Build">\n    <WriteLinesToFile File="$(MSBuildThisFileDirectory)builds.log" Lines="$(MSBuildProjectName)" />\n  </Target>\n</Project>\n',
     });
@@ -543,7 +546,7 @@ const launchJson011 = `{
             "name": "${PROFILE}: Shop.Web",
             "type": "coreclr",
             "request": "launch",
-            "program": "\${workspaceFolder}/src/Shop.Web/bin/Debug/${sampleFramework()}/Shop.Web.dll",
+            "program": "\${workspaceFolder}/src/Shop.Web/bin/Debug/${appFramework()}/Shop.Web.dll",
             "launchSettingsProfile": "http",
             "cwd": "\${workspaceFolder}/src/Shop.Web",
             "console": "integratedTerminal",
@@ -553,7 +556,7 @@ const launchJson011 = `{
             "name": "${PROFILE}: Shop.Cli",
             "type": "coreclr",
             "request": "launch",
-            "program": "\${workspaceFolder}/src/Shop.Cli/bin/Debug/${sampleFramework()}/Shop.Cli.dll",
+            "program": "\${workspaceFolder}/src/Shop.Cli/bin/Debug/${appFramework()}/Shop.Cli.dll",
             "cwd": "\${workspaceFolder}/src/Shop.Cli",
             "console": "integratedTerminal",
             "stopAtEntry": false,

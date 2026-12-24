@@ -16,8 +16,11 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { prepareWorkspace, isolateHome, sh, startFeed, check, part, openSolutionExplorer, openNuGetManager, settle, screenshotFailure, waitForToast, expandPath, rows } from './lib.mjs';
+import { prepareWorkspace, isolateHome, sh, startFeed, check, part, openSolutionExplorer, openNuGetManager, settle, screenshotFailure, waitForToast, expandPath, rows, appFramework } from './lib.mjs';
 import { launch, openTab, text, until, packageRow, selectPackage, button, DEBUG_LOG, extensionLog } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const config = sources => `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n${sources}  </packageSources>\n</configuration>\n`;
 const add = (name, url) => `    <add key="${name}" value="${url}"${url.startsWith('http:') ? ' allowInsecureConnections="true"' : ''} />\n`;
@@ -28,7 +31,7 @@ async function packInto(work, feedDir, list) {
     const lib = join(work, 'pkg-src');
     mkdirSync(lib, { recursive: true });
     mkdirSync(feedDir, { recursive: true });
-    writeFileSync(join(lib, 'Pkg.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Authors>Feed Author</Authors><Description>A package of the local feed</Description></PropertyGroup></Project>');
+    writeFileSync(join(lib, 'Pkg.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${tfm}</TargetFramework><Authors>Feed Author</Authors><Description>A package of the local feed</Description></PropertyGroup></Project>`);
     writeFileSync(join(lib, 'C.cs'), 'public class C {}');
     await sh({ folder: lib }, 'dotnet build -c Release --disable-build-servers -nologo -v q');
     for (const [id, version] of list) await sh({ folder: lib }, `dotnet pack --no-build -c Release --disable-build-servers -nologo -v q -p:PackageId=${id} -p:Version=${version} -o "${feedDir}"`);
@@ -40,7 +43,7 @@ function writeApp(dir) {
     for (const file of ['launch.json', 'tasks.json']) rmSync(join(dir, '.vscode', file), { force: true });
     mkdirSync(join(dir, 'App'), { recursive: true });
     writeFileSync(join(dir, 'Offline.slnx'), '<Solution>\n  <Project Path="App/App.csproj" />\n</Solution>\n');
-    writeFileSync(join(dir, 'App', 'App.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="Feed.Lib" Version="1.0.0" />\n  </ItemGroup>\n</Project>\n');
+    writeFileSync(join(dir, 'App', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="Feed.Lib" Version="1.0.0" />\n  </ItemGroup>\n</Project>\n`);
     writeFileSync(join(dir, 'App', 'Class1.cs'), 'namespace App; public class Class1 {}\n');
 }
 

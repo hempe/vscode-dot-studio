@@ -17,8 +17,10 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, contextMenu, quickItems, pickQuick, waitForToast, clearToasts, editorTabs,
-    settle, part, check,
-} from './lib.mjs';
+    settle, part, check, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const sdks = execFileSync('dotnet', ['--list-sdks'], { encoding: 'utf8' });
 const sdk8 = sdks.match(/^(8\.0\.\d+)/m)?.[1];
@@ -39,7 +41,7 @@ const files = {
     'src/Legacy8/Legacy8.csproj': lines('<Project Sdk="Microsoft.NET.Sdk">', '', '  <PropertyGroup>', '    <OutputType>Exe</OutputType>', '    <TargetFramework>net8.0</TargetFramework>', '    <ImplicitUsings>enable</ImplicitUsings>', '  </PropertyGroup>', '', '</Project>'),
     'src/Legacy8/Program.cs': lines('using System.Text;', '', 'Console.WriteLine("legacy");'),
     'src/Legacy8/global.json': JSON.stringify({ sdk: { version: sdk8 ?? '8.0.100', rollForward: 'latestPatch' } }, null, 2),
-    'src/Broken/Broken.csproj': lines('<Project Sdk="Microsoft.NET.Sdk">', '', '  <PropertyGroup>', '    <TargetFramework>net10.0</TargetFramework>', '  </PropertyGroup>', '', '  <ItemGroup>', '    <PackageReference Include="Shinobi.Does.Not.Exist" Version="1.0.0" />', '  </ItemGroup>', '', '</Project>'),
+    'src/Broken/Broken.csproj': lines('<Project Sdk="Microsoft.NET.Sdk">', '', '  <PropertyGroup>', `    <TargetFramework>${tfm}</TargetFramework>`, '  </PropertyGroup>', '', '  <ItemGroup>', '    <PackageReference Include="Shinobi.Does.Not.Exist" Version="1.0.0" />', '  </ItemGroup>', '', '</Project>'),
     'src/Broken/Broken.cs': lines('namespace Broken;', '', 'public class Broken', '{', '}'),
 };
 const ws = prepareWorkspace({}, files);

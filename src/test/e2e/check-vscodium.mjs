@@ -19,9 +19,12 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor } from './lib.mjs';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 import { spellKeys } from './keys.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
 const vsix = process.env.VSIX;
@@ -254,7 +257,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
     await step(win, 'Error List live', async () => {
         // The build (Ctrl+Shift+B) lists CS0168 (Order.cs) and CS8602 (PriceCalculator.cs); fixed in the open Order.cs, CS0168 leaves
         // without a build (muhammad-sammy.csharp's live diagnostics replace the build's for the open file)
-        const dll = join(ws.folder, 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll');
+        const dll = join(ws.folder, `src/Shop.Core/bin/Debug/${tfm}/Shop.Core.dll`);
         await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
         await win.keyboard.press('Control+Shift+b');
         for (let i = 0; i < 120 && !existsSync(dll); i++) await win.waitForTimeout(1000);

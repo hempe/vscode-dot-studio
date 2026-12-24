@@ -3,7 +3,10 @@
 // runs. Used by check-nuget-advisories.mjs.
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isolateHome, sh, startFeed, startServer, tempRoot } from './lib.mjs';
+import { isolateHome, sh, startFeed, startServer, tempRoot, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 /** The vulnerable package: two advisories, so the tooltip lists two severities */
 export const PKCS = 'System.Security.Cryptography.Pkcs';
@@ -130,11 +133,11 @@ export async function prepareAcme() {
     const files = {
         'nuget.config': `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`,
         'Acme.slnx': '<Solution>\n  <Project Path="src/Acme.App/Acme.App.csproj" />\n  <Project Path="src/Acme.Core/Acme.Core.csproj" />\n  <Project Path="src/Acme.Direct/Acme.Direct.csproj" />\n  <Project Path="src/Acme.Other/Acme.Other.csproj" />\n  <Project Path="src/Acme.Web/Acme.Web.csproj" />\n</Solution>\n',
-        'src/Acme.Core/Acme.Core.csproj': project('net10.0;netstandard2.0', '    <PackageReference Include="Acme.Security" Version="1.0.0" />\n'),
-        'src/Acme.App/Acme.App.csproj': project('net10.0;netstandard2.0', '    <ProjectReference Include="../Acme.Core/Acme.Core.csproj" />\n'),
-        'src/Acme.Direct/Acme.Direct.csproj': project('net10.0', `    <PackageReference Include="${PKCS}" Version="${PKCS_VERSION}" />\n`),
-        'src/Acme.Other/Acme.Other.csproj': project('net10.0'),
-        'src/Acme.Web/Acme.Web.csproj': project('net10.0', '    <ProjectReference Include="../Acme.App/Acme.App.csproj" />\n'),
+        'src/Acme.Core/Acme.Core.csproj': project(`${tfm};netstandard2.0`, '    <PackageReference Include="Acme.Security" Version="1.0.0" />\n'),
+        'src/Acme.App/Acme.App.csproj': project(`${tfm};netstandard2.0`, '    <ProjectReference Include="../Acme.Core/Acme.Core.csproj" />\n'),
+        'src/Acme.Direct/Acme.Direct.csproj': project(tfm, `    <PackageReference Include="${PKCS}" Version="${PKCS_VERSION}" />\n`),
+        'src/Acme.Other/Acme.Other.csproj': project(tfm),
+        'src/Acme.Web/Acme.Web.csproj': project(tfm, '    <ProjectReference Include="../Acme.App/Acme.App.csproj" />\n'),
         '.vscode/settings.json': '{}',
     };
     for (const [path, text] of Object.entries(files)) {

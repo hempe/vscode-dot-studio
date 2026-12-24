@@ -33,7 +33,7 @@ try {
         { detail: text => text.slice(-500) });
     let output = '';
     try { output = execSync('dotnet build Contoso.slnx --configuration Debug -nologo', { cwd: ws.folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { output = `${e.stdout ?? ''}${e.stderr ?? ''}`; }
-    check('dotnet build of the solution skips it', /Shop\.Core/.test(output) && !/Shop\.Web\s+(net10\.0\s+)?succeeded|Shop\.Web -> |Shop\.Web\.dll/.test(output), output.split('\n').filter(l => /Shop\.Web/.test(l)).join(' | '));
+    check('dotnet build of the solution skips it', /Shop\.Core/.test(output) && !/Shop\.Web\s+(net\d+\.0\s+)?succeeded|Shop\.Web -> |Shop\.Web\.dll/.test(output), output.split('\n').filter(l => /Shop\.Web/.test(l)).join(' | '));
     await cm.getByLabel('Shop.Web build').evaluate(e => e.click());
     await settle();
 

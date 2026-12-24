@@ -9,8 +9,11 @@
 //   <project>"), an edit of the first's Packages.Extra.props (watched only for the first solution) starts no evaluation at all, and an edit of
 //   its Directory.Packages.props none of the first solution's projects; no log line names the first solution or its projects
 import { join } from 'node:path';
-import { openSolutionExplorer, settle, modal, part, check, runCommand, pickQuick, answerFileDialog, rows } from './lib.mjs';
+import { openSolutionExplorer, settle, modal, part, check, runCommand, pickQuick, answerFileDialog, rows, appFramework } from './lib.mjs';
 import { prepareCpm, launch, until, openProjectManager, openTab, selectPackage, chooseVersion, button, text, DEBUG_LOG, extensionLog, isEvaluation, logQuiet } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 await part('PackageReference from Directory.Build.props', async () => {
     const cpm = await prepareCpm({
@@ -40,7 +43,7 @@ await part('PackageReference from Directory.Build.props', async () => {
 
 await part('a multi-targeted project', async () => {
     const cpm = await prepareCpm({
-        files: { 'GlobalOnly/GlobalOnly.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>\n  </PropertyGroup>\n\n</Project>\n' },
+        files: { 'GlobalOnly/GlobalOnly.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFrameworks>net8.0;${tfm}</TargetFrameworks>\n  </PropertyGroup>\n\n</Project>\n` },
     });
     const extra = cpm.read('Packages.Extra.props');
     const { app, win } = await launch(cpm.ws);

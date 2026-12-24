@@ -4,7 +4,10 @@
 // folder (`code App.slnx`) activates it through the file's language and the window reopens on the file's folder.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, prepareWorkspace, runCommand, check, part, screenshotFailure, tempRoot, closeActiveEditor, waitForToast, toasts } from './lib.mjs';
+import { launch, prepareWorkspace, runCommand, check, part, screenshotFailure, tempRoot, closeActiveEditor, waitForToast, toasts, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const until = async (fn, seconds) => {
     for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
@@ -79,7 +82,7 @@ function ownLog(work) {
 }
 const csharpActivations = work => activations(work).filter(line => /_doActivateExtension (ms-dotnettools|muhammad-sammy)\.csharp\b/.test(line));
 const NEEDS_CSHARP = /A C# extension is needed/;
-const csproj = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+const csproj = `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`;
 
 /** A frontend folder: package.json, an XML file and a .http file (both languages activate this extension) */
 function frontendFolder() {
