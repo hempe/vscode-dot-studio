@@ -1,0 +1,110 @@
+# Brazilian Portuguese glossary (pt-br)
+
+The terms `package.nls.pt-br.json` and `l10n/bundle.l10n.pt-br.json` use, so a native speaker can review the translation quickly. Visual Studio's own Brazilian Portuguese UI wins; VS Code's Brazilian Portuguese language pack (MS-CEINTL.vscode-language-pack-pt-BR) for VS Code's own parts (palette, settings, side bar). Code words stay English (`override`, `abstract`, `VersionOverride`, type, file and setting names, `dotnet` commands, MSBuild properties, configuration names Debug/Release). Placeholders `{0}` unchanged; "..." stays "..." (Visual Studio's menus write "Adicionar...", three dots), "…" stays "…". Address: impersonal and imperative as Visual Studio does ("Selecione...", "Deseja excluir...?"); "você" only where a sentence needs a subject. Menu commands in title case as Visual Studio's pt-br menus ("Mostrar Todos os Arquivos"), running text in sentence case.
+
+Sources:
+- **L** a page of Microsoft Learn in pt-br, read for this list (2026-12-24): [Gerenciador de Soluções](https://learn.microsoft.com/pt-br/visualstudio/ide/use-solution-explorer?view=vs-2022), [Gerenciador de Testes](https://learn.microsoft.com/pt-br/visualstudio/test/run-unit-tests-with-test-explorer?view=vs-2022), [Configurações de Exceção](https://learn.microsoft.com/pt-br/visualstudio/debugger/managing-exceptions-with-the-debugger?view=vs-2022), [Gerenciador de Pacotes do NuGet](https://learn.microsoft.com/pt-br/nuget/consume-packages/install-use-packages-visual-studio), [Lista de Erros](https://learn.microsoft.com/pt-br/visualstudio/ide/reference/error-list-window?view=vs-2022), [Serviços Conectados](https://learn.microsoft.com/pt-br/visualstudio/azure/overview-connected-services?view=vs-2022), [Publicar](https://learn.microsoft.com/pt-br/visualstudio/deployment/quickstart-deploy-aspnet-web-app?view=vs-2022), [Propriedades](https://learn.microsoft.com/pt-br/visualstudio/ide/managing-project-and-solution-properties?view=vs-2022), [Refatorações de extração](https://learn.microsoft.com/pt-br/visualstudio/ide/reference/extract-method?view=vs-2022), [Alterar Assinatura](https://learn.microsoft.com/pt-br/visualstudio/ide/reference/change-method-signature?view=vs-2022), [Anexar ao Processo](https://learn.microsoft.com/pt-br/visualstudio/debugger/attach-to-running-processes-with-the-visual-studio-debugger?view=vs-2022), [Recarga Dinâmica](https://learn.microsoft.com/pt-br/visualstudio/debugger/hot-reload?view=vs-2022)
+- **VS** Visual Studio's pt-br UI as known (menus and dialogs of VS 2022), not looked up again: please check these first
+- **VSC** VS Code's pt-br language pack
+
+## The 20 most important
+
+| English | Brazilian Portuguese | Source |
+| --- | --- | --- |
+| Solution Explorer | Gerenciador de Soluções | L |
+| Solution | Solução | L |
+| Solution Folder / New Solution Folder | Pasta de Soluções / Nova Pasta de Soluções | VS |
+| Project | Projeto | L |
+| Set as Startup Project / Startup Project | Definir como Projeto de Inicialização / Projeto de Inicialização | VS (L: "Definir Projetos de Inicialização") |
+| Configuration Manager | Gerenciador de Configurações | VS (L leaves "Configuration Manager" English in running text) |
+| Manage NuGet Packages... | Gerenciar Pacotes do NuGet... | L, VS |
+| NuGet Package Manager | Gerenciador de Pacotes do NuGet | L |
+| Browse / Installed / Updates / Consolidate | Procurar / Instalado / Atualizações / Consolidar | L |
+| Include prerelease | Incluir pré-lançamento | L |
+| Error List | Lista de Erros | L |
+| Exception Settings | Configurações de Exceção | L |
+| Connected Services | Serviços Conectados | L |
+| Test Explorer | Gerenciador de Testes | L |
+| Publish... | Publicar... | L |
+| Properties | Propriedades | L |
+| Refactor / Quick Actions and Refactorings | Refatorar / Ações Rápidas e Refatorações | L |
+| Build / Rebuild / Clean | Compilar / Recompilar / Limpar | VS |
+| Add > New Item... / Existing Item... / New Folder | Adicionar > Novo Item... / Item Existente... / Nova Pasta | L, VS |
+| Rename / Remove / Delete | Renomear / Remover / Excluir | VS |
+
+## More terms
+
+| English | Brazilian Portuguese | Source |
+| --- | --- | --- |
+| Show All Files | Mostrar Todos os Arquivos | L |
+| Collapse All | Recolher Tudo | L |
+| Sync with Active Document | Sincronizar com Documento Ativo | L |
+| Preview Selected Items | Visualizar Itens Selecionados | L |
+| Dependencies | Dependências | L |
+| Analyzers / Frameworks / Packages / Projects / Assemblies (Dependencies' nodes) | Analisadores / Estruturas / Pacotes / Projetos / Assemblies | VS |
+| References / Project Reference... | Referências / Referência de Projeto... | VS |
+| Package source | Origem do pacote | L |
+| Service Reference / Connected Service | Referência de Serviço / Serviço Conectado | L, VS |
+| New Scaffolded Item... | Novo Item com Scaffold... | VS |
+| Existing Item As Link | Item Existente como Link | VS |
+| Exclude From Project / Include In Project | Excluir do Projeto / Incluir no Projeto | VS |
+| Unload Project / Reload Project | Descarregar Projeto / Recarregar Projeto | VS |
+| Edit Project File | Editar Arquivo de Projeto | VS |
+| Copy Full Path | Copiar Caminho Completo | VS |
+| Open in Terminal | Abrir no Terminal | VS |
+| Manage User Secrets | Gerenciar Segredos do Usuário | VS |
+| Sync Namespaces | Sincronizar Namespaces | VS |
+| Code Cleanup | Limpeza de Código | VS |
+| Code Coverage | Cobertura de Código | L |
+| Run Tests / Debug Tests | Executar Testes / Depurar Testes | L, VS |
+| Start Debugging / Start Without Debugging | Iniciar Depuração / Iniciar Sem Depuração | VS |
+| Debug (menu, page) | Depurar | VS |
+| Breakpoint | Ponto de interrupção | L |
+| Attach to Process... | Anexar ao Processo... | L |
+| Launch profile | Perfil de inicialização | VS |
+| Hot Reload | Recarga Dinâmica | L |
+| Target framework | Estrutura de destino | VS |
+| Assembly name / Default namespace | Nome do assembly / Namespace padrão | VS |
+| Project Properties pages Application / Build / Package / Debug | Aplicativo / Build / Pacote / Depurar | L, VS |
+| Build Action | Ação de Build | VS |
+| Copy to Output Directory: Do not copy / Copy always / Copy if newer | Copiar para Diretório de Saída: Não copiar / Copiar sempre / Copiar se for mais novo | VS |
+| Custom Tool | Ferramenta Personalizada | VS |
+| Central Package Management | Gerenciamento Central de Pacotes | VS (NuGet docs) |
+| Vulnerable / Deprecated | Vulnerável / Preterido | VS |
+| Error / Warning / Message | Erro / Aviso / Mensagem | L |
+| Code / Description / File / Line (Error List columns) | Código / Descrição / Arquivo / Linha | VS |
+| Options / Projects and Solutions / General / Build and Run | Opções / Projetos e Soluções / Geral / Compilar e Executar | L, VS |
+| Item template / Project template | Modelo de item / Modelo de projeto | VS |
+| Restore (NuGet) | Restaurar | L |
+| Migration (EF) | Migração | VS |
+| Common Language Runtime Exceptions | Exceções do Common Language Runtime | L |
+| Thrown / user-unhandled | Gerada / sem tratamento pelo usuário | L |
+| Extract Method / Extract Interface / Change Signature | Extrair Método / Extrair Interface / Alterar Assinatura | L |
+| Extract Local Function / Extract Base Class | Extrair Função Local / Extrair Classe Base | L |
+| Resource file | Arquivo de recursos | L |
+| Publish profile / Publish wizard | Perfil de publicação / Assistente de Publicação | L |
+| Container registry | Registro de contêiner | L |
+| Endpoints Explorer | Gerenciador de Pontos de Extremidade | VS (L: "pontos de extremidade") |
+| Command Palette | Paleta de Comandos | VSC |
+| Workspace | workspace | VSC |
+| Settings | Configurações | VSC |
+| Side Bar / Secondary Side Bar / Activity Bar / Status Bar / Panel | Barra Lateral / Barra Lateral Secundária / Barra de Atividades / Barra de Status / Painel | VSC |
+| Explorer (VS Code's) | Explorador | VSC |
+| Output / Problems / Terminal / Debug Console | Saída / Problemas / Terminal / Console de Depuração | VSC |
+| Run and Debug | Executar e Depurar | VSC |
+| Extension | Extensão | VSC |
+| Reload Window | Recarregar Janela | VSC |
+
+## Doubts for the review
+
+- "Configuration Manager": Microsoft Learn's pt-br pages leave it English in running text; VS's pt-br menu says "Gerenciador de Configurações..."? (used here).
+- Key collisions: one English key is one text, so "Build" is both the verb (context menu: "Compilar") and the properties page ("Build"); the menu's command has its own key (`command....build.title`: "Compilar"), the bundle's `Build` (page name and labels) is "Build".
+- "Clean" is "Limpar" and "Clear" is "Limpar" too (VS uses both); a reader cannot tell them apart where both are near.
+- Refactorings from memory, not looked up: Pull Members Up / Push Members Down "Efetuar Pull de Membros para Cima" / "Efetuar Push de Membros para Baixo" (Microsoft's pt-br writes "efetuar pull/push" for Git; "Puxar"/"Empurrar" would read more natural), Extract Superclass "Extrair Superclasse", Use Base Type Where Possible "Usar Tipo Base Quando Possível", Move Type to Namespace "Mover Tipo para Namespace", Extract Members to Partial Class "Extrair Membros para Classe Parcial".
+- Scaffolding: "Novo Item com Scaffold..." is VS 2022's (older ones said "Novo Item Gerado por Scaffolding..."); the tool is "scaffolding" in running text.
+- Debugger: Break When Thrown "Interromper Quando Gerada", Continue When Unhandled in User Code "Continuar Quando Não Tratada no Código do Usuário": which does the window say?
+- "Startup Profile" (several startup projects, `.slnLaunch`) and "Launch profile" (`launchSettings.json`) are both "Perfil de inicialização" in VS's pt-br; "Perfil de Inicialização Múltipla" would tell them apart where needed.
+- EF: Drop Database "Remover Banco de Dados", Bundle Migrations "Empacotar Migrações", Reverse Engineer "Engenharia Reversa" (EF Core Power Tools' own word), "(initial)" "(inicial)".
+- Publish: Self-contained "Autocontido", Framework-dependent "Dependente de estrutura", Target runtime "Runtime de destino", Trim unused code "Cortar código não utilizado"; Image "Imagem".
+- "Frameworks" under Dependencies: VS's pt-br tree says "Estruturas"; the .NET docs often keep "Frameworks".
+- Keys in prose: "Ctrl+F5", "Ctrl+." stay as written (the Brazilian keyboard says Ctrl).
