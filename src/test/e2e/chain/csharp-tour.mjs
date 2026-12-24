@@ -14,13 +14,14 @@
 // Not a chapter itself (side/microsoft-csharp.mjs and side/open-vsx-csharp.mjs are): no lib.mjs at the top level all the same (list-ids.mjs).
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, quickOpen } from './steps-lib.mjs';
+import { debugOutput, fresh, json, quickOpen } from './steps-lib.mjs';
 
 const R = () => import('../lib-refactor.mjs');
 
 const ORDER = 'src/Shop.Core/Orders/Order.cs';
 const IDISCOUNT = 'src/Shop.Core/Pricing/Discounts/IDiscount.cs';
-const DLL = 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll';
+/** Shop.Core's Debug output (the framework of the copy: frameworks.mjs) */
+const dll = () => debugOutput('src/Shop.Core', 'Shop.Core');
 const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The Error List's frame (opened by Show Error List) */
@@ -115,7 +116,7 @@ export function csharpTour(kind) {
                 run: async ctx => {
                     await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
                     await ctx.win.keyboard.press('Control+Shift+b');
-                    if (!await ctx.waitFor(() => existsSync(ctx.at(DLL)), 420, 1000)) throw new Error('the build wrote no Shop.Core.dll');
+                    if (!await ctx.waitFor(() => existsSync(ctx.at(dll())), 420, 1000)) throw new Error('the build wrote no Shop.Core.dll');
                     const list = await errorList(ctx);
                     ctx.state.codes = await listed(ctx, list, ['CS0168', 'CS8602'], 90);
                     await ctx.L.expandPath(ctx.win, await ctx.tree(), ['Contoso', 'src', 'Shop.Core', 'Orders']);
@@ -194,10 +195,10 @@ export function csharpTour(kind) {
                 tour: { do: 'Press **Ctrl+Shift+B**; then put Order.cs back (delete the typed line).', expect: 'After the build: CS0168 and CS8602 from the build.', doc: 'docs/error-list.md' },
                 run: async ctx => {
                     const list = await errorList(ctx);
-                    const before = statSync(ctx.at(DLL)).mtimeMs;
+                    const before = statSync(ctx.at(dll())).mtimeMs;
                     await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
                     await ctx.win.keyboard.press('Control+Shift+b');
-                    ctx.state.rebuilt = await ctx.waitFor(() => statSync(ctx.at(DLL)).mtimeMs !== before, 420, 1000);
+                    ctx.state.rebuilt = await ctx.waitFor(() => statSync(ctx.at(dll())).mtimeMs !== before, 420, 1000);
                     ctx.state.codes = await listed(ctx, list, ['CS0168', 'CS8602'], 120);
                     await fresh(ctx);
                     writeFileSync(ctx.at(ORDER), readFileSync(join(ctx.L.repo, 'scripts/screenshots/sample', ORDER), 'utf8'));

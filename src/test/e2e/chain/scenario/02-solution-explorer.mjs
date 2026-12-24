@@ -8,7 +8,7 @@
 // files with wrong namespaces, Legacy/Old.cs, Coupon.cs, the tools solution folder) is written by a setup step before the step with
 // the image and taken out again by a clean-up step after it, so the steps after them see the plain sample.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { below, collapseAll, csharpSettled, editorText, focusedRow, fresh, isOpen, json, names, openToSrc, quickOpen, rowNames } from '../steps-lib.mjs';
+import { below, collapseAll, csharpSettled, editorText, focusedRow, fresh, isOpen, json, names, openToSrc, quickOpen, rowNames, debugOutput } from '../steps-lib.mjs';
 
 /**
  * Type-to-find in the Solution Explorer (as a person navigates, and as capture.sh's scene did): types the name and waits until its row
@@ -133,7 +133,7 @@ export default {
             expect: [{
                 id: '2.2/outputs',
                 check: async ctx => {
-                    const outputs = ['src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll', 'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll'];
+                    const outputs = [debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Core', 'Shop.Core'), debugOutput('src/Shop.Api', 'Shop.Api'), debugOutput('tests/Shop.Core.Tests', 'Shop.Core.Tests')];
                     const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 540, 2000);
                     return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                 },

@@ -4,7 +4,7 @@
 // entity-framework-6-enable-migrations.png), so a side tour. A HOME of its own (`ownHome`): the packages come from nuget.org into the
 // runs' shared packages folder below the temp folder, so the command line names no home folder.
 import { existsSync } from 'node:fs';
-import { frameWith, json, runIn } from '../steps-lib.mjs';
+import { frameWith, json, runIn, debugOutput } from '../steps-lib.mjs';
 
 const body = frame => frame.locator('body').innerText({ timeout: 2000 }).then(t => t.replace(/\s+/g, ' '), () => '');
 const commandLine = form => form.locator('#command-line').innerText({ timeout: 2000 }).catch(() => '');
@@ -21,7 +21,7 @@ export default {
                 await ctx.tree();
                 ctx.state.build = await runIn(ctx, 'dotnet', ['build', 'Shop6.slnx', '-v', 'q', '-nologo'], { seconds: 400 });
             },
-            expect: [{ id: 'S-ef6.1/builds', check: async ctx => ({ ok: ctx.state.build?.code === 0 && existsSync(ctx.at('Shop.Ef6/bin/Debug/net10.0/Shop.Ef6.dll')), detail: ctx.state.build?.out?.slice(-800) }) }],
+            expect: [{ id: 'S-ef6.1/builds', check: async ctx => ({ ok: ctx.state.build?.code === 0 && existsSync(ctx.at(debugOutput('Shop.Ef6', 'Shop.Ef6'))), detail: ctx.state.build?.out?.slice(-800) }) }],
         },
         {
             id: 'S-ef6.2', title: 'Entity Framework > Enable Migrations... on Shop.Ef6: the DbContext found, the command line of the package\'s ef6', budget: 240,

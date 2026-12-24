@@ -724,6 +724,122 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Do: (the sample as it was)
   - Expect: Every C# file of src and tests as in the repository.
 
+### Chapter 10: Incidents and clean-up
+
+<a id="chapter-10"></a>Starts from where [Chapter 2: Solution Explorer](#chapter-2) ends (Contoso built (Debug), as the sample: the files the scenes added are gone again, the Solution Explorer in the side bar). Leaves: Contoso as the sample.
+
+- **10.1** Remove from Solution takes Shop.Worker out of Contoso.slnx and the tree; its files stay
+  - Do: Right-click **Shop.Worker** > **Remove from Solution**; answer **Remove**.
+  - Expect: Shop.Worker leaves the tree and Contoso.slnx; src/Shop.Worker stays on disk.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **10.2** git checkout of Contoso.slnx brings Shop.Worker back; src stays open
+  - Do: Run `git checkout -- Contoso.slnx` in the folder (undo the removal).
+  - Expect: Shop.Worker is back in the tree; src stays open.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **10.3** Switching to a branch whose Contoso.slnx has a tools folder reloads the tree with src open; and back
+  - Do: In the folder's git repository, `git checkout tools` (a branch whose Contoso.slnx has a solution folder tools), then `git checkout main`, twice.
+  - Expect: The tools folder shows and goes with each checkout; src stays open throughout.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **10.4** Contoso.slnx replaced on disk (sed -i, a temp file renamed over it, deleted and written 0.4 s later): the tree follows, src open
+  - Do: Add a solution folder with `sed -i` (Linux and macOS); write the file as an editor's safe write does (a temp file renamed over it); delete it and write it again a moment later.
+  - Expect: Each time the tree shows the new folder (build, deploy, later) and src stays open.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **10.5** Contoso.slnx deleted: the tree stays for the grace time, then the solution closes; written back, it opens again
+  - Do: Delete Contoso.slnx; after a few seconds put it back (the sample's with one more folder).
+  - Expect: The tree stays for a moment (a checkout writes the file again soon), then empties; with the file back the solution opens again, read anew.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **10.6** launch.json written from outside moves the startup project's mark; deleted, no project is marked
+  - Do: Set **Shop.Worker** as the startup project; write .vscode/tasks.json and launch.json for Shop.Web from outside (as a checkout does), then Shop.Worker's back; delete launch.json.
+  - Expect: The bold mark follows the files: Shop.Worker, Shop.Web, Shop.Worker; with launch.json gone no project is marked.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **10.7** A file name wider than the view ends in an ellipsis; its tooltip shows the whole name
+  - Do: Put a file with a very long name into Shop.Web; expand Shop.Web.
+  - Expect: Its row ends in "..."; the tooltip shows the full name.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+
+### Chapter 11: The UI sweep
+
+<a id="chapter-11"></a>Starts from where [Chapter 2: Solution Explorer](#chapter-2) ends (Contoso built (Debug), as the sample: the files the scenes added are gone again, the Solution Explorer in the side bar). Leaves: Contoso built, the chain's colour theme.
+
+- **11.1** Solution Explorer after a build: axe; the tree's ARIA and keys; polish in four themes
+  - Do: Build the solution; expand **Shop.Web**, **Shop.Core > Orders**; click **tests**, then Down, End, Home, Right, Left, type **te**, **Shift+F10**; switch through the four colour themes.
+  - Expect: A tree named Solution Explorer whose focused row is its active descendant (level, expanded, selected, place among siblings), the keys move as in VS Code's trees, Shift+F10 opens the row's menu; no axe finding, no polish problem.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.2** Default High Contrast: the tree's focus and selection are outlines; the wizard's selected template and buttons show
+  - Do: Switch to **Default High Contrast**; click **tests**, Ctrl+click **Solution Items**; open **Add New Project**.
+  - Expect: The focused row has a solid outline, a selected row without the focus a dotted one, others none; the selected template has an outline, buttons a border.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.3** Error List: accessibility and polish in four themes
+  - Do: Run **Show Error List**. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.4** NuGet Package Manager: accessibility and polish in four themes
+  - Do: Run **.NET: Open NuGet Package Manager for Solution**; go through its tabs. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.5** Add New Item: accessibility and polish in four themes
+  - Do: Right-click **Shop.Core** > **Add** > **New Item...**. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.6** Add New Project: accessibility and polish in four themes
+  - Do: Right-click **Contoso** > **Add** > **New Project...**. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; its first dropdown works by keys; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.7** Project Properties: accessibility and polish in four themes
+  - Do: Right-click **Shop.Web** > **Properties**; go through its pages. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; its first dropdown works by keys; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.8** File Properties: accessibility and polish in four themes
+  - Do: Expand **Shop.Web**; right-click **appsettings.json** > **Properties**. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.9** Configuration Manager: accessibility and polish in four themes
+  - Do: Run **.NET: Configuration Manager...**. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.10** Startup Projects: accessibility and polish in four themes
+  - Do: Right-click **Contoso** > **Configure Startup Projects...**. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.11** Options: accessibility and polish in four themes
+  - Do: Run **.NET: Options...**; go through its pages. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.12** Exception Settings: accessibility and polish in four themes
+  - Do: Run **.NET: Exception Settings**; select a row; click **Add**. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.13** Publish: accessibility and polish in four themes
+  - Do: Right-click **Shop.Web** > **Publish...**. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.14** Add New Scaffolded Item: accessibility and polish in four themes
+  - Do: Right-click **Shop.Web** > **Add** > **New Scaffolded Item...**; open each scaffolder's page. Switch through the four colour themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.15** Add OpenAPI Reference: accessibility
+  - Do: Right-click **Shop.Web** > **Add** > **Service Reference...** > **OpenAPI**.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.16** Entity Framework form: accessibility
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Add Migration...**.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.17** Resource editor: polish in four themes
+  - Do: Expand **Shop.Web > Resources**; double-click **Labels.resx**. Switch through the four colour themes.
+  - Expect: No contrast, overflow, alignment or font problem in any of the four themes.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.18** Default High Contrast Light: the tree's focus and selection are outlines; the wizard's selected template and buttons show
+  - Do: Switch to **Default High Contrast Light**; click **tests**, Ctrl+click **Solution Items**; open **Add New Project**.
+  - Expect: The focused row has a solid outline, a selected row without the focus a dotted one, others none; the selected template has an outline, buttons a border.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.19** The views agree: in every view with a row of dialog buttons the primary one is right-most, and its buttons have one height
+  - Do: (compare the views of this chapter in Default Dark Modern)
+  - Expect: The primary button is the right-most of its row, the buttons of a view have one height.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+
 ## Side tours
 
 Each starts in a folder of its own (not this one).
@@ -736,6 +852,58 @@ Each starts in a folder of its own (not this one).
   - Do: Open the folder; expand **AnyProjectTypes**, **Db** > **Tables** and **web.client** > **src**; open **Customer.sql**.
   - Expect: Db has the database icon, web.client the braces, docker-compose and Shared the plain project icon; Db shows Tables/Customer.sql, web.client src/main.js and package.json, no Dependencies.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md), image: [any-project-types.png](../../../docs/images/any-project-types.png)
+
+### VS Code in Chinese (S-chinese)
+
+<a id="s-chinese"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
+
+- **S-chinese.1** The language pack is registered; the activity bar entry and the side bar's title are Chinese
+  - Do: Install the Chinese (Simplified) language pack, set the display language to **zh-cn** and restart; open the Solution Explorer.
+  - Expect: Its activity bar entry and the side bar's title are Chinese; the tree shows Contoso.
+  - docs: [README.md](../../../docs/README.md)
+- **S-chinese.2** The palette lists the commands with their Chinese titles, also when typed in English
+  - Do: Press **Ctrl+Shift+P**, type the Chinese title of Open NuGet Package Manager for Solution, then its English title.
+  - Expect: Both list **.NET: <the Chinese title>**.
+- **S-chinese.3** A project's context menu is Chinese
+  - Do: Right-click **Shop.Web**.
+  - Expect: Build, Rebuild, Rename and Properties in Chinese; none of them in English.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-chinese.4** The Settings editor describes a setting in Chinese
+  - Do: Press **Ctrl+,** and search for `shinobi.solutionExplorer.previewSelectedItems`.
+  - Expect: Its description is Chinese.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-chinese.5** The tree's toolbar is Chinese
+  - Do: Look at the Solution Explorer's toolbar (hover its buttons).
+  - Expect: Show All Files, Collapse All and Sync with Active Document in Chinese.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-chinese.6** After a build a row's problems, its hint and the Error List are Chinese
+  - Do: Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.
+  - Expect: Shop.Core says "2 个警告" to a screen reader (its name stays English), the hint links to the Error List in Chinese; the Error List's counts and columns are Chinese.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-chinese.7** The NuGet manager's tabs are Chinese
+  - Do: Run Open NuGet Package Manager for Solution (its Chinese title) from the palette.
+  - Expect: Browse, Installed, Updates, Consolidate and Include prerelease in Chinese.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-chinese.8** Project Properties: the tab's title and its pages are Chinese
+  - Do: Right-click **Shop.Web** > Properties (its Chinese label).
+  - Expect: The tab "Shop.Web 属性" (as the translation has it) with Application, Build, Package and Debug in Chinese.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **S-chinese.9** The Add New Item wizard is Chinese
+  - Do: Right-click **Shop.Web > Pages** > Add > New Item... (their Chinese labels).
+  - Expect: The wizard's title, search box and Add button are Chinese.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-chinese.10** The Options tab: page names and descriptions Chinese, setting keys English
+  - Do: Run .NET: Options (its Chinese title); open Projects and Solutions > General.
+  - Expect: The page names and Preview Selected Items' description are Chinese; the setting key stays English.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-chinese.11** Add Solution Folder asks in Chinese and refuses a taken name with a Chinese message
+  - Do: Right-click **Contoso** > Add > New Solution Folder (their Chinese labels); type **src**.
+  - Expect: The prompt and placeholder are Chinese; the taken name gets a Chinese error message.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-chinese.12** Ctrl+. on an interface offers Convert interface to abstract class... in Chinese; its form is Chinese; Cancel changes nothing
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the Chinese "Convert interface to abstract class..."; click Cancel (its Chinese label).
+  - Expect: The entry and the form's heading and buttons are Chinese (the extension's own, not the server's English); the file is unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
 
 ### Code coverage (S-code-coverage)
 
@@ -786,6 +954,64 @@ Each starts in a folder of its own (not this one).
   - Do: Right-click **Types.fs** > **Move Down**; **Ctrl+Shift+B**; select **Types.fs**, **Alt+Up**; right-click **Types.fs** > **Add Below** > **New Item...**, **Source File** "Shapes.fs", **Add**; back to the project file.
   - Expect: Move Down puts Geometry\Area.fs first and the build fails (Area.fs uses Shape); Alt+Up moves Types.fs back; Shapes.fs lands right below Types.fs, in the tree and in the project file.
   - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order), image: [fsharp-order.gif](../../../docs/images/fsharp-order.gif)
+
+### Microsoft's C# extension (S-microsoft-csharp)
+
+<a id="s-microsoft-csharp"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built with Microsoft's C# extension, Order.cs as in the sample.
+
+- **S-microsoft-csharp.1** Microsoft's C# extension loads the solution; no notification that a C# extension is needed
+  - Do: Install **C#** (ms-dotnettools.csharp) from the Marketplace instead of the Open VSX one; open Contoso.
+  - Expect: The C# language server loads the solution; the Solution Explorer does not ask for a C# extension.
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+- **S-microsoft-csharp.2** After a build the Error List lists CS0168 and CS8602; the tree marks Order.cs
+  - Do: Press **Ctrl+Shift+B**; run **Show Error List**.
+  - Expect: CS0168 (Order.cs) and CS8602 (PriceCalculator.cs); Order.cs marked in the tree.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-microsoft-csharp.3** CS0168 fixed in the open Order.cs leaves the Error List and the tree without a build; saved and closed it stays away
+  - Do: Double-click CS0168; delete the line `int unused;` (**Ctrl+Shift+K**), no build; save and close the file.
+  - Expect: Opened, CS0168 is still listed; deleted, it leaves at once (CS8602 of the file not opened stays) and the tree no longer marks Order.cs; saved and closed, it does not come back.
+  - docs: [error-list.md#where-the-entries-come-from](../../../docs/error-list.md#where-the-entries-come-from)
+- **S-microsoft-csharp.4** An error typed into the open file is listed without a build, once with two editors, and stays when closed
+  - Do: Open Order.cs, type `int unused2;` at line 15 and save; split the editor and close one; close all editors.
+  - Expect: CS0168 is listed again without a build, once; closed, it stays, and it is the typed one (unused2).
+  - docs: [error-list.md#where-the-entries-come-from](../../../docs/error-list.md#where-the-entries-come-from)
+- **S-microsoft-csharp.5** The next build lists the build's result; Order.cs back as in the sample
+  - Do: Press **Ctrl+Shift+B**; then put Order.cs back (delete the typed line).
+  - Expect: After the build: CS0168 and CS8602 from the build.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-microsoft-csharp.6** The enhanced refactorings load into its language server: Ctrl+. on IDiscount offers Convert interface to abstract class...
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick **Convert interface to abstract class...**; Cancel.
+  - Expect: The entry is listed and opens its form; Cancel changes nothing.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+
+### The Open VSX C# extension (S-open-vsx-csharp)
+
+<a id="s-open-vsx-csharp"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built with the Open VSX C# extension, Order.cs as in the sample.
+
+- **S-open-vsx-csharp.1** The Open VSX C# extension loads the solution; no notification that a C# extension is needed
+  - Do: Install **C#** (muhammad-sammy.csharp) from Open VSX instead of Microsoft's; open Contoso.
+  - Expect: The C# language server loads the solution; the Solution Explorer does not ask for a C# extension.
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+- **S-open-vsx-csharp.2** After a build the Error List lists CS0168 and CS8602; the tree marks Order.cs
+  - Do: Press **Ctrl+Shift+B**; run **Show Error List**.
+  - Expect: CS0168 (Order.cs) and CS8602 (PriceCalculator.cs); Order.cs marked in the tree.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-open-vsx-csharp.3** CS0168 fixed in the open Order.cs leaves the Error List and the tree without a build; saved and closed it stays away
+  - Do: Double-click CS0168; delete the line `int unused;` (**Ctrl+Shift+K**), no build; save and close the file.
+  - Expect: Opened, CS0168 is still listed; deleted, it leaves at once (CS8602 of the file not opened stays) and the tree no longer marks Order.cs; saved and closed, it does not come back.
+  - docs: [error-list.md#where-the-entries-come-from](../../../docs/error-list.md#where-the-entries-come-from)
+- **S-open-vsx-csharp.4** An error typed into the open file is listed without a build, once with two editors, and stays when closed
+  - Do: Open Order.cs, type `int unused2;` at line 15 and save; split the editor and close one; close all editors.
+  - Expect: CS0168 is listed again without a build, once; closed, it stays, and it is the typed one (unused2).
+  - docs: [error-list.md#where-the-entries-come-from](../../../docs/error-list.md#where-the-entries-come-from)
+- **S-open-vsx-csharp.5** The next build lists the build's result; Order.cs back as in the sample
+  - Do: Press **Ctrl+Shift+B**; then put Order.cs back (delete the typed line).
+  - Expect: After the build: CS0168 and CS8602 from the build.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-open-vsx-csharp.6** The enhanced refactorings load into its language server: Ctrl+. on IDiscount offers Convert interface to abstract class...
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick **Convert interface to abstract class...**; Cancel.
+  - Expect: The entry is listed and opens its form; Cancel changes nothing.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
 
 ### A folder without a solution (S-temporary-solution)
 

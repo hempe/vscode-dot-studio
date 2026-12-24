@@ -12,7 +12,7 @@
 // (project and file names, setting keys) stay English. No image: the docs have no Chinese screenshot.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json } from '../steps-lib.mjs';
+import { fresh, json, debugOutput } from '../steps-lib.mjs';
 
 /** lib-refactor.mjs (Ctrl+. and the forms), loaded when a step runs: a chapter imports no lib at the top level (list-ids.mjs) */
 const R = () => import('../../lib-refactor.mjs');
@@ -192,7 +192,7 @@ export default {
                 const { win, L } = ctx;
                 await win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
                 await win.keyboard.press('Control+Shift+b');
-                if (!await ctx.waitFor(() => existsSync(ctx.at('src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll')), 420, 1000)) throw new Error('the build wrote no Shop.Core.dll');
+                if (!await ctx.waitFor(() => existsSync(ctx.at(debugOutput('src/Shop.Core', 'Shop.Core'))), 420, 1000)) throw new Error('the build wrote no Shop.Core.dll');
                 const tree = await zhTree(ctx);
                 await L.expandPath(win, tree, ['Contoso', 'src']);
                 const row = L.rowByName(tree, 'Shop.Core');

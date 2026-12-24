@@ -11,7 +11,7 @@
 // the chapters after this one see the plain sample.
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames, debugOutput } from '../steps-lib.mjs';
 
 /** A file of the sample as the repository has it (what a clean-up step puts back) */
 const SAMPLE = 'scripts/screenshots/sample';
@@ -120,13 +120,13 @@ export default {
                 await ctx.tree();
                 // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)
                 if (!await csharpSettled(ctx)) ctx.note('the C# server did not finish loading and restoring the solution');
-                await build(ctx, () => existsSync(ctx.at('src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll')), 540);
+                await build(ctx, () => existsSync(ctx.at(debugOutput('src/Shop.Web', 'Shop.Web'))), 540);
             },
             expect: [
                 {
                     id: '3.1/outputs',
                     check: async ctx => {
-                        const outputs = ['src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll', 'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll'];
+                        const outputs = [debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Core', 'Shop.Core'), debugOutput('src/Shop.Api', 'Shop.Api'), debugOutput('tests/Shop.Core.Tests', 'Shop.Core.Tests')];
                         const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 120, 1000);
                         return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                     },

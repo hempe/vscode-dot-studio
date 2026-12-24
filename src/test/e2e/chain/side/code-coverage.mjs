@@ -5,7 +5,7 @@
 // it. A folder of its own (capture.sh opened it in the window), so a side tour: code-coverage.gif (S-code-coverage.3) and the site's
 // coverage.png (S-code-coverage.5). A HOME of its own (`ownHome`): the restore never reads the user's NuGet.Config.
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
-import { fresh, json, quickOpen, runIn } from '../steps-lib.mjs';
+import { fresh, json, quickOpen, runIn, tfm } from '../steps-lib.mjs';
 
 const CALCULATOR = 'Calc/Calculator.cs';
 const coverageRows = ctx => ctx.win.locator('.test-coverage-list-item').allInnerTexts().catch(() => []);
@@ -24,7 +24,7 @@ async function ready(ctx) {
     await fresh(ctx);
     const t = await testing(ctx);
     await t.show();
-    await ctx.waitFor(async () => { const texts = await rowTexts(ctx); return ['Calc.Tests (net8.0)', 'Calc.Tests (net10.0)'].every(n => texts.some(x => x.startsWith(n))); }, 120);
+    await ctx.waitFor(async () => { const texts = await rowTexts(ctx); return ['Calc.Tests (net8.0)', `Calc.Tests (${tfm()})`].every(n => texts.some(x => x.startsWith(n))); }, 120);
     // built outside VS Code: until the Testing view has read the builds (Refresh Tests, as a person would; it said "not built yet")
     if ((await rowTexts(ctx)).some(text => text.includes('not built yet'))) {
         await ctx.win.getByRole('button', { name: /Refresh Tests/i }).first().click();

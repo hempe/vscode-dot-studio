@@ -55,6 +55,8 @@ export const FIXTURES = {
             }
             mkdirSync(join(folder, '.vscode'), { recursive: true });
             writeFileSync(join(folder, '.vscode/settings.json'), '{}');
+            // the framework the other copies get (prepareWorkspace does it for them: frameworks.mjs)
+            L.retarget(folder);
             return { work, folder };
         },
     },
