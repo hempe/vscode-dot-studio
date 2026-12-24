@@ -410,9 +410,9 @@ Release (2026-12-23):
 - [x] **CI on the pull request** ([#133](https://github.com/hempe/vscode-dot-studio/pull/133), merged 2026-12-23): all 11 checks green, the unit tests on Linux, Windows and macOS (also the proof for [#74](https://github.com/hempe/vscode-dot-studio/issues/74))
 - [x] The release: v1.6.0 on GitHub (2026-12-23), Open VSX, the Marketplace
 
-## Released in 1.7.0 (pre-release, done 2026-12-23)
+## Released in 1.7.0 (pre-release, done 2026-12-24)
 
-The next Visual Studio parity step after 1.5 (planned 2026-12-20). What changed for users is in the [changelog](../CHANGELOG.md#170). Checked item by item on 2026-12-23 against the commits of the `1.7` branch, the CHANGELOG and the issues; the gate: typecheck, lint, the full Jest suite, `build:dev`, the full Playwright run on Linux (locally) and on Windows ({win}).
+The next Visual Studio parity step after 1.5 (planned 2026-12-20). What changed for users is in the [changelog](../CHANGELOG.md#170). Checked item by item on 2026-12-23 and 2026-12-24 against the commits of the `1.7` branch, the CHANGELOG and the issues; the gate: typecheck, lint, the full Jest suite, `build:dev`, the full Playwright run on Linux (locally) and on Windows (first run 51445313762 with its reruns; on the final code run 51522476065, its three failures again in 51532290384 and 51534296564).
 
 Features:
 
@@ -437,4 +437,6 @@ Fixed (the bugs reported after 1.6.0; each with its unit tests and its Playwrigh
 - [x] [#129](https://github.com/hempe/vscode-dot-studio/issues/129) and the 1.5 review's nit 19 (887e1191, b7cae10c)
 - [x] [#185](https://github.com/hempe/vscode-dot-studio/issues/185) a selection made right after a drop stays (found by the gate's Windows run; fixed on 1.8, 35cf66fc, picked into 1.7)
 
-Moved to 1.8: the images of the 1.7 features that have none yet (no capture scene for them).
+Also picked from 1.8: Debug Test waits for the debugger before VSTest runs (10a136a9), and `check-dotnet-watch.mjs` reports #114 (dotnet watch holding the source generator on Windows) as an expected failure (cac7e017). Found by the gate and fixed: the Configuration Manager tab breaking after its project dialogs closed (fdcc019d), the C# extension in use when both are installed, `-nodeReuse:false` on F5's x64 evaluation.
+
+Moved to 1.8: the images of the 1.7 features that have none yet (no capture scene for them), and the capture scenes that came out wrong at the gate (see 1.8).

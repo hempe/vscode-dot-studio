@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.7.0
-Pre-release, 2026-12-23.
+Pre-release, 2026-12-24.
 ### Added
 - **File Properties (F4), Visual Studio's Properties window for a file:** right-click a file in the Solution Explorer > **Properties**, or F4, opens a tab with the file's **Build Action** (the usual ones and those the project's SDK adds, such as WPF's `Page` or MAUI's `MauiImage`), **Copy to Output Directory**, **Custom Tool** and **Custom Tool Namespace**, with the File Name and Full Path. Each value says whether the project file sets it or it is the default; a change is written as Visual Studio writes it (on the file's own item, or an `Update` item for a file an SDK glob includes), keeping the project file's formatting ([File Properties](docs/file-properties.md)).
 - **Exception Settings window (Ctrl+Alt+E), as in Visual Studio:** **Ctrl+Alt+E**, **.NET: Exception Settings** or a right-click in the Call Stack section opens Common Language Runtime Exceptions in an editor tab: **Break When Thrown** per type (and for all at once), **Continue When Unhandled in User Code** in a type's context menu, search, Show only checked, **Add** and **Remove** for types of your own, and **Restore to Default**. The choices are kept per workspace and reach the running debug session at once, with Microsoft's debugger and with netcoredbg. While stopped on an exception, the Call Stack section's menu has **Break When This Exception Type Is Thrown** and **Don't Break on This Exception Type** ([Run & Debug](docs/run-and-debug.md#exception-settings)).

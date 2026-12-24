@@ -23,7 +23,7 @@ Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one o
 
 ## 1.7.0 (pre-release): left before it ships
 
-Everything planned for 1.7 is done or moved (checked 2026-12-23 against the commits of `1.7`, the CHANGELOG and the issues), see the [history](history.md#released-in-170-pre-release-done-2026-12-23); what moved went to 1.8 below with the reason. 1.6.0 shipped on 2026-12-23 (its history entry). Left before the release:
+Everything planned for 1.7 is done or moved (checked 2026-12-23 and 2026-12-24 against the commits of `1.7`, the CHANGELOG and the issues), see the [history](history.md#released-in-170-pre-release-done-2026-12-24); what moved went to 1.8 below with the reason. 1.6.0 shipped on 2026-12-23 (its history entry). Left before the release:
 
 - [ ] **CI on the pull request** into master: the unit tests on Linux, Windows and macOS (an odd release may merge once Linux and Windows are green)
 - [ ] The release: the PR into master, the GitHub release (pre-release), Open VSX, the Marketplace; at the release the bug issues fixed in 1.7 are closed with "fixed in 1.7.0": [#129](https://github.com/hempe/vscode-dot-studio/issues/129), [#134](https://github.com/hempe/vscode-dot-studio/issues/134) to [#138](https://github.com/hempe/vscode-dot-studio/issues/138), [#140](https://github.com/hempe/vscode-dot-studio/issues/140) to [#149](https://github.com/hempe/vscode-dot-studio/issues/149), [#154](https://github.com/hempe/vscode-dot-studio/issues/154) to [#156](https://github.com/hempe/vscode-dot-studio/issues/156), [#185](https://github.com/hempe/vscode-dot-studio/issues/185)
@@ -51,6 +51,7 @@ The bugs reported after 1.6.0 still open on `1.8` (the fixed ones are in 1.7, ab
 Moved here from 1.7 on 2026-12-23 (the 1.7 gate):
 
 - [ ] **Images of the 1.7 features that have none yet**: File Properties (F4), the Exception Settings window, Configure Service Reference, the Error List in the status bar, the new scaffolders (Razor View, API with read/write endpoints, Razor Components) and Entity Framework Reverse Engineer (the wizard's three pages). Not in 1.7: capture.sh has no scene for them, and the docs describe each in text; written as capture steps of the checks once 1.9 joins the checks and the captures, or as scenes before that
+- [ ] **capture.sh scenes that came out wrong at the 1.7 gate** (2026-12-24; the images were kept as they were): `publish-azure` ends with the terminal over the summary; `scaffolding` picks API with read/write endpoints instead of Razor Pages using Entity Framework (1.7's longer list); `startup-project` no longer shows the debug picker; `code-cleanup`, `entity-framework` and `sync-namespaces` end with a `dotnet pack` terminal of an earlier scene; `configuration-manager` ends without x64; `hot-reload` needs Microsoft's SDK (Arch's crashes dotnet watch, #132); the four Extract GIFs end on the wrong refactoring (taken from the 1.9 chain's captures instead). Fixed by 1.9's captures as checks, or in the scenes before that
 
 ## 1.9: architecture and tests (decided 2026-12-20)
 
