@@ -28,6 +28,7 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     contextInfo: async args => { calls.push(`info ${args.join(' ')}`); return 'data: { "providerName": "Microsoft.EntityFrameworkCore.Sqlite", "databaseName": "main", "dataSource": "/w/Web/shop.db" }'; },
     isRestored: () => true,
     restore: async projects => { calls.push(`restore ${projects.join(' ')}`); return true; },
+    migrationResources: async () => { /* the order with the build: its own test */ },
     build: async (project, framework) => { calls.push(`build ${project}${framework ? ` ${framework}` : ''}`); return true; },
     ef6: async (project, startup) => { calls.push(`ef6 ${project} ${startup ?? '-'}`); return ef6; },
     runProcess: async (file, args, cwd) => { calls.push(`process ${cwd}: ${file} ${args.join(' ')}`); return { code: 0, output: 'info:    x\ndata:    CREATE TABLE A\n' }; },
@@ -184,6 +185,15 @@ describe('runEfForm with EF6', () => {
     it('a library needs no startup project (ef6 reads only its configuration file)', async () => {
         expect(await runEfForm('enableMigrations', v6({ startupProject: '' }), [], deps())).toEqual({ kind: 'started' });
         expect(calls[1]).toBe('ef6 /w/Data/Data.csproj -');
+    });
+
+    it('the migrations\' resource convention is seen to before the build (it changes how the build embeds the .resx)', async () => {
+        const order: string[] = [];
+        await runEfForm('updateDatabase', v6(), [], deps({
+            migrationResources: async project => { order.push(`resources ${project}`); },
+            build: async project => { order.push(`build ${project}`); return true; },
+        }));
+        expect(order).toEqual(['resources /w/Data/Data.csproj', 'build /w/Data/Data.csproj']);
     });
 
     it('a failed build or a missing ef6 is an error in the form, nothing runs', async () => {

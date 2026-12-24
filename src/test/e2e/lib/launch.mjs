@@ -182,9 +182,10 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
 }
 
 /** Installs an extension (ID or .vsix) into the test profile (its own extensions and user data folders, never the user's) with the CLI of the
- *  VS Code under test: CODE_EXECUTABLE (CI, Microsoft's VS Code: the Marketplace) or Code - OSS (Open VSX). Call before launch(). */
-export async function installExtension({ work }, extension) {
-    const target = ['--install-extension', extension, '--extensions-dir', join(work, 'extensions'), `--user-data-dir=${join(work, 'profile')}`];
+ *  VS Code under test: CODE_EXECUTABLE (CI, Microsoft's VS Code: the Marketplace) or Code - OSS (Open VSX). Call before launch().
+ *  `force`: also an older version over a newer one (a downgrade) */
+export async function installExtension({ work }, extension, { force = false } = {}) {
+    const target = ['--install-extension', extension, ...(force ? ['--force'] : []), '--extensions-dir', join(work, 'extensions'), `--user-data-dir=${join(work, 'profile')}`];
     // No VSCODE_* of the shell this runs in: VSCODE_IPC_HOOK_CLI would hand the command to the editor that owns that terminal
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^VSCODE_|^ELECTRON_RUN_AS_NODE$/.test(k)));
     if (process.env.CODE_EXECUTABLE) {

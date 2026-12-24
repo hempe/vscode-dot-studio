@@ -114,6 +114,13 @@ jobs:
           sudo apt-get install -y mono-complete
           node ci-install-csharp.mjs mono-debug
 
+      # check-ef6-servers.mjs, Linux: runs EF6's ef6.exe under Mono to see that it still fails (the extension runs ef6.dll on .NET instead)
+      - name: Install Mono
+        if: matrix.check == 'check-ef6-servers.mjs' && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mono-complete
+
       - name: Run ${{ matrix.check }}
         working-directory: src/test/e2e
         env:

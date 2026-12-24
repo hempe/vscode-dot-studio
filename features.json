@@ -91,6 +91,7 @@
         "src/test/e2e/check-restricted-mode.mjs",
         "src/test/e2e/check-vscodium.mjs",
         "src/test/e2e/ci-download-positron.mjs",
+        "src/test/e2e/check-update-path.mjs",
         "src/test/e2e/check-ui-polish.mjs",
         "src/test/e2e/lib-ui-polish.mjs",
         "src/test/e2e/check-review-fixes-webviews.mjs",
@@ -713,8 +714,10 @@
       ],
       "checks": [
         "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef6.mjs",
-        "src/test/e2e/check-ef-reverse-engineer*.mjs"
+        "src/test/e2e/check-ef6*.mjs",
+        "src/test/e2e/check-ef-reverse-engineer*.mjs",
+        "src/test/e2e/check-ef-servers.mjs",
+        "src/test/e2e/lib-db-servers.mjs"
       ]
     },
     "grpc": {
