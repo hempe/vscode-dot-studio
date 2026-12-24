@@ -45,7 +45,7 @@ describe('watchPlan', () => {
 describe('changedFiles', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpm-watch-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     test('a file seen the first time is no change; an edit and a deletion are', () => {
         const file = path.join(dir, 'Company.Packages.props');
@@ -197,7 +197,7 @@ describe('CentralPackageWatchers', () => {
 });
 
 describe('reevaluateProjectsUsing (#59)', () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     test('evaluates again only the projects of the solution the changed files apply to', async () => {
         const root = path.resolve('/work/two-solutions');

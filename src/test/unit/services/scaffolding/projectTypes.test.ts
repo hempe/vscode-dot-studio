@@ -55,7 +55,7 @@ partial class ShopContextModelSnapshot : ModelSnapshot {}`;
 describe('scanProjectTypes', () => {
     let root: string;
     beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-types-')); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
     const write = (file: string, content: string) => {
         fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
         fs.writeFileSync(path.join(root, file), content);

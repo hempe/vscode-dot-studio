@@ -16,7 +16,7 @@ describe('PackageBrowseService.getPackageSources', () => {
             return [{ name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false }];
         });
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('reads the sources once for callers that come one after the other', async () => {
         await PackageBrowseService.getPackageSources();
@@ -43,7 +43,7 @@ describe('PackageBrowseService.getPackageSources', () => {
 });
 
 describe('PackageSharedService.enrichWithBrowseMetadata', () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('passes on the versions of each source, for the Package source of Installed', async () => {
         const { PackageSharedService } = await vi.importActual<typeof import('../../../../services/nuget/packageSharedService')>('../../../../services/nuget/packageSharedService');

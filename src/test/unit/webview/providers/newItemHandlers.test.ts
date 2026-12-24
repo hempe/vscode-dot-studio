@@ -33,6 +33,8 @@ vi.mock('../../../../webview/providers/TemplateWizardPanel', () => ({
     openNewItemWizard: (_context: unknown, folder: string, projectPath: string, _placement: unknown, onCreated?: unknown) => { wizards.push({ folder, projectPath, ...(onCreated ? { onCreated } : {}) }); },
     openNewSolutionItemWizard: async (_context: unknown, nodeId: string) => { solutionItemWizards.push(nodeId); },
     openNewProjectWizard: async () => undefined,
+    // Not opened here, but the loader binds every wizard (a Vitest mock refuses a name it lacks)
+    openNewSolutionWizard: undefined,
 }));
 
 import {
@@ -43,7 +45,7 @@ import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { initFeatures } from '../../../../features/loaders';
 
 // The wizard's loader needs the context activate() hands over
-beforeAll(() => initFeatures({} as never));
+beforeAll(() => { initFeatures({} as never); });
 import { NodeIdString } from '../../../../types/nodeId';
 
 let dir: string;

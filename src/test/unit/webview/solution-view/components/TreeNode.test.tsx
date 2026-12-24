@@ -251,6 +251,4 @@ describe('TreeNode Focus and Selection States', () => {
     });
   });
 
-  describe('Click Debouncing', () => {
-  });
 });

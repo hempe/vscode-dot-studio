@@ -52,7 +52,7 @@ describe('VersionUtils.isOutdated', () => {
 });
 
 describe('NuGet data of a solution with Central Package Management', () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     test('versions and sources come from the evaluated dependencies, never "Unknown"', async () => {
         env.projects = [project('App', [

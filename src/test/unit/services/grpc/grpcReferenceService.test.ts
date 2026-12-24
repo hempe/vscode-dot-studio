@@ -38,7 +38,7 @@ describe('addGrpcReference', () => {
         client = path.join(root, 'Client', 'Client.csproj');
         web = path.join(root, 'Web', 'Web.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     /** A host that answers like the user and NuGet would; installPackages writes bare references, as the CPM edits do */
     const host = (overrides: Partial<GrpcHost> = {}) => {
@@ -319,7 +319,7 @@ describe('addGrpcReference under Central Package Management (the packages go thr
         app = path.join(root, 'App', 'App.csproj');
         legacy = path.join(root, 'Legacy', 'Legacy.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     /** The operations host of the CPM code with the given project states; installs (dotnet add package) recorded */
     const operations = (states: OperationsHost['states']) => {
@@ -466,7 +466,7 @@ describeWithDotnet('addGrpcReference to a project with an older Google.Protobuf,
         fs.cpSync(fixture, root, { recursive: true });
         web = path.join(root, 'Web', 'Web.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     /** Web with `<PackageReference Include="Google.Protobuf" .../>`; under CPM the version is in Directory.Packages.props */
     const pin = (cpm: boolean) => {
@@ -604,7 +604,7 @@ describeWithDotnet('addGrpcReference to a project with an older Google.Protobuf,
 });
 
 describe('vscodeGrpcHost.dependencyMinimum', () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     test('the highest lower bound over the target frameworks of that version; undefined without such a dependency', async () => {
         vi.spyOn(PackageBrowseService, 'getPackageDetails').mockResolvedValue({

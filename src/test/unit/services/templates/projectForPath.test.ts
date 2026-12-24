@@ -14,7 +14,7 @@ const root = path.resolve('/repo');
 const at = (...parts: string[]) => path.join(root, ...parts);
 
 describe('projectForPath', () => {
-    beforeEach(() => projects.clear());
+    beforeEach(() => { projects.clear(); });
 
     test('picks the project with the deepest folder, not the longest project file path', () => {
         projects.set(at('Web', 'AVeryLongProjectFileNameForTheWebProject.csproj'), {});

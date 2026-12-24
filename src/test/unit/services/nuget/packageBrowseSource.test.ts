@@ -21,7 +21,7 @@ describe('PackageBrowseService.searchPackages with a source', () => {
             return [{ id: `pkg-from-${s.name}`, currentVersion: '1.0.0', versions: ['1.0.0'] }];
         });
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('searches only the chosen source', async () => {
         const results = await PackageBrowseService.searchPackages({ query: 'serilog', source: 'birs' });

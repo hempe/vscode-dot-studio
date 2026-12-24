@@ -37,7 +37,7 @@ describe('TestRunStatus (the status bar item of a test run)', () => {
         mock.items.length = 0;
         now = 0;
     });
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => { vi.useRealTimers(); });
 
     it('shows while the run runs, estimating before it has a basis', () => {
         const status = new TestRunStatus(store(), [], clock);

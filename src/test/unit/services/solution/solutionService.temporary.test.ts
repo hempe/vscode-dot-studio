@@ -67,7 +67,7 @@ beforeEach(() => {
     FrameworkChoice.initialize(new Memento() as never);
     ui.button = undefined; ui.saveTo = undefined; ui.asked = []; ui.errors = []; ui.inputBox = undefined;
 });
-afterEach(() => SolutionService.dispose());
+afterEach(() => { SolutionService.dispose(); });
 
 describe('temporary solutions', () => {
     it('open with the given projects, marked temporary, in the storage folder', async () => {

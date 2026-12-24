@@ -59,7 +59,7 @@ import { ownDotnetCliHomePerFile } from '../../testSupport/dotnetCliHome';
 ownDotnetCliHomePerFile();
 
 beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 const fixture = path.join(__dirname, '..', '..', '..', '..', '__fixtures__', 'solution-hierarchy');
 
 describe.each(['TestHierarchy.sln', 'TestHierarchy.slnx'])('Add New Item on the solution (%s)', fileName => {

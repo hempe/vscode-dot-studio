@@ -8,8 +8,8 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms)); /
 const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 describe('debounce managers', () => {
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     it('runs once more after the callback when a trigger came in while it ran', async () => {
         let runs = 0;

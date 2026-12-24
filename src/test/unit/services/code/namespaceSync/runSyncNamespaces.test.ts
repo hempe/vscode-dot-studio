@@ -44,7 +44,7 @@ beforeEach(() => {
     showInformationMessage.mockImplementation(async (text: string) => (/^Sync namespaces/.test(text) ? confirm : undefined));
     dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-ns-')));
 });
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
 describe('runSyncNamespaces', () => {
     it('stops with the recommendation without a C# extension', async () => {
@@ -85,7 +85,7 @@ describe('syncFileNamespace', async () => {
     const vscode = await vi.importMock<any>('vscode');
     const changeNamespace = { title: "Change namespace to 'Demo'", edit: { entries: () => [] } };
 
-    beforeEach(() => vscode.workspace.applyEdit.mockResolvedValue(true));
+    beforeEach(() => { vscode.workspace.applyEdit.mockResolvedValue(true); });
 
     it('asks the server again until it offers its fix for a file it has not seen yet (a file just moved), up to the deadline', async () => {
         const file = path.join(dir, 'a.cs');

@@ -16,7 +16,7 @@ import { registerTreeNodeContributor } from '../../../../services/solution/treeN
 
 // The features' nodes, asked in the order the activation registers them: analyzers, packages, gRPC references
 const unregister = [mockAnalyzerChildren, mockPackageChildren, mockGrpcChildren].map(children => registerTreeNodeContributor({ children }));
-afterAll(() => unregister.forEach(remove => remove()));
+afterAll(() => { unregister.forEach(remove => remove()); });
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
@@ -111,7 +111,7 @@ beforeEach(() => {
         getDotNetProjects: () => [project],
     });
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('opening a node', () => {
     const expand = async (id: NodeIdString, nodes: ProjectNode[] | null, context = makeContext()) => {

@@ -47,7 +47,7 @@ describe('blazorDebugConfiguration', () => {
             },
         }));
     });
-    afterEach(() => fs.rmSync(projectDir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(projectDir, { recursive: true, force: true }); });
 
     const launch = { name: 'Startup', cwd: '${workspaceFolder}/App', program: '${workspaceFolder}/App/bin/Debug/net10.0/App.dll', console: 'integratedTerminal' };
 

@@ -14,8 +14,8 @@ const projects: ProjectNode[] = [{
 }];
 
 describe('SolutionTree keyboard', () => {
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     const setup = () => {
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} />);

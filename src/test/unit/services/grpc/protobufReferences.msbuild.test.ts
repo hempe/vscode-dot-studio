@@ -24,7 +24,7 @@ describe('gRPC references with real MSBuild', () => {
         fs.cpSync(fixture, root, { recursive: true });
         projectPath = path.join(root, 'Client', 'Client.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const addReference = () => {
         const reference = protobufReferenceFor(path.dirname(projectPath), protoPath(), 'Client');

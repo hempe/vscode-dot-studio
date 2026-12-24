@@ -14,7 +14,7 @@ describe('Open in Solution Explorer: what opens', () => {
     };
 
     beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'open-in-se-')); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('a .slnx or .sln opens as it is', async () => {
         const slnx = write('App.slnx', '<Solution />');
@@ -55,7 +55,7 @@ describe('Opened without a folder: the folder the window opens on', () => {
     const filterOf = (solution: string) => JSON.stringify({ solution: { path: solution, projects: [] } });
 
     beforeEach(() => { root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'folder-to-open-'))); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('a solution or project: its own folder', async () => {
         expect(await folderToOpen(write('src/App.slnx', '<Solution />'))).toBe(path.join(root, 'src'));

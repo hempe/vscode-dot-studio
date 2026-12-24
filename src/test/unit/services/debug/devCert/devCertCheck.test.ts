@@ -260,7 +260,7 @@ describe('devCertCheck', () => {
                 profiles: { http: { commandName: 'Project', ...http }, https: { commandName: 'Project', ...https } },
             }));
         });
-        afterEach(() => fs.rmSync(workspace, { recursive: true, force: true }));
+        afterEach(() => { fs.rmSync(workspace, { recursive: true, force: true }); });
 
         it('checks a launch with an https launch profile and returns the configuration unchanged', async () => {
             const config = { type: 'coreclr', request: 'launch', name: 'Startup', launchSettingsProfile: 'https', cwd: '${workspaceFolder}/src/Web' };

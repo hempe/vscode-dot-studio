@@ -12,7 +12,7 @@ import { workspaceHasDotnetFiles } from '../../../../services/solution/dotnetWor
 describe('workspaceHasDotnetFiles', () => {
     let dir: string;
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-ws-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('is false for a folder without .NET files', async () => {
         fs.writeFileSync(path.join(dir, 'package.json'), '{}');

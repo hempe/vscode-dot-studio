@@ -95,7 +95,7 @@ async function f2() {
     await done;
 }
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
     Object.assign(env, { symbols: undefined, symbolsAfterRename: undefined, renameEdit: undefined, choice: undefined, prompts: [], warnings: [], commands: [], appliedEdits: [], saved: [], existing: new Set(), activeEditor: undefined, listeners: [], renameFires: true });

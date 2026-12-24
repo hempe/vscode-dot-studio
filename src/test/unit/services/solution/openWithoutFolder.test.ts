@@ -64,7 +64,7 @@ describe('a solution file opened without a folder', () => {
         state = new Memento();
         Object.assign(vs, { folders: [], documents: [], active: undefined, setting: true, executed: [], warnings: [], infos: [], answer: undefined, editorListener: undefined });
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it.each(['App.sln', 'App.slnx', 'App.SLN'])('%s: the window reopens on its folder (same window) and that solution opens there', async name => {
         const file = write(name);

@@ -26,7 +26,7 @@ describe('manageUserSecrets when the id cannot be evaluated', () => {
         ui.shown = [];
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-secrets-')));
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     withDotnet('leaves the project file alone, so the id of a Directory.Build.props is not shadowed', async () => {
         // An SDK that is not installed: MSBuild cannot evaluate the project

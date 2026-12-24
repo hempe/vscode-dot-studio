@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as path from 'path';
 
-class MockTabInputText {
-    constructor(readonly uri: { fsPath: string }) { }
-}
+const { MockTabInputText } = vi.hoisted(() => ({
+    MockTabInputText: class MockTabInputText {
+        constructor(readonly uri: { fsPath: string }) { }
+    },
+}));
 interface MockDocument { uri: { fsPath: string }; isDirty: boolean; save: Mock }
 interface MockTab { input: unknown; isDirty: boolean; group: { viewColumn: number } }
 

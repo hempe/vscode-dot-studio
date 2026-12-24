@@ -51,7 +51,7 @@ import { NodeIdService } from '../../../services/solution/nodeIdService';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
 beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 const projectXml = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>';
 
 const sln = `

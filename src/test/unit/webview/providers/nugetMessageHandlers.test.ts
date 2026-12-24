@@ -58,7 +58,7 @@ beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('ensureActiveSolution', () => {
     it('opens the solution of the workspace when the manager was restored before it', async () => {
@@ -336,7 +336,7 @@ describe('handleBulkConsolidatePackages', () => {
     }) as any);
     const serilog = { id: 'Serilog', currentVersion: '3.0.0', versions: ['3.0.0', '4.0.0', '5.0.0-rc.1'] };
 
-    beforeEach(() => manager.getSolutionNuGetData.mockResolvedValue({ consolidatePackages: [] }));
+    beforeEach(() => { manager.getSolutionNuGetData.mockResolvedValue({ consolidatePackages: [] }); });
 
     it('warns when no package is chosen', async () => {
         await handleBulkConsolidatePackages(consolidateCmd([]), webview as any, solution, host);

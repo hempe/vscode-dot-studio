@@ -22,8 +22,8 @@ const LIGHT = ['#f8f8f8', '#f3f3f3', '#ffffff'];
 
 describe('Solution Explorer icon colours (#56)', () => {
     // Fake timers: the tree's 100 ms debounces after mounting run by moving the clock, not by waiting for them
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
     it.each(Object.entries(ICON_COLORS))('%s has at least 3:1 contrast in dark and in light themes', (_name, { dark, light }) => {
         const faint = [
             ...DARK.map(background => [dark, background, contrast(dark, background)] as const),

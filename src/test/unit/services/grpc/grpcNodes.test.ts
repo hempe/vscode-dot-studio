@@ -25,7 +25,7 @@ import { registerTreeNodeContributors } from '../../../../activation/contributio
 // The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
 let unregisterTreeNodes: () => void;
 beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
-afterAll(() => unregisterTreeNodes());
+afterAll(() => { unregisterTreeNodes(); });
 
 describe('gRPC references in the tree', () => {
     let root: string;

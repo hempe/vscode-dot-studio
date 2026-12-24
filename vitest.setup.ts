@@ -30,3 +30,7 @@ Object.defineProperty(window, 'innerHeight', {
   configurable: true,
   value: 768,
 });
+
+// Testing Library's waitFor moves the fake clock while it waits when it finds Jest's fake timers (a global `jest` and a faked
+// setTimeout); with Vitest's it would wait on a clock that never moves. The same for Vitest's fake timers:
+(globalThis as Record<string, unknown>).jest = { advanceTimersByTime: (ms: number) => vi.advanceTimersByTime(ms) };

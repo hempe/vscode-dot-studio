@@ -66,7 +66,7 @@ describe('extension bundle', () => {
         }));
     }, 180000);
 
-    afterAll(() => fs.rmSync(out, { recursive: true, force: true }));
+    afterAll(() => { fs.rmSync(out, { recursive: true, force: true }); });
 
     it('builds without errors', () => {
         expect(built.error).toBeNull();

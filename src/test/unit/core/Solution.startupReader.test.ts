@@ -46,13 +46,13 @@ import { registerTreeNodeContributors } from '../../../activation/contributions/
 // The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
 let unregisterTreeNodes: () => void;
 beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
-afterAll(() => unregisterTreeNodes());
+afterAll(() => { unregisterTreeNodes(); });
 
 beforeEach(() => {
     vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
     vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(undefined);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('Solution with an injected startup reader', () => {
     let dir: string;

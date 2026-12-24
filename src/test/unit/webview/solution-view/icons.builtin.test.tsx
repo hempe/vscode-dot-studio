@@ -10,8 +10,8 @@ import { SolutionTree } from '../../../../webview/solution-view/components/Solut
 
 describe('Solution Explorer built-in icons', () => {
     // Fake timers: the tree's 100 ms debounces after mounting run by moving the clock, not by waiting for them
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
     it('show a chevron and an icon in a row without a network request', async () => {
         const projects = [{ nodeId: 'a', type: 'project', name: 'App', fileName: 'App.csproj', expanded: false, hasChildren: true }] as any;
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} onExpandNode={() => { }} onCollapseNode={() => { }} markers={{} as any} />);

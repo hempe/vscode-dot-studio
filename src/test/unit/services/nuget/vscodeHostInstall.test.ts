@@ -6,7 +6,7 @@ import { vscodeHost } from '../../../../services/nuget/centralPackageOperations'
 import { PackageOperationsService } from '../../../../services/nuget/packageOperationsService';
 
 describe('vscodeHost.install', () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('adds the package without a restore: the operations restore once for all the projects they changed', async () => {
         const install = vi.spyOn(PackageOperationsService, 'installPackage').mockResolvedValue({ success: true, message: 'ok' });

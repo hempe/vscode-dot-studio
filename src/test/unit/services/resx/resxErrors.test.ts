@@ -17,7 +17,7 @@ describe('resxErrorReason', () => {
     const bundle = (name: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../../l10n', name), 'utf8')) as Record<string, string>;
     const english = bundle('bundle.l10n.json');
     const chinese = bundle('bundle.l10n.zh-cn.json');
-    afterEach(() => translated.clear());
+    afterEach(() => { translated.clear(); });
 
     const problems: ResxProblem[] = [
         { code: 'missing', marker: '-->', line: 2, column: 7 },

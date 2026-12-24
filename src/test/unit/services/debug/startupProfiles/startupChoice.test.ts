@@ -126,7 +126,7 @@ describe('reading and writing the profile files', () => {
         solutionPath = path.join(dir, 'Shop.slnx');
     });
 
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('reads both files, a missing one as empty and a broken one with a readable error', () => {
         fs.writeFileSync(path.join(dir, 'Shop.slnLaunch'), PROFILES);

@@ -30,7 +30,7 @@ describe('Exclude/Include against real MSBuild', () => {
         fs.mkdirSync(dir);
         projectPath = path.join(dir, 'App.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const setUp = (project: string, files: string[]) => {
         fs.writeFileSync(projectPath, project);

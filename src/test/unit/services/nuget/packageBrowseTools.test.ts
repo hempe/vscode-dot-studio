@@ -20,7 +20,7 @@ describe('searching .NET tools', () => {
             return { statusCode: 200, body: JSON.stringify({ data: [{ id: 'dotnet-ef', version: '10.0.1', versions: [{ version: '10.0.1' }] }] }) };
         });
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('asks the feed for packages of type DotnetTool', async () => {
         const results = await PackageBrowseService.searchPackages({ query: 'ef', packageType: 'DotnetTool' });
@@ -41,7 +41,7 @@ describe('searching .NET tools', () => {
 });
 
 describe('downloading a package', () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('reads the .nupkg from the source\'s package content resource, with the credentials', async () => {
         vi.spyOn(NuGetV3Service as any, 'fetchServiceIndex').mockResolvedValue({ resources: [{ '@id': 'https://feed.test/flat/', '@type': 'PackageBaseAddress/3.0.0' }] });

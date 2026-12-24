@@ -45,7 +45,7 @@ beforeEach(() => {
     Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.textContent ?? ''); };
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 function setup(state: ExceptionSettingsState = baseState()) {
     sent = [];

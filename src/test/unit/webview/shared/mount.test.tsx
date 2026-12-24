@@ -11,7 +11,7 @@ const Broken = (): React.ReactElement => { throw new Error('boom in render'); };
 
 describe('mount', () => {
     beforeEach(() => { document.body.innerHTML = '<div id="root"></div>'; vi.spyOn(console, 'error').mockImplementation(() => { }); });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('renders the app into #root', async () => {
         await act(async () => { mount(<p>hello</p>); });

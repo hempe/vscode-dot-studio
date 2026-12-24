@@ -56,7 +56,7 @@ describe('central versions written as properties (real MSBuild)', () => {
             write(`${name}/${name}.csproj`, `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="${id}" />\n  </ItemGroup>\n</Project>\n`);
         }
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     withDotnet('"Change SerilogVersion" edits Directory.Build.props, and MSBuild then gives both packages the new version', async () => {
         expect(await versions()).toEqual({ A: ['Serilog 3.1.1'], B: ['Serilog.Extensions.Logging 3.1.1'] });

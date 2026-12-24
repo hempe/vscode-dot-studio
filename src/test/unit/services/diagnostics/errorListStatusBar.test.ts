@@ -57,7 +57,7 @@ describe('Error List in the status bar', () => {
         for (const key of Object.keys(settings)) { delete settings[key]; }
         items.length = 0;
     });
-    afterEach(() => bar?.dispose());
+    afterEach(() => { bar?.dispose(); });
 
     test("counts the Error List's errors and warnings with the error and warning codicons, like Problems' item", () => {
         const diagnostics = fakeDiagnostics([entry('/repo/a.cs', 'error', 'warning', 'info'), entry('/repo/b.cs', 'error', 'warning', 'warning')]);

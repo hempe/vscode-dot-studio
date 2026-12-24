@@ -97,4 +97,4 @@ describe('ExceptionSettingsStore.seen', () => {
     });
 });
 
-afterEach(() => unsubscribe.splice(0).forEach(entry => entry.dispose()));
+afterEach(() => { unsubscribe.splice(0).forEach(entry => entry.dispose()); });

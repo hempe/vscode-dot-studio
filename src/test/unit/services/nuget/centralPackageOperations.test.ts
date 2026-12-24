@@ -61,7 +61,7 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
             reevaluate: vi.fn().mockResolvedValue(undefined),
         };
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     test('a central update that reaches other projects asks first; "Update All Projects" edits the props file once', async () => {
         host.ask.mockResolvedValue('Update All Projects');

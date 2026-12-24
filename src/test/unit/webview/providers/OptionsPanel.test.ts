@@ -97,7 +97,7 @@ beforeEach(() => {
     mockFolders = [{ uri: {} }];
     vi.clearAllMocks();
 });
-afterEach(() => panel()?.dispose());
+afterEach(() => { panel()?.dispose(); });
 
 test('ready: every setting with its page, control, translated description and values', async () => {
     OptionsPanel.show(ctx, NLS);

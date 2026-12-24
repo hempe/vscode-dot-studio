@@ -69,7 +69,7 @@ describe('the nodes the features add to the tree', () => {
     const at = (...parts: string[]) => path.join(dir, ...parts);
 
     beforeAll(() => { unregister = registerTreeNodeContributors(); });
-    afterAll(() => unregister());
+    afterAll(() => { unregister(); });
 
     beforeEach(() => {
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'feature-nodes-')));

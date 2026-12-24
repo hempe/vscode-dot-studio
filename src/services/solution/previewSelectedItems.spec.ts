@@ -3,8 +3,8 @@ import { PREVIEW_DELAY_MS, PreviewSelectedItems } from './previewSelectedItems';
 
 // Visual Studio's "Preview Selected Items": the file the tree's focus lands on shows in the preview tab, the focus stays in the tree
 describe('PreviewSelectedItems', () => {
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     const setup = (on = true) => {
         const opened: string[] = [];

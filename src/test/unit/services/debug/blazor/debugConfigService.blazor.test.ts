@@ -103,7 +103,7 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
     });
 
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it('a standalone app becomes the startup project with a blazorwasm configuration on the chosen profile', async () => {
         const projectPath = standalone();

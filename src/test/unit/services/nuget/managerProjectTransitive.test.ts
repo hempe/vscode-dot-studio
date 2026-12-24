@@ -24,7 +24,7 @@ describe('NuGetManagerService.getProjectNuGetData transitive packages', () => {
         vi.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => packages);
     });
 
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('leaves out a package the project references itself (for net8.0) in the version it gets through others (for net10.0)', async () => {
         mockGraphs.mockReturnValue(parsePackageGraphs(JSON.stringify({
@@ -73,7 +73,7 @@ describe('NuGetManagerService: the transitive packages without their feed detail
         });
     });
 
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('the solution: listed, not looked up', async () => {
         const data = await NuGetManagerService.getSolutionNuGetData('/w/App.sln', false, { transitiveDetails: false });

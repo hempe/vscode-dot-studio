@@ -13,7 +13,7 @@ describe('keepSolutionTextStyle (dotnet sln add/remove rewrite the whole file wi
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-textstyle-'));
         file = path.join(dir, 'App.sln');
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('puts back CRLF line ends and leaves out a BOM the file did not have', async () => {
         fs.writeFileSync(file, '\r\nMicrosoft Visual Studio Solution File\r\nGlobal\r\nEndGlobal\r\n');

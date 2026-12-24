@@ -51,7 +51,7 @@ describe('offering to convert a .sln to .slnx', () => {
         SlnxMigration.initialize({ get: (key: string, fallback?: unknown) => state.has(key) ? state.get(key) : fallback, update: async (key: string, value: unknown) => { state.set(key, value); } } as any);
     });
 
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('converts, deletes the .sln when confirmed, and opens the .slnx', async () => {
         ui.choices = ['Convert', 'Delete App.sln'];

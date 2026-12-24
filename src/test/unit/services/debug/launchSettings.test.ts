@@ -56,7 +56,7 @@ describe('launch settings', () => {
     describe('ensureLaunchSettings', () => {
         let dir: string;
         beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'launch-settings-'))); });
-        afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+        afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
         it('creates Properties/launchSettings.json for a project without one', async () => {
             const projectPath = path.join(dir, 'Api.csproj');

@@ -25,7 +25,7 @@ import { readDefaultSolution, writeDefaultSolution } from '../../../../services/
 const repo = path.resolve('/repo');
 
 describe('dotnet.defaultSolution', () => {
-    beforeEach(() => Object.assign(mockConfig, { value: '', writes: [], folders: [{ uri: { fsPath: repo } }] }));
+    beforeEach(() => { Object.assign(mockConfig, { value: '', writes: [], folders: [{ uri: { fsPath: repo } }] }); });
 
     it('a single folder: written to the workspace, relative', async () => {
         await writeDefaultSolution(repo, '.vs/Contoso/Contoso.slnf');

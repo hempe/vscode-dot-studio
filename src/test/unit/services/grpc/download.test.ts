@@ -47,7 +47,7 @@ describe('download', () => {
         await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
         base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     });
-    afterAll(() => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }));
+    afterAll(() => { new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }); });
 
     test('gets the file, also after a redirect', async () => {
         expect((await download(`${base}/protos/greet.proto`)).toString()).toBe('syntax = "proto3";\n');

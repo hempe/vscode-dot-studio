@@ -31,7 +31,7 @@ describe('activeSolutionFiles', () => {
         vi.spyOn(ProjectItemsService.instance, 'get').mockImplementation(project => lists.get(project));
         vi.spyOn(ProjectItemsService.instance, 'version').mockImplementation(project => lists.has(project) ? 1 : 0);
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('lists the files of each project, a linked file at its own path', () => {
         const files = activeSolutionFiles();

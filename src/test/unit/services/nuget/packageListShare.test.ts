@@ -19,7 +19,7 @@ describe('one dotnet list package answers the callers that ask for a project in 
         fs.writeFileSync(project, '<Project />');
         (execDotnet as Mock).mockReset().mockResolvedValue({ stdout: JSON.stringify({ projects: [] }), stderr: '' });
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('runs it once for concurrent and quick repeated asks', async () => {
         await Promise.all([PackageInstalledService.getProjectPackages(project), PackageInstalledService.getProjectPackages(project)]);

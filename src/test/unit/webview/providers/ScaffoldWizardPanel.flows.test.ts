@@ -97,7 +97,7 @@ beforeEach(() => {
     mockSolution.project = undefined;
     [mockEnsureTool, mockEvaluate, mockInvalidate, mockDetails, mockInstall, mockChangeVersions, mockNamespace, mockRun].forEach(mock => mock.mockReset());
 });
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
 describe('the scaffolding wizard tab', () => {
     function web() {

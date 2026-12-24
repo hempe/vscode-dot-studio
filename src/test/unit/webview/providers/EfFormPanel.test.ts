@@ -91,7 +91,7 @@ beforeEach(() => {
 });
 
 // The tabs a test left open would be revealed by the next one
-afterEach(() => mockPanels.filter(panel => !panel.disposed).forEach(panel => panel.dispose()));
+afterEach(() => { mockPanels.filter(panel => !panel.disposed).forEach(panel => panel.dispose()); });
 
 /** Until the DbContexts (and for Update Database and the script, the migrations) are listed */
 const listed = (panel: FakePanel) => waitFor(() => {

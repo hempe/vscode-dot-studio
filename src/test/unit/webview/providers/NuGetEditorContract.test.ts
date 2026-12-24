@@ -45,8 +45,10 @@ const mockHandlers = vi.hoisted((): Record<string, Mock> => ({
     getPackageIcon: vi.fn(async () => undefined),
     getPackageReadme: vi.fn(async () => undefined),
 }));
+// Every name is there (a Vitest mock refuses a name its factory lacks), but `then`: Vitest awaits what the factory returns
 vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new Proxy({}, {
-    get: (_target, name: string) => (...args: unknown[]) => mockHandlers[name](...args),
+    has: (_target, name) => name !== 'then',
+    get: (_target, name: string) => name === 'then' ? undefined : (...args: unknown[]) => mockHandlers[name](...args),
 }));
 
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";

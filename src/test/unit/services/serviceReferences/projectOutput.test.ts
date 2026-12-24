@@ -16,7 +16,7 @@ const answer = (...stdouts: string[]) => {
 const json = (properties: Record<string, string>) => JSON.stringify({ Properties: properties });
 
 describe('projectOutputDir', () => {
-    beforeEach(() => mockExecFile.mockReset());
+    beforeEach(() => { mockExecFile.mockReset(); });
 
     it('parseProperties reads MSBuild\'s JSON, after lines printed before it', () => {
         expect(parseProperties(`warning: x\n${json({ TargetDir: '/a/bin/Debug/net10.0/' })}`)).toEqual({ TargetDir: '/a/bin/Debug/net10.0/' });

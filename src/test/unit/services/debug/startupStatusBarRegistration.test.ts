@@ -46,8 +46,8 @@ import { registerStartupStatusBar } from '../../../../services/debug/startupStat
 import { startupState } from '../../../../services/debug/startupState';
 
 describe('registerStartupStatusBar', () => {
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     it('shows the startup project, and the new one as soon as the startup state changed', () => {
         const bar = registerStartupStatusBar();

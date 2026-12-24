@@ -23,7 +23,7 @@ describe('Add Service Reference: the kind of service first', () => {
         showQuickPick.mockReset();
         (addGrpcReference as Mock).mockReset();
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     test('gRPC goes to the gRPC flow, from the project and from its Connected Services folder', async () => {
         showQuickPick.mockImplementation(async (items: { label: string }[]) => items.find(item => item.label === 'gRPC'));

@@ -27,7 +27,7 @@ describe('waitForLaunchConfiguration', () => {
         vi.useFakeTimers();
         Object.assign(vs, { configurations: [], compounds: [], asked: [] });
     });
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => { vi.useRealTimers(); });
 
     const settled = (promise: Promise<unknown>) => {
         let done = false;

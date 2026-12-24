@@ -9,7 +9,7 @@ import { isNuGetOrgUrl } from '../../../../types/nuget';
 const source = (name: string, url: string, enabled = true) => ({ name, url, enabled, isLocal: false });
 
 describe('icons and READMEs come from nuget.org only when it is a source (review A4-17)', () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('recognizes nuget.org URLs, not look-alikes', () => {
         expect(isNuGetOrgUrl('https://api.nuget.org/v3/index.json')).toBe(true);

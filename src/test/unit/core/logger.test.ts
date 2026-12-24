@@ -3,7 +3,7 @@ import { inspect } from 'util';
 import { logger, setLogSink } from '../../../core/logger';
 
 describe('logger', () => {
-    afterEach(() => setLogSink(undefined));
+    afterEach(() => { setLogSink(undefined); });
 
     it('writes to the log channel once the extension provides one, with the area and the details', () => {
         const lines: [string, string][] = [];

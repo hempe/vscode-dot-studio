@@ -82,7 +82,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
             projects: [],
         }));
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     test('after Consolidate the Installed data is sent again, with the new versions', async () => {
         const { webview, receive } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));

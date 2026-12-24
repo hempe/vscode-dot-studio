@@ -22,7 +22,7 @@ describe('SolutionDiscovery.findSolutionFiles', () => {
     };
 
     beforeEach(() => { root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discovery-'))); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('finds a solution in the opened folder', async () => {
         const app = touch('App.slnx');
@@ -64,7 +64,7 @@ describe('SolutionDiscovery.findSolutionFilters', () => {
     };
 
     beforeEach(() => { root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discovery-'))); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('finds the solution filters (.slnf) the same way, and findSolutionFiles never returns them', async () => {
         touch('App.sln');
@@ -100,7 +100,7 @@ describe('SolutionDiscovery.discoverAndSelectSolution', () => {
         ui.picks = 0;
         SolutionDiscovery.initialize({ get: (key: string) => state.get(key), update: async (key: string, value: unknown) => { state.set(key, value); } } as any);
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('asks once which of several solutions to open, then remembers it', async () => {
         touch('src/A.sln');

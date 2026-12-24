@@ -237,7 +237,7 @@ describe('Remove dependency', () => {
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 `);
-    beforeEach(() => write(app, withReferences));
+    beforeEach(() => { write(app, withReferences); });
 
     it('asks first and leaves the project file when cancelled', async () => {
         await handleRemoveDependency(dependency(app, 'projects', 'Lib'));

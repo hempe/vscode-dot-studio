@@ -1,5 +1,5 @@
 {
-  "$comment": "Seconds per jest test file (files of 1 s or more) for the balanced CI shards of scripts/ci/jestSequencer.js; rewrite with node scripts/ci/jest-durations.js jest.json",
+  "$comment": "Seconds per test file (files of 1 s or more) for the balanced CI shards of scripts/ci/testShards.js; rewrite with node scripts/ci/test-durations.js vitest.json",
   "files": {
     "src/test/unit/build/captureScenes.test.ts": 3.1,
     "src/test/unit/build/featureMap.test.ts": 5.1,

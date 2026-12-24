@@ -46,7 +46,7 @@ describe('packageChildren (packages under Dependencies expand like Visual Studio
         }));
     });
 
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const names = (children: any[] | undefined) => children?.map(child => `${child.name}${child.hasChildren ? ' ▸' : ''}`);
 
@@ -113,7 +113,7 @@ describe('project references under Dependencies > Projects expand into their dep
         }));
         env.directChildren = projectIds(['Core', 'Lonely']);
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const projects = () => NodeIdService.parse(NodeIdService.generateDependencyCategoryId(env.projectPath, 'projects'));
     const summary = (children: { type: string; name: string; hasChildren?: boolean }[] | undefined) =>

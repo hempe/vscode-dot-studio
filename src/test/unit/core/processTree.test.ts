@@ -68,7 +68,7 @@ async function until(condition: () => boolean, ms: number): Promise<boolean> {
 });
 
 describe('killProcessTree', () => {
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('on Windows ends the tree with taskkill', () => {
         const execFile = vi.fn();

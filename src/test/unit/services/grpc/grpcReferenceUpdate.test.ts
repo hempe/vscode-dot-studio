@@ -34,7 +34,7 @@ describe('updateGrpcReference and removeGrpcReference', () => {
         dir = path.join(root, 'Consumer');
         consumer = path.join(dir, 'Consumer.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     // What MSBuild reports for Consumer.csproj
     const evaluation = () => parseMsbuildItems(JSON.stringify({

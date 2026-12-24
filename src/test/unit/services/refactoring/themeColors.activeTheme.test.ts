@@ -38,7 +38,7 @@ describe('colours of the active colour theme', () => {
         mockExtensions.length = 0;
     });
 
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('gives no colours when no colour theme is set', () => {
         expect(activeSyntaxPalette()).toBeUndefined();

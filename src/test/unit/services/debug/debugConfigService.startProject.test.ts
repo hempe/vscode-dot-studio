@@ -103,7 +103,7 @@ describe('DebugConfigService: starting a project that is not the startup project
         workerPath = writeProject('Worker', 'net8.0;net10.0');
     });
 
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it('builds the project, then starts it with its first launch profile like Visual Studio', async () => {
         await DebugConfigService.startProject(apiPath, false);
@@ -192,7 +192,7 @@ describeMono('DebugConfigService: .NET Framework projects with Mono', () => {
         }));
     });
 
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it('starts the .exe with the mono debugger and the launch profile as arguments and environment', async () => {
         await DebugConfigService.startProject(appPath, false);
@@ -250,7 +250,7 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
         env.messages = [];
     });
 
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it('runs the Startup configuration, whose pre-launch task builds', async () => {
         fs.mkdirSync(path.join(env.workspacePath, '.vscode'));

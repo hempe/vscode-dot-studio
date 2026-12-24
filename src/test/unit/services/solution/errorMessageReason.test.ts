@@ -24,7 +24,7 @@ const sample = `<Solution>
 </Solution>
 `;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); });
 
 describe('the reason of a failed solution action', () => {
     it('is shown without "Error:" (Remove Solution Item)', async () => {

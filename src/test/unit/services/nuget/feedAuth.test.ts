@@ -52,7 +52,7 @@ describe('rejected feed credentials', () => {
         setFeedSources(async () => [{ name: 'Contoso', url: 'https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', enabled: true, isLocal: false }]);
     });
 
-    afterEach(() => fs.rmSync(workspace.dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(workspace.dir, { recursive: true, force: true }); });
 
     it('names the feed and the file, and stores a new token there', async () => {
         ui.choices = ['Enter New Token...', 'Save Here Anyway'];

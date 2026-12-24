@@ -187,7 +187,7 @@ describe('WCF service references', () => {
     });
 
     describe('installing dotnet-svcutil when it is missing', () => {
-        beforeEach(() => (findTool as Mock).mockResolvedValue(undefined));
+        beforeEach(() => { (findTool as Mock).mockResolvedValue(undefined); });
 
         it('installs it for the repository, in the workspace folder, and then generates with it', async () => {
             mockWindow.showWarningMessage.mockResolvedValueOnce('Install for this Repository');

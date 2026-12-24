@@ -19,8 +19,8 @@ const projects = [
 
 describe('hover in the Solution Explorer', () => {
     // Fake timers: the tree's 100 ms debounces after mounting run by moving the clock, not by waiting for them
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
     const mount = async () => {
         const view = render(<SolutionTree projects={projects} onProjectAction={() => { }} onExpandNode={() => { }} onCollapseNode={() => { }} markers={{} as any} />);
         await act(async () => { await vi.advanceTimersByTimeAsync(100); });

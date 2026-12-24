@@ -25,7 +25,7 @@ describe('hidesUnloaded', () => {
 });
 
 describe('UnloadedVisibility', () => {
-    afterEach(() => UnloadedVisibility.set(undefined));
+    afterEach(() => { UnloadedVisibility.set(undefined); });
 
     it('remembers the choice and tells the listeners', () => {
         const listener = vi.fn();

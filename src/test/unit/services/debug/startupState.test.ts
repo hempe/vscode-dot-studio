@@ -207,7 +207,7 @@ describe('readStartupFiles', () => {
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'startup-state-')));
         fs.mkdirSync(path.join(dir, '.vscode'));
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     const write = (name: string, value: unknown) => fs.writeFileSync(path.join(dir, '.vscode', name), JSON.stringify(value));
 

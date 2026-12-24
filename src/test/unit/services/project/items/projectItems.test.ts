@@ -74,7 +74,7 @@ describe('pathKey', () => {
 describe('case-insensitive platforms', () => {
     const original = process.platform;
     const setPlatform = (value: string) => Object.defineProperty(process, 'platform', { value });
-    afterEach(() => setPlatform(original));
+    afterEach(() => { setPlatform(original); });
 
     const mixed = JSON.stringify({
         Items: {

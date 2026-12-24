@@ -139,7 +139,7 @@ describe('publishDirOverride', () => {
 describe('clearPublishFolder (Delete all existing files prior to publish)', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-clear-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('empties the publish folder and keeps it', async () => {
         const project = path.join(dir, 'Web', 'Web.csproj');

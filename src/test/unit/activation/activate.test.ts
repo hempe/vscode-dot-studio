@@ -158,7 +158,11 @@ vi.mock('vscode', () => {
             onDidChange: event('extensions.onDidChange'),
         }, 'extensions'),
     };
-    return new Proxy(api, { get: (target, key) => key in target ? (target as any)[key] : stand() });
+    // Every member is there (Vitest's mock refuses a name the factory does not have), but `then`: Vitest awaits the factory's result
+    return new Proxy(api, {
+        has: (target, key) => key !== 'then' || key in target,
+        get: (target, key) => key in target ? (target as any)[key] : key === 'then' ? undefined : stand(),
+    });
 });
 
 import { activate } from '../../../extension';
@@ -296,7 +300,7 @@ describe('activate', () => {
         const document = { languageId: 'csharp', uri: { scheme: 'file', fsPath: path.join(os.tmpdir(), 'App', 'Lib', 'Class1.cs') } };
         const switched = () => mockExecuted.filter(entry => entry.command === 'csharp.changeProjectContext').map(entry => entry.args[1]);
 
-        afterEach(() => vi.restoreAllMocks());
+        afterEach(() => { vi.restoreAllMocks(); });
 
         it('switches the open files to the picked framework, refreshes the tree, and Auto switches nothing back', async () => {
             activateOnce();

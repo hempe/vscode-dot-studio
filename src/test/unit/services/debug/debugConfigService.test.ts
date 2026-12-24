@@ -428,12 +428,12 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         };
         const startup = () => parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0];
 
-        beforeEach(() => writeLaunchSettings({
+        beforeEach(() => { writeLaunchSettings({
             http: { commandName: 'Project', launchBrowser: true, launchUrl: 'launch-info', applicationUrl: 'http://localhost:5181', environmentVariables: { ASPNETCORE_ENVIRONMENT: 'Development' } },
             https: { commandName: 'Project', launchBrowser: true, applicationUrl: 'https://localhost:7275;http://localhost:5181' },
             'Staging (no browser)': { commandName: 'Project', launchBrowser: false, applicationUrl: 'http://localhost:5190', commandLineArgs: '--Greeting hi' },
             'IIS Express': { commandName: 'IISExpress', launchBrowser: true },
-        }));
+        }); });
 
         it('asks which Project profile to use and lets the debugger apply it', async () => {
             env.pick = 'Staging (no browser)';
@@ -530,7 +530,7 @@ describe('DebugConfigService: launch.json that is not ours (review A5-5, A5-6)',
         launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
         tasksJsonPath = path.join(env.workspacePath, '.vscode', 'tasks.json');
     });
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it("Set as Startup Project keeps the configurations a user's own Startup compound lists", async () => {
         fs.writeFileSync(launchJsonPath, JSON.stringify({
@@ -593,7 +593,7 @@ describe('DebugConfigService: an Aspire AppHost as the startup project', () => {
         }));
         launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
     });
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it("with Microsoft's C# and Aspire extensions it is the Aspire extension's configuration, which debugs the services too", async () => {
         env.installed = { microsoftCSharp: true, aspireExtension: true };

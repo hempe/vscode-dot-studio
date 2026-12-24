@@ -61,7 +61,7 @@ describe('LanguageServerProjects: the projects the server keeps although what it
 describe('projectsOfSolutionFile: what the server loads for a solution file', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-projects-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('a .slnx: its projects, absolute (not its folders)', async () => {
         fs.writeFileSync(path.join(dir, 'App.slnx'),

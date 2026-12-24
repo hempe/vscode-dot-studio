@@ -110,7 +110,7 @@ describe('CSharpInlineValuesProvider values', () => {
 });
 
 describe('registerInlineValues', () => {
-    beforeEach(() => Object.assign(mockSettings, { enabled: undefined, configurationChanged: undefined, registered: 0, disposed: 0 }));
+    beforeEach(() => { Object.assign(mockSettings, { enabled: undefined, configurationChanged: undefined, registered: 0, disposed: 0 }); });
 
     const change = (section: string) => mockSettings.configurationChanged!({ affectsConfiguration: changed => changed === section });
 

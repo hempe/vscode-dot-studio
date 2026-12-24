@@ -80,7 +80,7 @@ describe('offerNuGetV3Migration', () => {
         showError.mockReset();
         enabled = true;
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     const deps = (answer: string | undefined, editable = true) => ({ ask: vi.fn().mockResolvedValue(answer), configFiles: () => [{ file, editable }] });
 

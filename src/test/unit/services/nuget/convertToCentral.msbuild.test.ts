@@ -20,7 +20,7 @@ describe('Convert to Central Package Management against real MSBuild', () => {
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cpm-convert-')));
         fs.cpSync(fixture, root, { recursive: true });
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     /** Per project: centrally managed or not, and `id version (source)` of each package (a new service: no cache) */
     const evaluate = async () => {

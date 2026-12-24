@@ -37,7 +37,7 @@ import { Solution } from '../../../core/Solution';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
 beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 const project = (refs: string[] = []) => `<Project Sdk="Microsoft.NET.Sdk">\r\n  <ItemGroup>\r\n${refs.map(r => `    <ProjectReference Include="${r}" />\r\n`).join('')}  </ItemGroup>\r\n</Project>\r\n`;
 

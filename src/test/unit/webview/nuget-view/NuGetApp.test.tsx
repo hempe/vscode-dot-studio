@@ -547,7 +547,7 @@ describe('NuGet manager: refresh and package source', () => {
             post({ type: 'nugetData', payload: { installedPackages: [installed('Newtonsoft.Json', '12.0.1'), installed('Serilog', '4.0.0'), installed('WindowsAzure.Storage', '9.3.3')], projects: [project], searchResults: [] } });
             return view;
         };
-        afterEach(() => vi.useRealTimers());
+        afterEach(() => { vi.useRealTimers(); });
 
         it('asks the host once for the advisories after the data, and labels the flagged packages', () => {
             open();

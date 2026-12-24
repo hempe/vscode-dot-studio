@@ -40,7 +40,7 @@ describe('offerLegacyConfigMove', () => {
             keys: () => Object.keys(ui.memento),
         } as never);
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('asks on open and moves the file with Move', async () => {
         answers.push('Move');

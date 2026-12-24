@@ -58,7 +58,7 @@ describe('central versions written as properties (operations, real files)', () =
             reevaluate: vi.fn().mockResolvedValue(undefined),
         };
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     test('asks, naming the package and the project that follow the property; "Change SerilogVersion" edits the property', async () => {
         host.ask.mockResolvedValue('Change SerilogVersion');

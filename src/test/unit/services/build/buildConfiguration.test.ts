@@ -58,7 +58,7 @@ describe('BuildConfiguration', () => {
         listener = BuildConfiguration.onDidChange(configuration => changes.push(configuration));
     });
 
-    afterEach(() => listener.dispose());
+    afterEach(() => { listener.dispose(); });
 
     it('starts on Debug', () => {
         expect(BuildConfiguration.active).toBe('Debug');
@@ -125,7 +125,7 @@ describe('BuildConfiguration platform', () => {
         listener = BuildConfiguration.onDidChange(configuration => changes.push(configuration));
     });
 
-    afterEach(() => listener.dispose());
+    afterEach(() => { listener.dispose(); });
 
     it('starts on Any CPU', () => {
         expect(BuildConfiguration.availablePlatforms).toEqual(['Any CPU']);

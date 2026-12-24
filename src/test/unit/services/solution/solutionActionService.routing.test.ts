@@ -55,7 +55,11 @@ vi.mock('../../../../webview/providers/StartupProjectsPanel', () => ({ StartupPr
 vi.mock('../../../../webview/providers/PublishPanel', () => ({ PublishPanel: { show: mockRecordWithContext('PublishPanel.show') } }));
 vi.mock('../../../../webview/providers/ProjectPropertiesPanel', () => ({ ProjectPropertiesPanel: { show: mockRecordWithContext('ProjectPropertiesPanel.show') } }));
 vi.mock('../../../../webview/providers/FilePropertiesPanel', () => ({ FilePropertiesPanel: { show: mockRecordWithContext('FilePropertiesPanel.show') } }));
-vi.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewProjectWizard: mockRecordWithContext('openNewProjectWizard') }));
+// The wizards this test does not open are there but undefined (the loader binds all of them; a Vitest mock refuses a name it lacks)
+vi.mock('../../../../webview/providers/TemplateWizardPanel', () => ({
+    openNewProjectWizard: mockRecordWithContext('openNewProjectWizard'),
+    openNewItemWizard: undefined, openNewSolutionItemWizard: undefined, openNewSolutionWizard: undefined,
+}));
 vi.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: mockRecord('runCodeCleanup') }));
 vi.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
 vi.mock('../../../../services/templates/templateService', () => ({
@@ -125,7 +129,7 @@ import { SolutionActionService, solutionClipboard } from '../../../../services/s
 import { initFeatures } from '../../../../features/loaders';
 
 // The panels' loaders need the context activate() hands over
-beforeAll(() => initFeatures({} as never));
+beforeAll(() => { initFeatures({} as never); });
 import { NodeId } from '../../../../services/solution/nodeIdService';
 import { ProjectActionCmd } from '../../../../types/commands/project-action';
 import { NodeIdString } from '../../../../types/nodeId';
@@ -148,7 +152,7 @@ beforeEach(() => {
     Object.assign(mockUi, { errors: [], infos: [], terminals: [], clipboard: [], tasks: [], commands: [] });
     mockSolution.current = { solutionPath: sln };
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('each action reaches the handler that does it, with the node it was chosen on', () => {
     const solutionFolder: NodeId = { type: 'solutionFolder', name: 'src', path: sln, guid: 'G', parentGuid: undefined };

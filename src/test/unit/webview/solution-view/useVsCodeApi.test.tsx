@@ -32,7 +32,7 @@ const find = (nodes: ProjectNode[] | undefined, nodeId: string): ProjectNode | u
 };
 const names = (nodes: ProjectNode[] | undefined) => (nodes ?? []).map(n => n.name);
 
-beforeEach(() => postMessage.mockClear());
+beforeEach(() => { postMessage.mockClear(); });
 
 describe('Solution Explorer webview and extension', () => {
     it('asks for the solution when it opens and shows loading until it arrives', () => {

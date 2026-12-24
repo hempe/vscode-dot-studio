@@ -43,7 +43,7 @@ describe('pasteOne into the folder the item came from', () => {
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paste-same-'));
         fs.writeFileSync(path.join(dir, 'Program.cs'), 'class Program { }');
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('a copy becomes "Program - Copy.cs" without asking', async () => {
         const result = await pasteOne(path.join(dir, 'Program.cs'), dir, 'copy');

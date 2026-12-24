@@ -18,7 +18,7 @@ module.exports = async function isolateHome() {
     if (process.env.SHINOBI_TEST_HOME && process.env.HOME === process.env.SHINOBI_TEST_HOME) return; // --watch: set up already
     const realHome = os.homedir();
     const nuget = testNuGet();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-jest-home-'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-test-home-'));
     for (const name of Object.keys(process.env)) {
         if (/^(NUGET_|VSS_NUGET_|XDG_(CONFIG|DATA|CACHE)_HOME$)/i.test(name)) delete process.env[name];
     }

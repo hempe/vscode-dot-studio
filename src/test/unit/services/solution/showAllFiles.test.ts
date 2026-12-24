@@ -11,7 +11,7 @@ const memento = () => {
 };
 
 describe('ShowAllFiles', () => {
-    beforeEach(() => ShowAllFiles.initialize(memento() as never));
+    beforeEach(() => { ShowAllFiles.initialize(memento() as never); });
 
     test('is off by default', () => {
         ShowAllFiles.setSolution('/a.sln');

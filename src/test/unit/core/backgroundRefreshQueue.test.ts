@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackgroundRefreshQueue } from '../../../core/backgroundRefreshQueue';
 
 describe('BackgroundRefreshQueue', () => {
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     it('refreshes a url once, after the delay, however often it was asked for meanwhile', async () => {
         const refreshed: string[] = [];

@@ -47,7 +47,7 @@ describe('Convert to Central Package Management (the command)', () => {
             report: vi.fn().mockResolvedValue(undefined),
         };
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
     const props = () => path.join(root, 'repo', 'Directory.Packages.props');
 
     it('asks about the differing versions, previews, writes, restores and reports', async () => {

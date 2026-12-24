@@ -17,7 +17,7 @@ describe('copyExistingItems', () => {
         fs.mkdirSync(target, { recursive: true });
     });
 
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const write = (file: string, content: string) => {
         fs.writeFileSync(file, content);

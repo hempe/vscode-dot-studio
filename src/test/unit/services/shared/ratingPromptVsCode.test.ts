@@ -21,7 +21,7 @@ const due = () => ({ firstUse: Date.now() - 30 * DAY, useDays: ['2026-11-01', '2
 
 describe('RatingPrompt', () => {
     beforeEach(() => { vi.useFakeTimers(); Object.assign(ui, { answer: undefined, asked: [], opened: [], scheme: 'vscode' }); });
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => { vi.useRealTimers(); });
 
     const run = async (state: Memento) => {
         new RatingPrompt(state as never).solutionOpened();
