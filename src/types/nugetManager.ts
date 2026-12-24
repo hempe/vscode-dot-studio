@@ -60,6 +60,9 @@ export declare type SetSourceEnabledCmd = { readonly type: 'setSourceEnabled', r
 /** Browse... next to the address: a folder picker on the host (answered with `sourceFolderPicked`) */
 export declare type PickSourceFolderCmd = { readonly type: 'pickSourceFolder' }
 
+/** Cancel while an install, update, uninstall or consolidation runs (#198): dotnet is stopped, the files are put back */
+export declare type CancelOperationCmd = { readonly type: 'cancelOperation' }
+
 /** The refresh button: the caches of the feeds are dropped and everything is read again */
 export declare type RefreshNuGetCmd = {
     readonly type: 'refreshNuGet',
@@ -145,6 +148,7 @@ export declare type NuGetBackendCmd =
     GetConsolidatePackagesCmd |
     GetDependencyPathsCmd |
     RefreshNuGetCmd |
+    CancelOperationCmd |
     GetPackageAdvisoriesCmd |
     NuGetSourcesCmd;
 
@@ -171,6 +175,7 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     getConsolidatePackages: prerelease,
     getDependencyPaths: { payload: is.object<GetDependencyPathsCmd['payload']>({ projectPath: is.string, packageId: is.string }) },
     refreshNuGet: prerelease,
+    cancelOperation: {},
     getPackageAdvisories: {},
     getSources: {},
     addSource: { payload: is.object<AddSourceCmd['payload']>({ name: is.string, url: is.string, location: is.optional(is.literal('user', 'solution')) }) },
@@ -202,12 +207,17 @@ export interface NuGetViewData {
     readonly projectPath?: string | null;
     /** The enabled package sources, for the source dropdown of Browse */
     readonly sources?: readonly { readonly name: string }[];
-    /** With the setting `shinobi.nuget.packageSources`: Package Source Mapping (patterns by source name), empty without one */
+    /** Package Source Mapping (patterns by source name), empty without one: the details note names the mapped sources or says none is (NU1100) */
     readonly sourceMapping?: SourceMapping;
     /** The setting `shinobi.nuget.packageSources` is on: the Sources tab shows */
     readonly manageSources?: boolean;
     /** The data of the last time while the new is worked out: shown, but nothing can be changed yet */
     readonly stale?: boolean;
+    /**
+     * The lists of the project files, sent before the feeds answered (#199): this many sources are still being asked. The installed
+     * packages are listed (their details and newer versions follow), Updates is not known yet; the complete lists come without it
+     */
+    readonly feedsPending?: number;
     /** The enabled sources whose last request failed while the lists were read (a feed down, slow, refusing): the lists may lack their versions */
     readonly sourceProblems?: readonly { readonly source: string; readonly problem: string }[];
 }
@@ -272,6 +282,8 @@ export declare type InstallCompleteCmd = {
     readonly type: 'installComplete',
     readonly payload: {
         readonly success: boolean,
+        /** Ended by Cancel (#198): the files are as they were; the live region says so */
+        readonly cancelled?: boolean,
         readonly packageId: string
     }
 }
@@ -280,6 +292,8 @@ export declare type UninstallCompleteCmd = {
     readonly type: 'uninstallComplete',
     readonly payload: {
         readonly success: boolean,
+        /** Ended by Cancel (#198): the files are as they were; the live region says so */
+        readonly cancelled?: boolean,
         readonly packageId: string
     }
 }
@@ -288,6 +302,8 @@ export declare type BulkUpdateCompleteCmd = {
     readonly type: 'bulkUpdateComplete',
     readonly payload: {
         readonly success: boolean,
+        /** Ended by Cancel (#198): the files are as they were; the live region says so */
+        readonly cancelled?: boolean,
         readonly error?: string
     }
 }
@@ -296,6 +312,8 @@ export declare type BulkConsolidateCompleteCmd = {
     readonly type: 'bulkConsolidateComplete',
     readonly payload: {
         readonly success: boolean,
+        /** Ended by Cancel (#198): the files are as they were; the live region says so */
+        readonly cancelled?: boolean,
         readonly error?: string
     }
 }

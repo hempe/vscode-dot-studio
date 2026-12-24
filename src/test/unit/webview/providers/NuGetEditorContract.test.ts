@@ -45,6 +45,7 @@ const mockHandlers: Record<string, jest.Mock> = {
     getPackageIcon: jest.fn(async () => undefined),
     getPackageReadme: jest.fn(async () => undefined),
     pickSourceFolder: jest.fn(async () => undefined),
+    cancelOperation: jest.fn(() => undefined),
 };
 jest.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new Proxy({}, {
     get: (_target, name: string) => (...args: unknown[]) => mockHandlers[name](...args),
@@ -90,6 +91,7 @@ const contract: Contract<NuGetBackendCmd, unknown> = {
     getNuGetData: { message: { type: 'getNuGetData', payload: { includePrerelease: false } }, reached: called(mockHandlers.getNuGetData) },
     searchPackages: { message: { type: 'searchPackages', payload: { query: 'serilog' } }, reached: called(mockHandlers.handleSearchPackages) },
     refreshNuGet: { message: { type: 'refreshNuGet', payload: { includePrerelease: false } }, reached: called(invalidateNuGetCaches) },
+    cancelOperation: { message: { type: 'cancelOperation' }, reached: called(mockHandlers.cancelOperation) },
     getPackageAdvisories: { message: { type: 'getPackageAdvisories' }, reached: called(NuGetManagerService.getAdvisories) },
     getDependencyPaths: { message: { type: 'getDependencyPaths', payload: { projectPath: '/repo/A/A.csproj', packageId: 'Serilog' } }, reached: called(readPackageGraphs) },
     getSources: { message: { type: 'getSources' }, reached: called(mockHandlers.handleSources) },

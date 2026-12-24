@@ -18,7 +18,7 @@ import { assertNever } from '../../core/assertNever';
 import type { NuGetViewData } from '../../types/nugetManager';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 
-import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost, pickSourceFolder } from './nuget/nugetMessageHandlers';
+import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost, pickSourceFolder, cancelOperation } from './nuget/nugetMessageHandlers';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import type { NugetOpenAtCmd } from '../../types/nugetManager';
@@ -27,6 +27,28 @@ import { setUpdatesBlocked, solutionProjectStates } from '../../services/nuget/c
 type OpenAt = NugetOpenAtCmd['payload'];
 
 const log = logger('NuGetCustomEditorProvider');
+
+/** How long the lists of the project files wait for the complete ones before they go out alone (#199): no flicker when the feeds' details are cached */
+const LOCAL_LISTS_GRACE_MS = 300;
+
+/** What a package's entry has from the feeds (PackageSharedService.enrichWithBrowseMetadata) */
+const FEED_FIELDS = ['description', 'authors', 'iconUrl', 'projectUrl', 'licenseUrl', 'tags', 'totalDownloads', 'versions',
+    'source', 'sourceName', 'sourceNames', 'sourceVersions', 'folderSource'] as const;
+
+/** The lists of the project files with what the last complete lists had from the feeds for the same packages (Refresh keeps them shown) */
+export function withKnownDetails(local: NuGetViewData, known: NuGetViewData | undefined): NuGetViewData {
+    if (!known) {
+        return local;
+    }
+    const detailsOf = new Map<string, Record<string, unknown>>();
+    for (const pkg of [...(known.installedPackages ?? []), ...(known.transitivePackages ?? [])]) {
+        const fields = Object.fromEntries(FEED_FIELDS.filter(field => pkg[field] !== undefined).map(field => [field, pkg[field]]));
+        detailsOf.set(pkg.id.toLowerCase(), fields);
+    }
+    const merge = <T extends { id: string }>(packages: readonly T[] | null | undefined): T[] | null | undefined =>
+        packages?.map(pkg => ({ ...detailsOf.get(pkg.id.toLowerCase()), ...pkg }));
+    return { ...local, installedPackages: merge(local.installedPackages), transitivePackages: merge(local.transitivePackages) };
+}
 
 /**
  * Custom editor provider for NuGet Package Manager that opens in the main editor area
@@ -191,6 +213,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
 
                 case 'searchPackages':
                     await handleSearchPackages(message, webview);
+                    break;
+
+                case 'cancelOperation':
+                    cancelOperation(webview);
                     break;
 
                 case 'refreshNuGet':
@@ -385,16 +411,47 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         try {
             // The sources as they are now (a nuget.config changed since the last load, #63); the lookups of this load share the one read
             PackageBrowseService.invalidateSources();
+            // The dropdown of Browse; a feed that cannot be listed must not keep the lists away
+            const enabledSources = Promise.resolve().then(() => NuGetManagerService.getEnabledSources()).catch(() => []);
+            const manageSources = Settings.nugetPackageSources();
+            // Always (#201): the details are asked only from the mapped sources, so the note says which, or why none was asked (NU1100)
+            // (a mapping that cannot be read must not keep the lists away)
+            const sourceMapping = (() => {
+                try {
+                    return readSourceMapping(configStartDir());
+                } catch (error) {
+                    log.warn('Could not read the Package Source Mapping:', error);
+                    return undefined;
+                }
+            })();
+            // #199: the lists of the project files go out at once, unless the complete ones follow within a moment (details cached)
+            let complete = false;
+            const onLocalLists = (local: NuGetViewData) => {
+                const known = this._lastData.get(cacheKey);
+                void new Promise(resolve => setTimeout(resolve, LOCAL_LISTS_GRACE_MS)).then(async () => {
+                    if (complete) {
+                        return;
+                    }
+                    const sources = await enabledSources;
+                    const sourceProblems = await Promise.resolve().then(() => NuGetManagerService.sourceProblems()).catch(() => []);
+                    // Checked again right before sending: never after the complete lists
+                    if (complete) {
+                        return;
+                    }
+                    sendToNuGetUi(webview, {
+                        type: 'nugetData',
+                        payload: { ...withKnownDetails(local, known), sources, manageSources, sourceMapping, sourceProblems, feedsPending: Math.max(sources.length, 1) },
+                    });
+                    this._showedData.add(webview);
+                    log.debug('the lists of the project files went out, the feeds are still asked');
+                });
+            };
             // Get NuGet data based on context (project vs solution); the feeds' details of the transitive packages (one lookup per
             // package, ~100 on a restored solution: 16-20 s with an empty cache) are not waited for, they follow (transitiveDetails)
-            const nugetData = await getNuGetData(context, includePrerelease, { transitiveDetails: false });
-            // The dropdown of Browse; a feed that cannot be listed must not keep the lists away
-            const sources = await Promise.resolve().then(() => NuGetManagerService.getEnabledSources()).catch(() => []);
+            const nugetData = await getNuGetData(context, includePrerelease, { transitiveDetails: false, onLocalLists }).finally(() => { complete = true; });
+            const sources = await enabledSources;
             // The feeds that failed while the lists were read: said above the lists, or an empty Updates looks like "all up to date"
             const sourceProblems = await Promise.resolve().then(() => NuGetManagerService.sourceProblems()).catch(() => []);
-
-            const manageSources = Settings.nugetPackageSources();
-            const sourceMapping = manageSources ? readSourceMapping(configStartDir()) : undefined;
 
             const fresh = { ...nugetData, sources, manageSources, sourceMapping, sourceProblems };
             const cache = this._lastData;

@@ -6,6 +6,9 @@ import { cliFailureReason, execDotnet } from './dotnetCli';
 
 const log = logger('PackageOperationsService');
 
+/** The command was ended by Cancel (`execDotnet`'s signal) */
+const wasCancelled = (error: unknown) => !!(error as { cancelled?: boolean } | undefined)?.cancelled;
+
 /**
  * NuGet package operations (install, uninstall, restore) with the dotnet CLI. A command that fails exits with an error
  * code, which `execDotnet` turns into a rejection: the output of a successful run is not searched for "error" (a folder
@@ -14,7 +17,7 @@ const log = logger('PackageOperationsService');
 export class PackageOperationsService {
 
     /** Installs a NuGet package in a project */
-    static async installPackage(options: PackageInstallOptions): Promise<PackageOperationResult> {
+    static async installPackage(options: PackageInstallOptions, signal?: AbortSignal): Promise<PackageOperationResult> {
         const args = ['add', options.projectPath, 'package', options.packageId,
             ...(options.version ? ['--version', options.version] : []),
             ...(options.source ? ['--source', options.source] : []),
@@ -22,7 +25,7 @@ export class PackageOperationsService {
             ...(options.noRestore ? ['--no-restore'] : [])];
         try {
             log.info(`Installing package: dotnet ${args.join(' ')}`);
-            await execDotnet(args, { timeout: 120000 });
+            await execDotnet(args, { timeout: 120000, signal });
             log.info(`Successfully installed ${options.packageId} in ${path.basename(options.projectPath)}`);
             return {
                 success: true,
@@ -32,6 +35,10 @@ export class PackageOperationsService {
                 projectPath: options.projectPath
             };
         } catch (error) {
+            if (wasCancelled(error)) {
+                log.info(`Install of ${options.packageId} in ${path.basename(options.projectPath)} cancelled`);
+                return { success: false, cancelled: true, message: `Cancelled: ${options.packageId}`, packageId: options.packageId, projectPath: options.projectPath };
+            }
             const errorMessage = cliFailureReason(error);
             // dotnet exits with an error for NU1301 (feed not reachable / unauthorized)
             void reportRejectedInOutput(`${error instanceof Error ? error.message : ''}\n${(error as { stdout?: string }).stdout ?? ''}\n${(error as { stderr?: string }).stderr ?? ''}`);
@@ -46,14 +53,17 @@ export class PackageOperationsService {
     }
 
     /** Removes a NuGet package from a project */
-    static async uninstallPackage(projectPath: string, packageId: string): Promise<PackageOperationResult> {
+    static async uninstallPackage(projectPath: string, packageId: string, signal?: AbortSignal): Promise<PackageOperationResult> {
         const args = ['remove', projectPath, 'package', packageId];
         try {
             log.info(`Uninstalling package: dotnet ${args.join(' ')}`);
-            await execDotnet(args, { timeout: 60000 });
+            await execDotnet(args, { timeout: 60000, signal });
             log.info(`Successfully uninstalled ${packageId} from ${path.basename(projectPath)}`);
             return { success: true, message: `Successfully uninstalled ${packageId}`, packageId, projectPath };
         } catch (error) {
+            if (wasCancelled(error)) {
+                return { success: false, cancelled: true, message: `Cancelled: ${packageId}`, packageId, projectPath };
+            }
             // The CLI's error lines (on stdout): the error's stack alone has only "Command failed: dotnet remove ..."
             const errorMessage = cliFailureReason(error);
             log.error(`Error uninstalling package ${packageId} from ${path.basename(projectPath)}: ${errorMessage}`, error);
@@ -62,15 +72,19 @@ export class PackageOperationsService {
     }
 
     /** Restores the packages of a project or solution */
-    static async restorePackages(targetPath: string): Promise<PackageOperationResult> {
+    static async restorePackages(targetPath: string, signal?: AbortSignal): Promise<PackageOperationResult> {
         const args = ['restore', targetPath];
         try {
             log.info(`Restoring packages: dotnet ${args.join(' ')}`);
-            await execDotnet(args, { timeout: 180000 });
+            await execDotnet(args, { timeout: 180000, signal });
             const targetName = path.basename(targetPath);
             log.info(`Successfully restored packages for ${targetName}`);
             return { success: true, message: `Successfully restored packages for ${targetName}`, projectPath: targetPath };
         } catch (error) {
+            if (wasCancelled(error)) {
+                log.info(`Restore of ${path.basename(targetPath)} cancelled`);
+                return { success: false, cancelled: true, message: `Cancelled: restore of ${path.basename(targetPath)}`, projectPath: targetPath };
+            }
             // NuGet's error line names the source that failed (NU1301); a restore stopped at its time limit says so
             const errorMessage = cliFailureReason(error);
             log.error(`Error restoring packages:`, error);

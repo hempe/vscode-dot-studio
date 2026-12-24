@@ -136,8 +136,13 @@ export class PackageInstalledService {
      * This uses the same metadata enrichment as browse packages
      */
     static async getProjectPackagesWithMetadata(projectPath: string): Promise<(InstalledPackage & Partial<NuGetPackage>)[]> {
+        return PackageSharedService.enrichWithBrowseMetadata(await this.getProjectPackagesListed(projectPath));
+    }
+
+    /** The packages of a project as it and its last restore give them (versions, where they come from), without asking a feed */
+    static async getProjectPackagesListed(projectPath: string): Promise<BasicInstalledPackage[]> {
         const [listed, evaluated] = await Promise.all([this.getProjectPackages(projectPath), ProjectItemsService.instance.evaluatePackages(projectPath)]);
-        return PackageSharedService.enrichWithBrowseMetadata(withVersionSources(listed, evaluated));
+        return withVersionSources(listed, evaluated);
     }
 
     /**

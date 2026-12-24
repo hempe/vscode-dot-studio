@@ -146,7 +146,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         jest.advanceTimersByTime(1000);
         await flush();
         expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledTimes(1);
-        expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true, { transitiveDetails: false });
+        expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true, expect.objectContaining({ transitiveDetails: false }));
         expect(installedVersions(webview)).toEqual(['2.0.0']);
     });
 
@@ -226,7 +226,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         await Promise.all([first, ...others]);
         // The running refresh and one more for the four that came meanwhile, with the last one's choice
         expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledTimes(2);
-        expect((NuGetManagerService.getSolutionNuGetData as jest.Mock).mock.calls[1]).toEqual(['/repo/App.sln', true, { transitiveDetails: false }]);
+        expect((NuGetManagerService.getSolutionNuGetData as jest.Mock).mock.calls[1]).toEqual(['/repo/App.sln', true, expect.objectContaining({ transitiveDetails: false })]);
         expect(webview.postMessage.mock.calls.filter(([message]) => message.type === 'nugetData')).toHaveLength(2);
     });
 
@@ -251,5 +251,96 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         jest.advanceTimersByTime(1000);
         await flush();
         expect(NuGetManagerService.getSolutionNuGetData).not.toHaveBeenCalled();
+    });
+});
+
+// #199: the installed packages are listed from the project files at once; the feeds' details and the updates follow
+describe('NuGetCustomEditorProvider: the lists before the feeds answer', () => {
+    const waitFor = async (condition: () => boolean, ms = 3000) => {
+        const deadline = Date.now() + ms;
+        while (!condition() && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        return condition();
+    };
+    const lists = (description?: string) => ({
+        installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', ...(description ? { description, versions: ['1.0.0', '2.0.0'] } : {}) }],
+        outdatedPackages: description ? [{ id: 'Serilog', currentVersion: '1.0.0', versions: ['1.0.0', '2.0.0'] }] : [],
+        transitivePackages: [],
+        projects: [],
+    });
+    let editors = 0;
+    const open = async (provider = new NuGetCustomEditorProvider({} as any, {} as any)) => {
+        let receive: (message: unknown) => Promise<void> = async () => { };
+        const webview = { options: {}, html: '', postMessage: jest.fn(), onDidReceiveMessage: jest.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }) };
+        const panel = { webview, active: true, onDidDispose: jest.fn(), onDidChangeViewState: jest.fn() };
+        const document = { uri: { toString: () => `untitled:NuGet${++editors}.nuget`, query: 'context=solution&target=%2Frepo%2FApp.sln' } };
+        await provider.resolveCustomTextEditor(document as any, panel as any, {} as any);
+        return { provider, webview, receive: (message: unknown) => receive(message) };
+    };
+    const sentLists = (webview: { postMessage: jest.Mock }) => webview.postMessage.mock.calls.map(([message]) => message)
+        .filter(message => message.type === 'nugetData').map(message => message.payload);
+
+    beforeEach(() => {
+        jest.useRealTimers();
+        jest.spyOn(ProjectItemsService.instance, 'onDidEvaluate').mockImplementation(() => ({ dispose: jest.fn() }));
+        jest.spyOn(ProjectItemsService.instance, 'packagesVersion').mockImplementation(() => 1);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    test('a feed that does not answer: Installed lists the packages of the project files, marked as waiting for the feeds, then the complete lists', async () => {
+        let finish: () => void = () => { };
+        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementation(async (_target: string, _pre: boolean, options: any) => {
+            options.onLocalLists?.(lists());
+            await new Promise<void>(resolve => { finish = resolve; });
+            return lists('from the feed');
+        });
+        const { webview } = await open();
+
+        expect(await waitFor(() => sentLists(webview).length === 1)).toBe(true);
+        const first = sentLists(webview)[0];
+        expect(first.installedPackages.map((pkg: { id: string }) => pkg.id)).toEqual(['Serilog']);
+        expect(first.feedsPending).toBeGreaterThan(0);
+        expect(first.updatesAvailable).toEqual([]);
+
+        finish();
+        expect(await waitFor(() => sentLists(webview).length === 2)).toBe(true);
+        const complete = sentLists(webview)[1];
+        expect(complete.feedsPending).toBeUndefined();
+        expect(complete.installedPackages[0].description).toBe('from the feed');
+        expect(complete.updatesAvailable.map((pkg: { id: string }) => pkg.id)).toEqual(['Serilog']);
+    });
+
+    test('feeds that answer at once (their details cached): only the complete lists go out, no half ones before them', async () => {
+        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementation(async (_target: string, _pre: boolean, options: any) => {
+            options.onLocalLists?.(lists());
+            return lists('from the feed');
+        });
+        jest.useFakeTimers();
+        const { webview } = await open();
+
+        // Past the grace the half lists wait for the complete ones (300 ms)
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(sentLists(webview)).toHaveLength(1);
+        expect(sentLists(webview)[0].feedsPending).toBeUndefined();
+    });
+
+    test('the half lists keep the feed details the manager had already (no flicker on Refresh)', async () => {
+        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockResolvedValueOnce(lists('from the feed'));
+        const { webview, receive } = await open();
+        expect(await waitFor(() => sentLists(webview).length === 1)).toBe(true);
+
+        let finish: () => void = () => { };
+        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementation(async (_target: string, _pre: boolean, options: any) => {
+            options.onLocalLists?.(lists());
+            await new Promise<void>(resolve => { finish = resolve; });
+            return lists('from the feed');
+        });
+        const asked = receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
+        expect(await waitFor(() => sentLists(webview).some(payload => payload.feedsPending))).toBe(true);
+        const half = sentLists(webview).find(payload => payload.feedsPending);
+        expect(half.installedPackages[0]).toMatchObject({ id: 'Serilog', description: 'from the feed', versions: ['1.0.0', '2.0.0'] });
+        finish();
+        await asked;
     });
 });

@@ -80,7 +80,8 @@ describe('PackageBrowseService.getPackageDetails with Package Source Mapping', (
             sourceVersions: { 'nuget.org': ['9.9.9'], 'Company Feed': ['1.0.0'] },
         }, failures: [] });
 
-        const details = await PackageBrowseService.getPackageDetails('Company.Core', source('x') as any);
+        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([source('nuget.org'), source('Company Feed')]);
+        const details = await PackageBrowseService.getPackageDetails('Company.Core');
 
         expect(details?.sourceNames).toEqual(['Company Feed']);
         expect(details?.sourceVersions).toEqual({ 'Company Feed': ['1.0.0'] });
@@ -93,21 +94,58 @@ describe('PackageBrowseService.lookupPackageDetails: the reason with the answer'
     it('passes on why each source gave no package', async () => {
         const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
         const failures = [{ source: 'Company Feed', reason: 'status 401' }];
-        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: null, failures, error: 'No package details for X (Company Feed: status 401)' });
+        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: null, failures, error: 'No package details for Company.X (Company Feed: status 401)' });
 
-        const result = await PackageBrowseService.lookupPackageDetails('X', source('Company Feed') as any);
+        const result = await PackageBrowseService.lookupPackageDetails('Company.X', source('Company Feed') as any);
 
-        expect(result).toEqual({ package: null, failures, error: 'No package details for X (Company Feed: status 401)' });
-        expect(await PackageBrowseService.getPackageDetails('X', source('Company Feed') as any)).toBeNull();
+        expect(result).toEqual({ package: null, failures, error: 'No package details for Company.X (Company Feed: status 401)' });
+        expect(await PackageBrowseService.getPackageDetails('Company.X', source('Company Feed') as any)).toBeNull();
     });
 
     it('a lookup that throws is a failure with its reason, not an exception', async () => {
         const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
         jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockRejectedValue(new Error('boom'));
 
-        const result = await PackageBrowseService.lookupPackageDetails('X', source('a') as any);
+        const result = await PackageBrowseService.lookupPackageDetails('X', source('nuget.org') as any);
 
         expect(result.package).toBeNull();
         expect(result.error).toBe('boom');
+    });
+});
+
+describe('PackageBrowseService.lookupPackageDetails asks only the sources the mapping names (#201)', () => {
+    let asked: string[][];
+    beforeEach(() => {
+        asked = [];
+        const { NuGetV3Service } = jest.requireActual('../../../../services/nuget/nugetV3Service');
+        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([source('nuget.org'), source('Company Feed')]);
+        jest.spyOn(NuGetV3Service, 'lookupPackageDetails').mockImplementation(async (id: any, sources: any) => {
+            asked.push(sources.map((s: any) => s.name));
+            return { package: { id, currentVersion: '1.0.0', versions: ['1.0.0'], sourceName: sources[0]?.name, sourceNames: sources.map((s: any) => s.name) }, failures: [] };
+        });
+    });
+    afterEach(() => { jest.restoreAllMocks(); enabled = true; });
+
+    it('never sends a private id to nuget.org: only the private feed is asked', async () => {
+        const result = await PackageBrowseService.lookupPackageDetails('Company.Core');
+        expect(asked).toEqual([['Company Feed']]);
+        expect(result.package?.sourceNames).toEqual(['Company Feed']);
+    });
+
+    it('asks nuget.org only for a public package', async () => {
+        await PackageBrowseService.lookupPackageDetails('Serilog');
+        expect(asked).toEqual([['nuget.org']]);
+    });
+
+    it('follows the mapping also when the sources setting is off (restore does)', async () => {
+        enabled = false;
+        await PackageBrowseService.lookupPackageDetails('Company.Core');
+        expect(asked).toEqual([['Company Feed']]);
+    });
+
+    it('does not ask a chosen source the mapping does not let provide the package', async () => {
+        const result = await PackageBrowseService.lookupPackageDetails('Company.Core', source('nuget.org') as any);
+        expect(asked).toEqual([]);
+        expect(result).toEqual({ package: null, failures: [] });
     });
 });
