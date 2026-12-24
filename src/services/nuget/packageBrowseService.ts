@@ -166,14 +166,25 @@ export class PackageBrowseService {
         return (await this.lookupPackageDetails(packageId, source)).package;
     }
 
-    /** The package details from one source or all configured ones (Package Source Mapping applied), with each source that gave none and why */
+    /**
+     * The package details from one source or all configured ones, with each source that gave none and why. With Package Source Mapping
+     * only the sources the mapping lets provide the package are asked, as restore and Visual Studio do (#201): a private package's id never
+     * reaches nuget.org. A package no pattern matches is asked from no source (restore fails with NU1100; the manager's note says why).
+     * The mapping is followed whether or not the manager manages the sources (the setting): it is NuGet's own rule, not a view of it.
+     */
     static async lookupPackageDetails(packageId: string, source?: PackageSource): Promise<PackageDetailsLookup> {
         try {
-            const targetSources: PackageSource[] = source ? [source] : await this.getPackageSources();
+            const mapping = readSourceMapping(configStartDir());
+            const candidates: PackageSource[] = source ? [source] : await this.getPackageSources();
+            const allowed = new Set(sourcesProviding(mapping, packageId, candidates.map(candidate => candidate.name)));
+            const targetSources = candidates.filter(candidate => allowed.has(candidate.name));
+            if (targetSources.length === 0 && candidates.length > 0) {
+                log.debug(`Package Source Mapping lets no configured source provide ${packageId}: no source asked`);
+                return { package: null, failures: [] };
+            }
             const result = await NuGetV3Service.lookupPackageDetails(packageId, targetSources);
             const packageDetails = result.package;
             if (packageDetails?.sourceNames) {
-                const mapping = Settings.nugetPackageSources() ? readSourceMapping(configStartDir()) : {};
                 const sourceNames = sourcesProviding(mapping, packageId, packageDetails.sourceNames);
                 const sourceVersions = packageDetails.sourceVersions
                     && Object.fromEntries(Object.entries(packageDetails.sourceVersions).filter(([name]) => sourceNames.includes(name)));

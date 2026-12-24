@@ -132,7 +132,7 @@ describe('NuGet manager messages', () => {
         mocked(handlers.getNuGetData).mockImplementation(async () => data('2.0.0'));
         await editor.send({ type: 'refreshNuGet', payload: { includePrerelease: true } });
         expect(mocked(invalidateNuGetCaches).mock.invocationCallOrder[0]).toBeLessThan(mocked(handlers.getNuGetData).mock.invocationCallOrder[1]);
-        expect(handlers.getNuGetData).toHaveBeenLastCalledWith({ type: 'solution', target: '/repo/App.sln' }, true, { transitiveDetails: false });
+        expect(handlers.getNuGetData).toHaveBeenLastCalledWith({ type: 'solution', target: '/repo/App.sln' }, true, expect.objectContaining({ transitiveDetails: false }));
         expect(editor.sent('nugetData').pop().payload).toMatchObject({ installedPackages: [{ currentVersion: '2.0.0' }], sources: [{ name: 'nuget.org' }] });
     });
 
@@ -242,7 +242,7 @@ describe("the transitive packages' details", () => {
 
     it('the lists go out without waiting for them; they follow as transitiveDetails', async () => {
         const editor = await openEditor();
-        expect(handlers.getNuGetData).toHaveBeenCalledWith({ type: 'solution', target: '/repo/App.sln' }, false, { transitiveDetails: false });
+        expect(handlers.getNuGetData).toHaveBeenCalledWith({ type: 'solution', target: '/repo/App.sln' }, false, expect.objectContaining({ transitiveDetails: false }));
         expect(editor.sent('nugetData')[0].payload.transitivePackages).toEqual([bare]);
         await waitFor(() => expect(pending).toHaveLength(1));
         expect(NuGetManagerService.transitiveDetails).toHaveBeenCalledWith([bare]);

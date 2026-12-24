@@ -8,6 +8,8 @@
 //   Public.Lib shows nuget.org's icon address
 // - Browse: Company.Other (not restored) shows its embedded icon, read from the package the Company feed serves
 // - no icon, README or package request for a Company package reached the nuget.org stand-in or the window's nuget.org route
+// Part mapping (#201): the same with a Package Source Mapping (nuget.org: Public.*, Company: Company.*) and the sources setting off: the
+// details come from the mapped source only, no request at all for a Company package reaches the stand-in; the details pane names the source
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareWorkspace, isolateHome, sh, startFeed, check, part, openSolutionExplorer, openNuGetManager, settle, screenshotFailure, appFramework } from './lib.mjs';
@@ -39,10 +41,17 @@ async function startProxy() {
             answer.pipe(res);
         });
         upstream.on('error', () => { if (!res.headersSent) res.statusCode = 502; res.end(); });
+        req.on('error', () => upstream.destroy());
+        res.on('error', () => undefined);
         req.pipe(upstream);
     });
     // https (CONNECT) is refused: nothing goes out
-    server.on('connect', (req, socket) => { log.push({ host: req.url, path: 'CONNECT', agent: req.headers['user-agent'] ?? '' }); socket.end('HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n'); });
+    // A client that resets the refused tunnel (Windows does) is no failure of the check: the socket's error is handled (run 51666685091)
+    server.on('connect', (req, socket) => {
+        socket.on('error', () => undefined);
+        log.push({ host: req.url, path: 'CONNECT', agent: req.headers['user-agent'] ?? '' });
+        socket.end('HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n');
+    });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     return { url: `http://127.0.0.1:${server.address().port}`, log, close: () => { server.closeAllConnections?.(); server.close(); } };
 }
@@ -70,7 +79,11 @@ const iconOf = (manager, id) => manager.locator(`img[alt="${id} icon"]`).first()
     .evaluate(img => ({ src: img.src.startsWith('data:') ? img.src.slice(0, 22) : img.src, loaded: img.complete && img.naturalWidth > 0 }), undefined, { timeout: 1000 })
     .catch(() => ({ src: '', loaded: false }));
 
-await part('icons', async () => {
+/**
+ * The solution (App with Company.Icons and Public.Lib), the company feed, the nuget.org stand-in and the proxy, restored through it.
+ * `mapping`: the nuget.config has a Package Source Mapping (nuget.org: Public.*, Company: Company.*)
+ */
+async function prepare(mapping) {
     const ws = prepareWorkspace({ 'shinobi.nuget.offerV3Migration': false });
     isolateHome(ws);
     const folder = join(ws.work, 'Icons');
@@ -88,7 +101,9 @@ await part('icons', async () => {
     const nugetOrg = await startFeed(publicDir, { nugetOrg: true, origin: port => `http://${STAND_IN}:${port}`, description: id => `${id} of nuget.org` });
     const proxy = await startProxy();
     // nuget.org first, as NuGet's default config lists it
-    writeFileSync(join(folder, 'nuget.config'), `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="nuget.org" value="${nugetOrg.url}" allowInsecureConnections="true" />\n    <add key="Company" value="${company.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
+    writeFileSync(join(folder, 'nuget.config'), `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="nuget.org" value="${nugetOrg.url}" allowInsecureConnections="true" />\n    <add key="Company" value="${company.url}" allowInsecureConnections="true" />\n  </packageSources>\n${mapping
+        ? '  <packageSourceMapping>\n    <packageSource key="nuget.org">\n      <package pattern="Public.*" />\n    </packageSource>\n    <packageSource key="Company">\n      <package pattern="Company.*" />\n    </packageSource>\n  </packageSourceMapping>\n'
+        : ''}</configuration>\n`);
     const saved = { ...process.env };
     Object.assign(process.env, NO_PROXY_ENV, { HTTP_PROXY: proxy.url, http_proxy: proxy.url });
     let restored;
@@ -97,6 +112,11 @@ await part('icons', async () => {
         Object.assign(process.env, saved);
     }
     check('dotnet restore gets Company.Icons from the company feed and Public.Lib from the nuget.org stand-in', /Restored|up-to-date/i.test(restored) && !/error/i.test(restored), restored.slice(0, 600));
+    return { ws, folder, company, nugetOrg, proxy };
+}
+
+await part('icons', async () => {
+    const { ws, folder, company, nugetOrg, proxy } = await prepare(false);
 
     const windowRequests = [];
     const { app, win } = await launch({ work: ws.work, folder }, { userSettings: { 'http.proxy': proxy.url }, env: NO_PROXY_ENV });
@@ -137,6 +157,46 @@ await part('icons', async () => {
         // The details are asked from every source (as Visual Studio does without Package Source Mapping): shown, not checked
         console.log(`nuget.org stand-in, the extension's: ${ours.filter(r => /company\./i.test(r.path)).map(r => r.path).join(', ') || 'no request naming a Company package'}`);
         check('the window loaded nuget.org\'s icon for Public.Lib only', windowRequests.some(url => /public\.lib\/1\.0\.0\/icon$/.test(url)), JSON.stringify(windowRequests));
+    } finally {
+        await screenshotFailure(win);
+        await app.close();
+        proxy.close();
+        company.close();
+        nugetOrg.close();
+    }
+});
+
+// #201: with Package Source Mapping the details (Installed, Updates, the details pane) are asked only from the sources the mapping names, as
+// restore does: no request for a Company package reaches the nuget.org stand-in at all, not even its registration. The setting
+// `shinobi.nuget.packageSources` stays off (the default): the mapping is NuGet's rule, followed either way; the details pane names the source
+await part('mapping', async () => {
+    const { ws, folder, company, nugetOrg, proxy } = await prepare(true);
+    const windowRequests = [];
+    const { app, win } = await launch({ work: ws.work, folder }, { userSettings: { 'http.proxy': proxy.url }, env: NO_PROXY_ENV });
+    await win.context().route(url => /(^|\.)nuget\.org$/i.test(url.hostname), route => {
+        windowRequests.push(route.request().url());
+        return route.fulfill({ status: 404, body: '' });
+    });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        const manager = await openNuGetManager(win);
+        check('the manager opens', !!manager);
+        if (!manager) return;
+        await openTab(win, manager, 'Installed');
+        check('Installed lists Company.Icons and Public.Lib', await until(win, async () => await packageRow(manager, 'Company.Icons').count() > 0 && await packageRow(manager, 'Public.Lib').count() > 0, 60), (await text(manager)).slice(0, 400));
+        const extensionAsked = (feed, id) => feed.requests.some(r => !/NuGet/i.test(r.agent ?? '') && new RegExp(`^/reg1?/${id}/index\\.json$`).test(r.path));
+        check('the extension asked the company feed for Company.Icons\'s details', await until(win, async () => extensionAsked(company, 'company\\.icons'), 60), JSON.stringify(company.requests.map(r => r.path).slice(-10)));
+        check('and the nuget.org stand-in for Public.Lib\'s', await until(win, async () => extensionAsked(nugetOrg, 'public\\.lib'), 60), JSON.stringify(nugetOrg.requests.map(r => r.path).slice(-10)));
+        await openTab(win, manager, 'Updates');
+        check('Updates has checked the sources', await until(win, async () => !/checking \d+ sources?/i.test(await text(manager)), 60), (await text(manager)).slice(0, 400));
+        await openTab(win, manager, 'Installed');
+        await selectPackage(win, manager, 'Company.Icons');
+        check('the details name the mapped source (the setting off)', await until(win, async () => /Package source mapping: Company\b/.test(await text(manager)), 30), (await text(manager)).slice(0, 600));
+
+        const leaked = nugetOrg.requests.filter(r => /company\./i.test(r.path));
+        check('no request for a Company package reached the nuget.org stand-in (not its registration either)', leaked.length === 0, JSON.stringify(leaked));
+        check('nor the window\'s requests to nuget.org', !windowRequests.some(url => /company\./i.test(url)), JSON.stringify(windowRequests));
     } finally {
         await screenshotFailure(win);
         await app.close();

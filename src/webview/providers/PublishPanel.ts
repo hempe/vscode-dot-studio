@@ -7,7 +7,7 @@ import { PublishInit, PublishMessage, PublishRequest, publishRequests } from '..
 import { OpenPanels, PanelHost } from './panelHost';
 import type { FeatureContext } from '../../features/featureContext';
 import {
-    applySettings, defaultFolderSettings, folderProfileXml, listProfiles, newProfileName, profileNameProblem, profilesFolder, PublishProfile, publishDirOf, publishDirOverride, clearPublishFolder,
+    applySettings, defaultFolderSettings, folderProfileXml, listProfiles, newProfileName, profileNameProblem, profilesFolder, PublishProfile, publishDirOf, publishDirOverride, clearPublishFolder, deletesOutsideSolution,
     applyContainerSettings, containerArchiveFile, containerImageName, containerProfileName, containerProfileXml, CONTAINER_RUNTIMES, defaultContainerRepository,
     defaultContainerSettings, isConsoleProject, needsContainerSupport, publishConfiguration,
 } from '../../services/build/publish/publishProfiles';
@@ -25,6 +25,7 @@ import { armUrl, kuduUrl } from '../../services/build/publish/azureEndpoints';
 import { authDeps, azureHttp } from '../../services/build/publish/azureServices';
 import { deployZip } from '../../services/build/publish/kuduDeploy';
 import { zipFolder } from '../../services/build/publish/zipFolder';
+import { SolutionService } from '../../services/solution/solutionService';
 
 const log = logger('PublishPanel');
 
@@ -205,16 +206,19 @@ export class PublishPanel {
                 if (profile.target === 'Container' && !await this.ensureContainerSupport()) {
                     break;
                 }
+                // dotnet publish ignores DeleteExistingFiles (Visual Studio's publish does it): the folder is emptied here, and only
+                // inside the solution's folder (a cloned repository's profile must not empty another project or ~/Documents)
+                const deleteFolder = profile.target === 'Folder' && profile.settings.deleteExistingFiles && profile.settings.publishDir.trim()
+                    ? publishDirOf(this.projectPath, profile.settings.publishDir) : undefined;
+                if (deleteFolder && await deletesOutsideSolution(deleteFolder, SolutionService.getActiveSolution()?.solutionPath)) {
+                    throw new Error(t('Publish deletes existing files only inside the solution\'s folder; {0} is outside. Untick "Delete all existing files prior to publish" in the profile, or publish into the solution\'s folder.', deleteFolder));
+                }
                 await this.post({ type: 'publishing', profile: profile.name });
                 const xml = await fs.promises.readFile(profile.path, 'utf8');
                 const publishDir = profile.target === 'Folder' ? publishDirOverride(xml, path.dirname(this.projectPath)) : undefined;
                 const configuration = publishConfiguration(xml);
-                // dotnet publish ignores DeleteExistingFiles (Visual Studio's publish does it): empty the folder first
-                if (profile.target === 'Folder' && profile.settings.deleteExistingFiles && profile.settings.publishDir.trim()) {
-                    const folder = publishDirOf(this.projectPath, profile.settings.publishDir);
-                    if (!await clearPublishFolder(folder, this.projectPath)) {
-                        void vscode.window.showWarningMessage(t('{0} holds the project, or is the root or home folder: its files are not deleted before publishing.', folder));
-                    }
+                if (deleteFolder && !await clearPublishFolder(deleteFolder, this.projectPath)) {
+                    void vscode.window.showWarningMessage(t('{0} holds the project, or is the root or home folder: its files are not deleted before publishing.', deleteFolder));
                 }
                 const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(profile.target === 'Container' ? { container: true } : {}), ...(configuration ? { configuration } : {}) }));
                 const succeeded = exitCode === 0;

@@ -74,6 +74,11 @@ jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
     createDotnetTask: (definition: unknown) => definition,
 }));
 jest.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
+/** The open solution's file (the solution's folder bounds what Delete existing files may empty) */
+let mockSolutionPath: string | undefined;
+jest.mock('../../../../services/solution/solutionService', () => ({
+    SolutionService: { getActiveSolution: () => mockSolutionPath === undefined ? undefined : { solutionPath: mockSolutionPath } },
+}));
 
 import { PublishPanel } from '../../../../webview/providers/PublishPanel';
 
@@ -107,6 +112,7 @@ beforeEach(() => {
     fs.mkdirSync(path.dirname(project), { recursive: true });
     fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />');
     profiles = path.join(root, 'App', 'Properties', 'PublishProfiles');
+    mockSolutionPath = path.join(root, 'App.sln');
     stateStore = {};
 
     mockTasks.length = 0;
@@ -233,6 +239,45 @@ describe('Publish tab', () => {
             expect(fs.existsSync(project)).toBe(true);
             expect(mockWindow.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('holds the project'));
             expect(mockTasks).toHaveLength(1);
+        });
+
+        it('refuses the whole publish when it would delete the files of a folder outside the solution\'s folder', async () => {
+            const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-outside-'));
+            try {
+                const kept = path.join(outside, 'notes.txt');
+                fs.writeFileSync(kept, 'mine');
+                writeProfile('FolderProfile', { publishDir: outside, deleteExistingFiles: true });
+                mockRunTask.mockResolvedValue(0);
+                await open();
+                await panel().receive({ type: 'publish', profile: 'FolderProfile' });
+                expect(fs.readFileSync(kept, 'utf8')).toBe('mine');
+                expect(mockTasks).toHaveLength(0);
+                expect(panel().posted).not.toContainEqual(expect.objectContaining({ type: 'publishing' }));
+                expect(panel().posted).toContainEqual({ type: 'error', message: expect.stringContaining(`${outside} is outside`) });
+            } finally {
+                fs.rmSync(outside, { recursive: true, force: true });
+            }
+        });
+
+        it('refuses a relative folder that climbs out of the solution\'s folder', async () => {
+            writeProfile('FolderProfile', { publishDir: '../../elsewhere/', deleteExistingFiles: true });
+            await open();
+            await panel().receive({ type: 'publish', profile: 'FolderProfile' });
+            expect(mockTasks).toHaveLength(0);
+            expect(panel().posted).toContainEqual({ type: 'error', message: expect.stringContaining('only inside the solution\'s folder') });
+        });
+
+        it('still publishes into a folder outside the solution when the profile deletes nothing', async () => {
+            const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-outside-'));
+            try {
+                writeProfile('FolderProfile', { publishDir: outside, deleteExistingFiles: false });
+                mockRunTask.mockResolvedValue(0);
+                await open();
+                await panel().receive({ type: 'publish', profile: 'FolderProfile' });
+                expect(mockTasks).toHaveLength(1);
+            } finally {
+                fs.rmSync(outside, { recursive: true, force: true });
+            }
         });
     });
 

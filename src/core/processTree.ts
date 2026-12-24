@@ -85,6 +85,7 @@ export function execFileInTree(
     }
     child.on('error', error => finish(error));
     child.on('close', (code, signalName) => finish(code === 0 && !cancelled ? null
-        : new Error(cancelled ? `${file} was cancelled` : `${file} exited with ${code ?? signalName}`)));
+        : Object.assign(new Error(cancelled ? `${file} was cancelled` : `${file} exited with ${code ?? signalName}`),
+            { code: code ?? undefined, ended: cancelled })));
     return child;
 }

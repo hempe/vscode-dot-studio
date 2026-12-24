@@ -81,4 +81,26 @@ describe('PackageOperationsService', () => {
                 .toBe('Error restoring packages: dotnet restore did not finish in time and was stopped; a package source may not be answering.');
         });
     });
+
+    // #198: Cancel passes its signal to dotnet; a cancelled command is a result that says so, not a failure with a reason
+    describe('with a Cancel', () => {
+        const cancelled = () => run.mockRejectedValueOnce(Object.assign(new Error('Command cancelled: dotnet restore'), { cancelled: true, stdout: '', stderr: '' }));
+
+        it('hands the signal to dotnet', async () => {
+            const signal = new AbortController().signal;
+            ok(); ok(); ok();
+            await PackageOperationsService.installPackage({ projectPath: '/w/App.csproj', packageId: 'X', version: '1.0.0' }, signal);
+            await PackageOperationsService.uninstallPackage('/w/App.csproj', 'X', signal);
+            await PackageOperationsService.restorePackages('/w/App.sln', signal);
+            expect(run.mock.calls.map(call => call[1].signal)).toEqual([signal, signal, signal]);
+        });
+
+        it('a cancelled install, uninstall or restore answers cancelled', async () => {
+            cancelled(); cancelled(); cancelled();
+            const signal = new AbortController().signal;
+            expect(await PackageOperationsService.installPackage({ projectPath: '/w/App.csproj', packageId: 'X' }, signal)).toMatchObject({ success: false, cancelled: true });
+            expect(await PackageOperationsService.uninstallPackage('/w/App.csproj', 'X', signal)).toMatchObject({ success: false, cancelled: true });
+            expect(await PackageOperationsService.restorePackages('/w/App.sln', signal)).toMatchObject({ success: false, cancelled: true });
+        });
+    });
 });

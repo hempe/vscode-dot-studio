@@ -15,7 +15,7 @@
 //   the terminal "Shop.Worker (watch)" with the flame icon stays open with the reason and "dotnet watch exited with code N. Press any
 //   key to close the terminal.", no "terminated with exit code" notification; a key closes it
 // - a file added to wwwroot while it runs (#152): dotnet watch of SDK 10.0.4xx may crash on it ("Unexpected true - file
-//   HotReloadMSBuildWorkspace.cs", dotnet/sdk#55335; Windows CI); then a notification names the cause (a file added under wwwroot, a
+//   HotReloadMSBuildWorkspace.cs", dotnet/sdk#55335; Windows CI); then a notification names the cause (a new static file, a
 //   known .NET SDK bug) with Start Again, which starts the same run again (a new dotnet watch, the app answers, one terminal). When the
 //   SDK runs on (Linux: inotify reports the file as updated), the path is tested with a forced exit on Linux and macOS: a stand-in
 //   `dotnet` first on the terminals' PATH (terminal.integrated.env) prints the crash to stderr and exits with 1, once; on Windows the
@@ -132,7 +132,7 @@ if (!windows) {
     ].join('\n'));
     chmodSync(join(terminalBin, 'dotnet'), 0o755);
 }
-const CRASH_TOAST = /a file added under wwwroot made it crash/;
+const CRASH_TOAST = /a new static file \(in wwwroot, or a new \.css next to a page or component\) made it crash/;
 
 /** The processes of this copy: dotnet watch (its command line names the project's full path) and the app; { pid, cmd } */
 function processes(folder) {
@@ -549,8 +549,8 @@ try {
             toast = await waitForToast(win, CRASH_TOAST, 45);
         }
         const toastText = toast ? (await toast.innerText()).replace(/\s+/g, ' ') : JSON.stringify(await toasts(win));
-        check('a notification names the cause: "dotnet watch of Shop.Web ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335)..."',
-            !!toast && /dotnet watch of Shop\.Web ended: a file added under wwwroot made it crash\. This is a known bug of the \.NET SDK \(dotnet\/sdk#55335\)/.test(toastText), toastText);
+        check('a notification names the cause: "dotnet watch of Shop.Web ended: a new static file (in wwwroot, or a new .css next to a page or component) made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335)..."',
+            !!toast && /dotnet watch of Shop\.Web ended: a new static file \(in wwwroot, or a new \.css next to a page or component\) made it crash\. This is a known bug of the \.NET SDK \(dotnet\/sdk#55335\)/.test(toastText), toastText);
         if (!toast) return;
         const said = /dotnet watch exited with code 1\. Press any key to close the terminal\./;
         // (the rows on the screen: the crash's first line may have scrolled off above its stack trace, Windows CI run 51645354221)

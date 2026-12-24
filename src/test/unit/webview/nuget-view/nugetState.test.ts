@@ -39,6 +39,37 @@ describe('nugetReducer: host messages', () => {
         expect(state.freshData).toBe(false);
     });
 
+    it('nugetData of the project files while the feeds are asked (#199): usable at once, but Updates is not complete yet', () => {
+        const half = run(start(), host({ type: 'nugetData', payload: { installedPackages: [pkg('A')], updatesAvailable: [], feedsPending: 2 } }));
+        expect(half.initializing).toBe(false);
+        expect(half.freshData).toBe(false);
+        expect(half.data.feedsPending).toBe(2);
+        expect(half.selectedPackage?.id).toBe('A');
+
+        const complete = run(half, host({ type: 'nugetData', payload: { installedPackages: [pkg('A')], updatesAvailable: [] } }));
+        expect(complete.freshData).toBe(true);
+        expect(complete.data.feedsPending).toBeUndefined();
+    });
+
+    it('an install, update, uninstall or consolidation runs until its end comes (#198: the manager offers Cancel meanwhile)', () => {
+        for (const [started, end] of [
+            [{ type: 'operationStarted' }, { type: 'installComplete', payload: { success: false, packageId: 'A' } }],
+            [{ type: 'operationStarted' }, { type: 'uninstallComplete', payload: { success: false, packageId: 'A' } }],
+            [{ type: 'operationStarted' }, { type: 'bulkUpdateComplete', payload: { success: false } }],
+            [{ type: 'bulkConsolidateStarted', packageIds: ['A'] }, { type: 'bulkConsolidateComplete', payload: { success: false } }],
+            [{ type: 'operationStarted' }, { type: 'error', payload: { message: 'no' } }],
+        ] as const) {
+            const running = run(start(), started as never);
+            expect(running.operationRunning).toBe(true);
+            expect(run(running, host(end as never)).operationRunning).toBe(false);
+        }
+        // A cancelled one is announced as cancelled, not as failed
+        const cancelled = run(start(), { type: 'operationStarted', announce: '' } as never, host({ type: 'installComplete', payload: { success: false, packageId: 'A', cancelled: true } }));
+        expect(cancelled.announcement).toBe('Installing A was cancelled; the project files are as they were.');
+                // A search is no operation to cancel
+        expect(run(start(), { type: 'searchStarted', requestId: 1 }).operationRunning).toBe(false);
+    });
+
     it('nugetData on another tab selects nothing', () => {
         const state = run(start({ activeTab: 'updates' }), host({ type: 'nugetData', payload: { installedPackages: [pkg('A')] } }));
         expect(state.selectedPackage).toBeNull();

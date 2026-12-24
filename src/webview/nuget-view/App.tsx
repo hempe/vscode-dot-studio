@@ -38,7 +38,7 @@ export const App: React.FC = () => {
         // Starts as the setting shinobi.nuget.includePrerelease says (passed on the root element)
         () => initialNuGetState(document.getElementById('root')?.dataset.includePrerelease === 'true'));
     const {
-        data, searchTerm, hasSearched, loading, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
+        data, searchTerm, hasSearched, loading, operationRunning, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
         activeTab, advisories, managedSources, sourcesError, pickedFolder, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
         selectedPackage, selectedIndex, filterTerm, selectedProjects, selectedVersion, packageIcons, requestedIcons, failedIcons,
         packageReadmes, requestedReadmes, listSource, announcement,
@@ -58,6 +58,10 @@ export const App: React.FC = () => {
     const advisoryOf = (pkg: LocalNuGetPackage | null | undefined): PackageAdvisory | undefined =>
         pkg ? advisoryAcrossVersions(advisories, pkg.id, pkg.versionsInUse, (pkg as { version?: string }).version ?? pkg.currentVersion) : undefined;
     const selectedItemRef = React.useRef<HTMLDivElement>(null);
+    // The lists of the project files while the feeds are asked (#199): the rows without the feeds' details say they are coming
+    const feedsPending = data.feedsPending ?? 0;
+    const waitingForDetails = (pkg: LocalNuGetPackage): string | undefined =>
+        feedsPending > 0 && !pkg.sourceName && !pkg.sourceNames ? t('Loading details...') : undefined;
 
     // Helper function to determine if a version is prerelease using semver
     const compare = (a: string, b: string): number => VersionUtils.compare(a, b);
@@ -124,9 +128,13 @@ export const App: React.FC = () => {
     useHostMessages<NuGetUiCmd, Exclude<NuGetUiCmd['type'], 'dependencyPaths'>>({
         nugetOpenAt: toReducer,
         nugetData: message => {
-            // One request for the advisories for a burst of data messages (an install sends several)
+            // One request for the advisories for a burst of data messages (an install sends several); not for the lists of the project
+            // files (#199): `dotnet list package --vulnerable/--deprecated` reads the feeds too, and beside the lists' own lookups it
+            // made nuget.org stop answering; the complete lists follow
             clearTimeout(advisoryTimer.current);
-            advisoryTimer.current = setTimeout(() => sendToNuGetBackend({ type: 'getPackageAdvisories' }), 800);
+            if (!message.payload.feedsPending) {
+                advisoryTimer.current = setTimeout(() => sendToNuGetBackend({ type: 'getPackageAdvisories' }), 800);
+            }
             toReducer(message);
         },
         searchResults: toReducer,
@@ -168,13 +176,15 @@ export const App: React.FC = () => {
             ? ensureArray(data.searchResults)
             : [...ensureArray(data.installedPackages), ...(transitiveExpanded ? ensureArray(data.transitivePackages) : [])];
 
-        packagesToLoad.forEach((pkg) => {
+        // A row of the project files' lists still waiting for its details (#199) is asked for its icon once they came: asking now would
+        // look its details up apart from the lists' queue, every package at once, and could flood the feeds
+        packagesToLoad.filter(pkg => activeTab === 'browse' || !waitingForDetails(pkg)).forEach((pkg) => {
             requestPackageIcon(pkg);
             requestPackageReadme(pkg);
         });
         // The request functions are new on every render; what they read is in the list
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [data.searchResults, data.installedPackages, data.transitivePackages, transitiveExpanded, activeTab, packageIcons, requestedIcons, failedIcons, packageReadmes, requestedReadmes]);
+    }, [data.searchResults, data.installedPackages, data.transitivePackages, data.feedsPending, transitiveExpanded, activeTab, packageIcons, requestedIcons, failedIcons, packageReadmes, requestedReadmes]);
 
     const handleSearch = (source: string = selectedSource) => {
         if (searchTerm.trim()) {
@@ -504,11 +514,19 @@ export const App: React.FC = () => {
         }
     };
     const refreshButton = (
-        <span title={t('Refresh')} style={{ marginLeft: 'auto', display: 'inline-flex' }}>
-            <Button onClick={refresh} disabled={loading || initializing} appearance="secondary" aria-label={t('Refresh')}>
-                <Icon name="refresh" />
-            </Button>
-        </span>
+        <>
+            {/* #198: an install, update, uninstall or consolidation waiting for a feed can be stopped here, as in the progress notification */}
+            {operationRunning && (
+                <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>
+                    <Button onClick={() => sendToNuGetBackend({ type: 'cancelOperation' })} appearance="secondary">{t('Cancel')}</Button>
+                </span>
+            )}
+            <span title={t('Refresh')} style={{ marginLeft: operationRunning ? undefined : 'auto', display: 'inline-flex' }}>
+                <Button onClick={refresh} disabled={loading || initializing} appearance="secondary" aria-label={t('Refresh')}>
+                    <Icon name="refresh" />
+                </Button>
+            </span>
+        </>
     );
     const sourceOptions = [{ value: '', label: t('All') }, ...[...(data.sources ?? [])].map(source => ({ value: source.name, label: source.name }))];
 
@@ -678,6 +696,7 @@ export const App: React.FC = () => {
                     onPackageSelect={selectPackageWithDetails}
                     getPackageIconUrl={getPackageIconUrl}
                     title={t('Top-level packages')}
+                    getNote={waitingForDetails}
                     getRowContext={packageRowContext}
                     isBlocked={updatesBlocked}
                 />
@@ -803,9 +822,12 @@ export const App: React.FC = () => {
                     includePrerelease={includePrerelease}
                     packages={filteredUpdates}
                     // Until the first data comes (Initializing...) the list is loading, not empty
-                    loading={loading || initializing}
+                    // ... and while the feeds are asked (#199): only they know the newer versions
+                    loading={loading || initializing || feedsPending > 0}
                     emptyMessage={t('No updates available')}
-                    loadingMessage={t('Checking for updates...')}
+                    loadingMessage={feedsPending > 0
+                        ? t(feedsPending === 1 ? 'Checking {0} package source...' : 'Checking {0} package sources...', feedsPending)
+                        : t('Checking for updates...')}
                     selectedIndex={selectedIndex}
                     selectedPackage={selectedPackage}
                     selectedItemRef={selectedItemRef}

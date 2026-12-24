@@ -14,6 +14,10 @@ import { startWatchdog, state } from './watchdog.mjs';
 let launches = 0;
 
 /** The profile the first start leaves behind, copied into later starts (no welcome dialog) */
+/** Variables of the agent's or developer's shell that change what the checks test: DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER (see below) and
+ * DOTNET_WATCH_SUPPRESS_STATIC_FILE_HANDLING (a workaround for dotnet/sdk#55335 a developer may have set; it hides the wwwroot crash #152's checks expect) */
+const STRIPPED_ENV = new Set(['DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER', 'DOTNET_WATCH_SUPPRESS_STATIC_FILE_HANDLING']);
+
 export const template = join(tempRoot, 'shinobi-pw-profile-template');
 
 /** Where launch({ csharp }) takes the C# extension from: <home>/.vscode/extensions (Microsoft's), .vscode-oss (Open VSX), .vscode-prerelease
@@ -125,7 +129,7 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             ...(workspaceTrust ? [] : ['--disable-workspace-trust']), '--new-window', ...args, ...(folder ? [folder] : []),
         ],
         env: {
-            ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER')), WAYLAND_DISPLAY: '',
+            ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !STRIPPED_ENV.has(name))), WAYLAND_DISPLAY: '',
             // The shells agents run checks from suppress dotnet watch's browser (DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1, so a `dotnet watch`
             // on the command line cannot reach the desktop's browser); in the check the stand-ins below take the URL, and check-dotnet-watch
             // expects it ("the browser was opened" failed on SDK 11 for that alone, 2026-12-23; #183)

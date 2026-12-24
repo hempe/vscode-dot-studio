@@ -49,6 +49,55 @@ describe('NuGet manager', () => {
         expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
     });
 
+    it('lists the installed packages before the feeds answer, each row waiting for its details; Updates says it checks the sources (#199)', () => {
+        render(<App />);
+        post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0' }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 2 } });
+        expect(screen.getAllByText('Serilog').length).toBeGreaterThan(0);
+        expect(screen.getByText('Loading details...')).toBeTruthy();
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.getByText('Checking 2 package sources...')).toBeTruthy();
+        expect(screen.queryByText('No updates available')).toBeNull();
+
+        post({ type: 'nugetData', payload: { installedPackages: [{ ...pkg('Serilog', 'Logging'), version: '1.0.0', sourceName: 'nuget.org' }], projects: [project], searchResults: [], updatesAvailable: [] } });
+        expect(screen.getByText('No updates available')).toBeTruthy();
+        fireEvent.click(screen.getByRole('tab', { name: 'Installed' }));
+        expect(screen.queryByText('Loading details...')).toBeNull();
+    });
+
+    it('while an update runs the manager offers Cancel, which asks the host to stop it; Cancel goes when the update ends (#198)', () => {
+        render(<App />);
+        const outdated = { id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0', versions: ['2.0.0', '1.0.0'], projects: [project] };
+        post({ type: 'nugetData', payload: { installedPackages: [outdated], projects: [project], searchResults: [], updatesAvailable: [outdated] } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+        fireEvent.click(screen.getByText('Select all'));
+        fireEvent.click(screen.getByText('Update Selected (1)'));
+
+        mockSent.length = 0;
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(mockSent).toEqual([{ type: 'cancelOperation' }]);
+
+        post({ type: 'bulkUpdateComplete', payload: { success: false } });
+        expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    });
+
+    it('asks for the icon of a row waiting for its details only once they came (no lookup of every package at once, #199)', () => {
+        render(<App />);
+        mockSent.length = 0;
+        post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0' }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
+        expect(mockSent.some(message => message.type === 'getPackageIcon')).toBe(false);
+
+        post({ type: 'nugetData', payload: { installedPackages: [{ ...pkg('Serilog', 'Logging'), version: '1.0.0', sourceName: 'nuget.org' }], projects: [project], searchResults: [], updatesAvailable: [] } });
+        expect(mockSent.find(message => message.type === 'getPackageIcon')?.payload).toMatchObject({ packageId: 'Serilog' });
+    });
+
+    it('one package source: the singular', () => {
+        render(<App />);
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.getByText('Checking 1 package source...')).toBeTruthy();
+    });
+
     it('says it is loading until the first data comes, not "No packages installed" or "No updates available"', () => {
         render(<App />);
         expect(screen.getByText('Loading installed packages...')).toBeTruthy();
@@ -604,6 +653,18 @@ describe('NuGet manager: refresh and package source', () => {
             return view;
         };
         afterEach(() => jest.useRealTimers());
+
+        it('asks for the advisories after the complete lists, not after those of the project files (#199: both read the feeds)', () => {
+            jest.useFakeTimers();
+            mockSent.length = 0;
+            render(<App />);
+            post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [], feedsPending: 1 } });
+            act(() => { jest.advanceTimersByTime(1000); });
+            expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toEqual([]);
+            post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [] } });
+            act(() => { jest.advanceTimersByTime(1000); });
+            expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toHaveLength(1);
+        });
 
         it('asks the host once for the advisories after the data, and labels the flagged packages', () => {
             open();

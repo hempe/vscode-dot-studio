@@ -2,7 +2,7 @@
 import { t } from '../../core/i18n';
 import type { HttpRequestBlock } from './httpFile';
 import { ResolveContext, resolveText } from './resolve';
-import type { HttpResponse, OutgoingRequest } from './send';
+import { MAX_RESPONSE_BYTES, type HttpResponse, type OutgoingRequest } from './send';
 
 export function buildRequest(block: HttpRequestBlock, ctx: ResolveContext): OutgoingRequest {
     return {
@@ -43,6 +43,7 @@ export function formatResponse(request: OutgoingRequest, response: HttpResponse)
     return [
         `# ${request.method} ${request.url}`,
         `# ${t('{0} ms, {1} bytes', response.elapsedMs, response.body.length)}`,
+        ...(response.cut ? [`# ${t('Response larger than {0} MB, cut', MAX_RESPONSE_BYTES / (1024 * 1024))}`] : []),
         `HTTP/${response.httpVersion} ${response.status} ${response.statusText}`.trimEnd(),
         ...response.headers.map(header => `${header.name}: ${header.value}`),
         '',

@@ -1,6 +1,42 @@
 jest.mock('vscode', () => ({}), { virtual: true });
 
-import { EfToolDeps, efCoreVersion, ensureEfTool, majorOf, newestOfMajor } from '../../../../services/entityFramework/efToolVersion';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { EfToolDeps, efCoreVersion, ensureEfTool, majorOf, newestOfMajor, projectEfCoreVersion } from '../../../../services/entityFramework/efToolVersion';
+
+describe('the EF Core version of a project that gets it through another package (#206)', () => {
+    let dir: string;
+    beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-efcore-version-')); });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    const restore = (version: string) => {
+        fs.mkdirSync(path.join(dir, 'obj'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'obj', 'project.assets.json'), JSON.stringify({
+            version: 3,
+            targets: { 'net10.0': {
+                'Company.Data/1.0.0': { type: 'package', dependencies: { 'Microsoft.EntityFrameworkCore.SqlServer': '9.0.0' } },
+                [`Microsoft.EntityFrameworkCore.SqlServer/${version}`]: { type: 'package', dependencies: { 'Microsoft.EntityFrameworkCore': version } },
+                [`Microsoft.EntityFrameworkCore/${version}`]: { type: 'package' },
+            } },
+            project: { frameworks: { 'net10.0': { dependencies: { 'Company.Data': { target: 'Package', version: '[1.0.0, )' } } } } },
+        }));
+    };
+
+    it('is the version its own references ask for when it has some', () => {
+        restore('9.0.4');
+        expect(projectEfCoreVersion(path.join(dir, 'Data.csproj'), [{ id: 'Microsoft.EntityFrameworkCore.Design', version: '10.0.1' }])).toBe('10.0.1');
+    });
+
+    it('else the version its last restore resolved', () => {
+        restore('9.0.4');
+        expect(projectEfCoreVersion(path.join(dir, 'Data.csproj'), [{ id: 'Company.Data', version: '1.0.0' }])).toBe('9.0.4');
+    });
+
+    it('undefined before the first restore', () => {
+        expect(projectEfCoreVersion(path.join(dir, 'Data.csproj'), [])).toBeUndefined();
+    });
+});
 
 describe('the EF Core version of a project', () => {
     it('is the highest Microsoft.EntityFrameworkCore* version with a number', () => {

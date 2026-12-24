@@ -9,6 +9,10 @@
 //   speaks NuGet's protocol); no log holds the token
 // - sign in: the plugin signs in only when it may ask the user: the 401 message says to sign in and offers Sign In; Sign In shows the
 //   plugin's device code message (Copy Code and Open Browser) and then Browse lists the package with the token
+// - http feed: the feed at http://feed.test (another machine: only the check's proxy, VS Code's http.proxy, knows it) wants Basic credentials
+//   and NuGet.Config has a ClearTextPassword and allowInsecureConnections: the extension's requests carry no Authorization header, the
+//   message names the feed (credentials not sent over http://, also with allowInsecureConnections; use https) without Sign In or Enter
+//   Token, and no credential plugin is asked
 // - dpapi (Windows only): `dotnet nuget update source --username --password` writes an encrypted Password (DPAPI); Browse sends it
 //   decrypted and lists the package, without a message
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -37,7 +41,7 @@ async function packInto(work, feedDir, list) {
 }
 
 /** The work folder of a part: an app referencing Secret.Lib 1.0.0, a feed with 1.0.0 and 2.0.0 that wants `user:password`, the plugin */
-async function prepare(user, password, pluginEnv) {
+async function prepare(user, password, pluginEnv, feedOptions = {}) {
     const ws = prepareWorkspace({ 'shinobi.nuget.offerV3Migration': false });
     isolateHome(ws);
     for (const entry of readdirSync(ws.folder)) if (entry !== '.vscode') renameSync(join(ws.folder, entry), join(ws.work, `contoso-${entry}`));
@@ -47,7 +51,7 @@ async function prepare(user, password, pluginEnv) {
     writeFileSync(join(ws.folder, 'App', 'Class1.cs'), 'namespace App; public class Class1 {}\n');
     const feedDir = join(ws.work, 'feed');
     await packInto(ws.work, feedDir, [['Secret.Lib', '1.0.0'], ['Secret.Lib', '2.0.0']]);
-    const feed = await startFeed(feedDir, { authorize: req => req.headers.authorization === basic(user, password) });
+    const feed = await startFeed(feedDir, { authorize: req => req.headers.authorization === basic(user, password), ...feedOptions });
     const nugetConfig = join(ws.folder, 'NuGet.Config');
     writeFileSync(nugetConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Secret" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`);
 
@@ -154,6 +158,66 @@ await part('sign in', async () => {
         await app.close();
         feed.close();
         delete process.env.FAKE_PLUGIN_SIGNED_IN;
+    }
+});
+
+// The proxy variables of the check's own environment are not the run's
+const NO_PROXY_ENV = { HTTP_PROXY: '', HTTPS_PROXY: '', http_proxy: '', https_proxy: '', NO_PROXY: '', no_proxy: '', ALL_PROXY: '', all_proxy: '' };
+const FEED_HOST = 'feed.test';
+
+/** A forward proxy for http requests (absolute form): FEED_HOST goes to 127.0.0.1, every other host gets 502, https (CONNECT) is refused */
+async function startProxy() {
+    const { createServer, request } = await import('node:http');
+    const server = createServer((req, res) => {
+        let url;
+        try { url = new URL(req.url); } catch { res.statusCode = 400; res.end(); return; }
+        if (url.hostname !== FEED_HOST) { res.statusCode = 502; res.end(); return; }
+        const headers = { ...req.headers };
+        delete headers['proxy-connection'];
+        const upstream = request({ hostname: '127.0.0.1', port: url.port || 80, path: url.pathname + url.search, method: req.method, headers }, answer => {
+            res.writeHead(answer.statusCode ?? 502, answer.headers);
+            answer.pipe(res);
+        });
+        upstream.on('error', () => { if (!res.headersSent) res.statusCode = 502; res.end(); });
+        req.on('error', () => upstream.destroy());
+        res.on('error', () => undefined);
+        req.pipe(upstream);
+    });
+    server.on('connect', (_req, socket) => {
+        socket.on('error', () => undefined);
+        socket.end('HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n');
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    return { url: `http://127.0.0.1:${server.address().port}`, close: () => { server.closeAllConnections?.(); server.close(); } };
+}
+
+await part('http feed', async () => {
+    // An http:// feed on another machine (feed.test, reached through VS Code's http.proxy) that wants Basic credentials, with a ClearTextPassword
+    // and allowInsecureConnections: the credentials are not sent (security review D2), the message names the feed, no plugin is asked
+    const { ws, feed, nugetConfig, pluginLog } = await prepare('me', 'http-pat', { FAKE_PLUGIN_MODE: 'token' }, { origin: port => `http://${FEED_HOST}:${port}` });
+    writeFileSync(nugetConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Secret" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n  <packageSourceCredentials>\n    <Secret>\n      <add key="Username" value="me" />\n      <add key="ClearTextPassword" value="http-pat" />\n    </Secret>\n  </packageSourceCredentials>\n</configuration>\n`);
+    const proxy = await startProxy();
+    const { app, win } = await launch(ws, { userSettings: { 'http.proxy': proxy.url }, env: NO_PROXY_ENV });
+    try {
+        const tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        const manager = await openNuGetManager(win);
+        await browse(win, manager);
+        const told = await notification(win, /'Secret' has credentials, but its URL is http:\/\/: they are not sent/, 60);
+        check('the message names the feed: its credentials are not sent over http://', !!told, (await text(manager)).slice(0, 300));
+        check('it mentions allowInsecureConnections and https', !!told && /allowInsecureConnections[\s\S]*https:\/\//.test(await told.innerText()));
+        check('and offers Open NuGet.Config, no Sign In or Enter Token', !!told && await told.getByRole('button', { name: 'Open NuGet.Config' }).count() > 0
+            && await told.getByRole('button', { name: 'Sign In' }).count() === 0 && await told.getByRole('button', { name: /Enter (New )?Token/ }).count() === 0);
+        const extension = feed.requests.filter(r => !/NuGet/i.test(r.agent ?? ''));
+        check('the extension asked the feed (through the proxy)', extension.length > 0, JSON.stringify(feed.requests.slice(0, 6)));
+        // dotnet's own requests (NuGet's User-Agent: a restore with allowInsecureConnections sends them, NuGet's choice) are not the extension's
+        check('the feed got no Authorization header from the extension', extension.every(r => r.authorization === undefined), JSON.stringify(extension.filter(r => r.authorization).slice(0, 4)));
+        check('no credential plugin was asked for the http:// feed', authRequests(pluginLog).length === 0, JSON.stringify(authRequests(pluginLog)));
+        check('Browse does not list the package (the feed wants credentials)', !(await listed(manager, 'Secret.Lib')));
+    } finally {
+        await app.close();
+        feed.close();
+        proxy.close();
     }
 });
 

@@ -27,19 +27,91 @@ export interface OperationsHost {
     ask(message: string, detail: string, ...buttons: string[]): Promise<string | undefined>;
     /** The projects of the solution (and the given ones) with their evaluated packages */
     states(include: readonly string[]): Promise<ProjectState[]>;
-    /** `dotnet add package` without its restore: `afterEdits` restores once for all the projects it changed */
-    install(projectPath: string, id: string, version: string): Promise<PackageOperationResult>;
-    uninstall(projectPath: string, id: string): Promise<PackageOperationResult>;
-    restore(target: string): Promise<PackageOperationResult>;
+    /** `dotnet add package` without its restore: `afterEdits` restores once for all the projects it changed. `signal`: Cancel (#198) */
+    install(projectPath: string, id: string, version: string, signal?: AbortSignal): Promise<PackageOperationResult>;
+    uninstall(projectPath: string, id: string, signal?: AbortSignal): Promise<PackageOperationResult>;
+    restore(target: string, signal?: AbortSignal): Promise<PackageOperationResult>;
     solutionPath(): string | undefined;
     /** Evaluates the projects again after their files or props files changed (the tree and the NuGet editor follow) */
     reevaluate(projectPaths: readonly string[]): Promise<void>;
 }
 
 export interface OperationOutcome {
-    /** The user cancelled the confirmation: nothing was changed */
+    /** The user cancelled the confirmation, or the operation (`stopped`): nothing was changed */
     readonly cancelled: boolean;
     readonly results: PackageOperationResult[];
+    /** Ended by Cancel while it ran (#198): dotnet stopped, the files it had changed are as they were */
+    readonly stopped?: boolean;
+}
+
+/**
+ * The files an operation changes, as they were before it (#198): Cancel while `dotnet restore` waits for a feed puts them back, since
+ * `dotnet add package` and the central edits write before the restore. Read byte for byte (an encoding mark, line ends stay)
+ */
+class FileSnapshot {
+    private readonly contents = new Map<string, Buffer | undefined>();
+
+    keep(files: Iterable<string>): void {
+        for (const file of files) {
+            const key = path.normalize(file);
+            if (!this.contents.has(key)) {
+                this.contents.set(key, readBytes(key));
+            }
+        }
+    }
+
+    /** Writes back each file that changed since it was kept; the files written */
+    putBack(): string[] {
+        const written: string[] = [];
+        for (const [file, before] of this.contents) {
+            const now = readBytes(file);
+            if (before === now || (before && now && before.equals(now))) {
+                continue;
+            }
+            try {
+                if (before) {
+                    fs.writeFileSync(file, before);
+                } else {
+                    fs.rmSync(file, { force: true });
+                }
+                written.push(file);
+            } catch (error) {
+                log.error(`Could not put ${file} back after Cancel:`, error);
+            }
+        }
+        return written;
+    }
+}
+
+const readBytes = (file: string) => {
+    try {
+        return fs.readFileSync(file);
+    } catch {
+        return undefined;
+    }
+};
+
+/** The host whose dotnet commands get the Cancel's signal */
+function withSignal(host: OperationsHost, signal: AbortSignal | undefined): OperationsHost {
+    return signal ? {
+        ...host,
+        install: (projectPath, id, version) => host.install(projectPath, id, version, signal),
+        uninstall: (projectPath, id) => host.uninstall(projectPath, id, signal),
+        restore: target => host.restore(target, signal),
+    } : host;
+}
+
+/** After Cancel: the files put back and the projects they reach evaluated again; nothing was changed */
+async function stop(snapshot: FileSnapshot, states: readonly ProjectState[], host: OperationsHost): Promise<OperationOutcome> {
+    const putBack = snapshot.putBack();
+    log.info(`Cancelled; put back: ${putBack.join(', ') || 'nothing'}`);
+    const reached = states.filter(state => putBack.some(file => same(file, state.path) || (!isProjectFile(file) && reaches(file, state.path))))
+        .map(state => state.path);
+    const others = putBack.filter(file => isProjectFile(file) && !reached.some(projectPath => same(projectPath, file)));
+    if (reached.length + others.length > 0) {
+        await host.reevaluate([...reached, ...others]);
+    }
+    return { cancelled: true, stopped: true, results: [] };
 }
 
 /** The open solution's projects, each evaluated once (from the cache when the tree did it already) */
@@ -63,9 +135,9 @@ export async function solutionProjectStates(include: readonly string[] = []): Pr
 export const vscodeHost: OperationsHost = {
     ask: (message, detail, ...buttons) => Promise.resolve(vscode.window.showWarningMessage(message, { modal: true, detail }, ...buttons)),
     states: solutionProjectStates,
-    install: (projectPath, id, version) => PackageOperationsService.installPackage({ packageId: id, version, projectPath, noRestore: true }),
-    uninstall: (projectPath, id) => PackageOperationsService.uninstallPackage(projectPath, id),
-    restore: target => PackageOperationsService.restorePackages(target),
+    install: (projectPath, id, version, signal) => PackageOperationsService.installPackage({ packageId: id, version, projectPath, noRestore: true }, signal),
+    uninstall: (projectPath, id, signal) => PackageOperationsService.uninstallPackage(projectPath, id, signal),
+    restore: (target, signal) => PackageOperationsService.restorePackages(target, signal),
     solutionPath: () => SolutionService.getActiveSolution()?.solutionPath,
     reevaluate: async projectPaths => {
         const solution = SolutionService.getActiveSolution();
@@ -159,7 +231,12 @@ async function afterEdits(
     const targets = solutionPath && (propsChanged.length > 0 || projects.length > 1) ? [solutionPath] : projects;
     const results: PackageOperationResult[] = [];
     for (const target of targets) {
-        results.push(await host.restore(target));
+        const restored = await host.restore(target);
+        results.push(restored);
+        if (restored.cancelled) {
+            // Cancel: the caller puts the files back and evaluates them then
+            return results;
+        }
     }
     await host.reevaluate(projects);
     return results;
@@ -184,6 +261,7 @@ const writtenGlobals = (packages: { propsPath?: string }) => packages.propsPath 
  */
 export async function changePackageVersions(
     changes: readonly { id: string; version: string; projects: readonly string[] }[], scope: VersionScope = 'shared', host: OperationsHost = vscodeHost,
+    signal?: AbortSignal,
 ): Promise<OperationOutcome> {
     const states = await host.states([...new Set(changes.flatMap(change => change.projects))]);
     const plan = (chosen: VersionScope) => changes.map(change => planVersionChange(change.id, change.version, change.projects, states, chosen, writtenGlobals));
@@ -203,11 +281,12 @@ export async function changePackageVersions(
         }
     }
 
-    return runPlans(plans, states, host);
+    return runPlans(plans, states, host, signal);
 }
 
 /** Writes what the plans say (asking about versions written as properties), runs `dotnet add package` for the projects without CPM, restores */
-async function runPlans(plans: readonly VersionChangePlan[], states: readonly ProjectState[], host: OperationsHost): Promise<OperationOutcome> {
+async function runPlans(plans: readonly VersionChangePlan[], states: readonly ProjectState[], unbound: OperationsHost, signal?: AbortSignal): Promise<OperationOutcome> {
+    const host = withSignal(unbound, signal);
     const edits = await resolveVersionProperties(plans.flatMap(candidate => candidate.edits), states, host);
     if (!edits) {
         return { cancelled: true, results: [] };
@@ -215,6 +294,8 @@ async function runPlans(plans: readonly VersionChangePlan[], states: readonly Pr
     const results: PackageOperationResult[] = [];
     // Projects `dotnet add package` changed: evaluated again with the edited ones
     const cliUpdated: string[] = [];
+    const snapshot = new FileSnapshot();
+    snapshot.keep(edits.map(edit => edit.file));
     const { changed, result } = await apply(edits);
     if (result) {
         return { cancelled: false, results: [result] };
@@ -224,6 +305,10 @@ async function runPlans(plans: readonly VersionChangePlan[], states: readonly Pr
             results.push({ success: true, message: `${candidate.id} ${candidate.version}`, packageId: candidate.id, version: candidate.version });
         }
         for (const projectPath of candidate.cliProjects) {
+            if (signal?.aborted) {
+                return stop(snapshot, states, host);
+            }
+            snapshot.keep([projectPath]);
             const installed = await host.install(projectPath, candidate.id, candidate.version);
             results.push(installed);
             if (installed.success) {
@@ -231,7 +316,14 @@ async function runPlans(plans: readonly VersionChangePlan[], states: readonly Pr
             }
         }
     }
-    results.push(...(await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits))).filter(restore => !restore.success));
+    if (signal?.aborted) {
+        return stop(snapshot, states, host);
+    }
+    const restored = await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits));
+    if (signal?.aborted || restored.some(restore => restore.cancelled)) {
+        return stop(snapshot, states, host);
+    }
+    results.push(...restored.filter(restore => !restore.success));
     return { cancelled: false, results };
 }
 
@@ -312,11 +404,13 @@ export async function setUpdatesBlocked(id: string, projects: readonly string[],
  * selected ones (the question names every project it applies to); a central version no project uses afterwards is
  * removed only when the user says so.
  */
-export async function uninstallPackages(id: string, projects: readonly string[], host: OperationsHost = vscodeHost): Promise<OperationOutcome> {
+export async function uninstallPackages(id: string, projects: readonly string[], unbound: OperationsHost = vscodeHost, signal?: AbortSignal): Promise<OperationOutcome> {
+    const host = withSignal(unbound, signal);
     const states = await host.states(projects);
     const plan = planUninstall(id, projects, states);
     const results: PackageOperationResult[] = [];
     const changed: string[] = [];
+    const snapshot = new FileSnapshot();
 
     if (plan.global) {
         const one = plan.global.selected.length === 1;
@@ -331,7 +425,9 @@ export async function uninstallPackages(id: string, projects: readonly string[],
             return { cancelled: true, results: [] };
         }
         if (choice) {
-            const applied = await apply(globalUninstallEdits(plan, choice === onlyThese ? 'selected' : 'all', states));
+            const edits = globalUninstallEdits(plan, choice === onlyThese ? 'selected' : 'all', states);
+            snapshot.keep(edits.map(edit => edit.file));
+            const applied = await apply(edits);
             changed.push(...applied.changed);
             results.push(applied.result ?? { success: true, message: t('Removed {0}', id), packageId: id });
         }
@@ -339,7 +435,14 @@ export async function uninstallPackages(id: string, projects: readonly string[],
 
     const removed: string[] = [];
     for (const projectPath of plan.cliProjects) {
+        if (signal?.aborted) {
+            return stop(snapshot, states, host);
+        }
+        snapshot.keep([projectPath]);
         const result = await host.uninstall(projectPath, id);
+        if (result.cancelled || signal?.aborted) {
+            return stop(snapshot, states, host);
+        }
         results.push(result);
         if (result.success) {
             removed.push(projectPath);
@@ -353,6 +456,7 @@ export async function uninstallPackages(id: string, projects: readonly string[],
             const choice = await host.ask(t('No project uses {0} any more. Remove its version from {1}?', orphan.id, path.basename(orphan.file)),
                 t('The PackageVersion entry is unused now; keep it if a project outside this solution uses it.'), remove);
             if (choice === remove) {
+                snapshot.keep([orphan.file]);
                 const applied = await apply([{ kind: 'removePackageVersion', file: orphan.file, id: orphan.id }]);
                 changed.push(...applied.changed);
                 if (applied.result) {
@@ -362,7 +466,11 @@ export async function uninstallPackages(id: string, projects: readonly string[],
         }
     }
 
-    results.push(...(await afterEdits(changed, states, host)).filter(restore => !restore.success));
+    const restored = await afterEdits(changed, states, host);
+    if (signal?.aborted || restored.some(restore => restore.cancelled)) {
+        return stop(snapshot, states, host);
+    }
+    results.push(...restored.filter(restore => !restore.success));
     await host.reevaluate(removed.filter(projectPath => !changed.includes(projectPath)));
     return { cancelled: false, results };
 }
@@ -372,7 +480,8 @@ export async function uninstallPackages(id: string, projects: readonly string[],
  * and removes the VersionOverrides, after one confirmation listing what changes; projects without CPM are updated
  * with `dotnet add package --version`.
  */
-export async function consolidatePackages(changes: readonly { id: string; version: string }[], host: OperationsHost = vscodeHost): Promise<OperationOutcome> {
+export async function consolidatePackages(changes: readonly { id: string; version: string }[], unbound: OperationsHost = vscodeHost, signal?: AbortSignal): Promise<OperationOutcome> {
+    const host = withSignal(unbound, signal);
     const states = await host.states([]);
     const plans = changes.map(change => planConsolidate(change.id, change.version, states));
     const question = consolidationText(plans);
@@ -384,6 +493,8 @@ export async function consolidatePackages(changes: readonly { id: string; versio
     if (!edits) {
         return { cancelled: true, results: [] };
     }
+    const snapshot = new FileSnapshot();
+    snapshot.keep(edits.map(edit => edit.file));
     const { changed, result } = await apply(edits);
     if (result) {
         return { cancelled: false, results: [result] };
@@ -395,6 +506,10 @@ export async function consolidatePackages(changes: readonly { id: string; versio
             results.push({ success: true, message: `${plan.id} ${plan.version}`, packageId: plan.id, version: plan.version });
         }
         for (const projectPath of plan.cliProjects) {
+            if (signal?.aborted) {
+                return stop(snapshot, states, host);
+            }
+            snapshot.keep([projectPath]);
             const installed = await host.install(projectPath, plan.id, plan.version);
             results.push(installed);
             if (installed.success) {
@@ -405,6 +520,13 @@ export async function consolidatePackages(changes: readonly { id: string; versio
             results.push({ success: true, message: t('{0} is already at {1} in all projects', plan.id, plan.version), packageId: plan.id });
         }
     }
-    results.push(...(await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits))).filter(restore => !restore.success));
+    if (signal?.aborted) {
+        return stop(snapshot, states, host);
+    }
+    const restored = await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits));
+    if (signal?.aborted || restored.some(restore => restore.cancelled)) {
+        return stop(snapshot, states, host);
+    }
+    results.push(...restored.filter(restore => !restore.success));
     return { cancelled: false, results };
 }

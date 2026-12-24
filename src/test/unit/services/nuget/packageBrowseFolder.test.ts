@@ -4,7 +4,8 @@ jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window:
 let mappingOn = false;
 jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => mappingOn } }));
 jest.mock('../../../../services/nuget/packageSourceMappingFiles', () => ({
-    readSourceMapping: () => ({ 'nuget.org': ['*'], Folder: ['Contoso.*'] }),
+    // The mapping is in the config only when a test turns it on (it is followed with or without the setting, #201)
+    readSourceMapping: () => (mappingOn ? { 'nuget.org': ['*'], Folder: ['Contoso.*'] } : {}),
 }));
 
 import * as fs from 'fs';

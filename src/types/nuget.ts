@@ -258,6 +258,8 @@ export interface PackageOperationResult {
     readonly version?: string;
     /** Project path where the operation occurred (optional) */
     readonly projectPath?: string;
+    /** Ended by Cancel (#198): not a failure to report */
+    readonly cancelled?: boolean;
 }
 
 /** What `dotnet list package --vulnerable` and `--deprecated` report about one version of a package */

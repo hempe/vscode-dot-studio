@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Settings } from '../../../services/shared/settings';
 import { addSource, listManagedSources, removeSource, setSourceEnabled, sourceProblem } from '../../../services/nuget/sourceManagement';
-import { NuGetDataOptions, NuGetManagerService } from '../../../services/nuget/nugetManagerService';
+import { NuGetDataOptions, NuGetLists, NuGetManagerService } from '../../../services/nuget/nugetManagerService';
 import { SolutionService } from '../../../services/solution/solutionService';
 import { logger } from '../../../core/logger';
 import { LocalNuGetPackage } from '../../../types/nuget';
@@ -18,6 +18,41 @@ import { errorReason } from '../../../core/errorReason';
 const log = logger('nugetMessageHandlers');
 
 /** Why the failed results failed, each reason once ('' when none says): the message names the feed that did not answer instead of "Check logs" */
+/** The operation running in each manager (one at a time: the manager is busy meanwhile), for its Cancel button (#198) */
+const runningOperations = new WeakMap<object, AbortController>();
+
+/** The manager's Cancel: ends the install, update, uninstall or consolidation it runs (the progress notification's Cancel does the same) */
+export function cancelOperation(webview: object): void {
+    const running = runningOperations.get(webview);
+    if (running) {
+        log.info('Cancel of the running package operation');
+        running.abort();
+    }
+}
+
+/**
+ * Runs a package operation with a progress notification that has Cancel (#198), as Visual Studio's: Cancel (there or in the manager)
+ * ends dotnet with the processes it started, and the operation puts the files it changed back
+ */
+async function withCancel<T>(webview: object, title: string, task: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    runningOperations.set(webview, controller);
+    try {
+        return await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title, cancellable: true }, async (_progress, token) => {
+            const subscription = token?.onCancellationRequested(() => controller.abort());
+            try {
+                return await task(controller.signal);
+            } finally {
+                subscription?.dispose();
+            }
+        });
+    } finally {
+        if (runningOperations.get(webview) === controller) {
+            runningOperations.delete(webview);
+        }
+    }
+}
+
 export function failureReasons(failed: readonly { message?: string }[]): string {
     return [...new Set(failed.map(result => result.message?.trim()).filter((message): message is string => !!message))].join(' ');
 }
@@ -92,13 +127,28 @@ export async function pickSourceFolder(webview: vscode.Webview): Promise<void> {
     }
 }
 
+/** The manager's view of the lists (the installed packages with the version written in the project as `version`) */
+function viewData(lists: NuGetLists, isProject: boolean): NuGetViewData {
+    return {
+        updatesAvailable: lists.outdatedPackages,
+        installedPackages: lists.installedPackages?.map(x => ({ ...x, version: x.currentVersion })),
+        transitivePackages: lists.transitivePackages,
+        // The project's manager names its project (the solution's has none)
+        ...(isProject ? { projectPath: lists.projectPath } : {}),
+        consolidatePackages: [],
+        projects: lists.projects,
+        searchResults: [],
+    };
+}
+
 /**
- * Get NuGet data based on context (project vs solution)
+ * Get NuGet data based on context (project vs solution). `onLocalLists`: called with the lists of the project files before the feeds
+ * are asked (#199), in the same form
  */
 export async function getNuGetData(
     context: { type: 'project' | 'solution', target: string } | null | undefined,
     includePrerelease: boolean,
-    options: NuGetDataOptions = {}): Promise<NuGetViewData> {
+    options: Omit<NuGetDataOptions, 'onLocalLists'> & { onLocalLists?: (data: NuGetViewData) => void } = {}): Promise<NuGetViewData> {
     if (!context) {
         return {
             projects: [],
@@ -110,37 +160,12 @@ export async function getNuGetData(
     try {
         log.debug(`_getNuGetData: ${context.type} ${context.target}`);
         await ensureActiveSolution();
-
-        if (context.type === 'solution') {
-            // Return solution-wide NuGet data
-            const solutionData = await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease, options);
-            return {
-                updatesAvailable: solutionData.outdatedPackages,
-                installedPackages: solutionData.installedPackages?.map(x => ({
-                    ...x,
-                    version: x.currentVersion
-                })),
-                transitivePackages: solutionData.transitivePackages,
-                consolidatePackages: [],
-                projects: solutionData.projects,
-                searchResults: [],
-            };
-        } else {
-            // Return project-specific NuGet data
-            const projectData = await NuGetManagerService.getProjectNuGetData(context.target, includePrerelease, options);
-            return {
-                updatesAvailable: projectData.outdatedPackages,
-                installedPackages: projectData.installedPackages?.map(x => ({
-                    ...x,
-                    version: x.currentVersion
-                })),
-                transitivePackages: projectData.transitivePackages,
-                projectPath: projectData.projectPath,
-                consolidatePackages: [],
-                projects: projectData.projects,
-                searchResults: [],
-            };
-        }
+        const { onLocalLists: onLocal, ...rest } = options;
+        const serviceOptions: NuGetDataOptions = onLocal ? { ...rest, onLocalLists: lists => onLocal(viewData(lists, context.type === 'project')) } : rest;
+        const lists = context.type === 'solution'
+            ? await NuGetManagerService.getSolutionNuGetData(context.target, includePrerelease, serviceOptions)
+            : await NuGetManagerService.getProjectNuGetData(context.target, includePrerelease, serviceOptions);
+        return viewData(lists as NuGetLists, context.type === 'project');
     } catch (error) {
         log.error('Error getting NuGet data:', error);
         return {};
@@ -224,12 +249,16 @@ export async function handleInstallPackage(message: InstallPackageCmd, webview: 
 
         // Central Package Management edits Directory.Packages.props (asking when that reaches other projects);
         // projects without it go through dotnet add package
-        const { cancelled, results } = await changePackageVersions(
+        const { cancelled, stopped, results } = await withCancel(webview, t('Installing {0}...', installPackage.id), signal => changePackageVersions(
             [{ id: installPackage.id, version: installVersion, projects: installProjects }],
-            installData.versionScope ?? 'shared'
-        );
+            installData.versionScope ?? 'shared', undefined, signal
+        ));
         if (cancelled) {
-            sendToNuGetUi(webview, { type: 'installComplete', payload: { success: false, packageId: installPackage.id } });
+            if (stopped) {
+                vscode.window.showInformationMessage(t('Installing {0} was cancelled; the project files are as they were.', installPackage.id));
+                await host.update(webview, context, message.payload.includePrerelease);
+            }
+            sendToNuGetUi(webview, { type: 'installComplete', payload: { success: false, packageId: installPackage.id, ...(stopped ? { cancelled: true } : {}) } });
             return;
         }
 
@@ -292,9 +321,14 @@ export async function handleUninstallPackage(message: UnInstallPackageCmd, webvi
         log.debug(`Uninstalling package ${uninstallPackage.id} from projects:`, uninstallProjects);
 
         // dotnet remove package per project; a global package is removed or opted out in the props/project files
-        const { cancelled, results } = await uninstallPackages(uninstallPackage.id, uninstallProjects);
+        const { cancelled, stopped, results } = await withCancel(webview, t('Uninstalling {0}...', uninstallPackage.id),
+            signal => uninstallPackages(uninstallPackage.id, uninstallProjects, undefined, signal));
         if (cancelled) {
-            sendToNuGetUi(webview, { type: 'uninstallComplete', payload: { success: false, packageId: uninstallPackage.id } });
+            if (stopped) {
+                vscode.window.showInformationMessage(t('Uninstalling {0} was cancelled; the project files are as they were.', uninstallPackage.id));
+                await host.update(webview, context, message.payload.includePrerelease);
+            }
+            sendToNuGetUi(webview, { type: 'uninstallComplete', payload: { success: false, packageId: uninstallPackage.id, ...(stopped ? { cancelled: true } : {}) } });
             return;
         }
 
@@ -376,12 +410,13 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
         });
 
         // Show progress notification
-        const cancelled = await vscode.window.withProgress({
-            location: vscode.ProgressLocation.Notification,
-            title: t('Updating {0} package(s)', changes.length),
-            cancellable: false
-        }, async () => {
-            const { cancelled, results } = await changePackageVersions(changes);
+        let stoppedRun = false;
+        const cancelled = await withCancel(webview, t('Updating {0} package(s)', changes.length), async signal => {
+            const { cancelled, stopped, results } = await changePackageVersions(changes, 'shared', undefined, signal);
+            stoppedRun = !!stopped;
+            if (stopped) {
+                vscode.window.showInformationMessage(t('The update was cancelled; the project files are as they were.'));
+            }
             if (cancelled) {
                 return true;
             }
@@ -400,8 +435,8 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
             return false;
         });
 
-        // The Installed and Updates tabs show the new versions
-        if (!cancelled) {
+        // The Installed and Updates tabs show the new versions (after Cancel: the versions as they were again)
+        if (!cancelled || stoppedRun) {
             await host.update(webview, context, message.payload.includePrerelease);
         }
 
@@ -409,7 +444,8 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
         sendToNuGetUi(webview, {
             type: 'bulkUpdateComplete',
             payload: {
-                success: !cancelled
+                success: !cancelled,
+                ...(stoppedRun ? { cancelled: true } : {})
             }
         });
 
@@ -453,13 +489,14 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
         }));
 
         // Show progress notification
-        const cancelled = await vscode.window.withProgress({
-            location: vscode.ProgressLocation.Notification,
-            title: t('Consolidating'),
-            cancellable: false
-        }, async () => {
+        let stoppedRun = false;
+        const cancelled = await withCancel(webview, t('Consolidating'), async signal => {
             // Under CPM: one confirmation, the central version set, the overrides removed
-            const { cancelled, results } = await consolidatePackages(changes);
+            const { cancelled, stopped, results } = await consolidatePackages(changes, undefined, signal);
+            stoppedRun = !!stopped;
+            if (stopped) {
+                vscode.window.showInformationMessage(t('Consolidating was cancelled; the project files are as they were.'));
+            }
             if (cancelled) {
                 return true;
             }
@@ -480,7 +517,7 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
 
         // Refresh the consolidate tab data, and the Installed and Updates tabs (they show the versions consolidated)
         await handleGetConsolidatePackages(webview, context, message.payload.includePrerelease);
-        if (!cancelled) {
+        if (!cancelled || stoppedRun) {
             await host.update(webview, context, message.payload.includePrerelease);
         }
 
@@ -488,7 +525,8 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
         sendToNuGetUi(webview, {
             type: 'bulkConsolidateComplete',
             payload: {
-                success: !cancelled
+                success: !cancelled,
+                ...(stoppedRun ? { cancelled: true } : {})
             }
         });
 

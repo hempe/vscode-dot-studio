@@ -34,9 +34,40 @@ function timedOut(message: string): Error {
 }
 
 /**
+ * Whether credentials sent to the address would cross the network unencrypted: plain `http://` to another machine. `http://`
+ * to this machine (localhost, 127.0.0.0/8, [::1]: what browsers count as a secure context) does not leave it.
+ */
+export function isUnencrypted(url: string | URL): boolean {
+    let target: URL;
+    try {
+        target = typeof url === 'string' ? new URL(url.trim()) : url;
+    } catch {
+        return /^\s*http:/i.test(String(url));
+    }
+    if (target.protocol !== 'http:') {
+        return false;
+    }
+    const host = target.hostname.toLowerCase();
+    return !(host === 'localhost' || host.endsWith('.localhost') || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) || host === '[::1]');
+}
+
+/**
+ * The headers for a request to `target`: without `Authorization` over unencrypted http to another machine (credentials never
+ * cross the network in clear, whatever the source's allowInsecureConnections says), and on a redirect that leaves the origin
+ * (`from`) they were meant for.
+ */
+export function headersFor(target: URL, headers: Record<string, string>, from?: URL): Record<string, string> {
+    if (!isUnencrypted(target) && (!from || from.origin === target.origin)) {
+        return headers;
+    }
+    const { Authorization: _dropped, ...withoutAuth } = headers;
+    return withoutAuth;
+}
+
+/**
  * GET over https or http (a source can be `http://`), following redirects the way a NuGet client does. The
- * `Authorization` header goes only to the origin it was meant for: a redirect to another host, port or protocol
- * is followed without it. An answer bigger than `maxBytes` or slower than the total time fails.
+ * `Authorization` header never goes over http to another machine (`headersFor`), and only to the origin it was meant for: a redirect to another host,
+ * port or protocol is followed without it. An answer bigger than `maxBytes` or slower than the total time fails.
  */
 export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResult> {
     const { idleTimeoutMs = 30000, totalTimeoutMs = 120000, maxBytes = 64 * 1024 * 1024, maxRedirects = 5 } = options;
@@ -65,9 +96,7 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
                         return;
                     }
                     const next = new URL(location, target);
-                    const sameOrigin = next.origin === target.origin;
-                    const { Authorization, ...withoutAuth } = headers;
-                    get(next, sameOrigin ? headers : withoutAuth, redirectsLeft - 1);
+                    get(next, headersFor(next, headers, target), redirectsLeft - 1);
                     return;
                 }
                 const chunks: Buffer[] = [];
@@ -107,7 +136,8 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
         };
 
         try {
-            get(new URL(url), options.headers, maxRedirects);
+            const target = new URL(url);
+            get(target, headersFor(target, options.headers), maxRedirects);
         } catch (error) {
             reject(error);
         }

@@ -18,10 +18,12 @@ export interface NuGetState {
     readonly initializing: boolean;
     /** The lists shown are those of the last time, the new ones are on their way (nothing can be changed until they are here) */
     readonly stale: boolean;
-    /** Fresh data came (not only the last time's): the Updates list is complete */
+    /** Fresh data came (not only the last time's, nor only the project files' while the feeds are asked): the Updates list is complete */
     readonly freshData: boolean;
     /** An install, update, uninstall or search runs */
     readonly loading: boolean;
+    /** An install, update, uninstall or consolidation runs (not a search): the manager offers Cancel (#198) */
+    readonly operationRunning: boolean;
     /** What a screen reader is told of an install, uninstall, update or consolidation (a live region): its start and its end */
     readonly announcement: string;
     /** What the host reported as failed (a search, or anything it could not do); shown above the tabs until dismissed */
@@ -112,6 +114,7 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
         stale: false,
         freshData: false,
         loading: false,
+        operationRunning: false,
         announcement: '',
         errorMessage: null,
         searchTerm: '',
@@ -223,7 +226,8 @@ function nugetData(state: NuGetState, payload: NuGetViewData): NuGetState {
         ...state, data, selectedPackage,
         initializing: !!payload.stale,
         stale: !!payload.stale,
-        freshData: state.freshData || !payload.stale,
+        // The lists of the project files (#199) are not the complete ones: Updates is known only once the feeds answered
+        freshData: state.freshData || (!payload.stale && !payload.feedsPending),
     };
 }
 
@@ -248,7 +252,7 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
             };
         case 'error':
             // Nothing is waiting any more: the loading bar stops and the buttons work again
-            return { ...state, loading: false, consolidateLoading: false, initializing: false, errorMessage: message.payload.message };
+            return { ...state, loading: false, operationRunning: false, consolidateLoading: false, initializing: false, errorMessage: message.payload.message };
         case 'packageSources':
             return {
                 ...state,
@@ -314,19 +318,26 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
         }
         // The host sends fresh data after a successful change
         case 'installComplete':
-            return { ...state, loading: false, announcement: message.payload.success ? t('{0} installed.', message.payload.packageId) : t('Installing {0} failed.', message.payload.packageId) };
+            return { ...state, loading: false, operationRunning: false, announcement: message.payload.cancelled
+                ? t('Installing {0} was cancelled; the project files are as they were.', message.payload.packageId)
+                : message.payload.success ? t('{0} installed.', message.payload.packageId) : t('Installing {0} failed.', message.payload.packageId) };
         case 'uninstallComplete':
-            return { ...state, loading: false, announcement: message.payload.success ? t('{0} uninstalled.', message.payload.packageId) : t('Uninstalling {0} failed.', message.payload.packageId) };
+            return { ...state, loading: false, operationRunning: false, announcement: message.payload.cancelled
+                ? t('Uninstalling {0} was cancelled; the project files are as they were.', message.payload.packageId)
+                : message.payload.success ? t('{0} uninstalled.', message.payload.packageId) : t('Uninstalling {0} failed.', message.payload.packageId) };
         case 'bulkUpdateComplete':
             return {
                 ...state,
                 loading: false,
-                announcement: message.payload.success ? t('The packages are updated.') : t('Updating the packages failed.'),
+                operationRunning: false,
+                announcement: message.payload.cancelled ? t('The update was cancelled; the project files are as they were.')
+                    : message.payload.success ? t('The packages are updated.') : t('Updating the packages failed.'),
                 ...(message.payload.success ? { data: { ...state.data, updatesAvailable: ticked(state.data.updatesAvailable, () => false) } } : {}),
             };
         case 'bulkConsolidateComplete': {
             if (!message.payload.success) {
-                return { ...state, loading: false, announcement: t('Consolidating the packages failed.') };
+                return { ...state, loading: false, operationRunning: false, announcement: message.payload.cancelled
+                    ? t('Consolidating was cancelled; the project files are as they were.') : t('Consolidating the packages failed.') };
             }
             // Read again; untick what was consolidated: the new list comes before the end (the other tabs are refreshed in
             // between), and a package ticked in it meanwhile stays ticked
@@ -334,6 +345,7 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
             return {
                 ...state,
                 loading: false,
+                operationRunning: false,
                 announcement: t('The packages are consolidated.'),
                 consolidateLoaded: false,
                 data: { ...state.data, consolidatePackages: ticked(state.data.consolidatePackages, pkg => done.has(pkg.id) ? false : undefined) },
@@ -381,9 +393,9 @@ export function nugetReducer(state: NuGetState, action: NuGetAction): NuGetState
             // The host drops its caches: the late feeds are asked again with the lists
             return { ...state, lateSources: new Map(), errorMessage: null, consolidateLoaded: false };
         case 'operationStarted':
-            return { ...state, loading: true, announcement: action.announce };
+            return { ...state, loading: true, operationRunning: true, announcement: action.announce };
         case 'bulkConsolidateStarted':
-            return { ...state, loading: true, announcement: action.announce, consolidating: new Set(action.packageIds) };
+            return { ...state, loading: true, operationRunning: true, announcement: action.announce, consolidating: new Set(action.packageIds) };
         case 'consolidateRequested':
             return { ...state, consolidateLoading: true };
         case 'packageTicked':

@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
-import { isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
+import { entityFrameworkInAssets, isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6, projectFileKind, ProjectFileKind, RestoredEntityFramework } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
 import { projectTextWithBuildProps } from '../parsers/buildProps';
 import { firstContributed, ProjectFileText, ProjectMarks, projectContributors } from './projectContributors';
@@ -70,6 +70,10 @@ export class Project {
     private _isExecutable = false;
     private _usesEntityFramework = false;
     private _usesEntityFramework6 = false;
+    /** The Entity Framework its last restore resolved (`obj/project.assets.json`), also through other packages (#206); read again on a restore */
+    private _restoredEntityFramework: RestoredEntityFramework = {};
+    /** Counts the reads of project.assets.json: an older read that ends late is dropped */
+    private _assetsReads = 0;
     private _isWebProject = false;
     /** What the features read from the project file (core/projectContributors.ts): test project, Aspire orchestration */
     private _marks: ProjectMarks = {};
@@ -151,12 +155,12 @@ export class Project {
 
     /** Whether the project references Entity Framework Core (it gets the Entity Framework menu: migrations) */
     get usesEntityFramework(): boolean {
-        return this._usesEntityFramework;
+        return this._usesEntityFramework || !!this._restoredEntityFramework.core;
     }
 
     /** Whether the project references Entity Framework 6 (the `EntityFramework` package): migrations with ef6 */
     get usesEntityFramework6(): boolean {
-        return this._usesEntityFramework6;
+        return this._usesEntityFramework6 || !!this._restoredEntityFramework.ef6;
     }
 
     /** Whether the project is a web or worker app that can get Add > .NET Aspire Orchestrator Support (not an AppHost or ServiceDefaults) */
@@ -215,6 +219,8 @@ export class Project {
 
         // Parse project file to get dependencies and frameworks
         await this.parseProjectFile();
+        // What the last restore resolved (then on each restore: the watcher of project.assets.json)
+        await this.readRestoredPackages();
 
         // Initialize root file tree structure (but don't load all files yet)
         await this.initializeFileTree();
@@ -241,6 +247,46 @@ export class Project {
         this._fileWatcher.onDidDelete(this.handleFileDeleted, this, this._disposables);
 
         this._disposables.push(this._fileWatcher);
+
+        // A restore (re)writes project.assets.json: Entity Framework that another package brings in shows up then (#206)
+        const assets = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(projectDir, 'obj/project.assets.json'));
+        // Returns the read (VS Code ignores it) so that whoever fires the event can wait for it
+        const restored = () => this.restoreChanged();
+        assets.onDidCreate(restored, this, this._disposables);
+        assets.onDidChange(restored, this, this._disposables);
+        assets.onDidDelete(restored, this, this._disposables);
+        this._disposables.push(assets);
+    }
+
+    /** project.assets.json was written or deleted: the tree is told when that changed whether the project uses Entity Framework */
+    private async restoreChanged(): Promise<void> {
+        const before = [this.usesEntityFramework, this.usesEntityFramework6].join();
+        if (await this.readRestoredPackages() && !this._disposed && before !== [this.usesEntityFramework, this.usesEntityFramework6].join()) {
+            this._changeEmitter.fire();
+        }
+    }
+
+    /**
+     * Reads which Entity Framework the last restore resolved (`obj/project.assets.json`, where every feature reads it); none before
+     * the first restore. False when a later read overtook this one (or the project was disposed): its answer is dropped.
+     */
+    private async readRestoredPackages(): Promise<boolean> {
+        const read = ++this._assetsReads;
+        let found: RestoredEntityFramework = {};
+        try {
+            const text = await fs.promises.readFile(path.join(path.dirname(this._projectPath), 'obj', 'project.assets.json'), 'utf8');
+            // Most projects have no Entity Framework: their (large) file is not parsed
+            if (/"(?:EntityFramework|Microsoft\.EntityFrameworkCore)\//i.test(text)) {
+                found = entityFrameworkInAssets(text) ?? {};
+            }
+        } catch {
+            // Not restored (yet), or the obj folder was deleted
+        }
+        if (read !== this._assetsReads || this._disposed) {
+            return false;
+        }
+        this._restoredEntityFramework = found;
+        return true;
     }
 
     private async handleFileCreated(uri: vscode.Uri): Promise<void> {

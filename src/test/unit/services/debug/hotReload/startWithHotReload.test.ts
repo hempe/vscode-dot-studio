@@ -246,7 +246,7 @@ describe('startWithHotReload', () => {
             await flush();
 
             expect(env.warnings).toEqual([
-                'dotnet watch of Shop.Web ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.',
+                'dotnet watch of Shop.Web ended: a new static file (in wwwroot, or a new .css next to a page or component) made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.',
             ]);
             expect(env.warningItems).toEqual([['Start Again']]);
             // Once

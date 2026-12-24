@@ -323,15 +323,46 @@ export function publishDirOf(projectPath: string, publishDir: string): string {
     return path.resolve(path.dirname(projectPath), publishDir.replace(/\\/g, '/'));
 }
 
+/** Whether `inner` is `outer` or below it (both absolute); without case on Windows and macOS, whose file systems ignore it */
+export function isWithinFolder(inner: string, outer: string, platform: NodeJS.Platform = process.platform): boolean {
+    const paths = platform === 'win32' ? path.win32 : path.posix;
+    const fold = platform === 'win32' || platform === 'darwin' ? (value: string) => value.toLowerCase() : (value: string) => value;
+    const relative = paths.relative(fold(outer), fold(inner));
+    return relative === '' || (relative !== '..' && !relative.startsWith(`..${paths.sep}`) && !paths.isAbsolute(relative));
+}
+
+/** Where `target` really is: symbolic links resolved; the part that does not exist yet is kept as written below its nearest existing parent */
+async function realPathOf(target: string): Promise<string> {
+    const resolved = path.resolve(target);
+    try {
+        return await fs.promises.realpath(resolved);
+    } catch {
+        const parent = path.dirname(resolved);
+        return parent === resolved ? resolved : path.join(await realPathOf(parent), path.basename(resolved));
+    }
+}
+
+/**
+ * Whether emptying `folder` would delete files outside the folder of the solution (`solutionPath`, the .sln/.slnx; undefined:
+ * none is open, which counts as outside). A cloned repository's profile must not empty another project or ~/Documents.
+ */
+export async function deletesOutsideSolution(folder: string, solutionPath: string | undefined): Promise<boolean> {
+    if (!solutionPath) {
+        return true;
+    }
+    return !isWithinFolder(await realPathOf(folder), await realPathOf(path.dirname(path.resolve(solutionPath))));
+}
+
 /**
  * "Delete all existing files prior to publish": empties the publish folder (it stays). `dotnet publish` leaves the
  * option to Visual Studio's own publish, so it is done here. Refused (returns false, nothing deleted) for a folder that
- * holds the project itself, the file system root or the home folder.
+ * holds the project itself, the file system root or the home folder. The caller refuses folders outside the solution's
+ * folder first (deletesOutsideSolution).
  */
 export async function clearPublishFolder(folder: string, projectPath: string, home: string = os.homedir()): Promise<boolean> {
-    const resolved = path.resolve(folder);
-    const holdsProject = !path.relative(resolved, path.dirname(path.resolve(projectPath))).startsWith('..');
-    if (holdsProject || resolved === path.parse(resolved).root || resolved === path.resolve(home)) {
+    const resolved = await realPathOf(folder);
+    const holdsProject = isWithinFolder(await realPathOf(path.dirname(path.resolve(projectPath))), resolved);
+    if (holdsProject || resolved === path.parse(resolved).root || isWithinFolder(await realPathOf(home), resolved)) {
         return false;
     }
     const entries = await fs.promises.readdir(resolved).catch(() => [] as string[]);
