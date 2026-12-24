@@ -607,6 +607,7 @@
   "Exception Settings": "异常设置",
   "Exception type to add": "要添加的异常类型",
   "Executable": "可执行文件",
+  "Executing task: {0}": "正在执行任务: {0}",
   "Extract": "提取",
   "Extract Class": "提取类",
   "Extract Class from {0}": "从 {0} 提取类",

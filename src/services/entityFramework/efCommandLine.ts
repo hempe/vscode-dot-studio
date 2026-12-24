@@ -143,3 +143,33 @@ export function commandLine(file: string, args: readonly string[], platform: Nod
     const quote = (arg: string) => POSIX_SAFE.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`;
     return [quote(file), ...args.map(quote)].join(' ');
 }
+
+/** The options whose value is a connection string: EF Core's `--connection`, EF6's `--connection-string` */
+const CONNECTION_OPTIONS = new Set(['--connection', '--connection-string']);
+
+/** Connection string keys whose value is a secret (compared in lower case without spaces) */
+const SECRET_KEYS = new Set(['password', 'pwd', 'accountkey', 'sharedaccesskey', 'sharedaccesssignature', 'token', 'accesstoken']);
+
+/** `key=value` pairs of a connection string; a value may be quoted with " or ' (the quote doubled inside) and then holds `;` */
+const PAIR = /(^|;)(\s*)([^=;]+?)(\s*=\s*)("(?:[^"]|"")*"|'(?:[^']|'')*'|[^;]*)/g;
+
+/**
+ * The connection string with its secrets replaced by `***`: the values of Password, Pwd, AccountKey, SharedAccessKey,
+ * SharedAccessSignature, Token and Access Token (any case), and the password of a URL's `user:password@`
+ */
+export function maskConnectionSecrets(connectionString: string): string {
+    return connectionString
+        .replace(PAIR, (pair, start: string, space: string, key: string, equals: string) =>
+            SECRET_KEYS.has(key.replace(/\s+/g, '').toLowerCase()) ? `${start}${space}${key}${equals}***` : pair)
+        .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@;]+:)[^\s/@;]+@/gi, '$1***@');
+}
+
+/** Whether the arguments pass a connection string (it can hold a password) */
+export function connectionInArgs(args: readonly string[]): boolean {
+    return args.some((arg, index) => CONNECTION_OPTIONS.has(arg) && index + 1 < args.length);
+}
+
+/** The command line as `commandLine` writes it, with the connection string's secrets masked */
+export function maskedCommandLine(file: string, args: readonly string[], platform: NodeJS.Platform): string {
+    return commandLine(file, args.map((arg, index) => index > 0 && CONNECTION_OPTIONS.has(args[index - 1]) ? maskConnectionSecrets(arg) : arg), platform);
+}

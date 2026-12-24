@@ -16,7 +16,8 @@ import { ProjectItemsService } from '../project/items/projectItemsService';
 import { PackageBrowseService } from '../nuget/packageBrowseService';
 import { featureContext } from '../../features/loaders';
 import { EfToolDeps, efCoreVersion, ensureEfTool } from './efToolVersion';
-import { Ef6Invocation, ef6Args, efCoreArgs } from './efCommandLine';
+import { Ef6Invocation, connectionInArgs, ef6Args, efCoreArgs, maskedCommandLine } from './efCommandLine';
+import { processTerminal } from './processTerminal';
 import { EfFormCommand, EfFormValues, INITIAL, efFormProblems } from '../../types/efForm';
 import {
     EF6_HOST, EF6_PROPERTIES, Ef6Properties, ef6Errors, ef6HostDeps, ef6HostProject, ef6Invocation, ef6NetFrameworkHostInvocation, ef6OnDotnet, ef6PackageFolder,
@@ -446,8 +447,20 @@ export const vscodeDeps: EfDeps = {
     isExecutable: project => SolutionService.getActiveSolution()?.getProject(project)?.isExecutable ?? false,
     framework: frameworkOf,
     confirm: async (message, button) => (await vscode.window.showWarningMessage(message, { modal: true }, button)) === button,
-    run: (file, args, cwd, label) => runTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
-        label, 'shinobi-dotnet', new vscode.ProcessExecution(file, args, { cwd }), '$msCompile')),
+    run: (file, args, cwd, label) => {
+        if (!connectionInArgs(args)) {
+            return runTask(new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace,
+                label, 'shinobi-dotnet', new vscode.ProcessExecution(file, args, { cwd }), '$msCompile'));
+        }
+        // VS Code echoes a process task's command line at the top of its terminal, where a connection string's password would stay
+        // in the scrollback: with one, the terminal runs the process itself and shows the line with the secrets masked
+        return new Promise<number | undefined>(resolve => {
+            const execution = new vscode.CustomExecution(async () => processTerminal(file, args, cwd, maskedCommandLine(file, args, process.platform), undefined, resolve));
+            const task = new vscode.Task({ type: 'shinobi-dotnet-ef' }, solutionWorkspaceFolder() ?? vscode.TaskScope.Workspace, label, 'shinobi-dotnet', execution, '$msCompile');
+            task.presentationOptions = { echo: false };
+            vscode.tasks.executeTask(task).then(undefined, () => resolve(undefined));
+        });
+    },
     findMigration: findNewMigration,
     open: async file => { await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false }); },
     now: () => Date.now(),

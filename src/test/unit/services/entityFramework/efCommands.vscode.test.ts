@@ -4,6 +4,7 @@ const endListeners = new Set<(event: unknown) => void>();
 jest.mock('vscode', () => {
     class Task { constructor(public definition: unknown, public scope: unknown, public name: string, public source: string, public execution: unknown, public problemMatchers: unknown) { } }
     class ProcessExecution { constructor(public process: string, public args: string[], public options: unknown) { } }
+    class CustomExecution { constructor(public callback: () => Promise<unknown>) { } }
     const file = (fsPath: string) => ({ fsPath, toString: () => fsPath });
     return {
         window: {
@@ -31,6 +32,7 @@ jest.mock('vscode', () => {
         },
         Task,
         ProcessExecution,
+        CustomExecution,
         TaskScope: { Workspace: 'workspace' },
         ProgressLocation: { Notification: 15 },
         Uri: { file, joinPath: (base: { fsPath: string }, name: string) => file(`${base.fsPath}/${name}`) },
@@ -52,6 +54,9 @@ jest.mock('../../../../services/tools/dotnetTools', () => ({ findTool: jest.fn()
 jest.mock('../../../../services/project/items/projectItemsService', () => ({ ProjectItemsService: { instance: { evaluatePackages: jest.fn() } } }));
 jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { getPackageDetails: jest.fn() } }));
 jest.mock('../../../../features/loaders', () => ({ featureContext: jest.fn() }));
+jest.mock('../../../../services/entityFramework/processTerminal', () => ({
+    processTerminal: jest.fn((file: string, args: string[], cwd: string, shownLine: string) => ({ file, args, cwd, shownLine })),
+}));
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -135,6 +140,24 @@ describe('Entity Framework commands in VS Code (Run of the form)', () => {
             name: 'Add Migration AddOrders (Data)', source: 'shinobi-dotnet', matcher: '$msCompile',
             process: 'dotnet', args: ['ef', 'migrations', 'add', 'AddOrders', '--project', data, '--startup-project', web], cwd: path.dirname(data),
         });
+    });
+
+    it('with a connection string: no echo of the real command line, the terminal shows it with the password masked', async () => {
+        await runEfForm('updateDatabase', form({ connection: 'Server=.;User ID=sa;Password=S3cret' }), []);
+        const task = executeTask.mock.calls[0][0];
+        expect(task.presentationOptions).toEqual({ echo: false });
+        expect(task.execution).toBeInstanceOf(vscode.CustomExecution);
+        const terminal = await task.execution.callback();
+        const args = ['ef', 'database', 'update', '--connection', 'Server=.;User ID=sa;Password=S3cret', '--project', data, '--startup-project', web];
+        expect(terminal).toMatchObject({ file: 'dotnet', args, cwd: path.dirname(data) });
+        expect(terminal.shownLine).toContain('Password=***');
+        expect(terminal.shownLine).not.toContain('S3cret');
+
+        // Without one: a process task as before, echoed by VS Code
+        executeTask.mockClear();
+        await runEfForm('updateDatabase', form(), []);
+        expect(executeTask.mock.calls[0][0].presentationOptions).toBeUndefined();
+        expect(lastTask()?.process).toBe('dotnet');
     });
 
     it('opens the new migration once the task ended without an error (#157)', async () => {

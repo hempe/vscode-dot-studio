@@ -4,7 +4,7 @@ C# projects have an **Entity Framework** submenu in their context menu. On every
 
 ## The forms
 
-Each command opens a tab (*Add Migration: Shop.Web*) with its fields, prefilled with the values used last in the solution or the best guess, and the **command line** it will run below them, as one line to copy (**Copy**; quoted for PowerShell on Windows, VS Code's default terminal there, and for a POSIX shell elsewhere). **Run** (or Enter in a field) runs it; a field that cannot be used says why and Run waits. The tab closes when the command started: its output is in the terminal panel (a task, so build errors link to the code). When Run is refused (no startup project, a build that failed, EF's own error for the script), the form says why and stays.
+Each command opens a tab (*Add Migration: Shop.Web*) with its fields, prefilled with the values used last in the solution or the best guess, and the **command line** it will run below them, as one line to copy (**Copy**; quoted for PowerShell on Windows, VS Code's default terminal there, and for a POSIX shell elsewhere). **Run** (or Enter in a field) runs it; a field that cannot be used says why and Run waits. The tab closes when the command started: its output is in the terminal panel (a task, so build errors link to the code). With a connection string, the terminal's first line shows the command with the connection string's secrets (Password, Pwd, AccountKey, SharedAccessKey, Token and the like) as `***`, so the password does not stay in the terminal's history. When Run is refused (no startup project, a build that failed, EF's own error for the script), the form says why and stays.
 
 Every form has the fields of the Package Manager Console's common parameters:
 
