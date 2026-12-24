@@ -96,6 +96,7 @@
         "src/test/e2e/check-update-path.mjs",
         "src/test/e2e/check-ui-polish.mjs",
         "src/test/e2e/lib-ui-polish.mjs",
+        "src/test/e2e/check-accessibility.mjs",
         "src/test/e2e/check-review-fixes-webviews.mjs",
         "src/test/e2e/probe-activation.mjs",
         "src/test/e2e/spike.mjs"

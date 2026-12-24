@@ -27,6 +27,7 @@ What the Playwright checks cannot do: another operating system, Visual Studio, a
 
 ### Needs a real desktop
 
+- [ ] A real screen reader (NVDA or Narrator on Windows, VoiceOver on macOS, Orca on Linux) with the Solution Explorer, the NuGet manager and a wizard ([Accessibility](accessibility.md)): the tree reads each node with its level and expanded state and its errors, Shift+F10 opens the node's menu, a dropdown reads its field and value, an install in the NuGet manager is announced when it starts and ends. `check-accessibility.mjs` checks the ARIA a screen reader reads, not what one says.
 - [ ] .NET Framework with Mono on Linux, the Ctrl+F5 key on a real desktop: it did nothing on one Linux setup while the button worked (`inDebugMode`, or the desktop taking the key? Developer: Toggle Keyboard Shortcuts Troubleshooting). Under Xvfb `check-net-framework-mono.mjs` presses Ctrl+F5 and the net48 program starts under Mono without a debugger, so only a person's desktop can show it
 
 ### Needs Visual Studio

@@ -29,7 +29,7 @@ const input = (label: string) => screen.getByLabelText(label) as HTMLInputElemen
 const finish = () => screen.getByRole('button', { name: 'Finish' }) as HTMLButtonElement;
 const saved = (sent: ServiceReferenceConfigRequest[]) => sent.filter(r => r.type === 'save').map(r => (r as { settings: ServiceReferenceSettings }).settings);
 const choose = (label: string, option: string) => {
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByRole('combobox', { name: label }));
     fireEvent.click(screen.getAllByRole('option').find(o => o.textContent === option)!);
 };
 
@@ -42,9 +42,9 @@ describe('Configure Service Reference App', () => {
         expect(input('Namespace').value).toBe('Client.Cards');
         expect(input('Always generate message contracts').checked).toBe(true);
         expect(input('Generate Synchronous Operations').checked).toBe(true);
-        expect(screen.getByRole('button', { name: 'Access level for generated classes' }).textContent).toContain('Internal');
-        expect(screen.getByRole('button', { name: 'Collection type' }).textContent).toContain('System.Collections.Generic.List`1');
-        expect(screen.getByRole('button', { name: 'Dictionary collection type' }).textContent).toContain('System.Collections.Generic.Dictionary`2');
+        expect(screen.getByRole('combobox', { name: 'Access level for generated classes' }).textContent).toContain('Internal');
+        expect(screen.getByRole('combobox', { name: 'Collection type' }).textContent).toContain('System.Collections.Generic.List`1');
+        expect(screen.getByRole('combobox', { name: 'Dictionary collection type' }).textContent).toContain('System.Collections.Generic.Dictionary`2');
     });
 
     it('Finish posts the values once (Enter and a second click while it runs do not post again)', () => {
@@ -108,18 +108,18 @@ describe('Configure Service Reference App', () => {
 
     it('a stored type Visual Studio does not offer is listed first', () => {
         setup(init({ collectionType: 'My.FancyList`1' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Collection type' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Collection type' }));
         expect(screen.getAllByRole('option')[0].textContent).toBe('My.FancyList`1');
     });
 
     it('the lists offer the types dotnet-svcutil can use; a stored other one stays as an extra choice', () => {
         setup(init({ dictionaryType: 'System.Collections.Generic.SortedDictionary`2' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Collection type' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Collection type' }));
         expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual([
             'System.Array', 'System.Collections.Generic.List`1', 'System.Collections.ObjectModel.Collection`1', 'System.Collections.ArrayList',
         ]);
-        fireEvent.click(screen.getByRole('button', { name: 'Collection type' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Dictionary collection type' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Collection type' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Dictionary collection type' }));
         expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual([
             'System.Collections.Generic.SortedDictionary`2', 'System.Collections.Generic.Dictionary`2', 'System.Collections.Hashtable',
         ]);

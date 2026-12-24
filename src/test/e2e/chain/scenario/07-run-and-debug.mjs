@@ -31,7 +31,7 @@ const startupText = async ctx => (await startupItem(ctx).innerText({ timeout: 20
 const startupPage = (ctx, seconds = 30) => ctx.L.findFrame(ctx.win, /Configure Startup Projects/, seconds);
 /** A dropdown of the tab (its label) set to an option */
 async function pick(page, label, option) {
-    await page.getByRole('button', { name: label, exact: true }).click();
+    await page.getByRole('combobox', { name: label, exact: true }).click();
     await page.getByRole('option', { name: option, exact: true }).click();
 }
 

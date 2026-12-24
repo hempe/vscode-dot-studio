@@ -4,7 +4,7 @@ import { LocalNuGetPackage, advisoryKey, PackageAdvisories, ProjectInfo as Backe
 import { sendToNuGetBackend } from "../../shared/backend";
 import { NuGetUiCmd } from '../../../types/nugetManager';
 import { useHostMessages } from "../../shared/useHostMessages";
-import { Checkbox } from "vscrui";
+import { Checkbox } from './Checkbox';
 import { logger } from "../../shared/logger";
 import { versionLabel } from "../versionLabels";
 import { t } from '../../shared/i18n';
@@ -115,6 +115,7 @@ export default function ProjectList({
                         {projectList.length > 1 && (
                             <Checkbox
                                 checked={selectedProjects.has(project.path)}
+                                aria-label={project.name}
                                 disabled={initializing || (projectPath === project.path)}
                                 onChange={() => {
                                     if (!initializing && projectPath !== project.path) {

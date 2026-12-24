@@ -37,6 +37,9 @@ export interface TreeNodeProps {
     onNodeHover?: (nodeId: NodeIdString, e: MouseEvent) => void;
     /** The mouse enters (with the name's box) or leaves the name of a node with problems: its hint opens and closes */
     onMarkerHover?: (nodeId: NodeIdString, anchor: DOMRect | undefined, name: string) => void;
+    /** The row's place among its siblings (1-based) and their number: aria-posinset, aria-setsize */
+    posInSet?: number;
+    setSize?: number;
 }
 
 export interface SolutionTreeProps {

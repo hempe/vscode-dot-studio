@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Checkbox, TextField } from 'vscrui';
+import { Button, TextField } from 'vscrui';
+import { Checkbox } from './Checkbox';
 import { Select } from '../../shared/Select';
 import { ManagedSource } from '../../../types/nuget';
 import { t } from '../../shared/i18n';
@@ -53,7 +54,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd,
                     <tbody>
                         {sources.map(source => (
                             <tr key={source.name} style={{ borderTop: '1px solid var(--vscode-panel-border)', opacity: source.enabled ? 1 : 0.6 }}>
-                                <td><Checkbox checked={source.enabled} onChange={enabled => onSetEnabled(source.name, enabled)} /></td>
+                                <td><Checkbox checked={source.enabled} aria-label={source.name} onChange={enabled => onSetEnabled(source.name, enabled)} /></td>
                                 <td style={{ padding: '4px 8px 4px 0' }}>{source.name}</td>
                                 <td style={{ padding: '4px 8px 4px 0', wordBreak: 'break-all' }}>{source.url}</td>
                                 <td style={{ padding: '4px 8px 4px 0', color: 'var(--vscode-descriptionForeground)' }} title={source.file}>

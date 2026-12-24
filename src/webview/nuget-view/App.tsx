@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useReducer, useRef } from 'react';
-import { TextField, Button, Checkbox, Icon } from 'vscrui';
+import { TextField, Button, Icon } from 'vscrui';
+import { Checkbox } from './components/Checkbox';
 import { Select } from '../shared/Select';
 import { logger } from '../shared/logger';
 import { LoadingBar } from '../shared/LoadingBar';
@@ -39,7 +40,7 @@ export const App: React.FC = () => {
         data, searchTerm, hasSearched, loading, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
         activeTab, advisories, managedSources, sourcesError, pickedFolder, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
         selectedPackage, selectedIndex, filterTerm, selectedProjects, selectedVersion, packageIcons, requestedIcons, failedIcons,
-        packageReadmes, requestedReadmes, listSource,
+        packageReadmes, requestedReadmes, listSource, announcement,
     } = state;
     const setSearchTerm = (value: string) => dispatch({ type: 'searchTermChanged', searchTerm: value });
     const setFilterTerm = (value: string) => dispatch({ type: 'filterTermChanged', filterTerm: value });
@@ -192,7 +193,7 @@ export const App: React.FC = () => {
     };
 
     const handleInstallPackage = (pkg: LocalNuGetPackage, projects: string[], version: string) => {
-        dispatch({ type: 'operationStarted' });
+        dispatch({ type: 'operationStarted', announce: t('Installing {0}...', pkg.id) });
         sendToNuGetBackend({
             type: 'installPackage',
             payload: {
@@ -206,7 +207,7 @@ export const App: React.FC = () => {
 
     // Central Package Management: a VersionOverride in the selected projects instead of a new central version
     const handleSetForProjectOnly = (pkg: LocalNuGetPackage, projects: string[], version: string) => {
-        dispatch({ type: 'operationStarted' });
+        dispatch({ type: 'operationStarted', announce: t('Installing {0}...', pkg.id) });
         sendToNuGetBackend({
             type: 'installPackage',
             payload: {
@@ -230,7 +231,7 @@ export const App: React.FC = () => {
     };
 
     const handleUninstallPackage = (pkg: LocalNuGetPackage, projects: string[]) => {
-        dispatch({ type: 'operationStarted' });
+        dispatch({ type: 'operationStarted', announce: t('Uninstalling {0}...', pkg.id) });
         sendToNuGetBackend({
             type: 'uninstallPackage',
             payload: {
@@ -363,7 +364,7 @@ export const App: React.FC = () => {
         const selectedPackages = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected)
             .map(pkg => { const chosen = fromChosenFeed(pkg); return hasUpdate(chosen) ? chosen : pkg; });
         if (selectedPackages.length > 0) {
-            dispatch({ type: 'operationStarted' });
+            dispatch({ type: 'operationStarted', announce: t('Updating the packages...') });
             sendToNuGetBackend({
                 type: 'bulkUpdatePackages',
                 payload: {
@@ -393,7 +394,7 @@ export const App: React.FC = () => {
         // Selected is selected: a ticked package a filter hides is consolidated too
         const selectedPackages = ensureArray(data.consolidatePackages).filter(pkg => pkg.selected);
         if (selectedPackages.length > 0) {
-            dispatch({ type: 'bulkConsolidateStarted', packageIds: selectedPackages.map(pkg => pkg.id) });
+            dispatch({ type: 'bulkConsolidateStarted', packageIds: selectedPackages.map(pkg => pkg.id), announce: t('Consolidating the packages...') });
             sendToNuGetBackend({
                 type: 'bulkConsolidatePackages',
                 payload: {
@@ -487,7 +488,7 @@ export const App: React.FC = () => {
     };
     const refreshButton = (
         <span title={t('Refresh')} style={{ marginLeft: 'auto', display: 'inline-flex' }}>
-            <Button onClick={refresh} disabled={loading || initializing} appearance="secondary">
+            <Button onClick={refresh} disabled={loading || initializing} appearance="secondary" aria-label={t('Refresh')}>
                 <Icon name="refresh" />
             </Button>
         </span>
@@ -528,6 +529,7 @@ export const App: React.FC = () => {
                         onClick={() => handleSearch()}
                         disabled={loading || initializing}
                         appearance="primary"
+                        aria-label={t('Search')}
                     >
                         <Icon name="search" />
                     </Button>
@@ -768,14 +770,9 @@ export const App: React.FC = () => {
                             checked={getSelectAllState()}
                             onChange={handleSelectAllUpdates}
                             disabled={initializing || filteredUpdates.length === 0}
-                        />
-                        <label style={{
-                            fontSize: '13px',
-                            color: 'var(--vscode-foreground)',
-                            cursor: (initializing || filteredUpdates.length === 0) ? 'default' : 'pointer'
-                        }} onClick={() => !initializing && filteredUpdates.length > 0 && handleSelectAllUpdates(!getSelectAllState())}>
+                        >
                             {t('Select all')}
-                        </label>
+                        </Checkbox>
                     </div>
                 </div>
             </div>
@@ -994,14 +991,9 @@ export const App: React.FC = () => {
                             checked={getSelectAllConsolidateState()}
                             onChange={handleSelectAllConsolidate}
                             disabled={initializing || consolidateLoading || filteredConsolidate.length === 0}
-                        />
-                        <label style={{
-                            fontSize: '13px',
-                            color: 'var(--vscode-foreground)',
-                            cursor: (initializing || consolidateLoading || filteredConsolidate.length === 0) ? 'default' : 'pointer'
-                        }} onClick={() => !initializing && !consolidateLoading && filteredConsolidate.length > 0 && handleSelectAllConsolidate(!getSelectAllConsolidateState())}>
+                        >
                             {t('Select all')}
-                        </label>
+                        </Checkbox>
                     </div>
                 </div>
             </div>
@@ -1082,6 +1074,11 @@ export const App: React.FC = () => {
     return (
         <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
             <LoadingBar visible={shouldShowLoadingBar} />
+            {/* Installs, uninstalls, updates and consolidations, for screen readers: the loading bar alone says nothing (always there, so
+                a change is read out) */}
+            <div role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }}>
+                {announcement}
+            </div>
             {stale && (
                 <div role="status" style={{ padding: '4px 12px', fontSize: '12px', color: 'var(--vscode-descriptionForeground)' }}>
                     {t('Showing the last result while the lists are read again...')}

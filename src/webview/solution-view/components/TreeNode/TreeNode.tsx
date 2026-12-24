@@ -6,6 +6,9 @@ import { NodeIdString } from '../../../../types/nodeId';
 import { RenameInput } from '../RenameInput/RenameInput';
 import { logger } from '../../../shared/logger';
 import { nodeIdToKey } from '../../../shared/nodeIdUtils';
+
+/** The DOM id of a node's row (the tree's aria-activedescendant names it) */
+export const treeRowId = (nodeId: string) => `tree-row-${nodeId}`;
 import { sln } from '../../../../core/utils';
 import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, CAN_REVERSE_ENGINEER, ENTITY_FRAMEWORK_6_PROJECT, ENTITY_FRAMEWORK_MENU, ENTITY_FRAMEWORK_PROJECT, MIGRATIONS_PROJECT, HAS_EFPT_CONFIG, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, IN_WEB_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
@@ -81,7 +84,9 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
     onNodeDrop,
     onNodeDragEnd,
     onNodeHover,
-    onMarkerHover
+    onMarkerHover,
+    posInSet,
+    setSize
 }) => {
     // The single-click action waits for a possible double click; a row removed meanwhile must not act
     const clickTimeout = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -339,7 +344,6 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
     const markerTitle = marker ? describeMarker(marker) : undefined;
     // A node with problems has the squiggle and, instead of the native tooltip, a hint (DiagnosticsHint) with its name and a link to the Error List
     const markerProps = {
-        'aria-label': markerTitle ? `${node.name}, ${markerTitle}` : node.name,
         onMouseEnter: (e: React.MouseEvent) => onMarkerHover?.(nodeIdentifier, (e.currentTarget as HTMLElement).getBoundingClientRect(), node.name),
         onMouseLeave: () => onMarkerHover?.(nodeIdentifier, undefined, node.name),
     };
@@ -374,6 +378,15 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
     return (
         <div>
             <div
+                id={treeRowId(nodeIdentifier)}
+                // A tree item as VS Code's tree has it (role, level, place among its siblings, open or closed, selected); the focus stays
+                // on the tree, which names this row as its aria-activedescendant
+                role="treeitem"
+                aria-level={level + 1}
+                aria-posinset={posInSet}
+                aria-setsize={setSize}
+                aria-expanded={(node.children?.length || node.hasChildren) ? !!node.expanded : undefined}
+                aria-selected={isSelected}
                 className={`tree-node ${node.type} ${isSelected ? 'selected' : ''} ${isFocused ? 'focused' : ''} ${node.isUnloaded || node.isUnavailable ? 'unloaded' : ''} ${node.itemState ?? ''} ${dropTargetId === nodeIdentifier ? 'drop-target' : ''}`}
                 style={{ paddingLeft, cursor: node.isLoading ? 'wait' : 'pointer' }}
                 onClick={handleClick}
@@ -510,6 +523,12 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
                                     node.filterName, node.loadedProjects ?? 0, node.totalProjects ?? 0)}
                             </span>
                         )}
+                        {/* What the squiggle, the missing-file badge and the funnel show, for a screen reader (the row's name is its text) */}
+                        {(markerTitle || node.itemState === 'missing') && (
+                            <span className="visually-hidden">
+                                {[node.itemState === 'missing' ? t('The file is missing on disk') : undefined, markerTitle].filter(Boolean).map(text => `, ${text}`).join('')}
+                            </span>
+                        )}
                         {node.newerVersion && (
                             // A newer stable version of the package (the NuGet manager's Updates tab); Update... opens it there
                             <span className="node-note" style={{ marginLeft: '6px', color: 'var(--vscode-descriptionForeground)', fontSize: '0.92em' }}>
@@ -520,12 +539,14 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
                 )}
             </div>
             {node.expanded && node.children && (
-                <div className="tree-children">
-                    {node.children.map((child) => (
+                <div className="tree-children" role="group">
+                    {node.children.map((child, index, siblings) => (
                         <TreeNode
                             key={nodeIdToKey(child.nodeId)}
                             node={child}
                             level={level + 1}
+                            posInSet={index + 1}
+                            setSize={siblings.length}
                             inTestProject={isInTestProject}
                             inWebProject={isInWebProject}
                             onProjectAction={onProjectAction}
