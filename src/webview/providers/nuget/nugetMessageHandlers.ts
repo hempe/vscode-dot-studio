@@ -83,7 +83,7 @@ export async function pickSourceFolder(webview: vscode.Webview): Promise<void> {
         title: t('Folder of NuGet packages'), openLabel: t('Use as Package Source'),
     });
     if (picked?.[0]) {
-        sendToUi(webview, { type: 'sourceFolderPicked', payload: { path: picked[0].fsPath } });
+        sendToNuGetUi(webview, { type: 'sourceFolderPicked', payload: { path: picked[0].fsPath } });
     }
 }
 

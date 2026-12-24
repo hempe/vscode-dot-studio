@@ -181,7 +181,7 @@ describe('Configuration Manager tab', () => {
     });
 
     it('keeps a renamed configuration or platform active (BuildConfiguration follows the rename once it is written)', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'renameConfiguration', from: 'Release', to: 'Prod' });
         expect(mockSolution.text).toContain('<BuildType Name="Prod" />');
         expect(mockBuild.renamed).toHaveBeenCalledWith('Release', 'Prod');
@@ -191,7 +191,7 @@ describe('Configuration Manager tab', () => {
     });
 
     it('does not follow a rename the solution refuses', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'renameConfiguration', from: 'Release', to: 'Debug' });
         expect(mockBuild.renamed).not.toHaveBeenCalled();
         expect(types()).toContain('error');
@@ -200,7 +200,7 @@ describe('Configuration Manager tab', () => {
     it('adds a platform to a project (<New...>): its project file and the solution file, with the solution platform', async () => {
         const csproj = path.join(root, 'App', 'App.csproj');
         fs.writeFileSync(csproj, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addProjectPlatform', project: 'App/App.csproj', name: 'x64', copyFrom: 'Any CPU', createSolutionPlatforms: true, configuration: 'Debug', platform: 'Any CPU' });
         expect(fs.readFileSync(csproj, 'utf8')).toBe('<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Platforms>AnyCPU;x64</Platforms>\n  </PropertyGroup>\n</Project>\n');
         expect(mockSolution.text).toContain('<Platform Name="x64" />');
@@ -210,7 +210,7 @@ describe('Configuration Manager tab', () => {
 
     it('renames and removes a project platform (<Edit...>) in the project file', async () => {
         const csproj = path.join(root, 'App', 'App.csproj');
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'renameProjectPlatform', project: 'App/App.csproj', from: 'x64', to: 'ARM64' });
         expect(fs.readFileSync(csproj, 'utf8')).toContain('<Platforms>AnyCPU;ARM64</Platforms>');
         await panel().receive({ type: 'removeProjectPlatform', project: 'App/App.csproj', name: 'ARM64' });
@@ -223,7 +223,7 @@ describe('Configuration Manager tab', () => {
     it('writes no project file when the request is refused', async () => {
         const csproj = path.join(root, 'App', 'App.csproj');
         const before = fs.readFileSync(csproj, 'utf8');
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addProjectPlatform', project: 'App/App.csproj', name: 'x64', createSolutionPlatforms: true, configuration: 'Debug', platform: 'Any CPU' });
         expect(panel().posted).toContainEqual({ type: 'error', message: 'The project already has the platform "x64"' });
         expect(fs.readFileSync(csproj, 'utf8')).toBe(before);

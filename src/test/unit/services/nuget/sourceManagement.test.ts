@@ -9,7 +9,7 @@ import { addSource, addSourceArgs, definingFile, enableSourceArgs, listManagedSo
 import { machineWideConfigDir, machineWideConfigFiles, userConfigDir } from '../../../../services/nuget/nugetCredentials';
 import * as nugetCredentials from '../../../../services/nuget/nugetCredentials';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
-import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import * as nugetCaches from '../../../../services/nuget/nugetCaches';
 import * as dotnetCli from '../../../../services/nuget/dotnetCli';
 
 describe('definingFile', () => {
@@ -70,7 +70,7 @@ describe('source management', () => {
             fs.mkdirSync(path.join(dir, 'sln'));
             fs.writeFileSync(path.join(dir, 'sln', 'nuget.config'), config('    <clear />\n    <add key="Team" value="/srv/team" />\n'));
             exec = jest.spyOn(dotnetCli, 'execDotnet').mockResolvedValue({ stdout: '', stderr: '' } as any);
-            jest.spyOn(NuGetV3Service, 'clearCaches').mockResolvedValue();
+            jest.spyOn(nugetCaches, 'invalidateNuGetCaches').mockResolvedValue();
             jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
                 { name: 'Team', url: '/srv/team', enabled: true },
                 { name: 'Machine', url: 'https://machine/index.json', enabled: true },
@@ -122,7 +122,7 @@ describe('source management', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuget-sources-'));
         const saved = { HOME: process.env.HOME, APPDATA: process.env.APPDATA };
         const exec = jest.spyOn(dotnetCli, 'execDotnet').mockResolvedValue({ stdout: '', stderr: '' } as any);
-        jest.spyOn(NuGetV3Service, 'clearCaches').mockResolvedValue();
+        jest.spyOn(nugetCaches, 'invalidateNuGetCaches').mockResolvedValue();
         try {
             process.env.HOME = path.join(dir, 'home');
             process.env.APPDATA = path.join(dir, 'home', 'AppData', 'Roaming');

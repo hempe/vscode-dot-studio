@@ -171,6 +171,16 @@ const recorded: { [K in NuGetUiCmd['type']]: Recorded<Extract<NuGetUiCmd, { type
         },
         shows: () => expect(screen.getByText('Company Feed')).toBeTruthy(),
     },
+    sourceFolderPicked: {
+        message: { type: 'sourceFolderPicked', payload: { path: '/srv/packages' } },
+        loaded: true,
+        before: () => {
+            post({ ...data, payload: { ...data.payload, manageSources: true } });
+            fireEvent.click(screen.getByRole('tab', { name: 'Sources' }));
+        },
+        // Browse... fills the new source's address
+        shows: () => expect(screen.getByDisplayValue('/srv/packages')).toBeTruthy(),
+    },
 };
 
 beforeEach(() => {

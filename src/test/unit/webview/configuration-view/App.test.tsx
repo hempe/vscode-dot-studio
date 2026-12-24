@@ -91,6 +91,12 @@ describe('the contract with ConfigurationManagerPanel', () => {
         addPlatform: { type: 'addPlatform', name: 'ARM64' },
         renamePlatform: { type: 'renamePlatform', from: 'ARM64', to: 'arm64' },
         removePlatform: { type: 'removePlatform', name: 'arm64' },
+        addProjectConfiguration: { type: 'addProjectConfiguration', project: 'Web/Web.csproj', name: 'Staging', copyFrom: 'Release', createSolutionConfigurations: true, configuration: 'Debug', platform: 'Any CPU' },
+        addProjectPlatform: { type: 'addProjectPlatform', project: 'Web/Web.csproj', name: 'x64', createSolutionPlatforms: false, configuration: 'Debug', platform: 'Any CPU' },
+        renameProjectConfiguration: { type: 'renameProjectConfiguration', project: 'Web/Web.csproj', from: 'Staging', to: 'Test' },
+        renameProjectPlatform: { type: 'renameProjectPlatform', project: 'Web/Web.csproj', from: 'x64', to: 'ARM64' },
+        removeProjectConfiguration: { type: 'removeProjectConfiguration', project: 'Web/Web.csproj', name: 'Test' },
+        removeProjectPlatform: { type: 'removeProjectPlatform', project: 'Web/Web.csproj', name: 'ARM64' },
     });
     pageContract<ConfigurationManagerMessage>({
         state: { type: 'state', state: state() },

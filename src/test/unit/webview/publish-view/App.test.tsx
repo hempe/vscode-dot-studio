@@ -343,6 +343,11 @@ describe('the contract with PublishPanel', () => {
         openFolder: { type: 'openFolder', profile: 'FolderProfile' },
         copyImageName: { type: 'copyImageName', profile: 'Container' },
         browseFolder: { type: 'browseFolder', current: 'bin/publish' },
+        azureSignIn: { type: 'azureSignIn', interactive: true },
+        azureApps: { type: 'azureApps', subscriptionId: 'sub-1' },
+        createAzureProfile: { type: 'createAzureProfile', app: { id: '/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Web/sites/shop', name: 'shop', subscriptionId: 'sub-1', resourceGroup: 'rg', linux: true, defaultHostName: 'shop.azurewebsites.net' }, configuration: 'Release' },
+        saveAzureSettings: { type: 'saveAzureSettings', profile: 'shop - Zip Deploy', settings: { configuration: 'Release', selfContained: false } },
+        openSite: { type: 'openSite', profile: 'shop - Zip Deploy' },
     });
     pageContract<PublishMessage>({
         init: { type: 'init', payload: init() },
@@ -350,5 +355,7 @@ describe('the contract with PublishPanel', () => {
         published: { type: 'published', profile: init().profiles[0]?.name ?? 'FolderProfile', succeeded: true },
         folderPicked: { type: 'folderPicked', path: '/repo/out' },
         error: { type: 'error', message: 'The profile could not be written.' },
+        azureAccount: { type: 'azureAccount', account: 'alex@contoso.com', source: 'vscode', subscriptions: [{ id: 'sub-1', name: 'Contoso' }] },
+        azureApps: { type: 'azureApps', subscriptionId: 'sub-1', apps: [] },
     }, () => { setup(init()); });
 });

@@ -14,6 +14,7 @@ import { PackageBrowseService, parseSourceList } from '../../../../services/nuge
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
 import { clearFolderCaches } from '../../../../services/nuget/localFolderSource';
+import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 import { PackageSharedService } from '../../../../services/nuget/packageSharedService';
 import { PNG, writePackage } from './nupkgFixture';
 
@@ -29,7 +30,7 @@ beforeEach(async () => {
     writePackage(path.join(feedDir, 'Contoso.Core'), { id: 'Contoso.Core', version: '1.1.0', description: 'Core helpers' });
     writePackage(feedDir, { id: 'Serilog', version: '99.0.0', description: 'A local Serilog' });
     clearFolderCaches();
-    await NuGetV3Service.clearCaches();
+    await invalidateNuGetCaches();
     jest.spyOn(NuGetCredentialManager, 'getSourceToken').mockResolvedValue(undefined as any);
 });
 afterEach(() => {
@@ -83,7 +84,7 @@ describe('the details of a package from a local folder source (Installed, Update
         jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([folder()]);
         expect((await PackageBrowseService.getPackageDetails('Contoso.Core'))?.versions).toEqual(['1.1.0', '1.0.0']);
         writePackage(feedDir, { id: 'Contoso.Core', version: '1.2.0' });
-        await NuGetV3Service.clearCaches();
+        await invalidateNuGetCaches();
         expect((await PackageBrowseService.getPackageDetails('Contoso.Core'))?.versions).toEqual(['1.2.0', '1.1.0', '1.0.0']);
     });
 

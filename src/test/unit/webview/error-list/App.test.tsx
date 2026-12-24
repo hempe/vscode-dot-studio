@@ -273,8 +273,10 @@ describe('the contract with ErrorListViewProvider', () => {
         open: { type: 'open', filePath: '/repo/Api/Program.cs', line: 3, column: 7 },
         toggle: { type: 'toggle', severity: 'warnings' },
         openUrl: { type: 'openUrl', url: 'https://learn.microsoft.com/dotnet/csharp/misc/cs0103' },
+        copyText: { type: 'copyText', text: 'Error\tCS0103\tThe name x does not exist' },
     });
     pageContract<ErrorListMessage>({
         rows: { type: 'rows', rows, filter: allShown, summary: { errors: 1, warnings: 2, infos: 1 }, hasSolution: true, scope: 'Api' },
+        copy: { type: 'copy', rowId: rows[0].id },
     }, () => { renderList(); });
 });

@@ -3,10 +3,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { OpenPanels, PanelHost } from './panelHost';
 import { addOpenApiReference, configureOpenApiReference, openApiFormInit } from '../../services/openapi/openApiReferenceService';
 import { firstOpenApiNamespace } from '../../services/openapi/openApiReferences';
-import { DEFAULT_OPENAPI_SETTINGS, OpenApiFormInit, OpenApiFormMessage, OpenApiFormRequest } from '../../types/openApiReference';
+import { DEFAULT_OPENAPI_SETTINGS, OpenApiFormInit, OpenApiFormMessage, OpenApiFormRequest, openApiFormRequests } from '../../types/openApiReference';
 
 const log = logger('OpenApiForm');
 
@@ -35,7 +35,7 @@ function addNamespace(projectPath: string): string {
     }
 }
 
-const open = new Map<string, vscode.WebviewPanel>();
+const open = new OpenPanels<PanelHost<OpenApiFormMessage>>();
 
 /**
  * Visual Studio's OpenAPI dialog in an editor tab: Add (no `documentPath`), or Configure the reference of the document.
@@ -43,29 +43,18 @@ const open = new Map<string, vscode.WebviewPanel>();
  */
 export async function openOpenApiForm(extensionUri: vscode.Uri, projectPath: string, documentPath?: string): Promise<void> {
     const key = `${projectPath}|${documentPath ?? ''}`;
-    const existing = open.get(key);
-    if (existing) {
-        existing.reveal();
+    if (open.reveal(key)) {
         return;
     }
     const projectName = path.basename(projectPath, path.extname(projectPath));
     const title = documentPath
         ? t('Configure OpenAPI Reference: {0}', path.basename(documentPath))
         : t('Add OpenAPI Reference: {0}', projectName);
-    const panel = vscode.window.createWebviewPanel('shinobi.openApiReference', title, vscode.ViewColumn.Active, {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-    });
-    open.set(key, panel);
-    panel.onDidDispose(() => open.delete(key));
-    panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, panel.webview, title, 'openapi-view');
-    // The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false
-    const webview = panel.webview;
-    const post = (message: OpenApiFormMessage) => Promise.resolve(webview.postMessage(message)).then(() => undefined, () => undefined);
+    const host = open.add(key, new PanelHost<OpenApiFormMessage>({ viewType: 'shinobi.openApiReference', title, extensionUri, bundle: 'openapi-view', log }));
+    const post = (message: OpenApiFormMessage) => Promise.resolve(host.post(message)).then(() => undefined, () => undefined);
     let running = false;
 
-    panel.webview.onDidReceiveMessage(async (message: OpenApiFormRequest) => {
+    host.onRequest(openApiFormRequests, async (message: OpenApiFormRequest) => {
         switch (message.type) {
             case 'ready': {
                 try {
@@ -100,7 +89,7 @@ export async function openOpenApiForm(extensionUri: vscode.Uri, projectPath: str
                         ? await configureOpenApiReference(projectPath, documentPath, message.settings)
                         : await addOpenApiReference(projectPath, message.source, message.settings);
                     if (result.ok) {
-                        panel.dispose();
+                        host.dispose();
                         return;
                     }
                     if (result.message) {
@@ -115,7 +104,7 @@ export async function openOpenApiForm(extensionUri: vscode.Uri, projectPath: str
                 break;
             }
             case 'cancel':
-                panel.dispose();
+                host.dispose();
                 break;
         }
     });

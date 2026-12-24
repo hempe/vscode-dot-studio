@@ -89,15 +89,15 @@ describe('project kinds in the tree', () => {
     });
 
     it('every project can be made the startup project; the startup library keeps Pack, the startup test project gets no run items (#135)', async () => {
-        await solution.ready;
-        for (const project of solution.projects.values()) {
+        const opened = await open();
+        for (const project of opened.projects.values()) {
             while (!project.isInitialized) {
                 await new Promise(resolve => setTimeout(resolve, 5));
             }
         }
         const contextValues = async (startup: string) => {
-            jest.spyOn(solution, 'getStartupProject').mockReturnValue(path.join(dir, startup));
-            const projects = ((await SolutionTreeService.buildSolutionTree(solution))[0].children ?? []) as ProjectNode[];
+            jest.spyOn(opened, 'getStartupProject').mockReturnValue(path.join(dir, startup));
+            const projects = ((await SolutionTreeService.buildSolutionTree(opened))[0].children ?? []) as ProjectNode[];
             return Object.fromEntries(projects.map(p => [p.name, p.contextValue]));
         };
         expect(await contextValues('Web/Web.csproj')).toEqual({ Web: 'startup', Tests: 'notStartable', Lib: 'library' });
