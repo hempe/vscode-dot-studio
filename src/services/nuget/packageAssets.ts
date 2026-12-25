@@ -99,11 +99,12 @@ function assetsOf(spec: Nuspec | undefined, read: (file: string, maxBytes: numbe
     return { icon: icon ?? httpUrl(spec.iconUrl), readme };
 }
 
-/** The package as restore extracted it into the global packages folder (`<id>/<version>/<id>.nuspec` and its files), or nothing */
-function fromGlobalFolder(packageId: string, version: string, deps: PackageAssetsDeps): Assets {
+/** The package as restore extracted it into the global packages folder (`<id>/<version>/<id>.nuspec` and its files); undefined when it
+ *  is not there. A package found there is the package: what it lacks (no icon, no README) no feed has either */
+function fromGlobalFolder(packageId: string, version: string, deps: PackageAssetsDeps): Assets | undefined {
     const root = deps.globalPackagesFolder();
     if (!root) {
-        return {};
+        return undefined;
     }
     const dir = path.join(root, packageId.toLowerCase(), normalizeVersion(version).toLowerCase());
     const readFile = (file: string, maxBytes: number) => {
@@ -119,7 +120,7 @@ function fromGlobalFolder(packageId: string, version: string, deps: PackageAsset
         }
     };
     const nuspec = readFile(`${packageId.toLowerCase()}.nuspec`, NUSPEC_MAX);
-    return nuspec ? assetsOf(parseNuspec(nuspec.toString('utf8')), readFile) : {};
+    return nuspec ? assetsOf(parseNuspec(nuspec.toString('utf8')), readFile) : undefined;
 }
 
 /** The icon and README of the package as the feed serves it, read once per feed, id and version (both come from one download) */
@@ -163,9 +164,9 @@ export async function packageIcon(packageId: string, version: string, sourceName
     if (source && isNuGetOrg(source)) {
         return flatUrl(packageId, version, 'icon');
     }
-    const local = fromGlobalFolder(packageId, version, deps).icon;
+    const local = fromGlobalFolder(packageId, version, deps);
     if (local || !source) {
-        return local ?? null;
+        return local?.icon ?? null;
     }
     const details = await deps.details(packageId, source).catch(() => null);
     const iconUrl = httpUrl(details?.iconUrl);
@@ -194,9 +195,9 @@ export async function packageReadme(packageId: string, version: string, sourceNa
     if (source && isNuGetOrg(source)) {
         return flatUrl(packageId, version, 'readme');
     }
-    const local = fromGlobalFolder(packageId, version, deps).readme;
-    if (local !== undefined || !source) {
-        return local !== undefined ? readmeData(local) : null;
+    const local = fromGlobalFolder(packageId, version, deps);
+    if (local || !source) {
+        return local?.readme !== undefined ? readmeData(local.readme) : null;
     }
     const readme = source.isLocal
         ? await deps.folderReadme(source, packageId, version).catch(() => undefined)
