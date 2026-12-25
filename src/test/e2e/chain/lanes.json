@@ -15,7 +15,8 @@
     "P9 side tours: Windows step minutes of run 51722674491 (12.8 min in all).",
     "Chapter 8 and P10's side tours: Linux step minutes of P10's runs c08de566.",
     "Chapter 5 with P6's parts: Linux 01ac868e (511 s).",
-    "Chapter 8, the ef lane and chapter 5: Windows step minutes of runs 51723732615 (P10) and 51724063820 (P6)."
+    "Chapter 8, the ef lane and chapter 5: Windows step minutes of runs 51723732615 (P10) and 51724063820 (P6).",
+    "Chapter 6 and P7's side tours: Linux 218bfe8b (run 4) and db1b3ff9 (netfx)."
   ],
   "start": {
     "name": "start",
@@ -48,14 +49,24 @@
       "why": "P3's side tour (framework context, tree configuration, solution platforms on solutions of their own): 10 step minutes on Linux (5f3807cb), 13 on Windows (run 51709236308)"
     },
     {
-      "name": "4-6",
-      "chapters": "4,6",
+      "name": "4",
+      "chapters": "4",
       "budget": {
         "linux": 35,
         "windows": 30,
         "macos": 50
       },
-      "why": "chapter 4 (with P4's parts about 7 step minutes on Linux) and chapter 6; chapter 5 got its own lane with P6"
+      "why": "chapter 4 with P4's parts; chapter 6 got its own lane with P7"
+    },
+    {
+      "name": "6",
+      "chapters": "6",
+      "budget": {
+        "linux": 40,
+        "windows": 50,
+        "macos": 60
+      },
+      "why": "chapter 6 with P7's parts: about 25 minutes on Linux (218bfe8b)"
     },
     {
       "name": "5",
@@ -107,6 +118,17 @@
         "macos": 50
       },
       "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
+    },
+    {
+      "name": "netfx",
+      "chapters": "S-netfx,S-netfx-no-mono",
+      "csharp": "microsoft,mono-debug",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 45
+      },
+      "why": "P7's .NET Framework side tours: Windows the clr debugger (Microsoft's C# extension), Linux Mono (mono-complete, installed by the lane action) with Microsoft's Mono Debug; S-netfx-no-mono (Linux) downloads Mono Debug from open-vsx.org itself"
     },
     {
       "name": "ef",
