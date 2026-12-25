@@ -239,13 +239,13 @@
     },
     {
       "name": "languages",
-      "chapters": "S-german,S-spanish",
+      "chapters": "S-german,S-spanish,S-portuguese",
       "budget": {
         "linux": 40,
         "windows": 55,
         "macos": 70
       },
-      "why": "2.0's language tours (language-tour.mjs, as S-chinese: about 10 step minutes each on Linux): one more in the chinese-refactorings lane would have pushed it past its 35 minutes"
+      "why": "2.0's language tours (language-tour.mjs, as S-chinese; about 2 step minutes each on Linux after the C# server restore and build): three more in the chinese-refactorings lane would have pushed it past its 35 minutes"
     },
     {
       "name": "debug",

@@ -49,6 +49,7 @@ What the Playwright checks cannot do: another operating system, Visual Studio, a
 
 - [ ] German (2.0) against Visual Studio's German UI, by a native speaker: the terms of `docs/superpowers/notes/de-glossary.md` (its "Doubts" first), then the menus, the NuGet manager, Project Properties and the Options tab with `CHAPTERS=S-german PW_LANG_SHOTS=<folder> ./run.sh chain/run.mjs` in `src/test/e2e` (the German tour; it passes and keeps a screenshot of each screen)
 - [ ] Spanish (2.0) against Visual Studio's Spanish UI, by a native speaker: the terms of `docs/superpowers/notes/es-glossary.md` (its "Doubts" first), then the menus, the NuGet manager, Project Properties and the Options tab with `CHAPTERS=S-spanish PW_LANG_SHOTS=<folder> ./run.sh chain/run.mjs` in `src/test/e2e`
+- [ ] Brazilian Portuguese (2.0) against Visual Studio's pt-br UI, by a native speaker: the terms of `docs/superpowers/notes/pt-br-glossary.md` (its "Doubts" first), then the same screens with `CHAPTERS=S-portuguese PW_LANG_SHOTS=<folder> ./run.sh chain/run.mjs` in `src/test/e2e`
 
 ### Needs an account (other editors, ReSharper, registries)
 

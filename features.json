@@ -195,7 +195,8 @@
       "chain": [
         "S-chinese",
         "S-german",
-        "S-spanish"
+        "S-spanish",
+        "S-portuguese"
       ]
     },
     "solution-explorer": {

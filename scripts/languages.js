@@ -7,6 +7,7 @@
 const LANGUAGES = [
     { code: 'de', name: 'German', languagePack: 'MS-CEINTL.vscode-language-pack-de', tour: 'S-german', sameAsEnglish: ['Updates', 'Code', 'Build'] },
     { code: 'es', name: 'Spanish', languagePack: 'MS-CEINTL.vscode-language-pack-es', tour: 'S-spanish', sameAsEnglish: ['General'] },
+    { code: 'pt-br', name: 'Brazilian Portuguese', languagePack: 'MS-CEINTL.vscode-language-pack-pt-BR', tour: 'S-portuguese', sameAsEnglish: ['Build'] },
     { code: 'zh-cn', name: 'Simplified Chinese', languagePack: 'MS-CEINTL.vscode-language-pack-zh-hans', tour: 'S-chinese', sameAsEnglish: [] },
 ];
 
