@@ -66,7 +66,17 @@ export default {
                     await ctx.L.runCommand(win, 'Tasks: Run Task');
                     await ctx.L.pickQuick(win, /^my msbuild\b/, 30);
                 };
-                ctx.record('ctrl-shift-b-builds', await build(ctrlShiftB), 'Shop.Core.dll not written');
+                // VS Code reads the changed tasks.json a moment later: until Ctrl+Shift+B runs "my build" (it writes my-build-ran.txt at once;
+                // before that the key may offer a pick or run the build task VS Code knew)
+                const firstBuild = async () => {
+                    await ctx.waitFor(async () => {
+                        await ctrlShiftB();
+                        if (await ctx.waitFor(() => existsSync(ctx.at('my-build-ran.txt')), 10, 250)) return true;
+                        await win.keyboard.press('Escape');
+                        return false;
+                    }, 90, 2000);
+                };
+                ctx.record('ctrl-shift-b-builds', await build(firstBuild), 'Shop.Core.dll not written');
                 ctx.record('default-task-my-build', existsSync(ctx.at('my-build-ran.txt')), 'my-build-ran.txt missing');
                 await ctx.L.runCommand(win, 'Show Error List');
                 let el;
