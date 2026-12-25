@@ -28,7 +28,7 @@
   "entity-framework:a name starting with a digit is refused, Run stays disabled": "step:S-entity-framework.3/a-name-starting-with-a-digit-is-refused-190f",
   "entity-framework:a class name is taken": "step:S-entity-framework.3/a-class-name-is-taken-2nwb",
   "entity-framework:Cancel: no migration": "step:S-entity-framework.3/cancel-no-migration-lcb4",
-  "entity-framework:Shop.Web has the Entity Framework submenu with Reverse Engineer... and the eight dotnet ef commands, each opening a form (...)": "step:S-entity-framework.4/shop-web-has-the-entity-framework-submenu-with-11bj",
+  "entity-framework:Shop.Web has the Entity Framework submenu with Reverse Engineer... and the ten dotnet ef commands, each opening a form (...)": "step:S-entity-framework.4/shop-web-has-the-entity-framework-submenu-with-hsyc",
   "entity-framework:no Update Database to Migration... (Update Database... has the target) and no Enable Migrations... (EF6)": "step:S-entity-framework.4/no-update-database-to-migration-update-database-has-1guf",
   "entity-framework:Shop.Plain (C#, no Entity Framework package) has the submenu with Reverse Engineer... only": "step:S-entity-framework.4/shop-plain-c-no-entity-framework-package-has-grqg",
   "entity-framework:Shop.Data (the library with the package) has it": "step:S-entity-framework.4/shop-data-the-library-with-the-package-has-tbbq",
@@ -113,5 +113,13 @@
   "entity-framework:Ctrl+C ends the command before EF listed anything (an exit code that is not 0)": "step:S-entity-framework.16/ctrl-c-ends-the-command-before-ef-listed-rkmd",
   "entity-framework:and what it started (the build, ef) is gone": "step:S-entity-framework.16/and-what-it-started-the-build-ef-is-90zb",
   "entity-framework:a build error: the terminal says the build failed": "step:S-entity-framework.16/a-build-error-the-terminal-says-the-build-1eo5",
-  "entity-framework:an unloaded project has no Entity Framework submenu": "step:S-entity-framework.17/an-unloaded-project-has-no-entity-framework-submenu-dl5y"
+  "entity-framework:an unloaded project has no Entity Framework submenu": "step:S-entity-framework.17/an-unloaded-project-has-no-entity-framework-submenu-dl5y",
+  "entity-framework:(the command line: dotnet ef migrations has-pending-model-changes)": "step:S-entity-framework.18/the-command-line-dotnet-ef-migrations-has-pending-dsd8",
+  "entity-framework:the model has no changes since the last migration: the notification says so": "step:S-entity-framework.18/the-model-has-no-changes-since-the-last-b6kv",
+  "entity-framework:the terminal ran dotnet ef migrations has-pending-model-changes with the project and the context": "step:S-entity-framework.18/the-terminal-ran-dotnet-ef-migrations-has-pending-1len",
+  "entity-framework:a property without a migration: the warning says the model has changes that no migration has yet": "step:S-entity-framework.18/a-property-without-a-migration-the-warning-says-w5ya",
+  "entity-framework:and the terminal has EF's own words": "step:S-entity-framework.18/and-the-terminal-has-ef-s-own-words-5v3u",
+  "entity-framework:DbContext Info: the form closes, the command runs in a task": "step:S-entity-framework.18/dbcontext-info-the-form-closes-the-command-runs-maje",
+  "entity-framework:the terminal shows the type, the provider and the data source": "step:S-entity-framework.18/the-terminal-shows-the-type-the-provider-and-3nxo",
+  "entity-framework:the terminal ran dotnet ef dbcontext info with the project and the context": "step:S-entity-framework.18/the-terminal-ran-dotnet-ef-dbcontext-info-with-9vpy"
 }

@@ -91,5 +91,17 @@
   "startup-profiles:launch.json starts Shop.Web": "step:S-startup-profiles.11/launch-json-starts-shop-web",
   "startup-profiles:F5 asks no \"Select a debugger\"#2": "step:S-startup-profiles.11/f5-asks-no-select-a-debugger",
   "startup-profiles:F5 starts Shop.Web#3": "step:S-startup-profiles.11/f5-starts-shop-web",
-  "startup-profiles:Stop ends it#7": "step:S-startup-profiles.11/stop-ends-it"
+  "startup-profiles:Stop ends it#7": "step:S-startup-profiles.11/stop-ends-it",
+  "startup-profiles:Set as Startup Project on Shop.Cli offers the Executable profile \"Tool\" with its program": "step:S-startup-profiles.12/offers-executable-profile",
+  "startup-profiles:the Startup configuration starts the apphost, with launchSettingsProfile \"Tool\"": "step:S-startup-profiles.12/startup-starts-apphost",
+  "startup-profiles:F5: the executable runs": "step:S-startup-profiles.12/f5-runs-executable",
+  "startup-profiles:with the debugger attached": "step:S-startup-profiles.12/f5-debugger-attached",
+  "startup-profiles:with the profile's arguments, $(Configuration) replaced": "step:S-startup-profiles.12/f5-profile-arguments",
+  "startup-profiles:and its environment variable": "step:S-startup-profiles.12/f5-environment-variable",
+  "startup-profiles:Shop.Cli was built first": "step:S-startup-profiles.12/shop-cli-built-first",
+  "startup-profiles:its breakpoint stops it": "step:S-startup-profiles.12/breakpoint-stops-it",
+  "startup-profiles:Ctrl+F5: the executable runs without a debugger": "step:S-startup-profiles.12/ctrl-f5-without-debugger",
+  "startup-profiles:Ctrl+F5: with the same arguments and variable": "step:S-startup-profiles.12/ctrl-f5-same-arguments",
+  "startup-profiles:Stop ends it#8": "step:S-startup-profiles.12/f5-stop-ends-it",
+  "startup-profiles:Stop ends it#9": "step:S-startup-profiles.12/ctrl-f5-stop-ends-it"
 }

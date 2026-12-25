@@ -237,10 +237,10 @@ export default {
                 'no-box-over-the-version', 'the-version-is-red-and-bold-with-the-severities-in-its-tooltip', 'a-transitive-only-package-details-have-the-short-note', 'and-no-list-of-who-references-it']),
         },
         {
-            id: 'S-advisories.3', title: 'A slow feed after Refresh: the lists at once (#199), the labels from the last read, the buttons off; then the details; the hover box over the last row fits', budget: 300,
+            id: 'S-advisories.3', title: 'A slow feed after Refresh: the lists at once (#199), the labels from the last read (#211); then the details; the hover box over the last row fits', budget: 300,
             tour: {
                 do: '(the feed answers after 15 s) **Refresh**, close the manager and open it again; select Pkcs; (the feed fast again) wait; point at Acme.Web\'s version.',
-                expect: 'The installed lists show at once while the feed is held, the search box is ready, the labels show from the last read, the buttons are off; then the details come; the box over the last row is within the window, each hop on one line.',
+                expect: 'The installed lists show at once while the feed is held, the search box is ready, the labels show from the last read; then the details come; the box over the last row is within the window, each hop on one line.',
                 doc: 'docs/nuget.md',
             },
             run: async ctx => {
@@ -262,14 +262,14 @@ export default {
                     ctx.record('reopened-the-lists-show-at-once', listed && held > 0, `feed requests held: ${held}; ${(await text(manager)).slice(0, 600)}`);
                     const placeholder = await manager.locator('input[placeholder]').first().getAttribute('placeholder');
                     ctx.record('the-search-box-is-ready', placeholder !== 'Initializing...', String(placeholder));
-                    // the labels are asked for a moment after the lists come (800 ms), and the last read answers at once
-                    // (the old check wanted them within 8 s from the last read; since #199 they come with the vulnerability read)
+                    // the labels of the last read come with those lists (#211), not after the feed answered
                     const early = await ctx.waitFor(() => labelled(manager), 30);
-                    ctx.record('the-labels-show-from-the-last-read-while-the-feed-is-held', early, `labelled ${early}, feed requests still held ${feed.waiting()}`);
+                    ctx.record('the-labels-show-from-the-last-read-while-the-feed-is-held', early && feed.waiting() > 0, `labelled ${early}, feed requests still held ${feed.waiting()}`);
                     await select(ctx, manager, PKCS);
+                    // the lists are the current ones since #199/#211: the buttons are no longer off while the feed is held (the old
+                    // check's "the buttons are off" went with #211); noted for a failure's reading
                     const actions = manager.getByRole('button', { name: /^(Install|Uninstall|Update)$/ });
-                    const states = await actions.evaluateAll(list => list.map(b => `${b.textContent.trim()}:${b.disabled}`));
-                    ctx.record('the-buttons-are-off', states.length > 0 && states.every(s => s.endsWith(':true')), JSON.stringify(states));
+                    ctx.note(`buttons while the feed is held: ${JSON.stringify(await actions.evaluateAll(list => list.map(b => `${b.textContent.trim()}:${b.disabled}`)))}`);
                 } finally {
                     feed.delay(0);
                 }
@@ -297,7 +297,7 @@ export default {
                 ctx.state.manager = manager;
             },
             expect: recorded(['reopened-the-lists-show-at-once', 'the-search-box-is-ready', 'the-labels-show-from-the-last-read-while-the-feed-is-held',
-                'the-buttons-are-off', 'then-the-new-lists-replace-them-and-the-note-goes', 'and-the-search-box-is-back', 'acme-web-is-the-last-row', 'the-box-over-the-last-row-is-within-the-window',
+                'then-the-new-lists-replace-them-and-the-note-goes', 'and-the-search-box-is-back', 'acme-web-is-the-last-row', 'the-box-over-the-last-row-is-within-the-window',
                 'each-hop-is-on-one-line-and-not-cut']),
         },
         {

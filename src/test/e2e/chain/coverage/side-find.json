@@ -75,10 +75,16 @@
   "finding-solutions:with the Startup configuration of Tool": "step:S-find.13/startup-configuration-of-tool",
   "finding-solutions:and tasks.json next to it": "step:S-find.13/tasks-json-next-to-it",
   "finding-solutions:nothing in the first folder or next to the workspace file": "step:S-find.13/nothing-in-first-folder",
-  "finding-solutions:F5 builds the startup project with the task of the second folder": "step:S-find.13/f5-builds-with-second-folder-task",
+  "finding-solutions:Ctrl+F5 builds the startup project with the task of the second folder": "step:S-find.13/ctrl-f5-builds-with-second-folder-task",
   "finding-solutions:the window opens on the repository folder": "step:S-find.14/opens-on-the-repository-folder",
   "finding-solutions:with the solution App.sln that lists the project": "step:S-find.14/with-the-solution-app",
   "finding-solutions:not a temporary \"(not saved)\" solution": "step:S-find.14/not-a-temporary-solution",
   "finding-solutions:and its project": "step:S-find.14/and-its-project",
-  "finding-solutions:no question on the way": "step:S-find.14/no-question-on-the-way"
+  "finding-solutions:no question on the way": "step:S-find.14/no-question-on-the-way",
+  "finding-solutions:F5 without a C# extension asks for one": "step:S-find.13/f5-asks-for-csharp",
+  "finding-solutions:two solutions: the pick shows": "step:S-find.15/pick-shows",
+  "finding-solutions:Escape: the Solution Explorer shows its empty state": "step:S-find.15/escape-empty-state",
+  "finding-solutions:a changed project or solution file does not bring the pick back": "step:S-find.15/change-no-pick",
+  "finding-solutions:a new solution file in the folder: asked again, with it": "step:S-find.15/new-solution-asks-again",
+  "finding-solutions:picking Gamma opens it": "step:S-find.15/picking-gamma-opens-it"
 }

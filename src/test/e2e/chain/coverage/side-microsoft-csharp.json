@@ -11,7 +11,7 @@
     "step:S-microsoft-csharp.2/tree-marks-order",
     "step:S-open-vsx-csharp.2/tree-marks-order"
   ],
-  "lib-error-list-live:opened: CS0168 is still listed (the language server reports it too)": [
+  "lib-error-list-live:opened: CS0168 stays listed throughout, also while the language server reports on the file (#204)": [
     "step:S-microsoft-csharp.3/opened-still-listed",
     "step:S-open-vsx-csharp.3/opened-still-listed"
   ],

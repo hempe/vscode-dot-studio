@@ -50,7 +50,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **2.2** Build Solution (Ctrl+Shift+B) builds every project
   - Do: Press **Ctrl+Shift+B**.
   - Expect: The build runs in a terminal; every project has its output.
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md#how-builds-use-it](../../../docs/configuration-manager.md#how-builds-use-it)
 - **2.3** Add New Item on the solution lists the solution-level templates; EditorConfig file selected
   - Do: Right-click **Contoso** > **Add** > **New Item...**, click **EditorConfig file**.
   - Expect: The wizard "Add New Item to Contoso" lists plain files and solution-level templates (no C# items); the selected template says what it creates.
@@ -102,11 +102,11 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **2.15** A file the project removes (Legacy/Old.cs, <Compile Remove>) is not in the tree
   - Do: Add `Legacy/Old.cs` to Shop.Core and `<Compile Remove="Legacy\Old.cs" />` to Shop.Core.csproj; expand **Shop.Core**.
   - Expect: Show All Files is off: Legacy, bin and obj are not shown.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **2.16** Show All Files shows Old.cs greyed; Include In Project and Exclude From Project edit the project file
   - Do: Click **Show All Files**, open **Legacy**, select **Old.cs**, right-click > **Include In Project**; **Show All Files** off; right-click **Old.cs** > **Exclude From Project**.
   - Expect: Legacy, bin and obj appear greyed; Include deletes the `<Compile Remove>`, Old.cs stays when Show All Files goes off; Exclude writes it again and Old.cs leaves the tree.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files), image: [show-all-files.gif](../../../docs/images/show-all-files.gif)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files), image: [show-all-files.gif](../../../docs/images/show-all-files.gif)
 - **2.17** Clean-up: Shop.Core as in the sample again
   - Do: (the sample as it was: Legacy deleted, Shop.Core.csproj put back)
   - Expect: Shop.Core.csproj is as in the sample.
@@ -161,11 +161,11 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **3.6** .NET: Configuration Manager... opens the tab; with only Any CPU there is no platform dropdown
   - Do: Run **.NET: Configuration Manager...**.
   - Expect: The Configuration Manager tab: the active configuration Debug, no solution platform dropdown, a row per project.
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md#opening-it](../../../docs/configuration-manager.md#opening-it)
 - **3.7** Edit Platforms... adds x64 (the platform dropdown appears); Shop.Worker's Build switched off
   - Do: Click **Edit Platforms...**, type **x64** (**Create new project platforms** stays ticked, as in Visual Studio), click **Add**; untick **Build** of **Shop.Worker**.
   - Expect: x64 is in the list and in Contoso.slnx, the platform dropdown appears; the project files get the x64 platform; Contoso.slnx says Shop.Worker is not built.
-  - docs: [building.md](../../../docs/building.md), image: [configuration-manager.gif](../../../docs/images/configuration-manager.gif)
+  - docs: [configuration-manager.md#editing-the-lists](../../../docs/configuration-manager.md#editing-the-lists), image: [configuration-manager.gif](../../../docs/images/configuration-manager.gif)
 - **3.8** Clean-up: Contoso.slnx and the project files as in the sample again
   - Do: (the sample as it was: the tab closed, Contoso.slnx and the project files put back)
   - Expect: Contoso.slnx and the project files are as in the sample.
@@ -236,12 +236,16 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: PriceCalculator.cs opens at line 9.
   - docs: [error-list.md](../../../docs/error-list.md)
 - **3.27** Problems of one node: the hint on Orders narrows the Error List to it; the chip shows the whole solution again
-  - Do: Expand **Shop.Core**, point at **Orders** and click its hint **1 warning**; then click the chip **Orders** in the Error List.
-  - Expect: The list shows only CS0168, the chip names Orders and the toggles count 1 Warning; the chip's click shows both warnings again.
+  - Do: Expand **Shop.Core**, point at **Orders** and click its hint **1 warning**; then click the chip **Warnings in Orders** in the Error List.
+  - Expect: The list shows only CS0168, the chip names Orders and its warnings (#93) and the toggles count 1 Warning; the chip's click shows both warnings again.
   - docs: [error-list.md](../../../docs/error-list.md)
 - **3.28** A build with an error and a #warning: the Error List's tab shows 1; the Errors toggle hides the error and the number
   - Do: Add Broken.cs (a #warning with a URL and a string returned as an int); press **Ctrl+Shift+B**; click **Errors** in the Error List's toolbar, then again.
   - Expect: The Error List's tab in the panel shows 1; Errors off hides CS0029 (the three warnings stay) and the tab's number; on again, CS0029 is back.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.61** A link per severity in the hint (#93): "3 warnings" on Shop.Core narrows the Error List to its warnings, its name to all four
+  - Do: Point at **Shop.Core** (1 error, 3 warnings) and click **3 warnings** in its hint; then point at it again and click its name in the hint; click the chip.
+  - Expect: The hint has a link per severity; "3 warnings" lists its three warnings with the chip "Warnings in Shop.Core" (the toggles stay on, the tree keeps its markers); the name lists all four with the chip "Shop.Core"; the chip shows the whole solution again.
   - docs: [error-list.md](../../../docs/error-list.md)
 - **3.29** A row's own context menu (Copy, Show Error Help, Go To Location); Copy and Ctrl+C copy the row, Ctrl+C a selected text
   - Do: Right-click the **CS0168** row; **Copy**; click the **CS8602** row and press **Ctrl+C**; select its description and press **Ctrl+C**.
@@ -455,6 +459,13 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [nuget.md](../../../docs/nuget.md), image: [nuget-sources.png](../../../docs/images/nuget-sources.png)
 - **4.22** Clean-up: no packages folder, nuget.config or Sources setting; restored
   - Do: (the sample as it was: packages/, nuget.config and the setting gone, `dotnet restore`)
+  - Expect: The solution restores from nuget.org.
+- **4.62** Shop.Web's manager > Browse: Humanizer.Core found on nuget.org and installed; Shop.Web.csproj references it
+  - Do: Right-click **Shop.Web** > **Manage NuGet Packages...**; **Browse**, search **Humanizer.Core**, select it, click **Install**.
+  - Expect: Humanizer.Core is listed with its details; after Install, Shop.Web.csproj has `<PackageReference Include="Humanizer.Core" Version="...">` and the manager offers Uninstall.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.63** Clean-up: Shop.Web.csproj as in the sample again, restored
+  - Do: (the editors closed; Shop.Web.csproj as in the sample; `dotnet restore`)
   - Expect: The solution restores from nuget.org.
 - **4.200** Convert with Use the Highest Version: the NuGet manager says the version is set centrally; a second run refuses (the solution has a Directory.Packages.props)
   - Do: Right-click **Contoso** > **Convert to Central Package Management...**, **Use the Highest Version**, **Convert**; open the solution's NuGet manager > **Installed** > **Microsoft.NET.Test.Sdk**; run **Convert to Central Package Management...** again.
@@ -1878,9 +1889,9 @@ Each starts in a folder of its own (not this one).
   - Do: Open the solution's NuGet manager, **Installed**; tick **Vulnerable**, untick it; select **System.Security.Cryptography.Pkcs**, point at each project's version; open **Transitive packages**, select **Microsoft.NETCore.Platforms**.
   - Expect: Pkcs "vulnerable: high"; the filter leaves Pkcs only; Acme.App, Acme.Core and Acme.Web say "9.0.11 (transitive)", Acme.Direct v9.0.11, Acme.Other Not installed; the hover says Loading... first, then the hops per framework; the versions red and bold with both severities; a transitive-only package has the short note.
   - docs: [nuget.md](../../../docs/nuget.md)
-- **S-advisories.3** A slow feed after Refresh: the lists at once (#199), the labels from the last read, the buttons off; then the details; the hover box over the last row fits
+- **S-advisories.3** A slow feed after Refresh: the lists at once (#199), the labels from the last read (#211); then the details; the hover box over the last row fits
   - Do: (the feed answers after 15 s) **Refresh**, close the manager and open it again; select Pkcs; (the feed fast again) wait; point at Acme.Web's version.
-  - Expect: The installed lists show at once while the feed is held, the search box is ready, the labels show from the last read, the buttons are off; then the details come; the box over the last row is within the window, each hop on one line.
+  - Expect: The installed lists show at once while the feed is held, the search box is ready, the labels show from the last read; then the details come; the box over the last row is within the window, each hop on one line.
   - docs: [nuget.md](../../../docs/nuget.md)
 - **S-advisories.4** The vulnerabilities after a change: the labels and the filter from the last read while the new one runs; with the network off Refresh and reopening keep them
   - Do: (dotnet's vulnerability read held by the feed) reopen the manager, tick **Vulnerable**; (the network off) **Refresh**; reopen the manager.
@@ -2095,9 +2106,9 @@ Each starts in a folder of its own (not this one).
   - Do: Replace the folder's content with Feeds.slnx and App; **Developer: Reload Window**.
   - Expect: The Solution Explorer shows Feeds with App.
   - docs: [nuget.md](../../../docs/nuget.md)
-- **S-company-feeds.3** token: an expired token is explained; Enter New Token... saves the new one escaped (with & and <) and it works for Browse, restore, Installed and Updates; the commented token never goes out; a second visit comes from the cache; the cache and the log hold no token
-  - Do: A NuGet.Config with an expired token for Secret (an older one in an XML comment) and nuget.org by its V2 address; Browse **Secret**: "Secret.Lib"; **Enter New Token...**: me, `a&b<c`, **Save Here Anyway**; search again; `dotnet restore`; Installed, Updates; close and open the manager again.
-  - Expect: "Secret ... rejected its credentials"; the token saved as `a&amp;b&lt;c`; Secret.Lib found and offered in 2.0.0; the second visit asks the feed nothing; the cache files are named by hashes (mode 600 in a 700 folder); no log holds the token; the V2 address finds Newtonsoft.Json.
+- **S-company-feeds.3** token: an expired token is explained; Enter New Token... keeps the new one (with & and <) in Secret Storage (#160) and it works for Browse, restore, Installed and Updates; the commented token never goes out; a second visit comes from the cache; the cache and the log hold no token
+  - Do: A NuGet.Config with an expired token for Secret (an older one in an XML comment) and nuget.org by its V2 address; Browse **Secret**: "Secret.Lib"; **Enter New Token...**: me, `a&b<c`; **Remove It from NuGet.Config**; search again; **Restore NuGet Packages**; Installed, Updates; close and open the manager again.
+  - Expect: "Secret ... rejected its credentials"; the token kept in VS Code's Secret Storage, NuGet.Config keeps the old password until Remove It from NuGet.Config and never gets the new one; Secret.Lib found and offered in 2.0.0; the second visit asks the feed nothing; the cache files are named by hashes (mode 600 in a 700 folder); no log holds the token; the V2 address finds Newtonsoft.Json.
   - docs: [nuget.md](../../../docs/nuget.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-company-feeds.4** token-variables (#159): %SHINOBI_TEST_PAT% and NuGetPackageSourceCredentials_EnvFeed (it wins over the file) are sent by dotnet and Browse; once rejected the messages name the variables, offer no Enter New Token... and the NuGet.Config keeps the reference
@@ -2105,12 +2116,17 @@ Each starts in a folder of its own (not this one).
   - Expect: Both feeds list their packages with the variables' values; rejected, the messages name SHINOBI_TEST_PAT and NuGetPackageSourceCredentials_EnvFeed without Enter New Token...; the NuGet.Config is as it was.
   - docs: [nuget.md](../../../docs/nuget.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
-- **S-company-feeds.5** mapping (nuget.org `*`, Local `Company.*` and `Newtonsoft.Json`): the details name the mapped source, the local Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0; a package no pattern matches gets the NU1100 note
+- **S-company-feeds.13** secret-storage (#160): Move NuGet Feed Passwords to Secret Storage... takes a clear-text password out of the user NuGet.Config (only on the command); restore and Browse use it, also after a reload; Remove NuGet Feed Tokens from Secret Storage... forgets it
+  - Do: The user NuGet.Config has a ClearTextPassword for Secret; run **.NET: Move NuGet Feed Passwords to Secret Storage...**, Enter; **Restore NuGet Packages**; Browse **Secret**; reload the window, Browse and **Refresh**; **.NET: Remove NuGet Feed Tokens from Secret Storage...**, Enter; search again.
+  - Expect: The password leaves the user NuGet.Config only with the command; the restore and Browse send it, also after the reload; once removed, the feed's 401 says no NuGet.Config has credentials for it.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.5** mapping (nuget.org `*`, Local `Company.*` and `Newtonsoft.Json`): the details name the mapped source, the local Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0; a package no pattern matches gets the NU1100 note and "no source" in Installed (#92)
   - Do: A nuget.config with nuget.org and Local and a Package Source Mapping; Browse **Company.Core**, **Newtonsoft.Json**, **Serilog** (its versions); then map nuget.org to Serilog and Microsoft.* only: **Installed** > **Humanizer.Core**.
   - Expect: "Package source mapping: Local" for Company.Core and Newtonsoft.Json (1.0.0, not 13.x), "nuget.org" for Serilog without 99.0.0; Humanizer.Core says no source is mapped (NU1100).
   - docs: [nuget.md](../../../docs/nuget.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
-- **S-company-feeds.6** mapping with shinobi.nuget.packageSources off (#201): Company.Core's details still name its mapped source (Local)
+- **S-company-feeds.6** mapping with shinobi.nuget.packageSources off (#201): Company.Core's details still name its mapped source (Local); Humanizer.Core (mapped by *) has no "no source" label (#92)
   - Do: The same mapped nuget.config, `shinobi.nuget.packageSources` off; Browse **Local**: **Company.Core**.
   - Expect: "Package source mapping: Local".
   - docs: [nuget.md](../../../docs/nuget.md)
@@ -2814,7 +2830,7 @@ Each starts in a folder of its own (not this one).
   - docs: [entity-framework.md](../../../docs/entity-framework.md)
 - **S-entity-framework.4** The Entity Framework submenu of Shop.Web, Shop.Plain and Shop.Data
   - Do: Open the context menus of **Shop.Web**, **Shop.Plain** and **Shop.Data** > **Entity Framework**.
-  - Expect: Shop.Web: Reverse Engineer... and the eight dotnet ef commands; Shop.Plain: Reverse Engineer... only; Shop.Data has the submenu.
+  - Expect: Shop.Web: Reverse Engineer... and the ten dotnet ef commands; Shop.Plain: Reverse Engineer... only; Shop.Data has the submenu.
   - docs: [entity-framework.md](../../../docs/entity-framework.md)
 - **S-entity-framework.5** dotnet-ef 9 in the manifest; Add Migration... on the library Shop.Data: the major note, the startup project in the form, Run
   - Do: Put dotnet-ef 9 into the tool manifest; right-click **Shop.Data** > **Entity Framework** > **Add Migration...**; **Update to 10.x**; name Inventory, **Run**; pick **Shop.Web** as startup project, **Shop.Data.InventoryContext**, **Run**.
@@ -2843,6 +2859,10 @@ Each starts in a folder of its own (not this one).
 - **S-entity-framework.11** List Migrations... on a fresh clone (dotnet-ef not restored here): the form restores it; the terminal lists the migrations, (Pending) after the applied one
   - Do: Take dotnet-ef out of the packages folder; right-click **Shop.Web** > **Entity Framework** > **List Migrations...**; **Run**.
   - Expect: dotnet-ef restored from the tool manifest; `dotnet ef migrations list` shows Initial, then AddPrice and AddStock (Pending).
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.18** #175: Check Pending Model Changes... (no changes, then a property without a migration) and DbContext Info...
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Check Pending Model Changes...**, **Run**; add a property to Product and run it again; then **DbContext Info...**, **Run**.
+  - Expect: No changes: a notification says so; with the new property: the warning, and EF's own words in the terminal; DbContext Info shows the type, the provider and the data source.
   - docs: [entity-framework.md](../../../docs/entity-framework.md)
 - **S-entity-framework.12** Update Database... with a target: applied / not applied; forward without a question; back asks, Cancel does nothing
   - Do: Right-click **Shop.Web** > **Entity Framework** > **Update Database...**; target **AddStock (not applied)**, **Run**; again with **Initial (applied)**, **Run**, **Cancel**.
@@ -3096,6 +3116,11 @@ Each starts in a folder of its own (not this one).
   - Expect: The pick lists both; Beta opens, and again after the reload without asking; Open Solution... lists both (Beta "Open now") and Browse...; Alpha, then Gamma open.
   - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-find.15** #212: two solutions, Escape on the pick: the empty state; a changed project or solution file does not bring the pick back, a new solution file asks again
+  - Do: A folder with Alpha.slnx and Beta.slnx: open it and press **Escape** on the pick; change Alpha.csproj and Beta.slnx from outside; add Gamma.slnx; pick **Gamma.slnx**.
+  - Expect: Escape leaves the Solution Explorer empty; the changes refresh it without asking again; the new solution file brings the pick back with Gamma, which opens.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-find.4** App.SLN (upper-case extension) loads
   - Do: A folder with App.SLN and its project: open it.
   - Expect: The Solution Explorer shows App with its project.
@@ -3137,7 +3162,7 @@ Each starts in a folder of its own (not this one).
   - Do: In an empty window: **.NET: Create New Project...**, **Console App**, name **Fresh**, **Create**.
   - Expect: The location is the home folder; Fresh is created there; the window opens Fresh's folder and shows the solution Fresh.
   - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
-- **S-find.13** A multi-root workspace with the solution in the second folder: launch.json and tasks.json go there, F5 builds with its task (own VS Code)
+- **S-find.13** A multi-root workspace with the solution in the second folder: launch.json and tasks.json go there, F5 asks for a C# extension, Ctrl+F5 builds with its task (own VS Code)
   - Do: Open a .code-workspace with the folders docs and code (Tool.slnx); pick **Tool** in the status bar's **Set Startup Project**; press F5.
   - Expect: The solution of the second folder opens; code/.vscode gets launch.json with the Startup configuration and tasks.json, nothing in docs or beside the workspace file; F5 builds Tool.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
@@ -3302,7 +3327,7 @@ Each starts in a folder of its own (not this one).
   - docs: [error-list.md](../../../docs/error-list.md)
 - **S-microsoft-csharp.3** CS0168 fixed in the open Order.cs leaves the Error List and the tree without a build; saved and closed it stays away
   - Do: Double-click CS0168; delete the line `int unused;` (**Ctrl+Shift+K**), no build; save and close the file.
-  - Expect: Opened, CS0168 is still listed; deleted, it leaves at once (CS8602 of the file not opened stays) and the tree no longer marks Order.cs; saved and closed, it does not come back.
+  - Expect: Opened, CS0168 stays listed throughout (#204); deleted, it leaves at once (CS8602 of the file not opened stays) and the tree no longer marks Order.cs; saved and closed, it does not come back.
   - docs: [error-list.md#where-the-entries-come-from](../../../docs/error-list.md#where-the-entries-come-from)
 - **S-microsoft-csharp.4** An error typed into the open file is listed without a build, once with two editors, and stays when closed
   - Do: Open Order.cs, type `int unused2;` at line 15 and save; split the editor and close one; close all editors.
@@ -3628,7 +3653,7 @@ Each starts in a folder of its own (not this one).
   - docs: [error-list.md](../../../docs/error-list.md)
 - **S-open-vsx-csharp.3** CS0168 fixed in the open Order.cs leaves the Error List and the tree without a build; saved and closed it stays away
   - Do: Double-click CS0168; delete the line `int unused;` (**Ctrl+Shift+K**), no build; save and close the file.
-  - Expect: Opened, CS0168 is still listed; deleted, it leaves at once (CS8602 of the file not opened stays) and the tree no longer marks Order.cs; saved and closed, it does not come back.
+  - Expect: Opened, CS0168 stays listed throughout (#204); deleted, it leaves at once (CS8602 of the file not opened stays) and the tree no longer marks Order.cs; saved and closed, it does not come back.
   - docs: [error-list.md#where-the-entries-come-from](../../../docs/error-list.md#where-the-entries-come-from)
 - **S-open-vsx-csharp.4** An error typed into the open file is listed without a build, once with two editors, and stays when closed
   - Do: Open Order.cs, type `int unused2;` at line 15 and save; split the editor and close one; close all editors.
@@ -4202,6 +4227,10 @@ Each starts in a folder of its own (not this one).
 - **S-startup-profiles.7** Launch profile fields typed in the Properties tab's Debug page reach the program
   - Do: On Shop.Cli **Properties** > **Debug**: **New profile** Run, arguments `--alpha beta`, `MARKER=from-the-tab`; on Shop.Web the App URL; **F5** on each.
   - Expect: Shop.Cli gets the arguments and MARKER; Shop.Web answers on the new App URL, not on the old one.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.12** An Executable launch profile on Shop.Cli: Set as Startup Project offers it; F5 and Ctrl+F5 start its program with its arguments and variable
+  - Do: Add an Executable profile "Tool" to Shop.Cli's launchSettings.json (its apphost, `--tool $(Configuration)`, MARKER); **Set as Startup Project** > Tool; **F5**, **Shift+F5**, **Ctrl+F5**.
+  - Expect: The pick shows Tool with its program as written; the Startup configuration starts the apphost; F5 debugs it (its breakpoint stops it), Ctrl+F5 runs it without a debugger, both with `--tool Debug` and MARKER.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 - **S-startup-profiles.8** Without .vscode: Select Startup Profile... lists only the profile; F5 builds once and starts both
   - Do: Open Contoso without .vscode and with Contoso.slnLaunch; **.NET: Select Startup Profile...** > Web and Cli; **F5**; **Shift+F5**.

@@ -431,7 +431,7 @@ CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=1-9,S-any-project-types,S
 
 `site/assets/tour.mp4` (2-3 minutes, H.264 1280x800, no sound) shows the main workflow on Contoso, recorded by the chain like the GIFs, so
 every release retakes it. `tour-video.mjs` lists its steps in the order of the video, each with a caption: Contoso open in the Solution
-Explorer (2.1), a build with an error in the Error List (3.4) and the fix (3.5), a NuGet package installed from Browse (4.23), Run
+Explorer (2.1), a build with an error in the Error List (3.4) and the fix (3.5), a NuGet package installed from Browse (4.62), Run
 Tests and the failure's peek (6.4), a breakpoint hit with the values inline (7.15), a Hot Reload of a page under dotnet watch (7.19),
 Add Migration (8.12).
 

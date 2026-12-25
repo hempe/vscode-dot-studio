@@ -52,7 +52,7 @@
   "error-list:at line 9": "step:3.26/at-line-9",
   "error-list:the hint on Orders says \"1 warning\"": "step:3.27/hint-says-1-warning",
   "error-list:a click on it narrows the Error List to Orders: CS0168 only": "step:3.27/narrows-to-orders",
-  "error-list:the chip names Orders": "step:3.27/chip-names-orders",
+  "error-list:the chip names Orders and its warnings (the link was \"1 warning\", #93)": "step:3.27/chip-names-orders",
   "error-list:the toggles count the node: 1 Warning": "step:3.27/toggles-count-node",
   "error-list:a click on the chip shows the whole solution again": "step:3.27/chip-click-whole-solution",
   "error-list:the Error List's tab shows 1": "step:3.28/tab-shows-1",
@@ -173,5 +173,13 @@
   "lib-error-list-live:before ${name}: fixed in the open file, CS0168 leaves": "step:3.60/fixed-leaves",
   "lib-error-list-live:before ${name}: written back into the closed file, CS0168 does not show without a build": "step:3.60/written-back-stays-away",
   "lib-error-list-live:${name} builds": "step:3.60/task-builds",
-  "lib-error-list-live:${name} counts as a build: the closed file's changed result (CS0168) shows": "step:3.60/counts-as-build"
+  "lib-error-list-live:${name} counts as a build: the closed file's changed result (CS0168) shows": "step:3.60/counts-as-build",
+  "error-list:the hint on Shop.Core has a link per severity: \"1 error\", \"3 warnings\"": "step:3.61/link-per-severity",
+  "error-list:\"3 warnings\" narrows the Error List to Shop.Core's three warnings, without CS0029": "step:3.61/narrows-to-warnings",
+  "error-list:the chip says \"Warnings in Shop.Core\"": "step:3.61/chip-warnings-in-shop-core",
+  "error-list:the toggles count the narrowed list: 0 Errors, 3 Warnings, and stay on": "step:3.61/toggles-stay-on",
+  "error-list:the tree keeps its markers (the toggles did not change)": "step:3.61/tree-keeps-markers",
+  "error-list:the hint names Shop.Core as a link to all of its problems": "step:3.61/hint-names-shop-core",
+  "error-list:the name lists all four of Shop.Core's problems, chip \"Shop.Core\"": "step:3.61/name-lists-all-four",
+  "error-list:the chip shows the whole solution again": "step:3.61/chip-whole-solution"
 }
