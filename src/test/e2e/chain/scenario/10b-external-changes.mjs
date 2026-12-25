@@ -140,6 +140,9 @@ export default {
 
                 await treeMatchesDisk(ctx, 'tree-matches-disk', 'after the burst: Orders shows exactly the files on disk', ['Shop.Core', 'Orders'], orders);
                 await treeMatchesDisk(ctx, 'tree-matches-disk', 'Pricing shows Rebates and not Discounts', ['Shop.Core', 'Pricing'], pricing);
+                // the editor's first lines in view (it may open where the file was last scrolled to): the marker is line 1
+                await ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click({ timeout: 5000 }).catch(() => {});
+                await ctx.win.keyboard.press('Control+Home');
                 ctx.record('editor-shows-outside-text', await ctx.waitFor(async () => (await editorText(ctx)).includes(marker), 30, 500), (await editorText(ctx)).slice(0, 120));
                 await ctx.L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Orders', 'Batch']);
                 await treeMatchesDisk(ctx, 'tree-matches-disk', 'Orders/Batch (created outside) shows its 20 files', ['Shop.Core', 'Orders', 'Batch'], join(orders, 'Batch'));
