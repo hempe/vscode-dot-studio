@@ -294,14 +294,20 @@ export default {
                 await win.keyboard.press('Control+Shift+m');
                 // The panel's list draws only the rows in view: its filter narrows it to one file's entries
                 const filter = win.locator('.part.panel .viewpane-filter input, .part.panel .markers-panel-action-filter input').first();
-                const problems = async file => { await filter.fill(file); return win.locator('.markers-panel .monaco-list-row').allTextContents(); };
+                const rows = () => win.locator('.markers-panel .monaco-list-row').allTextContents().catch(() => []);
+                // the filter applies a moment after the text changes: until no file row of the other file is left
+                const problems = async (file, other) => {
+                    await filter.fill(file);
+                    await ctx.waitFor(async () => !(await rows()).some(row => row.startsWith(other)), 5, 250);
+                    return rows();
+                };
                 // the server's own entry (the build's names the project file): its full-solution analysis has run
                 const live = rows => rows.some(row => /CS0168/.test(row) && !/\.csproj\]/.test(row));
-                ctx.record('core-warning-listed', await ctx.waitFor(async () => live(await problems('CoreWarning.cs')), 120, 500), json(await problems('CoreWarning.cs')));
+                ctx.record('core-warning-listed', await ctx.waitFor(async () => live(await problems('CoreWarning.cs', 'WorkerWarning.cs')), 120, 500), json(await problems('CoreWarning.cs', 'WorkerWarning.cs')));
                 // the server analyses project by project; before #64's Reload Window Shop.Worker's came within a second of Shop.Core's: none
                 // may come within 5 s
-                const workerShowed = await ctx.waitFor(async () => (await problems('WorkerWarning.cs')).length > 0, 5, 500);
-                ctx.record('no-worker-warning', !workerShowed, json(await problems('WorkerWarning.cs')));
+                const workerShowed = await ctx.waitFor(async () => (await problems('WorkerWarning.cs', 'CoreWarning.cs')).length > 0, 5, 500);
+                ctx.record('no-worker-warning', !workerShowed, json(await problems('WorkerWarning.cs', 'CoreWarning.cs')));
                 await filter.fill('');
                 await win.keyboard.press('Control+Shift+m');
             },
