@@ -3,7 +3,9 @@
 // assertion under a slug made from its label (the label exactly as assertions.json has it, `#2` included), so that the step declares,
 // records and maps the same text. Through `ctx` only (no lib.mjs or Playwright import: list-ids.mjs imports the chapters under jest).
 import { exec } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
 import { homeEnv, recorded } from '../steps-lib.mjs';
@@ -89,3 +91,87 @@ export function tools(ctx) {
     };
     return { until, eventually, formText, openForm, contextsListed, commandLine, choose, selected, runButton, closed, terminal, terminalText, taskEnded, recordTerminal };
 }
+
+/**
+ * Publish to Azure App Service against a stand-in (as check-publish.mjs and capture.sh): Azure Resource Manager and the apps' Kudu on one
+ * local server with invented subscriptions and apps, the Azure CLI's sign-in by a stand-in `az` first in VS Code's PATH, a stand-in
+ * xdg-open for the site (the desktop's browser must not open; it writes down the URLs it gets). VS Code gets the addresses at its start
+ * (chapter 8's launch), so the port and the folder are fixed for the run; the server and `az` are made by the step that needs them.
+ * Chapter 8 and its part 08c-publish.mjs share it (this module is loaded once per run).
+ */
+export const AZURE_PORT = 41000 + (process.pid % 2000);
+export const AZURE_URL = `http://127.0.0.1:${AZURE_PORT}`;
+export const FAKE_BIN = join(tmpdir(), `shinobi-chain-fake-az-${process.pid}`);
+export const AZURE_ENV = {
+    SHINOBI_AZURE_ARM_URL: `${AZURE_URL}/arm`, SHINOBI_AZURE_KUDU_URL: `${AZURE_URL}/kudu/{host}`,
+    PATH: `${FAKE_BIN}${delimiter}${process.env.PATH}`, ...(process.platform === 'linux' ? { BROWSER: join(FAKE_BIN, 'xdg-open') } : {}),
+};
+/** The site opener writes down what it got (Linux only: elsewhere only VS Code's question is seen) */
+export const RECORDS_BROWSER = process.platform === 'linux';
+export const openedUrls = () => read(join(FAKE_BIN, 'opened-urls.log'));
+export const AZURE_PROD = 'b3f6a1c2-4d5e-4f60-9a7b-1c2d3e4f5a6b';
+export const AZURE_DEV = 'e7c1d2b3-8a9f-4e10-b2c3-d4e5f6a7b8c9';
+const azureSite = (sub, group, name, kind) => ({
+    id: `/subscriptions/${sub}/resourceGroups/${group}/providers/Microsoft.Web/sites/${name}`, name, kind, location: 'West Europe',
+    properties: { resourceGroup: group, defaultHostName: `${name}.azurewebsites.net`, hostNameSslStates: [
+        { name: `${name}.azurewebsites.net`, hostType: 'Standard' }, { name: `${name}.scm.azurewebsites.net`, hostType: 'Repository' }] },
+});
+export const AZURE_SITES = {
+    [AZURE_PROD]: [azureSite(AZURE_PROD, 'contoso-shop-rg', 'contoso-shop', 'app,linux'), azureSite(AZURE_PROD, 'contoso-shop-rg', 'contoso-shop-staging', 'app,linux'),
+        azureSite(AZURE_PROD, 'contoso-shop-rg', 'contoso-shop-jobs', 'functionapp,linux'), azureSite(AZURE_PROD, 'contoso-tools-rg', 'contoso-status', 'app,linux'),
+        azureSite(AZURE_PROD, 'contoso-legacy-rg', 'contoso-intranet', 'app')],
+    [AZURE_DEV]: [azureSite(AZURE_DEV, 'contoso-dev-rg', 'contoso-shop-dev', 'app,linux')],
+};
+/** The Azure CLI's token (its upn names the account) */
+export const AZURE_TOKEN = `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify({ upn: 'alex.morgan@contoso.com' })).toString('base64url')}.sig`;
+let azure;
+/**
+ * The stand-in for Azure (ARM and Kudu) and the stand-in `az` (signed in as alex.morgan@contoso.com). Its state: `deployed` counts the
+ * finished zip deploys, `uploads` what Kudu received ({ host, query, authorization, type, body }), `refuse` makes Kudu answer 403
+ */
+export async function startAzure() {
+    if (azure) return azure;
+    mkdirSync(FAKE_BIN, { recursive: true });
+    const answer = JSON.stringify({ accessToken: AZURE_TOKEN, subscription: AZURE_PROD, tenant: 't', tokenType: 'Bearer' });
+    if (process.platform === 'win32') writeFileSync(join(FAKE_BIN, 'az.cmd'), `@echo ${answer}\r\n`);
+    else {
+        writeFileSync(join(FAKE_BIN, 'az'), `#!/bin/sh\necho '${answer}'\n`, { mode: 0o755 });
+        writeFileSync(join(FAKE_BIN, 'xdg-open'), `#!/bin/sh\necho "$@" >> '${join(FAKE_BIN, 'opened-urls.log')}'\n`, { mode: 0o755 });
+    }
+    const state = { deployed: 0, polls: 0, uploads: [], refuse: false };
+    const server = createServer((req, res) => {
+        const url = new URL(req.url, 'http://x');
+        const send = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(body)); };
+        if (url.pathname === '/arm/subscriptions') return send(200, { value: [
+            { subscriptionId: AZURE_PROD, displayName: 'Contoso Production', state: 'Enabled', tenantId: 't' },
+            { subscriptionId: AZURE_DEV, displayName: 'Contoso Sandbox', state: 'Enabled', tenantId: 't' }] });
+        const list = /^\/arm\/subscriptions\/([^/]+)\/providers\/Microsoft\.Web\/sites$/.exec(url.pathname);
+        if (list) return send(200, { value: AZURE_SITES[list[1]] ?? [] });
+        const found = Object.values(AZURE_SITES).flat().find(site => url.pathname === `/arm${site.id}`);
+        if (found) return send(200, found);
+        const deploy = /^\/kudu\/([^/]+)\/api\/zipdeploy$/.exec(url.pathname);
+        if (deploy && req.method === 'POST') {
+            const chunks = [];
+            req.on('data', chunk => chunks.push(chunk));
+            req.on('end', () => {
+                state.uploads.push({ host: deploy[1], query: url.search, authorization: req.headers.authorization, type: req.headers['content-type'], body: Buffer.concat(chunks) });
+                if (state.refuse) return send(403, { Message: 'Authorization failed for this request.' });
+                state.polls = 0;
+                return send(202, {}, { Location: `${AZURE_URL}/kudu/${deploy[1]}/api/deployments/latest` });
+            });
+            return undefined;
+        }
+        if (/^\/kudu\/[^/]+\/api\/deployments\/latest$/.test(url.pathname)) {
+            if (++state.polls < 3) return send(202, { complete: false, status: 1, progress: 'Extracting the zip' });
+            state.deployed++;
+            return send(200, { complete: true, status: 4, status_text: '' });
+        }
+        return send(404, { error: { code: 'NotFound', message: `no ${url.pathname}` } });
+    });
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(AZURE_PORT, '127.0.0.1', resolve); });
+    azure = { state, close: () => { server.closeAllConnections?.(); server.close(); azure = undefined; } };
+    return azure;
+}
+/** Stops the stand-in (a step that is done with it) */
+export const stopAzure = () => azure?.close();
+process.once('exit', () => { azure?.close(); rmSync(FAKE_BIN, { recursive: true, force: true }); });
