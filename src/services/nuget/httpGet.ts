@@ -76,7 +76,8 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
     return new Promise<HttpResult>((resolve, reject) => {
         // Node keeps connections alive: a server that closes an idle one just as the next request is written on it ends that request
         // with "socket hang up" (ECONNRESET) before any answer, which is not the feed failing; such a request is sent again once on a
-        // new connection, as Node's documentation advises (seen on Windows: the feed-health check then took the feed for down)
+        // connection of its own (not the pool's, whose other idle connections the server may have closed too), as Node's documentation
+        // advises (seen on Windows: the feed-health check then took the feed for down)
         let resent = false;
         const get = (target: URL, headers: Record<string, string>, redirectsLeft: number): void => {
             const client = target.protocol === 'http:' ? http : target.protocol === 'https:' ? https : undefined;
@@ -90,6 +91,7 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
                 path: target.pathname + target.search,
                 method: 'GET',
                 headers,
+                ...(resent ? { agent: false } : {}),
             }, response => {
                 const status = response.statusCode ?? 0;
                 const location = response.headers['location'];

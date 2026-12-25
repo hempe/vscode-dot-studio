@@ -39,6 +39,19 @@ describe('httpGet (review A4-13)', () => {
         expect(requests).toBe(3);
     });
 
+    it('asks again on a connection of its own, not on another kept-alive one the server closed too (Windows CI 51691544055)', async () => {
+        // Two requests at once leave two idle connections in Node's pool; the server closes both. The request sent again must not take the
+        // second stale one
+        const answered = new WeakSet<net.Socket>();
+        const base = await serve((req, res) => {
+            if (answered.has(req.socket)) { req.socket.destroy(); return; }
+            answered.add(req.socket);
+            setTimeout(() => res.end('ok'), 20);
+        });
+        await Promise.all([httpGet(`${base}/a`, { headers: {} }), httpGet(`${base}/b`, { headers: {} })]);
+        expect((await httpGet(`${base}/c`, { headers: {} })).body).toBe('ok');
+    });
+
     it('does not ask again when a new connection is closed (the feed is really failing)', async () => {
         let requests = 0;
         const base = await serve(req => { requests++; req.socket.destroy(); });
