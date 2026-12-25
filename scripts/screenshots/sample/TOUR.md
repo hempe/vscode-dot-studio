@@ -1185,6 +1185,73 @@ Each starts in a folder of its own (not this one).
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
 
+### The window offline; feeds that hang, answer slowly or refuse (S-offline)
+
+<a id="s-offline"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Offline.slnx (App with Feed.Lib 1.0.0) in place of the sample; the feeds stopped.
+
+- **S-offline.1** Contoso with a gRPC reference in Shop.Web, restored (dotnet has the network, the window not); every request of the window recorded from here on
+  - Do: Add `<Protobuf Include="Protos/greet.proto" GrpcServices="Client" />` and the proto file to Shop.Web; `dotnet restore Contoso.slnx`.
+  - Expect: The solution restores.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.2** The Solution Explorer loaded again while recorded: the codicon font is loaded, the chevrons show
+  - Do: Switch to the **Explorer** and back to the **Solution Explorer**; expand Shop.Core's Analyzers, Packages, Orders and Shop.Web's Connected Services, Properties, Pages.
+  - Expect: The codicon font is loaded; every row that opens shows its chevron.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.3** Seti: files show the theme's glyphs (its font loaded), the rows no theme covers VS Code's codicons
+  - Do: (`workbench.iconTheme`: Seti)
+  - Expect: .cs, .json and .cshtml files show Seti's glyphs; the solution, projects, Dependencies and the rest show codicons.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.4** Minimal (Visual Studio Code): files and folders show its pictures, from VS Code and not the internet; Properties is a folder there
+  - Do: Set `workbench.iconTheme` to **Minimal (Visual Studio Code)**.
+  - Expect: Folders and files show Minimal's pictures; the built-in rows keep their codicons.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.5** Default Light Modern: the built-in rows keep their codicons, each with a contrast of at least 3:1 to the side bar
+  - Do: Set `workbench.colorTheme` to **Default Light Modern**.
+  - Expect: The solution, projects, Dependencies and its categories, Properties, Connected Services, analyzers and gRPC references keep their icons, visible against the side bar.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.6** Default High Contrast: the built-in rows keep their codicons, each with a contrast of at least 3:1 to the side bar
+  - Do: Set `workbench.colorTheme` to **Default High Contrast**.
+  - Expect: The solution, projects, Dependencies and its categories, Properties, Connected Services, analyzers and gRPC references keep their icons, visible against the side bar.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.7** Nothing from the internet: the recording saw the Solution Explorer's webview load, no request of a webview left the machine, none went to api.iconify.design
+  - Do: (the window's requests since S-offline.1, recorded by VS Code's main process)
+  - Expect: No request of a webview goes to the internet; none to api.iconify.design.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.8** The sample replaced by Offline.slnx (App with Feed.Lib 1.0.0); Feed.Lib 1.0.0/2.0.0 and Feed.Other 1.0.0 packed for the company feed
+  - Do: Replace the folder's content with Offline.slnx and App (Feed.Lib 1.0.0); pack Feed.Lib 1.0.0, 2.0.0 and Feed.Other 1.0.0.
+  - Expect: The packages are ready for the feeds of the next steps.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-offline.9** hang: the only feed never answers, the solution not restored: the tree and Installed at once (#199); one timeout, then the feed is named; Browse fails at once; Refresh brings everything back once the feed answers
+  - Do: Name a feed that accepts and never answers; open the solution (not restored) and its NuGet manager: **Installed**, **Updates**; wait; **Browse** "Feed"; let the feed answer, **Refresh** in the banner.
+  - Expect: Installed lists Feed.Lib with "Loading details...", Updates says "Checking 1 package source..."; after the timeout "Company did not answer within 30 s"; Browse fails at once with those words; after Refresh the lists and the search work.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-offline.10** slow: a feed that answers after 20 s is waited for, no problem shown; Browse finds its packages
+  - Do: Name a feed that answers after 20 s; open the NuGet manager; **Browse** "Feed".
+  - Expect: The lists come, no problem is named; Browse finds Feed.Other.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-offline.11** mixed: one feed answers 500, one is https on a port without TLS, one works: its packages are found, the two others named with the reason in words
+  - Do: Name a feed that answers 500 (Broken), the working feed by https (Mirror) and by http (Company); open the NuGet manager; **Browse** "Feed"; **Updates**.
+  - Expect: "Broken answered with an error (HTTP 500)", "Mirror TLS (https) failed: wrong version number", no word of Company; Feed.Other found, Feed.Lib 2.0.0 offered.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-offline.12** credentials: the feed refuses the extension's first two requests (401), then works: the 401 names the feed; Refresh brings complete lists, no problem stays
+  - Do: Name a feed that refuses the extension's first two requests; open the NuGet manager; **Refresh**; **Updates**.
+  - Expect: "'Company' needs credentials"; after Refresh no problem is named, Updates offers Feed.Lib 2.0.0.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-offline.13** install: the feed stops answering after the package was chosen: the tree answers meanwhile; Install ends with a message that says why; the manager is usable again
+  - Do: Browse **Feed.Other**, select it; the feed stops answering; **Install**.
+  - Expect: The tree answers; "Failed to install Feed.Other" names NU1301 or the time limit, not "Check logs"; Install or Uninstall works again.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-offline.14** cancel (#198): Install while the feed hangs: the manager's Cancel ends it at once and says so, the project file is as it was, no restore left running, the manager usable again
+  - Do: Browse **Feed.Other**, select it; the feed stops answering; **Install**; **Cancel** in the manager.
+  - Expect: "Installing Feed.Other was cancelled; the project files are as they were."; App.csproj as before; no failure reported.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-offline.15** Clean-up: the feeds stopped, their folder gone
+  - Do: (the feeds stopped)
+  - Expect: Nothing is left beside the workspace.
+
 ### The Open VSX C# extension (S-open-vsx-csharp)
 
 <a id="s-open-vsx-csharp"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built with the Open VSX C# extension, Order.cs as in the sample.
