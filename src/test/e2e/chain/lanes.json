@@ -9,6 +9,7 @@
     "and estimates (est) from the step budgets for chapters not in that run; the integrator rewrites budgets after each Windows run.",
     "S-tree-* and S-fsharp-order (P2): step minutes of the package's Linux runs and of Windows run 51699360391 (commit 8b0cf7d2).",
     "windowsLaneWall and the Windows step minutes of the main chapters and side tours: run 51705131348 (commit 85b1fc48).",
+    "P8's side tours and chapter 7 with its parts b-e: Linux step minutes of P8's run 82f53931 (the vsdbg tours did not run there).",
     "Chapters 3 and 10 with P3's parts and S-configurations: Linux b508c9bd / 5f3807cb, Windows run 51709236308 (P3's own dispatch)."
   ],
   "start": {
@@ -55,8 +56,8 @@
       "chapters": "7",
       "budget": {
         "linux": 35,
-        "windows": 35,
-        "macos": 50
+        "windows": 45,
+        "macos": 60
       },
       "env": {
         "PW_TFM": "net10.0"
@@ -102,15 +103,29 @@
       "why": "P2's Solution Explorer side tours (the old tree checks): about 19 step minutes on Windows (run 51699360391), 13 on Linux; in the side lane they would have pushed it from 18 to about 40 of its 40 minutes"
     },
     {
+      "name": "debug",
+      "chapters": "S-debug-console,S-exceptions-vsdbg,S-blazor,S-startup-profiles,S-inline-values,S-dotnet-watch",
+      "csharp": "microsoft,open-vsx",
+      "env": {
+        "PW_TFM": "net10.0"
+      },
+      "budget": {
+        "linux": 45,
+        "windows": 60,
+        "macos": 70
+      },
+      "why": "P8's debugger side tours: vsdbg only in Microsoft's VS Code (CODE_EXECUTABLE, which CI always has), so S-debug-console, S-exceptions-vsdbg and S-blazor's Microsoft steps run only here; S-blazor also starts the Open VSX extension, hence both; the apps stay on net10.0 as chapter 7's (#132). Linux about 18 step minutes without the vsdbg tours (P8's run 82f53931), Windows estimated"
+    },
+    {
       "name": "open-vsx-csharp",
-      "chapters": "S-open-vsx-csharp",
+      "chapters": "S-open-vsx-csharp,S-debug-console-open-vsx,S-exceptions-netcoredbg,S-exceptions-chinese",
       "csharp": "open-vsx",
       "budget": {
-        "linux": 20,
-        "windows": 15,
-        "macos": 25
+        "linux": 30,
+        "windows": 35,
+        "macos": 45
       },
-      "why": "the Open VSX C# extension installed beside Microsoft's would be linked into every chapter with { csharp: true }: a job of its own installs only it"
+      "why": "the Open VSX C# extension installed beside Microsoft's would be linked into every chapter with { csharp: true }: a job of its own installs only it; P8's netcoredbg tours (Debug Console, Exception Settings, its Chinese tab) need only this extension too"
     }
   ],
   "skip": {
@@ -124,7 +139,7 @@
       "4": 5,
       "5": 1.3,
       "6": 1.3,
-      "7": 3.7,
+      "7": 4.7,
       "8": 6.4,
       "9": 2.6,
       "10": 1.2,
@@ -144,48 +159,65 @@
       "S-tree-port": 4.1,
       "S-tree-review": 3.4,
       "S-tree-solutions": 0.2,
+      "S-exceptions-netcoredbg": 5.3,
+      "S-exceptions-chinese": 0.1,
+      "S-debug-console-open-vsx": 1.6,
+      "S-inline-values": 1.2,
+      "S-dotnet-watch": 2.7,
+      "S-startup-profiles": 9.0,
+      "S-blazor": 5.5,
       "S-configurations": 10.0
     },
     "windows": {
-      "1": 0.7,
-      "2": 4.4,
+      "1": 0.4,
+      "2": 3.6,
       "3": 19.5,
       "4": 3.8,
       "5": 1.0,
       "6": 1.3,
-      "7": 4.1,
-      "8": 5.2,
+      "7": 11.4,
+      "8": 5.1,
       "9": 2.4,
       "10": 6.4,
-      "11": 3.5,
+      "11": 3.9,
       "S-any-project-types": 0.2,
-      "S-temporary-solution": 0.4,
+      "S-temporary-solution": 0.3,
       "S-fsharp-order": 0.7,
       "S-ef6": 0.4,
       "S-code-coverage": 2.8,
       "S-test-frameworks": 1.0,
-      "S-chinese": 1.9,
-      "S-microsoft-csharp": 1.6,
-      "S-open-vsx-csharp": 1.9,
-      "S-tree-basics": 3.1,
-      "S-tree-items": 2.2,
-      "S-tree-menus": 3.4,
-      "S-tree-port": 5.2,
-      "S-tree-review": 3.5,
-      "S-tree-solutions": 0.3,
+      "S-chinese": 7.8,
+      "S-microsoft-csharp": 1.9,
+      "S-open-vsx-csharp": 1.7,
+      "S-tree-basics": 3.3,
+      "S-tree-items": 2.4,
+      "S-tree-menus": 3.5,
+      "S-tree-port": 5.6,
+      "S-tree-review": 3.6,
+      "S-tree-solutions": 0.4,
+      "S-debug-console": 3.7,
+      "S-exceptions-vsdbg": 5.6,
+      "S-blazor": 3.9,
+      "S-startup-profiles": 0.0,
+      "S-inline-values": 1.3,
+      "S-dotnet-watch": 5.4,
+      "S-debug-console-open-vsx": 1.7,
+      "S-exceptions-netcoredbg": 5.4,
+      "S-exceptions-chinese": 0.1,
       "S-configurations": 13.3
     },
     "windowsLaneWall": {
-      "3-10": 6.3,
-      "4-5-6": 8.5,
-      "7": 9.0,
-      "8": 6.5,
-      "9-11": 8.3,
-      "open-vsx-csharp": 2.9,
-      "side": 10.3,
-      "start": 5.6,
-      "tree": 20.4,
-      "run": "51705131348 (commit 85b1fc48): minutes of each lane's chain run (summary.json seconds); Windows budgets about 2-2.5x these"
+      "3-10": 6.9,
+      "4-5-6": 8.3,
+      "7": 16.4,
+      "8": 6.3,
+      "9-11": 8.8,
+      "debug": 21.6,
+      "open-vsx-csharp": 10.1,
+      "side": 16.7,
+      "start": 4.7,
+      "tree": 22.1,
+      "run": "51716956906 (commit deb8ed8a): minutes of each lane's chain run (summary.json seconds); Windows budgets about 2-2.5x these"
     }
   }
 }
