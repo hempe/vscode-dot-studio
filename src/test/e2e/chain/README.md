@@ -329,6 +329,20 @@ scaffolder, Identity, a new DbContext with PostgreSQL and SQL Server, a net8.0 p
 `side/scaffolding-more.mjs` (S-scaffolding-more: Razor View, the minimal API endpoints, Razor Components); `side/ef6.mjs` goes on
 with S-ef6.3-S-ef6.7 (Enable Migrations' Run, Add Migration, the script, a project with both Entity Frameworks).
 
+The NuGet checks (migration package P4) continue chapter 4 in parts, each moved in nearly as the check was:
+
+- `scenario/04c-nuget-more.mjs`: include prerelease, updates from the tree, transitive packages, NuGet in project files.
+- `scenario/04d-nuget-manager.mjs`: the NuGet manager on Contoso with a .NET Framework project, other versions to consolidate and
+  vulnerable packages.
+- `scenario/04e-nuget-sources.mjs`: the Sources tab against local feeds and a machine-wide config (on Windows CI in Program Files).
+- `scenario/04f-dotnet-tools.mjs`: Manage .NET Tools against a local feed that needs credentials.
+
+Two side tours run in their own lane `nuget`:
+
+- `side/feeds.mjs` (S-feeds): local feeds on the central packages fixture: Directory.Packages.props' hints, Block Updates, NuGet config
+  offers, private feed icons.
+- `side/advisories.mjs` (S-advisories): vulnerability data from a local feed on a solution shaped like Acme.
+
 ## Chapters 5, 6 and 9 (CM4)
 
 `scenario/05-project-settings.mjs`, `scenario/06-tests.mjs` and `scenario/09-refactorings.mjs` start from chapter 2's checkpoint with the

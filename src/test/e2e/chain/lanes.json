@@ -15,7 +15,8 @@
     "P9 side tours: Windows step minutes of run 51722674491 (12.8 min in all).",
     "Chapter 8 and P10's side tours: Linux step minutes of P10's runs c08de566.",
     "Chapter 5 with P6's parts: Linux 01ac868e (511 s).",
-    "Chapter 8, the ef lane and chapter 5: Windows step minutes of runs 51723732615 (P10) and 51724063820 (P6)."
+    "Chapter 8, the ef lane and chapter 5: Windows step minutes of runs 51723732615 (P10) and 51724063820 (P6).",
+    "Chapter 4 with P4's parts, S-feeds and S-advisories: Linux step minutes of P4's run b01ec365."
   ],
   "start": {
     "name": "start",
@@ -55,7 +56,7 @@
         "windows": 30,
         "macos": 50
       },
-      "why": "chapter 4 (with P4's parts about 7 step minutes on Linux) and chapter 6; chapter 5 got its own lane with P6"
+      "why": "chapter 4 with P4's parts 04c-04f: about 7 step minutes on Linux (b01ec365), 8.3 lane minutes on Windows before them"
     },
     {
       "name": "5",
@@ -107,6 +108,16 @@
         "macos": 50
       },
       "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
+    },
+    {
+      "name": "nuget",
+      "chapters": "S-feeds,S-advisories",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P4's NuGet side tours: S-feeds 8.7 and S-advisories 2.1 step minutes on Linux (b01ec365); local feeds, a throwaway HOME, Program Files' NuGet config on Windows CI"
     },
     {
       "name": "ef",
@@ -172,7 +183,7 @@
       "1": 0.4,
       "2": 3.2,
       "3": 9.8,
-      "4": 5,
+      "4": 7.0,
       "5": 8.5,
       "6": 1.3,
       "7": 4.7,
@@ -207,7 +218,9 @@
       "S-scaffolding": 4.5,
       "S-scaffolding-more": 2.2,
       "S-reverse-engineer": 0.7,
-      "S-ef-library-startup": 0.6
+      "S-ef-library-startup": 0.6,
+      "S-feeds": 8.7,
+      "S-advisories": 2.1
     },
     "windows": {
       "1": 0.4,
