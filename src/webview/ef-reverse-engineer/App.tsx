@@ -6,6 +6,7 @@ import {
 import { Select } from '../shared/Select';
 import { ButtonBar } from '../shared/Wizard';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface ReverseEngineerApi {
     postMessage(message: ReverseEngineerRequest): void;
@@ -49,47 +50,39 @@ export const App: React.FC<{ api: ReverseEngineerApi }> = ({ api }) => {
     const submitted = useRef(false);
     const initRef = useRef<ReverseEngineerInit | undefined>(undefined);
 
-    useEffect(() => {
-        const listener = (event: MessageEvent<ReverseEngineerMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'init':
-                    initRef.current = message.payload;
-                    setInit(message.payload);
-                    setProvider(message.payload.provider);
-                    setConnectionString(message.payload.connectionString);
-                    setOptions(message.payload.options);
-                    break;
-                case 'browsed':
-                    setConnectionString(message.connectionString);
-                    break;
-                case 'objects': {
-                    // The objects the configuration selects; a new one: all tables and views (procedures and functions are picked by hand)
-                    const fromFile = new Set((initRef.current?.selection ?? []).map(key));
-                    const found = message.objects;
-                    setObjects(found);
-                    setSelected(new Set(found.filter(o => fromFile.size > 0 ? fromFile.has(key(o)) : o.type === 'table' || o.type === 'view').map(key)));
-                    setOptions(current => current && !current.contextName ? { ...current, contextName: message.contextName } : current);
-                    setFilter('');
-                    setError(undefined);
-                    setPage('objects');
-                    break;
-                }
-                case 'busy':
-                    setBusy(message.busy);
-                    if (!message.busy) {
-                        submitted.current = false;
-                    }
-                    break;
-                case 'error':
-                    setError(message.message);
-                    submitted.current = false;
-                    break;
+    useHostMessages<ReverseEngineerMessage>({
+        init: message => {
+            initRef.current = message.payload;
+            setInit(message.payload);
+            setProvider(message.payload.provider);
+            setConnectionString(message.payload.connectionString);
+            setOptions(message.payload.options);
+        },
+        browsed: message => setConnectionString(message.connectionString),
+        objects: message => {
+            // The objects the configuration selects; a new one: all tables and views (procedures and functions are picked by hand)
+            const fromFile = new Set((initRef.current?.selection ?? []).map(key));
+            const found = message.objects;
+            setObjects(found);
+            setSelected(new Set(found.filter(o => fromFile.size > 0 ? fromFile.has(key(o)) : o.type === 'table' || o.type === 'view').map(key)));
+            setOptions(current => current && !current.contextName ? { ...current, contextName: message.contextName } : current);
+            setFilter('');
+            setError(undefined);
+            setPage('objects');
+        },
+        busy: message => {
+            setBusy(message.busy);
+            if (!message.busy) {
+                submitted.current = false;
             }
-        };
-        window.addEventListener('message', listener);
+        },
+        error: message => {
+            setError(message.message);
+            submitted.current = false;
+        },
+    });
+    useEffect(() => {
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', listener);
     }, [api]);
 
     if (!init || !options) {

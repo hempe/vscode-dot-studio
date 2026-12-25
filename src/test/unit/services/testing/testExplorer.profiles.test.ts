@@ -1,7 +1,7 @@
 // The Test Explorer's run profiles carry translated names: VS Code shows them in "Execute Using Profile..." and the gutter's menu
 const mockProfiles: string[] = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => undefined };
     const items = { forEach: () => undefined, add: () => undefined, delete: () => undefined, get: () => undefined, replace: () => undefined, size: 0 };
     return {
@@ -19,8 +19,10 @@ jest.mock('vscode', () => {
         workspace: { workspaceFolders: undefined },
         window: {},
     };
-}, { virtual: true });
-jest.mock('../../../../core/i18n', () => ({ t: (text: string, ...args: unknown[]) => `zh:${args.reduce<string>((s, arg, i) => s.replace(`{${i}}`, String(arg)), text)}` }));
+});
+vi.mock('../../../../core/i18n', () => ({ t: (text: string, ...args: unknown[]) => `zh:${args.reduce<string>((s, arg, i) => s.replace(`{${i}}`, String(arg)), text)}` }));
+
+import { expect, it, vi } from "vitest";
 
 import { TestExplorer } from '../../../../services/testing/testExplorer';
 

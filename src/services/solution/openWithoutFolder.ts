@@ -22,7 +22,7 @@ function opensSolution(fsPath: string): boolean {
 }
 
 /** What opens for the file, and in which folder */
-async function whereItOpens(fsPath: string): Promise<{ target: string; folder: string }> {
+export async function whereItOpens(fsPath: string): Promise<{ target: string; folder: string }> {
     // A project of a solution in its folder or the one above opens with that solution, in the solution's folder (Visual Studio's search)
     const target = (PROJECT_FILE.test(fsPath) ? await solutionForProject(fsPath) : undefined) ?? fsPath;
     // A solution filter: the folder that also holds its solution

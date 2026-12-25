@@ -1,14 +1,19 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { DiagnosticsService } from '../../services/diagnostics/diagnosticsService';
+import { CollectedDiagnostics, DiagnosticsService, FileDiagnostics, ListedSeverity } from '../../services/diagnostics/diagnosticsService';
 import { DiagnosticScope, inScope } from '../../services/diagnostics/diagnosticsRollup';
 import { buildErrorRows, summarizeErrorList } from '../../services/diagnostics/errorList';
 import { affectsSeverityFilter, readSeverityFilter, toggleSeverity } from '../../services/diagnostics/diagnosticsFilter';
 import { SolutionService } from '../../services/solution/solutionService';
-import { ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext } from '../../types/errorList';
+import { ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext, errorListRequests } from '../../types/errorList';
+import { receive } from '../../types/messageSchema';
 import { ErrorListWebview } from './views/ErrorListWebview';
 import { t } from '../../core/i18n';
 import { ERROR_LIST_VIEW_ID } from '../../core/contextMenus';
+import { logger } from '../../core/logger';
+import { assertNever } from '../../core/assertNever';
+
+const log = logger('ErrorListViewProvider');
 
 export const ERROR_LIST_VIEW = ERROR_LIST_VIEW_ID;
 
@@ -19,7 +24,8 @@ const isWebUrl = (url: string) => /^https?:\/\//i.test(url);
 export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
     private _view?: vscode.WebviewView;
     private readonly _disposables: vscode.Disposable[] = [];
-    private _scope?: { readonly name: string; readonly scope: DiagnosticScope };
+    /** The Solution Explorer node the list is narrowed to, and the severity when the hint's count link for it was clicked (#93) */
+    private _scope?: { readonly name: string; readonly scope: DiagnosticScope; readonly severity?: ListedSeverity };
     /** The rows last sent to the webview, by id: what the context menu's commands act on */
     private _rows = new Map<string, ErrorListRow>();
 
@@ -41,7 +47,7 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
         this._view = view;
         view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this._extensionUri, 'out', 'webview')] };
         view.webview.html = ErrorListWebview.getHtmlForWebview(this._extensionUri, view.webview);
-        view.webview.onDidReceiveMessage((request: ErrorListRequest) => this._handle(request), undefined, this._disposables);
+        view.webview.onDidReceiveMessage(receive(errorListRequests, problem => log.warn(problem), (request: ErrorListRequest) => this._handle(request)), undefined, this._disposables);
         this._updateBadge();
     }
 
@@ -62,13 +68,14 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
             summary: summarizeErrorList(files),
             hasSolution: projects.length > 0,
             ...(this._scope ? { scope: this._scope.name } : {}),
+            ...(this._scope?.severity ? { scopeSeverity: this._scope.severity } : {}),
         };
         void this._view.webview.postMessage(message);
     }
 
-    /** Narrows the list to the files of a Solution Explorer node and shows it */
-    async showScope(name: string, scope: DiagnosticScope): Promise<void> {
-        this._scope = { name, scope };
+    /** Narrows the list to the files of a Solution Explorer node (and to one severity of them) and shows it */
+    async showScope(name: string, scope: DiagnosticScope, severity?: ListedSeverity): Promise<void> {
+        this._scope = { name, scope, ...(severity ? { severity } : {}) };
         this.refresh();
         await vscode.commands.executeCommand(`${ERROR_LIST_VIEW}.focus`);
     }
@@ -131,20 +138,32 @@ export class ErrorListViewProvider implements vscode.WebviewViewProvider, vscode
             case 'copyText':
                 await vscode.env.clipboard.writeText(request.text);
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     }
 
-    /** The diagnostics the list shows: all of them, or those of the node it was narrowed to */
-    private _scopedFiles(): Pick<DiagnosticsService, 'files'>['files'] {
-        const scope = this._scope?.scope;
-        return scope ? new Map([...this._diagnostics.files].filter(([file]) => inScope(file, scope))) : this._diagnostics.files;
+    /** The diagnostics the list shows: all of them, or those of the node it was narrowed to (only one severity of them from the hint's count link) */
+    private _scopedFiles(): CollectedDiagnostics {
+        if (!this._scope) {
+            return this._diagnostics.files;
+        }
+        const { scope, severity } = this._scope;
+        const files = [...this._diagnostics.files].filter(([file]) => inScope(file, scope));
+        return new Map(severity
+            ? files
+                .map(([file, found]): [string, FileDiagnostics] => [file, { ...found, diagnostics: found.diagnostics.filter(diagnostic => diagnostic.severity === severity) }])
+                .filter(([, found]) => found.diagnostics.length > 0)
+            : files);
     }
 
     /** The errors the list shows: of its scope, and none while the errors are toggled off */
     private _updateBadge(): void {
         if (this._view) {
             const errors = readSeverityFilter().errors ? summarizeErrorList(this._scopedFiles()).errors : 0;
-            this._view.badge = errors ? { value: errors, tooltip: t(errors === 1 ? '{0} error' : '{0} errors', errors) } : undefined;
+            // No errors: value 0, which VS Code doesn't show; set to undefined, VS Code 1.106 kept showing the last number
+            this._view.badge = { value: errors, tooltip: errors ? t(errors === 1 ? '{0} error' : '{0} errors', errors) : '' };
         }
     }
 

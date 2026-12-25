@@ -19,7 +19,7 @@ describe('the tree in the active configuration, from real MSBuild', () => {
         fs.cpSync(fixture, root, { recursive: true, filter: source => !/[\\/](bin|obj)$/.test(source) });
         projectPath = path.join(root, 'ConfigApp', 'ConfigApp.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     withDotnet('Debug and Release give different items and packages; switching back runs no MSBuild', async () => {
         let build: ProjectBuild = { configuration: 'Debug', platform: 'Any CPU' };

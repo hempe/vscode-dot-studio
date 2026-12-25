@@ -25,6 +25,8 @@ const ALLOWED = new Set<string>([
     'src/services/entityFramework/efCommands.ts: dotnet-ef', // a tool's package id, put into "Updating {0}..."
     'src/services/grpc/grpcReferenceService.ts: Client', // the GrpcServices values written to the project file
     'src/services/grpc/grpcReferenceService.ts: Server',
+    // A log line (log.warn), not shown: the file has a warn() of its own that shows a message, the test matches the name
+    'src/webview/providers/ReverseEngineerPanel.ts: Unknown message type:',
     'src/services/grpc/grpcReferenceService.ts: Both',
     'src/services/grpc/grpcReferenceService.ts: Protocol Buffers', // a product name (file dialog filter)
     'src/services/serviceReferences/serviceReferenceService.ts: gRPC', // a product name
@@ -42,7 +44,6 @@ const ALLOWED = new Set<string>([
     'src/services/nuget/convertToCentral.ts: `${entry.file.path}: ManagePackageVersionsCentrally false cannot be written (${written.outcome})`', // analyzeConversion refuses these files before
     'src/services/solution/nodeIdService.ts: `Failed to parse nodeId: ${error}`', // the tree's own ids
     'src/services/project/items/projectItemEdits.ts: `${target} is not inside the project folder ${projectDir}`', // a guard: its callers pass items of the project
-    'src/core/Solution.ts: `Project not found: ${projectPath}`', // a project of the tree
     'src/core/solutionFolderEditor.ts: The solution is not loaded',
     'src/core/solutionFolderEditor.ts: `Solution folder "${guid}" not found`',
     'src/core/solutionFolderEditor.ts: `Solution folder "${folderGuid}" not found`',

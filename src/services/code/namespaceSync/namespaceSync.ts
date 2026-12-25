@@ -38,9 +38,51 @@ function changeNamespaceAction(actions: SyncAction[]): SyncAction | undefined {
     return actions.find(a => CHANGE_NAMESPACE.test(a.title) && !/^Fix All/i.test(a.title) && a.command !== 'roslyn.client.fixAllCodeAction');
 }
 
+/** What became of one file: changed, left alone (without or with a namespace that differs from its folder's), or failed */
+type FileOutcome = { kind: 'changed' } | { kind: 'unchanged' } | { kind: 'mismatch' } | { kind: 'failed'; reason: string };
+
+/** Asks the server for the file's "Change namespace" action and applies it */
+async function syncFile(file: string, deps: SyncDeps): Promise<FileOutcome> {
+    try {
+        const declaration = await deps.parseNamespace(file);
+        if (!declaration) {
+            return { kind: 'unchanged' };
+        }
+
+        const action = changeNamespaceAction(await deps.codeActions(file, declaration.line, declaration.character));
+        if (!action) {
+            const expected = await deps.expectedNamespace(file);
+            if (expected && expected !== declaration.namespace) {
+                log.warn(`${file}: namespace ${declaration.namespace} differs from ${expected}, but the server offers no fix`);
+                return { kind: 'mismatch' };
+            }
+            return { kind: 'unchanged' };
+        }
+        if (!action.edit) {
+            return { kind: 'failed', reason: 'the language server returned no edit' };
+        }
+        if (!await deps.applyAndSave(action)) {
+            return { kind: 'failed', reason: 'the edit could not be applied' };
+        }
+
+        // asked once more, not looped: an action that stays offered would otherwise never end
+        if (changeNamespaceAction(await deps.codeActions(file, declaration.line, declaration.character))) {
+            return { kind: 'failed', reason: 'namespace still does not match' };
+        }
+        log.info(`${file}: ${action.title}`);
+        return { kind: 'changed' };
+    } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        log.error(`${file}: ${reason}`);
+        return { kind: 'failed', reason };
+    }
+}
+
 /**
  * Applies the server's "Change namespace to ..." action to each file, strictly one after the other: the edit also
- * rewrites references in other files, so the next file must be asked after the previous edit is saved
+ * rewrites references in other files, so the next file must be asked after the previous edit is saved. A file whose namespace
+ * differs from its folder's but got no fix is asked once more at the end: right after the start the server can still be loading its
+ * project (the file is a miscellaneous one until then and gets no fix) while the files after it get theirs (Windows CI, 2026-12-25)
  */
 export async function syncNamespaces(
     files: string[],
@@ -49,52 +91,40 @@ export async function syncNamespaces(
     onFile?: (index: number, total: number, file: string) => void
 ): Promise<SyncResult> {
     const result: SyncResult = { changed: [], unchanged: 0, failed: [], cancelled: false, mismatches: 0 };
+    const count = (file: string, outcome: FileOutcome) => {
+        if (outcome.kind === 'changed') {
+            result.changed.push(file);
+        } else if (outcome.kind === 'failed') {
+            result.failed.push({ file, reason: outcome.reason });
+        } else {
+            result.unchanged++;
+            if (outcome.kind === 'mismatch') {
+                result.mismatches++;
+            }
+        }
+    };
 
+    const withoutFix: string[] = [];
     for (const [index, file] of files.entries()) {
         if (token?.isCancellationRequested) {
             result.cancelled = true;
             break;
         }
         onFile?.(index + 1, files.length, file);
-
-        try {
-            const declaration = await deps.parseNamespace(file);
-            if (!declaration) {
-                result.unchanged++;
-                continue;
-            }
-
-            const action = changeNamespaceAction(await deps.codeActions(file, declaration.line, declaration.character));
-            if (!action) {
-                result.unchanged++;
-                const expected = await deps.expectedNamespace(file);
-                if (expected && expected !== declaration.namespace) {
-                    log.warn(`${file}: namespace ${declaration.namespace} differs from ${expected}, but the server offers no fix`);
-                    result.mismatches++;
-                }
-                continue;
-            }
-            if (!action.edit) {
-                result.failed.push({ file, reason: 'the language server returned no edit' });
-                continue;
-            }
-            if (!await deps.applyAndSave(action)) {
-                result.failed.push({ file, reason: 'the edit could not be applied' });
-                continue;
-            }
-
-            // asked once more, not looped: an action that stays offered would otherwise never end
-            if (changeNamespaceAction(await deps.codeActions(file, declaration.line, declaration.character))) {
-                result.failed.push({ file, reason: 'namespace still does not match' });
-                continue;
-            }
-            log.info(`${file}: ${action.title}`);
-            result.changed.push(file);
-        } catch (error) {
-            const reason = error instanceof Error ? error.message : String(error);
-            log.error(`${file}: ${reason}`);
-            result.failed.push({ file, reason });
+        const outcome = await syncFile(file, deps);
+        // A single file: nothing in between gives the server time (syncFileNamespace waits on its own)
+        if (outcome.kind === 'mismatch' && files.length > 1) {
+            withoutFix.push(file);
+        } else {
+            count(file, outcome);
         }
+    }
+
+    for (const file of withoutFix) {
+        if (token?.isCancellationRequested) {
+            result.cancelled = true;
+        }
+        count(file, result.cancelled ? { kind: 'mismatch' } : await syncFile(file, deps));
     }
     return result;
 }

@@ -10,7 +10,7 @@ import { UnloadedProjects } from './unloadedProjects';
 import { UnloadedVisibility, hidesUnloaded } from './unloadedVisibility';
 import { ShowAllFiles } from './showAllFiles';
 import { projectsNeedingUnloaded } from './projectDependencies';
-import { DebugConfigService } from '../debug/debugConfigService';
+import { hasLaunchProfileChoice } from '../debug/launch/launchProfiles';
 import { NodeIdString } from '../../types/nodeId';
 import { configFileNames } from '../../types/efptConfigFiles';
 
@@ -205,7 +205,7 @@ export class SolutionTreeService {
                         // Any project can be the startup project, as in Visual Studio (#135): only one that can start gets its launch items
                         if (itemNode.isStartupProject) {
                             itemNode.contextValue = projectInstance.isExecutable
-                                ? DebugConfigService.hasLaunchProfileChoice(absolutePath) ? STARTUP_PROJECT_WITH_PROFILES : STARTUP_PROJECT
+                                ? hasLaunchProfileChoice(absolutePath) ? STARTUP_PROJECT_WITH_PROFILES : STARTUP_PROJECT
                                 : projectInstance.isLibrary ? STARTUP_LIBRARY : STARTUP_NOT_STARTABLE;
                         } else {
                             itemNode.contextValue = projectInstance.isExecutable ? EXECUTABLE_PROJECT

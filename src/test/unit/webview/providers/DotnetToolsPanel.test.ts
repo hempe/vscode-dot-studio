@@ -10,6 +10,8 @@ interface FakePanel {
 }
 const mockPanels: FakePanel[] = [];
 const mockState = {
+    cancellable: [] as boolean[],
+    cancel: [] as (() => void)[],
     solution: true as boolean,
     infos: [] as string[],
     opened: [] as string[],
@@ -19,7 +21,7 @@ const mockState = {
     result: { code: 0, output: 'done' },
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: () => {
             const received: Listener[] = [];
@@ -47,7 +49,10 @@ jest.mock('vscode', () => ({
             mockPanels.push(panel);
             return panel;
         },
-        withProgress: (_options: unknown, task: () => Promise<unknown>) => task(),
+        withProgress: (options: { cancellable?: boolean }, task: (progress: unknown, token: unknown) => Promise<unknown>) => {
+            mockState.cancellable.push(!!options.cancellable);
+            return task({ report: () => undefined }, { onCancellationRequested: (listener: () => void) => { mockState.cancel.push(listener); return { dispose() {} }; } });
+        },
         showInformationMessage: async (message: string) => { mockState.infos.push(message); },
         showTextDocument: async (uri: { fsPath: string }) => { mockState.opened.push(uri.fsPath); },
     },
@@ -57,39 +62,46 @@ jest.mock('vscode', () => ({
     Uri: { file: (fsPath: string) => ({ fsPath }), joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }) },
     ViewColumn: { Active: -1 },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
+}));
 
-jest.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html></html>' } }));
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html></html>' } }));
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => mockState.solution ? { solutionPath: '/s/App.sln' } : undefined, onDidChangeActiveSolution: () => ({ dispose() {} }) },
 }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ workspaceFolderOf: () => ({ uri: { fsPath: '/s' } }) }));
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
-jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { clearCaches: async () => undefined } }));
-jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: {} }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ workspaceFolderOf: () => ({ uri: { fsPath: '/s' } }) }));
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
+vi.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: {} }));
+vi.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: async () => undefined, onNuGetCachesInvalidated: () => () => undefined }));
+vi.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: {} }));
 let mockInstallDone: ((result: unknown) => void) | undefined;
-jest.mock('../../../../services/tools/dotnetTools', () => ({
-    installTool: (id: string, scope: string, options: { version?: string }) => {
+vi.mock('../../../../services/tools/dotnetTools', () => ({
+    installTool: (id: string, scope: string, options: { version?: string; signal?: AbortSignal }) => {
         mockState.calls.push(`install ${id} ${scope} ${options.version ?? ''}`.trim());
+        if (id === 'hanging') return new Promise(resolve => options.signal?.addEventListener('abort', () => resolve({ code: 1, output: '', cancelled: true })));
         return id === 'slow' ? new Promise(resolve => { mockInstallDone = resolve; }) : Promise.resolve(mockState.result);
     },
     updateTool: async (id: string, scope: string, options: { from: string; version?: string }) => { mockState.calls.push(`update ${id} ${scope} ${options.from}>${options.version}`); return mockState.result; },
     uninstallTool: async (id: string, scope: string) => { mockState.calls.push(`uninstall ${id} ${scope}`); return mockState.result; },
 }));
-jest.mock('../../../../services/tools/toolInstallOffer', () => ({
+vi.mock('../../../../services/tools/toolInstallOffer', () => ({
     showFailure: async (message: string) => { mockState.failures.push(message); },
     restoreWithProgress: async (cwd: string) => { mockState.calls.push(`restore ${cwd}`); if (mockState.result.code !== 0) { throw new Error('restore failed'); } },
     toolsOutput: () => ({ appendLine: () => undefined }),
 }));
-const mockReadCommands = jest.fn();
-jest.mock('../../../../services/tools/toolsCatalog', () => ({
-    ...jest.requireActual('../../../../services/tools/toolsCatalog'),
+const mockReadCommands = vi.fn();
+vi.mock('../../../../services/tools/toolsCatalog', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/tools/toolsCatalog')>('../../../../services/tools/toolsCatalog')),
     readToolsState: async () => ({ tools: [] }),
     readToolCommands: (...args: unknown[]) => mockReadCommands(...args),
-    searchTools: async (query: string) => { if (query === 'bad') { throw new Error('feed down'); } return [{ id: query }]; },
+    searchTools: async (query: string) => { if (query === 'bad') { throw new Error('feed down'); } return [{ id: query }]; }
 }));
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { DotnetToolsPanel } from '../../../../webview/providers/DotnetToolsPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: { fsPath: '/ext' } } as never;
 
 async function until(condition: () => boolean, ms = 5000): Promise<void> {
     for (const end = Date.now() + ms; !condition(); await new Promise(resolve => setTimeout(resolve, 10))) {
@@ -104,9 +116,8 @@ beforeEach(() => {
     mockPanels.length = 0;
     mockReadCommands.mockReset();
     mockInstallDone = undefined;
-    Object.assign(mockState, { solution: true, infos: [], opened: [], failures: [], calls: [], reveals: 0, result: { code: 0, output: 'done' } });
-    DotnetToolsPanel.extensionUri = { fsPath: '/ext' } as never;
-    DotnetToolsPanel.show();
+    Object.assign(mockState, { cancellable: [], cancel: [], solution: true, infos: [], opened: [], failures: [], calls: [], reveals: 0, result: { code: 0, output: 'done' } });
+    DotnetToolsPanel.show(ctx);
     panel = mockPanels[0];
 });
 afterEach(() => {
@@ -159,10 +170,20 @@ describe('Manage .NET Tools', () => {
         ]);
     });
 
+    it('an install that waits for a feed that does not answer can be cancelled: no failure said, the state posted again', async () => {
+        const installing = panel.receive({ type: 'install', id: 'hanging', scope: 'local' });
+        await until(() => mockState.cancel.length > 0);
+        expect(mockState.cancellable).toEqual([true]);
+        mockState.cancel.forEach((cancel: () => void) => cancel());
+        await installing;
+        expect(mockState.failures).toEqual([]);
+        expect(panel.posted.map(message => message.type === 'busy' ? `busy ${message.busy}` : message.type)).toEqual(['busy true', 'busy false', 'state', 'state']);
+    });
+
     it('restore: busy around it, the state again also when it fails (the failure is the handler\'s error)', async () => {
         await panel.receive({ type: 'restore' });
         mockState.result = { code: 1, output: '' };
-        const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await panel.receive({ type: 'restore' });
         logged.mockRestore();
         expect(mockState.calls).toEqual(['restore /s', 'restore /s']);
@@ -174,8 +195,8 @@ describe('Manage .NET Tools', () => {
     });
 
     it('search answers with the results or with the error, under the request\'s id', async () => {
-        await panel.receive({ type: 'search', query: 'ef', requestId: 1 });
-        await panel.receive({ type: 'search', query: 'bad', requestId: 2 });
+        await panel.receive({ type: 'search', query: 'ef', source: '', requestId: 1 });
+        await panel.receive({ type: 'search', query: 'bad', source: '', requestId: 2 });
         expect(panel.posted).toEqual([
             { type: 'searchResults', requestId: 1, results: [{ id: 'ef' }] },
             { type: 'searchResults', requestId: 2, results: [], error: 'feed down' },
@@ -194,23 +215,23 @@ describe('Manage .NET Tools', () => {
     });
 
     it('a second show reveals the open tab; after it closes, show opens a new one', async () => {
-        DotnetToolsPanel.show();
+        DotnetToolsPanel.show(ctx);
         expect(mockPanels).toHaveLength(1);
         expect(mockState.reveals).toBe(1);
         panel.dispose();
-        DotnetToolsPanel.show();
+        DotnetToolsPanel.show(ctx);
         expect(mockPanels).toHaveLength(2);
         panel = mockPanels[1];
     });
 
     it('without a solution: show says to open one, and a request to an open tab is an error', async () => {
         mockState.solution = false;
-        const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await panel.receive({ type: 'ready' });
         logged.mockRestore();
         expect(panel.posted).toEqual([{ type: 'error', message: 'No solution is open.' }]);
         panel.dispose();
-        DotnetToolsPanel.show();
+        DotnetToolsPanel.show(ctx);
         expect(mockState.infos).toEqual(['Open a solution to manage its .NET tools.']);
         expect(mockPanels).toHaveLength(1);
     });

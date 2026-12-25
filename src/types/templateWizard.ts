@@ -1,3 +1,5 @@
+import { MessageSchema, is } from './messageSchema';
+
 /** A template option (template.json parameter) under its `dotnet new` CLI name */
 export interface TemplateOption {
     /** CLI name without dashes, e.g. `use-controllers` */
@@ -52,6 +54,8 @@ export interface WizardInit {
     readonly preferredValues: Record<string, string>;
     /** Visual Studio's "Create a new project": a new solution; `location` is then the folder it goes in (absolute) */
     readonly newSolution?: boolean;
+    /** New project: the language the list starts filtered to (the last one used, C# at first); '' for all languages */
+    readonly language?: string;
 }
 
 /** Webview → extension */
@@ -61,6 +65,8 @@ export type WizardRequest =
         readonly type: 'create'; readonly templateId: string; readonly name: string; readonly location?: string; readonly values: Record<string, string | boolean>;
         /** New solution only */
         readonly solutionName?: string; readonly sameDirectory?: boolean;
+        /** New project: the language filter ('' for all), remembered for the next wizard */
+        readonly language?: string;
     }
     | { readonly type: 'browseFolder'; readonly current: string }
     | { readonly type: 'cancel' };
@@ -71,3 +77,14 @@ export type WizardMessage =
     | { readonly type: 'busy'; readonly busy: boolean }
     | { readonly type: 'folderPicked'; readonly path: string }
     | { readonly type: 'error'; readonly message: string };
+
+/** The wizard's requests as `TemplateWizardPanel` checks them where they arrive (see messageSchema.ts) */
+export const wizardRequests: MessageSchema<WizardRequest> = {
+    ready: {},
+    create: {
+        templateId: is.string, name: is.string, location: is.optional(is.string), values: is.record(is.either(is.string, is.boolean)),
+        solutionName: is.optional(is.string), sameDirectory: is.optional(is.boolean), language: is.optional(is.string),
+    },
+    browseFolder: { current: is.string },
+    cancel: {},
+};

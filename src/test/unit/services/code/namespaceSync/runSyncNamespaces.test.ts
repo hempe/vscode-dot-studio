@@ -1,49 +1,53 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const showInformationMessage = jest.fn();
-const showWarningMessage = jest.fn();
-const executeCommand = jest.fn();
+const showInformationMessage = vi.fn();
+const showWarningMessage = vi.fn();
+const executeCommand = vi.fn();
 let hasCSharp = true;
 let confirm: string | undefined = 'Sync';
 
-jest.mock('vscode', () => ({
+// the document of each file: with unsaved changes, so the sync leaves its text alone (the tests of a stale document give their own)
+const { UNSAVED } = vi.hoisted(() => ({ UNSAVED: { isDirty: true } }));
+vi.mock('vscode', () => ({
     window: {
         showInformationMessage: (...a: unknown[]) => showInformationMessage(...a),
         showWarningMessage: (...a: unknown[]) => showWarningMessage(...a),
-        createOutputChannel: () => ({ clear: jest.fn(), appendLine: jest.fn(), show: jest.fn() }),
-        withProgress: (_o: unknown, task: (p: unknown, t: unknown) => Promise<void>) => task({ report: jest.fn() }, { isCancellationRequested: false }),
+        createOutputChannel: () => ({ clear: vi.fn(), appendLine: vi.fn(), show: vi.fn() }),
+        withProgress: (_o: unknown, task: (p: unknown, t: unknown) => Promise<void>) => task({ report: vi.fn() }, { isCancellationRequested: false }),
     },
-    workspace: { saveAll: jest.fn().mockResolvedValue(true), openTextDocument: jest.fn().mockResolvedValue({}), applyEdit: jest.fn(), textDocuments: [] },
+    workspace: { saveAll: vi.fn().mockResolvedValue(true), openTextDocument: vi.fn().mockResolvedValue(UNSAVED), applyEdit: vi.fn(), textDocuments: [] },
     commands: { executeCommand: (...a: unknown[]) => executeCommand(...a) },
     Uri: { file: (f: string) => ({ fsPath: f, toString: () => f }) },
     Position: class { constructor(public line: number, public character: number) { } },
     Range: class { constructor(public start: unknown, public end: unknown) { } },
+    WorkspaceEdit: class { replaced: unknown[] = []; replace(...a: unknown[]) { this.replaced.push(a); } },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
-jest.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
+}));
+vi.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
     hasCSharpExtension: () => hasCSharp,
     recommendedCSharpExtension: () => 'muhammad-sammy.csharp',
 }));
-jest.mock('../../../../../services/code/namespaceService', () => ({
+vi.mock('../../../../../services/code/namespaceService', async () => ({
     NamespaceService: {
-        parseNamespaceFromContent: jest.requireActual('../../../../../services/code/namespaceService').NamespaceService?.parseNamespaceFromContent,
-        calculateExpectedNamespace: jest.fn().mockResolvedValue('Demo'),
-    },
+        parseNamespaceFromContent: (await vi.importActual<typeof import('../../../../../services/code/namespaceService')>('../../../../../services/code/namespaceService')).NamespaceService?.parseNamespaceFromContent,
+        calculateExpectedNamespace: vi.fn().mockResolvedValue('Demo'),
+    }
 }));
 
 import { runSyncNamespaces, syncFileNamespace } from '../../../../../services/code/namespaceSync/runSyncNamespaces';
 
 let dir: string;
 beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     hasCSharp = true;
     confirm = 'Sync';
     showInformationMessage.mockImplementation(async (text: string) => (/^Sync namespaces/.test(text) ? confirm : undefined));
     dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-ns-')));
 });
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
 describe('runSyncNamespaces', () => {
     it('stops with the recommendation without a C# extension', async () => {
@@ -80,11 +84,50 @@ describe('runSyncNamespaces', () => {
     });
 });
 
-describe('syncFileNamespace', () => {
-    const vscode = jest.requireMock('vscode');
+describe('a document VS Code kept from before the file was deleted and written again', () => {
+    // git: a checkout away deletes the file, VS Code keeps its document (not in an editor); one back writes it again,
+    // and VS Code took the file in without reading it: the server answered for the old text ("offered no fix", CI run 51822019723)
+    const vscode = () => import('vscode') as unknown as Promise<{ workspace: { openTextDocument: ReturnType<typeof vi.fn>; applyEdit: ReturnType<typeof vi.fn> } }>;
+    const documentWith = (text: string, isDirty = false) => ({
+        getText: () => text, isDirty, lineCount: text.split('\n').length, save: vi.fn().mockResolvedValue(true),
+        lineAt: (line: number) => ({ range: { end: { line, character: text.split('\n')[line].length } } }),
+    });
+
+    it('gets the text of the file before the server is asked, and is saved with it', async () => {
+        const file = path.join(dir, 'a.cs');
+        fs.writeFileSync(file, 'namespace Wrong;\nclass A {}\n');
+        const stale = documentWith('namespace Demo;\nclass A {}\n');
+        const { workspace } = await vscode();
+        workspace.openTextDocument.mockResolvedValue(stale);
+        workspace.applyEdit.mockResolvedValue(true);
+        executeCommand.mockResolvedValue([]);
+        await runSyncNamespaces({ kind: 'folder', path: dir });
+        expect(workspace.applyEdit).toHaveBeenCalledTimes(1);
+        const edit = workspace.applyEdit.mock.calls[0][0] as { replaced: unknown[][] };
+        expect(edit.replaced[0][2]).toBe('namespace Wrong;\nclass A {}\n');
+        expect(stale.save).toHaveBeenCalled();
+        expect(workspace.applyEdit.mock.invocationCallOrder[0]).toBeLessThan(executeCommand.mock.invocationCallOrder[0]);
+    });
+
+    it('leaves a document alone that has the file\'s text (CRLF on disk too) or unsaved changes', async () => {
+        const file = path.join(dir, 'a.cs');
+        fs.writeFileSync(file, 'namespace Wrong;\r\nclass A {}\r\n');
+        const { workspace } = await vscode();
+        workspace.openTextDocument.mockResolvedValue(documentWith('namespace Wrong;\nclass A {}\n'));
+        executeCommand.mockResolvedValue([]);
+        await runSyncNamespaces({ kind: 'folder', path: dir });
+        workspace.openTextDocument.mockResolvedValue(documentWith('namespace Edited;\nclass A {}\n', true));
+        await runSyncNamespaces({ kind: 'folder', path: dir });
+        expect(workspace.applyEdit).not.toHaveBeenCalled();
+        workspace.openTextDocument.mockResolvedValue(UNSAVED);
+    });
+});
+
+describe('syncFileNamespace', async () => {
+    const vscode = await vi.importMock<any>('vscode');
     const changeNamespace = { title: "Change namespace to 'Demo'", edit: { entries: () => [] } };
 
-    beforeEach(() => vscode.workspace.applyEdit.mockResolvedValue(true));
+    beforeEach(() => { vscode.workspace.applyEdit.mockResolvedValue(true); });
 
     it('asks the server again until it offers its fix for a file it has not seen yet (a file just moved), up to the deadline', async () => {
         const file = path.join(dir, 'a.cs');
@@ -124,7 +167,7 @@ describe('syncFileNamespace', () => {
         vscode.window.withProgress = (o: { cancellable?: boolean; title?: string }, task: (p: unknown, t: unknown) => Promise<unknown>) => {
             options.push(o);
             setTimeout(() => { token.isCancellationRequested = true; }, 50);
-            return task({ report: jest.fn() }, token);
+            return task({ report: vi.fn() }, token);
         };
         try {
             const started = Date.now();
@@ -142,7 +185,7 @@ describe('syncFileNamespace', () => {
         let asks = 0;
         executeCommand.mockImplementation(async () => (++asks === 1 ? [changeNamespace] : []));
         const original = vscode.window.withProgress;
-        vscode.window.withProgress = jest.fn();
+        vscode.window.withProgress = vi.fn();
         try {
             expect(await syncFileNamespace(file, Date.now() + 5000, 10)).toBe(true);
             expect(vscode.window.withProgress).not.toHaveBeenCalled();

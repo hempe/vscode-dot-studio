@@ -10,7 +10,10 @@ import {
     setCommentEdits, setValueEdits, validateResxName, type ResxFile, type ResxTextEdit,
 } from '../../services/resx/resxDocument';
 import type { ResxMessage, ResxRequest, ResxState } from '../../types/resx';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { resxRequests } from '../../types/resx';
+import { receive } from '../../types/messageSchema';
+import { PanelWebview } from './views/PanelWebview';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('ResxEditorProvider');
 
@@ -28,7 +31,7 @@ export class ResxEditorProvider implements vscode.CustomTextEditorProvider {
 
     resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
         panel.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'out', 'webview')] };
-        panel.webview.html = TemplateWizardWebview.getHtmlForWebview(this.extensionUri, panel.webview, path.basename(document.uri.fsPath), 'resx-view');
+        panel.webview.html = PanelWebview.getHtmlForWebview(this.extensionUri, panel.webview, path.basename(document.uri.fsPath), 'resx-view');
         const session = new ResxEditorSession(document, panel);
         panel.onDidDispose(() => session.dispose());
     }
@@ -63,12 +66,12 @@ class ResxEditorSession {
             watcher,
             watcher.onDidCreate(() => this.regroupAndRefresh()),
             watcher.onDidDelete(() => this.regroupAndRefresh()),
-            panel.webview.onDidReceiveMessage((request: ResxRequest) => {
+            panel.webview.onDidReceiveMessage(receive(resxRequests, problem => log.warn(problem), (request: ResxRequest) => {
                 this.queue = this.queue.then(() => this.handle(request)).catch(error => {
                     log.error(`${request.type} failed:`, error);
                     void this.post({ type: 'refused', message: resxErrorReason(error) });
                 });
-            }),
+            })),
         );
         this.documentSubscriptions.push(
             vscode.workspace.onDidChangeTextDocument(event => {
@@ -399,6 +402,9 @@ class ResxEditorSession {
             case 'remove':
                 await this.apply(all.map(({ document }) => ({ document, edits: removeEntryEdits(document.getText(), request.name) })));
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
         await this.postState();
     }

@@ -1,10 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { ToolbarAction, ToolbarChoice, ToolbarState } from '../../../types/toolbar';
 import { logger } from '../../shared/logger';
-import { sendToBackend } from '../../shared/backend';
+import { sendToSolutionBackend } from '../../shared/backend';
+import { useHostMessages } from '../../shared/useHostMessages';
 import { NodeIdString } from '../../../types/nodeId';
 import { DiagnosticMarkers, NodeType, ProjectNode, SolutionData } from '../../../types';
-import { UICmd } from '../../../types/commands/ui';
+import { RecentSolutionItem, SolutionUiCmd } from '../../../types/commands/ui';
+import type { TreeMessage } from '../components/SolutionTree';
 import { IconThemePayload } from '../../../types/iconTheme';
 import { ProjectActionCmd } from '../../../types/commands/project-action';
 
@@ -35,47 +37,28 @@ export const mergeTreeData = (currentData: SolutionData | null, newData: Solutio
 
     buildNodeMap(currentData.projects);
 
-    // Recursively merge nodes, preserving object references where possible
-    const mergeNodes = (newNodes: any[]): any[] => {
-        return newNodes.map(newNode => {
+    // Recursively merge nodes, preserving object references where nothing changed: a node is the current object when its own
+    // properties (e.g. isStartupProject or contextValue after "Set as Startup Project") and all its children are the same, and an
+    // array of children the current array when every child is. The extension sends the whole tree after each change (a project
+    // opened, an evaluation done), and the rows (TreeNode, memoized) render again only where the objects differ (big solutions)
+    const mergeNodes = (newNodes: any[], currentNodes: any[] | undefined): any[] => {
+        const merged = newNodes.map(newNode => {
             const currentNode = currentNodesMap.get(newNode.nodeId);
-
-            if (currentNode) {
-                // Node exists in current tree - preserve the reference unless anything but its children changed
-                // (e.g. isStartupProject or contextValue after "Set as Startup Project")
+            const children = newNode.children ? mergeNodes(newNode.children, currentNode?.children) : undefined;
+            if (currentNode && children === currentNode.children) {
                 const { children: _currentChildren, ...currentProps } = currentNode;
                 const { children: _newChildren, ...newProps } = newNode;
-                const nodeChanged = JSON.stringify(currentProps) !== JSON.stringify(newProps);
-
-                if (!nodeChanged) {
-                    // Node hasn't changed - preserve the current object reference
-                    // But still merge children in case they changed
-                    if (newNode.children) {
-                        return {
-                            ...currentNode,
-                            children: mergeNodes(newNode.children)
-                        };
-                    }
+                if (JSON.stringify(currentProps) === JSON.stringify(newProps)) {
                     return currentNode;
-                } else {
-                    // Node changed - create new object but merge children
-                    return {
-                        ...newNode,
-                        children: newNode.children ? mergeNodes(newNode.children) : undefined
-                    };
                 }
-            } else {
-                // New node - create it but merge any children
-                return {
-                    ...newNode,
-                    children: newNode.children ? mergeNodes(newNode.children) : undefined
-                };
             }
+            return { ...newNode, children };
         });
+        return currentNodes && merged.length === currentNodes.length && merged.every((node, i) => node === currentNodes[i]) ? currentNodes : merged;
     };
 
     // Merge the tree structure
-    const mergedProjects = mergeNodes(newData.projects);
+    const mergedProjects = mergeNodes(newData.projects, currentData.projects);
 
     return {
         ...newData,
@@ -138,16 +121,24 @@ const addTemporaryNodeToTree = (
 // Helper function to remove a temporary node from the tree
 const removeTemporaryNodeFromTree = (solutionData: SolutionData, nodeId: NodeIdString): SolutionData => {
     const nodeIdString = nodeId;
+    // New objects on the way to the removed node, the others kept: the rows are memoized by their node objects
     const removeNodeById = (nodes: any[]): any[] => {
-        return nodes.filter(node => {
+        let changed = false;
+        const kept: any[] = [];
+        for (const node of nodes) {
             if (node.nodeId === nodeIdString && node.isTemporary) {
-                return false; // Remove this temporary node
+                changed = true; // Remove this temporary node
+                continue;
             }
-            if (node.children) {
-                node.children = removeNodeById(node.children);
+            const children = node.children ? removeNodeById(node.children) : node.children;
+            if (children !== node.children) {
+                changed = true;
+                kept.push({ ...node, children });
+            } else {
+                kept.push(node);
             }
-            return true;
-        });
+        }
+        return changed ? kept : nodes;
     };
 
     return {
@@ -193,82 +184,64 @@ export const useVsCodeApi = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [markers, setMarkers] = useState<DiagnosticMarkers>({} as DiagnosticMarkers);
     const [iconTheme, setIconTheme] = useState<IconThemePayload | null>(null);
+    // Recent Projects and Solutions, listed while no solution is open
+    const [recent, setRecent] = useState<readonly RecentSolutionItem[]>([]);
+
+    // The extension's messages (startRename and selectNode go to the tree: SolutionTree)
+    useHostMessages<SolutionUiCmd, Exclude<SolutionUiCmd['type'], TreeMessage>>({
+        toolbarState: message => setToolbar(message.payload),
+        hideLoading: () => {
+            setLoading(false);
+            setRefreshing(false);
+        },
+        solutionData: message => {
+            setSolutionData(prev => mergeTreeData(prev, message.payload));
+            setLoadError(null);
+            setLoading(false);
+            setRefreshing(false);
+        },
+        error: message => {
+            log.debug('Received error:', message.payload.message);
+            setLoadError(message.payload.message);
+            setLoading(false);
+        },
+        addTemporaryNode: message => {
+            log.debug('Adding temporary node:', message);
+            setSolutionData(prev => {
+                if (!prev) return prev;
+                const parentNodeId = message.payload.parentNodeId;
+                if (parentNodeId) {
+                    return addTemporaryNodeToTree(prev, parentNodeId, message.payload.nodeId, message.payload.nodeType);
+                } else {
+                    log.error('Could not find nodeId for parentNodeId:', message.payload.parentNodeId);
+                }
+                return prev;
+            });
+        },
+        removeTemporaryNodes: message => {
+            log.debug('Removing temporary nodes from parent:', message.payload.parentPath);
+            setSolutionData(prev => {
+                if (!prev) return prev;
+                const parentNodeId = message.payload.parentPath;
+                if (parentNodeId) {
+                    return removeTemporaryNodesFromParent(prev, parentNodeId);
+                }
+                return prev;
+            });
+        },
+        removeTemporaryNode: message => setSolutionData(prev => prev && removeTemporaryNodeFromTree(prev, message.payload.nodeId)),
+        // Nothing in the tree shows the active file, so an editor switch does not render the tree
+        activeFileChanged: () => undefined,
+        // The markers come with every tree the extension sends: the same ones again keep the object, so no row renders for them
+        diagnostics: message => setMarkers(prev => JSON.stringify(prev) === JSON.stringify(message.payload.markers) ? prev : message.payload.markers),
+        iconTheme: message => setIconTheme(message.payload.theme),
+        recentSolutions: message => setRecent(message.payload.items),
+    });
 
     useEffect(() => {
+        // The listener above is added first (effects run in order): the answer cannot come before it
         log.debug('Hook initialized, requesting solution data');
-
-        // Request initial solution data
-        sendToBackend({ type: 'getSolutionData' });
-
-        // Listen for messages from the extension
-        const handleMessage = (event: MessageEvent) => {
-            const message = event.data as UICmd;
-            switch (message.type) {
-                case 'toolbarState':
-                    setToolbar(message.payload);
-                    break;
-                case 'hideLoading':
-                    setLoading(false);
-                    setRefreshing(false);
-                    break;
-                case 'solutionData':
-                    setSolutionData(prev => mergeTreeData(prev, message.payload));
-                    setLoadError(null);
-                    setLoading(false);
-                    setRefreshing(false);
-                    break;
-                case 'error':
-                    log.debug('Received error:', message.payload.message);
-                    setLoadError(message.payload.message);
-                    setLoading(false);
-                    break;
-                case 'addTemporaryNode':
-                    log.debug('Adding temporary node:', message);
-                    setSolutionData(prev => {
-                        if (!prev) return prev;
-                        const parentNodeId = message.payload.parentNodeId;
-                        log.debug('findNodeIdFromPath result for path:', message.payload.parentNodeId, 'nodeId:', parentNodeId);
-                        if (parentNodeId) {
-                            return addTemporaryNodeToTree(prev, parentNodeId, message.payload.nodeId, message.payload.nodeType);
-                        } else {
-                            log.error('Could not find nodeId for parentNodeId:', message.payload.parentNodeId);
-                        }
-                        return prev;
-                    });
-                    break;
-                case 'removeTemporaryNodes':
-                    log.debug('Removing temporary nodes from parent:', message.payload.parentPath);
-                    setSolutionData(prev => {
-                        if (!prev) return prev;
-                        const parentNodeId = message.payload.parentPath;
-                        if (parentNodeId) {
-                            return removeTemporaryNodesFromParent(prev, parentNodeId);
-                        }
-                        return prev;
-                    });
-                    break;
-                case 'removeTemporaryNode':
-                    setSolutionData(prev => prev && removeTemporaryNodeFromTree(prev, message.payload.nodeId));
-                    break;
-                case 'activeFileChanged':
-                    // Nothing in the tree shows it: no state, so an editor switch does not render the tree
-                    break;
-                case 'diagnostics':
-                    setMarkers(message.payload.markers);
-                    break;
-                case 'iconTheme':
-                    setIconTheme(message.payload.theme);
-                    break;
-                default:
-                    log.debug('Unknown message command:', message.payload);
-            }
-        };
-
-        window.addEventListener('message', handleMessage);
-        return () => {
-            log.debug('Cleaning up message listener');
-            window.removeEventListener('message', handleMessage);
-        };
+        sendToSolutionBackend({ type: 'getSolutionData' });
     }, []);
 
     const handleProjectAction = useCallback((cmd: ProjectActionCmd) => {
@@ -281,7 +254,7 @@ export const useVsCodeApi = () => {
                 return removeTemporaryNodeFromTree(prev, cmd.nodeId);
             });
         } else {
-            sendToBackend({
+            sendToSolutionBackend({
                 type: 'projectAction',
                 payload: cmd
             });
@@ -290,20 +263,28 @@ export const useVsCodeApi = () => {
 
     const expandNode = useCallback((nodeId: NodeIdString) => {
         log.debug('Expanding node:', nodeId);
-        sendToBackend({ type: 'expandNode', payload: { nodeId: nodeId } });
+        sendToSolutionBackend({ type: 'expandNode', payload: { nodeId: nodeId } });
     }, []);
 
     const collapseNode = useCallback((nodeId: NodeIdString) => {
         log.debug('Collapsing node:', nodeId);
-        sendToBackend({ type: 'collapseNode', payload: { nodeId: nodeId } });
+        sendToSolutionBackend({ type: 'collapseNode', payload: { nodeId: nodeId } });
     }, []);
 
     const toolbarChoose = useCallback((choice: ToolbarChoice, value: string) => {
-        sendToBackend({ type: 'toolbarAction', payload: { action: choice, value } });
+        sendToSolutionBackend({ type: 'toolbarAction', payload: { action: choice, value } });
+    }, []);
+
+    const openRecent = useCallback((filePath: string, newWindow = false) => {
+        sendToSolutionBackend({ type: 'openRecentSolution', payload: { path: filePath, ...(newWindow ? { newWindow } : {}) } });
+    }, []);
+
+    const pinRecent = useCallback((filePath: string, pinned: boolean) => {
+        sendToSolutionBackend({ type: 'pinRecentSolution', payload: { path: filePath, pinned } });
     }, []);
 
     const toolbarAction = useCallback((action: ToolbarAction) => {
-        sendToBackend({ type: 'toolbarAction', payload: { action } });
+        sendToSolutionBackend({ type: 'toolbarAction', payload: { action } });
     }, []);
 
     return {
@@ -316,6 +297,9 @@ export const useVsCodeApi = () => {
         refreshing,
         markers,
         iconTheme,
+        recent,
+        openRecent,
+        pinRecent,
         handleProjectAction,
         expandNode,
         collapseNode

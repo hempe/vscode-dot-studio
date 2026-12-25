@@ -1,0 +1,15 @@
+{
+  "container-publish:Publish... opens the tab": "step:8.2/folder-target",
+  "container-publish:Target > Container registry shows the container settings": "step:8.3/container-settings",
+  "container-publish:the image name shows the default, shop-web": "step:8.3/container-settings",
+  "resx-editor:Strings.resx opens in the resource editor": "step:8.4/columns",
+  "resx-editor:Bye in fr is marked missing": "step:8.4/missing-marked",
+  "http-client:Focus on Endpoints Explorer View opens it": "step:8.5/endpoints",
+  "grpc:in a web project Both is preselected": "step:8.8/added-from-the-url",
+  "grpc:the reference is added#2": "step:8.8/added-from-the-url",
+  "grpc:the item has <SourceUrl>": "step:8.8/added-from-the-url",
+  "grpc:Update downloads the file again and says so": "step:8.8/updated",
+  "grpc:Remove on remote.proto asks": "step:8.8/removed",
+  "grpc:and remote.proto stays on disk": "step:8.8/removed",
+  "service-reference-config:the address and the namespace (`*, X`)": "step:8.26/stored-values"
+}

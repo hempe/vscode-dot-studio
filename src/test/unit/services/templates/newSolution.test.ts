@@ -1,11 +1,14 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { withDotnet } from '../../testSupport/dotnet';
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: { createOutputChannel: () => ({ appendLine: () => { } }) },
-}), { virtual: true });
+    // Not there in this test (the code reads `vscode.env?.language`): a Vitest mock refuses a name its factory does not return
+    env: undefined,
+}));
 
 import { createSolutionWithProject } from '../../../../services/templates/templateService';
 const consoleTemplate = { identity: 'Microsoft.Common.Console.CSharp', name: 'Console App', shortName: 'console', description: '', language: 'C#', type: 'project', tags: [], options: [] };
@@ -13,7 +16,7 @@ const consoleTemplate = { identity: 'Microsoft.Common.Console.CSharp', name: 'Co
 describe('createSolutionWithProject (Visual Studio\'s "Create a new project")', () => {
     let root: string;
     beforeEach(() => { root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'newsln-'))); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     withDotnet('creates a .slnx with the project in its own folder', async () => {
         const result = await createSolutionWithProject(consoleTemplate, 'Shop.Cli', root, 'Shop', false, {});

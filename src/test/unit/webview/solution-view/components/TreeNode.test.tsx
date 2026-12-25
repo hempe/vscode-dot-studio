@@ -1,4 +1,6 @@
 // import React from 'react';
+import { beforeEach, describe, expect, test, vi, type Mock } from "vitest";
+
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TreeNode } from '../../../../../webview/solution-view/components/TreeNode/TreeNode';
@@ -6,12 +8,12 @@ import { NodeIdString } from '../../../../../types/nodeId';
 import { ProjectNode } from '../../../../../types';
 
 describe('TreeNode Focus and Selection States', () => {
-  const mockOnProjectAction = jest.fn();
-  const mockOnToggleExpand = jest.fn();
-  const mockOnNodeClick = jest.fn();
-  const mockOnNodeFocus = jest.fn();
-  const mockOnRenameConfirm = jest.fn();
-  const mockOnRenameCancel = jest.fn();
+  const mockOnProjectAction = vi.fn();
+  const mockOnToggleExpand = vi.fn();
+  const mockOnNodeClick = vi.fn();
+  const mockOnNodeFocus = vi.fn();
+  const mockOnRenameConfirm = vi.fn();
+  const mockOnRenameCancel = vi.fn();
 
   let user: ReturnType<typeof userEvent.setup>;
 
@@ -59,9 +61,9 @@ describe('TreeNode Focus and Selection States', () => {
     mockOnRenameCancel.mockClear();
 
     // Clear console mocks
-    (console.log as jest.Mock).mockClear();
-    (console.debug as jest.Mock).mockClear();
-    (console.info as jest.Mock).mockClear();
+    (console.log as Mock).mockClear();
+    (console.debug as Mock).mockClear();
+    (console.info as Mock).mockClear();
   });
 
   describe('Mouse Interactions', () => {
@@ -84,23 +86,23 @@ describe('TreeNode Focus and Selection States', () => {
     });
 
     test('a click on a project selects it at once; its expansion still waits for a possible double click', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         const project = { ...fileNode, type: 'project' as const, name: 'Api', nodeId: 'project:/test/Api.csproj' as NodeIdString, hasChildren: true };
         render(<TreeNode {...defaultProps} node={project} />);
         fireEvent.click(screen.getByText('Api'));
         expect(mockOnNodeClick).toHaveBeenCalledWith('project:/test/Api.csproj');
         expect(mockOnToggleExpand).not.toHaveBeenCalled();
-        act(() => { jest.advanceTimersByTime(300); });
+        act(() => { vi.advanceTimersByTime(300); });
         expect(mockOnToggleExpand).toHaveBeenCalledTimes(1);
         // A double click opens the project file and does not toggle
         mockOnToggleExpand.mockClear();
         fireEvent.click(screen.getByText('Api'));
         fireEvent.doubleClick(screen.getByText('Api'));
-        act(() => { jest.advanceTimersByTime(300); });
+        act(() => { vi.advanceTimersByTime(300); });
         expect(mockOnToggleExpand).not.toHaveBeenCalled();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -115,9 +117,19 @@ describe('TreeNode Focus and Selection States', () => {
       expect(JSON.parse(nodeElement.closest('[data-vscode-context]')!.getAttribute('data-vscode-context')!)).toEqual({
         webviewSection: 'node',
         nodeType: 'file',
+        // a C# file: Generate TypeScript Interface is in its menu
+        csharpFile: true,
         nodeId: 'file:/test/Program.cs',
         preventDefaultContextMenuItems: true
       });
+    });
+
+    test('a C# file missing on disk has no Generate TypeScript Interface (only Remove from Project and Copy Full Path, as Visual Studio)', () => {
+      render(<TreeNode {...defaultProps} node={{ ...fileNode, contextValue: 'missing' }} />);
+
+      const context = JSON.parse(document.querySelector('.tree-node')!.getAttribute('data-vscode-context')!);
+      expect(context.contextValue).toBe('missing');
+      expect(context.csharpFile).toBeUndefined();
     });
 
     test('should suppress the context menu for temporary nodes', async () => {
@@ -249,6 +261,4 @@ describe('TreeNode Focus and Selection States', () => {
     });
   });
 
-  describe('Click Debouncing', () => {
-  });
 });

@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: jest.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: vi.fn() } }));
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
@@ -42,7 +44,7 @@ describe('file Properties against real MSBuild', () => {
         fs.mkdirSync(dir);
         projectPath = path.join(dir, 'App.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const setUp = (project: string, files: string[]) => {
         fs.writeFileSync(projectPath, project);
@@ -127,5 +129,23 @@ describe('file Properties against real MSBuild', () => {
         const evaluation = (await evaluateFile(projectPath, linked, 'Debug'))!;
         expect([...evaluation.types.keys()]).toEqual(['None']);
         expect(evaluation.types.get('None')!.Link).toBe('Common\\Link.cs');
+    }, TIMEOUT);
+    // WPF adds its Build Actions (Page, Resource, ...) only for Visual Studio (`BuildingInsideVisualStudio`), as Microsoft.WinFX.targets
+    // has it: the evaluation asks as Visual Studio does, or the list lacked them
+    withDotnet('a WPF project offers its Build Actions (Page, ApplicationDefinition, Resource)', async () => {
+        setUp(`<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+</Project>
+`, ['MainWindow.xaml']);
+        const evaluation = await evaluateFile(projectPath, at('MainWindow.xaml'), 'Debug');
+        expect(evaluation!.types.has('Page')).toBe(true);
+        expect(evaluation!.available).toEqual(expect.arrayContaining(['Page', 'ApplicationDefinition', 'Resource']));
     }, TIMEOUT);
 });

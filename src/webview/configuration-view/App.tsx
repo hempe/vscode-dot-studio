@@ -4,6 +4,7 @@ import { Select } from '../shared/Select';
 import { ConfigurationList } from './ConfigurationList';
 import { ProjectGrid } from './ProjectGrid';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface ConfigurationManagerApi {
     postMessage(message: ConfigurationManagerRequest): void;
@@ -15,23 +16,14 @@ export const App: React.FC<{ api: ConfigurationManagerApi }> = ({ api }) => {
     const [error, setError] = useState<string>();
     const [editing, setEditing] = useState({ configurations: false, platforms: false });
 
+    useHostMessages<ConfigurationManagerMessage>({
+        // A state does not clear the error: the solution also sends one when a project file was evaluated again,
+        // which can come right after a refusal (the message is gone before anyone reads it)
+        state: message => setState(message.state),
+        error: message => setError(message.message),
+    });
     useEffect(() => {
-        const onMessage = (event: MessageEvent<ConfigurationManagerMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                // A state does not clear the error: the solution also sends one when a project file was evaluated again,
-                // which can come right after a refusal (the message is gone before anyone reads it)
-                case 'state':
-                    setState(message.state);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    break;
-            }
-        };
-        window.addEventListener('message', onMessage);
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, [api]);
 
     if (!state) {

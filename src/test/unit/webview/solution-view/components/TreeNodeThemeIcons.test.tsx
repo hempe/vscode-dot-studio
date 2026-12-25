@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import { render } from '@testing-library/react';
 import { TreeNode } from '../../../../../webview/solution-view/components/TreeNode/TreeNode';
 import { IconThemeContext } from '../../../../../webview/solution-view/components/TreeNode/IconThemeContext';
@@ -23,12 +24,12 @@ const theme: IconThemePayload = {
 
 const props = {
     level: 0,
-    onProjectAction: jest.fn(),
-    onToggleExpand: jest.fn(),
-    onNodeClick: jest.fn(),
-    onNodeFocus: jest.fn(),
-    onRenameConfirm: jest.fn(),
-    onRenameCancel: jest.fn(),
+    onProjectAction: vi.fn(),
+    onToggleExpand: vi.fn(),
+    onNodeClick: vi.fn(),
+    onNodeFocus: vi.fn(),
+    onRenameConfirm: vi.fn(),
+    onRenameCancel: vi.fn(),
 };
 
 const node = (type: ProjectNode['type'], name: string): ProjectNode => ({ type, name, nodeId: `${type}-${name}` as NodeIdString });

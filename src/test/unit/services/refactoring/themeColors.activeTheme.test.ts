@@ -2,7 +2,7 @@
 const mockSettings: Record<string, Record<string, unknown>> = {};
 const mockExtensions: { extensionPath: string; packageJSON?: unknown }[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getConfiguration: (section: string) => ({
             get: (key: string) => mockSettings[section]?.[key],
@@ -11,7 +11,9 @@ jest.mock('vscode', () => ({
     extensions: {
         get all() { return mockExtensions; },
     },
-}), { virtual: true });
+}));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -36,7 +38,7 @@ describe('colours of the active colour theme', () => {
         mockExtensions.length = 0;
     });
 
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('gives no colours when no colour theme is set', () => {
         expect(activeSyntaxPalette()).toBeUndefined();

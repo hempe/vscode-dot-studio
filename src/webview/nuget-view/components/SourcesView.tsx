@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Checkbox, TextField } from 'vscrui';
+import { Button, TextField } from 'vscrui';
+import { Checkbox } from './Checkbox';
 import { Select } from '../../shared/Select';
 import { ManagedSource } from '../../../types/nuget';
 import { t } from '../../shared/i18n';
@@ -12,13 +13,15 @@ interface SourcesViewProps {
     onSetEnabled(name: string, enabled: boolean): void;
     /** Browse...: the host opens a folder picker and answers with `pickedFolder` */
     onPickFolder(): void;
+    /** Move Passwords to Secret Storage...: the host asks which clear-text passwords of the NuGet.Configs move (#160) */
+    onMoveTokens(): void;
     pickedFolder?: { path: string };
 }
 
 const fileName = (file: string) => file.split(/[\\/]/).slice(-2).join('/');
 
 /** The Sources tab (setting `shinobi.nuget.packageSources`): the feeds of the NuGet.Config files, add, remove, enable, disable */
-export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd, onRemove, onSetEnabled, onPickFolder, pickedFolder }) => {
+export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd, onRemove, onSetEnabled, onPickFolder, onMoveTokens, pickedFolder }) => {
     const [name, setName] = useState('');
     const [url, setUrl] = useState('');
     const [location, setLocation] = useState<'user' | 'solution'>('user');
@@ -53,7 +56,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd,
                     <tbody>
                         {sources.map(source => (
                             <tr key={source.name} style={{ borderTop: '1px solid var(--vscode-panel-border)', opacity: source.enabled ? 1 : 0.6 }}>
-                                <td><Checkbox checked={source.enabled} onChange={enabled => onSetEnabled(source.name, enabled)} /></td>
+                                <td><Checkbox checked={source.enabled} aria-label={source.name} onChange={enabled => onSetEnabled(source.name, enabled)} /></td>
                                 <td style={{ padding: '4px 8px 4px 0' }}>{source.name}</td>
                                 <td style={{ padding: '4px 8px 4px 0', wordBreak: 'break-all' }}>{source.url}</td>
                                 <td style={{ padding: '4px 8px 4px 0', color: 'var(--vscode-descriptionForeground)' }} title={source.file}>
@@ -75,7 +78,10 @@ export const SourcesView: React.FC<SourcesViewProps> = ({ sources, error, onAdd,
                 <Button onClick={add} disabled={!name.trim() || !url.trim()}>{t('Add')}</Button>
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--vscode-descriptionForeground)' }}>
-                {t('Disabling a source writes to the config file that defines it. Credentials: use the token prompt when a feed asks for them.')}
+                {t('Disabling a source writes to the config file that defines it. Credentials: use the token prompt when a feed asks for them; the token is kept in VS Code\'s Secret Storage, not in NuGet.Config.')}
+            </div>
+            <div style={{ marginTop: 8 }}>
+                <Button appearance="secondary" onClick={onMoveTokens}>{t('Move Passwords to Secret Storage...')}</Button>
             </div>
         </div>
     );

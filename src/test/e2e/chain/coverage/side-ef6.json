@@ -1,0 +1,29 @@
+{
+  "ef6:the fixture restores (EntityFramework 6.5.1)": "step:S-ef6.1/builds",
+  "ef6:the form finds the DbContext": "step:S-ef6.2/context-found",
+  "ef6:and shows the ef6 of the EntityFramework package (dotnet exec ... ef6.dll migrations enable)": "step:S-ef6.2/ef6-command-line",
+  "ef6:Run closes the form": "step:S-ef6.3/run-closes-the-form-1gh9",
+  "ef6:the build, then ef6: Migrations/Configuration.cs appears": "step:S-ef6.3/the-build-then-ef6-migrations-configuration-cs-appears-i34q",
+  "ef6:for the DbContext of the project": "step:S-ef6.3/for-the-dbcontext-of-the-project-2lqt",
+  "ef6:Shop.Ef6 has the EF6 commands, with Enable Migrations...": "step:S-ef6.4/shop-ef6-has-the-ef6-commands-with-enable-81tb",
+  "ef6:and not the EF Core only ones": "step:S-ef6.4/and-not-the-ef-core-only-ones-1ex6",
+  "ef6:(the form ${title}: ${name} opens)": [
+    "step:S-ef6.5/the-form-title-name-opens-1o0y",
+    "step:S-ef6.6/the-form-title-name-opens-1o0y",
+    "step:S-ef6.7/the-form-title-name-opens-1o0y"
+  ],
+  "ef6:the migrations configuration found": "step:S-ef6.5/the-migrations-configuration-found-1hit",
+  "ef6:EF6's options: Re-scaffold and Ignore model changes, no output folder or namespace": "step:S-ef6.5/ef6-s-options-re-scaffold-and-ignore-model-1kyw",
+  "ef6:a connection string with its provider (System.Data.SqlClient to start with)": "step:S-ef6.5/a-connection-string-with-its-provider-system-data-mcul",
+  "ef6:the command line: ef6 migrations add Initial": "step:S-ef6.5/the-command-line-ef6-migrations-add-initial-7iv0",
+  "ef6:Enter runs it: the form closes": "step:S-ef6.5/enter-runs-it-the-form-closes-1k6a",
+  "ef6:the migration's .cs, .Designer.cs and .resx appear": "step:S-ef6.5/the-migration-s-cs-designer-cs-and-resx-1n1g",
+  "ef6:From (initial): EF6 writes an idempotent script": "step:S-ef6.6/from-initial-ef6-writes-an-idempotent-script-4xj4",
+  "ef6:To lists the migration": "step:S-ef6.6/to-lists-the-migration-jf73",
+  "ef6:an unsaved SQL editor with the CREATE TABLE of Blogs": "step:S-ef6.6/an-unsaved-sql-editor-with-the-create-table-1w8v",
+  "ef6:(EF Core: the question to install dotnet-ef)": "step:S-ef6.7/ef-core-the-question-to-install-dotnet-ef-1b8n",
+  "ef6:the form asks which Entity Framework, EF Core first": "step:S-ef6.7/the-form-asks-which-entity-framework-ef-core-yu42",
+  "ef6:with EF Core: dotnet ef": "step:S-ef6.7/with-ef-core-dotnet-ef-4u98",
+  "ef6:EF6: its fields and the ef6 command line": "step:S-ef6.7/ef6-its-fields-and-the-ef6-command-line-1wn0",
+  "ef6:no output folder with EF6": "step:S-ef6.7/no-output-folder-with-ef6-b22o"
+}

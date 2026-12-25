@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../../../webview/resx-view/App';
 import type { ResxRequest, ResxState } from '../../../../types/resx';
+import { resxRequests, ResxMessage } from '../../../../types/resx';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const state = (names: string[]): ResxState => ({
     neutral: 'Strings.resx', opened: 'Strings.resx', cultures: [], unsaved: [],
@@ -178,5 +180,25 @@ describe('Resx editor table', () => {
         expect(sent).toEqual([]);
         fireEvent.keyDown(input('New value'), { key: 'Enter' });
         expect(sent).toEqual([{ type: 'add', name: 'New', value: '', comment: '' }]);
+    });
+});
+
+describe('the contract with ResxEditorProvider', () => {
+    requestContract(resxRequests, {
+        ready: { type: 'ready' },
+        setValue: { type: 'setValue', name: 'Hello', culture: '', value: 'Hi' },
+        setComment: { type: 'setComment', name: 'Hello', comment: 'greeting' },
+        add: { type: 'add', name: 'Bye', value: 'Goodbye', comment: '' },
+        rename: { type: 'rename', name: 'Bye', newName: 'Farewell' },
+        remove: { type: 'remove', name: 'Farewell' },
+        addCulture: { type: 'addCulture' },
+        openXml: { type: 'openXml' },
+    });
+    pageContract<ResxMessage>({
+        state: { type: 'state', state: state(['Hello', 'Bye']) },
+        refused: { type: 'refused', message: 'The name is taken.' },
+    }, () => {
+        render(<App api={{ postMessage: () => undefined }} />);
+        send({ type: 'state', state: state(['Hello']) });
     });
 });

@@ -21,6 +21,7 @@ const app = await electron.launch({
         '--disable-workspace-trust', '--new-window', join(work, 'Contoso'),
     ],
     env: { ...process.env, WAYLAND_DISPLAY: '' },
+    cwd: work, // the temp folder, not src/test/e2e (see launch() in lib/launch.mjs)
     timeout: 60000,
 });
 try {

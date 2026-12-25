@@ -93,6 +93,8 @@ export const HAS_UNLOADED_DEPENDENCIES = 'hasUnloadedDependencies';
 export const IN_COMPILE_ORDER = 'inCompileOrder';
 export const CAN_MOVE_UP = 'canMoveUp';
 export const CAN_MOVE_DOWN = 'canMoveDown';
+/** A C# source file (`.cs`): Generate TypeScript Interface */
+export const CSHARP_FILE = 'csharpFile';
 
 export const FOCUSED_NODE_TYPE_CONTEXT = 'shinobi.solutionExplorer.focusedNodeType';
 
@@ -112,7 +114,7 @@ export const menuCommands = {
     saveAsSolutionFilter: { title: 'Save As Solution Filter...', description: 'Saves the loaded projects as a solution filter (`.slnf`); opening it later loads only those.' },
     addSolutionItem: { title: 'Existing Item...', description: 'Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio\'s Add > Existing Item... on the solution.', key: 'shift+alt+a' },
     addFile: { title: 'New File', description: 'Creates an empty file; type its name in the tree.' },
-    addNewItem: { title: 'New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
+    addNewItem: { title: 'New Item...', description: "Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in \"Solution Items\").", key: 'ctrl+shift+a', mac: 'cmd+shift+a' },
     addExistingItem: { title: 'Existing Item...', description: 'Copies files from anywhere into the project or folder; asks before replacing a file with the same name.', key: 'shift+alt+a' },
     addExistingItemAsLink: { title: 'Existing Item As Link...', description: "Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include=\"..\\Shared\\X.cs\" Link=\"X.cs\" />`)." },
     addNewItemAbove: { title: 'New Item...', description: 'F# projects: opens the Add New Item wizard (F# source, signature and script files and the `dotnet new` item templates) for the folder of the file; the new file goes right above it in the compile order (its `<Compile Include>` is written above the clicked one).' },
@@ -129,6 +131,7 @@ export const menuCommands = {
     manageNuGetPackagesForSolution: { title: 'Manage NuGet Packages...', description: 'Opens the NuGet Package Manager for all projects of the solution, with Consolidate.' },
     manageDotnetTools: { title: 'Manage .NET Tools...', description: "Opens the .NET Tools tab: Browse (NuGet packages of type DotnetTool, with their README and commands), Installed (the repository's tools from its tool manifest `dotnet-tools.json`, and your global ones) and Updates; installs for the repository (the manifest, created when there is none) or globally, and restores the manifest's tools." },
     convertToCentralPackageManagement: { title: 'Convert to Central Package Management...', description: "Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already." },
+    moveSharedPackages: { title: 'Move Shared Packages to Directory.Build.props...', description: "Declares a package several projects reference the same way once, in the `Directory.Build.props` of the folder those projects share (created when there is none), and removes its `PackageReference` from their project files, after you pick the packages and see a preview. Different versions: the highest for all. Every project below that folder gets the package. Works with and without Central Package Management. Restores the solution afterwards." },
     restoreNugets: { title: 'Restore NuGet Packages', description: 'Restores the NuGet packages of the solution (`dotnet restore`).' },
     restoreDependencies: { title: 'Restore Dependencies', description: 'Restores the NuGet packages of the project (`dotnet restore`).' },
     setStartupProject: { title: 'Set as Startup Project', description: "Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing." },
@@ -162,6 +165,8 @@ export const menuCommands = {
     bundleMigrations: { title: 'Bundle Migrations...', description: 'EF Core: opens the Bundle Migrations form (`Bundle-Migration`): the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and the output file; Run builds `efbundle` with `dotnet ef migrations bundle`, an executable that updates a database without the SDK or the source.' },
     optimizeDbContext: { title: 'Optimize DbContext...', description: 'EF Core: opens the Optimize DbContext form (`Optimize-DbContext`): the folder of the project (`CompiledModels` to start with) and the namespace (empty: from the folder); Run generates the compiled model with `dotnet ef dbcontext optimize`, for a faster start with large models. Run it again when the model changes.' },
     dropDatabase: { title: 'Drop Database...', description: 'EF Core: opens the Drop Database form (`Drop-Database`); Run asks, naming the database the DbContext uses (the SQLite file, or the database and its server), then deletes it with `dotnet ef database drop`.' },
+    checkPendingModelChanges: { title: 'Check Pending Model Changes...', description: 'EF Core 8 or later: opens the Check Pending Model Changes form (DbContext, startup project); Run checks with `dotnet ef migrations has-pending-model-changes` whether the model has changes that no migration has yet, for example before a commit. The task\'s terminal shows the tool\'s answer and a notification says what it found.' },
+    dbContextInfo: { title: 'DbContext Info...', description: 'EF Core: opens the DbContext Info form (DbContext, startup project); Run shows the DbContext\'s type, provider, database name, data source and options with `dotnet ef dbcontext info` in a task\'s terminal.' },
     reverseEngineer: { title: 'Reverse Engineer...', description: 'Database-first, as EF Core Power Tools: a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and the options (namespace, DbContext name, folders, data annotations, pluralization, nullable reference types, database names, connection string). Generates the DbContext and entity classes with `efcpt` (EF Core Power Tools CLI) and saves the choices in `efpt.config.json`, the file Power Tools for Visual Studio uses.' },
     refreshFromDatabase: { title: 'Refresh from Database', description: "Generates the code again with the choices in the project's `efpt.config.json` (Power Tools' Refresh), for example after the database changed; the connection is the one used last on this machine (asked when there is none)." },
     removeMigration: { title: 'Remove Last Migration...', description: 'EF Core: opens the Remove Migration form (`Remove-Migration`); Run deletes the last migration with `dotnet ef migrations remove`, which fails when it is applied to the database unless Force (revert it first) is on.' },
@@ -169,7 +174,9 @@ export const menuCommands = {
     publish: { title: 'Publish...', description: 'Opens the Publish tab of the project: publish profiles, settings and the Publish button.' },
     configurationManager: { title: 'Configuration Manager...', description: 'Opens the Configuration Manager tab: solution configurations and platforms, and which configuration, platform and Build setting each project uses.' },
     codeCleanup: { title: 'Code Cleanup', description: "Runs Code Cleanup on the solution, project, folder or C# file: formatting, unused usings and the `.editorconfig` code style fixes (`dotnet format`), with progress and Cancel. See the `shinobi.codeCleanup.severity` setting." },
+    generateTypeScriptInterface: { title: 'Generate TypeScript Interface', description: "C# files: writes TypeScript interfaces of the file's classes, records, structs and interfaces (and TypeScript enums or string unions of its enums), with every type they use, as System.Text.Json writes them: the project's naming policy (camelCase in ASP.NET Core), `[JsonPropertyName]`, `[JsonIgnore]`, nullable types with `null`, read-only and `init` properties as `readonly`. Asks whether to copy it to the clipboard or open it in a new editor. Needs the C# extension. The editor's context menu has it for the selection or the type at the cursor; see [Generate TypeScript Interface](enhanced-refactorings.md#generate-typescript-interface)." },
     syncNamespaces: { title: 'Sync Namespaces', description: "Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's \"Change namespace\" action, which also updates references in other files); needs the C# extension. Asks first, with progress and Cancel." },
+    removeUnusedReferences: { title: 'Remove Unused References...', description: "Visual Studio's Remove Unused References: the C# language server's compiler says which assemblies the project's code uses, the last restore (`obj/project.assets.json`) which package and project reference brings each; a dialog lists the references of the project file the code does not use, each with Remove or Keep (Keep, with the reason, for analyzers, build-only packages such as test runners and collectors, and references the build needs otherwise), and Apply removes the chosen ones from the project file. Needs the C# extension and a restored project without compile errors." },
     startupProjects: { title: 'Configure Startup Projects...', description: 'Opens the Configure Startup Projects tab: the single startup project, or a profile that starts several projects (with the action, launch profile and order of each) and is shared with Visual Studio through the `.slnLaunch` file.' },
     copy: { title: 'Copy', description: 'Copies the file or folder; Paste puts a copy into another folder.', key: 'ctrl+c', mac: 'cmd+c' },
     cut: { title: 'Cut', description: 'Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does.', key: 'ctrl+x', mac: 'cmd+x' },
@@ -184,7 +191,9 @@ export const menuCommands = {
     removeProject: { title: 'Remove from Solution', description: 'Removes the project from the solution; its files stay on disk.' },
     removeSolutionFolder: { title: 'Remove', description: 'Removes the solution folder from the solution, with the projects and folders in it; files on disk stay.', key: 'delete', mac: 'cmd+backspace' },
     removeSolutionItem: { title: 'Remove from Solution', description: 'Removes the file from the solution; it stays on disk.', key: 'delete', mac: 'cmd+backspace' },
+    addPackage: { title: 'Add Package...', description: "Adds a NuGet package to the project without opening the NuGet Package Manager: a quick pick searches the configured package sources as you type, then lists the package's versions (the newest stable one first). Installs it as the manager does: `dotnet add package`, or with Central Package Management a `PackageVersion` in `Directory.Packages.props`." },
     updatePackage: { title: 'Update...', description: "Opens the NuGet Package Manager at the package: on Updates with it selected, or on Installed when it has no update (Visual Studio's Update... on a package)." },
+    updateToLatestVersion: { title: 'Update to Latest Version', description: "Updates the package to its newest version on the package sources without opening the NuGet Package Manager: the newest stable one, or the newest prerelease when the project uses a prerelease of it, inside a version range the project writes. With Central Package Management it changes the version in `Directory.Packages.props` (asking first when that changes other projects too). An exact version (Block Updates) is left alone." },
     removeDependency: { title: 'Remove', description: 'Removes the package, project or assembly reference from the project file, after asking.', key: 'delete', mac: 'cmd+backspace' },
     revealInExplorer: { title: 'Reveal in Explorer', description: "Shows the file or folder in your operating system's file manager." },
     openInTerminal: { title: 'Open in Terminal', description: 'Opens a terminal in the folder of the solution, project or folder.' },
@@ -251,14 +260,14 @@ export const submenus = {
     addToFolder: { label: 'Add', description: "Visual Studio's Add submenu of folders.", groups: [['addNewItem', 'addExistingItem', 'addExistingItemAsLink', scaffoldedItemInWebProjects, 'addFolder', 'addFile']] },
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", groups: [['startNewInstance', 'startWithoutDebugging', 'startWithHotReload']] },
     entityFramework: {
-        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations on projects that reference Entity Framework Core (`dotnet ef`) or Entity Framework 6 (`ef6`), each command in a form; the compiled model, Bundle Migrations and Drop Database with EF Core.', groups: [
+        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations on projects that reference Entity Framework Core (`dotnet ef`) or Entity Framework 6 (`ef6`), each command in a form; the compiled model, Bundle Migrations, Drop Database, Check Pending Model Changes and DbContext Info with EF Core.', groups: [
             [{ action: 'reverseEngineer', flags: [CAN_REVERSE_ENGINEER] }, { action: 'refreshFromDatabase', flags: [CAN_REVERSE_ENGINEER, HAS_EFPT_CONFIG] }],
             [
                 ...(['addMigration', 'listMigrations', 'updateDatabase', 'generateScript'] as const).map(action => ({ action, flags: [MIGRATIONS_PROJECT] })),
                 { action: 'enableMigrations', flags: [ENTITY_FRAMEWORK_6_PROJECT] },
-                ...(['bundleMigrations', 'removeMigration'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+                ...(['bundleMigrations', 'removeMigration', 'checkPendingModelChanges'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
             ],
-            (['optimizeDbContext', 'dropDatabase'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+            (['dbContextInfo', 'optimizeDbContext', 'dropDatabase'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
         ],
     },
     addAbove: { label: 'Add Above', description: "F# projects: Visual Studio's Add Above, new or existing files right above the clicked file in the compile order.", groups: [['addNewItemAbove', 'addExistingItemAbove']] },
@@ -297,7 +306,7 @@ const menuActions = (menu: Menu): MenuCommandAction[] => menu.flat().flatMap(ite
 export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<Record<`${NodeType}.${string}`, Menu>>> = {
     solution: [
         ['addToSolution'],
-        ['manageNuGetPackagesForSolution', 'manageDotnetTools', 'convertToCentralPackageManagement'],
+        ['manageNuGetPackagesForSolution', 'manageDotnetTools', 'convertToCentralPackageManagement', 'moveSharedPackages'],
         ['build', 'rebuild', 'clean', 'restoreNugets', 'configurationManager', 'startupProjects'],
         [], // showUnloadedProjects or hideUnloadedProjects, saveAsSolutionFilter around unloaded projects and solution filters
         ['codeCleanup'],
@@ -321,7 +330,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['addToProject'],
         ['cut', 'paste'],
         [], // setStartupProject or chooseLaunchProfile, openLaunchSettings and the Debug submenu, see below
-        ['manageNuGetPackages', 'manageUserSecrets'],
+        ['manageNuGetPackages', 'manageUserSecrets', 'removeUnusedReferences'],
         [], // entityFramework in projects that reference Entity Framework Core or can be reverse engineered
         ['rename', 'removeProject', 'deleteProject'],
         ['build', 'rebuild', 'clean', 'publish'],
@@ -443,7 +452,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['fileProperties'], // last, as in Visual Studio
     ],
     dependencies: [
-        ['manageNuGetPackages'],
+        ['manageNuGetPackages', 'removeUnusedReferences'],
         ['addProjectReference', 'addAssemblyReference', 'addServiceReference'],
         ['restoreDependencies'],
     ],
@@ -451,11 +460,11 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
         ['removeDependency'],
     ],
     'dependency.package': [
-        ['updatePackage'],
+        ['updatePackage', 'updateToLatestVersion'],
     ],
     dependencyCategory: [],
     'dependencyCategory.packages': [
-        ['manageNuGetPackages'],
+        ['manageNuGetPackages', 'addPackage'],
         ['restoreDependencies'],
     ],
     'dependencyCategory.projects': [
@@ -532,6 +541,11 @@ export const flagMenus: readonly FlagMenu[] = [
         flags: [HAS_UNLOADED_DEPENDENCIES],
         name: 'On loaded projects that reference unloaded projects',
         menus: { project: [['loadDirectDependencies', 'loadEntireDependencyTree']] },
+    },
+    {
+        flags: [CSHARP_FILE],
+        name: 'On C# files',
+        menus: { file: [[], [], [], [], [], [], ['generateTypeScriptInterface']] },
     },
     {
         flags: [IN_COMPILE_ORDER],

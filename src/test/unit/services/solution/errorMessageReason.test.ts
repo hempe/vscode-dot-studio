@@ -1,13 +1,15 @@
 // A failed action shows its reason, not the Error object: in a Chinese VS Code the message read
 // '移除解决方案项时出错: Error: <English reason>' ("Error:" from String(error), the reason from our own code in English)
-const mockWindow = { showErrorMessage: jest.fn(), showWarningMessage: jest.fn(), showOpenDialog: jest.fn() };
+const mockWindow = vi.hoisted(() => ({ showErrorMessage: vi.fn(), showWarningMessage: vi.fn(), showOpenDialog: vi.fn() }));
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: mockWindow,
     // Every translated text is marked, so one that skips the translation shows
     l10n: { t: (message: string, ...args: string[]) => `«${message.replace(/\{(\d+)\}/g, (_, i: string) => args[Number(i)])}»` },
-}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: jest.fn() } }));
+}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: vi.fn() } }));
+
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { SolutionXFileEditor } from '../../../../parsers/solutionXFileEditor';
 import { SolutionService } from '../../../../services/solution/solutionService';
@@ -22,12 +24,12 @@ const sample = `<Solution>
 </Solution>
 `;
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); });
 
 describe('the reason of a failed solution action', () => {
     it('is shown without "Error:" (Remove Solution Item)', async () => {
-        (SolutionService.getActiveSolution as jest.Mock).mockReturnValue({
-            removeSolutionItem: jest.fn().mockRejectedValue(new Error('EACCES: permission denied')),
+        (SolutionService.getActiveSolution as Mock).mockReturnValue({
+            removeSolutionItem: vi.fn().mockRejectedValue(new Error('EACCES: permission denied')),
         });
         mockWindow.showWarningMessage.mockResolvedValue('«Remove»');
         await handleRemoveSolutionItem({ type: 'solutionItem', path: '/ws/README.md' } as unknown as NodeId);
@@ -39,8 +41,8 @@ describe('the reason of a failed solution action', () => {
             .toThrow('«"README.md" is already in solution folder "Solution Items"»');
         expect(() => SolutionXFileEditor.addProject(sample, [], 'App/App.csproj')).toThrow('«"App/App.csproj" is already in the solution»');
 
-        (SolutionService.getActiveSolution as jest.Mock).mockReturnValue({
-            addSolutionItem: jest.fn().mockRejectedValue(new Error('«"README.md" is already in solution folder "Solution Items"»')),
+        (SolutionService.getActiveSolution as Mock).mockReturnValue({
+            addSolutionItem: vi.fn().mockRejectedValue(new Error('«"README.md" is already in solution folder "Solution Items"»')),
         });
         mockWindow.showOpenDialog.mockResolvedValue([{ fsPath: '/ws/README.md' }]);
         await handleAddSolutionItem({ type: 'solutionFolder', guid: '{F}', path: '/ws/Contoso.slnx' } as unknown as NodeId);

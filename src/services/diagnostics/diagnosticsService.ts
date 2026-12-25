@@ -7,7 +7,8 @@ import { SimpleDebounceManager } from '../shared/debounceManager';
 import { affectsSeverityFilter, readSeverityFilter, SeverityFilter } from './diagnosticsFilter';
 import { LIVE_EXTENSIONS, LiveDiagnostics, PROJECT_SUFFIX } from './liveDiagnostics';
 import { logger } from '../../core/logger';
-import { remapCutPaths } from './cutBuildPath';
+import { isCutPath, remapCutPaths, SolutionFiles } from './cutBuildPath';
+import { respellEntries } from '../shared/linkedFolders';
 
 const log = logger('Diagnostics');
 
@@ -181,6 +182,17 @@ export function isBuildTask(task: Pick<vscode.Task, 'problemMatchers' | 'group'>
     return name === 'msbuild' || (name === 'dotnet' && /^(build|msbuild|test|run|publish|pack)$/i.test(first ?? ''));
 }
 
+/** The solution's files, asked for a project by the path MSBuild names in a message spelled as the solution is open (#190) */
+export function spelledProjects(files: SolutionFiles | undefined, spell: (fsPath: string) => string): SolutionFiles | undefined {
+    return files && { filesNamed: (name, project) => files.filesNamed(name, project === undefined ? undefined : spell(project)) };
+}
+
+/** Calls `deleted` for each code file of a language server (LIVE_EXTENSIONS) deleted in the workspace, also from outside */
+function watchDeletedOpenFiles(deleted: (uri: vscode.Uri) => void): vscode.Disposable {
+    const watcher = vscode.workspace.createFileSystemWatcher('**/*.{cs,fs,fsi}', true, true, false);
+    return vscode.Disposable.from(watcher, watcher.onDidDelete(deleted));
+}
+
 /** Keeps per-file diagnostics and counts up to date and fires `onDidChange` after each recompute */
 export class DiagnosticsService implements vscode.Disposable {
     private _files: CollectedDiagnostics = new Map();
@@ -192,13 +204,21 @@ export class DiagnosticsService implements vscode.Disposable {
     readonly onDidChange = this._onDidChange.event;
 
     /** Live results of open files replace the build's (Visual Studio's "Build + IntelliSense") */
-    private readonly _live = new LiveDiagnostics(hasLanguageServer);
+    private readonly _live = new LiveDiagnostics(hasLanguageServer, fsPath => fs.existsSync(fsPath));
     /** Files whose diagnostics changed since the last recompute */
     private _changed = new Set<string>();
     /** Files open in an editor tab */
     private _open = openTabFiles();
 
-    constructor() {
+    /**
+     * @param solutionFiles the solution's files by name, for a build path cut to its file name (#70)
+     * @param spellPaths gives the function that writes a reported path the way the solution is open: the build reports the real path
+     * of a solution opened through a linked folder (#190), whose files are open, and belong to their projects, under the link
+     */
+    constructor(
+        private readonly solutionFiles: () => SolutionFiles | undefined = () => undefined,
+        private readonly _spellPaths: () => (fsPath: string) => string = () => fsPath => fsPath
+    ) {
         this._disposables.push(
             this._onDidChange,
             vscode.languages.onDidChangeDiagnostics(event => {
@@ -221,6 +241,19 @@ export class DiagnosticsService implements vscode.Disposable {
                 }
                 this._open = open;
                 this._debouncer.trigger();
+            }),
+            // An edited file: the build's entries may no longer describe it, the server's next result for it counts (#204)
+            vscode.workspace.onDidChangeTextDocument(event => {
+                if (event.document.uri.scheme === 'file' && event.contentChanges.length) {
+                    this._live.edited(normalizePath(event.document.uri.fsPath));
+                }
+            }),
+            // An open file deleted from outside lists no live results (#210): its editor stays, the server may not report again
+            watchDeletedOpenFiles(uri => {
+                if (this._open.has(normalizePath(uri.fsPath))) {
+                    log.debug(`deleted while open: ${uri.fsPath}`);
+                    this._debouncer.trigger();
+                }
             }),
             vscode.tasks.onDidStartTask(event => {
                 if (isBuildTask(event.execution.task)) {
@@ -249,13 +282,28 @@ export class DiagnosticsService implements vscode.Disposable {
     }
 
     recompute(): void {
-        const changed = this._changed;
+        const spell = this._spellPaths();
+        const changed = new Set([...this._changed].map(file => normalizePath(spell(file))));
         this._changed = new Set();
-        // A build task's path cut to its file name (`\Order.cs`, #70) goes to the file of the project MSBuild names, when it is there
-        const entries = remapCutPaths(vscode.languages.getDiagnostics(), fs.existsSync, fsPath => vscode.Uri.file(fsPath), path, file => normalizePath(file));
+        // A build task's path cut to its file name (`\Order.cs`, #70) goes to the file of the project MSBuild names, when it is there,
+        // else to the one file of that name in the solution (in that project, when the message names it). Then a real path under a
+        // linked folder goes to the path it is open by (#190). In that order: a cut path is under no folder, and what its resolution
+        // gives can be a real path (the extension builds by the real path, so the project MSBuild names is the real one); the project
+        // is looked up in the solution's files as it is open
+        const toUri = (fsPath: string) => vscode.Uri.file(fsPath);
+        const key = (file: string) => normalizePath(file);
+        const files = () => spelledProjects(this.solutionFiles(), spell);
+        const entries = respellEntries(remapCutPaths(vscode.languages.getDiagnostics(), fs.existsSync, toUri, path, key, files), spell, toUri, key);
         this._files = collectDiagnostics(this._live.update(entries, this._open, changed));
         this._counts = countFiles(this._files, readSeverityFilter());
         this._onDidChange.fire();
+    }
+
+    /** The solution's files changed (a project was listed by MSBuild): a cut path not found before may be found now */
+    solutionFilesChanged(): void {
+        if (vscode.languages.getDiagnostics().some(([uri]) => isCutPath(uri))) {
+            this._debouncer.trigger();
+        }
     }
 
     dispose(): void {

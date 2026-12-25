@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../../../webview/ef-command/App';
-import { EMPTY_VALUES, EfFormCommand, EfFormInit, EfFormRequest, EfFormValues, EfTool } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormCommand, EfFormInit, EfFormRequest, EfFormValues, EfTool } from '../../../../types/efForm';
+import { efFormRequests, EfFormMessage } from '../../../../types/efForm';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const init = (command: EfFormCommand, values: Partial<EfFormValues> = {}, tools: EfTool[] = ['core']): EfFormInit => ({
     command,
@@ -28,7 +30,7 @@ const run = () => screen.getByRole('button', { name: 'Run' }) as HTMLButtonEleme
 const ran = (sent: EfFormRequest[]) => sent.filter(r => r.type === 'run').map(r => (r as { values: EfFormValues }).values);
 const changes = (sent: EfFormRequest[]) => sent.filter(r => r.type === 'change').map(r => (r as { values: EfFormValues }).values);
 const choose = (label: string, option: string) => {
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByRole('combobox', { name: label }));
     fireEvent.click(screen.getAllByRole('option').find(o => o.textContent === option)!);
 };
 
@@ -39,7 +41,7 @@ describe('the Entity Framework form', () => {
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Add Migration: Data');
         expect(input('Output folder').value).toBe('Db');
         expect(input('Namespace').value).toBe('Shop.Db');
-        expect(screen.getByRole('button', { name: 'Startup project' }).textContent).toContain('Web');
+        expect(screen.getByRole('combobox', { name: 'Startup project' }).textContent).toContain('Web');
         expect(run().disabled).toBe(true);
         expect(screen.getByText('Enter a name')).toBeTruthy();
         fireEvent.change(input('Migration name'), { target: { value: 'Add Orders' } });
@@ -148,4 +150,25 @@ describe('the Entity Framework form', () => {
         expect(sent.map(r => r.type)).toContain('cancel');
         expect(ran(sent)).toHaveLength(1);
     });
+});
+
+describe('the contract with EfFormPanel', () => {
+    const values = init('addMigration').values;
+    requestContract(efFormRequests, {
+        ready: { type: 'ready' },
+        change: { type: 'change', values },
+        run: { type: 'run', values },
+        browse: { type: 'browse', values },
+        copy: { type: 'copy', text: 'dotnet ef migrations add Initial' },
+        cancel: { type: 'cancel' },
+    });
+    pageContract<EfFormMessage>({
+        init: { type: 'init', payload: init('updateDatabase') },
+        contexts: { type: 'contexts', loading: false, contexts: ['AppDbContext'], context: 'AppDbContext' },
+        migrations: { type: 'migrations', loading: false, migrations: [] },
+        commandLine: { type: 'commandLine', text: 'dotnet ef database update' },
+        browsed: { type: 'browsed', path: '/repo/script.sql' },
+        busy: { type: 'busy', busy: true },
+        error: { type: 'error', message: 'Build failed.' },
+    }, () => { setup(init('addMigration')); });
 });

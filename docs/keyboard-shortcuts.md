@@ -1,19 +1,26 @@
 # Keyboard Shortcuts
 
-Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does (Delete in the tree is Cmd+Backspace). Change any of them in VS Code's Keyboard Shortcuts editor (Ctrl+K Ctrl+S).
+Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does (Delete in the tree is Cmd+Backspace).
+
+Change any of them in VS Code's Keyboard Shortcuts editor (Ctrl+K Ctrl+S).
 
 ## This extension
 
+The keys this extension adds:
+
 | Key | Command | Where |
 |---|---|---|
-| Ctrl+F5 | Start Without Debugging: runs the startup project without the debugger | Anywhere, while not debugging |
-| Ctrl+[, S | Sync with Active Document: selects the active editor's file in the Solution Explorer (macOS: Cmd+[, S) | Not in a text editor or the terminal (Ctrl+[ is VS Code's Outdent Line there; use the ⇄ button or the command palette) |
+| Ctrl+F5 | Start Without Debugging: runs the startup project without the debugger (under `dotnet watch` with [Hot Reload on Ctrl+F5](run-and-debug.md#hot-reload-on-ctrlf5)) | Anywhere, while not debugging (but see the next rows) |
+| F5 | Debug C# File: builds the [single .cs file](run-and-debug.md#a-single-cs-file-file-based-apps) and starts it in the debugger | The editor of a .cs file of no project (a file-based app), while not debugging |
+| Ctrl+F5 | Run C# File: `dotnet run` on that file, without the debugger | The same |
+| Ctrl+[, S | Sync with Active Document: selects the active editor's file in the Solution Explorer (macOS: Cmd+[, S) | Not in a text editor or the terminal (Ctrl+[ is VS Code's Outdent Line there; use the ◎ button or the command palette) |
 | Ctrl+K, Ctrl+E | Code Cleanup of the open C# file (macOS: Cmd+K, Cmd+E) | C# editor |
+| Ctrl+Shift+B | Run Build Task: VS Code's own (the solution's Build by default), once the C# extension's restore is done ([Builds wait for the C# extension's restore](run-and-debug.md#builds-wait-for-the-c-extensions-restore)); macOS: Cmd+Shift+B | In a .NET workspace |
 | Ctrl+Alt+E | Exception Settings: the exception types the debugger breaks on ([Exception Settings](run-and-debug.md#exception-settings)) | In a .NET workspace |
 | Ctrl+Alt+L | Focus Solution Explorer. Some Linux desktops (XFCE, KDE) lock the screen with it; rebind one or the other | Anywhere |
 | Ctrl+C | Copy the file or folder (macOS: Cmd+C) | Solution Explorer |
-| Ctrl+X | Cut the file or folder (Paste moves it) (macOS: Cmd+X) | Solution Explorer |
-| Ctrl+V | Paste into the project or folder (macOS: Cmd+V) | Solution Explorer |
+| Ctrl+X | Cut the file, folder, project or solution folder (Paste moves it) (macOS: Cmd+X) | Solution Explorer |
+| Ctrl+V | Paste into the project or folder; a cut project or solution folder into a solution folder or the solution (macOS: Cmd+V) | Solution Explorer |
 | F2 | Rename | Solution Explorer |
 | F2 | Rename Symbol; when the file is named after the type renamed, offers to rename the file too (also from the context menu and the palette) | C# editor |
 | Delete | Delete a file or folder; remove a solution folder, solution item or reference (macOS: Cmd+Backspace) | Solution Explorer |
@@ -29,6 +36,8 @@ Keys in the Solution Explorer act on the node that has focus. Which commands eac
 
 ### Moving around the tree
 
+The Solution Explorer moves like VS Code's own trees:
+
 | Key | |
 |---|---|
 | Up / Down | Previous / next node |
@@ -43,11 +52,24 @@ Keys in the Solution Explorer act on the node that has focus. Which commands eac
 
 ### Error List
 
-Double-click a row or press Enter on it to open the file at the line. Tab moves to the links in the focused row (the code's help page, addresses in the description); Enter on a link opens it.
+Double-click a row or press Enter on it to open the file at the line.
+
+The rows are one Tab stop: Up/Down, Home/End and Page Up/Page Down move between them. Tab moves on to the links in the focused row (the code's help page, addresses in the description); Enter on a link opens it.
 
 | Key | Action |
 |---|---|
 | Ctrl+C (macOS: Cmd+C) | Copy the selected text, or without a selection the focused row with the column names, tab-separated, as Visual Studio copies it |
+
+### Exception Settings, the NuGet manager and the wizards' lists
+
+Each list is one Tab stop, as in Visual Studio; the keys inside it ([Accessibility](accessibility.md#keyboard)):
+
+| Key | |
+|---|---|
+| Up / Down, Home / End, Page Up / Page Down | Move in the list (Exception Settings, the NuGet manager's packages, the templates of Add New Item, Add New Project and Add New Scaffolded Item) |
+| Right / Left | Exception Settings: open the category or go to its first type / go back to the category or close it. NuGet manager tabs: the next / previous tab |
+| Space | Exception Settings: tick Break When Thrown (on the category: every type). NuGet manager, Updates and Consolidate: tick the selected package |
+| Letters | Exception Settings and the templates: jump to the entry whose name starts with what you type |
 
 ## Visual Studio's keys in VS Code
 
@@ -79,7 +101,13 @@ What a Visual Studio user reaches for, and what it is in VS Code (with the C# ex
 
 ## Changing keys
 
-Open VS Code's **Keyboard Shortcuts** (Ctrl+K Ctrl+S) and search for `shinobi` or `.NET`: every command of this extension is there, including the Solution Explorer's menu commands, which the command palette hides. Change a key, remove it, or give a key to a command that has none, e.g. **.NET: Show Error List**. Your changes are kept in your `keybindings.json` and survive updates.
+Every key can be changed in VS Code:
+
+1. Open VS Code's **Keyboard Shortcuts** (Ctrl+K Ctrl+S).
+2. Search for `shinobi` or `.NET`: every command of this extension is there, including the Solution Explorer's menu commands, which the command palette hides.
+3. Change a key, remove it, or give a key to a command that has none, e.g. **.NET: Show Error List**.
+
+Your changes are kept in your `keybindings.json` and survive updates.
 
 The Solution Explorer keys have a condition (`shinobi.solutionExplorer.focusedNodeType =~ ...`) so they only act on the tree; keep it when you change their key, or Ctrl+C would copy tree nodes everywhere.
 

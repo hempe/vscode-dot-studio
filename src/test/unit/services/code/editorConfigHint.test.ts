@@ -1,11 +1,13 @@
-const getCommands = jest.fn();
-const executeCommand = jest.fn();
-const showInformationMessage = jest.fn();
-jest.mock('vscode', () => ({
+const getCommands = vi.fn();
+const executeCommand = vi.fn();
+const showInformationMessage = vi.fn();
+vi.mock('vscode', () => ({
     commands: { getCommands: (...args: unknown[]) => getCommands(...args), executeCommand: (...args: unknown[]) => executeCommand(...args) },
     window: { showInformationMessage: (...args: unknown[]) => showInformationMessage(...args) },
-}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import { EditorConfigHint, isInFolder, RESTART_SERVER_COMMAND } from '../../../../services/code/editorConfigHint';

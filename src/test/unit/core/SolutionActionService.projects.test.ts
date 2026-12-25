@@ -1,4 +1,6 @@
 // Remove and Delete Project, Open File and the commands that open the NuGet manager, run through SolutionActionService against real solution files
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -13,7 +15,7 @@ const ui = {
     commands: [] as unknown[][],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -35,11 +37,11 @@ jest.mock('vscode', () => {
         },
         commands: { executeCommand: async (...args: unknown[]) => { ui.commands.push(args); } },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../core/Solution';
@@ -48,8 +50,8 @@ import { SolutionActionService } from '../../../services/solution/solutionAction
 import { NodeIdService } from '../../../services/solution/nodeIdService';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => jest.restoreAllMocks());
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+afterEach(() => { vi.restoreAllMocks(); });
 const projectXml = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>';
 
 const sln = `
@@ -85,7 +87,7 @@ describe.each([['.sln', 'App.sln', sln], ['.slnx', 'App.slnx', slnx]])('project 
         fs.writeFileSync(file, content);
         solution = new Solution(file);
         for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     });
     afterEach(() => {
         solution.dispose();

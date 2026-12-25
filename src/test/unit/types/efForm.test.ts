@@ -1,4 +1,4 @@
-import { EMPTY_VALUES, EfFormValues, efFormProblems, folderProblem, migrationNameProblem, namespaceProblem, needsMigrations, takesConnection } from '../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormValues, efFormProblems, folderProblem, migrationNameProblem, namespaceProblem, needsMigrations, takesConnection } from '../../../types/efForm';
 
 const values = (over: Partial<EfFormValues> = {}): EfFormValues => ({ ...EMPTY_VALUES, project: '/w/Data/Data.csproj', ...over });
 

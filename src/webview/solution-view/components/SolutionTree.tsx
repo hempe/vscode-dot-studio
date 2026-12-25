@@ -1,21 +1,24 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { SolutionTreeProps } from '../types';
-import { TreeNode } from './TreeNode/TreeNode';
+import { TreeNode, treeRowId } from './TreeNode/TreeNode';
 import { LoadingBar } from '../../shared/LoadingBar';
 import { logger } from '../../shared/logger';
 import { nodeIdToKey, keyToNodeId } from '../../shared/nodeIdUtils';
 import { NodeIdString } from '../../../types/nodeId';
 import { NodeType, ProjectNode } from '../../../types';
 import { ProjectActionCmd } from '../../../types/commands/project-action';
-import { UICmd } from '../../../types/commands/ui';
-import { sendToBackend } from '../../shared/backend';
+import { SolutionUiCmd } from '../../../types/commands/ui';
+import { sendToSolutionBackend } from '../../shared/backend';
+import { useHostMessages } from '../../shared/useHostMessages';
 import { canDrop, dropNodeIndex, DropNode, isDraggable } from '../../../core/dropRules';
 import { DiagnosticsHint } from './DiagnosticsHint';
-import { describeMarker } from './TreeNode/diagnosticMarker';
 import { isCopyDrag } from '../../shared/dragCopyKey';
 import { CLIPBOARD_NODE_TYPES } from './clipboardEvents';
+import { t } from '../../shared/i18n';
 
 const log = logger('SolutionTree');
+/** The extension's messages the tree handles itself; useVsCodeApi handles the others */
+export type TreeMessage = 'startRename' | 'selectNode';
 /** The drag's data type; the tree keeps the dragged ids itself (a drag's data cannot be read during dragover) */
 export const DRAG_DATA_TYPE = 'application/vnd.shinobi.solution-nodes';
 /** Hovering a collapsed folder this long while dragging expands it, as in Visual Studio */
@@ -23,6 +26,19 @@ const AUTO_EXPAND_DELAY_MS = 700;
 const HINT_OPEN_DELAY_MS = 300;
 /** Time to move the mouse from the marker onto the hint */
 const HINT_CLOSE_DELAY_MS = 250;
+
+/**
+ * A function that keeps its identity across renders and calls the latest `fn`: the rows (TreeNode, memoized) get the same handlers
+ * on every render, so a click renders only the rows it changes. For event handlers only (not called during render).
+ */
+function useStableHandler<T extends (...args: never[]) => unknown>(fn: T): T {
+    const latest = useRef(fn);
+    useLayoutEffect(() => {
+        latest.current = fn;
+    });
+    return useCallback(((...args: Parameters<T>) => latest.current(...args)) as T, []);
+}
+
 /**
  * Drag diagnostics for the Playwright checks (#185): off unless the page has an array `window.__shinobiDragLog`, which a check sets;
  * then the tree's drag handlers push what they saw and what they sent to the extension (names, not node ids)
@@ -33,6 +49,7 @@ const dragLog = (event: string, detail: Record<string, unknown>) => {
         sink.push({ t: Math.round(performance.now()), event, ...detail });
     }
 };
+
 export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectAction, onExpandNode, onCollapseNode, markers }) => {
     const treeRef = useRef<HTMLDivElement>(null);
     // Backend controls all expansion state - no local expansion management
@@ -105,26 +122,23 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     const [revealFocus, setRevealFocus] = useState(false);
 
     // Rename (menu or F2 key binding) and Sync with Active Document are routed back here by the extension
-    useEffect(() => {
-        const handleMessage = (event: MessageEvent) => {
-            const message = event.data as UICmd;
-            if (message.type === 'startRename') {
-                setFocusedNodeId(message.payload.nodeId);
-                setRenamingNodeId(message.payload.nodeId);
-            } else if (message.type === 'selectNode') {
-                if (message.payload.afterDrop && userSelections.current !== selectionAtDrop.current) {
-                    return;
-                }
-                setSelection(message.payload.nodeIds?.length ? [...message.payload.nodeIds] : [message.payload.nodeId]);
-                setSelectionAnchor(message.payload.nodeId);
-                setFocusedNodeId(message.payload.nodeId);
-                setRevealNodeId(message.payload.nodeId);
-                setRevealFocus(message.payload.focus !== false);
+    useHostMessages<SolutionUiCmd, TreeMessage>({
+        startRename: message => {
+            setFocusedNodeId(message.payload.nodeId);
+            setRenamingNodeId(message.payload.nodeId);
+        },
+        selectNode: message => {
+            // A late selection after a drop (seconds later on Windows) does not replace what the user selected since (#185)
+            if (message.payload.afterDrop && userSelections.current !== selectionAtDrop.current) {
+                return;
             }
-        };
-        window.addEventListener('message', handleMessage);
-        return () => window.removeEventListener('message', handleMessage);
-    }, []);
+            setSelection(message.payload.nodeIds?.length ? [...message.payload.nodeIds] : [message.payload.nodeId]);
+            setSelectionAnchor(message.payload.nodeId);
+            setFocusedNodeId(message.payload.nodeId);
+            setRevealNodeId(message.payload.nodeId);
+            setRevealFocus(message.payload.focus !== false);
+        },
+    });
 
     const handleRenameConfirm = (newName: string, nodeId: NodeIdString, nodeType: NodeType, oldName: string) => {
         log.debug(`Rename confirmed: ${oldName} -> ${newName}`);
@@ -146,16 +160,6 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     };
 
 
-    // Convert the projects data into tree structure - backend controls expansion state
-    const buildTreeNodes = useCallback((projects: any[]): ProjectNode[] => {
-        const result = projects.map(project => ({
-            ...project, // Preserve all properties from original data including expanded state
-            children: project.children ? buildTreeNodes(project.children) : undefined
-        }));
-
-        return result;
-    }, []);
-
     // Flatten tree nodes for keyboard navigation
     const flattenNodes = useCallback((nodes: ProjectNode[], level: number = 0): Array<{ node: ProjectNode, level: number }> => {
         const result: Array<{ node: ProjectNode, level: number }> = [];
@@ -168,7 +172,8 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
         return result;
     }, []);
 
-    const treeNodes = React.useMemo(() => buildTreeNodes(projects), [buildTreeNodes, projects]);
+    // The extension's tree as it is (mergeTreeData keeps the objects of unchanged nodes, which the memoized rows compare)
+    const treeNodes: ProjectNode[] = projects;
 
     const handleToggleExpand = useCallback((nodeId: NodeIdString, _nodeType: NodeType) => {
         log.debug(`Toggle expand request for nodeId: ${nodeId}`);
@@ -330,7 +335,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
         if (verdict && verdict.nodes.length > 0) {
             e.preventDefault();
             selectionAtDrop.current = userSelections.current;
-            sendToBackend({
+            sendToSolutionBackend({
                 type: 'moveNodes',
                 payload: { nodeIds: verdict.nodes.map(node => node.nodeId), targetNodeId: nodeId, copy: verdict.effect === 'copy' },
             });
@@ -503,6 +508,9 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                     const currentNode = flatNodes[currentIndex].node;
                     if ((currentNode.children || currentNode.hasChildren) && !currentNode.expanded) {
                         handleToggleExpand(currentNode.nodeId, currentNode.type);
+                    } else if (currentNode.expanded && flatNodes[currentIndex + 1]?.level === flatNodes[currentIndex].level + 1) {
+                        // Open already: to its first child (VS Code's and Visual Studio's trees)
+                        setFocusedNodeId(flatNodes[currentIndex + 1].node.nodeId);
                     }
                     break;
                 case 'ArrowLeft':
@@ -575,7 +583,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
     const focusedNode = focusedNodeId ? flatNodes.find(item => item.node.nodeId === focusedNodeId)?.node : undefined;
     const shortcutNode = windowFocused && !renamingNodeId && focusedNode && !focusedNode.isTemporary ? focusedNode : undefined;
     useEffect(() => {
-        sendToBackend({
+        sendToSolutionBackend({
             type: 'treeFocusChanged',
             payload: shortcutNode ? { nodeId: shortcutNode.nodeId, nodeType: shortcutNode.type } : {}
         });
@@ -585,7 +593,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
 
     // The extension applies multi-select commands (Delete, Build, ...) to all selected nodes
     useEffect(() => {
-        sendToBackend({ type: 'treeSelectionChanged', payload: { nodeIds: selection } });
+        sendToSolutionBackend({ type: 'treeSelectionChanged', payload: { nodeIds: selection } });
     }, [selection]);
 
     // Check if any node in the tree is loading (backend state or local frontend state)
@@ -603,7 +611,7 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
 
     // Delay showing the loading bar to avoid flashing for quick operations
     const [showLoadingBar, setShowLoadingBar] = useState(false);
-    const isLoading = hasLoadingNode(treeNodes);
+    const isLoading = React.useMemo(() => hasLoadingNode(treeNodes), [hasLoadingNode, treeNodes]);
 
     useEffect(() => {
         let timeout: NodeJS.Timeout;
@@ -650,11 +658,33 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
         return () => clearTimeout(timeoutId);
     }, [treeNodes, findNodeById]);
 
+    // The rows' handlers, the same functions on every render (the rows are memoized)
+    const stable = {
+        projectAction: useStableHandler(handleProjectActionWrapper),
+        toggleExpand: useStableHandler(handleToggleExpand),
+        nodeClick: useStableHandler(handleNodeClick),
+        nodeFocus: useStableHandler(handleNodeFocus),
+        renameConfirm: useStableHandler(handleRenameConfirm),
+        renameCancel: useStableHandler(handleRenameCancel),
+        nodeContextMenu: useStableHandler(handleNodeContextMenu),
+        dragStart: useStableHandler(handleNodeDragStart),
+        dragOver: useStableHandler(handleNodeDragOver),
+        drop: useStableHandler(handleNodeDrop),
+        dragEnd: useStableHandler(endDrag),
+        hover: useStableHandler(handleNodeHover),
+        markerHover: useStableHandler(handleMarkerHover),
+    };
+
     return (
         <div
             ref={treeRef}
             className="solution-tree"
             tabIndex={0}
+            // VS Code's tree: the focus stays on the tree, the focused row is its active descendant (screen readers read that row)
+            role="tree"
+            aria-label={t('Solution Explorer')}
+            aria-multiselectable={true}
+            aria-activedescendant={focusedNodeId && flatNodes.some(item => item.node.nodeId === focusedNodeId) ? treeRowId(focusedNodeId) : undefined}
             data-vscode-context={JSON.stringify({ preventDefaultContextMenuItems: true })}
             onMouseOver={e => {
                 // Below the last row: no row is hovered (a row's own handler sets it)
@@ -669,6 +699,18 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
             }}
             onMouseLeave={() => setHoveredNodeId(undefined)}
             onScroll={() => setHint(undefined)}
+            onContextMenu={e => {
+                // The menu key or Shift+F10: the browser opens the context menu on the focused element, the tree itself, whose menu is
+                // empty. It goes to the focused row instead (its menu, at the row), as a right-click on the row would
+                const row = e.target === e.currentTarget && focusedNodeId ? document.getElementById(treeRowId(focusedNodeId)) : null;
+                if (!row) {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                const box = row.getBoundingClientRect();
+                row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 24, clientY: box.top + box.height / 2 }));
+            }}
             onDragLeave={e => {
                 // Leaving the tree, not just moving from one row to the next
                 if (!treeRef.current?.contains(e.relatedTarget as Node | null)) {
@@ -678,38 +720,43 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
             }}
         >
             <LoadingBar visible={showLoadingBar} />
-            {treeNodes.map((node) => (
+            {treeNodes.map((node, index) => (
                 <TreeNode
                     key={nodeIdToKey(node.nodeId)}
                     node={node}
                     level={0}
-                    onProjectAction={handleProjectActionWrapper}
-                    onToggleExpand={handleToggleExpand}
-                    onNodeClick={handleNodeClick}
-                    onNodeFocus={handleNodeFocus}
-                    onRenameConfirm={handleRenameConfirm}
-                    onRenameCancel={handleRenameCancel}
+                    posInSet={index + 1}
+                    setSize={treeNodes.length}
+                    onProjectAction={stable.projectAction}
+                    onToggleExpand={stable.toggleExpand}
+                    onNodeClick={stable.nodeClick}
+                    onNodeFocus={stable.nodeFocus}
+                    onRenameConfirm={stable.renameConfirm}
+                    onRenameCancel={stable.renameCancel}
                     selectedNodeIds={selectedNodeIds}
-                    onNodeContextMenu={handleNodeContextMenu}
+                    onNodeContextMenu={stable.nodeContextMenu}
                     focusedNodeId={focusedNodeId}
                     renamingNodeId={renamingNodeId}
                     markers={markers}
                     dropTargetId={dropTargetId}
-                    onNodeDragStart={handleNodeDragStart}
-                    onNodeDragOver={handleNodeDragOver}
-                    onNodeDrop={handleNodeDrop}
-                    onNodeDragEnd={endDrag}
-                    onNodeHover={handleNodeHover}
-                    onMarkerHover={handleMarkerHover}
+                    onNodeDragStart={stable.dragStart}
+                    onNodeDragOver={stable.dragOver}
+                    onNodeDrop={stable.drop}
+                    onNodeDragEnd={stable.dragEnd}
+                    onNodeHover={stable.hover}
+                    onMarkerHover={stable.markerHover}
                 />
             ))}
-            {hint && (
+            {hint && markers?.[hint.nodeId] && (
                 <DiagnosticsHint
                     name={hint.name}
-                    text={markers?.[hint.nodeId] ? describeMarker(markers[hint.nodeId]) : ''}
+                    marker={markers[hint.nodeId]}
                     anchor={hint.anchor}
                     onHover={over => over ? clearTimeout(hintTimer.current) : scheduleHint(() => setHint(undefined), HINT_CLOSE_DELAY_MS)}
-                    onShow={() => { setHint(undefined); handleProjectActionWrapper({ action: 'showDiagnostics', nodeId: hint.nodeId }); }}
+                    onShow={severity => {
+                        setHint(undefined);
+                        handleProjectActionWrapper({ action: 'showDiagnostics', nodeId: hint.nodeId, ...(severity ? { data: { severity } } : {}) });
+                    }}
                 />
             )}
         </div>

@@ -13,8 +13,10 @@ import { logger } from '../../core/logger';
 import { SolutionWebView } from './views/SolutionWebview';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
 import { NodeIdString } from '../../types/nodeId';
-import { sendToUi } from './post';
-import { BackendCmd } from '../../types/commands/backend';
+import { sendToSolutionUi } from './post';
+import { SolutionBackendCmd, solutionBackendSchema } from '../../types/commands/backend';
+import { receive } from '../../types/messageSchema';
+import { assertNever } from '../../core/assertNever';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { sln } from '../../core/utils';
 import * as fs from 'fs';
@@ -29,8 +31,8 @@ import { ProjectItemsService } from '../../services/project/items/projectItemsSe
 import { IconThemeService } from '../../services/shared/iconThemeService';
 import { BuildConfiguration, solutionConfigurations, solutionPlatforms } from '../../services/build/buildConfiguration';
 import { StartupChoice } from '../../services/debug/startupProfiles/startupChoice';
-import { refreshStartup } from '../../services/debug/startupProfiles/startProfile';
 import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { startupState } from '../../services/debug/startupState';
 import { FrameworkChoice } from '../../services/project/frameworkChoice';
 import { Solution } from '../../core/Solution';
 import { Settings } from '../../services/shared/settings';
@@ -38,6 +40,8 @@ import { solutionClipboard } from '../../services/solution/actions/fileActions';
 import { notInTreeReason } from '../../services/solution/actions/loadActions';
 import { PreviewSelectedItems } from '../../services/solution/previewSelectedItems';
 import { solutionWorkspaceFolder } from '../../services/solution/workspaceFolders';
+import { RecentSolutions } from '../../services/solution/recentSolutions';
+import { openRecent } from '../../services/solution/recentSolutionsCommand';
 
 import { handleAddNewItemAction, handleAddFileAction, handleAddFolderAction, handleCreateFileAction, handleCreateFolderAction, NewItemHost } from './solution/newItemHandlers';
 import { isMsbuildProjectFile } from '../../parsers/projectKind';
@@ -72,6 +76,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
     private _listenedSolution?: Solution;
     private _activeEditorListener?: vscode.Disposable;
     private readonly _diagnosticsListener: vscode.Disposable;
+    private readonly _recentListener: { dispose(): void };
     private readonly _iconThemeListener: vscode.Disposable;
     /** The webview has the current icon theme; reset when the webview (re)loads or the theme changes */
     private _iconThemeSent = false;
@@ -121,16 +126,16 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
                 this._cachedSolutionData = solutionData;
                 if (dropped.length > 0) {
-                    sendToUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false, afterDrop: true } });
+                    sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false, afterDrop: true } });
                 }
                 if (created) {
-                    sendToUi(this.webview, { type: 'selectNode', payload: { nodeId: created, focus: false } });
+                    sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId: created, focus: false } });
                 }
                 // Note: hideLoading is not needed here - the solutionData message handler
                 // will automatically set loading=false in useVsCodeApi.ts (line 388-389)
             } catch (error) {
                 log.error('Error updating solution webview:', error);
-                sendToUi(this.webview, {
+                sendToSolutionUi(this.webview, {
                     type: 'error',
                     payload: {
                         message: error instanceof Error && error.message ? error.message : t('Unknown error')
@@ -138,10 +143,11 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 });
 
                 // Hide loading bar on error
-                sendToUi(this.webview, { type: 'hideLoading', });
+                sendToSolutionUi(this.webview, { type: 'hideLoading', });
             }
         }, 100);
         this._diagnosticsListener = _diagnostics.onDidChange(() => this._sendDiagnostics());
+        this._recentListener = RecentSolutions.onDidChange(() => this._sendRecentSolutions());
         this._iconThemeListener = _iconTheme.onDidChange(() => {
             this._iconThemeSent = false;
             this._sendIconTheme();
@@ -164,7 +170,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         // The listeners of this view go with it: the view is resolved twice (sidebar and secondary sidebar) and again after
         // a move, and disposing an older view must not drop the listeners of one resolved after it (#129)
         const listeners: vscode.Disposable[] = [];
-        listeners.push(webviewView.webview.onDidReceiveMessage(message => this._handleMessage(message)));
+        listeners.push(webviewView.webview.onDidReceiveMessage(receive(solutionBackendSchema, problem => log.warn(problem), message => this._handleMessage(message))));
 
         // A hidden view can't have focus, so stop keyboard shortcuts from targeting it
         listeners.push(webviewView.onDidChangeVisibility(() => {
@@ -183,7 +189,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             }
             if (editor && this._view) {
                 const activeFilePath = editor.document.uri.fsPath;
-                sendToUi(this.webview, {
+                sendToSolutionUi(this.webview, {
                     type: 'activeFileChanged',
                     payload: {
                         filePath: activeFilePath
@@ -206,7 +212,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         // Send current active file on initial load
         if (vscode.window.activeTextEditor && this._view) {
             const activeFilePath = vscode.window.activeTextEditor.document.uri.fsPath;
-            sendToUi(this.webview, {
+            sendToSolutionUi(this.webview, {
                 type: 'activeFileChanged',
                 payload: {
                     filePath: activeFilePath
@@ -228,7 +234,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
     public async runNodeAction(action: ProjectActionCmd['action'], nodeId: NodeIdString): Promise<void> {
         if (action === 'rename') {
             // Rename is an inline edit in the tree, so hand it back to the webview
-            sendToUi(this.webview, { type: 'startRename', payload: { nodeId } });
+            sendToSolutionUi(this.webview, { type: 'startRename', payload: { nodeId } });
             return;
         }
         // A key binding on an MSBuild project that is not a .NET project (Alt+Enter, Ctrl+Shift+A): only what its menu offers
@@ -349,10 +355,10 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             this._view.show(false);
         }
         await this._sendCachedData();
-        sendToUi(this.webview, { type: 'selectNode', payload: { nodeId, focus: !track } });
+        sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId, focus: !track } });
     }
 
-    private async _handleMessage(message: BackendCmd) {
+    private async _handleMessage(message: SolutionBackendCmd) {
         log.debug('Received message:', message);
 
         switch (message.type) {
@@ -374,6 +380,23 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                     }
                 } else if (message.payload?.action && TOOLBAR_ACTIONS.includes(message.payload.action)) {
                     await vscode.commands.executeCommand(TOOLBAR_COMMANDS[message.payload.action]);
+                }
+                break;
+
+            case 'openGettingStarted':
+                await vscode.commands.executeCommand('shinobi.gettingStarted');
+                break;
+
+            case 'openRecentSolution':
+                // Only a file of the list, whatever the webview sends
+                if (RecentSolutions.has(message.payload.path)) {
+                    await openRecent(message.payload.path, this._context.globalState, { newWindow: message.payload.newWindow === true });
+                }
+                break;
+
+            case 'pinRecentSolution':
+                if (RecentSolutions.has(message.payload.path)) {
+                    await RecentSolutions.setPinned(message.payload.path, message.payload.pinned);
                 }
                 break;
 
@@ -399,7 +422,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                         const node = SolutionTreeService.findNodeById(message.payload.nodeId, this._cachedSolutionData ?? []);
                         if (node) {
                             const scope = scopeOf(node, projectPath => ProjectItemsService.instance.get(projectPath)?.linkedEntries() ?? []);
-                            await vscode.commands.executeCommand('shinobi.internal.errorList.showScope', node.name, scope);
+                            await vscode.commands.executeCommand('shinobi.internal.errorList.showScope', node.name, scope, message.payload.data?.severity);
                         }
                     } else if (message.payload.action === 'addNewItem') {
                         await handleAddNewItemAction(message.payload.nodeId, undefined, file => this._revealCreated(file));
@@ -496,7 +519,8 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 break;
 
             default:
-                log.debug('Unknown message command:', message);
+                // A message of an older webview (or of the NuGet manager's): the type says it cannot come
+                assertNever(message, unknown => log.debug('Unknown message command:', unknown));
         }
     }
 
@@ -544,14 +568,14 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             // Bring the startup configuration in line with the active configuration and the MSBuild
             // output path once per solution, e.g. when the configuration changed in another session
             StartupChoice.updateContext(solution.solutionPath);
-            void refreshStartup();
+            void startupState.invalidate('solution opened');
             void vscode.commands.executeCommand('shinobi.internal.refreshTests');
             // A project the startup profile names was added or removed: its launches follow (refreshes run one after another;
             // a refresh does not touch the solution file, so this does not loop)
-            this._solutionParseListener = solution.onDidParse(() => void refreshStartup());
+            this._solutionParseListener = solution.onDidParse(() => void startupState.invalidate('project list'));
             // TargetFrameworks of the startup project edited: F5 follows without a reload (GitHub issue #57)
-            this._solutionFrameworksListener = solution.onDidChangeProjectFrameworks(projectPath => void (DebugConfigService.hasStartupProfileConfiguration()
-                ? refreshStartup()
+            this._solutionFrameworksListener = solution.onDidChangeProjectFrameworks(projectPath => void (startupState.snapshot.profileCompound
+                ? startupState.invalidate('target frameworks')
                 : DebugConfigService.startupFrameworksChanged(projectPath, FrameworkChoice.get(solution.solutionPath))));
             this._solutionChangeListener = solution.onDidChange(() => {
                 log.debug('Solution changed (including launch.json), updating tree...');
@@ -610,12 +634,20 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         return { webview: this.webview, context: this._context, refreshTree: reason => this._triggerImmediateTreeRefresh(reason) };
     }
 
+    /** Recent Projects and Solutions, which the view lists while no solution is open (VS's start window) */
+    private _sendRecentSolutions(): void {
+        if (this._view) {
+            const items = RecentSolutions.entries().map(({ file, pinned }) => ({ path: file, name: path.basename(file), folder: path.dirname(file), pinned }));
+            sendToSolutionUi(this.webview, { type: 'recentSolutions', payload: { items } });
+        }
+    }
+
     private _toolbarState: ToolbarState | undefined;
 
     /** The state of the toolbar above the tree (configuration, framework or startup profile, Show All Files) */
     private _sendToolbarState(): void {
         if (this._view && this._toolbarState) {
-            sendToUi(this.webview, { type: 'toolbarState', payload: this._toolbarState });
+            sendToSolutionUi(this.webview, { type: 'toolbarState', payload: this._toolbarState });
         }
     }
 
@@ -661,7 +693,9 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         if (isSolutionFilter(filePath)) {
             this.solutionFilterChanged(filePath, changeType);
         } else if (sln(filePath)) {
-            if (changeType === 'deleted' && filePath === SolutionService.getActiveSolution()?.solutionPath) {
+            const active = SolutionService.getActiveSolution()?.solutionPath;
+            // (compared as the file system does: VS Code's watcher may spell a Windows path in another case than the solution's)
+            if (changeType === 'deleted' && active && pathKey(path.normalize(filePath)) === pathKey(path.normalize(active))) {
                 // The open solution's file was deleted: the tree stays as it is. A replaced file (git checkout, an editor's safe
                 // write) comes back at once and the Solution reloads; one that stays gone closes it (`onDidClose` above)
                 return;
@@ -718,12 +752,16 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         }
 
         const data: SolutionData = { projects };
-        sendToUi(this.webview, {
+        sendToSolutionUi(this.webview, {
             type: 'solutionData',
             payload: data
         });
         this._sendDiagnostics(projects);
         this._sendToolbarState();
+        // Shown only without a solution (an empty tree)
+        if (projects.length === 0) {
+            this._sendRecentSolutions();
+        }
         if (!this._iconThemeSent) {
             this._sendIconTheme();
         }
@@ -753,7 +791,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         }
         this._applyWebviewOptions();
         this._iconThemeSent = true;
-        sendToUi(this.webview, {
+        sendToSolutionUi(this.webview, {
             type: 'iconTheme',
             payload: { theme: this._iconTheme.payloadFor(this._view.webview) }
         });
@@ -764,7 +802,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         if (!this._view || !projects) {
             return;
         }
-        sendToUi(this.webview, {
+        sendToSolutionUi(this.webview, {
             type: 'diagnostics',
             payload: { markers: computeMarkers(projects, this._diagnostics.counts, projectPath => ProjectItemsService.instance.get(projectPath)?.linkedEntries() ?? []) }
         });
@@ -842,6 +880,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
     dispose(): void {
         this._preview.dispose();
         this._diagnosticsListener.dispose();
+        this._recentListener.dispose();
         this._iconThemeListener.dispose();
         if (this._solutionChangeListener) {
             this._solutionChangeListener.dispose();

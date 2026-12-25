@@ -1,13 +1,16 @@
 const edits: { replace: unknown[]; created: unknown[] } = { replace: [], created: [] };
 const saved: string[] = [];
 const dirty = new Set<string>();
-const picked = jest.fn();
+const picked = vi.fn();
 const disabled: string[] = [];
-const document = jest.fn();
-const existsSync = jest.fn(() => false);
+const document = vi.fn();
+const existsSync = vi.fn(() => false);
 
-jest.mock('fs', () => ({ ...jest.requireActual('fs'), existsSync: (...args: unknown[]) => (existsSync as (...a: unknown[]) => boolean)(...args) }));
-jest.mock('vscode', () => ({
+vi.mock('fs', async () => ({
+    ...(await vi.importActual<typeof import('fs')>('fs')),
+    existsSync: (...args: unknown[]) => (existsSync as (...a: unknown[]) => boolean)(...args)
+}));
+vi.mock('vscode', () => ({
     CodeActionKind: {
         RefactorExtract: 'refactor.extract', RefactorRewrite: 'refactor.rewrite',
         RefactorMove: { value: 'refactor.move', append: (part: string) => ({ value: `refactor.move.${part}` }) },
@@ -23,7 +26,7 @@ jest.mock('vscode', () => ({
     },
     ProgressLocation: { Window: 10 },
     window: {
-        showInformationMessage: jest.fn(), showErrorMessage: jest.fn(), showWarningMessage: jest.fn(),
+        showInformationMessage: vi.fn(), showErrorMessage: vi.fn(), showWarningMessage: vi.fn(),
         withProgress: async (_options: unknown, task: () => Promise<unknown>) => task(),
     },
     workspace: {
@@ -31,8 +34,10 @@ jest.mock('vscode', () => ({
         applyEdit: async () => true,
         getConfiguration: () => ({ get: (_key: string, fallback: unknown) => (disabled.length > 0 ? disabled : fallback) }),
     },
-}), { virtual: true });
-jest.mock('../../../../services/refactoring/newFileRefresh', () => ({ refreshProjectForNewFile: () => false }));
+}));
+vi.mock('../../../../services/refactoring/newFileRefresh', () => ({ refreshProjectForNewFile: () => false }));
+
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as vscode from 'vscode';
 import { TypeRefactoring } from '../../../../services/refactoring/typeRefactoring';
@@ -297,7 +302,7 @@ describe('TypeRefactoring', () => {
 });
 
 describe('showRefactoringFailure', () => {
-    beforeEach(() => { (vscode.window.showErrorMessage as jest.Mock).mockClear(); });
+    beforeEach(() => { (vscode.window.showErrorMessage as Mock).mockClear(); });
 
     it('shows a refusal of the server as a dialog with its reason (Pull Members Up to a class that has the member)', () => {
         showRefactoringFailure('Pull members up...', new RefactoringRefusedError("Dog already has 'void Fetch()'."));

@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { ChildProcess, spawn } from 'child_process';
 import { splitArguments } from '../monoDebug';
 import { readLaunchProfiles } from '../launch/launchProfiles';
-import { CSHARP_EXTENSIONS } from '../../shared/csharpExtensionCheck';
+import { CSHARP_EXTENSIONS, csharpExtensionInUse } from '../../shared/csharpExtensionCheck';
 
 /**
  * "Start without debugging" for the Open VSX C# extension: its debugger (netcoredbg) ignores `noDebug` and starts the program under
@@ -61,11 +61,12 @@ export function runCommandFor(config: RunConfiguration): RunCommand {
 }
 
 /**
- * Whether the debugger of `coreclr` is netcoredbg: the Open VSX C# extension without Microsoft's. It ignores `noDebug` (see above) and
+ * Whether the debugger of `coreclr` is netcoredbg: the Open VSX C# extension is the one in use (alone, or with Microsoft's outside
+ * Microsoft's VS Code, where Microsoft's debugger can't run; csharpExtensionInUse). It ignores `noDebug` (see above) and
  * `launchSettingsProfile` (muhammad-sammy.csharp 11.10.5 has no code for it: F5 started a web app on port 5000 in Production, 2026-12-15)
  */
 export function debuggerIsNetcoredbg(): boolean {
-    return !vscode.extensions.getExtension(CSHARP_EXTENSIONS.microsoft) && !!vscode.extensions.getExtension(CSHARP_EXTENSIONS.openSource);
+    return csharpExtensionInUse()?.id === CSHARP_EXTENSIONS.openSource;
 }
 
 /**

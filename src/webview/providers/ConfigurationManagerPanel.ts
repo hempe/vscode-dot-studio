@@ -10,8 +10,9 @@ import { readConfigurationModel, renderConfigurationModel } from '../../services
 import { applyConfigurationRequest } from '../../services/build/configurationManager/projectRequests';
 import { writeFileRetrying } from '../../services/shared/writeFileRetrying';
 import { diffRange } from '../../parsers/xmlTextLines';
-import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState } from '../../types/configurationManager';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { ConfigurationManagerMessage, ConfigurationManagerProject, ConfigurationManagerRequest, ConfigurationManagerState, configurationManagerRequests } from '../../types/configurationManager';
+import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
 import { t } from '../../core/i18n';
 import { isSaveCancelled } from '../../core/saveCancelled';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
@@ -53,71 +54,21 @@ const SOLUTION_CHANGE_DEBOUNCE_MS = 100;
 
 /** Visual Studio's Configuration Manager, in an editor tab */
 export class ConfigurationManagerPanel {
-    static extensionUri: vscode.Uri | undefined;
-    private static current: ConfigurationManagerPanel | undefined;
+    private static readonly open = new OpenPanels<ConfigurationManagerPanel>();
 
     /** Opens (or shows) the Configuration Manager tab */
-    static show(): void {
+    static show(ctx: FeatureContext): void {
         if (!SolutionService.getActiveSolution()) {
             vscode.window.showInformationMessage(t('Open a solution to use the Configuration Manager.'));
             return;
         }
-        if (this.current) {
-            this.current.panel.reveal();
+        if (this.open.reveal()) {
             return;
         }
-        if (!this.extensionUri) {
-            log.error('ConfigurationManagerPanel.extensionUri is not set');
-            return;
-        }
-        this.current = new ConfigurationManagerPanel(this.extensionUri);
+        this.open.add(undefined, new ConfigurationManagerPanel(ctx.extensionUri));
     }
 
-    private readonly panel: vscode.WebviewPanel;
-    private readonly subscriptions: vscode.Disposable[] = [];
-    private solution: Solution | undefined;
-
-    private constructor(extensionUri: vscode.Uri) {
-        const title = t('Configuration Manager');
-        this.panel = vscode.window.createWebviewPanel('shinobi.configurationManager', title, vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-        });
-        this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'configuration-view');
-        this.subscriptions.push(
-            this.panel.webview.onDidReceiveMessage((request: ConfigurationManagerRequest) => this.handle(request).catch(error => {
-                // The temporary solution was not saved: the grid shows the unchanged solution again
-                if (isSaveCancelled(error)) {
-                    void this.postState();
-                    return;
-                }
-                log.error(`${request.type} failed:`, error);
-                void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-            })),
-            BuildConfiguration.onDidChange(() => void this.postState()),
-        );
-        this.watchSolution();
-        // Open Solution replaces the solution: follow the new one
-        this.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
-            this.watchSolution();
-            void this.postState();
-        }));
-        this.panel.onDidDispose(() => {
-            ConfigurationManagerPanel.current = undefined;
-            this.solutionChanges?.dispose();
-            this.solutionChanged.dispose();
-            this.subscriptions.forEach(subscription => subscription.dispose());
-        });
-    }
-
-    /** Refreshes the tab when the solution open at that time changes */
-    private watchSolution(): void {
-        this.solutionChanges?.dispose();
-        this.solutionChanges = undefined;
-        this.solution = SolutionService.getActiveSolution();
-        this.solutionChanges = this.solution?.onDidChange(() => this.solutionChanged.trigger());
-    }
+    readonly host: PanelHost<ConfigurationManagerMessage>;
 
     /**
      * The solution fires for every file a project's open folders see change: a branch switch gives hundreds at once,
@@ -125,10 +76,24 @@ export class ConfigurationManagerPanel {
      */
     private readonly solutionChanged = new SimpleDebounceManager(() => this.postState(), SOLUTION_CHANGE_DEBOUNCE_MS);
 
-    private solutionChanges: { dispose(): void } | undefined;
+    private constructor(extensionUri: vscode.Uri) {
+        this.host = new PanelHost({ viewType: 'shinobi.configurationManager', title: t('Configuration Manager'), extensionUri, bundle: 'configuration-view', log });
+        this.host.onRequest(configurationManagerRequests, (request: ConfigurationManagerRequest) => this.handle(request), (request, error) => {
+            // The temporary solution was not saved: the grid shows the unchanged solution again
+            if (isSaveCancelled(error)) {
+                void this.postState();
+                return;
+            }
+            log.error(`${request.type} failed:`, error);
+            void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+        });
+        this.host.register(BuildConfiguration.onDidChange(() => void this.postState()), this.solutionChanged);
+        // Refreshes the tab when the solution open at that time changes; Open Solution replaces the solution: it follows the new one
+        followActiveSolution(this.host, SolutionService, solution => [solution.onDidChange(() => this.solutionChanged.trigger())], () => void this.postState());
+    }
 
     private post(message: ConfigurationManagerMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     private async state(solution: Solution): Promise<ConfigurationManagerState> {

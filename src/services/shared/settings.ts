@@ -12,6 +12,8 @@ export const Settings = {
         const value = vscode.workspace.getConfiguration('shinobi.debug').get<string>('console', 'integratedTerminal');
         return value === 'externalTerminal' || value === 'internalConsole' ? value : 'integratedTerminal';
     },
+    /** Start Without Debugging (Ctrl+F5) runs under dotnet watch: Visual Studio's Hot Reload without the debugger (#98) */
+    hotReloadOnStartWithoutDebugging: () => vscode.workspace.getConfiguration('shinobi.debug').get<boolean>('hotReloadOnStartWithoutDebugging', false),
     /** Visual Studio's File Nesting button: off, default or web */
     fileNesting: () => vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<FileNestingMode>('fileNesting', 'default'),
     /** Visual Studio's "Track Active Item in Solution Explorer" */
@@ -20,6 +22,8 @@ export const Settings = {
     previewSelectedItems: () => vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<boolean>('previewSelectedItems', true),
     /** A solution or project file opened in a window without a folder reopens the window on its folder (#103) */
     openFolderOfFile: () => vscode.workspace.getConfiguration('shinobi.solution').get<boolean>('openFolderOfFile', true),
+    /** How many solutions and projects File > Recent Projects and Solutions lists (Visual Studio's "Items shown in recently used lists"); 0: none */
+    recentCount: () => Math.max(0, Math.floor(vscode.workspace.getConfiguration('shinobi.solution').get<number>('recentCount', 10))),
     /** Offer to convert a .sln to .slnx when it opens */
     offerSlnxConversion: () => vscode.workspace.getConfiguration('shinobi.solution').get<boolean>('offerSlnxConversion', true),
     /** Offer to move a solution-level .nuget/NuGet.Config to nuget.config, where dotnet reads it, when the solution opens */
@@ -32,6 +36,8 @@ export const Settings = {
         const count = build.get<number | null>('maxCpuCount', null);
         return { maxCpuCount: count ?? undefined, reuseNodes: build.get<boolean>('reuseNodes', true) };
     },
+    /** Visual Studio's fast up-to-date check: F5 and Build skip `dotnet build` while nothing it reads changed since its last success (#162) */
+    fastUpToDateCheck: () => vscode.workspace.getConfiguration('shinobi.build').get<boolean>('fastUpToDateCheck', true),
     /** Builds write the source generators' output (Dependencies > Analyzers) */
     emitGeneratedFiles: () => vscode.workspace.getConfiguration('shinobi.build').get<boolean>('emitGeneratedFiles', true),
     /** Discover tests again after every build */

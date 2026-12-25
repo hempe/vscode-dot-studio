@@ -1,5 +1,6 @@
 import { isExecutableProject } from '../../parsers/projectKind';
 import { isAspireAppHost } from '../debug/aspire/aspireAppHost';
+import type { TreeNodeContributor } from '../solution/treeNodeContributors';
 
 /**
  * Add > .NET Aspire Orchestrator Support (Visual Studio's, on web and worker projects): the pure parts. Which projects get it, the
@@ -252,3 +253,8 @@ export function templateFramework(projectFrameworks: readonly string[], choices:
         ? { framework: usable[usable.length - 1].framework }
         : { tooOld: project.framework, oldest: offered[0].framework };
 }
+
+/** Marks the projects that get Add > .NET Aspire Orchestrator Support in the tree */
+export const aspireOrchestrationContributor: TreeNodeContributor = {
+    marks: ({ projectXml }) => ({ marks: { canAddAspireOrchestration: isOrchestrationCandidate(projectXml) } }),
+};

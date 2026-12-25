@@ -48,6 +48,31 @@ async function listCSharpFiles(root: string): Promise<string[]> {
     return candidateFiles(found, root);
 }
 
+/**
+ * The file's document with the text on disk. VS Code keeps the document of a file deleted outside (a git checkout away) and, when the
+ * file is written again (the checkout back), can take it in without reading its text: the server is then asked about the old text and
+ * offers no fix for a namespace the file no longer has. A document without unsaved changes whose text differs from the file gets the
+ * file's text (and is saved with it); unsaved changes are left alone.
+ */
+async function documentAsOnDisk(uri: vscode.Uri, file: string): Promise<void> {
+    const document = await vscode.workspace.openTextDocument(uri);
+    if (document.isDirty) {
+        return;
+    }
+    const disk = await fs.promises.readFile(file, 'utf8').catch(() => undefined);
+    const lf = (text: string) => text.replace(/\r\n/g, '\n');
+    if (disk === undefined || lf(disk) === lf(document.getText())) {
+        return;
+    }
+    log.warn(`${file}: the open document is older than the file; it gets the file's text`);
+    const edit = new vscode.WorkspaceEdit();
+    const last = document.lineAt(document.lineCount - 1).range.end;
+    edit.replace(uri, new vscode.Range(new vscode.Position(0, 0), last), disk);
+    if (await vscode.workspace.applyEdit(edit)) {
+        await document.save();
+    }
+}
+
 function createDeps(projectPath: string | undefined): SyncDeps {
     // the vscode.CodeAction behind each SyncAction, to apply its edit
     const originals = new Map<SyncAction, vscode.CodeAction>();
@@ -66,7 +91,7 @@ function createDeps(projectPath: string | undefined): SyncDeps {
         expectedNamespace: file => NamespaceService.calculateExpectedNamespace(file, projectPath),
         codeActions: async (file, line, character) => {
             const uri = vscode.Uri.file(file);
-            await vscode.workspace.openTextDocument(uri);
+            await documentAsOnDisk(uri, file);
             const position = new vscode.Position(line, character);
             const actions = await vscode.commands.executeCommand<Array<vscode.CodeAction | vscode.Command> | undefined>(
                 'vscode.executeCodeActionProvider', uri, new vscode.Range(position, position), undefined, RESOLVE_COUNT);

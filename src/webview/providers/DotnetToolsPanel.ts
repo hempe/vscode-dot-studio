@@ -6,12 +6,18 @@ import { SolutionService } from '../../services/solution/solutionService';
 import { workspaceFolderOf } from '../../services/solution/workspaceFolders';
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { NuGetV3Service } from '../../services/nuget/nugetV3Service';
+import { invalidateNuGetCaches } from '../../services/nuget/nugetCaches';
 import { NuGetCredentialManager } from '../../services/nuget/nugetCredentialManager';
 import { installTool, isToolRestored, listGlobalTools, ProcessResult, uninstallTool, updateTool } from '../../services/tools/dotnetTools';
 import { restoreWithProgress, showFailure, toolsOutput } from '../../services/tools/toolInstallOffer';
+import { abortSignalOf } from '../../core/abortSignal';
 import { readToolCommands, readToolsState, searchTools, ToolCommandsCache, ToolsCatalogDeps } from '../../services/tools/toolsCatalog';
-import { DotnetToolsMessage, DotnetToolsRequest } from '../../types/dotnetTools';
+import { DotnetToolsMessage, DotnetToolsRequest, dotnetToolsRequests } from '../../types/dotnetTools';
 import { NuGetWebview } from './views/NuGetWebview';
+import { sourcePackageIcon, sourcePackageReadme } from '../../services/nuget/packageAssetsHost';
+import { OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('DotnetToolsPanel');
 
@@ -23,6 +29,10 @@ const catalogDeps: ToolsCatalogDeps = {
     download: (url, id, version, token) => NuGetV3Service.downloadPackage(url, id, version, token),
     token: source => NuGetCredentialManager.getSourceToken(source),
     restored: (id, version) => isToolRestored(id, version),
+    assets: async (id, version, sourceName) => {
+        const [icon, readme] = await Promise.all([sourcePackageIcon(id, version, sourceName), sourcePackageReadme(id, version, sourceName)]);
+        return { icon, readme };
+    },
 };
 
 /**
@@ -30,56 +40,38 @@ const catalogDeps: ToolsCatalogDeps = {
  * NuGet packages of type DotnetTool; installed into the repository's tool manifest or globally
  */
 export class DotnetToolsPanel {
-    static extensionUri: vscode.Uri | undefined;
-    private static current: DotnetToolsPanel | undefined;
+    private static readonly open = new OpenPanels<DotnetToolsPanel>();
 
-    static show(): void {
+    static show(ctx: FeatureContext): void {
         const solution = SolutionService.getActiveSolution();
         if (!solution) {
             void vscode.window.showInformationMessage(t('Open a solution to manage its .NET tools.'));
             return;
         }
-        if (this.current) {
-            this.current.panel.reveal();
-            void this.current.postState();
+        const existing = this.open.reveal();
+        if (existing) {
+            void existing.postState();
             return;
         }
-        if (!this.extensionUri) {
-            log.error('DotnetToolsPanel.extensionUri is not set');
-            return;
-        }
-        this.current = new DotnetToolsPanel(this.extensionUri);
+        this.open.add(undefined, new DotnetToolsPanel(ctx.extensionUri));
     }
 
-    private readonly panel: vscode.WebviewPanel;
-    private readonly subscriptions: vscode.Disposable[] = [];
+    readonly host: PanelHost<DotnetToolsMessage>;
     private readonly commandCache = new ToolCommandsCache();
-    /** The webview itself: `panel.webview` throws once the tab is closed, `postMessage` on it answers false */
-    private readonly webview: vscode.Webview;
 
     private constructor(extensionUri: vscode.Uri) {
-        this.panel = vscode.window.createWebviewPanel('shinobi.dotnetTools', t('.NET Tools'), vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
+        this.host = new PanelHost({
+            viewType: 'shinobi.dotnetTools', title: t('.NET Tools'), extensionUri, log,
+            html: webview => NuGetWebview.getHtmlForWebview(extensionUri, webview, false, 'tools'),
         });
-        this.webview = this.panel.webview;
-        this.webview.html = NuGetWebview.getHtmlForWebview(extensionUri, this.webview, false, 'tools');
-        this.subscriptions.push(
-            this.webview.onDidReceiveMessage((request: DotnetToolsRequest) => this.handle(request).catch(error => {
-                log.error(`${request.type} failed:`, error);
-                void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-            })),
-            SolutionService.onDidChangeActiveSolution(() => void this.postState()),
-        );
+        this.host.onRequest(dotnetToolsRequests, (request: DotnetToolsRequest) => this.handle(request));
         // The manifest edited by hand, or by `dotnet tool` in a terminal
         const watcher = vscode.workspace.createFileSystemWatcher('**/dotnet-tools.json');
         const changed = () => void this.postState();
-        this.subscriptions.push(watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed));
-        this.panel.onDidDispose(() => {
-            DotnetToolsPanel.current = undefined;
-            this.subscriptions.forEach(subscription => subscription.dispose());
-        });
+        this.host.register(
+            SolutionService.onDidChangeActiveSolution(() => void this.postState()),
+            watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed),
+        );
     }
 
     /** The solution's folder (the CLI finds the manifest from there) and the repository's (a new manifest goes there) */
@@ -93,7 +85,7 @@ export class DotnetToolsPanel {
     }
 
     private post(message: DotnetToolsMessage): Thenable<boolean> {
-        return this.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     private stateRequest = 0;
@@ -113,12 +105,14 @@ export class DotnetToolsPanel {
     }
 
     /** A `dotnet tool` command with a progress notification; its output goes to the .NET Tools output */
-    private async change(title: string, failure: string, run: () => Promise<ProcessResult>): Promise<void> {
+    private async change(title: string, failure: string, run: (signal: AbortSignal) => Promise<ProcessResult>): Promise<void> {
         await this.post({ type: 'busy', busy: true });
         try {
-            const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, run);
+            // Cancellable: an install or update waits for the feed, which may accept and never answer
+            const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title, cancellable: true },
+                (_progress, token) => run(abortSignalOf(token)));
             toolsOutput().appendLine(result.output);
-            if (result.code !== 0) {
+            if (result.code !== 0 && !result.cancelled) {
                 void showFailure(failure);
             }
         } finally {
@@ -137,8 +131,7 @@ export class DotnetToolsPanel {
             case 'ready':
             case 'refresh':
                 if (request.type === 'refresh') {
-                    await NuGetV3Service.clearCaches();
-                    PackageBrowseService.invalidateSources();
+                    await invalidateNuGetCaches();
                     this.commandCache.clear();
                 }
                 await this.postState();
@@ -160,11 +153,11 @@ export class DotnetToolsPanel {
             }
             case 'install':
                 await this.change(t('Installing {0}...', request.id), t('Installing {0} failed.', request.id),
-                    () => installTool(request.id, request.scope, { cwd, manifestDir: folders.repository, version: request.version }));
+                    signal => installTool(request.id, request.scope, { cwd, manifestDir: folders.repository, version: request.version, signal }));
                 break;
             case 'update':
                 await this.change(t('Updating {0}...', request.id), t('Updating {0} failed.', request.id),
-                    () => updateTool(request.id, request.scope, { cwd, version: request.version, from: request.from }));
+                    signal => updateTool(request.id, request.scope, { cwd, version: request.version, from: request.from, signal }));
                 break;
             case 'uninstall':
                 await this.change(t('Uninstalling {0}...', request.id), t('Uninstalling {0} failed.', request.id),
@@ -185,6 +178,9 @@ export class DotnetToolsPanel {
                     await vscode.window.showTextDocument(vscode.Uri.file(request.path));
                 }
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     }
 }

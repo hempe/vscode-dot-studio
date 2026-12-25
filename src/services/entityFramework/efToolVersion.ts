@@ -1,10 +1,13 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { t } from '../../core/i18n';
+import { entityFrameworkInAssets } from '../../parsers/projectKind';
 import type { ToolScope } from '../../types/dotnetTools';
 
 /**
  * Which dotnet-ef the Entity Framework commands use: Microsoft Learn says to "always use the version of the tools package that
  * matches the major version of the runtime packages". An install takes the newest dotnet-ef of the project's EF Core major; an
- * installed one of another major gets a note once per workspace (and mismatch) with an update. No vscode here.
+ * installed one of another major gets a note once per workspace (and mismatch) with an update. No vscode here (it reads project.assets.json).
  */
 
 /** The version of the project's Entity Framework Core: the highest `Microsoft.EntityFrameworkCore*` package version that is a number */
@@ -12,6 +15,22 @@ export function efCoreVersion(packages: readonly { id: string; version: string }
     return packages
         .filter(p => /^Microsoft\.EntityFrameworkCore(\.|$)/i.test(p.id) && majorOf(p.version) !== undefined)
         .sort((a, b) => compareVersions(b.version, a.version))[0]?.version;
+}
+
+/**
+ * The EF Core version of a project: what its own package references ask for (`references`: MSBuild's evaluation), else what its
+ * last restore resolved (`obj/project.assets.json`): a project that gets EF Core through another package (#206)
+ */
+export function projectEfCoreVersion(project: string, references: readonly { id: string; version: string }[]): string | undefined {
+    const direct = efCoreVersion(references);
+    if (direct !== undefined) {
+        return direct;
+    }
+    try {
+        return entityFrameworkInAssets(fs.readFileSync(path.join(path.dirname(project), 'obj', 'project.assets.json'), 'utf8'))?.core;
+    } catch {
+        return undefined;
+    }
 }
 
 /** The major version of a version, a range (`[9.0.5, )`) or a floating version (`10.*`) */

@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { chooseTestFramework, isTestProjectCandidate, msbuildOutput, multiTargetFrameworks, ProjectReadError, parseRuntimeMajors, parseTestProperties, pickTestFramework, projectTextWithBuildProps, testAppCommand, testPackagesNotRestored, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
+import { chooseTestFramework, isTestProjectCandidate, msbuildOutput, multiTargetFrameworks, ProjectReadError, parseRuntimeMajors, parseTestProperties, pickTestFramework, testAppCommand, testPackagesNotRestored, testProjectFrom, TestProject } from '../../../../services/testing/testProjects';
+import { projectTextWithBuildProps } from '../../../../parsers/buildProps';
 
 const project = (items: string, properties = '') =>
     `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${properties}</PropertyGroup><ItemGroup>${items}</ItemGroup></Project>`;
@@ -176,7 +177,7 @@ describe('test packages from Directory.Build.props (review A5-10)', () => {
         return path.join(dir, relative);
     };
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-props-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('finds a project whose packages come from a Directory.Build.props above it', () => {
         write('tests/Directory.Build.props', "<Project><ItemGroup><PackageReference Include='xunit' Version='2.9.0' /><PackageReference Include=\"Microsoft.NET.Test.Sdk\" Version=\"17\" /></ItemGroup></Project>");

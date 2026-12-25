@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/scaffold-wizard/App';
 import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../../../types/scaffolding';
 import { IDENTITY_FILES, SCAFFOLDERS } from '../../../../services/scaffolding/scaffolders';
+import { scaffoldWizardRequests } from '../../../../types/scaffolding';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const init: ScaffoldInit = {
     projectName: 'Shop.Web',
@@ -51,6 +53,25 @@ describe('scaffold wizard', () => {
         expect(scaffolderNames()).toEqual(['Razor Page - Empty', 'Razor Pages using Entity Framework (CRUD)']);
         fireEvent.click(screen.getByRole('option', { name: 'Razor Pages using Entity Framework (CRUD)' }));
         expect(screen.getByText(/Create, Delete, Details, Edit, Index/)).toBeInTheDocument();
+    });
+
+    it('the list is one Tab stop (#202): the arrows, Home/End and type-to-find move and select', () => {
+        renderWizard();
+        const options = () => within(screen.getByRole('listbox', { name: 'Scaffolders' })).getAllByRole('option');
+        const stops = () => options().filter(option => option.tabIndex >= 0).map(option => option.textContent);
+        const selected = () => options().filter(option => option.getAttribute('aria-selected') === 'true').map(option => option.textContent);
+        expect(stops()).toHaveLength(1);
+        const first = options()[0];
+        first.focus();
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(options()[1]);
+        expect(selected()).toEqual([options()[1].textContent]);
+        expect(stops()).toEqual(selected());
+        fireEvent.keyDown(options()[1], { key: 'End' });
+        expect(selected()).toEqual([options()[options().length - 1].textContent]);
+        fireEvent.keyDown(document.activeElement!, { key: 'i' });
+        expect(selected()).toEqual(['Identity']);
+        expect(stops()).toEqual(['Identity']);
     });
 
     it('MVC controller with views: model, existing DbContext (its provider fixed), views options, the name following the model', () => {
@@ -243,4 +264,17 @@ describe('scaffold wizard', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(sent.pop()).toEqual({ type: 'cancel' });
     });
+});
+
+describe('the contract with ScaffoldWizardPanel', () => {
+    requestContract(scaffoldWizardRequests, {
+        ready: { type: 'ready' },
+        create: { type: 'create', request: { scaffolder: SCAFFOLDERS[0].id, name: 'OrdersController' } },
+        cancel: { type: 'cancel' },
+    });
+    pageContract<ScaffoldWizardMessage>({
+        init: { type: 'init', payload: init },
+        busy: { type: 'busy', busy: true },
+        error: { type: 'error', message: 'The model is missing.' },
+    }, () => { renderWizard(); });
 });

@@ -15,8 +15,13 @@ export type SourceCredential =
     }
     /** From the environment variable `NuGetPackageSourceCredentials_<source name>`, which NuGet prefers to any NuGet.Config */
     | { readonly kind: 'environment'; readonly variable: string; readonly username: string; readonly password: string }
-    /** `Password`: encrypted with Windows DPAPI, unusable here */
-    | { readonly kind: 'encrypted'; readonly file: string; readonly line: number; readonly username?: string }
+    /**
+     * A token kept in VS Code's Secret Storage (#160), for the source with this URL: handed to `dotnet` as `NuGetPackageSourceCredentials_<name>`
+     * (the same `variable`), so that NuGet uses it before any NuGet.Config, as an environment variable of the user's own
+     */
+    | { readonly kind: 'secretStorage'; readonly variable: string; readonly url: string; readonly username: string; readonly password: string }
+    /** `Password`: encrypted with Windows DPAPI (base64), readable only on Windows by the user who stored it */
+    | { readonly kind: 'encrypted'; readonly file: string; readonly line: number; readonly username?: string; readonly encrypted: string }
     | { readonly kind: 'none' };
 
 /** A `%NAME%` reference in a credential value and whether the variable is set */
@@ -86,6 +91,17 @@ export function credentialVariables(value: string, env: NodeJS.ProcessEnv = proc
 /** The environment variable NuGet reads credentials for the source from: the plain source name, not encoded */
 export const credentialVariableName = (sourceName: string) => `NuGetPackageSourceCredentials_${sourceName}`;
 
+/** The value of `NuGetPackageSourceCredentials_<name>` for these credentials, as NuGet reads it */
+export const credentialVariableValue = (username: string, password: string) => `Username=${username};Password=${password}`;
+
+/** The variables the stored tokens are handed to `dotnet` under (feedSecrets.ts): name → the value set and the feed's URL */
+let secretStorageVariables: ReadonlyMap<string, { readonly value: string; readonly url: string }> = new Map();
+
+/** feedSecrets.ts: the `NuGetPackageSourceCredentials_<name>` it set from Secret Storage, so that they are told apart from the user's own */
+export function setSecretStorageVariables(variables: ReadonlyMap<string, { readonly value: string; readonly url: string }>): void {
+    secretStorageVariables = variables;
+}
+
 /** `Username=...;Password=...[;ValidAuthenticationTypes=...]` from `NuGetPackageSourceCredentials_<name>`, as NuGet parses it */
 export function environmentCredential(sourceName: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): SourceCredential | undefined {
     const variable = credentialVariableName(sourceName);
@@ -95,7 +111,13 @@ export function environmentCredential(sourceName: string, env: NodeJS.ProcessEnv
     }
     // NuGet.Client PackageSourceProvider.ReadCredentialFromEnvironment; a value that does not match is ignored there too
     const match = /^Username=(.*?);\s*Password=(.*?)(?:;ValidAuthenticationTypes=(.*?))?$/i.exec(raw.trim());
-    return match ? { kind: 'environment', variable, username: match[1], password: match[2] } : undefined;
+    if (!match) {
+        return undefined;
+    }
+    const stored = secretStorageVariables.get(variable);
+    return stored && stored.value === raw
+        ? { kind: 'secretStorage', variable, url: stored.url, username: match[1], password: match[2] }
+        : { kind: 'environment', variable, username: match[1], password: match[2] };
 }
 
 /** The NuGet.Config of a folder, in any spelling, or undefined */
@@ -221,7 +243,7 @@ export function findCredential(
         // NuGet expands the variables of every value it reads (AddItem.Value)
         const user = username !== undefined ? { username: expandEnvironmentVariables(username, env, platform) } : {};
         if (password.kind === 'encrypted') {
-            return { kind: 'encrypted', file: file.path, line, ...user };
+            return { kind: 'encrypted', file: file.path, line, ...user, encrypted: password.value };
         }
         const variables = credentialVariables(password.value, env, platform);
         return {
@@ -315,6 +337,70 @@ export function setClearTextPassword(content: string, sourceName: string, userna
     return configurationEnd >= 0
         ? content.slice(0, configurationEnd) + section + content.slice(configurationEnd)
         : `<?xml version="1.0" encoding="utf-8"?>${nl}<configuration>${nl}${section}</configuration>${nl}`;
+}
+
+/** A ClearTextPassword in a NuGet.Config that holds the token itself (no `%NAME%` reference): what Move to Secret Storage moves */
+export interface ClearTextPassword {
+    readonly sourceName: string;
+    readonly file: string;
+    readonly line: number;
+    readonly username: string;
+    readonly password: string;
+}
+
+/** The source name of an XML element name, like .NET's XmlConvert.DecodeName (`My_x0020_Feed` → `My Feed`) */
+export const decodeSourceName = (element: string) => element.replace(/_x([0-9A-Fa-f]{4,6})_/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)));
+
+/** The ClearTextPasswords of one NuGet.Config (comments left out) that are tokens, not `%NAME%` references */
+export function clearTextPasswords(file: string, content: string): ClearTextPassword[] {
+    const masked = withoutComments(content);
+    const section = /<packageSourceCredentials\b[^>]*>([\s\S]*?)<\/packageSourceCredentials>/i.exec(masked);
+    if (!section) {
+        return [];
+    }
+    const sectionStart = section.index + section[0].indexOf(section[1]);
+    const found: ClearTextPassword[] = [];
+    for (const block of section[1].matchAll(/<([A-Za-z_][\w.-]*)(?=[\s/>])[^>]*>([\s\S]*?)<\/\1\s*>/g)) {
+        const innerStart = sectionStart + block.index! + block[0].indexOf(block[2], block[1].length + 1);
+        let username = '';
+        let password: { value: string; offset: number } | undefined;
+        for (const add of block[2].matchAll(/<add\b[^>]*>/gi)) {
+            const key = xmlAttribute(add[0], 'key')?.toLowerCase();
+            if (key === 'username') {
+                username = xmlAttribute(add[0], 'value') ?? '';
+            } else if (key === 'cleartextpassword') {
+                password = { value: xmlAttribute(add[0], 'value') ?? '', offset: innerStart + add.index! };
+            }
+        }
+        if (password && password.value && credentialVariables(password.value, {}).length === 0) {
+            found.push({ sourceName: decodeSourceName(block[1]), file, line: masked.slice(0, password.offset).split('\n').length, username, password: password.value });
+        }
+    }
+    return found;
+}
+
+/**
+ * The source's credentials taken out of a NuGet.Config (after they moved to Secret Storage): its element in `<packageSourceCredentials>`
+ * goes, and the section too when nothing else is left in it. Comments and everything else stay as they were.
+ */
+export function removeSourceCredentials(content: string, sourceName: string): string {
+    const masked = withoutComments(content);
+    const section = /<packageSourceCredentials\b[^>]*>([\s\S]*?)<\/packageSourceCredentials>/i.exec(masked);
+    if (!section) {
+        return content;
+    }
+    const sectionStart = section.index + section[0].indexOf(section[1]);
+    const element = encodeSourceName(sourceName).replace(/[.]/g, '\\.');
+    const block = new RegExp(`[ \\t]*<${element}(?=[\\s/>])[^>]*>[\\s\\S]*?</${element}\\s*>[ \\t]*(\\r?\\n)?`, 'i').exec(section[1]);
+    if (!block) {
+        return content;
+    }
+    const start = sectionStart + block.index;
+    const edited = content.slice(0, start) + content.slice(start + block[0].length);
+    // The section without any element left (only white space): it goes with its line
+    const left = withoutComments(edited);
+    const emptySection = /[ \t]*<packageSourceCredentials\b[^>]*>\s*<\/packageSourceCredentials>[ \t]*(\r?\n)?/i.exec(left);
+    return emptySection ? edited.slice(0, emptySection.index) + edited.slice(emptySection.index + emptySection[0].length) : edited;
 }
 
 /** The configured source a request URL belongs to: same origin, longest common path */

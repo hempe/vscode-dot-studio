@@ -11,7 +11,10 @@ import { projectForPath } from '../../services/templates/templateService';
 import { projectFileKind } from '../../parsers/projectKind';
 import { ProjectPropertiesService, type WriteResult } from '../../services/project/properties/projectPropertiesService';
 import type { ProjectPropertiesMessage, ProjectPropertiesRequest, ProjectPropertiesState } from '../../types/projectProperties';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { projectPropertiesRequests } from '../../types/projectProperties';
+import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('ProjectPropertiesPanel');
 
@@ -44,7 +47,6 @@ function resultTag(request: ProjectPropertiesRequest): string {
 
 /** Visual Studio's project Properties (Application, Build, Package, Debug) in an editor tab, one per project */
 export class ProjectPropertiesPanel {
-    static extensionUri: vscode.Uri | undefined;
     /** Creates the model of a tab (replaced in tests) */
     static createService: (projectPath: string) => ProjectPropertiesService = projectPath => new ProjectPropertiesService(projectPath);
     /**
@@ -52,29 +54,23 @@ export class ProjectPropertiesPanel {
      * also sees it on disk), and each would evaluate again
      */
     static evaluationDelay = 200;
-    private static readonly open = new Map<string, ProjectPropertiesPanel>();
+    private static readonly open = new OpenPanels<ProjectPropertiesPanel>(keyOf);
 
     /** Opens (or shows) the Properties tab of the project */
-    static show(projectPath: string): void {
+    static show(ctx: FeatureContext, projectPath: string): void {
         const solution = SolutionService.getActiveSolution();
         if (solution && UnloadedProjects.isUnloaded(solution.solutionPath, projectPath)) {
             void vscode.window.showInformationMessage(t('{0} is unloaded. Reload the project to see its properties.', projectName(projectPath)));
             return;
         }
-        const existing = this.open.get(keyOf(projectPath));
-        if (existing) {
-            existing.panel.reveal();
+        if (this.open.reveal(projectPath)) {
             return;
         }
-        if (!this.extensionUri) {
-            log.error('ProjectPropertiesPanel.extensionUri is not set');
-            return;
-        }
-        this.open.set(keyOf(projectPath), new ProjectPropertiesPanel(this.extensionUri, projectPath));
+        this.open.add(projectPath, new ProjectPropertiesPanel(ctx.extensionUri, projectPath));
     }
 
     /** The palette command: the project of the active editor's file, else one picked from the solution's projects */
-    static async showForActiveEditorOrPick(): Promise<void> {
+    static async showForActiveEditorOrPick(ctx: FeatureContext): Promise<void> {
         const solution = SolutionService.getActiveSolution();
         if (!solution) {
             void vscode.window.showInformationMessage(t('Open a solution to see the properties of its projects.'));
@@ -87,7 +83,7 @@ export class ProjectPropertiesPanel {
             ? projects.find(project => sameFile(project, activeFile.fsPath)) ?? projectForPath(activeFile.fsPath, 'dotnet')
             : undefined;
         if (fromEditor) {
-            this.show(fromEditor);
+            this.show(ctx, fromEditor);
             return;
         }
         if (projects.length === 0) {
@@ -103,39 +99,33 @@ export class ProjectPropertiesPanel {
                 .sort((a, b) => a.label.localeCompare(b.label)),
             { placeHolder: t('Select the project whose properties to show') });
         if (picked) {
-            this.show(picked.project);
+            this.show(ctx, picked.project);
         }
     }
 
-    private readonly panel: vscode.WebviewPanel;
+    readonly host: PanelHost<ProjectPropertiesMessage>;
     private readonly service: ProjectPropertiesService;
-    private readonly subscriptions: vscode.Disposable[] = [];
     /** Watchers of the files the values come from; re-created when that list changes */
     private originWatchers: vscode.Disposable[] = [];
     private watchedOrigins = '';
     /** Refreshes are numbered: a state that resolves after a newer one was posted is dropped */
     private refreshes = 0;
     private posted = 0;
-    private disposed = false;
     /** The evaluation `reevaluate()` has scheduled */
     private evaluationTimer?: ReturnType<typeof setTimeout>;
-    /** What listens to the active solution's changes; replaced when another solution is opened */
-    private solutionWatcher?: { dispose(): void };
 
     private constructor(extensionUri: vscode.Uri, private readonly projectPath: string) {
-        const title = t('{0} Properties', projectName(projectPath));
         this.service = ProjectPropertiesPanel.createService(projectPath);
-        this.panel = vscode.window.createWebviewPanel('shinobi.projectProperties', title, vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-        });
-        this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'properties-view');
+        this.host = new PanelHost({ viewType: 'shinobi.projectProperties', title: t('{0} Properties', projectName(projectPath)), extensionUri, bundle: 'properties-view', log });
         const isProject = (file: vscode.Uri) => sameFile(file.fsPath, projectPath);
         // The profiles are read from the editor, unsaved edits included
         const isReadFromEditor = (file: vscode.Uri) => isProject(file) || sameFile(file.fsPath, this.service.launchSettingsPath);
-        this.subscriptions.push(
-            this.panel.webview.onDidReceiveMessage((request: ProjectPropertiesRequest) => void this.handle(request)),
+        // The handler answers its own failures (writeResult)
+        // handle() answers a failure itself (writeResult); the page has no error message
+        this.host.onRequest(projectPropertiesRequests, (request: ProjectPropertiesRequest) => this.handle(request), 'log');
+        this.host.register(
+            { dispose: () => clearTimeout(this.evaluationTimer) },
+            { dispose: () => this.originWatchers.forEach(watcher => watcher.dispose()) },
             ...this.watch(projectPath, () => this.reevaluate()),
             ...this.watch(this.service.launchSettingsPath, () => this.refresh(this.service.read())),
             BuildConfiguration.onDidChange(() => this.reevaluate(false)),
@@ -151,23 +141,13 @@ export class ProjectPropertiesPanel {
                     this.refresh(this.service.read());
                 }
             }),
-            // The tab belongs to the solution: it closes with it, or when the project leaves it
-            SolutionService.onDidChangeActiveSolution(() => this.followSolution()),
         );
-        this.watchSolution();
-        this.panel.onDidDispose(() => {
-            this.disposed = true;
-            ProjectPropertiesPanel.open.delete(keyOf(projectPath));
-            clearTimeout(this.evaluationTimer);
-            this.solutionWatcher?.dispose();
-            this.originWatchers.forEach(watcher => watcher.dispose());
-            this.subscriptions.forEach(subscription => subscription.dispose());
-        });
+        // The tab belongs to the solution: it closes with it, or when the project leaves it
+        followActiveSolution(this.host, SolutionService, solution => [solution.onDidChange(() => this.closeUnlessInSolution())], () => this.followSolution());
     }
 
     /** Another solution was opened (or it was closed): the tab stays only if the project is in the new one */
     private followSolution(): void {
-        this.watchSolution();
         // Open Solution disposes the old solution before it loads the new one: the tab waits for the new one (or for the end of an opening that failed)
         if (!SolutionService.getActiveSolution() && SolutionService.switching) {
             return;
@@ -175,15 +155,10 @@ export class ProjectPropertiesPanel {
         this.closeUnlessInSolution();
     }
 
-    private watchSolution(): void {
-        this.solutionWatcher?.dispose();
-        this.solutionWatcher = SolutionService.getActiveSolution()?.onDidChange(() => this.closeUnlessInSolution());
-    }
-
     private closeUnlessInSolution(): void {
         const solution = SolutionService.getActiveSolution();
         if (!solution || ![...solution.projects.keys()].some(project => sameFile(project, this.projectPath))) {
-            this.panel.dispose();
+            this.host.dispose();
         }
     }
 
@@ -226,7 +201,7 @@ export class ProjectPropertiesPanel {
     private refresh(pending: Promise<ProjectPropertiesState>): void {
         const number = ++this.refreshes;
         void pending.then(state => {
-            if (this.disposed || number < this.posted) {
+            if (this.host.isDisposed || number < this.posted) {
                 return;
             }
             this.posted = number;
@@ -236,7 +211,7 @@ export class ProjectPropertiesPanel {
     }
 
     private post(message: ProjectPropertiesMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     /** Answers a request; nothing escapes: a failure is logged and answered as a refused write */
@@ -295,6 +270,10 @@ export class ProjectPropertiesPanel {
                 return this.service.deleteProfile(request.name);
             case 'setProfileFields':
                 return this.service.setProfileFields(request.name, request.fields);
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
+                return undefined;
         }
     }
 }

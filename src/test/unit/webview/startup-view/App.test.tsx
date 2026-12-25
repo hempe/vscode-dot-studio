@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/startup-view/App';
 import { StartupProjectsRequest, StartupProjectsState } from '../../../../types/startupProjects';
+import { startupProjectsRequests, StartupProjectsMessage } from '../../../../types/startupProjects';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const state = (overrides: Partial<StartupProjectsState> = {}): StartupProjectsState => ({
     projects: [
@@ -49,13 +51,13 @@ describe('Configure Startup Projects App', () => {
         const sent = setup(state());
         expect(sent).toEqual([{ type: 'ready' }]);
         expect((screen.getByLabelText('Single startup project', { selector: 'input' }) as HTMLInputElement).checked).toBe(true);
-        expect(screen.getByRole('button', { name: 'Single startup project' }).textContent).toContain('Shop.Web');
+        expect(screen.getByRole('combobox', { name: 'Single startup project' }).textContent).toContain('Shop.Web');
         expect(screen.queryByLabelText('Profile name')).toBeNull();
     });
 
     it('the dropdown lists the startable projects and posts setSingle', () => {
         const sent = setup(state());
-        fireEvent.click(screen.getByRole('button', { name: 'Single startup project' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Single startup project' }));
         expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['Shop.Web', 'Shop.Worker']);
         fireEvent.click(screen.getByRole('option', { name: 'Shop.Worker' }));
         expect(last(sent)).toEqual({ type: 'setSingle', project: 'Shop.Worker/Shop.Worker.csproj' });
@@ -221,4 +223,18 @@ describe('Configure Startup Projects App', () => {
             profiles: [{ name: 'P', shared: false, projects: [] }] }));
         expect(screen.getByText('A (unloaded)')).toBeTruthy();
     });
+});
+
+describe('the contract with StartupProjectsPanel', () => {
+    requestContract(startupProjectsRequests, {
+        ready: { type: 'ready' },
+        useSingle: { type: 'useSingle' },
+        setSingle: { type: 'setSingle', project: 'Api/Api.csproj' },
+        applyProfile: { type: 'applyProfile', original: { name: 'Both', shared: false }, profile: { name: 'Both', shared: true, projects: [{ path: 'Api/Api.csproj', action: 'Start' }] } },
+        deleteProfile: { type: 'deleteProfile', name: 'Both', shared: true },
+    });
+    pageContract<StartupProjectsMessage>({
+        state: { type: 'state', state: WITH_PROFILES },
+        error: { type: 'error', message: 'The profile could not be written.' },
+    }, () => { setup(); });
 });

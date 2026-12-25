@@ -21,13 +21,13 @@ import { execSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts, templateFramework } from './lib.mjs';
 
 // The apps, once; each VS Code gets a copy
 const source = mkdtempSync(join(tempRoot, 'shinobi-blazor-src-'));
 const sh = (command, cwd = source) => execSync(command, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
-sh('dotnet new blazorwasm -n WasmApp -o WasmApp');
-sh('dotnet new blazor -int WebAssembly -n WebApp -o web');
+sh(`dotnet new blazorwasm -n WasmApp -o WasmApp${templateFramework()}`);
+sh(`dotnet new blazor -int WebAssembly -n WebApp -o web${templateFramework()}`);
 renameSync(join(source, 'web', 'WebApp'), join(source, 'WebApp'));
 renameSync(join(source, 'web', 'WebApp.Client'), join(source, 'WebApp.Client'));
 rmSync(join(source, 'web'), { recursive: true, force: true });
@@ -86,7 +86,7 @@ const answers = url => fetch(url, { signal: AbortSignal.timeout(3000) }).then(r 
 
 /** A copy of the apps with a fake xdg-open (Ctrl+F5's page must not reach the desktop's browser) that writes down the URL */
 function workspace() {
-    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-blazor-'));
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pwb-'));
     const folder = join(work, 'Blazor');
     cpSync(source, folder, { recursive: true });
     mkdirSync(join(folder, '.vscode'), { recursive: true });
@@ -217,6 +217,33 @@ async function browserStartup() {
 }
 if (process.env.CI && process.platform === 'linux') await browserStartup();
 
+/**
+ * Linux: the page whose URL matches `url` in the browser F5 started (found by its DevTools port, which its command line names): its
+ * text and a reload; undefined when there is none
+ */
+async function browserPage(url) {
+    if (process.platform !== 'linux') return undefined;
+    let ps = '';
+    try { ps = execSync('ps -eo args', { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return undefined; }
+    for (const port of new Set([...ps.matchAll(/--remote-debugging-port=([1-9]\d*)/g)].map(m => m[1]))) {
+        const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000) }).then(r => r.json(), () => []);
+        const page = Array.isArray(pages) ? pages.find(t => t.type === 'page' && url.test(t.url)) : undefined;
+        if (!page) continue;
+        const ws = new WebSocket(page.webSocketDebuggerUrl);
+        if (!await new Promise(resolve => { ws.onopen = () => resolve(true); ws.onerror = () => resolve(false); })) continue;
+        let id = 0;
+        const send = (method, params = {}) => new Promise(resolve => {
+            const current = ++id;
+            const timer = setTimeout(() => resolve(undefined), 3000);
+            ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id === current) { clearTimeout(timer); resolve(m.result); } });
+            ws.send(JSON.stringify({ id: current, method, params }));
+        });
+        const text = (await send('Runtime.evaluate', { expression: 'document.body ? document.body.innerText : ""', returnByValue: true }))?.result?.value ?? '';
+        return { text, reload: async () => { await send('Page.reload'); ws.close(); }, close: () => ws.close() };
+    }
+    return undefined;
+}
+
 const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'exit 0' : `pkill -f "${work}" || true`); } catch { /* none */ } };
 
 // Microsoft's C# extension
@@ -286,7 +313,19 @@ const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'e
             await runCommand(win, 'Debug: Start Debugging');
             if (await d.stopsAt('F5 on WebApp', 'Program.cs', PROGRAM_LINE, 'server')) {
                 await win.keyboard.press('F5');
-                await d.stopsAt('the client', 'Counter.razor', COUNTER_LINE, 'browser');
+                // The C# extension opens the browser as soon as the server's session starts, here before the server listens (it stops in
+                // Program.cs first): the page is ERR_CONNECTION_REFUSED, and only the browser's own reload of an error page (Chromium: with
+                // growing pauses, only while the tab is visible) loads the app (#183; Linux, net10.0 and net11.0 alike; docs/roadmap.md,
+                // "Upstream fixes we can contribute"). Without that reload: a known bug, and the check reloads the page itself
+                const atCounter = async () => { const now = await d.state(); return now.paused && now.tab === 'Counter.razor' && now.line === COUNTER_LINE; };
+                if (!await d.waitFor(atCounter, 60)) {
+                    const page = await browserPage(/localhost:5297/);
+                    if (page && /ERR_CONNECTION_REFUSED/.test(page.text)) {
+                        console.log('XFAIL the client\'s page loads by itself after Continue (known: the C# extension opened the browser before the server listened, ERR_CONNECTION_REFUSED; reloaded now)');
+                        await page.reload();
+                    } else page?.close();
+                }
+                await d.stopsAt('the client', 'Counter.razor', COUNTER_LINE, 'browser', 120);
             }
             await d.stop(5297);
             await runCommand(win, 'Debug: Remove All Breakpoints');

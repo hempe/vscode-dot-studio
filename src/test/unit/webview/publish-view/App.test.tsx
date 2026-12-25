@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../../../webview/publish-view/App';
 import { PublishInit, PublishRequest } from '../../../../types/publish';
+import { publishRequests, PublishMessage } from '../../../../types/publish';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const settings = {
     configuration: 'Release', targetFramework: 'net10.0', publishDir: 'bin/Release/net10.0/publish/',
@@ -325,4 +327,35 @@ describe('Publish tab', () => {
 
         expect((last(sent) as any).settings).toEqual({ ...settings, selfContained: false, runtimeIdentifier: undefined, singleFile: false, readyToRun: false, trimmed: false });
     });
+});
+
+describe('the contract with PublishPanel', () => {
+    requestContract(publishRequests, {
+        ready: { type: 'ready' },
+        publish: { type: 'publish', profile: 'FolderProfile' },
+        createProfile: { type: 'createProfile', publishDir: 'bin/publish' },
+        createContainerProfile: { type: 'createContainerProfile', settings: { registry: '', tag: 'latest' } as never },
+        saveSettings: { type: 'saveSettings', profile: 'FolderProfile', settings: settings as never },
+        saveContainerSettings: { type: 'saveContainerSettings', profile: 'Container', settings: { registry: 'ghcr.io', tag: '1.0' } as never },
+        renameProfile: { type: 'renameProfile', profile: 'FolderProfile' },
+        deleteProfile: { type: 'deleteProfile', profile: 'FolderProfile' },
+        openProfile: { type: 'openProfile', profile: 'FolderProfile' },
+        openFolder: { type: 'openFolder', profile: 'FolderProfile' },
+        copyImageName: { type: 'copyImageName', profile: 'Container' },
+        browseFolder: { type: 'browseFolder', current: 'bin/publish' },
+        azureSignIn: { type: 'azureSignIn', interactive: true },
+        azureApps: { type: 'azureApps', subscriptionId: 'sub-1' },
+        createAzureProfile: { type: 'createAzureProfile', app: { id: '/subscriptions/sub-1/resourceGroups/rg/providers/Microsoft.Web/sites/shop', name: 'shop', subscriptionId: 'sub-1', resourceGroup: 'rg', linux: true, defaultHostName: 'shop.azurewebsites.net' }, configuration: 'Release' },
+        saveAzureSettings: { type: 'saveAzureSettings', profile: 'shop - Zip Deploy', settings: { configuration: 'Release', selfContained: false } },
+        openSite: { type: 'openSite', profile: 'shop - Zip Deploy' },
+    });
+    pageContract<PublishMessage>({
+        init: { type: 'init', payload: init() },
+        publishing: { type: 'publishing', profile: init().profiles[0]?.name ?? 'FolderProfile' },
+        published: { type: 'published', profile: init().profiles[0]?.name ?? 'FolderProfile', succeeded: true },
+        folderPicked: { type: 'folderPicked', path: '/repo/out' },
+        error: { type: 'error', message: 'The profile could not be written.' },
+        azureAccount: { type: 'azureAccount', account: 'alex@contoso.com', source: 'vscode', subscriptions: [{ id: 'sub-1', name: 'Contoso' }] },
+        azureApps: { type: 'azureApps', subscriptionId: 'sub-1', apps: [] },
+    }, () => { setup(init()); });
 });

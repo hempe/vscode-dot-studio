@@ -4,6 +4,7 @@ import { NameProblem, PROVIDER_NAMES, defaultName, nameProblem } from '../../ser
 import { Select } from '../shared/Select';
 import { ButtonBar, WizardChooser, WizardRow } from '../shared/Wizard';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface ScaffoldApi {
     postMessage(message: ScaffoldWizardRequest): void;
@@ -91,30 +92,25 @@ export const App: React.FC<{ api: ScaffoldApi }> = ({ api }) => {
     const [busy, setBusy] = useState(false);
     const submitted = useRef(false);
 
-    useEffect(() => {
-        const listener = (event: MessageEvent<ScaffoldWizardMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'init':
-                    setInit(message.payload);
-                    setProvider(message.payload.provider);
-                    setNewContextName(message.payload.newDbContextName);
-                    break;
-                case 'busy':
-                    setBusy(message.busy);
-                    if (!message.busy) {
-                        submitted.current = false;
-                    }
-                    break;
-                case 'error':
-                    setError(message.message);
-                    submitted.current = false;
-                    break;
+    useHostMessages<ScaffoldWizardMessage>({
+        init: message => {
+            setInit(message.payload);
+            setProvider(message.payload.provider);
+            setNewContextName(message.payload.newDbContextName);
+        },
+        busy: message => {
+            setBusy(message.busy);
+            if (!message.busy) {
+                submitted.current = false;
             }
-        };
-        window.addEventListener('message', listener);
+        },
+        error: message => {
+            setError(message.message);
+            submitted.current = false;
+        },
+    });
+    useEffect(() => {
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', listener);
     }, [api]);
 
     if (!init) {

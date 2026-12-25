@@ -5,6 +5,7 @@ import { SolutionService } from './solutionService';
 import { NodeId, NodeIdService } from './nodeIdService';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { createDotnetTask, DotnetTaskAction, DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
+import { fastUpToDate } from '../build/upToDate/fastUpToDate';
 import { manageUserSecrets } from '../project/userSecrets';
 import { openLaunchSettings } from '../debug/launchSettings';
 import { UnloadedVisibility } from './unloadedVisibility';
@@ -27,6 +28,8 @@ import { NodeIdString } from '../../types/nodeId';
 import { upperCaseDrive } from '../../core/windowsPath';
 // The rarely used actions load their code when first used (src/features/loaders.ts)
 import * as features from '../../features/loaders';
+import { Settings } from '../shared/settings';
+import { waitForLanguageServerRestore } from '../build/languageServerRestore';
 
 const log = logger('SolutionActionService');
 
@@ -68,7 +71,7 @@ export class SolutionActionService {
             return;
         }
 
-        log.info(`Executing project action: ${cmd.action} on nodeId: ${nodeId}`);
+        log.info(`Executing project action: ${cmd.action} on ${JSON.stringify(nodeId)}`);
 
         switch (cmd.action) {
             case 'openFile':
@@ -95,8 +98,14 @@ export class SolutionActionService {
                 break;
 
             case 'startNewInstance':
+                await DebugConfigService.startProject(nodeId.path, false);
+                break;
+
             case 'startWithoutDebugging':
-                await DebugConfigService.startProject(nodeId.path, cmd.action === 'startWithoutDebugging');
+                // With Hot Reload on Start Without Debugging (#98) it runs under dotnet watch, unless dotnet watch cannot run it
+                if (!Settings.hotReloadOnStartWithoutDebugging() || !await (await features.hotReload()).startWithoutDebuggingUnderWatch(nodeId.path)) {
+                    await DebugConfigService.startProject(nodeId.path, true);
+                }
                 break;
 
             case 'startWithHotReload':
@@ -155,9 +164,21 @@ export class SolutionActionService {
                 await this._handleCodeCleanup(nodeId);
                 break;
 
+            case 'generateTypeScriptInterface':
+                if (nodeId.type === 'file' && /\.cs$/i.test(nodeId.path)) {
+                    await (await features.refactorings()).generateTypeScriptForFile(nodeId.path);
+                }
+                break;
+
             case 'syncNamespaces':
                 if (nodeId.type === 'project' || nodeId.type === 'folder') {
                     await (await features.syncNamespaces()).runSyncNamespaces({ kind: nodeId.type, path: nodeId.path });
+                }
+                break;
+
+            case 'removeUnusedReferences':
+                if (nodeId.type === 'project' || nodeId.type === 'dependencies') {
+                    await (await features.removeUnusedReferences()).run(nodeId.path);
                 }
                 break;
 
@@ -183,6 +204,8 @@ export class SolutionActionService {
             case 'bundleMigrations':
             case 'optimizeDbContext':
             case 'dropDatabase':
+            case 'checkPendingModelChanges':
+            case 'dbContextInfo':
                 // Every command opens its form (Visual Studio's Package Manager Console parameters); Run there runs it
                 await (await features.efForm()).openEfFormFromMenu(cmd.action, nodeId.path);
                 break;
@@ -290,6 +313,10 @@ export class SolutionActionService {
                 await (await features.convertToCentralPackages()).handleConvertToCentralPackageManagement(nodeId);
                 break;
 
+            case 'moveSharedPackages':
+                await (await features.sharedPackages()).handleMoveSharedPackages(nodeId);
+                break;
+
             case 'addProjectReference':
                 await handleAddProjectReference(nodeId);
                 break;
@@ -306,10 +333,24 @@ export class SolutionActionService {
                 await handleRemoveDependency(nodeId);
                 break;
 
+            case 'addPackage':
+                // #91: the search quick pick on a project's Packages node
+                if (nodeId.type === 'dependencyCategory' && nodeId.path) {
+                    await (await features.addPackage()).addPackage(nodeId.path);
+                }
+                break;
+
             case 'updatePackage':
                 // Visual Studio's Update... on a package: the NuGet manager of the project, at that package
                 if (nodeId.type === 'dependency') {
                     await vscode.commands.executeCommand('shinobi.openNuGetManager', nodeId.path, { packageId: nodeId.name });
+                }
+                break;
+
+            case 'updateToLatestVersion':
+                // #89: without the manager, the newest version the package's sources have
+                if (nodeId.type === 'dependency') {
+                    await (await features.updateToLatest()).updateToLatest(nodeId.path, nodeId.name);
                 }
                 break;
 
@@ -507,7 +548,16 @@ export class SolutionActionService {
                 return;
             }
 
-            await vscode.tasks.executeTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action, target: targetPath }));
+            const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action, target: targetPath });
+            // Build skips a solution or project that is up to date (fast up-to-date check, #162)
+            if (action === 'build' && await fastUpToDate()?.skip(task)) {
+                return;
+            }
+            // Not while the C# extension restores the solution: both restores at once can fail on Windows (Visual Studio waits too)
+            if (action !== 'clean') {
+                await waitForLanguageServerRestore();
+            }
+            await vscode.tasks.executeTask(task);
             log.info(`Started ${action} task for ${targetPath}`);
         } catch (error) {
             log.error(`Error during ${action}:`, error);

@@ -1,22 +1,24 @@
 // EF6 with real dotnet: an SDK-style net10.0 project with the EntityFramework package (6.5) and a DbContext. ef6 of the package, as the
 // form runs it (ef6InvocationFor + ef6Args), enables migrations, adds one and writes the script; no database server is needed for these.
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { cannotRun } from '../../testSupport/cannotRun';
 
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
-jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
+vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
 
 import { ef6InvocationFor } from '../../../../services/entityFramework/efCommands';
 import { ef6Args } from '../../../../services/entityFramework/efCommandLine';
 import { parseEf6Script } from '../../../../services/entityFramework/ef6Tool';
-import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
-jest.setTimeout(600_000);
+vi.setConfig({ testTimeout: 600_000, hookTimeout: 600_000 });
 
 const PROJECT = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>

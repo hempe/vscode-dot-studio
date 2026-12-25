@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App, visibleRows } from '../../../../webview/error-list/App';
 import { ErrorListMessage, ErrorListRequest, ErrorListRow } from '../../../../types/errorList';
+import { errorListRequests } from '../../../../types/errorList';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 import { rowsAsText } from '../../../../webview/error-list/errorListText';
 
 const row = (severity: ErrorListRow['severity'], code: string, project: string, file: string, line: number, message = `${code} message`): ErrorListRow => ({
@@ -57,12 +59,77 @@ describe('Error List', () => {
 
     it('filters a column by its values', () => {
         renderList();
-        fireEvent.click(screen.getByLabelText('Filter project'));
-        const menu = screen.getByRole('menu');
+        fireEvent.click(screen.getByRole('button', { name: 'Filter Project' }));
+        const menu = screen.getByRole('group', { name: 'Filter Project' });
         fireEvent.click(within(menu).getByLabelText('Api'));
         expect(codes()).toEqual(['CS0168']);
         fireEvent.click(within(menu).getByLabelText('(Select all)'));
         expect(codes()).toHaveLength(4);
+    });
+
+    // #94: keyboard only and screen readers
+    it('the sort headers take the focus and sort with Enter and Space', () => {
+        renderList();
+        const sort = screen.getByRole('button', { name: 'Sort by Code' });
+        expect(sort.tabIndex).toBe(0);
+        fireEvent.keyDown(sort, { key: 'Enter' });
+        expect(codes()).toEqual(['CA1822', 'CS0103', 'CS0168', 'IDE0090']);
+        fireEvent.keyDown(sort, { key: ' ' });
+        expect(codes()).toEqual(['IDE0090', 'CS0168', 'CS0103', 'CA1822']);
+    });
+
+    it('Escape closes a column filter and gives the focus back to its button', () => {
+        renderList();
+        const button = screen.getByRole('button', { name: 'Filter Code' });
+        fireEvent.click(button);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        const group = screen.getByRole('group', { name: 'Filter Code' });
+        fireEvent.keyDown(within(group).getByLabelText('(Select all)'), { key: 'Escape' });
+        expect(screen.queryByRole('group', { name: 'Filter Code' })).toBeNull();
+        expect(document.activeElement).toBe(button);
+    });
+
+    it('Up, Down, Home and End move between the rows', () => {
+        renderList();
+        const [, first, second, , last] = screen.getAllByRole('row');
+        first.focus();
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        expect(document.activeElement).toBe(second);
+        fireEvent.keyDown(second, { key: 'ArrowUp' });
+        expect(document.activeElement).toBe(first);
+        fireEvent.keyDown(first, { key: 'End' });
+        expect(document.activeElement).toBe(last);
+        fireEvent.keyDown(last, { key: 'Home' });
+        expect(document.activeElement).toBe(first);
+    });
+
+    it('the rows are one Tab stop (#202): the first row, then the row last moved to; links only in that row, after it', () => {
+        renderList();
+        const tabStops = () => [...document.querySelectorAll<HTMLElement>('tbody tr, tbody a')].filter(element => element.tabIndex >= 0)
+            .map(element => element.tagName === 'A' ? `link ${element.textContent}` : within(element).getAllByRole('cell')[1].textContent);
+        expect(tabStops()).toEqual(['CS0103', 'link CS0103']);
+        const [, first, second, third] = screen.getAllByRole('row');
+        first.focus();
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        expect(tabStops()).toEqual(['CS0168', 'link CS0168']);
+        act(() => third.focus());
+        expect(tabStops()).toEqual(['IDE0090']);
+        expect(second.tabIndex).toBe(-1);
+    });
+
+    it('Page Down and Page Up move a page of rows, stopping at the ends', () => {
+        renderList();
+        const [, first, , , last] = screen.getAllByRole('row');
+        first.focus();
+        fireEvent.keyDown(first, { key: 'PageDown' });
+        expect(document.activeElement).toBe(last);
+        fireEvent.keyDown(last, { key: 'PageUp' });
+        expect(document.activeElement).toBe(first);
+    });
+
+    it('a row\'s severity icon has a name, not only its colour', () => {
+        renderList();
+        expect(screen.getAllByRole('img').map(icon => icon.getAttribute('aria-label'))).toEqual(['Error', 'Warning', 'Message', 'Warning']);
     });
 
     it('hides severities whose toggle is off and sends toggles to the extension', () => {
@@ -242,6 +309,17 @@ describe('visibleRows', () => {
         expect(screen.getByTitle('Show the whole solution again')).toHaveTextContent('Api');
     });
 
+    it('names the severity on the chip when the list is narrowed to one severity of the node (#93)', () => {
+        const { receive } = renderList();
+        receive({ type: 'rows', rows: [rows[1]], filter: allShown, summary: { errors: 0, warnings: 1, infos: 0 }, hasSolution: true, scope: 'Api', scopeSeverity: 'warning' });
+        expect(screen.getByTitle('Show the whole solution again')).toHaveTextContent('Warnings in Api');
+        receive({ type: 'rows', rows: [], filter: allShown, summary: { errors: 0, warnings: 0, infos: 0 }, hasSolution: true, scope: 'Api', scopeSeverity: 'error' });
+        expect(screen.getByTitle('Show the whole solution again')).toHaveTextContent('Errors in Api');
+        expect(screen.getByText('No errors in Api.')).toBeInTheDocument();
+        receive({ type: 'rows', rows: [], filter: allShown, summary: { errors: 0, warnings: 0, infos: 0 }, hasSolution: true, scope: 'Api', scopeSeverity: 'info' });
+        expect(screen.getByTitle('Show the whole solution again')).toHaveTextContent('Messages in Api');
+    });
+
     it('says so when nothing is listed for the node', () => {
         const { receive } = renderList();
         receive({ type: 'rows', rows: [], filter: allShown, summary: { errors: 0, warnings: 0, infos: 0 }, hasSolution: true, scope: 'Api' });
@@ -262,4 +340,19 @@ describe('visibleRows', () => {
         fireEvent.doubleClick(handle);
         expect(width()).toBe('110px');
     });
+});
+
+describe('the contract with ErrorListViewProvider', () => {
+    requestContract(errorListRequests, {
+        ready: { type: 'ready' },
+        clearScope: { type: 'clearScope' },
+        open: { type: 'open', filePath: '/repo/Api/Program.cs', line: 3, column: 7 },
+        toggle: { type: 'toggle', severity: 'warnings' },
+        openUrl: { type: 'openUrl', url: 'https://learn.microsoft.com/dotnet/csharp/misc/cs0103' },
+        copyText: { type: 'copyText', text: 'Error\tCS0103\tThe name x does not exist' },
+    });
+    pageContract<ErrorListMessage>({
+        rows: { type: 'rows', rows, filter: allShown, summary: { errors: 1, warnings: 2, infos: 1 }, hasSolution: true, scope: 'Api' },
+        copy: { type: 'copy', rowId: rows[0].id },
+    }, () => { renderList(); });
 });

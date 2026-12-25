@@ -18,12 +18,12 @@ export const FEED = {
 };
 
 /**
- * Copy of the cpm fixture (with `files` added or replaced, path below the folder -> text) with its own HOME and a nuget.config that has
+ * Copy of the cpm fixture (`fixture`: another one below src/__fixtures__) (with `files` added or replaced, path below the folder -> text) with its own HOME and a nuget.config that has
  * only the local feed (`packages`: id -> versions), restored once (isolateHome seeds the framework packs the SDK lacks). Returns { ws, feed, read, write, pack }: `read`/`write` take a path below
  * the folder, `pack(id, version)` adds a package to the feed.
  */
-export async function prepareCpm({ settings = {}, files = {}, packages = FEED, restore = 'Central.slnx' } = {}) {
-    const ws = prepareFixture('central-packages/cpm', settings, files);
+export async function prepareCpm({ settings = {}, files = {}, packages = FEED, restore = 'Central.slnx', fixture = 'central-packages/cpm' } = {}) {
+    const ws = prepareFixture(fixture, settings, files);
     isolateHome(ws);
     const feedDir = join(ws.work, 'feed');
     const lib = join(ws.work, 'pkg');
@@ -58,10 +58,10 @@ export async function closeEditors(win) {
     await win.waitForTimeout(800);
 }
 
-/** Opens a project's NuGet manager from its context menu; returns the frame */
-export async function openProjectManager(win, tree, project) {
+/** Opens a project's NuGet manager from its context menu (`solution`: the solution row's name); returns the frame */
+export async function openProjectManager(win, tree, project, solution = 'Central') {
     // The solution row opened first (left alone when it is open)
-    await expandPath(win, tree, ['Central']);
+    await expandPath(win, tree, [solution]);
     await contextMenu(win, tree, project, ['Manage NuGet Packages...']);
     return findFrame(win, /Browse\s+Installed\s+Updates/, 60);
 }

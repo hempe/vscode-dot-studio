@@ -1,3 +1,4 @@
+import { MessageSchema, is } from './messageSchema';
 import type { ContainerSettings, FolderSettings } from '../services/build/publish/publishProfiles';
 
 export type { ContainerSettings, FolderSettings };
@@ -129,3 +130,26 @@ export type PublishMessage =
     | { readonly type: 'azureApps'; readonly subscriptionId: string; readonly apps: AzureWebApp[]; readonly error?: string }
     | { readonly type: 'folderPicked'; readonly path: string }
     | { readonly type: 'error'; readonly message: string };
+
+const onProfile = { profile: is.string };
+
+/** The tab's requests as `PublishPanel` checks them where they arrive (see messageSchema.ts) */
+export const publishRequests: MessageSchema<PublishRequest> = {
+    ready: {},
+    publish: onProfile,
+    createProfile: { publishDir: is.string },
+    createContainerProfile: { settings: is.anyObject },
+    saveSettings: { profile: is.string, settings: is.anyObject },
+    saveContainerSettings: { profile: is.string, settings: is.anyObject },
+    renameProfile: onProfile,
+    deleteProfile: onProfile,
+    openProfile: onProfile,
+    openFolder: onProfile,
+    copyImageName: onProfile,
+    browseFolder: { current: is.string },
+    azureSignIn: { interactive: is.boolean },
+    azureApps: { subscriptionId: is.string },
+    createAzureProfile: { app: is.anyObject, configuration: is.string },
+    saveAzureSettings: { profile: is.string, settings: is.anyObject },
+    openSite: onProfile,
+};

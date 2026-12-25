@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Shop.Dal/Shop.Dal.csproj" />
+  <Project Path="Shop.Data/Shop.Data.csproj" />
+</Solution>

@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { UnloadedVisibility, hidesUnloaded } from '../../../../services/solution/unloadedVisibility';
 
 describe('hidesUnloaded', () => {
@@ -24,10 +25,10 @@ describe('hidesUnloaded', () => {
 });
 
 describe('UnloadedVisibility', () => {
-    afterEach(() => UnloadedVisibility.set(undefined));
+    afterEach(() => { UnloadedVisibility.set(undefined); });
 
     it('remembers the choice and tells the listeners', () => {
-        const listener = jest.fn();
+        const listener = vi.fn();
         const subscription = UnloadedVisibility.onDidChange(listener);
         expect(UnloadedVisibility.get()).toBeUndefined();
         UnloadedVisibility.set(true);

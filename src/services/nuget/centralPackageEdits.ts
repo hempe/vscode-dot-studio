@@ -1,5 +1,6 @@
 import { ProjectFileEditor as Xml } from '../../parsers/projectFileEditor';
 import { baseVersion, blockedVersion, isBlockedVersion } from './versionRange';
+import { removeFrameworkPackageReferences, setFrameworkPackageReferences } from './frameworkPackageReferences';
 
 /**
  * Text edits of `Directory.Packages.props` (and the props files it imports) and of project files for Central
@@ -13,6 +14,12 @@ export type PackageEdit =
     | { readonly kind: 'removePackageVersion' | 'removeGlobalPackageReference' | 'addPackageReference' | 'removeVersionOverride' | 'addGlobalOptOut' | 'removeGlobalOptOut'; readonly file: string; readonly id: string }
     /** Block / Allow Updates on the file's `PackageReference`s of a package: each written version made exact, or plain again */
     | { readonly kind: 'blockPackageReferences' | 'allowPackageReferences'; readonly file: string; readonly id: string }
+    /**
+     * A multi-targeted project's references of a package per target framework (#116): the version set (or a reference added)
+     * for the `selected` frameworks only, or their references removed; `frameworks` are all the project's frameworks
+     */
+    | { readonly kind: 'setFrameworkPackageReferences'; readonly file: string; readonly id: string; readonly version: string; readonly selected: readonly string[]; readonly frameworks: readonly string[] }
+    | { readonly kind: 'removeFrameworkPackageReferences'; readonly file: string; readonly id: string; readonly selected: readonly string[]; readonly frameworks: readonly string[] }
     /** The value of the MSBuild property a `Version="$(property)"` names, where it is defined */
     | { readonly kind: 'setVersionProperty'; readonly file: string; readonly property: string; readonly version: string };
 
@@ -308,5 +315,7 @@ export function applyEdit(content: string, edit: PackageEdit): string {
         case 'removeGlobalOptOut': return removeGlobalOptOut(content, edit.id);
         case 'blockPackageReferences': return setPackageReferencesBlocked(content, edit.id, true);
         case 'allowPackageReferences': return setPackageReferencesBlocked(content, edit.id, false);
+        case 'setFrameworkPackageReferences': return setFrameworkPackageReferences(content, edit.id, edit.version, edit.selected, edit.frameworks);
+        case 'removeFrameworkPackageReferences': return removeFrameworkPackageReferences(content, edit.id, edit.selected, edit.frameworks);
     }
 }

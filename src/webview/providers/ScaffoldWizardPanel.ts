@@ -3,8 +3,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
-import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest } from '../../types/scaffolding';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { ScaffoldInit, ScaffoldWizardMessage, ScaffoldWizardRequest, scaffoldWizardRequests } from '../../types/scaffolding';
+import { PanelHost } from './panelHost';
 import { CODEGENERATOR_TOOL, IDENTITY_FILES, availableScaffolders, providerOf } from '../../services/scaffolding/scaffolders';
 import { folderNamespace, newDbContextName, projectFeatures, projectSources, scanProjectTypes, usesRazorPages } from '../../services/scaffolding/projectTypes';
 import { findUnregisteredIdentityContext } from '../../services/scaffolding/identityRegistration';
@@ -17,7 +17,8 @@ import { ProjectItemsService } from '../../services/project/items/projectItemsSe
 import { PackageBrowseService } from '../../services/nuget/packageBrowseService';
 import { PackageOperationsService } from '../../services/nuget/packageOperationsService';
 import { changePackageVersions } from '../../services/nuget/centralPackageOperations';
-import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { extractTargetFrameworks } from '../../services/debug/launch/targetFramework';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('ScaffoldWizard');
 
@@ -86,7 +87,7 @@ export const scaffoldDeps: ScaffoldDeps = {
         ?? folderNamespace(projectPath, readText(projectPath), folder),
     projectPackages: packagesOf,
     referencedProjectPackages: async projectPath => (await Promise.all(referencedProjects(projectPath).map(packagesOf))).flat(),
-    framework: async projectPath => (await DebugConfigService.extractTargetFrameworks(projectPath))[0],
+    framework: async projectPath => (await extractTargetFrameworks(projectPath))[0],
     versions: async id => {
         const details = await PackageBrowseService.getPackageDetails(id);
         return details ? [...(details.versions ?? []), details.currentVersion].filter(Boolean) : [];
@@ -163,17 +164,10 @@ async function wizardInit(projectPath: string, folder: string): Promise<Scaffold
 export function openScaffoldWizard(extensionUri: vscode.Uri, projectPath: string, folder: string): void {
     const projectName = path.basename(projectPath, path.extname(projectPath));
     const title = t('Add New Scaffolded Item: {0}', path.basename(folder) || projectName);
-    const panel = vscode.window.createWebviewPanel('shinobi.scaffoldWizard', title, vscode.ViewColumn.Active, {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-    });
-    // The webview itself: `panel.webview` throws once the tab is closed (during a run), `postMessage` on it answers false
-    const webview = panel.webview;
-    webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, webview, title, 'scaffold-wizard', true);
-    const post = (message: ScaffoldWizardMessage) => webview.postMessage(message);
+    const panel = new PanelHost<ScaffoldWizardMessage>({ viewType: 'shinobi.scaffoldWizard', title, extensionUri, bundle: 'scaffold-wizard', codicons: true, log });
+    const post = (message: ScaffoldWizardMessage) => panel.post(message);
     let running = false;
-    webview.onDidReceiveMessage(async (message: ScaffoldWizardRequest) => {
+    panel.onRequest(scaffoldWizardRequests, async (message: ScaffoldWizardRequest) => {
         switch (message.type) {
             case 'ready':
                 try {
@@ -209,6 +203,9 @@ export function openScaffoldWizard(extensionUri: vscode.Uri, projectPath: string
             case 'cancel':
                 panel.dispose();
                 break;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(message, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     });
 }

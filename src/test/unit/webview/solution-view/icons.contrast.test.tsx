@@ -1,5 +1,7 @@
 // The built-in icons are visible in every theme: their colours come from variables with a dark and a light value, each with at least
 // 3:1 contrast (WCAG's minimum for icons) to the side bar of VS Code's dark and light themes (#56)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, render } from '@testing-library/react';
 import { ICON_COLORS, iconColorCss } from '../../../../webview/solution-view/iconColors';
 import { SolutionTree } from '../../../../webview/solution-view/components/SolutionTree';
@@ -20,8 +22,8 @@ const LIGHT = ['#f8f8f8', '#f3f3f3', '#ffffff'];
 
 describe('Solution Explorer icon colours (#56)', () => {
     // Fake timers: the tree's 100 ms debounces after mounting run by moving the clock, not by waiting for them
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
     it.each(Object.entries(ICON_COLORS))('%s has at least 3:1 contrast in dark and in light themes', (_name, { dark, light }) => {
         const faint = [
             ...DARK.map(background => [dark, background, contrast(dark, background)] as const),
@@ -67,7 +69,7 @@ describe('Solution Explorer icon colours (#56)', () => {
             ],
         }] as any;
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} onExpandNode={() => { }} onCollapseNode={() => { }} markers={{} as any} />);
-        await act(async () => { await jest.advanceTimersByTimeAsync(100); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(100); });
 
         const colours = [...container.querySelectorAll<HTMLElement>('.node-icon > .codicon')].map(icon => icon.style.color);
         expect(colours.length).toBeGreaterThan(25);
@@ -76,5 +78,14 @@ describe('Solution Explorer icon colours (#56)', () => {
             expect(colour).toMatch(/^var\(--shinobi-icon-([a-z]+)\)$/);
             expect(names).toContain(/^var\(--shinobi-icon-([a-z]+)\)$/.exec(colour)![1]);
         }
+    });
+
+    it('the Solution Explorer page defines those variables (without them every icon takes the inherited colour)', async () => {
+        (global as any).acquireVsCodeApi ??= () => ({ postMessage: () => undefined });
+        const { App } = (await import('../../../../webview/solution-view/App'));
+        const { container, unmount } = render(<App />);
+        act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'solutionData', payload: { projects: [] } } })); });
+        expect([...container.querySelectorAll('style')].map(style => style.textContent).join('\n')).toContain(iconColorCss());
+        unmount();
     });
 });

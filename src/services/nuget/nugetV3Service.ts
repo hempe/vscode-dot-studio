@@ -11,9 +11,13 @@ import { privateTempDir } from '../../core/privateTemp';
 import { extensionStoragePath } from '../../core/extensionStorage';
 import { reportRejectedCredentials } from './feedAuth';
 import { NuGetCredentialManager } from './nugetCredentialManager';
+import type { CatalogVersion } from './vulnerabilityFix';
 
 import { errorReason } from '../../core/errorReason';
+import { LookupCache } from './lookupCache';
+import { cacheGeneration, onNuGetCachesInvalidated } from './nugetCaches';
 import { clearFolderCaches, folderPackageDetails, localSourcePath } from './localFolderSource';
+import { SourceDownError, sourceHealth } from './sourceHealth';
 
 const log = logger('NuGetV3Service');
 
@@ -24,6 +28,26 @@ function dependenciesOf(entry: { dependencyGroups?: { dependencies?: { id?: stri
         .map(dependency => ({ id: dependency.id!, range: dependency.range ?? '' })));
 }
 
+/** A source that gave no package, and why: `not found` (404), `status 401`, a network error */
+export interface SourceFailure {
+    source: string;
+    reason: string;
+}
+
+/** The answer of a package details lookup: the package, or null with the reasons instead of only null */
+export interface PackageDetailsLookup {
+    package: NuGetPackage | null;
+    /** Each source that was asked and gave no package, with why */
+    failures: SourceFailure[];
+    /** Set when there is no package because sources failed or there was no source to ask: the one line that says so (such an answer is not kept) */
+    error?: string;
+}
+
+/** The parts of a V3 service index (`index.json`) the client reads */
+export interface ServiceIndex {
+    resources?: { '@id'?: string; '@type'?: string }[];
+}
+
 /**
  * Service for interacting with NuGet V3 API feeds
  * Handles modern NuGet feeds including nuget.org and Azure DevOps Artifacts
@@ -31,22 +55,26 @@ function dependenciesOf(entry: { dependencyGroups?: { dependencies?: { id?: stri
 /** Network failures are warned once a session, not once per package */
 const unreachable = new UnreachableWarnings();
 
+const health = sourceHealth;
+// Refresh asks every source again
+onNuGetCachesInvalidated(() => health.clear());
+
 export class NuGetV3Service {
+    /** The sources that failed lately (by service index URL): one that is down fails the next lookups at once; Refresh forgets them */
+    static readonly health = health;
+
     // In-memory cache (existing)
     private static requestCache: Map<string, { timestamp: number, promise: Promise<{ body: string, statusCode: number }> }> = new Map();
-
-    /** Counts the times the caches were cleared: an answer to a request from before must not be stored after it */
-    private static cacheGeneration = 0;
 
     // Persistent cache
     private static persistentCache: PersistentCache<{ body: string, statusCode: number }> | null = null;
 
     // Background refresh queue
     private static refreshQueue = new BackgroundRefreshQueue(async (url: string, accessToken?: string) => {
-        const generation = this.cacheGeneration;
+        const generation = cacheGeneration();
         const data = await this._makeHttpRequest(url, accessToken);
         // Only a good answer replaces the cached one, and not one that was asked for before the caches were cleared
-        if (data && data.statusCode === 200 && generation === this.cacheGeneration) {
+        if (data && data.statusCode === 200 && generation === cacheGeneration()) {
             // Update both caches, under the key the readers use (with the token: a private feed's entry is keyed by it)
             const cacheKey = this.getCacheKey(url, accessToken);
             this.requestCache.set(cacheKey, {
@@ -83,15 +111,9 @@ export class NuGetV3Service {
         log.debug(`Initialized caching system with directory: ${cacheDir}`);
     }
 
-    /** Drops every cached response (memory and disk), so the next requests ask the feeds again (the refresh button) */
-    static async clearCaches(): Promise<void> {
-        this.cacheGeneration++;
+    /** This client's part of `invalidateNuGetCaches()`: the requests (memory and disk); the details and indexes are LookupCaches */
+    static async clearRequests(): Promise<void> {
         this.requestCache.clear();
-        // The details of a package (its versions) and the feeds' service indexes are kept for minutes: Refresh must not keep serving them
-        this.packageCache.clear();
-        this.serviceIndexCache.clear();
-        // A folder source's listing (a package dropped into it shows after Refresh; a package file is read again only when it changed)
-        clearFolderCaches({ keepPackages: true });
         this.initializeCache();
         await this.persistentCache?.clear();
     }
@@ -135,8 +157,13 @@ export class NuGetV3Service {
             log.debug(`V3 API search URL: ${searchUrl}`);
 
             // Make authenticated request
-            const response = await this.makeRequest(searchUrl, accessToken);
+            // One search that got no answer is a lookup: the source counts as down only after more in a row (#209)
+            const response = await this.makeRequest(searchUrl, accessToken).catch(error => {
+                this.health.failed(sourceUrl, errorReason(error), { lookup: true });
+                throw error;
+            });
             if (response.statusCode !== 200) {
+                this.health.failed(sourceUrl, `status ${response.statusCode}`);
                 throw new Error(`Search request failed with status code: ${response.statusCode}`);
             }
 
@@ -155,7 +182,7 @@ export class NuGetV3Service {
      * The `.nupkg` of a package version from a source's package content resource (`PackageBaseAddress/3.0.0`), or undefined
      * when the source has none or does not have the version. Not cached: read once for what is shown (a tool's commands).
      */
-    static async downloadPackage(sourceUrl: string, packageId: string, version: string, accessToken?: string): Promise<Buffer | undefined> {
+    static async downloadPackage(sourceUrl: string, packageId: string, version: string, accessToken?: string, maxBytes = 100 * 1024 * 1024): Promise<Buffer | undefined> {
         const serviceIndex = await this.fetchServiceIndex(upgradeNuGetOrgUrl(sourceUrl), accessToken);
         const base: string | undefined = (serviceIndex?.resources ?? []).find((resource: { '@type'?: string }) => resource['@type'] === 'PackageBaseAddress/3.0.0')?.['@id'];
         if (!base) {
@@ -163,19 +190,34 @@ export class NuGetV3Service {
         }
         const id = packageId.toLowerCase();
         const lowerVersion = version.toLowerCase();
-        const result = await this.getBytes(`${base.replace(/\/?$/, '/')}${id}/${lowerVersion}/${id}.${lowerVersion}.nupkg`, accessToken);
+        return this.fetchBytes(`${base.replace(/\/?$/, '/')}${id}/${lowerVersion}/${id}.${lowerVersion}.nupkg`, accessToken, maxBytes);
+    }
+
+    /** The bytes at an address of a feed (its package content, an icon it serves), with its credentials; undefined unless it answers 200 */
+    static async fetchBytes(url: string, accessToken?: string, maxBytes = 100 * 1024 * 1024): Promise<Buffer | undefined> {
+        const result = await this.getBytes(url, accessToken, maxBytes);
         return result.statusCode === 200 ? result.bytes : undefined;
     }
 
-    private static getBytes(url: string, accessToken?: string): Promise<{ statusCode: number; bytes?: Buffer }> {
+    private static async getBytes(url: string, accessToken: string | undefined, maxBytes: number): Promise<{ statusCode: number; bytes?: Buffer }> {
+        const result = await this.getBytesOnce(url, accessToken, maxBytes);
+        if (result.statusCode !== 401 && result.statusCode !== 403) {
+            return result;
+        }
+        const retryToken = await NuGetCredentialManager.tokenAfterRejection(url, accessToken);
+        return retryToken && retryToken !== accessToken ? this.getBytesOnce(url, retryToken, maxBytes) : result;
+    }
+
+    private static getBytesOnce(url: string, accessToken: string | undefined, maxBytes: number): Promise<{ statusCode: number; bytes?: Buffer }> {
         const headers: Record<string, string> = { 'User-Agent': 'DotNet-Extension-VSCode/1.0' };
         if (accessToken) {
             headers['Authorization'] = `Basic ${accessToken}`;
         }
-        return httpGet(url, { headers, raw: true, maxBytes: 100 * 1024 * 1024 });
+        return httpGet(url, { headers, raw: true, maxBytes });
     }
 
-    private static packageCache: Map<string, { timestamp: number, request: Promise<NuGetPackage | null> }> = new Map();
+    /** The details by package id and the sources asked: found for 10 minutes; an answer with an error is not kept */
+    private static packageCache = new LookupCache<PackageDetailsLookup>(undefined, { foundMs: 10 * 60 * 1000, failedMs: 0, failed: result => !result || !!result.error });
     /** How long the details wait for the sources before the first that has the package, before they come without them */
     private static readonly SOURCE_GRACE_MS = 500;
     private static readonly lateSourceListeners = new Set<(packageId: string) => void>();
@@ -186,55 +228,43 @@ export class NuGetV3Service {
         return () => { this.lateSourceListeners.delete(listener); };
     }
 
-    /**
-     * Get package details including all versions
-     */
-    static async getPackageDetails(
-        packageId: string,
-        packageSource: PackageSource[],
-    ): Promise<NuGetPackage | null> {
-        const now = Date.now();
+    /** Get package details including all versions; null when no source has it or the sources failed (`lookupPackageDetails` says why) */
+    static async getPackageDetails(packageId: string, packageSource: PackageSource[]): Promise<NuGetPackage | null> {
+        return (await this.lookupPackageDetails(packageId, packageSource)).package;
+    }
+
+    /** The package details with each source that gave none and why */
+    static lookupPackageDetails(packageId: string, packageSource: PackageSource[]): Promise<PackageDetailsLookup> {
         // Package ids are case-insensitive; the answer depends on the sources asked and their order (the first that has the
         // package gives the details), so a lookup with other sources (another nuget.config, one feed only) is its own entry (#100)
         const cacheKey = JSON.stringify([packageId.toLowerCase(), ...packageSource.map(source => [source.name, source.url, source.enabled, !!source.isLocal])]);
-        const cached = this.packageCache.get(cacheKey);
-        if (cached && (now - cached.timestamp) < 10 * 60 * 1000) { // 10 minutes cache
-            log.debug(`Using cached package details for ${packageId}`);
-            return cached.request;
-        }
-
         // A source that answers after the details came adds its name to the cached details (while the cache still holds this lookup),
         // and the open managers are told: the Package source of Installed shows that feed's versions without a Refresh
-        const request: Promise<NuGetPackage | null> = this._getPackageDetails(packageId, packageSource, complete => {
-            const entry = this.packageCache.get(cacheKey);
-            if (entry?.request === request) {
-                entry.request = Promise.resolve(complete);
+        // (late answers come after `asked` is set: the lookup waits for all sources before it calls back)
+        const asked: Promise<PackageDetailsLookup | null> = this.packageCache.get(cacheKey, () => this._getPackageDetails(packageId, packageSource, complete => {
+            if (this.packageCache.replace(cacheKey, asked, complete)) {
                 for (const listener of [...this.lateSourceListeners]) listener(packageId);
             }
-        });
-        try {
-            this.packageCache.set(cacheKey, { timestamp: now, request });
-            return await request;
-
-        } catch (error) {
-            // Every source failed: the one line that says so; for unreachable sources once a session, not once per package (#12)
-            const message = error instanceof Error ? error.message : `Error getting V3 package details for ${packageId}: ${String(error)}`;
-            const reason = (error as { reason?: string })?.reason ?? message;
-            if (unreachable.shouldWarn(reason)) {
-                log.warn(unreachable.isNetworkFailure(reason) ? `Package sources cannot be reached (${reason}); further packages are not reported` : message);
-            } else {
-                log.debug(message);
+        }).then(result => {
+            if (result.error) {
+                // Every source failed: the one line that says so; for unreachable sources once a session, not once per package (#12)
+                const reason = result.failures.map(failure => `${failure.source}: ${failure.reason}`).join('; ');
+                if (unreachable.shouldWarn(reason)) {
+                    log.warn(unreachable.isNetworkFailure(reason) ? `Package sources cannot be reached (${reason}); further packages are not reported` : result.error);
+                } else {
+                    log.debug(result.error);
+                }
             }
-            this.packageCache.delete(cacheKey);
-            return null;
-        }
+            return result;
+        }));
+        return asked.then(result => result ?? { package: null, failures: [], error: `No package details for ${packageId}` });
     }
 
     private static async _getPackageDetails(
         packageId: string,
         packageSources: PackageSource[],
-        onLateSources: (complete: NuGetPackage | null) => void,
-    ): Promise<NuGetPackage | null> {
+        onLateSources: (complete: PackageDetailsLookup) => void,
+    ): Promise<PackageDetailsLookup> {
 
         // What each source answered: one line when none of them had the package (a private feed saying 404 for a public package
         // is the normal case, a source that cannot be reached is not). Every source is asked at once, since the feed filter of
@@ -247,6 +277,8 @@ export class NuGetV3Service {
         const asked = packageSources.map((packageSource, i) =>
             this.getDetailsFromSource(packageId, packageSource, outcomeOf).then(details => { answers[i] = details; }, () => { answers[i] = null; }));
         const all = Promise.all(asked);
+        const failures = (): SourceFailure[] => packageSources.filter(packageSource => outcomeOf.has(packageSource))
+            .map(packageSource => ({ source: packageSource.name, reason: outcomeOf.get(packageSource)! }));
         const withNames = (): NuGetPackage | null => {
             const found = packageSources.map((packageSource, i) => ({ packageSource, details: answers[i] })).filter(answer => !!answer.details);
             return found.length === 0 ? null
@@ -280,17 +312,17 @@ export class NuGetV3Service {
                 void all.then(() => {
                     const complete = withNames();
                     // Only a source that has the package changes anything
-                    if ((complete?.sourceNames?.length ?? 0) > (early.sourceNames?.length ?? 0)) onLateSources(complete);
+                    if ((complete?.sourceNames?.length ?? 0) > (early.sourceNames?.length ?? 0)) onLateSources({ package: complete, failures: failures() });
                 });
             }
-            return early;
+            return { package: early, failures: failures() };
         }
-        const outcomes = packageSources.filter(packageSource => outcomeOf.has(packageSource)).map(packageSource => `${packageSource.name}: ${outcomeOf.get(packageSource)}`);
+        const outcomes = failures().map(failure => `${failure.source}: ${failure.reason}`);
         if (outcomes.length === 0 && packageSources.some(packageSource => packageSource.enabled && !packageSource.isLocal)) {
-            return null;
+            return { package: null, failures: [] };
         }
 
-        throw Object.assign(new Error(`No package details for ${packageId} (${outcomes.join('; ') || 'no source to ask'})`), { reason: outcomes.join('; ') });
+        return { package: null, failures: failures(), error: `No package details for ${packageId} (${outcomes.join('; ') || 'no source to ask'})` };
     }
 
     /** The package from one source: null when the source does not have it (or no answer, then `outcomeOf` says why) */
@@ -331,6 +363,7 @@ export class NuGetV3Service {
                         outcome = response.statusCode === 404 ? 'not found' : `status ${response.statusCode}`;
                         break;
                     }
+                    this.health.succeeded(sourceUrl);
 
                     const packageData = JSON.parse(response.body);
 
@@ -372,52 +405,103 @@ export class NuGetV3Service {
 
                 } catch (error) {
                     outcome = errorReason(error);
+                    // The source is down (this lookup's own failure or an earlier one's): trying again would wait for the same timeout
+                    if (error instanceof SourceDownError) {
+                        break;
+                    }
+                    // A failed service index is recorded as the source's failure already (fetchServiceIndex); the registration request
+                    // of one package is a lookup: the source is down only after more in a row (#209)
+                    this.health.failed(upgradeNuGetOrgUrl(packageSource.url), outcome, { lookup: true });
+                    if (this.health.down(upgradeNuGetOrgUrl(packageSource.url))) {
+                        break;
+                    }
                     log.debug(`Package details for ${packageId} from ${packageSource.name} failed (${outcome}), trying again`);
                     await new Promise(res => setTimeout(res, 1000 * (i + 1))); // Exponential backoff
                 }
+            }
+            if (/^status [5]\d\d$/.test(outcome)) {
+                this.health.failed(upgradeNuGetOrgUrl(packageSource.url), outcome);
             }
             outcomeOf.set(packageSource, outcome);
             return null;
         }
     }
 
-    private static serviceIndexCache: Map<string, { timestamp: number, request: Promise<any> }> = new Map();
+    /**
+     * Every version of a package with its dependencies per target framework and whether the feed marks it vulnerable (the registration's
+     * catalog entries, all pages), from the first source in order that has it (#172: which version of a parent fixes a vulnerable
+     * package). Undefined when no source could say; folders of packages are not read.
+     */
+    static async getCatalogVersions(packageId: string, packageSources: PackageSource[]): Promise<CatalogVersion[] | undefined> {
+        for (const packageSource of packageSources.filter(source => source.enabled && !source.isLocal)) {
+            try {
+                const accessToken = await NuGetCredentialManager.getSourceToken(packageSource);
+                const serviceIndex = await this.fetchServiceIndex(upgradeNuGetOrgUrl(packageSource.url), accessToken);
+                const registrationUrl = this.findRegistrationService(serviceIndex);
+                if (!registrationUrl) continue;
+                const index = await this.makeRequest(`${registrationUrl}${packageId.toLowerCase()}/index.json`, accessToken);
+                if (index.statusCode !== 200) continue;
+                const pages: any[] = JSON.parse(index.body).items ?? [];
+                const leaves: any[] = [];
+                // A package with hundreds of versions has a page per 64: the first 20 pages are plenty
+                for (const page of pages.slice(0, 20)) {
+                    if (Array.isArray(page.items) && page.items.length > 0) {
+                        leaves.push(...page.items);
+                    } else if (page['@id']) {
+                        const answer = await this.makeRequest(page['@id'], accessToken);
+                        if (answer.statusCode === 200) leaves.push(...(JSON.parse(answer.body).items ?? []));
+                    }
+                }
+                const versions = leaves.map(leaf => leaf.catalogEntry).filter(entry => entry?.version).map((entry: any): CatalogVersion => ({
+                    version: String(entry.version),
+                    dependencyGroups: (entry.dependencyGroups ?? []).map((group: any) => ({
+                        ...(group.targetFramework ? { targetFramework: String(group.targetFramework) } : {}),
+                        dependencies: (group.dependencies ?? []).filter((d: any) => d?.id).map((d: any) => ({ id: String(d.id), ...(d.range ? { range: String(d.range) } : {}) })),
+                    })),
+                    ...(Array.isArray(entry.vulnerabilities) && entry.vulnerabilities.length > 0 ? { vulnerable: true } : {}),
+                }));
+                if (versions.length > 0) return versions;
+            } catch (error) {
+                log.debug(`Catalog versions of ${packageId} from ${packageSource.name}: ${errorReason(error)}`);
+            }
+        }
+        return undefined;
+    }
+
+    /** The feeds' service indexes, by URL and token (a tokenless request is not shared with a token one): 10 minutes; a failed one is asked again */
+    private static serviceIndexCache = new LookupCache<ServiceIndex>(undefined, { foundMs: 10 * 60 * 1000, failedMs: 0, rejections: 'throw' });
 
     /**
      * Fetch NuGet V3 service index
      */
-    private static async fetchServiceIndex(sourceUrl: string, accessToken?: string): Promise<any> {
-        if (this.serviceIndexCache.has(sourceUrl)) {
-            const cached = this.serviceIndexCache.get(sourceUrl)!;
-            if (Date.now() - cached.timestamp < 10 * 60 * 1000) { // 10 minutes cache
-                return cached.request;
-            }
+    private static fetchServiceIndex(sourceUrl: string, accessToken?: string): Promise<ServiceIndex> {
+        // A source that did not answer moments ago is not waited for again (each package's lookup would wait for its own timeout)
+        const down = this.health.down(sourceUrl);
+        if (down) {
+            return Promise.reject(new SourceDownError(down));
         }
-
-        log.debug(`Fetching V3 service index from: ${sourceUrl}`);
-
-        const request = this.makeRequest(sourceUrl, accessToken)
-            .then(response => {
-                if (response.statusCode === 200)
-                    return JSON.parse(response.body);
-                this.serviceIndexCache.delete(sourceUrl);
-                throw new Error(`Failed to fetch service index, status code: ${response.statusCode}`);
-            })
-            .catch(error => {
-                this.serviceIndexCache.delete(sourceUrl);
+        return this.serviceIndexCache.get(this.getCacheKey(sourceUrl, accessToken), async () => {
+            log.debug(`Fetching V3 service index from: ${sourceUrl}`);
+            const response = await this.makeRequest(sourceUrl, accessToken).catch(error => {
+                this.health.failed(sourceUrl, errorReason(error));
                 throw error;
             });
-        this.serviceIndexCache.set(sourceUrl, { timestamp: Date.now(), request });
-        return request;
+            if (response.statusCode === 200) {
+                this.health.succeeded(sourceUrl);
+                return JSON.parse(response.body) as ServiceIndex;
+            }
+            this.health.failed(sourceUrl, `status ${response.statusCode}`);
+            throw new Error(`Failed to fetch service index, status code: ${response.statusCode}`);
+        }) as Promise<ServiceIndex>;
     }
 
     /**
      * Find search service URL from service index
      */
-    private static findSearchService(serviceIndex: any): string | null {
+    private static findSearchService(serviceIndex: ServiceIndex): string | null {
         try {
             const resources = serviceIndex.resources || [];
-            const searchResource = resources.find((resource: any) =>
+            const searchResource = resources.find(resource =>
                 resource['@type']?.includes('SearchQueryService') ||
                 resource['@type']?.includes('SearchGalleryQueryService')
             );
@@ -432,7 +516,7 @@ export class NuGetV3Service {
     /**
      * Find package registration service URL
      */
-    private static findRegistrationService(serviceIndex: any): string | null {
+    private static findRegistrationService(serviceIndex: ServiceIndex): string | null {
         try {
             return pickRegistrationUrl(serviceIndex.resources || []);
         } catch (error) {
@@ -462,9 +546,27 @@ export class NuGetV3Service {
     }
 
     /**
-     * Make HTTP request with multi-tier caching and ETag support
+     * A request with the caches; a 401/403 is tried once more with what the credential plugins give (NuGet asks them after
+     * a 401 too), and explained to the user when that fails as well
      */
     private static async makeRequest(url: string, accessToken?: string): Promise<{ body: string, statusCode: number }> {
+        const result = await this.makeCachedRequest(url, accessToken);
+        if (result.statusCode !== 401 && result.statusCode !== 403) {
+            return result;
+        }
+        const retryToken = await NuGetCredentialManager.tokenAfterRejection(url, accessToken);
+        const retried = retryToken && retryToken !== accessToken ? await this.makeCachedRequest(url, retryToken) : result;
+        if (retried.statusCode === 401 || retried.statusCode === 403) {
+            // Expired or missing token: explain what to do
+            void reportRejectedCredentials(url, retried.statusCode);
+        }
+        return retried;
+    }
+
+    /**
+     * Make HTTP request with multi-tier caching and ETag support
+     */
+    private static async makeCachedRequest(url: string, accessToken?: string): Promise<{ body: string, statusCode: number }> {
         // Initialize cache if not done yet
         if (!this.persistentCache) {
             this.initializeCache();
@@ -525,7 +627,7 @@ export class NuGetV3Service {
 
         // 3. No cache available - make fresh request
         log.debug(`Making fresh request to ${url}`);
-        const generation = this.cacheGeneration;
+        const generation = cacheGeneration();
         const promise = this._makeHttpRequestWithETag(url, accessToken);
 
         // Forgets this request's entry, not that of a newer request for the same URL made after the caches were cleared
@@ -534,7 +636,7 @@ export class NuGetV3Service {
         return promise
             .then(async (result) => {
                 // Cache the result if successful
-                if (generation !== this.cacheGeneration) {
+                if (generation !== cacheGeneration()) {
                     // The caches were cleared (Refresh) while this was on its way: the caller gets the answer, nothing keeps it
                     return result;
                 }
@@ -553,9 +655,8 @@ export class NuGetV3Service {
                     // Server error - remove from memory cache
                     forget();
                 } else if (result.statusCode === 401 || result.statusCode === 403) {
-                    // Expired or missing token: explain what to do, and don't remember the answer
+                    // Expired or missing token: don't remember the answer (makeRequest tries once more or explains)
                     forget();
-                    void reportRejectedCredentials(url, result.statusCode);
                 }
                 return result;
             })
@@ -722,3 +823,8 @@ export class NuGetV3Service {
         }
     }
 }
+
+// The requests (memory and disk) go with the other NuGet caches on Refresh and source edits
+onNuGetCachesInvalidated(() => NuGetV3Service.clearRequests());
+// A folder source's listing (a package dropped into it shows after Refresh; a package file is read again only when it changed)
+onNuGetCachesInvalidated(() => clearFolderCaches({ keepPackages: true }));

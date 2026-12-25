@@ -3,7 +3,7 @@ type Listener = (value: any) => any;
 
 interface FakePanel {
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
@@ -11,18 +11,18 @@ const mockPanels: FakePanel[] = [];
 const mockConfigListeners: Listener[] = [];
 /** settings.json of the user and the workspace */
 const mockStore: { user: Record<string, unknown>; workspace: Record<string, unknown> } = { user: {}, workspace: {} };
-const mockUpdate = jest.fn();
-const mockExecute = jest.fn();
+const mockUpdate = vi.fn();
+const mockExecute = vi.fn();
 let mockFolders: unknown[] | undefined;
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: () => {
             const received: Listener[] = [];
             const disposed: Listener[] = [];
             const panel = {
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -61,10 +61,16 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
     env: { language: 'en' },
-}), { virtual: true });
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
+}));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+
+import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 
 import { OptionsPanel } from '../../../../webview/providers/OptionsPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {}, extension: { get packageJSON() { return MANIFEST; } } } as never;
+const NLS = { 'config.location': 'Where the Solution Explorer is' };
 
 const MANIFEST = {
     contributes: {
@@ -89,15 +95,12 @@ beforeEach(() => {
     mockStore.user = {};
     mockStore.workspace = {};
     mockFolders = [{ uri: {} }];
-    OptionsPanel.extensionUri = {} as any;
-    OptionsPanel.manifest = MANIFEST;
-    OptionsPanel.nls = { 'config.location': 'Where the Solution Explorer is' };
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
-afterEach(() => panel()?.dispose());
+afterEach(() => { panel()?.dispose(); });
 
 test('ready: every setting with its page, control, translated description and values', async () => {
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     mockStore.user['shinobi.solutionExplorer.previewSelectedItems'] = false;
     await panel().receive({ type: 'ready' });
     expect(lastState().hasWorkspace).toBe(true);
@@ -108,14 +111,14 @@ test('ready: every setting with its page, control, translated description and va
 });
 
 test('a second show reveals the open tab', () => {
-    OptionsPanel.show();
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
+    OptionsPanel.show(ctx, NLS);
     expect(mockPanels.length).toBeGreaterThan(0);
     expect(panel().reveal).toHaveBeenCalled();
 });
 
 test('set writes to the user settings by default and to the workspace when asked', async () => {
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     await panel().receive({ type: 'set', key: 'shinobi.solutionExplorer.previewSelectedItems', value: false, scope: 'user' });
     expect(mockUpdate).toHaveBeenLastCalledWith('shinobi.solutionExplorer.previewSelectedItems', false, 1);
     await panel().receive({ type: 'set', key: 'shinobi.solutionExplorer.previewSelectedItems', value: true, scope: 'workspace' });
@@ -124,21 +127,21 @@ test('set writes to the user settings by default and to the workspace when asked
 });
 
 test('picking the default again removes the entry', async () => {
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     mockStore.user['shinobi.solutionExplorer.previewSelectedItems'] = false;
     await panel().receive({ type: 'set', key: 'shinobi.solutionExplorer.previewSelectedItems', value: true, scope: 'user' });
     expect(mockUpdate).toHaveBeenLastCalledWith('shinobi.solutionExplorer.previewSelectedItems', undefined, 1);
 });
 
 test('reset removes the scope\'s entry', async () => {
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     mockStore.workspace['shinobi.solutionExplorer.location'] = 'explorer';
     await panel().receive({ type: 'reset', key: 'shinobi.solutionExplorer.location', scope: 'workspace' });
     expect(mockUpdate).toHaveBeenLastCalledWith('shinobi.solutionExplorer.location', undefined, 2);
 });
 
 test('values that do not fit the setting, other keys and workspace writes of user-only settings are refused', async () => {
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     await panel().receive({ type: 'set', key: 'shinobi.solutionExplorer.location', value: 'nowhere', scope: 'user' });
     await panel().receive({ type: 'set', key: 'shinobi.solutionExplorer.previewSelectedItems', value: 'yes', scope: 'user' });
     await panel().receive({ type: 'set', key: 'shinobi.build.maxCpuCount', value: 0, scope: 'user' });
@@ -154,7 +157,7 @@ test('values that do not fit the setting, other keys and workspace writes of use
 
 test('without a folder there are no workspace settings', async () => {
     mockFolders = undefined;
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     await panel().receive({ type: 'ready' });
     expect(lastState().hasWorkspace).toBe(false);
     await panel().receive({ type: 'set', key: 'shinobi.solutionExplorer.location', value: 'explorer', scope: 'workspace' });
@@ -162,7 +165,7 @@ test('without a folder there are no workspace settings', async () => {
 });
 
 test('a change made elsewhere (VS Code\'s Settings, settings.json) updates the tab', async () => {
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     await panel().receive({ type: 'ready' });
     mockStore.user['shinobi.solutionExplorer.location'] = 'explorer';
     await Promise.all(mockConfigListeners.map(listener => listener({ affectsConfiguration: (section: string) => section === 'shinobi' })));
@@ -173,14 +176,14 @@ test('a change made elsewhere (VS Code\'s Settings, settings.json) updates the t
 });
 
 test('closing the tab stops listening', () => {
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     expect(mockConfigListeners.length).toBe(1);
     panel().dispose();
     expect(mockConfigListeners.length).toBe(0);
 });
 
 test('the links open VS Code\'s Settings at the setting, and settings.json', async () => {
-    OptionsPanel.show();
+    OptionsPanel.show(ctx, NLS);
     await panel().receive({ type: 'openSettings', key: 'shinobi.build.maxCpuCount' });
     expect(mockExecute).toHaveBeenLastCalledWith('workbench.action.openSettings', 'shinobi.build.maxCpuCount');
     await panel().receive({ type: 'openSettingsJson', scope: 'user' });

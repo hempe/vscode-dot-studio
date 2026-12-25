@@ -1,0 +1,22 @@
+{
+  "fsharp-order:FsOrder shows Types.fs, Geometry, Report.fs (compile order), then README.md": "step:S-fsharp-order.1/compile-order",
+  "fsharp-order:the .fsproj lists Geometry\\Area.fs, Types.fs, Report.fs": "step:S-fsharp-order.2/move-down",
+  "fsharp-order:Move Down on Types.fs: the tree shows Geometry, Types.fs, Report.fs": "step:S-fsharp-order.2/move-down-tree",
+  "fsharp-order:Alt+Up on Types.fs moves it back in the tree": "step:S-fsharp-order.2/alt-up-tree",
+  "fsharp-order:the .fsproj is as at the start": "step:S-fsharp-order.2/as-at-start",
+  "fsharp-order:Shapes.fs is written as a module": "step:S-fsharp-order.2/shapes-below-types",
+  "fsharp-order:the .fsproj has Shapes.fs right below Types.fs": "step:S-fsharp-order.2/shapes-below-types",
+  "fsharp-order:the tree shows Shapes.fs right below Types.fs": "step:S-fsharp-order.2/shapes-below-types",
+  "fsharp-order:Types.fs: Add Above, Add Below, Move Down, no Move Up": "step:S-fsharp-order.3/types-menu",
+  "fsharp-order:Add Above has New Item... and Existing Item...": "step:S-fsharp-order.3/add-above-submenu",
+  "fsharp-order:Report.fs: Move Up, no Move Down": "step:S-fsharp-order.3/report-menu",
+  "fsharp-order:README.md (not compiled): no Add Above, no Move Up or Down": "step:S-fsharp-order.3/readme-menu",
+  "fsharp-order:the folder Geometry: Move Up and Move Down": "step:S-fsharp-order.3/geometry-menu",
+  "fsharp-order:Shapes.fs is moved into Geometry on disk": "step:S-fsharp-order.4/moved-on-disk",
+  "fsharp-order:the .fsproj lists it as Geometry\\Shapes.fs in its place, above Geometry\\Area.fs": "step:S-fsharp-order.4/fsproj-in-its-place",
+  "fsharp-order:the tree shows Types.fs, Geometry, Report.fs, README.md": "step:S-fsharp-order.4/tree-after-paste",
+  "fsharp-order:Delete on Report.fs and Geometry asks once": "step:S-fsharp-order.5/asks-once",
+  "fsharp-order:both are gone from disk": "step:S-fsharp-order.5/gone-from-disk",
+  "fsharp-order:the .fsproj lists Types.fs only": "step:S-fsharp-order.5/fsproj-types-only",
+  "fsharp-order:the tree shows Types.fs, README.md": "step:S-fsharp-order.5/tree-types-readme"
+}

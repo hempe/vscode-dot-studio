@@ -1,3 +1,5 @@
+import { MessageSchema, is } from './messageSchema';
+
 // OpenAPI references: the settings of Visual Studio's OpenAPI dialog and the messages between the form (webview) and
 // the extension. No vscode/node imports: the webview uses this file too.
 
@@ -48,6 +50,17 @@ export type OpenApiFormRequest =
     | { readonly type: 'browse' }
     | { readonly type: 'save'; readonly source: OpenApiSource; readonly settings: OpenApiSettings }
     | { readonly type: 'cancel' };
+
+/** The form's requests as `OpenApiReferencePanel` checks them where they arrive (see messageSchema.ts) */
+export const openApiFormRequests: MessageSchema<OpenApiFormRequest> = {
+    ready: {},
+    browse: {},
+    save: {
+        source: is.object<OpenApiSource>({ kind: is.literal('url', 'file'), value: is.string }),
+        settings: is.object<OpenApiSettings>({ namespace: is.string, className: is.string, codeGenerator: is.string, options: is.string }),
+    },
+    cancel: {},
+};
 
 /** A C# identifier, or NSwag's `{controller}` placeholder in it (`{controller}Client`, one class per tag) */
 export function isValidClassName(value: string): boolean {

@@ -45,6 +45,8 @@ Thumbs.db
 
 # Test coverage report (npm run test:coverage)
 coverage/
+# ...but not the chain's maps of old assertion IDs to their targets
+!src/test/e2e/chain/coverage/
 
 bin/
 obj/

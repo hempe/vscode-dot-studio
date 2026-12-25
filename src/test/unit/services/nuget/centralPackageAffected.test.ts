@@ -27,7 +27,7 @@ describe('projectsAffectedBy', () => {
         projectsAffectedBy([changed], projects).map(projectPath => path.relative(dir, projectPath));
 
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cpm-affected-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     test('two solutions side by side, each with its own file (#59): only the projects of the changed one', () => {
         const one = write('One/Directory.Packages.props', props);

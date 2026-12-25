@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
+
+import { describe, expect, it, vi } from "vitest";
 
 import { dependencyCategories, dependencyNodes, dependencyLabel, ProjectDependency } from '../../../core/dependencyNodes';
 import { NodeIdService } from '../../../services/solution/nodeIdService';

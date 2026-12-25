@@ -77,6 +77,7 @@
     "onLanguage:slnf",
     "onLanguage:xml",
     "onLanguage:http",
+    "onLanguage:csharp",
     "onDebugResolve:coreclr",
     "onDebugResolve:dotnet-run",
     "onView:shinobi-solution-webview",
@@ -145,6 +146,13 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "%config.shinobi.solution.openFolderOfFile.markdownDescription%"
+          },
+          "shinobi.solution.recentCount": {
+            "type": "integer",
+            "default": 10,
+            "minimum": 0,
+            "maximum": 50,
+            "markdownDescription": "%config.shinobi.solution.recentCount.markdownDescription%"
           },
           "shinobi.solution.offerSlnxConversion": {
             "type": "boolean",
@@ -250,6 +258,11 @@
             "default": "integratedTerminal",
             "markdownDescription": "%config.shinobi.debug.console.markdownDescription%"
           },
+          "shinobi.debug.hotReloadOnStartWithoutDebugging": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%config.shinobi.debug.hotReloadOnStartWithoutDebugging.markdownDescription%"
+          },
           "shinobi.debug.checkDevCertificate": {
             "type": "boolean",
             "default": true,
@@ -270,6 +283,11 @@
             "default": true,
             "markdownDescription": "%config.shinobi.build.emitGeneratedFiles.markdownDescription%"
           },
+          "shinobi.build.fastUpToDateCheck": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.build.fastUpToDateCheck.markdownDescription%"
+          },
           "shinobi.build.maxCpuCount": {
             "type": [
               "integer",
@@ -289,6 +307,11 @@
       {
         "title": "%configuration.4.title%",
         "properties": {
+          "shinobi.editorConfig.openInDesigner": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.editorConfig.openInDesigner.markdownDescription%"
+          },
           "shinobi.codeCleanup.severity": {
             "type": "string",
             "enum": [
@@ -467,23 +490,80 @@
             "filenamePattern": "*.resx"
           }
         ]
+      },
+      {
+        "viewType": "shinobi.editorConfigEditor",
+        "displayName": "%customEditor.shinobi.editorConfigEditor.displayName%",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": ".editorconfig"
+          }
+        ]
       }
     ],
     "commands": [
       {
-        "command": "shinobi.openNuGetManager",
-        "title": "%command.shinobi.openNuGetManager.title%",
+        "command": "shinobi.solution.syncWithActiveDocument",
+        "title": "%command.shinobi.solution.syncWithActiveDocument.title%",
+        "category": ".NET",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "shinobi.solution.refresh",
+        "title": "%command.shinobi.solution.refresh.title%",
+        "category": ".NET",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "shinobi.solution.collapseAll",
+        "title": "%command.shinobi.solution.collapseAll.title%",
+        "category": ".NET",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "shinobi.solution.showAllFiles",
+        "title": "%command.shinobi.solution.showAllFiles.title%",
+        "category": ".NET",
+        "icon": "$(files)",
+        "toggled": {
+          "condition": "shinobi.solutionExplorer.showAllFiles",
+          "icon": "$(files)",
+          "tooltip": "Hide the files the project does not contain"
+        }
+      },
+      {
+        "command": "shinobi.solution.previewSelectedItems",
+        "title": "%command.shinobi.solution.previewSelectedItems.title%",
+        "category": ".NET",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "shinobi.solution.open",
+        "title": "%command.shinobi.solution.open.title%",
+        "category": ".NET",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "shinobi.solution.openRecent",
+        "title": "%command.shinobi.solution.openRecent.title%",
+        "category": ".NET",
+        "icon": "$(history)"
+      },
+      {
+        "command": "shinobi.solution.openInSolutionExplorer",
+        "title": "%command.shinobi.solution.openInSolutionExplorer.title%",
         "category": ".NET"
       },
       {
-        "command": "shinobi.openNuGetManagerForSolution",
-        "title": "%command.shinobi.openNuGetManagerForSolution.title%",
+        "command": "shinobi.solution.focusSolutionExplorer",
+        "title": "%command.shinobi.solution.focusSolutionExplorer.title%",
         "category": ".NET"
       },
       {
-        "command": "shinobi.solution.selectFramework",
-        "title": "%command.shinobi.solution.selectFramework.title%",
-        "icon": "$(symbol-namespace)"
+        "command": "shinobi.gettingStarted",
+        "title": "%command.shinobi.gettingStarted.title%",
+        "category": ".NET"
       },
       {
         "command": "shinobi.solution.configuration.debug",
@@ -517,8 +597,186 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.configurationManager.open",
+        "title": "%command.shinobi.configurationManager.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solution.selectSdk",
+        "title": "%command.shinobi.solution.selectSdk.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.build.runBuildTask",
+        "title": "%command.shinobi.build.runBuildTask.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solution.selectFramework",
+        "title": "%command.shinobi.solution.selectFramework.title%",
+        "category": ".NET",
+        "icon": "$(symbol-namespace)"
+      },
+      {
+        "command": "shinobi.solution.selectStartupProject",
+        "title": "%command.shinobi.solution.selectStartupProject.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solution.selectStartupProfile",
         "title": "%command.shinobi.solution.selectStartupProfile.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.startupProjects.open",
+        "title": "%command.shinobi.startupProjects.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.attachToProcess",
+        "title": "%command.shinobi.debug.attachToProcess.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.trustDevCertificate",
+        "title": "%command.shinobi.debug.trustDevCertificate.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.startWithHotReload",
+        "title": "%command.shinobi.debug.startWithHotReload.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings",
+        "title": "%command.shinobi.debug.exceptionSettings.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
+        "title": "%command.shinobi.debug.exceptionSettings.continueWhenUnhandled.title%",
+        "category": ".NET",
+        "toggled": {
+          "condition": "exceptionContinuesUnhandled"
+        }
+      },
+      {
+        "command": "shinobi.debug.exceptionSettings.delete",
+        "title": "%command.shinobi.debug.exceptionSettings.delete.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.breakWhenThrown",
+        "title": "%command.shinobi.debug.breakWhenThrown.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.debug.dontBreakOnType",
+        "title": "%command.shinobi.debug.dontBreakOnType.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solution.debug",
+        "title": "%command.shinobi.solution.debug.title%",
+        "category": ".NET",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "shinobi.solution.startWithoutDebugging",
+        "title": "%command.shinobi.solution.startWithoutDebugging.title%",
+        "category": ".NET",
+        "icon": "$(run)"
+      },
+      {
+        "command": "shinobi.debug.debugFile",
+        "title": "%command.shinobi.debug.debugFile.title%",
+        "category": ".NET",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "shinobi.debug.runFile",
+        "title": "%command.shinobi.debug.runFile.title%",
+        "category": ".NET",
+        "icon": "$(run)"
+      },
+      {
+        "command": "shinobi.openNuGetManager",
+        "title": "%command.shinobi.openNuGetManager.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.openNuGetManagerForSolution",
+        "title": "%command.shinobi.openNuGetManagerForSolution.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.nuget.blockUpdates",
+        "title": "%command.shinobi.nuget.blockUpdates.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.nuget.allowUpdates",
+        "title": "%command.shinobi.nuget.allowUpdates.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.nuget.moveTokensToSecretStorage",
+        "title": "%command.shinobi.nuget.moveTokensToSecretStorage.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.nuget.forgetFeedTokens",
+        "title": "%command.shinobi.nuget.forgetFeedTokens.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.dotnetTools.open",
+        "title": "%command.shinobi.dotnetTools.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.dotnetTools.restore",
+        "title": "%command.shinobi.dotnetTools.restore.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.showLog",
+        "title": "%command.shinobi.showLog.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.options.open",
+        "title": "%command.shinobi.options.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.projectProperties.open",
+        "title": "%command.shinobi.projectProperties.open.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.codeCleanup.file",
+        "title": "%command.shinobi.codeCleanup.file.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.editor.pasteJsonAsClasses",
+        "title": "%command.shinobi.editor.pasteJsonAsClasses.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.editor.pasteXmlAsClasses",
+        "title": "%command.shinobi.editor.pasteXmlAsClasses.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.renameSymbol",
+        "title": "%command.shinobi.renameSymbol.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solution.new",
+        "title": "%command.shinobi.solution.new.title%",
         "category": ".NET"
       },
       {
@@ -577,178 +835,23 @@
         "category": ".NET"
       },
       {
-        "command": "shinobi.renameSymbol",
-        "title": "%command.shinobi.renameSymbol.title%",
-        "category": ".NET"
-      },
-      {
         "command": "shinobi.refactor.extractSuperclass",
         "title": "%command.shinobi.refactor.extractSuperclass.title%",
         "category": ".NET"
       },
       {
-        "command": "shinobi.startupProjects.open",
-        "title": "%command.shinobi.startupProjects.open.title%",
+        "command": "shinobi.generateTypeScriptInterface",
+        "title": "%command.shinobi.generateTypeScriptInterface.title%",
         "category": ".NET"
       },
       {
-        "command": "shinobi.projectProperties.open",
-        "title": "%command.shinobi.projectProperties.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.attachToProcess",
-        "title": "%command.shinobi.debug.attachToProcess.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.trustDevCertificate",
-        "title": "%command.shinobi.debug.trustDevCertificate.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.startWithHotReload",
-        "title": "%command.shinobi.debug.startWithHotReload.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.exceptionSettings",
-        "title": "%command.shinobi.debug.exceptionSettings.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.exceptionSettings.continueWhenUnhandled",
-        "title": "%command.shinobi.debug.exceptionSettings.continueWhenUnhandled.title%",
-        "category": ".NET",
-        "toggled": {
-          "condition": "exceptionContinuesUnhandled"
-        }
-      },
-      {
-        "command": "shinobi.debug.exceptionSettings.delete",
-        "title": "%command.shinobi.debug.exceptionSettings.delete.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.breakWhenThrown",
-        "title": "%command.shinobi.debug.breakWhenThrown.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.debug.dontBreakOnType",
-        "title": "%command.shinobi.debug.dontBreakOnType.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.configurationManager.open",
-        "title": "%command.shinobi.configurationManager.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.dotnetTools.open",
-        "title": "%command.shinobi.dotnetTools.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.dotnetTools.restore",
-        "title": "%command.shinobi.dotnetTools.restore.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.options.open",
-        "title": "%command.shinobi.options.open.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.codeCleanup.file",
-        "title": "%command.shinobi.codeCleanup.file.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.solution.debug",
-        "title": "%command.shinobi.solution.debug.title%",
-        "icon": "$(debug-start)"
-      },
-      {
-        "command": "shinobi.solution.startWithoutDebugging",
-        "title": "%command.shinobi.solution.startWithoutDebugging.title%",
-        "category": ".NET",
-        "icon": "$(run)"
-      },
-      {
-        "command": "shinobi.solution.syncWithActiveDocument",
-        "title": "%command.shinobi.solution.syncWithActiveDocument.title%",
-        "category": ".NET",
-        "icon": "$(arrow-swap)"
-      },
-      {
-        "command": "shinobi.solution.refresh",
-        "title": "%command.shinobi.solution.refresh.title%",
-        "category": ".NET",
-        "icon": "$(refresh)"
-      },
-      {
-        "command": "shinobi.solution.collapseAll",
-        "title": "%command.shinobi.solution.collapseAll.title%",
-        "category": ".NET",
-        "icon": "$(collapse-all)"
-      },
-      {
-        "command": "shinobi.solution.showAllFiles",
-        "title": "%command.shinobi.solution.showAllFiles.title%",
-        "category": ".NET",
-        "icon": "$(files)",
-        "toggled": {
-          "condition": "shinobi.solutionExplorer.showAllFiles",
-          "icon": "$(files)",
-          "tooltip": "Hide the files the project does not contain"
-        }
-      },
-      {
-        "command": "shinobi.solution.previewSelectedItems",
-        "title": "%command.shinobi.solution.previewSelectedItems.title%",
-        "category": ".NET",
-        "icon": "$(open-preview)"
-      },
-      {
-        "command": "shinobi.solution.open",
-        "title": "%command.shinobi.solution.open.title%",
-        "category": ".NET",
-        "icon": "$(folder-opened)"
-      },
-      {
-        "command": "shinobi.solution.openInSolutionExplorer",
-        "title": "%command.shinobi.solution.openInSolutionExplorer.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.solution.new",
-        "title": "%command.shinobi.solution.new.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.solution.focusSolutionExplorer",
-        "title": "%command.shinobi.solution.focusSolutionExplorer.title%",
+        "command": "shinobi.reportIssue",
+        "title": "%command.shinobi.reportIssue.title%",
         "category": ".NET"
       },
       {
         "command": "shinobi.errorList.show",
         "title": "%command.shinobi.errorList.show.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.showLog",
-        "title": "%command.shinobi.showLog.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.nuget.blockUpdates",
-        "title": "%command.shinobi.nuget.blockUpdates.title%",
-        "category": ".NET"
-      },
-      {
-        "command": "shinobi.nuget.allowUpdates",
-        "title": "%command.shinobi.nuget.allowUpdates.title%",
         "category": ".NET"
       },
       {
@@ -932,6 +1035,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.moveSharedPackages",
+        "title": "%command.shinobi.solutionExplorer.moveSharedPackages.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.restoreNugets",
         "title": "%command.shinobi.solutionExplorer.restoreNugets.title%",
         "category": ".NET"
@@ -1097,6 +1205,16 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.checkPendingModelChanges",
+        "title": "%command.shinobi.solutionExplorer.checkPendingModelChanges.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.dbContextInfo",
+        "title": "%command.shinobi.solutionExplorer.dbContextInfo.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.reverseEngineer",
         "title": "%command.shinobi.solutionExplorer.reverseEngineer.title%",
         "category": ".NET"
@@ -1132,8 +1250,18 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.generateTypeScriptInterface",
+        "title": "%command.shinobi.solutionExplorer.generateTypeScriptInterface.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.syncNamespaces",
         "title": "%command.shinobi.solutionExplorer.syncNamespaces.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.removeUnusedReferences",
+        "title": "%command.shinobi.solutionExplorer.removeUnusedReferences.title%",
         "category": ".NET"
       },
       {
@@ -1207,8 +1335,18 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.addPackage",
+        "title": "%command.shinobi.solutionExplorer.addPackage.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.updatePackage",
         "title": "%command.shinobi.solutionExplorer.updatePackage.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.updateToLatestVersion",
+        "title": "%command.shinobi.solutionExplorer.updateToLatestVersion.title%",
         "category": ".NET"
       },
       {
@@ -1264,6 +1402,10 @@
     ],
     "submenus": [
       {
+        "id": "shinobi.editor.pasteSpecial",
+        "label": "%submenu.shinobi.editor.pasteSpecial.label%"
+      },
+      {
         "id": "shinobi.solutionExplorer.addToSolution",
         "label": "%submenu.shinobi.solutionExplorer.addToSolution.label%"
       },
@@ -1317,6 +1459,11 @@
           "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
           "group": "02_group@3"
+        },
+        {
+          "command": "shinobi.solutionExplorer.moveSharedPackages",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
+          "group": "02_group@4"
         },
         {
           "command": "shinobi.solutionExplorer.build",
@@ -1447,6 +1594,11 @@
           "command": "shinobi.solutionExplorer.manageUserSecrets",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
           "group": "05_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeUnusedReferences",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
+          "group": "05_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.rename",
@@ -1889,6 +2041,11 @@
           "group": "01_group@1"
         },
         {
+          "command": "shinobi.solutionExplorer.removeUnusedReferences",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependencies'",
+          "group": "01_group@2"
+        },
+        {
           "command": "shinobi.solutionExplorer.addProjectReference",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependencies'",
           "group": "02_group@1"
@@ -1919,9 +2076,19 @@
           "group": "01_group@1"
         },
         {
+          "command": "shinobi.solutionExplorer.updateToLatestVersion",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependency' && contextValue == 'package'",
+          "group": "01_group@2"
+        },
+        {
           "command": "shinobi.solutionExplorer.manageNuGetPackages",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependencyCategory' && contextValue == 'packages'",
           "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.addPackage",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependencyCategory' && contextValue == 'packages'",
+          "group": "01_group@2"
         },
         {
           "command": "shinobi.solutionExplorer.restoreDependencies",
@@ -2049,6 +2216,11 @@
           "group": "01_group@4"
         },
         {
+          "command": "shinobi.solutionExplorer.generateTypeScriptInterface",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && csharpFile",
+          "group": "07_group@2"
+        },
+        {
           "submenu": "shinobi.solutionExplorer.addAbove",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'file' && inCompileOrder",
           "group": "02_group@1"
@@ -2121,6 +2293,30 @@
           "group": "navigation@90"
         }
       ],
+      "editor/context": [
+        {
+          "command": "shinobi.generateTypeScriptInterface",
+          "when": "editorLangId == csharp && resourceScheme == file",
+          "group": "1_modification@90"
+        },
+        {
+          "submenu": "shinobi.editor.pasteSpecial",
+          "group": "9_cutcopypaste@10",
+          "when": "editorLangId == csharp && !editorReadonly"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "shinobi.debug.runFile",
+          "when": "shinobi.fileBasedApp && resourceScheme == file",
+          "group": "navigation@1"
+        },
+        {
+          "command": "shinobi.debug.debugFile",
+          "when": "shinobi.fileBasedApp && resourceScheme == file",
+          "group": "navigation@2"
+        }
+      ],
       "commandPalette": [
         {
           "command": "shinobi.debug.breakWhenThrown",
@@ -2187,6 +2383,14 @@
           "when": "editorLangId == csharp"
         },
         {
+          "command": "shinobi.editor.pasteJsonAsClasses",
+          "when": "editorLangId == csharp && !editorReadonly"
+        },
+        {
+          "command": "shinobi.editor.pasteXmlAsClasses",
+          "when": "editorLangId == csharp && !editorReadonly"
+        },
+        {
           "command": "shinobi.solution.configuration.release.active",
           "when": "false"
         },
@@ -2233,6 +2437,22 @@
         {
           "command": "shinobi.endpoints.generateRequest",
           "when": "false"
+        },
+        {
+          "command": "shinobi.endpoints.refresh",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.generateTypeScriptInterface",
+          "when": "editorLangId == csharp"
+        },
+        {
+          "command": "shinobi.debug.debugFile",
+          "when": "shinobi.fileBasedApp"
+        },
+        {
+          "command": "shinobi.debug.runFile",
+          "when": "shinobi.fileBasedApp"
         },
         {
           "command": "shinobi.solutionExplorer.openFile",
@@ -2360,6 +2580,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.moveSharedPackages",
           "when": "false"
         },
         {
@@ -2495,6 +2719,14 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.checkPendingModelChanges",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.dbContextInfo",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.reverseEngineer",
           "when": "false"
         },
@@ -2523,7 +2755,15 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.generateTypeScriptInterface",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.syncNamespaces",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeUnusedReferences",
           "when": "false"
         },
         {
@@ -2583,7 +2823,15 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.addPackage",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.updatePackage",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.updateToLatestVersion",
           "when": "false"
         },
         {
@@ -2661,6 +2909,16 @@
           "command": "shinobi.endpoints.generateRequest",
           "when": "view == shinobi.endpointsExplorer && viewItem == shinobi.endpoint",
           "group": "navigation"
+        }
+      ],
+      "shinobi.editor.pasteSpecial": [
+        {
+          "command": "shinobi.editor.pasteJsonAsClasses",
+          "group": "1_paste@1"
+        },
+        {
+          "command": "shinobi.editor.pasteXmlAsClasses",
+          "group": "1_paste@2"
         }
       ],
       "shinobi.solutionExplorer.addToSolution": [
@@ -2823,14 +3081,24 @@
           "group": "02_group@9"
         },
         {
+          "command": "shinobi.solutionExplorer.checkPendingModelChanges",
+          "when": "usesEntityFramework",
+          "group": "02_group@10"
+        },
+        {
+          "command": "shinobi.solutionExplorer.dbContextInfo",
+          "when": "usesEntityFramework",
+          "group": "03_group@11"
+        },
+        {
           "command": "shinobi.solutionExplorer.optimizeDbContext",
           "when": "usesEntityFramework",
-          "group": "03_group@10"
+          "group": "03_group@12"
         },
         {
           "command": "shinobi.solutionExplorer.dropDatabase",
           "when": "usesEntityFramework",
-          "group": "03_group@11"
+          "group": "03_group@13"
         }
       ],
       "shinobi.solutionExplorer.addAbove": [
@@ -2866,10 +3134,27 @@
         "when": "editorTextFocus && editorLangId == csharp && !editorReadonly"
       },
       {
+        "command": "shinobi.build.runBuildTask",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "shinobi.workspaceHasDotnetFiles"
+      },
+      {
         "command": "shinobi.solution.startWithoutDebugging",
         "key": "ctrl+f5",
         "mac": "ctrl+f5",
-        "when": "shinobi.workspaceHasDotnetFiles && !inDebugMode"
+        "when": "shinobi.workspaceHasDotnetFiles && !inDebugMode && !(shinobi.fileBasedApp && editorTextFocus)"
+      },
+      {
+        "command": "shinobi.debug.debugFile",
+        "key": "f5",
+        "when": "shinobi.fileBasedApp && editorTextFocus && !inDebugMode"
+      },
+      {
+        "command": "shinobi.debug.runFile",
+        "key": "ctrl+f5",
+        "mac": "ctrl+f5",
+        "when": "shinobi.fileBasedApp && editorTextFocus && !inDebugMode"
       },
       {
         "command": "shinobi.solution.syncWithActiveDocument",
@@ -2980,6 +3265,83 @@
         "when": "workspaceFolderCount == 0"
       }
     ],
+    "walkthroughs": [
+      {
+        "id": "gettingStarted",
+        "title": "%walkthrough.gettingStarted.title%",
+        "description": "%walkthrough.gettingStarted.description%",
+        "steps": [
+          {
+            "id": "solutionExplorer",
+            "title": "%walkthrough.gettingStarted.solutionExplorer.title%",
+            "description": "%walkthrough.gettingStarted.solutionExplorer.description%",
+            "media": {
+              "image": "out/walkthrough/solution-explorer.gif",
+              "altText": "%walkthrough.gettingStarted.solutionExplorer.altText%"
+            },
+            "completionEvents": [
+              "onView:shinobi-solution-webview",
+              "onCommand:shinobi.solution.open",
+              "onCommand:shinobi.solution.new"
+            ]
+          },
+          {
+            "id": "startupProject",
+            "title": "%walkthrough.gettingStarted.startupProject.title%",
+            "description": "%walkthrough.gettingStarted.startupProject.description%",
+            "media": {
+              "image": "out/walkthrough/startup-project.png",
+              "altText": "%walkthrough.gettingStarted.startupProject.altText%"
+            },
+            "completionEvents": [
+              "onCommand:shinobi.solutionExplorer.setStartupProject",
+              "onCommand:shinobi.startupProjects.open",
+              "onCommand:shinobi.solution.debug",
+              "onCommand:workbench.action.debug.start"
+            ]
+          },
+          {
+            "id": "nuget",
+            "title": "%walkthrough.gettingStarted.nuget.title%",
+            "description": "%walkthrough.gettingStarted.nuget.description%",
+            "media": {
+              "image": "out/walkthrough/nuget.gif",
+              "altText": "%walkthrough.gettingStarted.nuget.altText%"
+            },
+            "completionEvents": [
+              "onCommand:shinobi.openNuGetManagerForSolution",
+              "onCommand:shinobi.openNuGetManager",
+              "onCommand:shinobi.solutionExplorer.manageNuGetPackages",
+              "onCommand:shinobi.solutionExplorer.manageNuGetPackagesForSolution"
+            ]
+          },
+          {
+            "id": "tests",
+            "title": "%walkthrough.gettingStarted.tests.title%",
+            "description": "%walkthrough.gettingStarted.tests.description%",
+            "media": {
+              "image": "out/walkthrough/tests.png",
+              "altText": "%walkthrough.gettingStarted.tests.altText%"
+            },
+            "completionEvents": [
+              "onView:workbench.view.testing"
+            ]
+          },
+          {
+            "id": "keys",
+            "title": "%walkthrough.gettingStarted.keys.title%",
+            "description": "%walkthrough.gettingStarted.keys.description%",
+            "media": {
+              "image": "out/walkthrough/context-menu.png",
+              "altText": "%walkthrough.gettingStarted.keys.altText%"
+            },
+            "completionEvents": [
+              "onCommand:workbench.action.openGlobalKeybindings"
+            ]
+          }
+        ]
+      }
+    ],
     "languages": [
       {
         "id": "sln",
@@ -3049,13 +3411,18 @@
     "compile:webview": "webpack --mode development --config-name webview",
     "typecheck": "tsc --noEmit",
     "typecheck:watch": "tsc --noEmit --watch",
-    "test": "jest",
-    "test:fast": "jest -c jest.fast.config.js",
+    "test": "vitest run",
+    "test:fast": "vitest run -c vitest.fast.config.mts",
     "check:server-extension": "node scripts/check-server-extension.mjs",
     "test:server-extension": "dotnet test server-extension/Shinobi.Refactorings.Tests --nologo -v q",
-    "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "chain:port": "node src/test/e2e/chain/port.mjs",
+    "chain:status": "node src/test/e2e/chain/status.mjs",
+    "generate:assertions": "node src/test/e2e/chain/assertion-inventory.mjs",
+    "generate:manifest": "node scripts/generate-manifest.js",
     "generate:menus": "node scripts/generate-context-menus.js",
+    "generate:tour": "node src/test/e2e/chain/tour.mjs",
     "sort:l10n": "node scripts/sort-l10n.js",
     "affected": "node scripts/affected.js",
     "lint": "eslint src"
@@ -3064,7 +3431,6 @@
     "@vscode/codicons": "^0.0.46-24",
     "jsonc-parser": "^3.3.1",
     "markdown-to-jsx": "^9.7.2",
-    "minimatch": "^10.1.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "vscrui": "^1.1.0",
@@ -3074,26 +3440,26 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
-    "@types/jest": "^30.0.0",
     "@types/node": "26.x",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/vscode": "~1.106.0",
     "@types/xml2js": "^0.4.14",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.0.0",
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.3",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "jest": "^30.2.0",
-    "jest-environment-jsdom": "^30.2.0",
+    "jsdom": "^26.1.0",
+    "minimatch": "^10.2.6",
     "ovsx": "^1.3.0",
     "style-loader": "^4.0.0",
-    "ts-jest": "^29.4.6",
     "ts-loader": "^9.5.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.1",
+    "vitest": "^5.1.2",
     "webpack": "^5.105.0",
     "webpack-cli": "^7.2.3"
   }

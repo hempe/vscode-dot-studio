@@ -131,7 +131,7 @@ describe('membershipApplied', () => {
 describe('listFilesUnder', () => {
     let root: string;
     beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'list-files-')); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     test('skips build output, dot folders, node_modules and user files', async () => {
         for (const file of ['a.cs', 'deep/b.txt', 'bin/x.dll', 'obj/y.json', '.git/HEAD', '.vs/state', 'deep/.idea/z',

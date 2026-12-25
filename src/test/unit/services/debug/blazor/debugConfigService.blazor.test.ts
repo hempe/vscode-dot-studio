@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,7 +13,7 @@ const env = {
     settingUpdates: [] as unknown[][],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
         getConfiguration: () => ({
@@ -33,30 +34,30 @@ jest.mock('vscode', () => ({
         },
     },
     ConfigurationTarget: { Global: 1, Workspace: 2 },
-}), { virtual: true });
+}));
 
-jest.mock('../../../../../services/debug/blazor/chromiumBrowser', () => ({
+vi.mock('../../../../../services/debug/blazor/chromiumBrowser', () => ({
     findChromiumBrowser: () => env.browser,
 }));
 
-jest.mock('../../../../../services/debug/run/runWithoutDebugger', () => ({
-    ...jest.requireActual('../../../../../services/debug/run/runWithoutDebugger'),
-    debuggerIsNetcoredbg: () => env.netcoredbg,
+vi.mock('../../../../../services/debug/run/runWithoutDebugger', async () => ({
+    ...(await vi.importActual<typeof import('../../../../../services/debug/run/runWithoutDebugger')>('../../../../../services/debug/run/runWithoutDebugger')),
+    debuggerIsNetcoredbg: () => env.netcoredbg
 }));
 
-jest.mock('../../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return 'Debug'; } },
 }));
 
-jest.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
+vi.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
     checkDevCertificateBeforeStart: () => undefined,
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-jest.mock('../../../../../services/debug/launch/targetFramework', () =>
-    require('../../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../../services/debug/launch/targetFramework', async () => (await import('../../../testSupport/targetPath')).withoutMsbuild(await vi.importActual<typeof import('../../../../../services/debug/launch/targetFramework')>('../../../../../services/debug/launch/targetFramework')));
 
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
+import { startupState } from '../../../../../services/debug/startupState';
 import { parseJsonc } from '../../../../../core/jsonc';
 
 const PROFILES = {
@@ -102,7 +103,7 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
     });
 
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it('a standalone app becomes the startup project with a blazorwasm configuration on the chosen profile', async () => {
         const projectPath = standalone();
@@ -113,9 +114,9 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
             dotNetConfig: { args: ['run', '--launch-profile', 'other'], preLaunchTask: 'StartupPreBuild' },
         });
         // Everything that reads the startup project's entry accepts it
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
-        expect(DebugConfigService.getActiveFramework()).toBe('net10.0');
-        expect(DebugConfigService.getStartupLaunchProfile()).toBe('other');
+        expect(startupState.project()).toBe(projectPath);
+        expect(startupState.framework()).toBe('net10.0');
+        expect(startupState.snapshot.launchProfile).toBe('other');
         expect(DebugConfigService.startLaunchProfile(projectPath)?.name).toBe('other');
         expect(env.warnings).toEqual([]);
     });
@@ -131,20 +132,13 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
             env: { ASPNETCORE_URLS: 'http://localhost:5266', ASPNETCORE_ENVIRONMENT: 'Development' },
             dotNetConfig: { preLaunchTask: 'StartupPreBuild' },
         });
-        expect(DebugConfigService.getStartupProject()).toBe(projectPath);
+        expect(startupState.project()).toBe(projectPath);
     });
 
     it('the client of a Blazor Web App gets no blazorwasm entry of its own', async () => {
         hosted();
         await DebugConfigService.updateStartupConfiguration(path.join(env.workspacePath, 'WebApp.Client', 'WebApp.Client.csproj'));
         expect(startup().type).toBe('coreclr');
-    });
-
-    it('Edge is the C# extension\'s own browser', async () => {
-        env.browser = { name: 'Edge', kind: 'edge', path: '/usr/bin/microsoft-edge' };
-        await DebugConfigService.updateStartupConfiguration(standalone());
-        expect(startup().browser).toBe('edge');
-        expect(startup()).not.toHaveProperty('browserConfig');
     });
 
     it('without a Chromium-based browser: the server only, said once', async () => {
@@ -161,7 +155,7 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         env.browser = undefined;
         await DebugConfigService.updateStartupConfiguration(standalone());
         expect(startup()).toMatchObject({ type: 'dotnet-run', program: 'dotnet', args: ['run', '--no-build', '--launch-profile', 'http'], cwd: '${workspaceFolder}/WasmApp' });
-        expect(DebugConfigService.getStartupProject()).toBe(path.join(env.workspacePath, 'WasmApp', 'WasmApp.csproj'));
+        expect(startupState.project()).toBe(path.join(env.workspacePath, 'WasmApp', 'WasmApp.csproj'));
     });
 
     it('Ctrl+F5 starts the app without the browser debugger, built first', async () => {

@@ -6,7 +6,7 @@ import { SolutionExpansionService } from '../../../services/solution/solutionExp
 import { NodeIdService } from '../../../services/solution/nodeIdService';
 import { logger } from '../../../core/logger';
 import { NodeIdString } from '../../../types/nodeId';
-import { sendToUi } from '../post';
+import { sendToSolutionUi } from '../post';
 import { projectForPath } from '../../../services/templates/templateService';
 import { templateWizard } from '../../../features/loaders';
 import { t } from '../../../core/i18n';
@@ -72,7 +72,7 @@ export async function handleAddFileAction(parentNodeId: NodeIdString, host: NewI
         log.info(`Creating temporary file node for parent: ${parentDir}`);
 
         // Send a message to the webview to create a temporary node in edit mode
-        sendToUi(host.webview, {
+        sendToSolutionUi(host.webview, {
             type: 'addTemporaryNode',
             payload: {
                 parentNodeId: parentNodeId,
@@ -103,7 +103,7 @@ export async function handleAddFolderAction(parentNodeId: NodeIdString, host: Ne
         log.info(`Creating temporary folder node for parent: ${parentDir}`);
 
         // Send a message to the webview to create a temporary node in edit mode
-        sendToUi(host.webview, {
+        sendToSolutionUi(host.webview, {
             type: 'addTemporaryNode',
             payload: {
                 parentNodeId: parentNodeId,
@@ -124,7 +124,7 @@ export async function handleAddFolderAction(parentNodeId: NodeIdString, host: Ne
  * row's input takes no more keys after Enter, and without a change on disk no refresh would remove it (#39)
  */
 function removeNameRow(host: NewItemHost, nameRowId: NodeIdString): void {
-    sendToUi(host.webview, { type: 'removeTemporaryNode', payload: { nodeId: nameRowId } });
+    sendToSolutionUi(host.webview, { type: 'removeTemporaryNode', payload: { nodeId: nameRowId } });
 }
 
 /**
@@ -157,7 +157,7 @@ export async function handleCreateFileAction(parentNodeId: NodeIdString, fileNam
         log.info(`File created successfully: ${fullPath}`);
         // Send message to remove all temporary nodes for this parent
         /*
-        sendToUi(host.webview, {
+        sendToSolutionUi(host.webview, {
             type: 'removeTemporaryNodes',
             payload: {
                 parentPath: parentPath
@@ -210,7 +210,7 @@ export async function handleCreateFolderAction(parentNodeId: NodeIdString, folde
         log.info(`Folder created successfully: ${fullPath}`);
 
         // Send message to remove all temporary nodes for this parent
-        sendToUi(host.webview, {
+        sendToSolutionUi(host.webview, {
             type: 'removeTemporaryNodes',
             payload: {
                 parentPath: parentPath

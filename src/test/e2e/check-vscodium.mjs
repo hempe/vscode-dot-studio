@@ -19,8 +19,12 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, runCommand } from './lib.mjs';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+import { spellKeys } from './keys.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
 const vsix = process.env.VSIX;
@@ -42,7 +46,8 @@ const portable = name => { const dir = join(work, name); mkdirSync(join(dir, 'us
 
 // VSCodium's CLI is bin/codium; another Open VSX editor built like it (Positron: bin/positron, see ci-download-positron.mjs) has its own name
 const cli = (() => {
-    const bin = join(dirname(exe), 'bin');
+    // macOS: the CLI is in the app's Resources (exe: VSCodium.app/Contents/MacOS/...)
+    const bin = process.platform === 'darwin' ? join(dirname(exe), '..', 'Resources', 'app', 'bin') : join(dirname(exe), 'bin');
     const name = readdirSync(bin).find(file => windows ? /\.cmd$/.test(file) : !/\./.test(file));
     if (!name) throw new Error(`no CLI in ${bin}`);
     return join(bin, name);
@@ -64,6 +69,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
         'window.menuStyle': 'custom',
         'files.simpleDialog.enable': true,
         'terminal.integrated.gpuAcceleration': 'off',
+        'terminal.integrated.stickyScroll.enabled': false,
         'workbench.startupEditor': 'none',
         'extensions.autoUpdate': false,
         'extensions.autoCheckUpdates': false,
@@ -79,6 +85,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
             '--disable-workspace-trust', '--new-window', folder,
         ],
         env: { ...baseEnv, VSCODE_PORTABLE: dir },
+        cwd: dir, // the temp folder, not src/test/e2e (see launch() in lib/launch.mjs)
         timeout: 60000,
     });
     if (named) {
@@ -93,6 +100,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
     }
     const app = await launchEditor();
     const win = await app.firstWindow();
+    spellKeys(app, win);
     const close = app.close.bind(app);
     const shot = join(shotsDir, `pw-codium-last-${launches}.png`);
     app.close = async () => { if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {}); return close(); };
@@ -250,7 +258,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
     await step(win, 'Error List live', async () => {
         // The build (Ctrl+Shift+B) lists CS0168 (Order.cs) and CS8602 (PriceCalculator.cs); fixed in the open Order.cs, CS0168 leaves
         // without a build (muhammad-sammy.csharp's live diagnostics replace the build's for the open file)
-        const dll = join(ws.folder, 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll');
+        const dll = join(ws.folder, `src/Shop.Core/bin/Debug/${tfm}/Shop.Core.dll`);
         await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
         await win.keyboard.press('Control+Shift+b');
         for (let i = 0; i < 120 && !existsSync(dll); i++) await win.waitForTimeout(1000);

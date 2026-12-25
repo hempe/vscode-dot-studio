@@ -2,6 +2,8 @@
 // findings). The imports that break a rule today are listed in dependencyRules.baseline.json: that list may only
 // shrink. A new violation fails, and so does a listed one that no longer occurs (take it out of the baseline, so it
 // cannot come back unnoticed). Each entry is `rule: from -> to`, paths relative to src/.
+import { describe, expect, it } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 import { builtinModules } from 'module';
@@ -15,6 +17,9 @@ const nodeModules = new Set(builtinModules.filter(name => !name.startsWith('_'))
 const isBrowser = (file: string) => /^webview\/(?!providers\/)[^/]+\//.test(file);
 const webviewApp = (file: string) => file.split('/')[1];
 const area = (file: string) => file.split('/')[0];
+
+/** The features that add their nodes to the Solution Explorer's tree through a contributor */
+const TREE_FEATURES = ['nuget', 'grpc', 'serviceReferences', 'testing', 'aspire', 'diagnostics'];
 
 interface Rule {
     name: string;
@@ -61,6 +66,13 @@ const rules: Rule[] = [
         why: 'the core model (core/) does not import feature services (debug, build, nuget, ...); only services/shared',
         breaks: edge => area(edge.from) === 'core' && edge.local
             && (['webview', 'features'].includes(area(edge.to)) || (edge.to.startsWith('services/') && !edge.to.startsWith('services/shared/'))),
+    },
+    {
+        // No baseline: plan step 8 took the last such imports out of Project.ts; the features register their nodes instead
+        name: 'core-to-tree-features',
+        why: 'the core model knows no feature that adds tree nodes (NuGet, gRPC, service references, testing, Aspire, analyzers): it registers a contributor (services/solution/treeNodeContributors.ts, src/activation/contributions/treeNodes.ts)',
+        breaks: edge => area(edge.from) === 'core' && edge.local
+            && TREE_FEATURES.some(feature => edge.to.startsWith(`services/${feature}/`)),
     },
     {
         name: 'shared-to-features',
@@ -141,12 +153,17 @@ describe('dependency rules', () => {
         expect(baseline.filter(violation => !current.has(violation))).toEqual([]);
     });
 
+    it('the core model imports no feature that adds tree nodes, not even one in the baseline', () => {
+        expect(baseline.filter(violation => violation.startsWith('core-to-tree-features:'))).toEqual([]);
+        expect(found.filter(violation => violation.startsWith('core-to-tree-features:'))).toEqual([]);
+    });
+
     it('the baseline is sorted and has no duplicates', () => {
         expect(baseline).toEqual([...new Set(baseline)].sort());
     });
 });
 
-// Prints the violations for a new baseline: UPDATE_DEPENDENCY_BASELINE=1 npx jest dependencyRules. Only to take out
+// Prints the violations for a new baseline: UPDATE_DEPENDENCY_BASELINE=1 npx vitest run dependencyRules. Only to take out
 // fixed entries; a new violation is fixed, not added
 if (process.env.UPDATE_DEPENDENCY_BASELINE === '1') {
     fs.writeFileSync(baselineFile, JSON.stringify(violations(), null, 2) + '\n');

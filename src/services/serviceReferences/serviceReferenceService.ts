@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { SolutionService } from '../solution/solutionService';
-import { DebugConfigService } from '../debug/debugConfigService';
+import { extractTargetFrameworks } from '../debug/launch/targetFramework';
 import { PackageOperationsService } from '../nuget/packageOperationsService';
 import {
     CONNECTED_SERVICES, isValidReferenceName, newServiceReference, readServiceReference, ServiceReference, suggestReferenceName,
@@ -29,7 +29,7 @@ export function projectFor(nodePath: string): string | undefined {
 }
 
 async function targetFramework(projectPath: string): Promise<string | undefined> {
-    return (await DebugConfigService.extractTargetFrameworks(projectPath))[0];
+    return (await extractTargetFrameworks(projectPath))[0];
 }
 
 /** The installed tool, or the user's choice to install it (the same install as for every tool the extension needs) */

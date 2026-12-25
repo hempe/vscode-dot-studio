@@ -1,9 +1,10 @@
 // Messages and state of the project Properties tab, shared by the extension host (ProjectPropertiesPanel) and the
-// properties-view webview. Types only, no runtime imports: the webview can import this file safely.
+// properties-view webview. Browser-safe (no vscode, no Node): the webview can import this file safely.
 //
 // The tab asks nothing through VS Code (no input boxes, pickers or modal dialogs): every name is typed in the page
 // and travels in the request; the extension validates and answers with `writeResult`.
 
+import { MessageSchema, is } from './messageSchema';
 import type { PropertyOrigin, PropertyStatus } from './propertyStatus';
 import type { EditableProfileFields } from './launchSettings';
 
@@ -81,3 +82,21 @@ export type ProjectPropertiesRequest =
     | { readonly type: 'duplicateProfile'; readonly name: string; readonly newName: string }
     | { readonly type: 'deleteProfile'; readonly name: string }
     | { readonly type: 'setProfileFields'; readonly name: string; readonly fields: EditableProfileFields };
+
+const profileName = { name: is.string, newName: is.string };
+
+/** The tab's requests as `ProjectPropertiesPanel` checks them where they arrive (see messageSchema.ts) */
+export const projectPropertiesRequests: MessageSchema<ProjectPropertiesRequest> = {
+    ready: {},
+    setProperty: { tag: is.string, value: is.string },
+    overrideProperty: { tag: is.string, value: is.string },
+    clearProperty: { tag: is.string },
+    setBuildEvent: { event: is.literal('pre', 'post'), command: is.string },
+    selectFramework: { framework: is.string },
+    openFile: { file: is.string, line: is.optional(is.number) },
+    addProfile: { name: is.string },
+    renameProfile: profileName,
+    duplicateProfile: profileName,
+    deleteProfile: { name: is.string },
+    setProfileFields: { name: is.string, fields: is.anyObject },
+};

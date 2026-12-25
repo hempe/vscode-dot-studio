@@ -1,10 +1,7 @@
 import * as path from 'path';
-import * as crypto from 'crypto';
 import { SolutionFileParser } from '../parsers/solutionFileParser';
-import { SolutionXFileEditor } from '../parsers/solutionXFileEditor';
-import { SolutionFileEditor } from '../parsers/solutionFileEditor';
-import { SolutionFile, SolutionProject, PROJECT_TYPE_GUIDS } from '../types/solution';
-import { ISolutionFileHandler } from '../handlers';
+import { SolutionFile, SolutionProject } from '../types/solution';
+import { ISolutionEditor, childGuidsOf, folderPathOf } from '../handlers';
 import { SolutionFolderNodeId } from '../services/solution/nodeIdService';
 import { logger } from './logger';
 import { t } from './i18n';
@@ -20,42 +17,20 @@ export type SolutionNodeMove =
 
 /** What the editor needs from the solution it edits */
 export interface SolutionEditHost {
-    handler(): ISolutionFileHandler;
     solutionFile(): SolutionFile | undefined;
     solutionPath(): string;
-    isSlnx(): boolean;
-    /** Reads the solution file again, so the model is fresh */
-    parse(): Promise<void>;
-    editSlnx(edit: (content: string) => string): Promise<void>;
-    editSlnLines(edit: (lines: string[]) => string[]): Promise<void>;
+    /** Changes the solution file with an edit of its format (read, write and re-parse together, one edit at a time) */
+    edit(change: (content: string, file: SolutionFile, editor: ISolutionEditor) => string): Promise<void>;
     getSolutionItems(project: SolutionProject): string[];
 }
 
 /**
  * The edits of a solution's folders and items, for .sln and .slnx: add, rename, remove and move folders, add and remove
- * solution items. The solution passes itself as `host`; the file formats are in SolutionFileEditor and SolutionXFileEditor.
+ * solution items. What may be done is decided here (names, a folder into itself); the text of each format is changed by the
+ * handler's `ISolutionEditor`. The solution passes itself as `host`.
  */
 export class SolutionFolderEditor {
     constructor(private readonly host: SolutionEditHost) { }
-
-    /**
-     * Returns the path segments of a solution folder (e.g. ['src', 'libs']) by walking up the nesting
-     */
-    private getSolutionFolderSegments(folderGuid: string): string[] {
-        const segments: string[] = [];
-        let guid: string | undefined = folderGuid;
-
-        while (guid) {
-            const folder = this.host.solutionFile()?.projects.find(p => p.guid === guid && SolutionFileParser.isSolutionFolder(p));
-            if (!folder) {
-                throw new Error(`Solution folder "${guid}" not found`);
-            }
-            segments.unshift(folder.name);
-            guid = this.host.solutionFile()?.nestedProjects.find(n => n.childGuid === guid)?.parentGuid;
-        }
-
-        return segments;
-    }
 
     /**
      * Adds a solution folder to the solution file
@@ -69,66 +44,8 @@ export class SolutionFolderEditor {
             }
             this.assertFolderNameFree(folderName, parentNode?.guid);
 
-            if (this.host.isSlnx()) {
-                const parentSegments = parentNode ? this.getSolutionFolderSegments(parentNode.guid) : [];
-                await this.host.editSlnx(content => SolutionXFileEditor.addFolder(content, [...parentSegments, folderName]));
-                log.info(`Successfully added solution folder "${folderName}" to solution`);
-                return;
-            }
-
-            // Edit the .sln lines (read, write and re-parse happen together, one edit at a time)
-            await this.host.editSlnLines(lines => {
-
-                // Generate a new GUID for the solution folder
-                const folderGuid = `{${crypto.randomUUID().toUpperCase()}}`;
-                const solutionFolderTypeGuid = PROJECT_TYPE_GUIDS.SOLUTION_FOLDER;
-
-                // Create the solution folder entry
-                const folderEntry = `Project("${solutionFolderTypeGuid}") = "${folderName}", "${folderName}", "${folderGuid}"`;
-                const folderEndEntry = 'EndProject';
-
-                // Find the right place to insert the solution folder (after other projects but before GlobalSection)
-                let insertIndex = -1;
-
-                for (let i = 0; i < lines.length; i++) {
-                    const line = lines[i].trim();
-
-                    if (line === 'Global' || line.startsWith('Global')) {
-                        insertIndex = i;
-                        break;
-                    }
-                }
-
-                // If no Global section found, append at the end
-                if (insertIndex === -1) {
-                    insertIndex = lines.length;
-                }
-
-                // Insert the solution folder
-                let newLines = [
-                    ...lines.slice(0, insertIndex),
-                    folderEntry,
-                    folderEndEntry,
-                    ...lines.slice(insertIndex)
-                ];
-
-                // If this is a nested folder, we need to add/update the NestedProjects section
-                if (parentNode) {
-                    // Find the parent folder's GUID
-                    if (!parentNode.guid) {
-                        throw new Error(`Parent solution folder "${parentNode.name}" not found`);
-                    }
-
-                    // Add or update NestedProjects section
-                    newLines = SolutionFileEditor.addNestedProjectEntry(newLines, folderGuid, parentNode?.guid);
-                }
-
-                return newLines;
-            });
-
+            await this.host.edit((content, file, editor) => editor.addFolder(content, file, folderName, parentNode?.guid));
             log.info(`Successfully added solution folder "${folderName}" to solution`);
-
-
         } catch (error) {
             log.error(`Error adding solution folder to solution:`, error);
             throw error;
@@ -187,52 +104,8 @@ export class SolutionFolderEditor {
             // Identify the folder by GUID: names are only unique among siblings
             const folderName = this.getSolutionFolderName(folderGuid);
 
-            if (this.host.isSlnx()) {
-                const segments = this.getSolutionFolderSegments(folderGuid);
-                await this.host.editSlnx(content => SolutionXFileEditor.removeFolder(content, segments));
-                log.info(`Successfully removed solution folder "${folderName}" from solution`);
-                return;
-            }
-
-            // Note: folder info captured but not currently used for event firing
-
-            // Edit the .sln lines (read, write and re-parse happen together, one edit at a time)
-            await this.host.editSlnLines(lines => {
-                // Find all child items (projects and folders) that need to be removed recursively
-                const allItemsToRemove = this.findAllChildItemsRecursively(folderGuid);
-                log.info(`Found ${allItemsToRemove.length} child items to remove recursively`);
-
-                // Remove all child projects and folders recursively, of any project type (a SQL project is not a .NET one)
-                let newLines = lines;
-                for (const itemGuid of allItemsToRemove) {
-                    const itemProject = this.host.solutionFile()?.projects.find(p => sameGuid(p.guid, itemGuid));
-                    if (itemProject) {
-                        if (SolutionFileParser.isSolutionFolder(itemProject)) {
-                            newLines = SolutionFileEditor.removeSolutionFolderProject(newLines, itemProject.name, itemGuid);
-                            log.info(`Removed child solution folder: ${itemProject.name}`);
-                        } else {
-                            newLines = SolutionFileEditor.removeProjectByGuid(newLines, itemGuid);
-                            newLines = SolutionFileEditor.removeProjectConfigurationLines(newLines, itemGuid);
-                            log.info(`Removed child project: ${itemProject.name}`);
-                        }
-                    }
-                }
-
-                // Remove the solution folder Project/EndProject block
-                newLines = SolutionFileEditor.removeSolutionFolderProject(newLines, folderName, folderGuid);
-
-                // Remove all NestedProjects entries that reference this folder or any of its children
-                newLines = SolutionFileEditor.removeNestedProjectEntries(newLines, folderGuid);
-                for (const itemGuid of allItemsToRemove) {
-                    newLines = SolutionFileEditor.removeNestedProjectEntries(newLines, itemGuid);
-                }
-
-                log.info(`Successfully removed solution folder "${folderName}" and ${allItemsToRemove.length} child items from solution`);
-                return newLines;
-            });
-
-            // File watcher will handle the tree update
-
+            await this.host.edit((content, file, editor) => editor.removeFolder(content, file, folderGuid));
+            log.info(`Successfully removed solution folder "${folderName}" from solution`);
         } catch (error) {
             log.error(`Error removing solution folder from solution:`, error);
             throw error;
@@ -252,41 +125,8 @@ export class SolutionFolderEditor {
             }
             this.assertFolderNameFree(newName, this.host.solutionFile()?.nestedProjects.find(n => n.childGuid === folderGuid)?.parentGuid, folderGuid);
 
-            if (this.host.isSlnx()) {
-                const segments = this.getSolutionFolderSegments(folderGuid);
-                await this.host.editSlnx(content => SolutionXFileEditor.renameFolder(content, segments, newName));
-                log.info(`Successfully renamed solution folder from "${oldName}" to "${newName}"`);
-                return;
-            }
-
-            // Edit the .sln lines (read, write and re-parse happen together, one edit at a time)
-            await this.host.editSlnLines(lines => {
-
-                // Find and update the Project line for this solution folder
-                const solutionFolderTypeGuid = PROJECT_TYPE_GUIDS.SOLUTION_FOLDER;
-                const updatedLines = lines.map(line => {
-                    const trimmedLine = line.trim();
-
-                    // Check if this is the Project line for our solution folder
-                    if (trimmedLine.includes(`Project("${solutionFolderTypeGuid}")`) &&
-                        trimmedLine.includes(`"${oldName}"`) &&
-                        trimmedLine.includes(folderGuid)) {
-                        // Replace the old name with the new name in the Project line
-                        // Format: Project("{guid}") = "OldName", "OldName", "{folder-guid}"
-                        return line.split(`"${oldName}"`).join(`"${newName}"`);
-                    }
-
-                    return line;
-                });
-
-                return updatedLines;
-            });
-
+            await this.host.edit((content, file, editor) => editor.renameFolder(content, file, folderGuid, newName));
             log.info(`Successfully renamed solution folder from "${oldName}" to "${newName}"`);
-
-
-            // File watcher will handle the tree update
-
         } catch (error) {
             log.error(`Error renaming solution folder:`, error);
             throw error;
@@ -309,27 +149,8 @@ export class SolutionFolderEditor {
             const solutionDir = path.dirname(this.host.solutionPath());
             const relativePath = path.relative(solutionDir, filePath).replace(/\\/g, '/');
 
-            if (this.host.isSlnx()) {
-                const segments = this.getSolutionFolderSegments(folderGuid);
-                await this.host.editSlnx(content => SolutionXFileEditor.addFile(content, segments, relativePath));
-                log.info(`Successfully added solution item "${path.basename(filePath)}" to folder "${folderGuid}"`);
-                return;
-            }
-
-            // Edit the .sln lines (read, write and re-parse happen together, one edit at a time)
-            await this.host.editSlnLines(lines => {
-
-                // Find the solution folder's Project block and add the file to it
-                const updatedLines = SolutionFileEditor.addSolutionItemToFolder(lines, folderGuid, relativePath);
-
-                return updatedLines;
-            });
-
+            await this.host.edit((content, file, editor) => editor.addItem(content, file, folderGuid, relativePath));
             log.info(`Successfully added solution item "${path.basename(filePath)}" to folder "${folderGuid}"`);
-
-
-            // File watcher will handle the tree update
-
         } catch (error) {
             log.error(`Error adding solution item:`, error);
             throw error;
@@ -347,26 +168,8 @@ export class SolutionFolderEditor {
             const solutionDir = path.dirname(this.host.solutionPath());
             const relativePath = path.relative(solutionDir, filePath).replace(/\\/g, '/');
 
-            if (this.host.isSlnx()) {
-                await this.host.editSlnx(content => SolutionXFileEditor.removeFile(content, relativePath));
-                log.info(`Successfully removed solution item "${path.basename(filePath)}" from solution`);
-                return;
-            }
-
-            // Edit the .sln lines (read, write and re-parse happen together, one edit at a time)
-            await this.host.editSlnLines(lines => {
-
-                // Remove the file reference from the solution file
-                const updatedLines = SolutionFileEditor.removeSolutionItemFromFile(lines, relativePath);
-
-                return updatedLines;
-            });
-
+            await this.host.edit((content, _file, editor) => editor.removeItem(content, relativePath));
             log.info(`Successfully removed solution item "${path.basename(filePath)}" from solution`);
-
-
-            // File watcher will handle the tree update
-
         } catch (error) {
             log.error(`Error removing solution item:`, error);
             throw error;
@@ -410,12 +213,7 @@ export class SolutionFolderEditor {
             if (this.host.getSolutionItems(target).some(item => key(item) === key(itemPath))) {
                 throw new Error(target ? t('"{0}" already contains {1}', target.name, path.basename(node.filePath)) : t('The solution already contains {0}', path.basename(node.filePath)));
             }
-            if (this.host.isSlnx()) {
-                await this.host.editSlnx(content => SolutionXFileEditor.moveFile(
-                    content, this.getSolutionFolderSegments(from.guid), itemPath, this.getSolutionFolderSegments(target.guid)));
-            } else {
-                await this.host.editSlnLines(lines => SolutionFileEditor.moveSolutionItemLines(lines, from.guid, target.guid, itemPath));
-            }
+            await this.host.edit((content, file, editor) => editor.moveItem(content, file, from.guid, target.guid, itemPath));
             log.info(`Moved solution item ${itemPath} to ${targetName}`);
             return;
         }
@@ -441,48 +239,21 @@ export class SolutionFolderEditor {
             throw new Error(target ? t('"{0}" already contains "{1}"', target.name, moving.name) : t('The solution already contains "{0}"', moving.name));
         }
 
-        if (this.host.isSlnx()) {
-            const targetSegments = target ? this.getSolutionFolderSegments(target.guid) : [];
-            await this.host.editSlnx(content => node.kind === 'project'
-                ? SolutionXFileEditor.moveProject(content, relative(node.projectPath), targetSegments)
-                : SolutionXFileEditor.moveFolder(content, this.getSolutionFolderSegments(moving.guid), targetSegments));
-        } else {
-            await this.host.editSlnLines(lines => SolutionFileEditor.setNestedParent(lines, moving.guid, target?.guid));
-        }
+        await this.host.edit((content, file, editor) => node.kind === 'project'
+            ? editor.moveProject(content, file, moving, target?.guid)
+            : editor.moveFolder(content, file, moving.guid, target?.guid));
         log.info(`Moved "${moving.name}" to ${targetName}`);
     }
 
-    /**
-     * Finds all child items (projects and folders) recursively for a given parent folder GUID
-     */
     /** How many projects (not folders) are in the solution folder, its subfolders included: they leave the solution with it */
     projectCountIn(folderGuid: string): number {
         const solutionFile = this.host.solutionFile();
-        return this.findAllChildItemsRecursively(folderGuid)
-            .map(guid => solutionFile?.projects.find(project => sameGuid(project.guid, guid)))
-            .filter(project => project && !SolutionFileParser.isSolutionFolder(project)).length;
-    }
-
-    private findAllChildItemsRecursively(parentGuid: string): string[] {
-        if (!this.host.solutionFile()) return [];
-
-        const childGuids: string[] = [];
-        const hierarchy = SolutionFileParser.buildProjectHierarchy(this.host.solutionFile()!);
-
-        // Get direct children
-        const directChildren = hierarchy.get(parentGuid) || [];
-
-        for (const child of directChildren) {
-            childGuids.push(child.guid);
-
-            // If this child is a solution folder, recursively find its children
-            if (SolutionFileParser.isSolutionFolder(child)) {
-                const grandchildren = this.findAllChildItemsRecursively(child.guid);
-                childGuids.push(...grandchildren);
-            }
+        if (!solutionFile) {
+            return 0;
         }
-
-        return childGuids;
+        return childGuidsOf(solutionFile, folderGuid)
+            .map(guid => solutionFile.projects.find(project => sameGuid(project.guid, guid)))
+            .filter(project => project && !SolutionFileParser.isSolutionFolder(project)).length;
     }
 
     /**
@@ -490,23 +261,6 @@ export class SolutionFolderEditor {
      */
     getSolutionFolderPath(folderGuid: string): string | undefined {
         const solutionFile = this.host.solutionFile();
-        if (!solutionFile) {
-            return undefined;
-        }
-        const same = (a: string | undefined, b: string) => a?.toUpperCase() === b.toUpperCase();
-        const names: string[] = [];
-        const seen = new Set<string>();
-        let guid: string | undefined = folderGuid;
-        while (guid && !seen.has(guid.toUpperCase())) {
-            seen.add(guid.toUpperCase());
-            const current: string = guid;
-            const folder = solutionFile.projects.find(p => same(p.guid, current));
-            if (!folder) {
-                return undefined;
-            }
-            names.unshift(folder.name);
-            guid = solutionFile.nestedProjects.find(n => same(n.childGuid, current))?.parentGuid;
-        }
-        return names.join('/');
+        return solutionFile && folderPathOf(solutionFile, folderGuid);
     }
 }

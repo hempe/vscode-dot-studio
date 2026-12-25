@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 import { applyChosenFramework, applyFrameworkContext, contextFor, projectOfFile } from '../../../../services/code/projectContext';
 
@@ -34,7 +35,7 @@ describe('contextFor', () => {
 
 describe('applyFrameworkContext', () => {
     it('asks the C# extension to switch the context of each open C# file that has one to switch', async () => {
-        const run = jest.fn().mockResolvedValue(undefined);
+        const run = vi.fn().mockResolvedValue(undefined);
         const lib = doc(p('Lib', 'A.cs'));
         const web = doc(p('Web', 'B.cs'));
         await applyFrameworkContext([lib, web, doc(p('Lib', 'Tests', 'C.cs')), doc(p('Lib', 'readme.md'), 'markdown'), doc(p('Lib', 'D.cs'), 'csharp', 'untitled')], 'net10.0', projects, run);
@@ -45,13 +46,13 @@ describe('applyFrameworkContext', () => {
     });
 
     it('does nothing for Auto', async () => {
-        const run = jest.fn();
+        const run = vi.fn();
         await applyFrameworkContext([doc(p('Lib', 'A.cs'))], undefined, projects, run);
         expect(run).not.toHaveBeenCalled();
     });
 
     it('goes on when the command is missing or fails', async () => {
-        const run = jest.fn().mockRejectedValue(new Error("command 'csharp.changeProjectContext' not found"));
+        const run = vi.fn().mockRejectedValue(new Error("command 'csharp.changeProjectContext' not found"));
         await expect(applyFrameworkContext([doc(p('Lib', 'A.cs')), doc(p('Web', 'B.cs'))], 'net10.0', projects, run)).resolves.toBeUndefined();
         expect(run).toHaveBeenCalledTimes(2);
     });
@@ -62,14 +63,14 @@ describe('applyChosenFramework', () => {
     const solution = { solutionPath: p('App.slnx'), projects: new Map(projects.map(project => [project.projectPath, project])), getActiveFramework: () => 'net10.0' };
 
     it('Auto (no pick) switches nothing, not even to the startup project\'s framework', async () => {
-        const run = jest.fn();
+        const run = vi.fn();
         await applyChosenFramework([doc(p('Lib', 'A.cs'))], solution, () => undefined, run);
         expect(run).not.toHaveBeenCalled();
     });
 
     it('a pick switches to it', async () => {
-        const run = jest.fn().mockResolvedValue(undefined);
-        const chosen = jest.fn().mockReturnValue('net472');
+        const run = vi.fn().mockResolvedValue(undefined);
+        const chosen = vi.fn().mockReturnValue('net472');
         const lib = doc(p('Lib', 'A.cs'));
         await applyChosenFramework([lib], solution, chosen, run);
         expect(chosen).toHaveBeenCalledWith(p('App.slnx'));

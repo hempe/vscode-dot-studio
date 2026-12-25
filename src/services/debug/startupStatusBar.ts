@@ -6,6 +6,9 @@ import { DebugConfigService } from './debugConfigService';
 import { readStartupProfiles, StartupChoice } from './startupProfiles/startupChoice';
 import { selectStartupProfile, startableProjects } from './startupProfiles/startProfile';
 import { startupProjectPickItems, startupStatusBarState } from './startupStatusBarModel';
+import { setStartupProject } from './startupProject';
+import { startupState } from './startupState';
+import { hasLaunchProfileChoice } from './launch/launchProfiles';
 
 export const SELECT_STARTUP_PROJECT_COMMAND = 'shinobi.internal.selectStartupProject';
 
@@ -16,17 +19,22 @@ function hasStartupProfiles(solutionPath: string): boolean {
 
 /** What F5 starts, now: the single startup project and its launch profile, or the active startup profile */
 function currentStartup(solution: Solution) {
-    const startupProject = DebugConfigService.getStartupProject() ?? undefined;
+    const startup = startupState.snapshot;
+    const startupProject = startup.projectPath ?? undefined;
     return {
         startupProject,
-        launchProfile: startupProject ? DebugConfigService.getStartupLaunchProfile() : undefined,
-        hasProfileChoice: !!startupProject && DebugConfigService.hasLaunchProfileChoice(startupProject),
+        launchProfile: startupProject ? startup.launchProfile : undefined,
+        hasProfileChoice: !!startupProject && hasLaunchProfileChoice(startupProject),
         startupProfile: StartupChoice.activeProfileName(solution.solutionPath),
     };
 }
 
-/** The status bar's picker: another startup project, a launch profile of the startup project, or a startup profile */
-async function selectStartupProject(): Promise<void> {
+/**
+ * The status bar's picker: another startup project, a launch profile of the startup project, or a startup profile. `keepOpen`: the pick
+ * stays open when the focus moves (the walkthrough's button: VS Code's Welcome page takes the focus back right after a button opened a
+ * quick pick, which closed it at once; seen with its own Color Theme pick too)
+ */
+export async function selectStartupProject(options: { keepOpen?: boolean } = {}): Promise<void> {
     const solution = SolutionService.getActiveSolution();
     if (!solution) {
         vscode.window.showInformationMessage(t('Open a solution first.'));
@@ -42,7 +50,7 @@ async function selectStartupProject(): Promise<void> {
         vscode.window.showInformationMessage(t('The solution has no project that can be started.'));
         return;
     }
-    const picked = await vscode.window.showQuickPick(items, { placeHolder: t('Startup project') });
+    const picked = await vscode.window.showQuickPick(items, { placeHolder: t('Startup project'), ignoreFocusOut: options.keepOpen === true });
     const action = picked?.action;
     if (!action) {
         return;
@@ -53,7 +61,7 @@ async function selectStartupProject(): Promise<void> {
         await DebugConfigService.chooseLaunchProfile(action.projectPath);
     } else if (!picked.description) {
         // The current project (marked) again changes nothing; while a startup profile is active none is marked
-        await solution.setStartupProject(action.projectPath);
+        await setStartupProject(solution, action.projectPath);
     }
 }
 
@@ -97,6 +105,7 @@ export function registerStartupStatusBar(): vscode.Disposable & { refresh(): voi
     const subscriptions = [
         SolutionService.onDidChangeActiveSolution(listenToSolution),
         StartupChoice.onDidChange(scheduleUpdate),
+        startupState.onDidChange(scheduleUpdate),
         vscode.commands.registerCommand(SELECT_STARTUP_PROJECT_COMMAND, () => selectStartupProject()),
     ];
     return {

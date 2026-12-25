@@ -1,3 +1,4 @@
+import { Check, is } from "../messageSchema";
 import { NodeType } from "..";
 import { NodeIdString } from "../nodeId";
 
@@ -6,10 +7,11 @@ export declare type OpenFileActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
-/** Marker click: the Error List narrowed to the files the node's marker counts */
+/** Marker click: the Error List narrowed to the files the node's marker counts, and to one severity from its count's link (#93) */
 export declare type ShowDiagnosticsActionCmd = {
     readonly action: 'showDiagnostics';
     readonly nodeId: NodeIdString;
+    readonly data?: { readonly severity: 'error' | 'warning' | 'info' };
 }
 
 export declare type RevealInExplorerActionCmd = {
@@ -74,6 +76,11 @@ export declare type ManageDotnetToolsActionCmd = {
 
 export declare type ConvertToCentralPackageManagementActionCmd = {
     readonly action: 'convertToCentralPackageManagement';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type MoveSharedPackagesActionCmd = {
+    readonly action: 'moveSharedPackages';
     readonly nodeId: NodeIdString;
 }
 
@@ -291,8 +298,14 @@ export declare type RemoveFromProjectActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** Add Package... on a project's Packages node (#91): the search quick pick */
+export declare type AddPackageActionCmd = {
+    readonly action: 'addPackage';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type UpdatePackageActionCmd = {
-    readonly action: 'updatePackage';
+    readonly action: 'updatePackage' | 'updateToLatestVersion';
     readonly nodeId: NodeIdString;
 }
 
@@ -396,6 +409,16 @@ export declare type DropDatabaseActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type CheckPendingModelChangesActionCmd = {
+    readonly action: 'checkPendingModelChanges';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type DbContextInfoActionCmd = {
+    readonly action: 'dbContextInfo';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type ReverseEngineerActionCmd = {
     readonly action: 'reverseEngineer';
     readonly nodeId: NodeIdString;
@@ -456,8 +479,20 @@ export declare type CodeCleanupActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** Generate TypeScript Interface on a C# file: the TypeScript of its types */
+export declare type GenerateTypeScriptInterfaceActionCmd = {
+    readonly action: 'generateTypeScriptInterface';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type SyncNamespacesActionCmd = {
     readonly action: 'syncNamespaces';
+    readonly nodeId: NodeIdString;
+}
+
+/** Remove Unused References... on a project or its Dependencies node */
+export declare type RemoveUnusedReferencesActionCmd = {
+    readonly action: 'removeUnusedReferences';
     readonly nodeId: NodeIdString;
 }
 
@@ -503,6 +538,7 @@ export type ProjectActionCmd =
     | ManageNuGetPackagesForSolutionActionCmd
     | ManageDotnetToolsActionCmd
     | ConvertToCentralPackageManagementActionCmd
+    | MoveSharedPackagesActionCmd
     | AddProjectReferenceActionCmd
     | AddAssemblyReferenceActionCmd
     | RestoreDependenciesActionCmd
@@ -543,6 +579,7 @@ export type ProjectActionCmd =
     | AddExistingItemActionCmd
     | AddExistingItemAsLinkActionCmd
     | UpdatePackageActionCmd
+    | AddPackageActionCmd
     | RemoveFromProjectActionCmd
     | CompileOrderActionCmd
     | StartNewInstanceActionCmd
@@ -563,6 +600,8 @@ export type ProjectActionCmd =
     | BundleMigrationsActionCmd
     | OptimizeDbContextActionCmd
     | DropDatabaseActionCmd
+    | CheckPendingModelChangesActionCmd
+    | DbContextInfoActionCmd
     | ReverseEngineerActionCmd
     | RefreshFromDatabaseActionCmd
     | UnloadProjectActionCmd
@@ -579,5 +618,120 @@ export type ProjectActionCmd =
     | SaveSolutionAsActionCmd
     | CodeCleanupActionCmd
     | SyncNamespacesActionCmd
+    | RemoveUnusedReferencesActionCmd
+    | GenerateTypeScriptInterfaceActionCmd
     | PropertiesActionCmd
     | FilePropertiesActionCmd;
+
+const onNode = { nodeId: is.string };
+// Without data: the name row is shown first (the context menu's New File / New Folder); with it: the name was typed
+const named = { nodeId: is.string, data: is.optional(is.object<AddFileActionCmd['data']>({ name: is.string, confirmed: is.boolean })) };
+
+/** What the Solution Explorer's page may send as a projectAction (checked where it arrives, see types/messageSchema.ts) */
+export const isProjectAction: Check<ProjectActionCmd> = is.variants<ProjectActionCmd, 'action'>('action', {
+    openFile: onNode,
+    showDiagnostics: { nodeId: is.string, data: is.optional(is.object<NonNullable<ShowDiagnosticsActionCmd['data']>>({ severity: is.literal('error', 'warning', 'info') })) },
+    revealInExplorer: onNode,
+    build: onNode,
+    rebuild: onNode,
+    clean: onNode,
+    restoreNugets: onNode,
+    deleteFile: onNode,
+    removeSolutionItem: onNode,
+    addExistingProject: onNode,
+    addNewProject: onNode,
+    manageNuGetPackages: onNode,
+    manageNuGetPackagesForSolution: onNode,
+    manageDotnetTools: onNode,
+    convertToCentralPackageManagement: onNode,
+    moveSharedPackages: onNode,
+    addProjectReference: onNode,
+    addAssemblyReference: onNode,
+    restoreDependencies: onNode,
+    removeDependency: onNode,
+    removeProject: onNode,
+    deleteProject: onNode,
+    setStartupProject: onNode,
+    addNewItem: onNode,
+    addAspireOrchestratorSupport: onNode,
+    addScaffoldedItem: onNode,
+    addServiceReference: onNode,
+    updateServiceReference: onNode,
+    configureServiceReference: onNode,
+    removeServiceReference: onNode,
+    updateGrpcReference: onNode,
+    removeGrpcReference: onNode,
+    updateOpenApiReference: onNode,
+    configureOpenApiReference: onNode,
+    viewOpenApiGeneratedCode: onNode,
+    removeOpenApiReference: onNode,
+    chooseLaunchProfile: onNode,
+    paste: onNode,
+    startRename: onNode,
+    collapseParent: onNode,
+    cancelTemporaryNode: onNode,
+    rename: { nodeId: is.string, data: is.object<RenameActionCmd['data']>({ newName: is.string, type: is.optional(is.string), oldName: is.optional(is.string) }) },
+    addSolutionFolder: onNode,
+    removeSolutionFolder: onNode,
+    addSolutionItem: onNode,
+    addFile: named,
+    addFolder: named,
+    excludeFromProject: onNode,
+    includeInProject: onNode,
+    removeLink: onNode,
+    copy: onNode,
+    cut: onNode,
+    editProjectFile: onNode,
+    addExistingItem: onNode,
+    moveUp: onNode,
+    moveDown: onNode,
+    addNewItemAbove: onNode,
+    addNewItemBelow: onNode,
+    addExistingItemAbove: onNode,
+    addExistingItemBelow: onNode,
+    removeFromProject: onNode,
+    updatePackage: onNode,
+    updateToLatestVersion: onNode,
+    addPackage: onNode,
+    addExistingItemAsLink: onNode,
+    startNewInstance: onNode,
+    startWithoutDebugging: onNode,
+    startWithHotReload: onNode,
+    runTests: onNode,
+    debugTests: onNode,
+    openInTerminal: onNode,
+    copyFullPath: onNode,
+    manageUserSecrets: onNode,
+    openLaunchSettings: onNode,
+    pack: onNode,
+    addMigration: onNode,
+    updateDatabase: onNode,
+    removeMigration: onNode,
+    enableMigrations: onNode,
+    generateScript: onNode,
+    listMigrations: onNode,
+    bundleMigrations: onNode,
+    optimizeDbContext: onNode,
+    dropDatabase: onNode,
+    checkPendingModelChanges: onNode,
+    dbContextInfo: onNode,
+    reverseEngineer: onNode,
+    refreshFromDatabase: onNode,
+    unloadProject: onNode,
+    reloadProject: onNode,
+    loadDirectDependencies: onNode,
+    loadEntireDependencyTree: onNode,
+    showUnloadedProjects: onNode,
+    hideUnloadedProjects: onNode,
+    saveAsSolutionFilter: onNode,
+    publish: onNode,
+    configurationManager: onNode,
+    codeCleanup: onNode,
+    syncNamespaces: onNode,
+    removeUnusedReferences: onNode,
+    generateTypeScriptInterface: onNode,
+    startupProjects: onNode,
+    properties: onNode,
+    fileProperties: onNode,
+    saveSolutionAs: onNode,
+});
