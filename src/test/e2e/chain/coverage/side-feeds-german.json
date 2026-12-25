@@ -1,0 +1,10 @@
+{
+  "nuget-feeds:the solution restores from the local feed": "step:S-feeds-german.1/the-solution-restores-from-the-local",
+  "nuget-feeds:Updates offers Feed.Metadata 16.0.0 (SemVer 2, build metadata) over 15.2.0": "step:S-feeds-german.2/updates-offers-feed-metadata-16-0",
+  "nuget-feeds:no update from 1.0.0-RC1 to 1.0.0-beta2": "step:S-feeds-german.2/no-update-from-1-0-0",
+  "nuget-feeds:the four-part 4.6.0.1-ci0042 counts as a prerelease (prerelease off: no update)": "step:S-feeds-german.2/the-four-part-4-6-0",
+  "nuget-feeds:Installed shows 16.0.0 as the newest for Feed.Metadata": "step:S-feeds-german.2/installed-shows-16-0-0-as",
+  "nuget-feeds:Browse lists the local feed's packages (German, solution in src/)": "step:S-feeds-german.2/browse-lists-the-local-feed-s",
+  "nuget-feeds:the details show the long description with umlauts and CJK whole, no �": "step:S-feeds-german.2/the-details-show-the-long-description",
+  "nuget-feeds:and the feed was asked with semVerLevel=2.0.0": "step:S-feeds-german.2/and-the-feed-was-asked-with"
+}
