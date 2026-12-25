@@ -128,7 +128,7 @@ describe('npm run affected', () => {
     it('a helper module of lib.mjs selects the checks that use its helpers, not every check', () => {
         const checks = files.filter(affected.isCheck);
         const nuget = select('src/test/e2e/lib/nuget.mjs');
-        expect(nuget.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-nuget-sources.mjs', 'src/test/e2e/check-nuget-private-icons.mjs']));
+        expect(nuget.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-nuget-sources.mjs', 'src/test/e2e/check-nuget-block-updates.mjs']));
         expect(nuget.checks).not.toContain('src/test/e2e/check-drag-drop.mjs');
         // probe-big-solution.mjs uses startFeed but is no helper library (nothing imports it): not the Solution Explorer's checks
         expect(nuget.checks).not.toContain('src/test/e2e/check-project-rename.mjs');

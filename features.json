@@ -128,7 +128,6 @@
         "src/test/unit/webview/ef-reverse-engineer/**"
       ],
       "checks": [
-        "src/test/e2e/check-project-properties.mjs",
         "src/test/e2e/check-refactor-forms.mjs",
         "src/test/e2e/check-template-wizards.mjs"
       ],
@@ -358,7 +357,6 @@
         "src/test/unit/webview/providers/FilePropertiesPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-project-properties*.mjs",
         "src/test/e2e/check-failed-evaluation.mjs",
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
