@@ -87,13 +87,72 @@ describe('chain lanes: the rules', () => {
     });
 
     it('runs the chapters a dispatch names in one job per system, with the lanes\' settings for them', async () => {
-        const r = await run(`const c = ${fake}; return [lanes.matrix(c, [], ['windows-latest'], { chapters: '1-7', budget: '60' }), lanes.matrix(c, [], ['ubuntu-latest'], { chapters: 'S-vsx' })];`);
+        const r = await run(`const c = ${fake}; return [lanes.matrix(c, ${fakeIds}, ['windows-latest'], { chapters: '1-7', budget: '60' }), lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { chapters: 'S-vsx' })];`);
         expect(r[0]).toEqual({ start: [], lanes: [{ os: 'windows-latest', system: 'windows', name: 'chapters', chapters: '1-7', budget: 60, timeout: 85, env: { PW_TFM: 'net10.0' }, csharp: '' }] });
         expect(r[1].lanes[0]).toMatchObject({ chapters: 'S-vsx', budget: 150, env: {}, csharp: 'open-vsx' });
     });
 
+    it('takes a lane name among the chapters a dispatch names, with that lane\'s settings', async () => {
+        const r = await run(`const c = ${fake}; return [lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { chapters: 'vsx' }), lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { chapters: 'start,7' })];`);
+        expect(r[0].lanes[0]).toMatchObject({ chapters: 'S-vsx', csharp: 'open-vsx' });
+        expect(r[1].lanes[0]).toMatchObject({ chapters: '1,2,7', env: { PW_TFM: 'net10.0' } });
+    });
+
+    it('refuses a dispatch whose chapters name no chapter or lane, with the valid names', async () => {
+        await expect(run(`return lanes.matrix(${fake}, ${fakeIds}, ['ubuntu-latest'], { chapters: 'start chain:7,web2' });`))
+            .rejects.toThrow(/no chapter or lane "chain:7", "web2".*chapters: 0, 1, 2, 3, 7, S-a, S-b, S-vsx.*lanes \(lanes.json\): start, 3, 7, side, vsx/s);
+    });
+
     it('refuses a matrix when lanes.json does not fit the scenario', async () => {
         await expect(run(`return lanes.matrix(${fake}, [...${fakeIds}, 12], ['ubuntu-latest']);`)).rejects.toThrow(/main chapter 12 is in no lane/);
+    });
+});
+
+describe('chain lanes: CHAPTERS as typed', () => {
+    it('keeps chapter IDs and ranges, expands lane names (the start too, the rest lane with its side tours), drops repeats', async () => {
+        const r = await run(`const c = ${fake}; const i = ${fakeIds}; return ['3-7', 'start,7', 'side', ' start  7 ', 'start,1,S-b', '3 - 7', '3-10'].map(s => lanes.expandChapters(s, c, i));`);
+        expect(r).toEqual([
+            { chapters: '3-7', unknown: [] },
+            { chapters: '1,2,7', unknown: [] },
+            { chapters: 'S-a,S-b', unknown: [] },
+            { chapters: '1,2,7', unknown: [] },
+            { chapters: '1,2,S-b', unknown: [] },
+            { chapters: '3-7', unknown: [] },
+            { chapters: '3-10', unknown: [] },
+        ]);
+    });
+
+    it('names what is neither a chapter nor a lane: an ID the scenario lacks, a range with none of its chapters, a lane name with a prefix', async () => {
+        const r = await run(`const c = ${fake}; const i = ${fakeIds}; return ['12', 'S-nope', '40-50', 'chain:7', 'web', '', ' , '].map(s => lanes.expandChapters(s, c, i).unknown);`);
+        expect(r).toEqual([['12'], ['S-nope'], ['40-50'], ['chain:7'], ['web'], [], []]);
+    });
+
+    it('the real lanes.json: every lane name expands, and a lane name that looks like a range stays the range', async () => {
+        const r = await run(`return [config.lanes.map(l => [l.name, lanes.expandChapters(l.name, config, ids)]).filter(([n, e]) => e.unknown.length), lanes.expandChapters('web', config, ids).chapters, lanes.expandChapters('3-10', config, ids).chapters];`);
+        expect(r[0]).toEqual([]);
+        expect(r[1]).toMatch(/^S-endpoints,/);
+        expect(r[2]).toBe('3-10');
+    });
+});
+
+describe('chain lanes: the checks input of playwright.yml', () => {
+    it('reads "chain", "chain:<CHAPTERS>" and several chain: entries; other checks are not the chain', async () => {
+        const r = await run(`return ['chain', 'chain:3,7', 'chain:start chain:7', '  chain:web  ', 'check-a.mjs check-b.mjs', '', 'all'].map(s => lanes.chainChecks(s));`);
+        expect(r).toEqual([
+            { chain: true, chapters: '' },
+            { chain: true, chapters: '3,7' },
+            { chain: true, chapters: 'start,7' },
+            { chain: true, chapters: 'web' },
+            { chain: false },
+            { chain: false },
+            { chain: false },
+        ]);
+    });
+
+    it('refuses chain mixed with checks, "chain" with chapters, and an empty chain:', async () => {
+        for (const input of ['chain check-a.mjs', 'chain:7 check-a.mjs', 'chain chain:7', 'chain:', 'chain: 7']) {
+            await expect(run(`return lanes.chainChecks(${JSON.stringify(input)});`)).rejects.toThrow(/checks/);
+        }
     });
 });
 

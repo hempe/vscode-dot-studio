@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       checks:
-        description: 'Checks to run, e.g. "check-aspire.mjs check-dev-cert.mjs" (empty: the ones not in the chain yet, kept-checks.json; on macOS those in macos-checks.txt; "all": every check); "chain": the chain in lanes (chain.yml), "chain:3,7": those chapters in one job per system'
+        description: 'Checks to run, e.g. "check-aspire.mjs check-dev-cert.mjs" (empty: the ones not in the chain yet, kept-checks.json; on macOS those in macos-checks.txt; "all": every check); "chain": the chain in lanes (chain.yml), "chain:3,7" or "chain:web" (CHAPTERS: chapter IDs, ranges, S-<side tour> or lane names of chain/lanes.json; an unknown name fails): those chapters in one job per system'
         required: false
         default: ''
       os:
@@ -46,6 +46,9 @@ jobs:
       chapters: ${{ steps.list.outputs.chapters }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - id: list
         env:
           CHECKS: ${{ inputs.checks }}
@@ -55,12 +58,12 @@ jobs:
           if [ "$OS" = both ] || [ "$OS" = ubuntu-latest ]; then echo 'linux=true' >> "$GITHUB_OUTPUT"; fi
           if [ "$OS" = both ] || [ "$OS" = windows-latest ]; then echo 'windows=true' >> "$GITHUB_OUTPUT"; fi
           if [ "$OS" = macos-latest ]; then echo 'macos=true' >> "$GITHUB_OUTPUT"; fi
-          # "chain" or "chain:<CHAPTERS>": the chain (chain.yml) instead of the checks. A workflow can only be started by hand once it
-          # is on master; this way a branch can run its chain before chain.yml got there
-          case "$CHECKS" in
-            chain) echo 'chain=true' >> "$GITHUB_OUTPUT"; exit 0 ;;
-            chain:*) echo 'chain=true' >> "$GITHUB_OUTPUT"; echo "chapters=${CHECKS#chain:}" >> "$GITHUB_OUTPUT"; exit 0 ;;
-          esac
+          # "chain" or "chain:<CHAPTERS>" (several chain: entries separated by spaces join their CHAPTERS): the chain (chain.yml)
+          # instead of the checks. A workflow can only be started by hand once it is on master; this way a branch can run its chain
+          # before chain.yml got there. chain mixed with checks fails here; chapters or lane names that do not exist fail in chain.yml's
+          # plan job (lanes.mjs matrix), before any runner starts
+          chain=$(node src/test/e2e/chain/lanes.mjs checks-input "$CHECKS") || exit 1
+          if [ -n "$chain" ]; then echo "$chain" >> "$GITHUB_OUTPUT"; exit 0; fi
           # Empty: the checks not in the chain yet (src/test/e2e/kept-checks.json; the chain runs the rest: chain.yml); on macOS only those
           # of them in macos-checks.txt (its own keys, paths, keychain, debugger, processes and a smoke set: GitHub's macOS arm64 runners
           # cannot take all checks, docs/README.md says which ones run there). "all": every check file

@@ -301,7 +301,7 @@ The check's own HOME gets links to the runner's login keychain (`lib/home.mjs`, 
 - **Kept checks:** beside the lanes, the checks not in the chain yet (`kept-checks.json`) run through `playwright-os.yml` in packs of up to 60 minutes (`ci-chunks.mjs`).
 - **Summary:** a last job lists per lane its counts and failed assertions, and `chain:status` per check. Each lane's artifact `chain-<os>-<lane>` has `summary.json`, the failures' screenshots and window logs, and the output (`chain-output.txt`).
 
-By hand: Actions > The chain > Run workflow once the file is on master (`chapters` set: one job with those; `kept`: the kept checks too). From a branch before that, Actions > Playwright checks with `checks` set to `chain` (the lanes) or `chain:3,7` (one job): `gh workflow run playwright.yml --ref <branch> -f checks=chain -f os=windows-latest`.
+By hand: Actions > The chain > Run workflow once the file is on master (`chapters` set: one job with those; `kept`: the kept checks too). From a branch before that, Actions > Playwright checks with `checks` set to `chain` (the lanes) or `chain:3,7` (one job; lane names of `chain/lanes.json` work too, `chain:web`, and several `chain:` entries are joined; an unknown name fails the run instead of running nothing): `gh workflow run playwright.yml --ref <branch> -f checks=chain -f os=windows-latest`.
 
 After a Windows run the integrator re-packs `lanes.json` from the lanes' minutes. Same rules as the rest: Linux runs locally, CI by hand is for Windows and macOS.
 

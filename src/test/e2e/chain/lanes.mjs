@@ -3,7 +3,10 @@
 // with runner/scenario.mjs (chapter modules import nothing of VS Code at the top level).
 //
 //   node lanes.mjs matrix <os>[,<os>...] [<CHAPTERS> [<budget>]]   prints start=<json>, lanes=<json>, has_start=<bool> for GITHUB_OUTPUT;
-//                                                                   CHAPTERS given (a dispatch): one lane per system with them, no start job
+//                                                                   CHAPTERS given (a dispatch): one lane per system with them, no start job;
+//                                                                   lane names among them expand to their chapters, unknown names: exit 1
+//   node lanes.mjs checks-input <checks>                            playwright.yml's checks input: chain=true and chapters=<CHAPTERS> when it is
+//                                                                   the chain (exit 1 with ::error:: when it mixes chain with checks)
 //   node lanes.mjs check                                            the lanes against the scenario (exit 1 with the errors)
 //   node lanes.mjs report <dir>                                     Markdown: per lane its counts and failed assertions (summary.json below <dir>)
 //   node lanes.mjs status-args <dir>                                status.mjs's --linux/--windows/--macos arguments for those summaries
@@ -62,6 +65,55 @@ export function resolveLanes(config, chapterIds) {
     return config.lanes.map(lane => ({ ...lane, chapters: [...ids(lane.chapters), ...(lane.rest ? rest : [])].join(',') }));
 }
 
+/**
+ * CHAPTERS as typed (a dispatch's `chapters`, run.mjs's CHAPTERS) → { chapters, unknown }. Pieces (commas or spaces between them):
+ * chapter IDs and ranges (`2-4`) stay as they are; any other name is looked up as a lane of lanes.json (`start`, `web`, `side` with the
+ * side tours the rest lane takes) and becomes its chapters. Chapter syntax wins: `3-10` is chapters 3 to 10, not the lane named so.
+ * `unknown`: the pieces that are neither (an ID the scenario lacks, a range with none of its chapters, `chain:7`); repeats are dropped.
+ */
+export function expandChapters(spec, config, chapterIds) {
+    const known = new Set(chapterIds.map(String));
+    const lanes = config ? [{ ...config.start }, ...resolveLanes(config, chapterIds)] : [];
+    const out = [];
+    const unknown = [];
+    const add = piece => { if (!out.includes(piece)) out.push(piece); };
+    for (const piece of String(spec ?? '').replace(/\s*-\s*/g, '-').split(/[\s,]+/).filter(Boolean)) {
+        const range = /^(\d+)-(\d+)$/.exec(piece);
+        const lane = lanes.find(l => l.name === piece);
+        if (range) {
+            if (parseChapterList(piece).some(id => known.has(String(id)))) add(piece); else unknown.push(piece);
+        } else if (known.has(piece)) add(piece);
+        else if (lane) for (const id of ids(lane.chapters)) add(id);
+        else unknown.push(piece);
+    }
+    return { chapters: out.join(','), unknown };
+}
+
+/** The error for CHAPTERS that name what is no chapter and no lane: those names, the chapters and the lanes there are */
+export function selectionError(unknown, config, chapterIds) {
+    const laneNames = config ? [config.start, ...config.lanes].map(l => l.name) : [];
+    return `CHAPTERS: no chapter or lane ${unknown.map(u => JSON.stringify(u)).join(', ')}. Name chapters (2, 2-4, S-chinese) or lanes of lanes.json, separated by commas`
+        + `; chapters: ${chapterIds.map(String).join(', ')}${laneNames.length ? `; lanes (lanes.json): ${laneNames.join(', ')}` : ''}`;
+}
+
+/**
+ * playwright.yml's checks input: `chain` (the lanes), `chain:<CHAPTERS>`, or several `chain:` entries separated by spaces (their
+ * CHAPTERS joined) → { chain: true, chapters }; anything without `chain` → { chain: false } (checks). Throws on chain mixed with checks,
+ * `chain` with `chain:<CHAPTERS>`, or an empty `chain:`.
+ */
+export function chainChecks(input) {
+    const words = String(input ?? '').split(/\s+/).filter(Boolean);
+    const isChain = w => w === 'chain' || w.startsWith('chain:');
+    if (!words.some(isChain)) return { chain: false };
+    const usage = 'write "chain", "chain:<CHAPTERS>" (e.g. chain:1,2,S-http-no-solution or chain:web) or several chain:<CHAPTERS> separated by spaces';
+    const other = words.filter(w => !isChain(w));
+    if (other.length) throw new Error(`checks: "chain" cannot be mixed with checks or other words (${other.join(' ')}): ${usage}`);
+    const lists = words.filter(w => w !== 'chain').map(w => w.slice('chain:'.length));
+    if (lists.length && lists.length !== words.length) throw new Error(`checks: "chain" (every lane) and chain:<CHAPTERS> together: ${usage}`);
+    if (lists.some(l => !l.replace(/,/g, ''))) throw new Error(`checks: chain: without chapters: ${usage}`);
+    return { chain: true, chapters: lists.join(',') };
+}
+
 const entry = (os, lane, budget) => ({
     os, system: systemOf(os), name: lane.name, chapters: lane.chapters, budget, timeout: budget + SETUP_MINUTES,
     env: lane.env ?? {}, csharp: lane.csharp ?? '',
@@ -72,7 +124,10 @@ const entry = (os, lane, budget) => ({
  * them) one lane per system runs them (budget `budget`, no start job), as the one-job chain did.
  */
 export function matrix(config, chapterIds, oses, { chapters, budget } = {}) {
-    if (chapters) {
+    if (String(chapters ?? '').trim()) {
+        const expanded = expandChapters(chapters, config, chapterIds);
+        if (expanded.unknown.length) throw new Error(selectionError(expanded.unknown, config, chapterIds));
+        chapters = expanded.chapters;
         const minutes = Number(budget) > 0 ? Number(budget) : 150;
         // the lanes' own settings for the chapters asked: chapter 7's PW_TFM whenever 7 is among them (also in "1-11"), a lane's C#
         // extension when every chapter asked is that lane's
@@ -148,8 +203,23 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const [command, ...args] = process.argv.slice(2);
     if (command === 'matrix') {
         const [oses, chapters, budget] = args;
-        const m = matrix(config, chapters ? [] : await chapterIdsOf(here), ids(oses), { chapters, budget });
+        let m;
+        try {
+            m = matrix(config, await chapterIdsOf(here), ids(oses), { chapters, budget });
+        } catch (error) {
+            console.error(`::error::${String(error.message).replace(/\n\s*/g, ' ')}`);
+            process.exit(1);
+        }
         process.stdout.write(`start=${JSON.stringify(m.start)}\nlanes=${JSON.stringify(m.lanes)}\nhas_start=${m.start.length > 0}\n`);
+    } else if (command === 'checks-input') {
+        // playwright.yml: chain=true and chapters=<CHAPTERS> for GITHUB_OUTPUT when the checks input is the chain, nothing otherwise
+        try {
+            const c = chainChecks(args[0]);
+            if (c.chain) process.stdout.write(`chain=true\nchapters=${c.chapters}\n`);
+        } catch (error) {
+            console.error(`::error::${error.message}`);
+            process.exit(1);
+        }
     } else if (command === 'check') {
         const errors = laneErrors(config, await chapterIdsOf(here));
         for (const e of errors) console.log(e);
@@ -159,7 +229,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         if (command === 'status-args') process.stdout.write(`${statusArgs(files).join(' ')}\n`);
         else process.stdout.write(report(Object.fromEntries(Object.entries(files).map(([n, f]) => [n, f ? JSON.parse(readFileSync(f, 'utf8')) : undefined]))));
     } else {
-        console.error('usage: node lanes.mjs matrix <os,...> [<CHAPTERS> [<budget>]] | check | report <dir> | status-args <dir>');
+        console.error('usage: node lanes.mjs matrix <os,...> [<CHAPTERS> [<budget>]] | checks-input <checks> | check | report <dir> | status-args <dir>');
         process.exit(2);
     }
 }
