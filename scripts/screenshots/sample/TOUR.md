@@ -471,6 +471,78 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **7.22** Clean-up: System.ArgumentNullException unticked again (the choice is kept for the workspace), the search empty
   - Do: (untick **System.ArgumentNullException**, empty **Search**, close the tab)
   - Expect: No exception type is checked.
+- **7.30** The status bar picker: Shop.Web with its https launch profile
+  - Do: Click **Shop.Web: http** in the status bar, pick **Shop.Worker**; click it again, pick **Shop.Web**, then **https**.
+  - Expect: The item says Shop.Web: https.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.31** A class library as startup project (#135): Set as Startup Project on Shop.Core and Shop.Core.Tests; the picker marks Shop.Core
+  - Do: Right-click **Shop.Core.Tests**, then **Shop.Core**; on Shop.Core click **Set as Startup Project**; right-click it again; click the status bar item; **Escape**.
+  - Expect: Both menus offer Set as Startup Project (the library keeps Pack, has no Debug and no launch settings); the item says Shop.Core; its menu no longer offers it; the picker marks Shop.Core current.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.32** F5 and Ctrl+F5 on the class library: Visual Studio's "cannot be started directly", nothing built or started
+  - Do: Press **F5**, **OK**; press **Ctrl+F5**, **OK**.
+  - Expect: Each time a dialog: "A project with an Output Type of Class Library cannot be started directly ..."; no build, no debug session.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.33** Clean-up: Shop.Web: http the startup project again, Shop.Core's build output back, launch.json and tasks.json as in the sample
+  - Do: (Shop.Web with its http profile picked in the status bar; the sample's launch.json and tasks.json)
+  - Expect: The status bar says Shop.Web: http.
+- **7.40** Configure Startup Projects: Single startup project set to Shop.Worker in the tab's dropdown
+  - Do: Right-click **Contoso** > **Configure Startup Projects...**; pick **Shop.Worker** under **Single startup project**.
+  - Expect: launch.json gets the Startup configuration for Shop.Worker; the status bar says Shop.Worker.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.41** A shared profile: Shop.Web Start (https), Shop.Worker Start without debugging moved up, Share profile, Apply
+  - Do: Click **Multiple startup projects**, **New profile**; Shop.Web **Start** with **https**, Shop.Worker **Start without debugging**, **Move up** until it is above Shop.Web; tick **Share profile**; **Apply**.
+  - Expect: Contoso.slnLaunch has the profile Startup in Visual Studio's format (Shop.Worker first, paths with backslashes); launch.json gets the Startup compound; "Unsaved changes" goes away.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.42** A second profile: a name taken (in another case) or empty is refused; "Mine", unshared, goes to Contoso.slnLaunch.user
+  - Do: **New profile**, name it **startup**, then nothing, then **Mine**; Shop.Api **Start**; **Apply**.
+  - Expect: "A profile with this name exists." and "Give the profile a name." with Apply disabled; Mine goes to Contoso.slnLaunch.user, the list says "user file".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.43** The shared profile renamed keeps its projects; Delete removes Mine from its file
+  - Do: Select **Startup**, rename it **Web and Worker**, **Apply**; select **Mine**, **Delete**.
+  - Expect: Contoso.slnLaunch has Web and Worker with its two projects; Mine is gone from Contoso.slnLaunch.user.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.44** The Single radio goes back to the single startup project
+  - Do: Click **Single startup project**.
+  - Expect: launch.json has the single Startup configuration (Shop.Worker) again, no compound.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.45** Clean-up: no startup profile; Shop.Web: http the startup project; launch.json and tasks.json as in the sample
+  - Do: (the profile files deleted; Shop.Web with http picked in the status bar; the sample's launch.json and tasks.json)
+  - Expect: The status bar says Shop.Web: http.
+- **7.60** F5 starts Shop.Web with its launch profile http: port 5184, Development (its output in the Debug Console)
+  - Do: Set **shinobi.debug.console** to **internalConsole**; press **F5**.
+  - Expect: Shop.Web answers on http://localhost:5184 (not on 5000); the Debug Console says "Hosting environment: Development" and "Now listening on: http://localhost:5184".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.61** Stop (the debug toolbar's button) ends Shop.Web; clean-up: the sample's settings, launch.json and tasks.json
+  - Do: Click **Stop** in the debug toolbar; set **shinobi.debug.console** back.
+  - Expect: Port 5184 is free again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.70** Attach to Process with nothing of the solution running: "Start the app first, then attach"
+  - Do: Build Shop.Web (`dotnet build`); run **.NET: Attach to Process...**.
+  - Expect: A message says to start the app first (no build server, compiler or language server is offered).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.71** Shop.Web runs as its apphost and as dotnet Shop.Web.dll, Aaa.Other (no project of the solution) beside them; a breakpoint in IndexModel.OnGet
+  - Do: Start Shop.Web's output twice outside VS Code (`Shop.Web` and `dotnet Shop.Web.dll`, each on its own port) and a renamed copy Aaa.Other; open **Index.cshtml.cs**, **F9** on line 11.
+  - Expect: The three programs answer; a breakpoint on OnGet's closing brace.
+- **7.72** .NET: Attach to Process... lists both Shop.Web processes with port, project and command line, the solution's first, no tooling
+  - Do: Run **.NET: Attach to Process...**.
+  - Expect: Shop.Web (pid N) :port twice, with Shop.Web as description and the command line below; Aaa.Other after them without a project; no build server, MSBuild, compiler or language server.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.73** Typing the pid of a process leaves it (and only rows whose command line holds the number)
+  - Do: Type the apphost's pid into the picker.
+  - Expect: Its row stays; every row left has the number.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.74** Picking the apphost attaches; the breakpoint stops a request, Continue answers it, Disconnect leaves the app running
+  - Do: Type the apphost's port, **Enter**; request its page; **F5**; click **Disconnect**.
+  - Expect: A debug session with Disconnect (not Stop); the request waits at the breakpoint in IndexModel.OnGet, then answers 200; after Disconnect the app still answers.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.75** The Solution Explorer toolbar's Start arrow > Attach to Process... opens the same picker
+  - Do: Click the arrow next to the Solution Explorer toolbar's **Start** > **Attach to Process...**; **Escape**.
+  - Expect: The picker lists both Shop.Web processes.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.76** Clean-up: the three programs stopped, no breakpoint
+  - Do: (the programs stopped; **Debug: Remove All Breakpoints**)
+  - Expect: Nothing answers on their ports; no breakpoint.
 
 ### Chapter 8: Web and data
 

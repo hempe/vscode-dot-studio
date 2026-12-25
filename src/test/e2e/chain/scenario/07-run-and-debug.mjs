@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput, sampleText } from '../steps-lib.mjs';
+import { browserEnv, browserStandIn } from '../helpers/p8.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
 /** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
@@ -94,12 +95,15 @@ const inlineValues = async ctx => (await ctx.win.locator('.monaco-editor .debug-
 export default {
     id: 7, title: 'Run and debug', from: 'checkpoint-2',
     leaves: 'Contoso built (Debug), as the sample: Shop.Web the startup project with its http profile, no startup profile, no breakpoint, nothing running',
-    launch: { csharp: true, ...(sdk ? { env: { DOTNET_ROOT: sdk, PATH: `${sdk}${delimiter}${process.env.PATH}` } } : {}) },
+    // the browser stand-in first in PATH (helpers/p8.mjs: F5 and dotnet watch open the profile's page; the URL is recorded, nothing opens),
+    // no keyring (--password-store=basic, no session bus)
+    launch: { csharp: true, args: ['--password-store=basic'], env: { ...browserEnv(sdk ? [sdk] : []), ...(sdk ? { DOTNET_ROOT: sdk } : {}) } },
     steps: [
         {
             id: '7.1', title: 'Build Solution builds every project; the status bar shows the startup project "Shop.Web: http"', budget: 600,
             tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'Every project has its output; the status bar says Shop.Web: http, left-aligned.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
+                browserStandIn();
                 await fresh(ctx);
                 await ctx.tree();
                 // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)

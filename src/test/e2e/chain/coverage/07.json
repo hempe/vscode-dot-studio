@@ -10,7 +10,6 @@
   "startup-projects-tab:the table lists every project of the solution": "step:7.5/a-profile-of-every-project",
   "startup-projects-tab:\"Unsaved changes\" shows for the new profile": "step:7.5/unsaved",
   "startup-projects-tab:the profile is active: launch.json has the Startup compound with both projects": "step:7.7/active",
-  "startup-projects-tab:Apply writes it to Contoso.slnLaunch.user": "step:7.7/profile-written",
   "dotnet-watch:the startup project is \"Shop.Web: http\"": "step:7.1/startup-item",
   "dotnet-watch:a terminal \"Shop.Web (watch)\" with the flame icon": "step:7.13/watch-terminal",
   "dotnet-watch:the app answers on the profile's ${url}": "step:7.13/watch-terminal",
