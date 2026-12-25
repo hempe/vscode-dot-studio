@@ -5,9 +5,9 @@
 // leaves the projects building in their own Release; the active configuration chosen in the tab is what Ctrl+Shift+B builds; the last
 // configuration cannot be removed. The fixture's own parts (the Platform column, a project's platforms, the solution lists with project
 // entries) are in the side tour S-configurations. The last step opens Contoso.slnx as in the sample again.
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, recorded, sampleText } from '../steps-lib.mjs';
+import { fresh, json, recorded, sampleText, tfm } from '../steps-lib.mjs';
 import { configurationManager } from '../helpers/p3.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
@@ -41,8 +41,17 @@ async function debugActive(ctx) {
 async function configurationsOf(ctx, kind) {
     const solution = `Contoso.${kind}`;
     const text = () => readFileSync(ctx.at(solution), 'utf8');
-    const built = (project, configuration) => existsSync(ctx.at('src', project, 'bin', configuration));
-    const clean = () => { for (const p of ['Shop.Core', 'Shop.Web']) for (const d of ['bin', 'obj']) rmSync(ctx.at('src', p, d), { recursive: true, force: true }); };
+    // A project built in a configuration since the last clean: its assembly written after it (on Windows a bin/Debug folder could still
+    // be there after the clean, Windows CI 51709236308: the folder alone did not tell)
+    let cleaned = 0;
+    const built = (project, configuration) => {
+        const dll = ctx.at('src', project, 'bin', configuration, tfm(), `${project}.dll`);
+        return existsSync(dll) && statSync(dll).mtimeMs >= cleaned;
+    };
+    const clean = () => {
+        cleaned = Date.now() - 1000;
+        for (const p of ['Shop.Core', 'Shop.Web']) for (const d of ['bin', 'obj']) rmSync(ctx.at('src', p, d), { recursive: true, force: true, maxRetries: 5 });
+    };
     await ctx.L.runCommand(ctx.win, '.NET: Configuration Manager...');
     const cm = await configurationManager(ctx, 30);
     ctx.record('tab-opens', !!cm, kind);

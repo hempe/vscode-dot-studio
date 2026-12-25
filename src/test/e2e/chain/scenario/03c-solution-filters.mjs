@@ -56,6 +56,10 @@ function logText(ctx, namePart) {
 /** The C# steps' files, written again when a reset after a failed step took them out (3.40 writes them first) */
 function csharpFiles(ctx) {
     for (const [path, text] of Object.entries(CSHARP_FILES)) if (!existsSync(ctx.at(path))) writeFileSync(ctx.at(path), text);
+    // and the C# steps' Shop.slnf and full-solution analysis (a reset after a failed 3.40 put the first ones back: Windows CI 51709236308)
+    if (!existsSync(ctx.at('Shop.slnf')) || readFileSync(ctx.at('Shop.slnf'), 'utf8') !== SHOP_SLNF_CS) writeFileSync(ctx.at('Shop.slnf'), SHOP_SLNF_CS);
+    const settings = existsSync(settingsPath(ctx)) ? JSON.parse(readFileSync(settingsPath(ctx), 'utf8') || '{}') : {};
+    if (Object.entries(FULL_SOLUTION).some(([key, value]) => settings[key] !== value)) writeFileSync(settingsPath(ctx), json({ ...settings, ...FULL_SOLUTION }));
 }
 const serverFilter = ctx => ctx.at('.vs', 'Contoso', 'Contoso.slnf');
 const settingsPath = ctx => ctx.at('.vscode', 'settings.json');
@@ -217,6 +221,13 @@ export default {
                 writeFileSync(ctx.at('Shop.slnf'), SHOP_SLNF_CS);
                 const filter = serverFilter(ctx);
                 const before = logText(ctx, 'C#').split(`Loading ${filter}`).length;
+                // the Reload Window notification may come (and go) while the steps below wait for the log: watched from now on
+                let offered;
+                const watching = ctx.waitFor(async () => {
+                    const toast = ctx.win.locator('.notification-toast, .notifications-center .notification-list-item').filter({ hasText: /keeps the projects it has loaded until the window reloads/ }).first();
+                    if (await toast.count().catch(() => 0) > 0 && await toast.getByRole('button', { name: 'Reload Window' }).count().catch(() => 0) === 1) { offered = toast; return true; }
+                    return false;
+                }, 120, 250).catch(() => false);
                 await openSolution(ctx, 'Shop.slnf');
                 ctx.record('shop-opens', await ctx.waitFor(async () => (await solutionText(ctx)).includes(`Shop (2 of ${total(ctx)} projects)`), 30, 250), await solutionText(ctx));
                 // A filter's left-out projects are unloaded projects, which the language server gets as its own filter of the loaded ones
@@ -227,7 +238,7 @@ export default {
                 try { serverProjects = JSON.parse(text).solution.projects.map(p => p.replace(/\\/g, '/')).sort(); } catch { /* not written */ }
                 ctx.record('server-filter-projects', json(serverProjects) === json(['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Web/Shop.Web.csproj']), json(serverProjects));
                 // #64: the running server only adds projects: it keeps the others until the window reloads, which a notification offers
-                const toast = await ctx.L.waitForToast(ctx.win, /keeps the projects it has loaded until the window reloads/, 30);
+                const toast = await ctx.L.waitForToast(ctx.win, /keeps the projects it has loaded until the window reloads/, 30) ?? (await watching, offered);
                 ctx.record('reload-offered', !!toast && await toast.getByRole('button', { name: 'Reload Window' }).count() === 1, json(await ctx.L.toasts(ctx.win)));
                 const loads = logText(ctx, 'C#').split(`Loading ${filter}`).length;
                 if (toast) await toast.getByRole('button', { name: 'Reload Window' }).click();

@@ -85,8 +85,9 @@ export default {
                 const before = (await openedUrls(ctx)).length;
                 await code.click();
                 const ask = await ctx.L.modal(ctx.win, 5);
-                // (VS Code asks only for a domain it does not trust yet: no question is no failure, as in the check)
-                ctx.record('asks-to-open', !ask || /learn\.microsoft\.com/.test(ask.text), ask ? ask.text : 'VS Code did not ask');
+                // (VS Code asks only for a domain it does not trust yet: the check asserted the question only when it came)
+                if (ask) ctx.record('asks-to-open', /learn\.microsoft\.com/.test(ask.text), ask.text);
+                else ctx.notApplicable('asks-to-open', 'VS Code did not ask (a domain it trusts already)');
                 if (ask) await ask.press('Open');
                 let opened = [];
                 await ctx.waitFor(async () => (opened = (await openedUrls(ctx)).slice(before)).length > 0, 10, 250);
