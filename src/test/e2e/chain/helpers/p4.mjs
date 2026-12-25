@@ -1,6 +1,8 @@
 // P4's helpers (chapter 4 NuGet, the side tours S-feeds and S-advisories): what the steps need beside steps-lib.mjs (frozen since P0).
 // No Playwright and no lib.mjs at the top level (list-ids.mjs imports the chapters under jest): reach them through ctx.
 import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { kill, processTable } from '../runner/processes.mjs';
 
 /** A path as a process's command line has it, for comparing: one kind of slash, lower case (Windows writes `c:\Users` or `C:\Users`) */
@@ -65,3 +67,34 @@ export async function removeWhenFree(ctx, path, seconds = 30) {
     }, seconds, 500);
     if (!ok) throw new Error(`${path} could not be deleted in ${seconds} s: ${error?.message}`);
 }
+
+/**
+ * A command in the workspace with the chapter's environment (steps-lib.mjs homeEnv) and `env` added: { code, out } once it ended (at most
+ * `seconds`). For what runIn cannot give: the machine-wide NuGet folder of chapter 4's launch.env (NUGET_COMMON_APPLICATION_DATA).
+ */
+export async function runWith(ctx, command, args, { env = {}, cwd = ctx.at(''), seconds = 300 } = {}) {
+    const { spawn } = await import('node:child_process');
+    const { homeEnv } = await import('../steps-lib.mjs');
+    return new Promise(resolve => {
+        const child = spawn(command, args, { cwd, env: { ...homeEnv(ctx), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+        let out = '';
+        child.stdout.on('data', d => { out += d; });
+        child.stderr.on('data', d => { out += d; });
+        const timer = setTimeout(() => { child.kill('SIGKILL'); out += `\n(killed after ${seconds} s)`; }, seconds * 1000);
+        child.on('error', error => { clearTimeout(timer); resolve({ code: -1, out: `${out}${error.message}` }); });
+        child.on('close', code => { clearTimeout(timer); resolve({ code, out }); });
+    });
+}
+
+/**
+ * The machine-wide NuGet config folder chapter 4 gives VS Code (launch.env NUGET_COMMON_APPLICATION_DATA: NuGet reads
+ * <it>/NuGet/Config/*.config instead of /etc/opt's on Linux); on Windows NuGet has no variable for it: %ProgramFiles(x86)%, written on CI
+ * only (the runner is an administrator); macOS: none (NuGet reads only /Library/Application Support there, root's).
+ */
+export function machineWideRoot(platform = process.platform, env = process.env) {
+    if (platform === 'darwin') return undefined;
+    if (platform === 'win32') return env.CI ? env['ProgramFiles(x86)'] : undefined;
+    return MACHINE_WIDE_LINUX;
+}
+/** The fixed folder of chapter 4's NUGET_COMMON_APPLICATION_DATA on Linux (launch.env is known before the run's work folder is) */
+export const MACHINE_WIDE_LINUX = join(tmpdir(), 'shinobi-chain-p4-machine-wide');

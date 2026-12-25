@@ -15,7 +15,7 @@
 // step, so the chapters after this one see the plain sample.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deleteOutputs, removeWhenFree, writeWhenFree } from '../helpers/p4.mjs';
+import { deleteOutputs, MACHINE_WIDE_LINUX, removeWhenFree, writeWhenFree } from '../helpers/p4.mjs';
 import { buildContoso, collapseAll, contosoOutputs, tfm, doNotDisturb, editorText, expandUnder, frameWith, fresh, isOpen, json, quickOpen, rowNames, rowsUnder, runIn, sampleText } from '../steps-lib.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
@@ -190,7 +190,12 @@ export default {
     id: 4, title: 'NuGet', from: 'checkpoint-2',
     leaves: 'Contoso built (Debug), as the sample: no Serilog, no Central Package Management; dotnet-ef restored from the tool manifest',
     // (the C# extension's "not part of the open workspace" notification came now and then over the NuGet manager's custom editor)
-    launch: { csharp: true, ownHome: true, userSettings: { 'dotnet.server.suppressMiscellaneousFilesToasts': true } },
+    // NUGET_COMMON_APPLICATION_DATA: the machine-wide NuGet config folder 4.35-4.41 write a source into (check-nuget-sources.mjs; NuGet reads
+    // /etc/opt's otherwise, which only root may write); Windows has no variable for it
+    launch: {
+        csharp: true, ownHome: true, userSettings: { 'dotnet.server.suppressMiscellaneousFilesToasts': true },
+        env: process.platform === 'win32' ? {} : { NUGET_COMMON_APPLICATION_DATA: MACHINE_WIDE_LINUX },
+    },
     steps: [
         {
             id: '4.1', title: 'Build Solution builds every project (packages from nuget.org); dotnet-ef restored from the tool manifest', budget: 900,
