@@ -67,7 +67,7 @@ async function configurations(ctx, kind) {
     await pick('Active solution configuration', 'Release');
     await ctx.waitFor(async () => /Release/.test(await cm.getByLabel('Active solution configuration', { exact: true }).innerText({ timeout: 1000 }).catch(() => '')), 10, 250);
     clean();
-    await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
+    // (the key from the tab, as the check pressed it: the editor part is under the tab's webview, a click there does not reach it)
     await ctx.win.keyboard.press('Control+Shift+b');
     await ctx.waitFor(() => built('Shop.Web', 'Release'), 180, 1000);
     ctx.record('ctrl-shift-b-active', built('Shop.Web', 'Release') && !built('Shop.Web', 'Debug'), `${kind}: Web Release ${built('Shop.Web', 'Release')} Debug ${built('Shop.Web', 'Debug')}`);
