@@ -304,6 +304,34 @@ CHAPTERS=10,11,S-chinese,S-open-vsx-csharp PW_DISPLAY=97 PW_BUDGET=60 ./run.sh c
 PW_MS_EXTENSIONS=<folder> CHAPTERS=S-microsoft-csharp PW_DISPLAY=97 PW_BUDGET=30 ./run.sh chain/run.mjs
 ```
 
+## Migrating a check: chain:status and chain:port
+
+A check is migrated, and deleted, when every one of its IDs in `assertions.json` has a target in `coverage/*.json` and every `step:`
+target passed in a chain run on Linux and on Windows (the migration plan, section 2). Two commands from the repository root:
+
+```bash
+npm run chain:status -- --linux <summary.json> --windows <summary.json>   # per check: IDs, mapped, passed on Linux, on Windows, READY
+npm run chain:status -- --linux a.json --linux b.json --windows c.json --check drag-drop   # one check: each ID, its targets, what did not pass
+npm run chain:status -- ... --ready      # only the names of the ready checks;  --json: everything as JSON
+npm run chain:port -- check-x.mjs --chapter S-x --first 1 --out chain/side/x.mjs --coverage chain/coverage/side-x.json
+```
+
+`chain:status` (`status.mjs`) reads `summary.json` files (a local `CHAIN_OUT`, or the CI artifacts `chain-<os>`); `--linux` and
+`--windows` may repeat (the lanes of one run): an assertion counts as passed on a system when any of its files passed it. `jest:` and
+`dropped:` targets count as passed, `dup:` follows its ID, `step:<step>` needs every result of that step. A `not-run` of a step marked
+`only: [os]` (detail `only linux`) counts as passed, and the ID is listed under "Relies on only": it counts only where the old check
+skipped on that system too, which the integrator checks; a `needs` that was missing does not count.
+
+`chain:port` (`port.mjs`) writes the skeleton of a lift and shift (not runnable as it is; the fallback that keeps the schedule): a step
+per `part(...)` of the check (and a first one for the assertions outside the parts), each with the part's code as its `run`, every
+`check(label, ok, detail)` turned into `ctx.record('<slug>', ok, detail)` and the step's `expect: recorded([...])`; a wrapper's call
+(`checkEventually`, `verify`) gets a TODO comment with its slug. The check's setup outside the parts is copied into the header as
+comments: it goes into the chapter's `from` and `launch` or a setup step. `--coverage` merges the entries (each ID exactly as
+`assertions.json` has it, `#2` repeats and wrapper calls included) into a coverage file without overwriting a key already there; the TODO
+list on stderr names the wrapper calls and the labels with `${...}` (one slug for every value of a loop: `ctx.record` ANDs the calls of
+a slug, so check that the step covers every value). `--first` is the first step number (a guest part's reserved range, e.g. 200),
+`--from` the chapter's start (default `contoso`), without `--out` the module goes to stdout.
+
 ## The smoke chapter
 
 `scenario/00-smoke.mjs` is the runner's own check on Contoso (`scripts/screenshots/sample`): the tree shows the solution and its
