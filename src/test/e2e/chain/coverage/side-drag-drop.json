@@ -1,0 +1,184 @@
+{
+  "drag-drop:Dependencies cannot be dragged": "step:S-drag-drop.2/dependencies-cannot-be-dragged",
+  "drag-drop:a file dropped on a solution folder stays": "step:S-drag-drop.2/file-on-solution-folder-stays",
+  "drag-drop:over the solution folder the pointer is not-allowed (effect none)": "step:S-drag-drop.2/solution-folder-not-allowed",
+  "drag-drop:and no row is highlighted there": "step:S-drag-drop.2/no-row-highlighted",
+  "drag-drop:a file dropped on Dependencies stays": "step:S-drag-drop.2/file-on-dependencies-stays",
+  "drag-drop:over Dependencies the pointer is not-allowed": "step:S-drag-drop.2/dependencies-not-allowed",
+  "drag-drop:a folder dropped on its own subfolder stays": "step:S-drag-drop.2/folder-on-own-subfolder-stays",
+  "drag-drop:over its own subfolder the pointer is not-allowed, no highlight": "step:S-drag-drop.2/own-subfolder-not-allowed",
+  "drag-drop:Properties is collapsed": "step:S-drag-drop.2/properties-collapsed",
+  "drag-drop:hovering it while dragging opens it": "step:S-drag-drop.2/hover-opens-collapsed",
+  "drag-drop:Ctrl+click adds b.txt and c.txt to the selection": "step:S-drag-drop.2/ctrl-click-adds-b-and-c",
+  "drag-drop:over a folder that takes them the effect is move and the folder is highlighted": "step:S-drag-drop.2/folder-takes-them-move-highlighted",
+  "drag-drop:three selected files moved into Target": "step:S-drag-drop.2/three-moved-into-target",
+  "drag-drop:the fourth stayed": "step:S-drag-drop.2/fourth-stayed",
+  "drag-drop:a row dragged while another is selected moves alone": "step:S-drag-drop.3/unselected-row-moves-alone",
+  "drag-drop:the click put the caret in the input (nothing selected)": "step:S-drag-drop.3/click-put-caret-in-input",
+  "drag-drop:the mouse drag selected text in the input": "step:S-drag-drop.3/mouse-drag-selected-text",
+  "drag-drop:and started no drag of the row": "step:S-drag-drop.3/started-no-drag-of-the-row",
+  "drag-drop:the input is still open": "step:S-drag-drop.3/input-still-open",
+  "drag-drop:Escape leaves the file where and as it was": "step:S-drag-drop.3/escape-leaves-the-file",
+  "drag-drop:${theme}: Pages is the drop target while hovered": "step:S-drag-drop.4/theme-pages-is-drop-target",
+  "drag-drop:${theme}: its background is list.dropBackground": "step:S-drag-drop.4/theme-background-is-drop-background",
+  "drag-drop:${theme}: it differs from a plain row's": "step:S-drag-drop.4/theme-differs-from-plain-row",
+  "drag-drop:${theme}: the highlight stands out from the view (contrast at least 1.1:1)": "step:S-drag-drop.4/theme-highlight-stands-out",
+  "drag-drop-solution-nodes:Shop.Worker is in the tests folder now": "step:S-drag-drop.8/worker-in-tests",
+  "drag-drop-solution-nodes:the file keeps its lines (only the moved one changed place)": "step:S-drag-drop.8/file-keeps-its-lines",
+  "drag-drop-solution-nodes:README.md is in the src folder now": "step:S-drag-drop.8/readme-in-src",
+  "drag-drop-solution-nodes:dotnet build Contoso.slnx still works": "step:S-drag-drop.8/dotnet-build-still-works",
+  "drag-drop-solution-nodes:docs onto src (which has a docs) is refused with a message": "step:S-drag-drop.16/taken-name-refused",
+  "drag-drop-solution-nodes:and Contoso.sln is byte-identical": "step:S-drag-drop.16/sln-byte-identical",
+  "drag-drop-solution-nodes:Shop.Core.Tests is in docs now": "step:S-drag-drop.16/core-tests-in-docs",
+  "drag-drop-solution-nodes:tests (with its projects) is in docs now": "step:S-drag-drop.16/tests-in-docs",
+  "drag-drop-solution-nodes:and back at the root": "step:S-drag-drop.16/back-at-the-root",
+  "drag-drop-solution-nodes:README.md is a solution item of tests now": "step:S-drag-drop.16/readme-item-of-tests",
+  "drag-drop-solution-nodes:only NestedProjects and SolutionItems lines changed (CRLF kept)": "step:S-drag-drop.16/only-nested-and-items-changed",
+  "drag-drop-solution-nodes:the inner docs is still in src": "step:S-drag-drop.16/inner-docs-still-in-src",
+  "drag-opens-target:[${label}] wwwroot is collapsed": [
+    "step:S-drag-drop.5/wwwroot-is-collapsed",
+    "step:S-drag-drop.14/wwwroot-is-collapsed"
+  ],
+  "drag-opens-target:[${label}] a file dropped onto the collapsed folder opens it": [
+    "step:S-drag-drop.5/file-dropped-opens-collapsed",
+    "step:S-drag-drop.14/file-dropped-opens-collapsed"
+  ],
+  "drag-opens-target:[${label}] and the file is selected a moment later": [
+    "step:S-drag-drop.5/file-selected-a-moment-later",
+    "step:S-drag-drop.14/file-selected-a-moment-later"
+  ],
+  "drag-opens-target:[${label}] collapsing the target right after the drop keeps it collapsed": [
+    "step:S-drag-drop.5/collapsing-target-keeps-collapsed",
+    "step:S-drag-drop.14/collapsing-target-keeps-collapsed"
+  ],
+  "drag-opens-target:[${label}] tests starts collapsed": [
+    "step:S-drag-drop.6/tests-starts-collapsed",
+    "step:S-drag-drop.15/tests-starts-collapsed"
+  ],
+  "drag-opens-target:[${label}] a project dropped onto the collapsed folder opens it": [
+    "step:S-drag-drop.6/project-dropped-opens-collapsed",
+    "step:S-drag-drop.15/project-dropped-opens-collapsed"
+  ],
+  "drag-opens-target:[${label}] and the moved project is selected": [
+    "step:S-drag-drop.6/moved-project-selected",
+    "step:S-drag-drop.15/moved-project-selected"
+  ],
+  "drag-opens-target:[${label}] two projects dropped at once: the folder opens and both are selected": [
+    "step:S-drag-drop.6/two-projects-open-and-selected",
+    "step:S-drag-drop.15/two-projects-open-and-selected"
+  ],
+  "drag-opens-target:[${label}] a solution folder with projects dropped onto the collapsed folder: it opens and the folder is selected": [
+    "step:S-drag-drop.6/solution-folder-opens-and-selected",
+    "step:S-drag-drop.15/solution-folder-opens-and-selected"
+  ],
+  "drag-opens-target:A, B and C are open": "step:S-drag-drop.7/a-b-c-open",
+  "drag-opens-target:A moved into Z (Z is open)": "step:S-drag-drop.7/a-moved-into-z",
+  "drag-opens-target:A stays open": "step:S-drag-drop.7/a-stays-open",
+  "drag-opens-target:B stays open, and C": "step:S-drag-drop.7/b-and-c-stay-open",
+  "drag-opens-target:and the README.md below C shows": "step:S-drag-drop.7/readme-below-c-shows",
+  "project-rename:${format}: Shop.Core.csproj is now Shop.Domain.csproj": [
+    "step:S-drag-drop.9/core-is-now-domain",
+    "step:S-drag-drop.17/core-is-now-domain"
+  ],
+  "project-rename:${format}: the solution names it": [
+    "step:S-drag-drop.9/solution-names-it",
+    "step:S-drag-drop.17/solution-names-it"
+  ],
+  "project-rename:${format}: the five references follow": [
+    "step:S-drag-drop.9/five-references-follow",
+    "step:S-drag-drop.17/five-references-follow"
+  ],
+  "project-rename:${format}: the tree shows Shop.Domain": [
+    "step:S-drag-drop.9/tree-shows-domain",
+    "step:S-drag-drop.17/tree-shows-domain"
+  ],
+  "project-rename:${format}: dotnet sln list names Shop.Domain.csproj": [
+    "step:S-drag-drop.9/dotnet-sln-list-names-domain",
+    "step:S-drag-drop.17/dotnet-sln-list-names-domain"
+  ],
+  "project-rename:${format}: an error says the rename failed": [
+    "step:S-drag-drop.9/error-says-rename-failed",
+    "step:S-drag-drop.17/error-says-rename-failed"
+  ],
+  "project-rename:${format}: nothing changed on disk (Shop.Worker.csproj kept, the solution as it was)": [
+    "step:S-drag-drop.9/nothing-changed-on-disk",
+    "step:S-drag-drop.17/nothing-changed-on-disk"
+  ],
+  "project-rename:${format}: the tree still shows Shop.Worker": [
+    "step:S-drag-drop.9/tree-still-shows-worker",
+    "step:S-drag-drop.17/tree-still-shows-worker"
+  ],
+  "project-rename:${format}: an error says the rename failed#2": [
+    "step:S-drag-drop.9/error-says-rename-failed-2",
+    "step:S-drag-drop.17/error-says-rename-failed-2"
+  ],
+  "project-rename:${format}: everything is put back (project file, solution, references)": [
+    "step:S-drag-drop.9/everything-put-back",
+    "step:S-drag-drop.17/everything-put-back"
+  ],
+  "project-rename:${format}: the tree still shows Shop.Domain": [
+    "step:S-drag-drop.9/tree-still-shows-domain",
+    "step:S-drag-drop.17/tree-still-shows-domain"
+  ],
+  "project-rename:${format}: the solution file is locked": [
+    "step:S-drag-drop.10/solution-file-is-locked",
+    "step:S-drag-drop.18/solution-file-is-locked"
+  ],
+  "project-rename:${format}: locked: an error says the rename failed": [
+    "step:S-drag-drop.10/locked-error-says-rename-failed",
+    "step:S-drag-drop.18/locked-error-says-rename-failed"
+  ],
+  "project-rename:${format}: locked: nothing changed on disk": [
+    "step:S-drag-drop.10/locked-nothing-changed-on-disk",
+    "step:S-drag-drop.18/locked-nothing-changed-on-disk"
+  ],
+  "project-rename:${format}: free again: the rename goes through": [
+    "step:S-drag-drop.10/free-again-rename-goes-through",
+    "step:S-drag-drop.18/free-again-rename-goes-through"
+  ],
+  "sln-grammar:${theme}: ${word} is highlighted": "step:S-drag-drop.13/word-is-highlighted",
+  "sln-grammar:${theme}: a GUID has another colour than the keyword Global": "step:S-drag-drop.13/guid-other-colour-than-global",
+  "sln-grammar:the status bar's language is \"Solution File\"": "step:S-drag-drop.13/status-bar-language-solution-file",
+  "sln-grammar:the profile starts in a dark theme": "step:S-drag-drop.13/profile-starts-dark",
+  "sln-grammar:the window turned to the light theme": "step:S-drag-drop.13/window-turned-light",
+  "solution-filter-paths:${format}: Shop.slnf opens: \"Shop (2 of ${total} projects)\"": [
+    "step:S-drag-drop.11/shop-slnf-opens-2-of-9",
+    "step:S-drag-drop.19/shop-slnf-opens-2-of-9"
+  ],
+  "solution-filter-paths:${format}: Shop.Worker added to Shop.slnf outside: \"Shop (3 of ${total} projects)\"": [
+    "step:S-drag-drop.11/worker-added-outside-3-of-9",
+    "step:S-drag-drop.19/worker-added-outside-3-of-9"
+  ],
+  "solution-filter-paths:${format}: Shop.Worker unloaded": [
+    "step:S-drag-drop.11/worker-unloaded",
+    "step:S-drag-drop.19/worker-unloaded"
+  ],
+  "solution-filter-paths:${format}: Build wrote the temporary build filter": [
+    "step:S-drag-drop.11/build-wrote-temporary-filter",
+    "step:S-drag-drop.19/build-wrote-temporary-filter"
+  ],
+  "solution-filter-paths:${format}: its projects are written with backslashes, as Visual Studio writes them": [
+    "step:S-drag-drop.11/build-filter-backslashes",
+    "step:S-drag-drop.19/build-filter-backslashes"
+  ],
+  "solution-filter-paths:${format}: it lists Shop.Web and Shop.Core, not Shop.Worker": [
+    "step:S-drag-drop.11/build-filter-lists-web-core-not-worker",
+    "step:S-drag-drop.19/build-filter-lists-web-core-not-worker"
+  ],
+  "solution-filter-paths:${format}: MSBuild accepts the build filter (dotnet restore, no MSB5028)": [
+    "step:S-drag-drop.11/msbuild-accepts-build-filter",
+    "step:S-drag-drop.19/msbuild-accepts-build-filter"
+  ],
+  "solution-filter-paths:${format}: Web.slnf is written": [
+    "step:S-drag-drop.11/web-slnf-written",
+    "step:S-drag-drop.19/web-slnf-written"
+  ],
+  "solution-filter-paths:${format}: Web.slnf names its projects with backslashes": [
+    "step:S-drag-drop.11/web-slnf-backslashes",
+    "step:S-drag-drop.19/web-slnf-backslashes"
+  ],
+  "solution-filter-paths:${format}: MSBuild accepts Web.slnf (dotnet restore, no MSB5028)": [
+    "step:S-drag-drop.11/msbuild-accepts-web-slnf",
+    "step:S-drag-drop.19/msbuild-accepts-web-slnf"
+  ]
+}
