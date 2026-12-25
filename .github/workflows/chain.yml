@@ -60,9 +60,10 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request ends its run still going; dispatches and pushes to master each run to the end
+# A new push to a pull request ends its run still going; dispatches and pushes to master each run to the end (the system in the group:
+# playwright.yml calls this file once per system in one run, and those two must not wait for each other)
 concurrency:
-  group: chain-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: chain-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.run_id, inputs.os) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
