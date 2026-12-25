@@ -4,6 +4,7 @@ import * as path from 'path';
 import { sln } from '../../core/utils';
 import { shouldSkipDirectory } from '../../core/constants';
 import { t } from '../../core/i18n';
+import { logger } from '../../core/logger';
 import { takePendingOpen } from './pendingOpen';
 import { findProjectFiles } from './tempSolution';
 import { isSolutionFilter } from './solutionFilter';
@@ -15,6 +16,7 @@ export type DiscoveredSolution =
     | { kind: 'temporary'; key: string; name: string; projects: string[] };
 
 const SELECTED_KEY = 'shinobi.solution.selected';
+const log = logger('SolutionDiscovery');
 
 export class SolutionDiscovery {
     private static state: vscode.Memento | undefined;
@@ -172,6 +174,7 @@ export class SolutionDiscovery {
         if (this.asking?.offered === offered) {
             return this.asking.answer;
         }
+        log.info(`Several solutions, asking which one: ${found.join(', ')} (closed before: ${this.dismissed?.split('\n').join(', ') ?? 'none'})`);
         const answer = this.ask(found, offered);
         this.asking = { offered, answer };
         try {
@@ -188,6 +191,7 @@ export class SolutionDiscovery {
         if (selected) {
             await this.remember(selected);
         } else {
+            log.info('The pick of the solution was closed without a choice: not asked again for the same solutions');
             this.dismissed = offered;
         }
         return selected;

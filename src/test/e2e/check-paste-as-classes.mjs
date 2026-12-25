@@ -54,21 +54,23 @@ try {
         await openFile('Models.cs');
         const special = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: /^Paste Special$/ }) }).last();
         // The menu is built when it opens: right after the file opened its C# context may not be there yet (Windows CI, run 51750909277,
-        // the first menu had no Paste Special, the one of the XML part later had it): opened again until it has it, up to 30 s
+        // the first menu had no Paste Special), and a menu that had it closed again before the hover (run 51767686614, something took the
+        // focus while the C# extension started): opened again until its submenu shows, up to 60 s
         let found = false;
-        for (const end = Date.now() + 30000; !found && Date.now() < end;) {
+        let labels = [];
+        const submenu = win.locator('.context-view .monaco-menu:visible').nth(1);
+        for (const end = Date.now() + 60000; labels.length < 2 && Date.now() < end;) {
+            await win.keyboard.press('Escape');
             await openContextMenu(win, editorText());
-            found = await special.waitFor({ timeout: 5000 }).then(() => true, () => false);
-            if (!found) await win.keyboard.press('Escape');
+            if (!await special.waitFor({ timeout: 5000 }).then(() => true, () => false)) continue;
+            found = true;
+            await win.waitForTimeout(600); // deliberate: a menu ignores the hover right after it opened (the mouse-up of the right-click)
+            if (!await special.hover({ timeout: 5000 }).then(() => true, () => false)) continue;
+            await win.keyboard.press('ArrowRight');
+            labels = await until(async () => (await submenu.locator('.action-label').allTextContents()).length >= 2, 10)
+                ? (await submenu.locator('.action-label').allTextContents()).map(label => label.trim()).filter(Boolean) : [];
         }
         check('the editor context menu has Paste Special', found);
-        if (!found) return;
-        await win.waitForTimeout(600); // deliberate: a menu ignores the hover right after it opened (the mouse-up of the right-click)
-        await special.hover();
-        await win.keyboard.press('ArrowRight');
-        const submenu = win.locator('.context-view .monaco-menu:visible').nth(1);
-        const labels = await until(async () => (await submenu.locator('.action-label').allTextContents()).length >= 2, 10)
-            ? (await submenu.locator('.action-label').allTextContents()).map(label => label.trim()).filter(Boolean) : [];
         check('with Paste JSON As Classes and Paste XML As Classes', labels.includes('Paste JSON As Classes') && labels.includes('Paste XML As Classes'), JSON.stringify(labels));
         for (let i = 0; i < 3; i++) await win.keyboard.press('Escape');
     });

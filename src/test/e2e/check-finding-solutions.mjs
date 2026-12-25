@@ -196,13 +196,21 @@ await part('two solutions: Escape on the pick, not asked again on a refresh', as
         const listed = async () => (await quickItems(win)).some(i => /Beta\.slnx/.test(i));
         if (!await until(listed, 15) && (await tab.getAttribute('aria-expanded')) !== 'true') await tab.click();
         check('two solutions: the pick shows', await until(listed, 30));
+        // Escape where the pick has the focus (Windows CI, run 51767686614: the pick was there after the change; an Escape that went
+        // elsewhere would leave it open): pressed again in its input while it shows
+        const pickShown = () => win.locator('.quick-input-widget').isVisible().catch(() => false);
         await win.keyboard.press('Escape');
+        for (let i = 0; i < 3 && !await until(async () => !await pickShown(), 3); i++) {
+            console.log('      the pick still shows after Escape: Escape in its input');
+            await win.locator('.quick-input-widget .quick-input-box input').click({ timeout: 2000 }).catch(() => {});
+            await win.keyboard.press('Escape');
+        }
         check('Escape: the Solution Explorer shows its empty state', !!await emptySolutionExplorer(win));
         // a project file and a solution file change: the tree refreshes; the pick must not come back
         writeFileSync(join(ws.folder, 'Alpha/Alpha.csproj'), readFileSync(join(ws.folder, 'Alpha/Alpha.csproj'), 'utf8').replace('</Project>', '<!-- changed -->\n</Project>'));
         slnx(ws.folder, 'Beta.slnx', ['Beta/Beta.csproj', 'Alpha/Alpha.csproj']);
         const back = await until(() => win.locator('.quick-input-widget').isVisible(), 10);
-        check('a changed project or solution file does not bring the pick back', !back, JSON.stringify(await quickItems(win)));
+        check('a changed project or solution file does not bring the pick back', !back, `${JSON.stringify(await quickItems(win))}${back ? `\n${discoveryLog(ws.work)}` : ''}`);
         if (back) await win.keyboard.press('Escape');
         // a third solution appears: asked again, with it
         slnx(ws.folder, 'Gamma.slnx', ['Alpha/Alpha.csproj']);
@@ -212,6 +220,20 @@ await part('two solutions: Escape on the pick, not asked again on a refresh', as
         check('picking Gamma opens it', await waitForRoot(win, 'Gamma'));
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
+
+/** The extension log's lines of the solution discovery (which pick was shown, and why), for a failure's detail */
+function discoveryLog(work) {
+    const lines = [];
+    const walk = dir => {
+        for (const entry of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name.endsWith('.log') && /shinobi/i.test(full)) lines.push(...readFileSync(full, 'utf8').split('\n').filter(line => /SolutionDiscovery|Several solutions|closed without a choice/.test(line)));
+        }
+    };
+    walk(join(work, 'profile', 'logs'));
+    return lines.join('\n') || '(no discovery lines in the logs)';
+}
 
 /** Creates a solution with the wizard of .NET: Create New Project... (Console App); `sameDirectory` ticks the layout box. Returns the location shown */
 async function createNewProject(win, name, { sameDirectory = false, start } = {}) {

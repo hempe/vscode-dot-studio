@@ -56,14 +56,23 @@ async function start(folder, solution) {
     return started;
 }
 const recentTitle = '.NET: Recent Projects and Solutions...';
+/**
+ * Runs Recent Projects and Solutions... and returns the list's rows once they are its own: right after Enter the palette can still show
+ * its command rows (Windows CI read ".NET: Recent Projects and Solutions..." as the list, run 51767686614)
+ */
+async function openRecentList(win) {
+    await runCommand(win, recentTitle);
+    let items = [];
+    await until(async () => { items = await quickItems(win); return items.length > 0 && !items.some(item => item.startsWith('.NET: ')); }, 15);
+    return items;
+}
 
 await part('opening solutions fills the list; picking one in another folder opens it there', async () => {
     const first = await start(alpha.folder, 'Alpha');
     await first.app.close();
     const { app, win } = await start(beta.folder, 'Beta');
     try {
-        await runCommand(win, recentTitle);
-        const items = await quickItems(win);
+        const items = await openRecentList(win);
         check('the list: Beta (opened last) first, then Alpha, each with its folder',
             items.length === 2 && items[0].startsWith('Beta.slnx') && items[0].includes(beta.folder) && items[1].startsWith('Alpha.slnx') && items[1].includes(alpha.folder),
             JSON.stringify(items));
@@ -94,8 +103,7 @@ await part("the toolbar's ... menu; the x button takes an entry off", async () =
         await betaRow.locator('.action-label.codicon-close').click();
         check('the x button takes Beta off the open list', await until(async () => (await quickItems(win)).length === 1, 10), JSON.stringify(await quickItems(win)));
         await win.keyboard.press('Escape');
-        await runCommand(win, recentTitle);
-        const again = await quickItems(win);
+        const again = await openRecentList(win);
         check('and it stays off', again.length === 1 && again[0].startsWith('Alpha.slnx'), JSON.stringify(again));
         await win.keyboard.press('Escape');
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
@@ -111,8 +119,7 @@ const listRow = async (win, name) => {
 await part('Pin to Top keeps an entry first; the window button opens one in a new window', async () => {
     const { app, win } = await start(beta.folder, 'Beta');
     try {
-        await runCommand(win, recentTitle);
-        const before = await quickItems(win);
+        const before = await openRecentList(win);
         check('Beta (opened last) is first before pinning', before[0]?.startsWith('Beta.slnx') && before[1]?.startsWith('Alpha.slnx'), JSON.stringify(before));
         const alphaRow = await listRow(win, 'Alpha.slnx');
         await alphaRow?.hover();
@@ -122,8 +129,7 @@ await part('Pin to Top keeps an entry first; the window button opens one in a ne
         await pinnedRow?.hover();
         check('and its button says Unpin', await pinnedRow?.locator('.action-label.codicon-pinned').count() > 0);
         await win.keyboard.press('Escape');
-        await runCommand(win, recentTitle);
-        const again = await quickItems(win);
+        const again = await openRecentList(win);
         check('the next time Alpha is still first', again[0]?.startsWith('Alpha.slnx') && again.some(item => item.startsWith('Beta.slnx')), JSON.stringify(again));
         const row = await listRow(win, 'Alpha.slnx');
         await row?.hover();
@@ -169,16 +175,14 @@ await part('an entry whose file is gone asks; Remove from List takes it off', as
     renameSync(alpha.file, join(alpha.folder, 'Alpha.slnx.moved'));
     const { app, win } = await start(empty);
     try {
-        await runCommand(win, recentTitle);
-        const items = await quickItems(win);
+        const items = await openRecentList(win);
         check('the list still has Alpha', items[0]?.startsWith('Alpha.slnx'), JSON.stringify(items));
         const widget = await quickInput(win);
         await widget.locator('.quick-input-list .monaco-list-row').first().click();
         const asked = await modal(win, 20);
         check('opening it says the file no longer exists and offers to remove it', !!asked && /no longer exists/.test(asked.text) && asked.buttons.includes('Remove from List'), asked?.text);
         if (asked) await asked.press('Remove from List');
-        await runCommand(win, recentTitle);
-        const left = await quickItems(win);
+        const left = await openRecentList(win);
         check('Alpha is off the list, Beta is left', left.length === 1 && left[0].startsWith('Beta.slnx'), JSON.stringify(left));
         const betaRow = await listRow(win, 'Beta.slnx');
         await betaRow?.hover();
