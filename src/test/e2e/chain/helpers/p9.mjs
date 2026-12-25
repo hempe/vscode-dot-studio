@@ -199,16 +199,17 @@ export const responseTabText = async (win, source) => (await win.locator('.edito
     .filter({ has: win.locator('.tab.active', { hasText: `Response ${source}` }) })
     .locator('.monaco-editor .view-lines').allInnerTexts().catch(() => [])).join('\n').replace(/\u00a0/g, ' ');
 
-/** Opens `name` by Quick Open and clicks its first "Send request" lens */
+/** Opens the workspace file `name` by its full path in Quick Open and clicks its first "Send request" lens */
 export async function openAndSend(ctx, name) {
     const { win, L } = ctx;
     // A file written just before: Quick Open's file search may not know it yet ("No matching results" for big.http in the full web
-    // lane on Linux, P9-fix run 1). Quick Open is closed and opened again, which searches again (at most 3 times)
+    // lane on Linux, P9-fix run 1, and for big.http and cert-localhost.http on Windows). Its full path is typed: Quick Open looks an
+    // absolute path up on disk, not in its index. And Quick Open is closed and opened again, which searches again (at most 3 times)
     for (let attempt = 1; ; attempt++) {
         await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
         await win.keyboard.press('Control+p');
         if (!await L.quickInput(win)) throw new Error('Quick Open did not open');
-        await win.keyboard.type(name);
+        await win.keyboard.type(ctx.at(name));
         try {
             await L.pickQuick(win, new RegExp(`^${name.replace(/\./g, '\\.')}\\b`), attempt < 3 ? 10 : 15);
             break;
