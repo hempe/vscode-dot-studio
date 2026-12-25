@@ -39,7 +39,7 @@ const builds = async ctx => {
     return { ok: r.code === 0 && /Build succeeded/i.test(r.out) && !/ error /i.test(r.out), out: r.out.slice(-1500) };
 };
 /** The text spans of the editor drawn with a wavy underline */
-const wavy = ctx => ctx.win.locator('.editor-instance .view-lines span').evaluateAll(spans => spans
+const wavy = ctx => ctx.win.locator('.editor-group-container.active .editor-instance .view-lines span').evaluateAll(spans => spans
     .filter(span => !span.querySelector('span') && getComputedStyle(span).textDecorationStyle === 'wavy' && getComputedStyle(span).textDecorationLine.includes('underline'))
     .map(span => span.textContent));
 /** Puts the cursor at the start of the first match of the text (Find, then Escape and Left) */
@@ -59,7 +59,7 @@ async function open(ctx, name) {
     await win.keyboard.type(name);
     await ctx.waitFor(async () => await win.locator('.quick-input-widget .monaco-list-row').filter({ hasText: name }).count() > 0, 10, 200);
     await win.keyboard.press('Enter');
-    await win.locator('.editor-instance .view-lines').first().waitFor({ timeout: 20000 });
+    await win.locator('.editor-group-container.active .editor-instance .view-lines').first().waitFor({ timeout: 20000 });
     await ctx.waitFor(async () => (await ctx.L.editorTabs(win)).some(t => t.includes(name)), 10, 200);
 }
 /** The wavy spans, once all of `expected` are underlined (or after `seconds`) */
@@ -71,7 +71,7 @@ async function underlined(ctx, expected, seconds = 90) {
 /** The text of the hover over the last span with exactly this text (an underlined version is a span of its own) */
 async function hoverOnSpan(ctx, text) {
     const { win } = ctx;
-    const span = win.locator('.editor-instance .view-lines span', { hasText: new RegExp(`^${text.replace(/\./g, '\\.')}$`) }).last();
+    const span = win.locator('.editor-group-container.active .editor-instance .view-lines span', { hasText: new RegExp(`^${text.replace(/\./g, '\\.')}$`) }).last();
     const box = await span.boundingBox();
     await win.mouse.move(box.x + 4, box.y + box.height / 2, { steps: 3 });
     let shown = '';
@@ -84,7 +84,7 @@ async function hoverOnSpan(ctx, text) {
 async function hoverOn(ctx, text, until = /available/) {
     const { win } = ctx;
     // the mouse on the span that has the text (a version without underline shares its span with the quotes)
-    const span = win.locator('.editor-instance .view-lines span', { hasText: new RegExp(text.replace(/\./g, '\\.')) }).last();
+    const span = win.locator('.editor-group-container.active .editor-instance .view-lines span', { hasText: new RegExp(text.replace(/\./g, '\\.')) }).last();
     const box = await span.boundingBox().catch(() => null);
     let shown = '';
     if (box) {
@@ -93,7 +93,7 @@ async function hoverOn(ctx, text, until = /available/) {
         await win.mouse.move(5, 500);
         if (until.test(shown)) return shown;
     }
-    await win.locator('.editor-instance .view-lines').first().click();
+    await win.locator('.editor-group-container.active .editor-instance .view-lines').first().click();
     await cursorAt(ctx, text);
     await win.keyboard.press('ArrowRight');
     for (let i = 0; i < 10 && !until.test(shown); i++) {
@@ -702,7 +702,7 @@ export default {
             run: async ctx => {
                 const { win, L } = ctx;
                 if (!(await L.editorTabs(win)).some(t => /Directory\.Packages\.props/.test(t))) await open(ctx, 'Directory.Packages.props');
-                await win.locator('.editor-instance .view-lines').first().click();
+                await win.locator('.editor-group-container.active .editor-instance .view-lines').first().click();
                 await cursorAt(ctx, '3.1.1');
                 await win.keyboard.press('Control+.');
                 const widget = win.locator('.action-widget');
@@ -739,7 +739,7 @@ export default {
                 await ctx.waitFor(async () => (opened = await wavy(ctx)).length > 0, 15, 1000);
                 ctx.record('directory-packages-props-opened-afterwards-has-no-underline', opened.length === 0, JSON.stringify(opened));
                 const shown = await hoverOn(ctx, '3.1.1', /Serilog/);
-                ctx.record('its-hover-has-no-newer-version', /Serilog/.test(shown) && !/available/.test(shown), shown || `no hover; the editor: ${(await ctx.win.locator('.editor-instance .view-lines').first().innerText().catch(() => '')).slice(0, 300)}`);
+                ctx.record('its-hover-has-no-newer-version', /Serilog/.test(shown) && !/available/.test(shown), shown || `no hover; the editor: ${(await ctx.win.locator('.editor-group-container.active .editor-instance .view-lines').first().innerText().catch(() => '')).slice(0, 300)}`);
                 await fresh(ctx);
             },
             expect: recorded(['with-the-setting-on-legacy-csproj-polly-8-0-0-is-underlined', 'turned-off-the-csproj-underline-goes', 'directory-packages-props-opened-afterwards-has-no-underline', 'its-hover-has-no-newer-version']),
