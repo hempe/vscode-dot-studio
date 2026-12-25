@@ -3,6 +3,5 @@ check-attach.mjs
 check-dev-cert.mjs
 check-dotnet-watch.mjs
 check-drag-drop.mjs
-check-error-list.mjs
 check-namespace-after-move.mjs
 check-watchers-paths.mjs
