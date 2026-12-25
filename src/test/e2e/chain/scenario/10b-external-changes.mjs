@@ -111,6 +111,8 @@ export default {
                 // evaluated anew: the collapse below)
                 writeFileSync(join(apiCatalog, 'Temp.cs'), 'namespace Shop.Api.Catalog;\n\npublic class Temp { }\n');
                 const tree = await ctx.tree();
+                // the tree drawn again for the new file before the rows are clicked (a click during the redraw was lost: r2, 10.8)
+                await ctx.L.settle(ctx.win, tree, 2000);
                 await collapseAll(ctx, tree);
                 await ctx.L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Orders']);
                 await ctx.L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Pricing', 'Discounts']);
