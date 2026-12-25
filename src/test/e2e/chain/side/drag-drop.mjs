@@ -717,17 +717,25 @@ const tokens = win => win.locator('.editor-group-container.active .monaco-editor
     foreground: getComputedStyle(lines).color,
     spans: [...lines.querySelectorAll('.view-line > span > span')].map(span => ({ text: span.textContent.replace(/\u00a0/g, ' '), cls: span.className, color: getComputedStyle(span).color })),
 }));
-/** All token spans of the file: the top, then scrolled to the end (the editor renders the visible lines only) */
+/** All token spans of the file: the top, then a page further each time to the end (the editor renders the visible lines only; with
+ *  the chain's window the lines between the first and the last page, Global among them, were in neither) */
 async function allTokens(ctx) {
     const { win } = ctx;
     await win.keyboard.press('Control+Home');
     await ctx.waitFor(async () => (await tokens(win)).spans.length > 0, 5, 100);
-    const top = await tokens(win);
-    await win.keyboard.press('Control+End');
-    await ctx.waitFor(async () => json((await tokens(win)).spans) !== json(top.spans), 5, 100);
-    const bottom = await tokens(win);
+    const first = await tokens(win);
+    const spans = [...first.spans];
+    let last = json(first.spans);
+    for (let page = 0; page < 20; page++) {
+        await win.keyboard.press('PageDown');
+        const moved = await ctx.waitFor(async () => json((await tokens(win)).spans) !== last, 2, 100);
+        if (!moved) break;
+        const now = await tokens(win);
+        spans.push(...now.spans);
+        last = json(now.spans);
+    }
     await win.keyboard.press('Control+Home');
-    return { foreground: top.foreground, spans: [...top.spans, ...bottom.spans] };
+    return { foreground: first.foreground, spans };
 }
 const WORDS = {
     Global: span => span.text.trim() === 'Global',
