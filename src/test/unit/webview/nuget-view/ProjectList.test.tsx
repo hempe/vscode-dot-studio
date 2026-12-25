@@ -115,3 +115,26 @@ describe('ProjectList: the version each project uses', () => {
         });
     });
 });
+
+describe('ProjectList: a package referenced per target framework (#116)', () => {
+    const lib = {
+        name: 'Lib', path: '/repo/Lib/Lib.csproj', framework: 'net8.0', packages: [{
+            id: 'Polly', currentVersion: '8.0.0', projectPath: '/repo/Lib/Lib.csproj', projectName: 'Lib',
+            frameworkRows: [{ frameworks: ['net8.0'], version: '8.0.0' }, { frameworks: ['net10.0'] }],
+        }] as never,
+    };
+
+    it('shows a line per framework with its version, a checkbox each, also for the only project', () => {
+        const selected: Set<string>[] = [];
+        render(<ProjectList selectedPackage={pkg('Polly')} projects={[lib]} selectedProjects={new Set([lib.path])} setSelectedProjects={next => selected.push(next)} />);
+        expect(screen.getByText('net8.0')).toBeTruthy();
+        expect(screen.getByText('v8.0.0')).toBeTruthy();
+        expect(screen.getByText('Not installed')).toBeTruthy();
+        const net8 = screen.getByRole('checkbox', { name: 'Lib, net8.0' }) as HTMLInputElement;
+        const net10 = screen.getByRole('checkbox', { name: 'Lib, net10.0' }) as HTMLInputElement;
+        // The project selects the frameworks that have the package
+        expect([net8.checked, net10.checked]).toEqual([true, false]);
+        fireEvent.click(net10);
+        expect([...selected[0]].sort()).toEqual(['/repo/Lib/Lib.csproj|net10.0', '/repo/Lib/Lib.csproj|net8.0']);
+    });
+});

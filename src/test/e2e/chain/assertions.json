@@ -2803,6 +2803,24 @@
         "nuget-manager:a violation made on purpose is heard (so none were missed)"
       ]
     },
+    "nuget-per-framework": {
+      "file": "src/test/e2e/check-nuget-per-framework.mjs",
+      "ids": [
+        "nuget-per-framework:Consolidate does not list Serilog (App 4.0.0, Lib 3.1.1 for net8.0 and 4.0.0 for the other)",
+        "nuget-per-framework:Serilog: net8.0 v3.1.1, ${modern} v4.0.0",
+        "nuget-per-framework:Polly: net8.0 v8.0.0, ${modern} Not installed",
+        "nuget-per-framework:the frameworks that have Polly are ticked, the other is not",
+        "nuget-per-framework:Lib.csproj: only net8.0's Polly is 8.1.0, nothing else changed",
+        "nuget-per-framework:the list shows net8.0 v8.1.0",
+        "nuget-per-framework:Lib.csproj: Polly 8.2.0 in the ${modern} ItemGroup, net8.0 keeps 8.1.0, two references",
+        "nuget-per-framework:no Polly without a condition",
+        "nuget-per-framework:the list shows both versions",
+        "nuget-per-framework:Lib.csproj: net8.0's Polly is 8.2.0 in its own ItemGroup, still one reference per framework",
+        "nuget-per-framework:Lib.csproj: net8.0's Serilog is gone, ${modern}'s 4.0.0 stays",
+        "nuget-per-framework:the list shows Serilog for the other framework only",
+        "nuget-per-framework:the solution builds with what the manager wrote"
+      ]
+    },
     "nuget-private-icons": {
       "file": "src/test/e2e/check-nuget-private-icons.mjs",
       "ids": [

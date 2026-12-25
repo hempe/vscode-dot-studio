@@ -87,6 +87,8 @@ export declare type InstallPackageCmd = {
          * other projects), `project` writes a VersionOverride ("Set for this project only"); see centralPackagePlan
          */
         readonly versionScope?: 'shared' | 'project'
+        /** A multi-targeted project chosen by framework rows (#116): by project path, the frameworks whose references change */
+        readonly frameworks?: Readonly<Record<string, readonly string[]>>
     }
 }
 
@@ -96,6 +98,8 @@ export declare type UnInstallPackageCmd = {
         readonly package: LocalNuGetPackage,
         readonly projects: string[],
         readonly includePrerelease: boolean
+        /** A multi-targeted project chosen by framework rows (#116): by project path, the frameworks whose references go */
+        readonly frameworks?: Readonly<Record<string, readonly string[]>>
     }
 }
 
@@ -186,10 +190,14 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     installPackage: {
         payload: is.object<InstallPackageCmd['payload']>({
             package: isPackage, projects: is.array(is.string), version: is.string, includePrerelease: is.boolean,
-            versionScope: is.optional(is.literal('shared', 'project')),
+            versionScope: is.optional(is.literal('shared', 'project')), frameworks: is.optional(is.record(is.array(is.string))),
         }),
     },
-    uninstallPackage: { payload: is.object<UnInstallPackageCmd['payload']>({ package: isPackage, projects: is.array(is.string), includePrerelease: is.boolean }) },
+    uninstallPackage: {
+        payload: is.object<UnInstallPackageCmd['payload']>({
+            package: isPackage, projects: is.array(is.string), includePrerelease: is.boolean, frameworks: is.optional(is.record(is.array(is.string))),
+        }),
+    },
     bulkUpdatePackages: {
         payload: is.object<BulkUpdatePackagesCmd['payload']>({ packages: is.array(isPackage), includePrerelease: is.boolean, size: is.optional(is.literal('patch', 'minor', 'major')) }),
     },

@@ -74,6 +74,10 @@ export class NuGetManagerService {
             const packageGroups = new Map<string, (BasicInstalledPackage & { projectInfo: ProjectInfo })[]>();
 
             for (const pkg of flatPackages) {
+                // Versions a project writes per framework differ on purpose (#116): Consolidate leaves that project's references as they are
+                if (pkg.frameworkRows) {
+                    continue;
+                }
                 const existingGroup = packageGroups.get(pkg.id) || [];
                 existingGroup.push(pkg);
                 packageGroups.set(pkg.id, existingGroup);
@@ -247,10 +251,12 @@ export class NuGetManagerService {
 
                 const existing = packageMap.get(pkg.id);
                 const versionInUse = (pkg as { version?: string }).version ?? pkg.currentVersion;
+                // A package referenced per framework (#116): each framework's version is in use (Updates looks at every one)
+                const inUse = pkg.frameworkRows ? pkg.frameworkRows.flatMap(row => row.version ? [row.version] : []) : versionInUse ? [versionInUse] : [];
 
                 if (existing) {
-                    if (versionInUse && !existing.versionsInUse.includes(versionInUse)) {
-                        existing.versionsInUse.push(versionInUse);
+                    for (const version of inUse.filter(version => !existing.versionsInUse.includes(version))) {
+                        existing.versionsInUse.push(version);
                     }
                     // Add project info to existing package
                     if (pkg.projectName) {
@@ -266,7 +272,7 @@ export class NuGetManagerService {
                     packageMap.set(pkg.id, {
                         ...pkg,
                         // currentVersion is already correct from pkg.currentVersion
-                        versionsInUse: versionInUse ? [versionInUse] : [],
+                        versionsInUse: [...new Set(inUse)],
                         projects: fullProjectInfo ? [fullProjectInfo] : []
                     });
                 }

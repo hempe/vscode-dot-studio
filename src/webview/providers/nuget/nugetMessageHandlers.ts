@@ -4,7 +4,7 @@ import { addSource, listManagedSources, removeSource, setSourceEnabled, sourcePr
 import { NuGetDataOptions, NuGetLists, NuGetManagerService } from '../../../services/nuget/nugetManagerService';
 import { SolutionService } from '../../../services/solution/solutionService';
 import { logger } from '../../../core/logger';
-import { LocalNuGetPackage } from '../../../types/nuget';
+import { InstalledPackage, LocalNuGetPackage } from '../../../types/nuget';
 import { sendToNuGetUi } from '../post';
 import { changePackageVersions, consolidatePackages, uninstallPackages } from '../../../services/nuget/centralPackageOperations';
 import { NuGetSourcesCmd, BulkConsolidatePackagesCmd, BulkUpdatePackagesCmd, InstallPackageCmd, SearchPackagesCmd, UnInstallPackageCmd } from '../../../types/nugetManager';
@@ -251,7 +251,7 @@ export async function handleInstallPackage(message: InstallPackageCmd, webview: 
         // Central Package Management edits Directory.Packages.props (asking when that reaches other projects);
         // projects without it go through dotnet add package
         const { cancelled, stopped, results } = await withCancel(webview, t('Installing {0}...', installPackage.id), signal => changePackageVersions(
-            [{ id: installPackage.id, version: installVersion, projects: installProjects }],
+            [{ id: installPackage.id, version: installVersion, projects: installProjects, ...(installData.frameworks ? { frameworks: installData.frameworks } : {}) }],
             installData.versionScope ?? 'shared', undefined, signal
         ));
         if (cancelled) {
@@ -323,7 +323,9 @@ export async function handleUninstallPackage(message: UnInstallPackageCmd, webvi
 
         // dotnet remove package per project; a global package is removed or opted out in the props/project files
         const { cancelled, stopped, results } = await withCancel(webview, t('Uninstalling {0}...', uninstallPackage.id),
-            signal => uninstallPackages(uninstallPackage.id, uninstallProjects, undefined, signal));
+            signal => uninstallData.frameworks
+                ? uninstallPackages(uninstallPackage.id, uninstallProjects, undefined, signal, uninstallData.frameworks)
+                : uninstallPackages(uninstallPackage.id, uninstallProjects, undefined, signal));
         if (cancelled) {
             if (stopped) {
                 vscode.window.showInformationMessage(t('Uninstalling {0} was cancelled; the project files are as they were.', uninstallPackage.id));
@@ -392,14 +394,18 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
         // One change per package (central versions are edited once, not once per project), one confirmation for all
         // Per project the newest version its reference allows, as Visual Studio offers: none for a blocked one ([3.0.0]), one inside a range
         const changes = packages.flatMap(pkg => {
-            const projects = context.type === 'project'
+            const entryIn = (project: { packages?: InstalledPackage[] } | undefined) => project?.packages?.find(installed => installed.id.toLowerCase() === pkg.id.toLowerCase());
+            // A project that references the package per framework (#116): each framework's version on its own, so a blocked one stays
+            const rowsIn = (projectPath: string) => entryIn(pkg.projects?.find(project => project.path === projectPath))?.frameworkRows;
+            const projects = (context.type === 'project'
                 ? [{ path: context.target, written: pkg.currentVersion }]
-                : (pkg.projects ?? []).map(project => ({
-                    path: project.path,
-                    written: project.packages?.find(installed => installed.id.toLowerCase() === pkg.id.toLowerCase())?.currentVersion ?? pkg.currentVersion,
-                }));
-            const byVersion = new Map<string, string[]>();
-            for (const { path: projectPath, written } of projects) {
+                : (pkg.projects ?? []).map(project => ({ path: project.path, written: entryIn(project)?.currentVersion ?? pkg.currentVersion })))
+                .flatMap(({ path: projectPath, written }): { path: string; written: string; frameworks?: string[] }[] => {
+                    const rows = rowsIn(projectPath)?.filter(row => row.version);
+                    return rows?.length ? rows.map(row => ({ path: projectPath, written: row.version!, frameworks: row.frameworks })) : [{ path: projectPath, written }];
+                });
+            const byVersion = new Map<string, { paths: string[]; frameworks: Record<string, string[]> }>();
+            for (const { path: projectPath, written, frameworks } of projects) {
                 // Update Patch / Update Minor (#171): the newest version of at most that size
                 const size = message.payload.size;
                 const version = size ? newestWithin(written, pkg.versions, message.payload.includePrerelease, size)
@@ -407,10 +413,19 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
                 // A version not known ('', none sent, a $(property)) is updated to the newest, as before; a known one only when that is newer
                 const known = !!written && /^\s*[[(\d]/.test(written);
                 if (version && !isBlockedVersion(written) && (!known || VersionUtils.isOutdated(written, version))) {
-                    byVersion.set(version, [...(byVersion.get(version) ?? []), projectPath]);
+                    const entry = byVersion.get(version) ?? { paths: [], frameworks: {} };
+                    if (!entry.paths.includes(projectPath)) {
+                        entry.paths.push(projectPath);
+                    }
+                    if (frameworks) {
+                        entry.frameworks[projectPath] = [...(entry.frameworks[projectPath] ?? []), ...frameworks];
+                    }
+                    byVersion.set(version, entry);
                 }
             }
-            return [...byVersion].map(([version, paths]) => ({ id: pkg.id, version, projects: paths }));
+            return [...byVersion].map(([version, { paths, frameworks }]) => ({
+                id: pkg.id, version, projects: paths, ...(Object.keys(frameworks).length > 0 ? { frameworks } : {}),
+            }));
         });
 
         // Show progress notification

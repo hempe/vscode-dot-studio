@@ -8,6 +8,15 @@
  */
 export type PackageVersionSource = 'project' | 'central' | 'override' | 'global';
 
+/**
+ * One row of a package that a multi-targeted project references per target framework (#116): the frameworks one reference of
+ * the project file is for, and its version; no version for a framework without a reference
+ */
+export interface FrameworkRow {
+    readonly frameworks: string[];
+    readonly version?: string;
+}
+
 // ============ BASIC TYPES (Internal Use Only) ============
 // These are intermediate types from dotnet CLI commands, before NuGet API enrichment
 
@@ -36,6 +45,8 @@ export interface BasicInstalledPackage {
     readonly versionFile?: string;
     /** The PackageReference is written in a props file (Directory.Build.props): no "Set for this project only" */
     readonly inherited?: true;
+    /** A multi-targeted project references the package per target framework, with versions that differ (#116) */
+    readonly frameworkRows?: FrameworkRow[];
 }
 
 /**

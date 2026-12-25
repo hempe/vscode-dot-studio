@@ -14,6 +14,8 @@ import { baseVersion, blockedVersion, isBlockedVersion } from './versionRange';
 import { changesOnlyItself, findVersionProperties, propertyEdit, propertyQuestion } from './versionProperties';
 import { pathKey } from '../project/items/projectItems';
 import { projectFileKind } from '../../parsers/projectKind';
+import { parseTargetFrameworks } from '../../parsers/targetFrameworks';
+import { frameworkRows } from './frameworkPackageReferences';
 import {
     ProjectState, VersionChangePlan, VersionScope, confirmationText, consolidationText, globalUninstallEdits, planConsolidate, planUninstall,
     planVersionChange,
@@ -120,13 +122,14 @@ export async function solutionProjectStates(include: readonly string[] = []): Pr
     const projects = [...(SolutionService.getActiveSolution()?.projects.values() ?? [])].filter(project => projectFileKind(project.projectPath) === 'dotnet');
     await Promise.all(projects.map(project => project.evaluateItems()));
     const states: ProjectState[] = projects.map(project => ({
-        name: project.name, path: project.projectPath, packages: ProjectItemsService.instance.packages(project.projectPath),
+        name: project.name, path: project.projectPath, packages: ProjectItemsService.instance.packages(project.projectPath), frameworks: project.frameworks,
     }));
     // A project the NuGet editor was opened for that is not in the solution
     for (const projectPath of include.filter(candidate => !states.some(state => state.path === candidate))) {
         states.push({
             name: path.basename(projectPath, path.extname(projectPath)), path: projectPath,
             packages: await ProjectItemsService.instance.evaluatePackages(projectPath),
+            frameworks: await parseTargetFrameworks(readText(projectPath) ?? '').catch(() => []),
         });
     }
     return states;
@@ -168,6 +171,41 @@ const readText = (file: string) => {
         return undefined;
     }
 };
+
+/**
+ * The project's references of the package per target framework (#116), when a multi-targeted project without CPM writes them so and
+ * they differ; undefined otherwise (the package is changed for the whole project, as before)
+ */
+function rowsOf(state: ProjectState | undefined, id: string) {
+    const reference = state?.packages?.references.find(candidate => candidate.id.toLowerCase() === id.toLowerCase());
+    if (!state || state.packages?.centrallyManaged || reference?.inherited || (state.frameworks?.length ?? 0) < 2) {
+        return undefined;
+    }
+    return frameworkRows(readText(state.path) ?? '', id, state.frameworks!);
+}
+
+/** Frameworks of `chosen` the project targets, compared without case, in the project's spelling */
+const ownFrameworks = (frameworks: readonly string[], chosen: readonly string[] | undefined) =>
+    frameworks.filter(framework => chosen?.some(candidate => candidate.toLowerCase() === framework.toLowerCase()));
+
+/**
+ * Install or update for a project whose references of the package are written per framework: the edit of the chosen frameworks
+ * (none chosen: every framework that references the package, so Update keeps each framework's reference and adds none), or nothing
+ * when they all have the version already
+ */
+function frameworkVersionEdit(state: ProjectState, id: string, version: string, chosen: readonly string[] | undefined): PackageEdit | 'unchanged' | undefined {
+    const rows = rowsOf(state, id);
+    if (!rows) {
+        return undefined;
+    }
+    const frameworks = state.frameworks!;
+    const picked = chosen?.length ? ownFrameworks(frameworks, chosen) : rows.filter(row => row.version).flatMap(row => row.frameworks);
+    const changes = rows.filter(row => row.frameworks.some(framework => picked.includes(framework)) && row.version?.toLowerCase() !== version.toLowerCase());
+    if (changes.length === 0) {
+        return 'unchanged';
+    }
+    return { kind: 'setFrameworkPackageReferences', file: state.path, id, version, selected: changes.flatMap(row => row.frameworks), frameworks };
+}
 
 /**
  * Versions written as `$(Property)`: the property's definition is changed instead of writing a literal over the
@@ -254,17 +292,35 @@ async function apply(edits: Parameters<typeof applyPackageEdits>[0]): Promise<{ 
 /** Global packages written in the props files: a package every project opted out of shows in no evaluation */
 const writtenGlobals = (packages: { propsPath?: string }) => packages.propsPath ? declaredGlobals(importChain(packages.propsPath)) : [];
 
+/** Install or update one package to one version in the projects */
+export interface PackageChange {
+    readonly id: string;
+    readonly version: string;
+    readonly projects: readonly string[];
+    /** By project path: only these frameworks' references change, for a project that references the package per framework (#116) */
+    readonly frameworks?: Readonly<Record<string, readonly string[]>>;
+}
+
 /**
  * Install or update packages (one entry per package, with the projects it is for). Central versions are edited once
  * per package; when that reaches projects that were not selected, one confirmation lists them, with "Set for this
  * project only" as the alternative. Projects without CPM go through `dotnet add package` as before.
  */
 export async function changePackageVersions(
-    changes: readonly { id: string; version: string; projects: readonly string[] }[], scope: VersionScope = 'shared', host: OperationsHost = vscodeHost,
+    changes: readonly PackageChange[], scope: VersionScope = 'shared', host: OperationsHost = vscodeHost,
     signal?: AbortSignal,
 ): Promise<OperationOutcome> {
     const states = await host.states([...new Set(changes.flatMap(change => change.projects))]);
-    const plan = (chosen: VersionScope) => changes.map(change => planVersionChange(change.id, change.version, change.projects, states, chosen, writtenGlobals));
+    // A project that references the package per framework (#116): its references edited where they are, not `dotnet add package`
+    const perFramework = changes.map(change => change.projects.map(projectPath => ({
+        projectPath, edit: frameworkVersionEdit(states.find(state => same(state.path, projectPath)) ?? { name: '', path: projectPath }, change.id, change.version, change.frameworks?.[projectPath]),
+    })).filter(found => found.edit));
+    const plan = (chosen: VersionScope) => changes.map((change, index) => {
+        const split = perFramework[index];
+        const planned = planVersionChange(change.id, change.version, change.projects.filter(projectPath => !split.some(found => found.projectPath === projectPath)), states, chosen, writtenGlobals);
+        const edits = split.flatMap(found => found.edit === 'unchanged' ? [] : [found.edit!]);
+        return edits.length > 0 ? { ...planned, edits: [...planned.edits, ...edits] } : planned;
+    });
     let plans: VersionChangePlan[] = plan(scope);
 
     const question = confirmationText(plans);
@@ -404,13 +460,41 @@ export async function setUpdatesBlocked(id: string, projects: readonly string[],
  * selected ones (the question names every project it applies to); a central version no project uses afterwards is
  * removed only when the user says so.
  */
-export async function uninstallPackages(id: string, projects: readonly string[], unbound: OperationsHost = vscodeHost, signal?: AbortSignal): Promise<OperationOutcome> {
+export async function uninstallPackages(
+    id: string, projects: readonly string[], unbound: OperationsHost = vscodeHost, signal?: AbortSignal, frameworks?: Readonly<Record<string, readonly string[]>>,
+): Promise<OperationOutcome> {
     const host = withSignal(unbound, signal);
     const states = await host.states(projects);
-    const plan = planUninstall(id, projects, states);
     const results: PackageOperationResult[] = [];
     const changed: string[] = [];
     const snapshot = new FileSnapshot();
+
+    // Some frameworks of a project that references the package per framework (#116): only their references go; all of them, `dotnet remove package`
+    const partial: PackageEdit[] = [];
+    // Chosen frameworks none of which has the package: nothing to remove there (not the whole project)
+    const untouched: string[] = [];
+    for (const projectPath of projects) {
+        const state = states.find(candidate => same(candidate.path, projectPath));
+        const rows = frameworks?.[projectPath]?.length ? rowsOf(state, id) : undefined;
+        if (!rows) {
+            continue;
+        }
+        const picked = ownFrameworks(state!.frameworks!, frameworks![projectPath]);
+        const installed = rows.filter(row => row.version);
+        const removed = installed.filter(row => row.frameworks.some(framework => picked.includes(framework)));
+        if (removed.length === 0) {
+            untouched.push(projectPath);
+        } else if (removed.length < installed.length) {
+            partial.push({ kind: 'removeFrameworkPackageReferences', file: projectPath, id, selected: removed.flatMap(row => row.frameworks), frameworks: state!.frameworks! });
+        }
+    }
+    if (partial.length > 0) {
+        snapshot.keep(partial.map(edit => edit.file));
+        const applied = await apply(partial);
+        changed.push(...applied.changed);
+        results.push(applied.result ?? { success: true, message: t('Removed {0}', id), packageId: id });
+    }
+    const plan = planUninstall(id, projects.filter(projectPath => !untouched.includes(projectPath) && !partial.some(edit => same(edit.file, projectPath))), states);
 
     if (plan.global) {
         const one = plan.global.selected.length === 1;
@@ -483,7 +567,11 @@ export async function uninstallPackages(id: string, projects: readonly string[],
 export async function consolidatePackages(changes: readonly { id: string; version: string }[], unbound: OperationsHost = vscodeHost, signal?: AbortSignal): Promise<OperationOutcome> {
     const host = withSignal(unbound, signal);
     const states = await host.states([]);
-    const plans = changes.map(change => planConsolidate(change.id, change.version, states));
+    // A project that references the package per framework with different versions does so on purpose (#116): Consolidate leaves it as it is
+    const plans = changes.map(change => {
+        const planned = planConsolidate(change.id, change.version, states);
+        return { ...planned, cliProjects: planned.cliProjects.filter(projectPath => !rowsOf(states.find(state => same(state.path, projectPath)), change.id)) };
+    });
     const question = consolidationText(plans);
     const consolidate = t('Consolidate');
     if (question && await host.ask(question.message, question.detail, consolidate) !== consolidate) {

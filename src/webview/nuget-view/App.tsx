@@ -31,6 +31,7 @@ import { enhanceWithInstalledInfo, initialNuGetState, nugetReducer } from './nug
 import { baseVersion } from '../../services/nuget/versionRange';
 import { offeredVersions, packageRowContext, pendingUpdate, rangeNote, updatesBlocked, updateSizeOf, updateTarget } from './blockedUpdates';
 import type { UpdateSize } from '../../types/updateSize';
+import { targetPayload } from './frameworkTargets';
 
 const log = logger('NuGetReact');
 
@@ -212,11 +213,12 @@ export const App: React.FC = () => {
 
     const handleInstallPackage = (pkg: LocalNuGetPackage, projects: string[], version: string) => {
         dispatch({ type: 'operationStarted', announce: t('Installing {0}...', pkg.id) });
+        // A project's framework rows (#116): the project and the frameworks whose references change
         sendToNuGetBackend({
             type: 'installPackage',
             payload: {
                 package: pkg,
-                projects: projects,
+                ...targetPayload(pkg, data.projects, projects),
                 version: version,
                 includePrerelease
             }
@@ -254,7 +256,7 @@ export const App: React.FC = () => {
             type: 'uninstallPackage',
             payload: {
                 package: pkg,
-                projects: projects,
+                ...targetPayload(pkg, data.projects, projects),
                 includePrerelease
             }
         });

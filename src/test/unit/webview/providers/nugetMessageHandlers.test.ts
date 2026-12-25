@@ -164,6 +164,13 @@ describe('handleInstallPackage', () => {
         expect(change).not.toHaveBeenCalled();
     });
 
+    it('#116: passes the frameworks of the chosen framework rows', async () => {
+        change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        await handleInstallPackage(install(['/repo/Lib.csproj'], { frameworks: { '/repo/Lib.csproj': ['net10.0'] } }), webview as any, solution, host);
+        expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '4.0.0', projects: ['/repo/Lib.csproj'], frameworks: { '/repo/Lib.csproj': ['net10.0'] } }],
+            'shared', undefined, expect.any(AbortSignal));
+    });
+
     it('installs the version in the chosen projects, tells so, refreshes the manager and ends the loading state', async () => {
         change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
 
@@ -240,6 +247,13 @@ describe('handleUninstallPackage', () => {
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to uninstall Serilog from 1 project(s). Check logs for details.');
         expect(host.update).toHaveBeenCalledWith(webview, solution, true);
         expect(lastSent('uninstallComplete').payload).toEqual({ success: true, packageId: 'Serilog' });
+    });
+
+    it('#116: passes the frameworks of the chosen framework rows', async () => {
+        uninstall.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        await handleUninstallPackage({ ...remove(['/repo/Lib.csproj']), payload: { ...remove(['/repo/Lib.csproj']).payload, frameworks: { '/repo/Lib.csproj': ['net8.0'] } } },
+            webview as any, solution, host);
+        expect(uninstall).toHaveBeenCalledWith('Serilog', ['/repo/Lib.csproj'], undefined, expect.any(AbortSignal), { '/repo/Lib.csproj': ['net8.0'] });
     });
 
     it('says why the uninstall failed when the result says', async () => {
@@ -325,6 +339,16 @@ describe('handleBulkUpdatePackages', () => {
 
         await handleBulkUpdatePackages(sized('minor'), webview as any, solution, host);
         expect(change).toHaveBeenLastCalledWith([{ id: 'Serilog', version: '3.1.4', projects: ['/repo/A.csproj', '/repo/B.csproj'] }], 'shared', undefined, expect.any(AbortSignal));
+    });
+
+    it('#116: a project that references the package per framework: each framework\'s version on its own, a blocked one stays', async () => {
+        change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        const rows = [{ frameworks: ['net48'], version: '[3.0.0]' }, { frameworks: ['net8.0'], version: '3.0.0' }, { frameworks: ['net10.0'], version: '3.5.0' }, { frameworks: ['net9.0'] }];
+        const lib = { path: '/repo/Lib.csproj', packages: [{ id: 'Serilog', currentVersion: '[3.0.0]', frameworkRows: rows }] };
+        await handleBulkUpdatePackages(update([{ ...serilog, projects: [lib, { path: '/repo/A.csproj' }] }]), webview as any, solution, host);
+        expect(change).toHaveBeenCalledWith([
+            { id: 'Serilog', version: '4.0.0', projects: ['/repo/Lib.csproj', '/repo/A.csproj'], frameworks: { '/repo/Lib.csproj': ['net8.0', 'net10.0'] } },
+        ], 'shared', undefined, expect.any(AbortSignal));
     });
 
     it('in a project manager the package\'s own version counts: blocked, it is not updated', async () => {

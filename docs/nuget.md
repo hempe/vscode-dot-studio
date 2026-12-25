@@ -163,6 +163,27 @@ The number counts the packages that have such an update. They follow the same ru
 - Under [Central Package Management](#central-package-management) the central version changes, after the same question when it reaches other projects.
 - In the solution's manager each project goes from the version it writes, so two projects on `3.0.0` and `3.1.0` get `3.0.x` and `3.1.x` with Update Patch.
 
+## Packages per target framework
+
+A project with several target frameworks (`<TargetFrameworks>net48;net10.0</TargetFrameworks>`) can reference a package per framework: an `ItemGroup` with a condition on `$(TargetFramework)`, for example an older version for .NET Framework. The manager keeps those references where they are ([#116](https://github.com/hempe/vscode-dot-studio/issues/116)).
+
+**What you see:** when the frameworks differ for a package (another version, or none for some framework), the project list in its details shows a line per framework with its version or **Not installed**, each with a checkbox. A package that is the same for every framework shows one line for the project, as before.
+
+**What the buttons change**, only for the ticked frameworks:
+
+- **Update** sets the version on that framework's reference, where it is written. The other frameworks keep theirs.
+- **Install** for a framework without the package adds the reference to that framework's `ItemGroup`, or to a new one with `Condition="'$(TargetFramework)' == 'net10.0'"` (what `dotnet add package --framework` writes).
+- **Uninstall** takes out that framework's reference (an `ItemGroup` left empty goes too). With every framework ticked it is `dotnet remove package`, as for any project.
+
+In the project's own manager the frameworks that have the package start ticked, so **Update** keeps one reference per framework and adds none.
+
+**Updates and Consolidate:**
+
+- **Updates** looks at every framework's version: a package is listed when one of them is outdated. **Update Selected** updates each framework's reference on its own; a blocked one (`[2.2.1]`, see Block updates above) stays.
+- **Consolidate** leaves out a project whose versions differ per framework: they differ on purpose.
+
+**What it follows:** conditions on `$(TargetFramework)` (`==`, `!=`, `and`, `or`), `$(TargetFramework.StartsWith('net4'))` and `$(TargetFrameworkIdentifier)`, on the `ItemGroup` or the reference. A package written another way (a property as the version, a `Choose`, another condition, Central Package Management) shows one line for the project and is changed as before. Visual Studio's manager has no per-framework view: it installs to all frameworks.
+
 ## In project files
 
 When you edit a project file (`.csproj`, `.vbproj`, `.fsproj`), `Directory.Build.props`, `Directory.Build.targets` or `Directory.Packages.props` by hand, the packages in it get help. It uses the same package sources the manager uses (your `NuGet.Config`, private feeds with their credentials, the same cache):
