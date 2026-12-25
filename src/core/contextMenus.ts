@@ -131,6 +131,7 @@ export const menuCommands = {
     manageNuGetPackagesForSolution: { title: 'Manage NuGet Packages...', description: 'Opens the NuGet Package Manager for all projects of the solution, with Consolidate.' },
     manageDotnetTools: { title: 'Manage .NET Tools...', description: "Opens the .NET Tools tab: Browse (NuGet packages of type DotnetTool, with their README and commands), Installed (the repository's tools from its tool manifest `dotnet-tools.json`, and your global ones) and Updates; installs for the repository (the manifest, created when there is none) or globally, and restores the manifest's tools." },
     convertToCentralPackageManagement: { title: 'Convert to Central Package Management...', description: "Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already." },
+    moveSharedPackages: { title: 'Move Shared Packages to Directory.Build.props...', description: "Declares a package several projects reference the same way once, in the `Directory.Build.props` of the folder those projects share (created when there is none), and removes its `PackageReference` from their project files, after you pick the packages and see a preview. Different versions: the highest for all. Every project below that folder gets the package. Works with and without Central Package Management. Restores the solution afterwards." },
     restoreNugets: { title: 'Restore NuGet Packages', description: 'Restores the NuGet packages of the solution (`dotnet restore`).' },
     restoreDependencies: { title: 'Restore Dependencies', description: 'Restores the NuGet packages of the project (`dotnet restore`).' },
     setStartupProject: { title: 'Set as Startup Project', description: "Makes the project the startup project: the one F5 and Ctrl+F5 start (asks for the launch profile if it has several) and the Entity Framework commands use as `--startup-project`. Writes the `Startup` configuration to `.vscode/launch.json`. Any project can be it, as in Visual Studio; F5 on a class library says it cannot be started directly, with Visual Studio's message, and builds nothing." },
@@ -305,7 +306,7 @@ const menuActions = (menu: Menu): MenuCommandAction[] => menu.flat().flatMap(ite
 export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<Record<`${NodeType}.${string}`, Menu>>> = {
     solution: [
         ['addToSolution'],
-        ['manageNuGetPackagesForSolution', 'manageDotnetTools', 'convertToCentralPackageManagement'],
+        ['manageNuGetPackagesForSolution', 'manageDotnetTools', 'convertToCentralPackageManagement', 'moveSharedPackages'],
         ['build', 'rebuild', 'clean', 'restoreNugets', 'configurationManager', 'startupProjects'],
         [], // showUnloadedProjects or hideUnloadedProjects, saveAsSolutionFilter around unloaded projects and solution filters
         ['codeCleanup'],

@@ -131,7 +131,7 @@ xUnit, NUnit, MSTest and TUnit, on Microsoft.Testing.Platform or VSTest, in VS C
 
 Browse, Installed (with transitive packages), Updates and Consolidate, per project or for the whole solution.
 
-- **Central Package Management:** works with `Directory.Packages.props`, overrides and global packages. Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview.
+- **Central Package Management:** works with `Directory.Packages.props`, overrides and global packages. Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview. Move Shared Packages to Directory.Build.props... declares a package many projects reference (an analyzer, the test packages) once, for the folder they share.
 - **Private feeds** work. When a token expires, it says which feed and where its credentials are, and takes a new one.
 - **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio; **Update to Latest Version** updates it in one step.
 - **Add Package...** on a project's Packages node searches your feeds from a quick pick.

@@ -142,6 +142,8 @@ export const openApiReferences = () => import(/* webpackChunkName: "service-refe
 /** Add Service Reference > OpenAPI and Configure OpenAPI Reference...: Visual Studio's OpenAPI dialog */
 export const openApiForm = () => import(/* webpackChunkName: "service-references" */ '../webview/providers/OpenApiReferencePanel');
 export const convertToCentralPackages = () => import(/* webpackChunkName: "convert-cpm" */ '../services/nuget/convertToCentralCommand');
+/** Move Shared Packages to Directory.Build.props... on the solution */
+export const sharedPackages = () => import(/* webpackChunkName: "shared-packages" */ '../services/nuget/sharedPackagesCommand');
 export const attach = () => import(/* webpackChunkName: "attach" */ '../services/debug/attach/attachToProcess');
 /** Exception Settings: the window, its rows' context menu, and Break When Thrown / Don't Break on This Type from an exception stop */
 export const exceptionSettings = feature(async ctx => {

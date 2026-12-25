@@ -311,6 +311,10 @@ export class SolutionActionService {
                 await (await features.convertToCentralPackages()).handleConvertToCentralPackageManagement(nodeId);
                 break;
 
+            case 'moveSharedPackages':
+                await (await features.sharedPackages()).handleMoveSharedPackages(nodeId);
+                break;
+
             case 'addProjectReference':
                 await handleAddProjectReference(nodeId);
                 break;

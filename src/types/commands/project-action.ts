@@ -79,6 +79,11 @@ export declare type ConvertToCentralPackageManagementActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type MoveSharedPackagesActionCmd = {
+    readonly action: 'moveSharedPackages';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type AddProjectReferenceActionCmd = {
     readonly action: 'addProjectReference';
     readonly nodeId: NodeIdString;
@@ -533,6 +538,7 @@ export type ProjectActionCmd =
     | ManageNuGetPackagesForSolutionActionCmd
     | ManageDotnetToolsActionCmd
     | ConvertToCentralPackageManagementActionCmd
+    | MoveSharedPackagesActionCmd
     | AddProjectReferenceActionCmd
     | AddAssemblyReferenceActionCmd
     | RestoreDependenciesActionCmd
@@ -638,6 +644,7 @@ export const isProjectAction: Check<ProjectActionCmd> = is.variants<ProjectActio
     manageNuGetPackagesForSolution: onNode,
     manageDotnetTools: onNode,
     convertToCentralPackageManagement: onNode,
+    moveSharedPackages: onNode,
     addProjectReference: onNode,
     addAssemblyReference: onNode,
     restoreDependencies: onNode,

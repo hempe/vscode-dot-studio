@@ -52,6 +52,7 @@ export const lazyFeatures: string[] = [
     'webview/providers/OpenApiReferencePanel.ts',
     'webview/providers/ServiceReferenceConfigPanel.ts',
     'services/nuget/convertToCentralCommand.ts',
+    'services/nuget/sharedPackagesCommand.ts',
     'services/debug/attach/attachToProcess.ts',
     'services/debug/hotReload/startWithHotReload.ts',
     'webview/providers/ExceptionSettingsPanel.ts',

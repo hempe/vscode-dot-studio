@@ -473,6 +473,36 @@ Limits:
 - **Props files outside the opened folder** are checked when you switch to the NuGet manager. The tree shows their changes after that, or after a project file changes.
 - **Props files without versions:** a props file that imports no package versions yet is not watched until it has one.
 
+## Move shared packages to Directory.Build.props
+
+Analyzers and test packages are often referenced by every project, or by every test project. **Move Shared Packages to Directory.Build.props...** on the solution (right-click the solution, next to Convert to Central Package Management...) declares such a package once, in the `Directory.Build.props` of the folder those projects share, and removes its `PackageReference` from their project files. Visual Studio has no such command; its Consolidate only brings versions together.
+
+How it works:
+
+1. A list shows every package that several projects reference in the same way, with the file it would go into: `tests/Directory.Build.props` for a package of the test projects in `tests/`, the one next to the solution for a package of projects all over the solution.
+2. Packages that every project below that folder already has are ticked. A package some of them lack is not ticked: its line names the projects that would get it too, since MSBuild gives a `Directory.Build.props` to every project below its folder.
+3. A preview lists the files that change, the projects that get a package they did not reference and the versions that are raised. **Move** writes them, **Cancel** leaves everything as it was.
+4. The solution is restored (`dotnet restore`), and a message says how that went, with a button that opens the file.
+
+What is written:
+
+- **The file**: a new `<ItemGroup>` at the end of an existing `Directory.Build.props`, or a new file. A new file in a folder below another `Directory.Build.props` imports that one first (`GetPathOfFileAbove`), so its settings still reach the projects; MSBuild otherwise reads only the nearest file. A new file next to the solution is added to Solution Items.
+- **The reference**: as in the project files, with its other attributes (`PrivateAssets="all"`, ...) and its metadata elements (`<PrivateAssets>all</PrivateAssets>`).
+- **Versions**: different versions become the highest one, as the preview says. A version written as a property (`$(XunitVersion)`) is kept when all projects write the same.
+- **Central Package Management**: the references have no version, and the moved one has none either; the version stays in `Directory.Packages.props`.
+- **The project files** lose the reference, and an `ItemGroup` left empty goes with it; the rest of the file stays as it was.
+
+A package is not offered when moving it could change a project in a way the preview does not show:
+
+- a project has it under a `Condition` (per framework, per configuration), as an `Update`, with a `VersionOverride`, or twice;
+- its references differ in their metadata, or in versions that cannot be compared (a range, `1.*`, different properties);
+- a project below the folder gets it from a props file already;
+- the projects below the folder mix Central Package Management and versions in the project files, or one of them has no central version for it;
+- a project of the solution that is not C#, Visual Basic or F# (`.esproj`, `.sqlproj`, ...) is below the folder: MSBuild would give it the package too, and the extension does not evaluate such projects, so the preview could not name it;
+- only one project would lose its reference: a project with its own `Directory.Build.props` that does not import the one above keeps its reference, as it does not see the new file.
+
+The command does not run when a project of the solution cannot be evaluated by MSBuild (its packages are not known), and says so. Projects outside the solution's folder are left as they are. Projects that are on disk below the folder but not in the solution are not known to it: MSBuild gives them the file too.
+
 ## Behind a proxy
 
 The manager and the `dotnet` commands it runs both go through your proxy.

@@ -4346,6 +4346,26 @@
         "service-references:the tree drops CardsApi"
       ]
     },
+    "shared-packages": {
+      "file": "src/test/e2e/check-shared-packages.mjs",
+      "ids": [
+        "shared-packages:the list opens",
+        "shared-packages:it offers the four shared packages with their files",
+        "shared-packages:the line of a package some projects lack names them",
+        "shared-packages:different versions: the highest for all",
+        "shared-packages:packages every project there has are ticked, the others not",
+        "shared-packages:Escape writes nothing",
+        "shared-packages:the preview names the new files",
+        "shared-packages:the preview names the project that gains a package and the raised version",
+        "shared-packages:Cancel in the preview writes nothing",
+        "shared-packages:src/Directory.Build.props imports the one above and has both packages, StyleCop with its metadata",
+        "shared-packages:tests/Directory.Build.props has coverlet.collector only",
+        "shared-packages:the references leave the project files",
+        "shared-packages:a package not picked stays in its projects",
+        "shared-packages:the restore is reported as done",
+        "shared-packages:the tree shows the package Other.Tests got"
+      ]
+    },
     "shell-quoting": {
       "file": "src/test/e2e/check-shell-quoting.mjs",
       "ids": [

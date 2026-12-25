@@ -126,6 +126,7 @@
   "command.shinobi.solutionExplorer.manageNuGetPackagesForSolution.title": "Manage NuGet Packages...",
   "command.shinobi.solutionExplorer.manageUserSecrets.title": "Manage User Secrets",
   "command.shinobi.solutionExplorer.moveDown.title": "Move Down",
+  "command.shinobi.solutionExplorer.moveSharedPackages.title": "Move Shared Packages to Directory.Build.props...",
   "command.shinobi.solutionExplorer.moveUp.title": "Move Up",
   "command.shinobi.solutionExplorer.openFile.title": "Open",
   "command.shinobi.solutionExplorer.openInTerminal.title": "Open in Terminal",

@@ -126,6 +126,7 @@
   "command.shinobi.solutionExplorer.manageNuGetPackagesForSolution.title": "管理 NuGet 包...",
   "command.shinobi.solutionExplorer.manageUserSecrets.title": "管理用户机密",
   "command.shinobi.solutionExplorer.moveDown.title": "下移",
+  "command.shinobi.solutionExplorer.moveSharedPackages.title": "将共享包移到 Directory.Build.props...",
   "command.shinobi.solutionExplorer.moveUp.title": "上移",
   "command.shinobi.solutionExplorer.openFile.title": "打开",
   "command.shinobi.solutionExplorer.openInTerminal.title": "在终端中打开",

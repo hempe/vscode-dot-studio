@@ -995,6 +995,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.moveSharedPackages",
+        "title": "%command.shinobi.solutionExplorer.moveSharedPackages.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.restoreNugets",
         "title": "%command.shinobi.solutionExplorer.restoreNugets.title%",
         "category": ".NET"
@@ -1414,6 +1419,11 @@
           "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
           "group": "02_group@3"
+        },
+        {
+          "command": "shinobi.solutionExplorer.moveSharedPackages",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'solution'",
+          "group": "02_group@4"
         },
         {
           "command": "shinobi.solutionExplorer.build",
@@ -2501,6 +2511,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.convertToCentralPackageManagement",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.moveSharedPackages",
           "when": "false"
         },
         {
