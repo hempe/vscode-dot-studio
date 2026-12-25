@@ -833,6 +833,20 @@ const REVIEW_FIXES = [
 ];
 
 // ---- check-cpm-watching.mjs ----
+/**
+ * Ticks a package and waits until the button that counts it (`Update Selected (1)`) can be clicked. The external edits before make the
+ * manager read its lists again (the project files' first, then the feeds'): the button is disabled while they load, and a tick given to
+ * a list that is replaced right then is ticked again (PR #220's Linux run timed out on the click)
+ */
+async function tickUntil(win, manager, lib, id, name) {
+    const ready = async () => await lib.button(manager, name).isEnabled({ timeout: 1000 }).catch(() => false);
+    for (let i = 0; i < 4 && !await ready(); i++) {
+        const box = lib.packageRow(manager, id).getByRole('checkbox');
+        await box.waitFor({ timeout: 60000 });
+        if (!await box.evaluate(e => e.checked)) await box.evaluate(e => e.click());
+        await lib.until(win, ready, 30);
+    }
+}
 const versionIn = async (s, project, id) => (await s.lib.projectPackages(s.tree, project)).find(name => name.startsWith(`${id} (`)) ?? '';
 const WATCHING = [
     {
@@ -860,7 +874,7 @@ const WATCHING = [
 
             // Update Selected: Newtonsoft.Json to 13.0.3
             await openTab(win, manager, 'Updates');
-            await packageRow(manager, 'Newtonsoft.Json').getByRole('checkbox').evaluate(e => e.click());
+            await tickUntil(win, manager, lib, 'Newtonsoft.Json', 'Update Selected (1)');
             await button(manager, 'Update Selected (1)').click();
             const question = await L.modal(win, 5);
             if (question) await question.press('Update All Projects').catch(() => {});
@@ -875,7 +889,7 @@ const WATCHING = [
 
             // Consolidate: Polly (App 8.2.0 central, Legacy 8.0.0) to 8.2.0
             await openTab(win, manager, 'Consolidate');
-            await packageRow(manager, 'Polly').getByRole('checkbox').evaluate(e => e.click());
+            await tickUntil(win, manager, lib, 'Polly', 'Consolidate (1)');
             await button(manager, 'Consolidate (1)').click();
             const again = await L.modal(win, 5);
             if (again) await again.press('Consolidate').catch(() => {});
