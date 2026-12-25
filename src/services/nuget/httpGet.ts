@@ -1,5 +1,6 @@
 import * as http from 'http';
 import * as https from 'https';
+import type { TcpNetConnectOpts } from 'net';
 import { responseText } from './httpBody';
 
 export interface HttpResult {
@@ -24,6 +25,9 @@ export interface HttpGetOptions {
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+/** How long a connection to one address (IPv6 or IPv4) may take before the next address is tried (#209) */
+const ADDRESS_ATTEMPT_MS = 2500;
 
 /** 30 for 30000, 0.4 for 400 */
 const seconds = (ms: number) => String(Math.round(ms / 100) / 10);
@@ -65,6 +69,22 @@ export function headersFor(target: URL, headers: Record<string, string>, from?: 
 }
 
 /**
+ * The options of a GET to `target`. Happy eyeballs with a realistic time per address: Node's 250 ms ran out for the IPv4 connect in a
+ * burst of requests, IPv6 had no route, and the request failed with "ETIMEDOUT, ENETUNREACH" while the feed was fine (#209)
+ */
+export function requestOptions(target: URL, headers: Record<string, string>): http.RequestOptions & Pick<TcpNetConnectOpts, 'autoSelectFamily' | 'autoSelectFamilyAttemptTimeout'> {
+    return {
+        hostname: target.hostname,
+        port: target.port || (target.protocol === 'http:' ? 80 : 443),
+        path: target.pathname + target.search,
+        method: 'GET',
+        headers,
+        autoSelectFamily: true,
+        autoSelectFamilyAttemptTimeout: ADDRESS_ATTEMPT_MS,
+    };
+}
+
+/**
  * GET over https or http (a source can be `http://`), following redirects the way a NuGet client does. The
  * `Authorization` header never goes over http to another machine (`headersFor`), and only to the origin it was meant for: a redirect to another host,
  * port or protocol is followed without it. An answer bigger than `maxBytes` or slower than the total time fails.
@@ -85,14 +105,18 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
                 reject(new Error(`Unsupported protocol ${target.protocol}`));
                 return;
             }
-            const request = client.request({
-                hostname: target.hostname,
-                port: target.port || (target.protocol === 'http:' ? 80 : 443),
-                path: target.pathname + target.search,
-                method: 'GET',
-                headers,
-                ...(resent ? { agent: false } : {}),
-            }, response => {
+            // The time without data is our own timer, not the socket's timeout: an agent can put its own timeout on the socket (VS Code's
+            // extension host: 5 s), and the request's 'timeout' event then ended a slow search after 5 s as "No answer within 30 s" (#209)
+            let idle: ReturnType<typeof setTimeout> | undefined;
+            const waiting = () => {
+                clearTimeout(idle);
+                idle = setTimeout(() => {
+                    request.destroy();
+                    reject(timedOut(`No answer within ${seconds(idleTimeoutMs)} s`));
+                }, idleTimeoutMs);
+            };
+            const request = client.request({ ...requestOptions(target, headers), ...(resent ? { agent: false } : {}) }, response => {
+                waiting();
                 const status = response.statusCode ?? 0;
                 const location = response.headers['location'];
                 if (REDIRECTS.has(status) && location) {
@@ -108,6 +132,7 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
                 const chunks: Buffer[] = [];
                 let size = 0;
                 response.on('data', (chunk: Buffer) => {
+                    waiting();
                     size += chunk.length;
                     if (size > maxBytes) {
                         request.destroy();
@@ -131,21 +156,19 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
                 if (!resent && request.reusedSocket && (error.code === 'ECONNRESET' || /socket hang up/i.test(error.message))) {
                     resent = true;
                     clearTimeout(total);
+                    clearTimeout(idle);
                     get(target, headers, redirectsLeft);
                     return;
                 }
                 reject(error);
             });
-            request.setTimeout(idleTimeoutMs, () => {
-                request.destroy();
-                reject(timedOut(`No answer within ${seconds(idleTimeoutMs)} s`));
-            });
+            waiting();
             const remaining = deadline - Date.now();
             const total = setTimeout(() => {
                 request.destroy();
                 reject(timedOut(`No complete answer within ${seconds(totalTimeoutMs)} s`));
             }, Math.max(remaining, 1));
-            request.on('close', () => clearTimeout(total));
+            request.on('close', () => { clearTimeout(total); clearTimeout(idle); });
             request.end();
         };
 

@@ -338,6 +338,23 @@ process.stdout.write('RESULT ' + JSON.stringify(keychainPlan(${JSON.stringify(ho
     });
 });
 
+describe('VS Code of a check never reaches the desktop\'s keyring', () => {
+    const launch = readFileSync(join(e2e, 'lib', 'launch.mjs'), 'utf8');
+    const electronLaunch = launch.slice(launch.indexOf('electron.launch({'), launch.indexOf('cwd: work,', launch.indexOf('electron.launch({')));
+
+    it('every start passes --password-store=basic (Secret Storage keyed in the profile, not gnome-libsecret or kwallet)', () => {
+        const args = electronLaunch.slice(electronLaunch.indexOf('args: ['), electronLaunch.indexOf('env: {'));
+        // unconditional: not behind a `?` or an option
+        expect(args).toMatch(/^\s*'--password-store=basic',$/m);
+    });
+
+    it('the session\'s D-Bus is taken out of its environment', () => {
+        const stripped = launch.slice(launch.indexOf('const STRIPPED_ENV'), launch.indexOf(']);', launch.indexOf('const STRIPPED_ENV')));
+        expect(stripped).toContain("'DBUS_SESSION_BUS_ADDRESS'");
+        expect(electronLaunch).toMatch(/filter\(\(\[name\]\) => !STRIPPED_ENV\.has\(name\)\)/);
+    });
+});
+
 describe('Jest tests run with a HOME of their own', () => {
     const realHome = userInfo().homedir;
 

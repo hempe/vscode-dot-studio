@@ -602,7 +602,7 @@ Installed does not wait for the feeds, as in Visual Studio. It lists the package
 
 Versions and updates of a feed that did not answer stay missing, so an empty Updates tab under that note does not mean up to date.
 
-For a minute after it did not answer or could not be reached, the feed is not asked again: Browse, the details and the lists say the same at once instead of each waiting. **Refresh** (in the note or the toolbar) asks it again at once, without reloading the window. Other feeds keep working.
+For a minute after it did not answer or could not be reached, the feed is not asked again: Browse, the details and the lists say the same at once instead of each waiting. That happens when its service index fails, or when three requests in a row fail with no success between; one package's request that fails while the others are answered does not count. **Refresh** (in the note or the toolbar) asks it again at once, without reloading the window. Other feeds keep working.
 
 An install or update that waits for such a feed ends after `dotnet`'s time limit (2 minutes for an install) with NuGet's reason (`NU1301`, naming the source) instead of "Check logs". If you press **Cancel** before (see [Tabs](#tabs)), nothing is changed.
 

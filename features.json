@@ -171,7 +171,8 @@
         "src/test/unit/e2e/**"
       ],
       "checks": [
-        "src/test/e2e/lib/*.mjs"
+        "src/test/e2e/lib/*.mjs",
+        "src/test/e2e/check-profile-isolation.mjs"
       ]
     },
     "translations-and-docs": {

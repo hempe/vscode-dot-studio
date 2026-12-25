@@ -11,7 +11,7 @@
 //   offers Show (its page, Enable), not Install (which did nothing for an installed extension). OBSERVE=1 clicks the first button
 //   instead and prints what happens (how #81 was seen with 1.4.0's Install)
 import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot, launch, linkCSharp, installExtension, check, part, runCommand, openSolutionExplorer, settle, expandPath, menuLabels, contextMenu, editorTabs, findFrame, screenshotFailure, waitForFileContent } from './lib.mjs';
 
@@ -108,12 +108,6 @@ const visibleActions = win => win.locator('.extension-editor .header .actions-co
 /** Turns the C# extension off as a user does it (Extensions view > C# > Disable), not with --disable-extension: an extension "disabled
  *  by the environment" has no Enable button on its page */
 async function turnOffCSharp(workspace) {
-    // The first start of a run keeps its profile as the template of the later ones (lib.mjs launch), with the extensions it turned off:
-    // that start must not be this one, or every later window of the run starts with the C# extension off
-    if (!existsSync(join(tempRoot, 'shinobi-pw-profile-template'))) {
-        const first = await launch(helloWorkspace());
-        await first.app.close();
-    }
     {
         const { app, win } = await launch(workspace, { csharp: true, microsoftOnly: true });
         try {

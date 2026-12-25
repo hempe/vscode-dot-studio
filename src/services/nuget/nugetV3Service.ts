@@ -157,8 +157,9 @@ export class NuGetV3Service {
             log.debug(`V3 API search URL: ${searchUrl}`);
 
             // Make authenticated request
+            // One search that got no answer is a lookup: the source counts as down only after more in a row (#209)
             const response = await this.makeRequest(searchUrl, accessToken).catch(error => {
-                this.health.failed(sourceUrl, errorReason(error));
+                this.health.failed(sourceUrl, errorReason(error), { lookup: true });
                 throw error;
             });
             if (response.statusCode !== 200) {
@@ -408,7 +409,9 @@ export class NuGetV3Service {
                     if (error instanceof SourceDownError) {
                         break;
                     }
-                    this.health.failed(upgradeNuGetOrgUrl(packageSource.url), outcome);
+                    // A failed service index is recorded as the source's failure already (fetchServiceIndex); the registration request
+                    // of one package is a lookup: the source is down only after more in a row (#209)
+                    this.health.failed(upgradeNuGetOrgUrl(packageSource.url), outcome, { lookup: true });
                     if (this.health.down(upgradeNuGetOrgUrl(packageSource.url))) {
                         break;
                     }

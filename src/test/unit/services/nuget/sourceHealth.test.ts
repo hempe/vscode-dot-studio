@@ -29,6 +29,37 @@ describe('SourceHealth', () => {
         expect(health.down(feed)).toBeUndefined();
     });
 
+    // #209: one registration request that failed (ETIMEDOUT, ENETUNREACH in a burst, no IPv6 route) put nuget.org down for a minute and
+    // the next Browse search failed at once while the feed was fine
+    it('one failed lookup does not put a source down; three in a row without a success do (#209)', () => {
+        const health = new SourceHealth(() => 0, 60_000);
+        health.failed(feed, 'ETIMEDOUT, ENETUNREACH', { lookup: true });
+        expect(health.down(feed)).toBeUndefined();
+        expect(health.problems()).toEqual([]);
+        health.failed(feed, 'ETIMEDOUT, ENETUNREACH', { lookup: true });
+        expect(health.down(feed)).toBeUndefined();
+        health.failed(feed, 'No answer within 30 s', { lookup: true });
+        expect(health.down(feed)).toBe('No answer within 30 s');
+        expect(health.problems()).toEqual([{ url: feed, reason: 'No answer within 30 s' }]);
+    });
+
+    it('a success between failed lookups starts the count again (#209)', () => {
+        const health = new SourceHealth(() => 0, 60_000);
+        health.failed(feed, 'ETIMEDOUT', { lookup: true });
+        health.failed(feed, 'ETIMEDOUT', { lookup: true });
+        health.succeeded(feed);
+        health.failed(feed, 'ETIMEDOUT', { lookup: true });
+        health.failed(feed, 'ETIMEDOUT', { lookup: true });
+        expect(health.down(feed)).toBeUndefined();
+    });
+
+    it('a failed lookup does not hide that the source itself (its service index) failed', () => {
+        const health = new SourceHealth(() => 0, 60_000);
+        health.failed(feed, 'No answer within 30 s');
+        health.failed(feed, 'status 404', { lookup: true });
+        expect(health.down(feed)).toBe('No answer within 30 s');
+    });
+
     it('lists the problems for the manager by source until they are cleared', () => {
         const health = new SourceHealth(() => 0, 60_000);
         health.failed(feed, 'status 500');

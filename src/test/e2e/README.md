@@ -20,8 +20,12 @@ What the first probe (`spike.mjs`) found (2026-11-05, Code - OSS 1.136.1 with El
   when `aria-expanded` is not `true`.
 - Webviews are frames of the window: `vscode-webview://.../index.html` (outer) and `fake.html` (the content, where `[data-vscode-context]`
   rows are). Locators work in that frame; the keyboard is the window's (`win.keyboard`), not the frame's.
-- Startup is the cost: ~25 s with a fresh profile (most of it waiting for the welcome dialog), ~7 s from a warm one. `launch` keeps the
-  profile of the first run as a template in `/tmp/shinobi-pw-profile-template` and copies it for every later run (delete it to start cold).
+- Startup is the cost: ~25 s with a fresh profile (most of it waiting for the welcome dialog), ~7 s from a warm one. Without a template
+  in `/tmp/shinobi-pw-profile-template`, `launch` first makes one in a start of its own (an empty window, no extension, the welcome
+  dialog dismissed; `lib/profileTemplate.mjs` keeps only VS Code's own state, settings and code cache of it) and copies it into every
+  fresh profile (delete it to start cold). It is never a check's profile: it used to be the run's first start, and that check's Secret
+  Storage (a NuGet token), our extension's globalState and globalStorage and its recent folders showed up in every later check of the
+  run (`check-profile-isolation.mjs` proves they don't; a template of that old kind, without `.shinobi-clean-template-v1`, is replaced).
 - One VS Code for several checks (changing the workspace settings file while it runs) was tried and dropped at first: after a change of
   `fileNesting` the rows that were open showed an open chevron without their children (`wwwroot` without `js`). That was a bug (a project's
   folders were restored before the project had loaded; fixed 2026-11-07, `check-file-nesting.mjs` covers it), but each setting value still

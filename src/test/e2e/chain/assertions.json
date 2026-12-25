@@ -3217,6 +3217,20 @@
         "port-tree-basics:with its one project"
       ]
     },
+    "profile-isolation": {
+      "file": "src/test/e2e/check-profile-isolation.mjs",
+      "ids": [
+        "profile-isolation:check A starts with none of them",
+        "profile-isolation:check A stored its secret",
+        "profile-isolation:VS Code has no D-Bus session of the desktop",
+        "profile-isolation:the secret is there",
+        "profile-isolation:the globalState key is there",
+        "profile-isolation:the globalStorage file is there",
+        "profile-isolation:no secret of check A",
+        "profile-isolation:no globalState key of check A",
+        "profile-isolation:no globalStorage file of check A"
+      ]
+    },
     "project-menus": {
       "file": "src/test/e2e/check-project-menus.mjs",
       "ids": [

@@ -1,7 +1,7 @@
 import * as http from 'http';
 import { AddressInfo } from 'net';
 import * as net from 'net';
-import { headersFor, httpGet, isUnencrypted } from '../../../../services/nuget/httpGet';
+import { headersFor, httpGet, isUnencrypted, requestOptions } from '../../../../services/nuget/httpGet';
 
 describe('httpGet (review A4-13)', () => {
     const servers: http.Server[] = [];
@@ -17,6 +17,34 @@ describe('httpGet (review A4-13)', () => {
         seen.length = 0;
         await Promise.all(servers.splice(0).map(server => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); })));
     });
+
+    // #209: Node's happy eyeballs gave each address 250 ms; in a burst of requests the IPv4 connect took longer, IPv6 had no route, and
+    // the request failed with "ETIMEDOUT, ENETUNREACH" while the feed was fine. Each address gets a realistic time before the next is tried
+    it('tries the next address family only after a realistic time per address (#209)', () => {
+        const options = requestOptions(new URL('https://api.nuget.org/v3/index.json?x=1'), { Accept: 'application/json' });
+        expect(options).toMatchObject({ hostname: 'api.nuget.org', port: 443, path: '/v3/index.json?x=1', method: 'GET', autoSelectFamily: true });
+        expect(options.autoSelectFamilyAttemptTimeout).toBeGreaterThanOrEqual(2000);
+    });
+
+    // #209: in VS Code's extension host a search that took longer than 5 s (the machine busy with dotnet processes) failed after 5 s
+    // with "No answer within 30 s": the connection's agent put its own socket timeout on the socket, and the request's 'timeout' event
+    // came from it. Our time without data is our own timer, whatever the socket's timeout says
+    it('waits for a slow answer up to its own time, whatever socket timeout an agent sets (#209)', async () => {
+        const base = await serve((_req, res) => { setTimeout(() => res.end('late'), 1200); });
+        const agent = http.globalAgent as http.Agent & { createConnection: (...args: unknown[]) => net.Socket };
+        const original = agent.createConnection;
+        // an agent that sets a short timeout of its own once the socket is there (VS Code's proxy agent: 5 s)
+        agent.createConnection = function (this: unknown, ...args: unknown[]) {
+            const socket = original.apply(this, args);
+            socket.once('connect', () => setTimeout(() => socket.setTimeout(300), 20));
+            return socket;
+        };
+        try {
+            expect(await httpGet(`${base}/slow`, { headers: {} })).toMatchObject({ statusCode: 200, body: 'late' });
+        } finally {
+            agent.createConnection = original;
+        }
+    }, 10000);
 
     it('reads an http:// source', async () => {
         const base = await serve((_req, res) => { res.end('{"ok":true}'); });

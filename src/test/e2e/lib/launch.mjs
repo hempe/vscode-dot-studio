@@ -1,24 +1,45 @@
-// Starting VS Code: a throwaway profile (a template of the first start saves the welcome dialog), the C# and Mono Debug extensions
+// Starting VS Code: a throwaway profile (a clean template made by a start of its own saves the welcome dialog), the C# and Mono Debug extensions
 // linked into it, extensions installed with VS Code's CLI, browsers kept off the desktop.
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkStandInFolder } from '../browserStandIn.mjs';
 import { firstLine, repo, shotsDir, tempRoot } from './env.mjs';
 import { realHome } from './home.mjs';
 import { provideKeychain } from './home.mjs';
+import { CLEAN_MARKER, saveTemplate, templateReady } from './profileTemplate.mjs';
 import { mac, spellKeys } from '../keys.mjs';
 import { startWatchdog, state } from './watchdog.mjs';
 
 let launches = 0;
 
-/** The profile the first start leaves behind, copied into later starts (no welcome dialog) */
 /** Variables of the agent's or developer's shell that change what the checks test: DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER (see below) and
  * DOTNET_WATCH_SUPPRESS_STATIC_FILE_HANDLING (a workaround for dotnet/sdk#55335 a developer may have set; it hides the wwwroot crash #152's checks expect) */
-const STRIPPED_ENV = new Set(['DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER', 'DOTNET_WATCH_SUPPRESS_STATIC_FILE_HANDLING']);
+const STRIPPED_ENV = new Set(['DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER', 'DOTNET_WATCH_SUPPRESS_STATIC_FILE_HANDLING',
+    // The desktop session's D-Bus: VS Code reached the user's real keyring through it (the profile template had
+    // encryption.migratedToGnomeLibsecret, 2026-12-25), and through it notifications, the portal and the session's services. No check needs it:
+    // the browser goes to the stand-ins below, Delete's `gio trash` works on the files without it. Secret Storage stays in the profile
+    // (--password-store=basic below)
+    'DBUS_SESSION_BUS_ADDRESS']);
 
+/** The profile copied into every start that has no profile yet (no welcome dialog): made by makeTemplate, not by a check */
 export const template = join(tempRoot, 'shinobi-pw-profile-template');
+
+/** Starts VS Code once with an empty window, no extension and a fresh profile, dismisses the welcome dialog and saves that profile as
+ *  the template (profileTemplate.mjs strips it). The template used to be the profile of a run's first start (the first check's): its
+ *  Secret Storage, our extension's globalState and globalStorage and its recent folders showed up in every later check of the run */
+async function makeTemplate() {
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-template-'));
+    try {
+        const { app } = await launch({ work, folder: null }, { extensionPath: null, makingTemplate: true });
+        await app.close();
+        await saveTemplate(join(work, 'profile'), template);
+        console.log(`profile template made: ${template}`);
+    } finally {
+        rmSync(work, { recursive: true, force: true });
+    }
+}
 
 /** Where launch({ csharp }) takes the C# extension from: <home>/.vscode/extensions (Microsoft's), .vscode-oss (Open VSX), .vscode-prerelease
  *  (Microsoft's pre-release); PW_EXTENSIONS_HOME instead of the home folder keeps a local download out of it (ci-install-csharp.mjs too).
@@ -63,22 +84,23 @@ export function linkMonoDebug({ work }) {
 
 /** Starts VS Code with this extension (built: npm run build:dev) on the folder; returns { app, win }.
  *  { csharp: true } adds the C# extension (the language server takes a while to start); { csharp: 'open-vsx' } only the Open VSX one (muhammad-sammy.csharp from ~/.vscode-oss,
- *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { microsoftOnly } leaves the Open VSX one out; { env } adds to the environment of VS Code only (a HOME of its own for VS Code while the C# extension is still found in the real one); { extensionPath } loads another copy of this extension. The first run dismisses the welcome dialog and keeps its profile as a template (/tmp/shinobi-pw-profile-template),
- *  later runs start from a copy of it and need no dialog (about 10 s less). { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
+ *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { microsoftOnly } leaves the Open VSX one out; { env } adds to the environment of VS Code only (a HOME of its own for VS Code while the C# extension is still found in the real one); { extensionPath } loads another copy of this extension. Without a template (/tmp/shinobi-pw-profile-template) a start of its own makes one first
+ *  (makeTemplate: an empty window without extensions, the welcome dialog dismissed), and every start copies it into its fresh profile
+ *  and needs no dialog (about 10 s less); nothing of a check's start goes into the template. { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
  *  a `folder` of null starts an empty window (args can name a file to open instead). */
-export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false } = {}) {
+export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false, makingTemplate = false } = {}) {
     startWatchdog();
     // run-check.mjs: what names this folder belongs to the run, killed with it when the budget ends (also what left the check's process
     // tree, as Aspire's DCP and its services)
     try { process.send?.({ type: 'work-folder', path: work }); } catch { /* channel gone */ }
     if (csharp) linkCSharp({ work }, csharp, { microsoftOnly });
     if (monoDebug) linkMonoDebug({ work });
-    const warm = existsSync(template);
+    const startedMarker = join(work, 'profile', '.shinobi-started');
+    if (!makingTemplate && !existsSync(startedMarker) && !templateReady(template)) await makeTemplate();
+    const warm = !makingTemplate && templateReady(template);
     // Only into a profile that has not been started yet: copied again, the template took back what an earlier start of this run had stored
     // (its workspace state: Don't Ask Again was forgotten at the next start when the run's first start had made the template, run 50408482202)
-    const startedMarker = join(work, 'profile', '.shinobi-started');
-    // not the logs of the run that made the template: waitForCSharp read an old C# log as this run's (check-refactorings-chinese.mjs)
-    if (warm && !existsSync(startedMarker)) cpSync(template, join(work, 'profile'), { recursive: true, filter: src => src !== join(template, 'logs') && src !== join(template, '.shinobi-started') });
+    if (warm && !existsSync(startedMarker)) cpSync(template, join(work, 'profile'), { recursive: true, filter: src => src !== join(template, CLEAN_MARKER) });
     // Modal questions (Update All / Skip) must be in the page, not native dialogs that Playwright cannot see
     mkdirSync(join(work, 'profile/User'), { recursive: true });
     writeFileSync(startedMarker, '');
@@ -122,6 +144,9 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         args: [
             ...(code ? [] : [process.env.CODE_MAIN ?? '/usr/lib/code/code.mjs']),
             '--disable-gpu', '--no-sandbox', ...(process.env.PW_LOG ? [`--log=${process.env.PW_LOG}`] : []),
+            // Secret Storage encrypted with a key of the profile, never the user's keyring (Linux: gnome-libsecret or kwallet otherwise;
+            // Windows and macOS ignore the switch and use DPAPI and the check's own keychain, home.mjs)
+            '--password-store=basic',
             `--user-data-dir=${work}/profile`, `--extensions-dir=${work}/extensions`,
             // extensionPath null: no development copy (the extension installed into the profile, from a .vsix)
             ...(extensionPath ? [`--extensionDevelopmentPath=${extensionPath}`] : []),
@@ -201,7 +226,6 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             const b = win.getByText(name, { exact: true });
             if (await b.waitFor({ timeout: 20000 }).then(() => true, () => false)) await b.click();
         }
-        app.once('close', () => { try { cpSync(join(work, 'profile'), template, { recursive: true }); } catch { /* no template then */ } });
     }
     return { app, win };
 }

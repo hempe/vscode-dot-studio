@@ -1,8 +1,8 @@
 // VS Code and the extension in Chinese: the language pack in the test profile, the Chinese texts of l10n/bundle.l10n.zh-cn.json.
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repo } from './env.mjs';
-import { installExtension, launch, linkCSharp, template } from './launch.mjs';
+import { installExtension, launch, linkCSharp } from './launch.mjs';
 
 /** A text of the extension host or a webview in Chinese, by its English key in l10n/bundle.l10n.zh-cn.json, with {0}... filled in
  *  (throws when the bundle has no Chinese text for it, so a check never compares English with English) */
@@ -21,14 +21,11 @@ export function zh(key, ...args) {
 export async function chinese(ws, options = {}) {
     if (options.csharp) linkCSharp(ws, options.csharp);
     await installExtension(ws, 'MS-CEINTL.vscode-language-pack-zh-hans');
-    // the profile template that launch copies must not bring one that names the language pack of an earlier run's folder
+    // (the profile template that launch copies brings none: profileTemplate.mjs leaves it out)
     const languagePacks = join(ws.work, 'profile', 'languagepacks.json');
-    const templatePacks = join(template, 'languagepacks.json');
-    rmSync(templatePacks, { force: true });
     const first = await launch(ws, { csharp: options.csharp ?? false, args: ['--locale=zh-cn'] });
     for (let i = 0; i < 120 && !existsSync(languagePacks); i++) await first.win.waitForTimeout(250);
     await first.app.close();
-    rmSync(templatePacks, { force: true });
     if (!existsSync(languagePacks) || !readFileSync(languagePacks, 'utf8').includes('"zh-cn"')) throw new Error('the language pack is not registered in the profile (no zh-cn in languagepacks.json)');
     return ['--locale=zh-cn'];
 }

@@ -51,6 +51,33 @@ describe('a package source that is down', () => {
         expect(NuGetV3Service.health.problems()).toEqual([]);
     });
 
+    // #209: the service index answers; one package's registration request fails (a connection that timed out in a burst). The source is
+    // not down: the next search is sent and lists its packages
+    it('one failed registration request does not put the source down: the next search still asks it (#209)', async () => {
+        const index = { statusCode: 200, body: JSON.stringify({ resources: [
+            { '@type': 'RegistrationsBaseUrl', '@id': 'https://feed.example/reg/' },
+            { '@type': 'SearchQueryService', '@id': 'https://feed.example/query' }] }) };
+        let failedOnce = false;
+        const request = jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: unknown) => {
+            if (url === feed.url) return index;
+            if (String(url).includes('/reg/') && !failedOnce) {
+                failedOnce = true;
+                throw Object.assign(new Error('ETIMEDOUT, ENETUNREACH'), { code: 'ETIMEDOUT' });
+            }
+            if (String(url).startsWith('https://feed.example/query')) {
+                return { statusCode: 200, body: JSON.stringify({ data: [{ id: 'Serilog', version: '4.0.0', versions: [{ version: '4.0.0' }] }] }) };
+            }
+            return { statusCode: 404, body: '' };
+        });
+
+        await NuGetV3Service.lookupPackageDetails('A', [feed]);
+        expect(NuGetV3Service.health.down(feed.url)).toBeUndefined();
+
+        const found = await NuGetV3Service.searchPackages(feed.url, { query: 'Serilog' } as any);
+        expect(found.map(p => p.id)).toEqual(['Serilog']);
+        expect(request.mock.calls.some(([url]) => String(url).startsWith('https://feed.example/query'))).toBe(true);
+    });
+
     it('a search names the source and the problem in words', async () => {
         jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async () => ({ statusCode: 503, body: '' }));
         await expect(NuGetV3Service.searchPackages(feed.url, { query: 'Feed' } as any)).rejects.toThrow('status code: 503');

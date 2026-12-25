@@ -9,10 +9,10 @@
 // The expected texts are read from the two Chinese files by their keys, so the check follows a changed wording; code words (project and
 // file names, setting keys) stay English.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    repo, tempRoot, prepareWorkspace, launch, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput, quickInput, waitForToast,
+    repo, prepareWorkspace, launch, expandPath, rowByName, contextMenu, findFrame, editorTabs, answerInput, quickInput, waitForToast,
     closeHint, mouseOffTree, part, check, screenshotFailure, solutionToolbar, appFramework } from './lib.mjs';
 
 // The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
@@ -54,16 +54,13 @@ await installLanguagePack();
 
 // VS Code finds a language pack through languagepacks.json in the profile, which it writes while it runs, not the CLI that installed the
 // pack: the first start writes it (still in English), the second one starts in Chinese
-// (the profile template that launch copies must not bring one that names the language pack of an earlier run's folder)
+// (the profile template that launch copies brings none: profileTemplate.mjs leaves it out)
 const languagePacks = join(ws.work, 'profile', 'languagepacks.json');
-const templatePacks = join(tempRoot, 'shinobi-pw-profile-template', 'languagepacks.json');
-rmSync(templatePacks, { force: true });
 {
     const first = await launch(ws, { args: ['--locale=zh-cn'] });
     for (let i = 0; i < 120 && !existsSync(languagePacks); i++) await first.win.waitForTimeout(250);
     await first.app.close();
 }
-rmSync(templatePacks, { force: true });
 check('the language pack is registered in the profile (languagepacks.json names zh-cn)', existsSync(languagePacks) && readFileSync(languagePacks, 'utf8').includes('"zh-cn"'));
 
 const { app, win } = await launch(ws, { args: ['--locale=zh-cn'] });
