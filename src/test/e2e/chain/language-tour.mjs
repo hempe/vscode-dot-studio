@@ -12,9 +12,10 @@
 // refactorings fixture). The expected texts are read from the language's two files by their keys, so the tour follows a changed wording;
 // a text left English there fails the step, except the words Visual Studio keeps in that language too (the language's `sameAsEnglish`
 // in scripts/languages.js: German "Build", "Updates"); code words (project and file names, setting keys) stay English. No image: the
-// docs have no translated screenshot.
+// docs have no translated screenshot; PW_LANG_SHOTS=<folder> keeps one of each screen the tour looks at, for a person to read for cut-off
+// or wrong words.
 // Not a chapter itself (side/chinese.mjs, side/german.mjs... are): no lib.mjs at the top level (list-ids.mjs).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fresh, json, contosoOutputs, recorded } from './steps-lib.mjs';
@@ -46,6 +47,14 @@ export function languageTour(code) {
     const tr = (ctx, key, ...args) => files(ctx).text(key, ...args);
     /** The English words of `words` the language does not keep */
     const english = words => words.filter(word => !same.has(word));
+    /** A screenshot of the window for the language review when PW_LANG_SHOTS names a folder (numbered in the order taken), else nothing */
+    let shots = 0;
+    async function shot(ctx, what) {
+        const folder = process.env.PW_LANG_SHOTS;
+        if (!folder) return;
+        mkdirSync(folder, { recursive: true });
+        await ctx.win.screenshot({ path: join(folder, `${String(++shots).padStart(2, '0')}-${code}-${what}.png`) }).catch(() => {});
+    }
 
     /**
      * The Solution Explorer's frame, opened by its translated activity bar entry (lib.mjs's openSolutionExplorer and ctx.tree() look for
@@ -107,7 +116,7 @@ export function languageTour(code) {
                     expect: `Its activity bar entry and the side bar's title are ${name}; the tree shows Contoso.`,
                     doc: 'docs/README.md',
                 },
-                run: async ctx => { ctx.state.tree = await langTree(ctx); },
+                run: async ctx => { ctx.state.tree = await langTree(ctx); await shot(ctx, 'solution-explorer'); },
                 expect: [
                     {
                         id: `${ID}.1/language-pack-registered`,
@@ -152,6 +161,7 @@ export function languageTour(code) {
                     await ctx.L.rowByName(tree, 'Shop.Web').click({ button: 'right' });
                     await ctx.win.locator('.context-view .monaco-menu:visible').first().waitFor({ timeout: 8000 });
                     ctx.state.labels = await menuLabels(ctx);
+                    await shot(ctx, 'project-context-menu');
                     await ctx.win.keyboard.press('Escape');
                 },
                 expect: [
@@ -177,6 +187,7 @@ export function languageTour(code) {
                     const description = ctx.win.locator('.settings-editor .setting-item-contents .setting-item-description').first();
                     ctx.state.start = nls(ctx, 'config.shinobi.solutionExplorer.previewSelectedItems.markdownDescription').replace(/[`*]/g, '').slice(0, 12);
                     await ctx.waitFor(async () => (ctx.state.description = await text(description)).includes(ctx.state.start), 20);
+                    await shot(ctx, 'settings-editor');
                     await fresh(ctx);
                 },
                 expect: [{ id: `${ID}.4/setting-description`, check: async ctx => ({ ok: ctx.state.description.includes(ctx.state.start), detail: ctx.state.description }) }],
@@ -235,6 +246,7 @@ export function languageTour(code) {
                     const list = await frameWhere(ctx, async f => await f.locator('.toolbar .toggle').count() > 0);
                     ctx.state.toggles = list ? (await list.locator('.toolbar .toggle').allInnerTexts()).map(t => t.trim()) : [];
                     ctx.state.headers = list ? (await list.locator('thead th').allInnerTexts()).map(t => t.trim()) : [];
+                    await shot(ctx, 'error-list');
                 },
                 expect: [
                     { id: `${ID}.6/row-warnings`, check: async ctx => ({ ok: ctx.state.label === ctx.state.expected, detail: ctx.state.label }) },
@@ -256,6 +268,7 @@ export function languageTour(code) {
                     ctx.state.body = '';
                     if (page) await ctx.waitFor(async () => { ctx.state.body = await text(page.locator('body')); return tabs.every(tab => ctx.state.body.includes(tab)); }, 30);
                     ctx.state.page = !!page;
+                    await shot(ctx, 'nuget-manager');
                     await fresh(ctx);
                 },
                 expect: [
@@ -275,6 +288,7 @@ export function languageTour(code) {
                     const page = await ctx.L.findFrame(ctx.win, new RegExp(`Shop\\.Web\\s+${configuration}`), 40) ?? await ctx.L.findFrame(ctx.win, new RegExp(escapeRegExp(tr(ctx, 'Application'))), 5);
                     ctx.state.pages = page ? (await page.getByRole('tab').allTextContents()).map(t => t.trim()) : [];
                     ctx.state.tabs = (await ctx.win.locator('.tabs-container .tab .label-name').allTextContents()).map(t => t.trim());
+                    await shot(ctx, 'project-properties');
                     await fresh(ctx);
                 },
                 expect: [
@@ -293,6 +307,7 @@ export function languageTour(code) {
                     ctx.state.wizard = !!wizard;
                     ctx.state.search = wizard ? await wizard.getByPlaceholder(tr(ctx, 'Search templates')).count() : 0;
                     ctx.state.buttons = wizard ? await wizard.getByRole('button').allInnerTexts() : [];
+                    await shot(ctx, 'add-new-item');
                     await fresh(ctx);
                 },
                 expect: [
@@ -315,6 +330,7 @@ export function languageTour(code) {
                         await ctx.waitFor(async () => (ctx.state.heading = await text(options.getByRole('heading', { level: 2 }))) === ctx.state.wantedHeading, 10, 200);
                         ctx.state.body = await text(options.locator('body'));
                     }
+                    await shot(ctx, 'options');
                     await fresh(ctx);
                 },
                 expect: [
@@ -342,6 +358,7 @@ export function languageTour(code) {
                     await ctx.L.answerInput(ctx.win, 'src');
                     const error = await ctx.L.waitForToast(ctx.win, /src/, 15);
                     ctx.state.message = error ? await text(error) : '';
+                    await shot(ctx, 'error-message');
                     await ctx.L.clearToasts(ctx.win);
                 },
                 expect: [
@@ -371,6 +388,7 @@ export function languageTour(code) {
                     const frame = await r.refactorForm(win, heading);
                     ctx.state.heading = await text(frame.locator('h1'));
                     ctx.state.buttons = (await frame.locator('.footer button').allInnerTexts()).map(label => label.trim());
+                    await shot(ctx, 'refactor-form');
                     await r.clickClosing(frame.getByRole('button', { name: tr(ctx, 'Cancel'), exact: true }));
                     ctx.state.closed = await r.formClosed(win, heading);
                     await fresh(ctx);
@@ -458,6 +476,7 @@ export function languageTour(code) {
                         const wanted = ['Advanced', 'Build Action', 'Copy to Output Directory', 'Default'].map(key => tr(ctx, key));
                         ctx.record('groups-labels-badges', wanted.every(s => body.includes(s)), `${json(wanted)}: ${body.slice(0, 600)}`);
                     }
+                    await shot(ctx, 'file-properties');
                     await fresh(ctx);
                 },
                 expect: recorded([`header-${LANG}`, 'groups-labels-badges']),
