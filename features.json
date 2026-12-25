@@ -506,7 +506,10 @@
         "S-blazor",
         "S-netfx",
         "S-dev-cert-trust",
-        "S-open-vsx-csharp"
+        "S-open-vsx-csharp",
+        "S-debug-console",
+        "S-debug-console-open-vsx",
+        "S-startup-profiles"
       ]
     },
     "debug-tools": {
@@ -534,7 +537,11 @@
         "src/test/e2e/check-exception-settings.mjs"
       ],
       "chain": [
-        "7"
+        "7",
+        "S-exceptions-netcoredbg",
+        "S-exceptions-vsdbg",
+        "S-exceptions-chinese",
+        "S-inline-values"
       ]
     },
     "aspire": {
