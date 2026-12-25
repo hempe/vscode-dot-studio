@@ -16,7 +16,7 @@ import { determineTargetFramework, extractTargetFrameworks, resolveTargetPath } 
 import { X64_DEBUG_PROPERTIES, isX64DebugProgram, x64DebugTargetPath } from './launch/x64Debug';
 import { windowsArchitecture } from './clrArchitecture';
 import { Settings } from '../shared/settings';
-import { LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
+import { LaunchProfile, profileDescription, readLaunchProfiles } from './launch/launchProfiles';
 import { t } from '../../core/i18n';
 import { blazorWebAssemblyKind } from '../../parsers/projectKind';
 import { BLAZOR_DEBUG_TYPE, BlazorKind, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, hostedClientProject } from './blazor/blazorLaunch';
@@ -209,7 +209,7 @@ export class DebugConfigService {
                 (config: any) => config?.name === 'Startup',
                 startupConfig,
                 'first',
-                launchConfigurationKeys(startupConfig.type)
+                launchConfigurationKeys(startupConfig)
             );
 
             log.info(`Updated "Startup" configuration: project=${relativeProjectPath}, configuration=${configuration}, framework=${selectedFramework || 'auto'}`);
@@ -294,7 +294,7 @@ export class DebugConfigService {
             // Inserted from the last, so new entries end up first and in the profile's order; a user's own properties stay
             for (const config of [...configs].reverse()) {
                 text = upsertArrayItem(text, 'configurations', (item: any) => item?.name === config.name, config, 'first',
-                    launchConfigurationKeys((config as { type?: unknown }).type, true));
+                    launchConfigurationKeys(config as Record<string, unknown>, true));
             }
             text = upsertArrayItem(text, 'compounds', (item: any) => item?.name === 'Startup',
                 { name: 'Startup', configurations: names, preLaunchTask: 'StartupPreBuild', stopAll: true, presentation: { order: 1 } }, 'first',
@@ -621,7 +621,8 @@ export class DebugConfigService {
             const picked = await vscode.window.showQuickPick(
                 profiles.map(profile => ({
                     label: profile.name,
-                    description: profile.name === current ? t('{0} (current)', profile.applicationUrl ?? '').trim() : profile.applicationUrl,
+                    // A web profile's URL; an Executable profile's program
+                    description: profile.name === current ? t('{0} (current)', profileDescription(profile)).trim() : profileDescription(profile) || undefined,
                     profile,
                 })),
                 { placeHolder: t('Launch profile for {0}', path.basename(projectDir)), ignoreFocusOut: true }

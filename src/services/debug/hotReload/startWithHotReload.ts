@@ -61,7 +61,8 @@ export async function startWithHotReload(projectPath?: string): Promise<void> {
     const { configuration, platform } = activeProjectBuild(target);
     const args = hotReloadArgs({
         projectPath: target,
-        launchProfile: profile?.name,
+        // dotnet watch runs the project (`dotnet run`), which has no Executable profiles: its own default profile then
+        launchProfile: profile?.executable ? undefined : profile?.name,
         configuration,
         framework,
         properties: platformProperty(platform),

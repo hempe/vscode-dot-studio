@@ -12,7 +12,7 @@ const env = {
     quickPickItems: undefined as any[] | undefined,
     quickPickAnswer: undefined as ((items: any[]) => any) | undefined,
     framework: 'net10.0' as string | null,
-    profile: { name: 'https', applicationUrl: 'https://localhost:7237' } as { name: string; applicationUrl?: string } | undefined,
+    profile: { name: 'https', applicationUrl: 'https://localhost:7237' } as { name: string; applicationUrl?: string; executable?: { path: string } } | undefined,
     startupProject: null as string | null,
     projects: [] as Array<{ name: string; projectPath: string; isExecutable: boolean; kind?: string; hasExecutableOutput?: boolean }>,
     errors: [] as string[],
@@ -150,6 +150,16 @@ describe('startWithHotReload', () => {
         const args = dotnetArgs(env.created[0].options);
         expect(args).toContain('--no-launch-profile');
         expect(args[args.length - 1]).toBe('-property:Platform=x64');
+    });
+
+    it('an Executable launch profile is not given to dotnet watch, which runs the project itself', async () => {
+        env.profile = { name: 'Tool', executable: { path: '/opt/tool' } };
+
+        await startWithHotReload(web);
+
+        const args = dotnetArgs(env.created[0].options);
+        expect(args).not.toContain('Tool');
+        expect(args).toContain('--no-launch-profile');
     });
 
     it('restarts: starting again closes the terminal of the previous run first', async () => {

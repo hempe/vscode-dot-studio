@@ -185,6 +185,12 @@ describe('ProjectPropertiesService', () => {
             expect(state.launchSettingsPath).toBe(launchPath);
         });
 
+        it('an Executable profile with its program is one F5 starts; without executablePath it is not', async () => {
+            const settings = JSON.stringify({ profiles: { Tool: { commandName: 'Executable', executablePath: 'dotnet' }, Empty: { commandName: 'Executable' } } });
+            const state = await new ProjectPropertiesService(projectPath, io({ [projectPath]: project, [launchPath]: settings })).read();
+            expect(state.profiles.map(profile => [profile.name, profile.runnable])).toEqual([['Tool', true], ['Empty', false]]);
+        });
+
         it('says why an unreadable launchSettings.json shows no profiles, and refuses to edit it', async () => {
             const files = io({ [projectPath]: project, [launchPath]: '{ "profiles": [] }' });
             const service = new ProjectPropertiesService(projectPath, files);

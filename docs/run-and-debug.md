@@ -77,6 +77,32 @@ Ways to edit and choose profiles:
 - **Set Launch Profile...** on the startup project picks another one.
 - Edits to `launchSettings.json` are picked up; a removed or renamed profile falls back to another.
 
+### Executable profiles
+
+A profile with `"commandName": "Executable"` starts another program instead of the project's own output, as in Visual Studio. Typical uses: a host app that loads your plug-in, `dotnet` with arguments, or the built app with different arguments.
+
+```json
+"Tool": {
+  "commandName": "Executable",
+  "executablePath": "$(TargetDir)Shop.Cli",
+  "commandLineArgs": "--import orders.csv",
+  "workingDirectory": "$(ProjectDir)data",
+  "environmentVariables": { "SHOP_MODE": "import" }
+}
+```
+
+- **F5** builds the project, then starts `executablePath` with the debugger attached. Breakpoints work in .NET code it runs.
+- **Ctrl+F5** and Start Without Debugging start it without the debugger.
+- **The startup profile picker** (Set as Startup Project, Set Launch Profile...) lists Executable profiles next to the others, with their program. Startup profiles with several projects use them too.
+
+How the values are read:
+
+- `$(TargetDir)`, `$(TargetPath)`, `$(TargetFileName)`, `$(TargetName)`, `$(ProjectDir)`, `$(ProjectPath)`, `$(ProjectName)`, `$(Configuration)`, `$(Platform)` and `$(TargetFramework)` are replaced in the path, the arguments, the working directory and the environment. `%NAME%` is replaced by the environment variable. Other `$(...)` stay as written.
+- A relative `executablePath` is taken from the project folder. A name without a folder (`dotnet`) is looked up on `PATH`.
+- Without `workingDirectory`, the program starts in its own folder (in the project folder for a name on `PATH`).
+
+**Start with dotnet watch** runs the project itself, so it leaves an Executable profile out.
+
 IIS Express, Docker and similar profiles don't apply.
 
 ## Starting

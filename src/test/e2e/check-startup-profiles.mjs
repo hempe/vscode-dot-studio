@@ -532,6 +532,48 @@ const resetRun = (ws, s) => {
             check('Stop ends it', result.ended && await s.waitFor(async () => await portFree(newPort), 30));
             if (pid && alive(Number(pid))) process.kill(Number(pid));
         });
+
+        await part('an Executable launch profile', async () => {
+            // Shop.Cli's launchSettings.json (the Run profile of the part before) gets an Executable profile: its own apphost with other
+            // arguments, an environment variable and the project folder as working directory (where it writes started.json)
+            const settingsPath = join(ws.folder, 'src/Shop.Cli/Properties/launchSettings.json');
+            // The Properties tab writes the file with a byte order mark (as dotnet new does): kept
+            const text = readFileSync(settingsPath, 'utf8');
+            const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+            const settings = JSON.parse(text.slice(bom.length));
+            settings.profiles.Tool = {
+                commandName: 'Executable', executablePath: '$(TargetDir)Shop.Cli', commandLineArgs: '--tool $(Configuration)',
+                workingDirectory: '$(ProjectDir)', environmentVariables: { MARKER: 'from-executable' },
+            };
+            writeFileSync(settingsPath, bom + JSON.stringify(settings, null, 2));
+            tree = await s.showSolutionExplorer();
+            await expandPath(win, tree, ['Contoso', 'src']);
+            await contextMenu(win, tree, 'Shop.Cli', ['Set as Startup Project']);
+            await s.waitFor(async () => (await quickItems(win)).length > 0, 15);
+            const items = await quickItems(win);
+            check('Set as Startup Project on Shop.Cli offers the Executable profile "Tool" with its program', items.some(item => /^Tool\b.*\$\(TargetDir\)Shop\.Cli/.test(item)), JSON.stringify(items));
+            await pickQuick(win, /^Tool\b/);
+            const program = join(ws.folder, 'src/Shop.Cli/bin/Debug', tfm, 'Shop.Cli');
+            check('the Startup configuration starts the apphost, with launchSettingsProfile "Tool"', await s.waitFor(async () => s.launchJson().includes(JSON.stringify(program).slice(1, -1)) && /"launchSettingsProfile":\s*"Tool"/.test(s.launchJson()), 20), s.launchJson());
+
+            resetRun(ws, s);
+            await s.key('F5');
+            check('F5: the executable runs', await s.waitFor(async () => !!s.cli(), 300), JSON.stringify(s.cli()));
+            check('with the debugger attached', s.cli()?.debuggerAttached === true, JSON.stringify(s.cli()));
+            check('with the profile\'s arguments, $(Configuration) replaced', JSON.stringify(s.cli()?.args) === JSON.stringify(['--tool', 'Debug']), JSON.stringify(s.cli()));
+            check('and its environment variable', s.cli()?.marker === 'from-executable', JSON.stringify(s.cli()));
+            check('Shop.Cli was built first', s.builds().includes('Shop.Cli'), JSON.stringify(s.builds()));
+            check('its breakpoint stops it', await s.waitFor(s.paused, 60));
+            let result = await s.stopAll();
+            check('Stop ends it', result.ended && result.gone);
+
+            resetRun(ws, s);
+            await s.key('Control+F5');
+            check('Ctrl+F5: the executable runs without a debugger', await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180), JSON.stringify(s.cli()));
+            check('Ctrl+F5: with the same arguments and variable', JSON.stringify(s.cli()?.args) === JSON.stringify(['--tool', 'Debug']) && s.cli()?.marker === 'from-executable', JSON.stringify(s.cli()));
+            result = await s.stopAll();
+            check('Stop ends it', result.ended && result.gone);
+        });
     } finally {
         s.killLeftovers();
         await s.app.close();
