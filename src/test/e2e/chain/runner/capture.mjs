@@ -205,7 +205,12 @@ export async function mouseAway(win) {
     const bar = await win.locator('.part.statusbar').boundingBox().catch(() => null);
     await win.mouse.move(bar ? bar.x + bar.width / 2 : width / 2, bar ? bar.y + bar.height / 2 : height - 10);
     // the hover the pointer left goes (VS Code hides it when the mouse leaves)
-    await win.locator(OVERLAY_SELECTORS.hover).first().waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+    const hover = win.locator(OVERLAY_SELECTORS.hover).first();
+    if (await hover.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false)) return;
+    // Windows CI (run 51695117754: 2.10, 7.21, 8.12): the view title's tooltip ("Solution Explorer"), passed on the way out of the
+    // webview, stayed after the pointer left; Escape closes a workbench hover (the pose moves the pointer before it opens a menu)
+    await win.keyboard.press('Escape');
+    await hover.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
 }
 
 /** The side bar `width` px wide, by dragging its sash (as a person does; the layout keeps it in the profile) */
