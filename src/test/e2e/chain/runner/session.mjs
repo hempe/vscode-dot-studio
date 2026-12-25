@@ -4,6 +4,7 @@
 import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as L from '../../lib.mjs';
+import { extensionWithoutRefactorings } from '../../lib-refactor.mjs';
 import { sidebarWidth, sizeWindow } from './capture.mjs';
 import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
 import { ownHomeEnv } from './fixtures.mjs';
@@ -99,7 +100,7 @@ export class Session {
         const executable = resolveExecutable(options.executable);
         // vsix: the extension installed from a .vsix as a user installs it (not the development copy), once per workspace copy
         if (options.vsix && !this.capture) await this.setUpVsix(options, executable);
-        const { ownHome, locale, install, vsix, noFolder, offline, executable: named, ...launchOptions } = options;
+        const { ownHome, locale, install, vsix, noFolder, offline, executable: named, extensionCopy, ...launchOptions } = options;
         void ownHome; void install; void named;
         const { app, win } = await L.launch(noFolder ? { ...this.ws, folder: null } : this.ws, {
             ...launchOptions, userSettings: { ...chainProfile(), ...(options.userSettings ?? {}), ...userSettings }, env,
@@ -110,6 +111,8 @@ export class Session {
             // a capture run as capture.sh: with the C# extension (its CodeLens and no hint that one is missing)
             ...(this.capture ? { extensionPath: null, csharp: options.csharp ?? true } : {}),
             ...(vsix ? { extensionPath: null } : {}),
+            // extensionCopy: the extension from a changed copy of the repository (without-refactorings: its refactoring assemblies renamed)
+            ...(extensionCopy ? { extensionPath: this.extensionCopy(extensionCopy) } : {}),
         });
         this.app = app;
         this.win = win;
@@ -123,6 +126,14 @@ export class Session {
             await sidebarWidth(win);
         }
         return this;
+    }
+
+    /** launch.extensionCopy: the copy of the extension (lib-refactor.mjs's extensionWithoutRefactorings: directories linked, the server
+     *  extension copied with Shinobi.Refactorings.dll renamed), made once per workspace copy in its work folder */
+    extensionCopy(kind) {
+        if (kind !== 'without-refactorings') throw new Error(`launch.extensionCopy ${kind}: unknown`);
+        const copy = join(this.ws.work, 'extension');
+        return existsSync(join(copy, 'package.json')) ? copy : extensionWithoutRefactorings(this.ws);
     }
 
     /** launch.vsix: the .vsix (true: the build under test, packed once per run) installed into the run's extensions folder, once per copy;
