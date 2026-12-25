@@ -446,7 +446,7 @@ export default {
                     await focusSession('Shop.Cli');
                     ctx.record('netcoredbg-shop-cli-s-output-is', await s.waitFor(async () => (await s.debugConsole('SHOP-CLI-STARTED')).includes('SHOP-CLI-STARTED'), 20), await s.debugConsole(''));
                     await focusSession('Shop.Web');
-                } else ctx.record('netcoredbg-shop-cli-s-output-is', true, 'Microsoft\'s debugger: a netcoredbg assertion (the old check ran it only with CSHARP=open-vsx)');
+                } else ctx.notApplicable('netcoredbg-shop-cli-s-output-is', 'Microsoft\'s debugger: a netcoredbg assertion (the old check ran it only with CSHARP=open-vsx)');
                 // Continue: Shop.Web listens; Shop.Cli's breakpoint never stops it
                 await s.key('F5');
                 ctx.record('after-continue-shop-web-answers', await s.waitFor(() => answers(ws.url), 60));
@@ -477,7 +477,7 @@ export default {
                 ctx.record('the-browser-gets', await s.waitFor(async () => s.opened().includes(`localhost:${ws.port}`), 30), s.opened() || '(no call)');
                 if (csharp === 'open-vsx') {
                     ctx.record('netcoredbg-shop-web-s-output-is', await s.waitFor(async () => (await s.debugConsole('Now listening on')).includes(ws.url), 20), await s.debugConsole(''));
-                } else ctx.record('netcoredbg-shop-web-s-output-is', true, 'Microsoft\'s debugger: a netcoredbg assertion (the old check ran it only with CSHARP=open-vsx)');
+                } else ctx.notApplicable('netcoredbg-shop-web-s-output-is', 'Microsoft\'s debugger: a netcoredbg assertion (the old check ran it only with CSHARP=open-vsx)');
                 // A project that ends on its own leaves the others running
                 const cliPid = s.cli()?.pid;
                 process.kill(cliPid);
@@ -640,7 +640,7 @@ export default {
                 ctx.record('f5-on-shop-web-it-answers', await s.waitFor(() => answers(newUrl), 120));
                 ctx.record('and-not-on-the-old-one', !await answers(ws.url));
                 if (csharp === 'open-vsx') ctx.record('netcoredbg-now-listening-on-in-the', await s.waitFor(async () => (await s.debugConsole('Now listening on')).includes(newUrl), 20), await s.debugConsole(''));
-                else ctx.record('netcoredbg-now-listening-on-in-the', true, 'Microsoft\'s debugger: a netcoredbg assertion (the old check ran it only with CSHARP=open-vsx)');
+                else ctx.notApplicable('netcoredbg-now-listening-on-in-the', 'Microsoft\'s debugger: a netcoredbg assertion (the old check ran it only with CSHARP=open-vsx)');
                 const pid = execSync(`ss -ltnpH 'sport = :${newPort}' || true`, { encoding: 'utf8' }).match(/pid=(\d+)/)?.[1];
                 result = await s.stopAll();
                 ctx.record('stop-ends-it-2', result.ended && await s.waitFor(async () => await portFree(newPort), 30));

@@ -125,7 +125,7 @@ function debugging(ctx, run) {
         ctx.record('a-breakpoint-in-at-line', await waitFor(async () => await glyphs() > before, 5), `${file}:${line}`);
     };
     /** The slug of the breakpoint already set, recorded as not needed when every breakpoint was new (the old check's case) */
-    const breakpointsDone = () => { if (/^not recorded/.test(ctx.recorded('a-breakpoint-in-at-line-already').detail ?? '')) ctx.record('a-breakpoint-in-at-line-already', true, 'no breakpoint was set before'); };
+    const breakpointsDone = () => { if (/^not recorded/.test(ctx.recorded('a-breakpoint-in-at-line-already').detail ?? '')) ctx.notApplicable('a-breakpoint-in-at-line-already', 'no breakpoint was set before'); };
     const continueButton = win.locator('.debug-toolbar .codicon-debug-continue');
     const toolbar = win.locator('.debug-toolbar');
     const state = async () => ({
@@ -360,7 +360,7 @@ export default {
                 const slugs = ['a-message-says-that-wasmapp-has', 'launch-json-s-startup-runs-the', 'f5-the-app-answers-on-the', 'f5-it-does-not-stop-in', ...BREAKPOINT_SLUGS, 'stop-ends-the-debugging', 'the-app-is-gone-port-free'];
                 if (!OVSX.gateway) {
                     // the DevServer (a template before .NET 11): the old check skipped this part too
-                    for (const slug of slugs) ctx.record(slug, true, 'WasmApp has the DevServer (a template before .NET 11): not this case');
+                    for (const slug of slugs) ctx.notApplicable(slug, 'WasmApp has the DevServer (a template before .NET 11): not this case');
                     return;
                 }
                 const d = debugging(ctx, OVSX);

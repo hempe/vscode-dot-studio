@@ -297,7 +297,7 @@ public class IndexModel : PageModel
                 ctx.record('a-new-process-serves-the-page', restarted || locked, `${before} -> ${now?.pid}${locked ? ' (#114)' : ''}`);
                 ctx.record('the-same-dotnet-watch-runs-on', watchProcesses(t.folder).some(p => p.pid === ctx.state.watch.pid), json(watchProcesses(t.folder)));
                 if (locked) await startAgain(ctx, t);
-                else ctx.record('114-started-again-the-app-answers', true, 'not needed: no #114 lock');
+                else ctx.notApplicable('114-started-again-the-app-answers', 'not needed: no #114 lock');
             },
             expect: recorded(['a-new-process-serves-the-page', 'the-same-dotnet-watch-runs-on', '114-started-again-the-app-answers']),
         },
@@ -322,7 +322,7 @@ public class IndexModel : PageModel
                 ctx.record('ctrl-r-restarts-the-app', restarted || locked, `${before} -> ${now?.pid}${locked ? ' (#114)' : ''}`);
                 ctx.record('dotnet-watch-runs-on', watchProcesses(t.folder).some(p => p.pid === ctx.state.watch.pid), json(watchProcesses(t.folder)));
                 if (locked) await startAgain(ctx, t);
-                else ctx.record('114-started-again-the-app-answers', true, 'not needed: no #114 lock');
+                else ctx.notApplicable('114-started-again-the-app-answers', 'not needed: no #114 lock');
             },
             expect: recorded(['typed-text-backspace-and-enter-the', 'ctrl-r-restarts-the-app', 'dotnet-watch-runs-on', '114-started-again-the-app-answers']),
         },
@@ -507,12 +507,12 @@ public class IndexModel : PageModel
                     }
                 } else {
                     ctx.note('the SDK crashed on the added file (dotnet/sdk#55335): the real crash is named');
-                    for (const slug of ['no-crash-dotnet-watch-runs-on', 'and-no-notification', 'closed-nothing-is-left']) ctx.record(slug, true, 'the SDK crashed: not this way');
+                    for (const slug of ['no-crash-dotnet-watch-runs-on', 'and-no-notification', 'closed-nothing-is-left']) ctx.notApplicable(slug, 'the SDK crashed: not this way');
                 }
                 if (!reproduced) {
                     // Windows without the crash: not reproduced in this run (the forced exit needs the stand-in dotnet of Linux and macOS)
                     for (const slug of ['a-notification-names-the-cause-dotnet', 'the-terminal-shows-the-crash-s', 'the-notification-has-start-again', 'start-again-a-new-dotnet-watch',
-                        'the-app-answers-again', 'one-terminal-shop-web-watch-the', 'closed-nothing-is-left-2', 'no-crash-notification-after-a-stop']) ctx.record(slug, windows, windows ? 'not reproduced on Windows in this run' : 'no notification');
+                        'the-app-answers-again', 'one-terminal-shop-web-watch-the', 'closed-nothing-is-left-2', 'no-crash-notification-after-a-stop']) { if (windows) ctx.notApplicable(slug, 'not reproduced on Windows in this run (the forced exit needs the stand-in dotnet of Linux and macOS)'); else ctx.record(slug, false, 'no notification'); }
                     rmSync(added, { force: true });
                     writeFileSync(siteCss, siteCssBefore);
                     return;
@@ -574,7 +574,7 @@ public class IndexModel : PageModel
                     const toast = await t.L.waitForToast(t.win, /HTTPS development certificate/, 15);
                     ctx.record('a-missing-or-untrusted-certificate-the', !!toast && /Trust Certificate/.test(await toast.innerText()), state);
                 } else {
-                    ctx.record('a-missing-or-untrusted-certificate-the', true, `the certificate is ${state}: no prompt to check`);
+                    ctx.notApplicable('a-missing-or-untrusted-certificate-the', `the certificate is ${state}: no prompt to check`);
                 }
                 await t.closeWatchTerminal('Shop.Web (watch)');
                 ctx.record('closed-nothing-is-left-4', await t.waitFor(async () => processes(t.folder).length === 0, 30), json(processes(t.folder)));
