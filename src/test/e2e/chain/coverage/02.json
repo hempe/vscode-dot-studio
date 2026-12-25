@@ -8,7 +8,7 @@
   "open-without-solution:cancelled: the wizard closes": "step:2.7/nothing-created",
   "sync-namespaces:the file-scoped namespace is changed and saved": "step:2.13/namespace-changed",
   "sync-namespaces:a using of the old namespace in another folder follows": "step:2.13/using-follows",
-  "sync-namespaces:on a project (Shop.Worker): 1 file changed": "step:2.13/summary",
+  "sync-namespaces:on a project (Shop.Worker): 1 file changed": "step:S-namespaces.13/on-a-project-shop-worker-1",
   "show-all-files:the button starts unpressed": "step:2.15/legacy-hidden",
   "show-all-files:Old is hidden": "step:2.15/legacy-hidden",
   "show-all-files:bin and obj are hidden": "step:2.15/legacy-hidden",
