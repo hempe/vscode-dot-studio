@@ -26,6 +26,10 @@ const NSE = 'System.NotSupportedException';
 const TYPES = { 'IOE-MARK': IOE, 'ORDER-MARK': ORDER, 'NSE-MARK': NSE };
 /** Where a row is right-clicked: on the type name near the left; the row's middle can lie outside a narrow tab (CI's 1024x768 screen) */
 const ON_NAME = { x: 170, y: 8 };
+/** The line of each throw in the fixture's App/Program.cs (a stop the exception widget does not name) */
+const THROW_LINES = { 14: IOE, 16: ORDER, 17: NSE };
+/** The Breakpoints section's exception filters as each debugger names them */
+const FILTERS = { microsoft: { all: 'All Exceptions', unhandled: 'User-Unhandled Exceptions' }, 'open-vsx': { all: 'all', unhandled: 'user-unhandled' } };
 const FIXTURE = { folder: 'Demo', settings: { 'files.readonlyInclude': { '**/*.cs': true } } };
 
 /** The helpers of the old check, bound to the step's ctx; `kind` 'microsoft' (vsdbg) or 'open-vsx' (netcoredbg) */
@@ -162,23 +166,56 @@ function tools(ctx, kind) {
         await win.keyboard.press('Escape');
         return labels;
     };
-    const allExceptionsFilter = async () => {
+    /** A filter of the Breakpoints section by its label ('all' or 'unhandled', each debugger's name for it): its row, tick and condition */
+    const exceptionFilter = async which => {
         await L.runCommand(win, 'Debug: Focus on Breakpoints View');
-        const row = win.locator('.debug-breakpoints .monaco-list-row').filter({ hasText: kind === 'microsoft' ? /^\s*All Exceptions/ : /^\s*all\s*$/ }).first();
+        const label = FILTERS[kind][which];
+        const row = win.locator('.debug-breakpoints .monaco-list-row').filter({ hasText: new RegExp(`^\\s*${label}`) }).first();
         await row.waitFor({ timeout: 10000 });
         const filter = row.locator('input[type=checkbox], [role=checkbox], .monaco-checkbox').first();
         const isChecked = async () => await filter.evaluate(e => e.checked === true || e.getAttribute('aria-checked') === 'true' || e.classList.contains('checked')).catch(() => false);
+        /** Right-click > Edit Condition...: the menu item, its state read before it is clicked (or Escape when `type` is undefined) */
+        const editCondition = async type => {
+            const menu = win.locator('.context-view .monaco-menu:visible').first();
+            for (let attempt = 0; attempt < 3; attempt++) {
+                await row.click({ button: 'right' });
+                if (await menu.waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+            }
+            const item = menu.locator('.action-item').filter({ hasText: /^Edit Condition/ }).first();
+            const listed = await item.waitFor({ timeout: 5000 }).then(() => true, () => false);
+            const disabled = listed && (/disabled/.test(await item.getAttribute('class') ?? '') || await item.locator('.action-label.disabled').count() > 0);
+            if (type === undefined || !listed || disabled) {
+                await win.keyboard.press('Escape');
+                await menu.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+                return { listed, disabled };
+            }
+            const input = win.locator('.debug-breakpoints input:not([type=checkbox]), .debug-breakpoints textarea').first();
+            // a click right after the menu shows is dropped (the menu stays open, no input): clicked again until the input shows
+            for (let attempt = 0; attempt < 4 && await input.count() === 0; attempt++) {
+                if (await item.isVisible().catch(() => false)) await item.click().catch(() => {});
+                await input.waitFor({ timeout: 2000 }).catch(() => {});
+            }
+            await input.waitFor({ timeout: 3000 });
+            await input.fill(type);
+            await input.press('Enter');
+            await waitFor(async () => await input.count() === 0, 5);
+            return { listed, disabled, typed: await input.count() === 0 };
+        };
         return {
+            row,
+            isChecked,
             set: async value => {
                 if (await isChecked() !== value) await filter.click({ force: true });
                 await waitFor(async () => await isChecked() === value, 5);
                 return await isChecked() === value;
             },
+            editCondition,
         };
     };
+    const allExceptionsFilter = () => exceptionFilter('all');
     return {
         round, waitFor, toolbar, paused, nextStop, resume, stops, drain, stopSession, start, exceptionTabs, openTab, frame, box, rowOf, categoryRow,
-        rowContext, setThrown, menuOf, setContinues, callStackMenu, callStackLabels, allExceptionsFilter, openRowMenu, ensureTab,
+        rowContext, setThrown, menuOf, setContinues, callStackMenu, callStackLabels, allExceptionsFilter, exceptionFilter, openRowMenu, ensureTab,
     };
 }
 
@@ -447,6 +484,82 @@ export function exceptionTour(kind) {
                 },
                 expect: recorded(['add-refuses-a-name-with-a', 'a-nested-type-is-added-checked', 'delete-in-the-row-s-menu', 'no-delete-for-a-type-of', 'restore-to-default-asks',
                     'cancel-keeps-the-settings', 'restore-clears-the-choices-and-the']),
+            },
+            kind === 'microsoft' ? {
+                id: s(10), title: 'Break on specific exceptions: a condition on All Exceptions (Edit Condition...): a type, a list, "!", a list without commas refused', budget: 480,
+                tour: {
+                    do: 'In the Breakpoints section untick **User-Unhandled Exceptions**; right-click **All Exceptions** > **Edit Condition...**, type the condition, Enter, tick All Exceptions; **F5** for each: `System.InvalidOperationException`; `System.InvalidOperationException, Demo.OrderException`; `!Demo.OrderException`; `System.InvalidOperationException Demo.OrderException`.',
+                    expect: 'User-Unhandled Exceptions was ticked and All Exceptions not; each run stops at the listed types only (with `!` at the others); the list without commas is refused and every type stops.',
+                    doc: 'docs/run-and-debug.md#break-on-specific-exceptions',
+                },
+                run: async ctx => {
+                    const t = tools(ctx, kind);
+                    // the window as it came (Restore to Default before): every type follows the filters and their conditions
+                    await t.stopSession();
+                    const unhandled = await t.exceptionFilter('unhandled');
+                    const all = await t.exceptionFilter('all');
+                    ctx.record('the-filters-and-their-defaults', await unhandled.isChecked() && !await all.isChecked(), `user-unhandled ${await unhandled.isChecked()}, all ${await all.isChecked()}`);
+                    // only All Exceptions stops: the swallowed types would stop as user-unhandled too
+                    await unhandled.set(false);
+                    const cases = [
+                        ['a-single-type', IOE, [IOE]],
+                        ['a-list-separated-by-commas', `${IOE}, ${ORDER}`, [IOE, ORDER]],
+                        ['all-but-the-types-after', `!${ORDER}`, [IOE, NSE]],
+                        ['a-list-without-commas-is-refused', `${IOE} ${ORDER}`, [IOE, ORDER, NSE]],
+                    ];
+                    for (const [slug, condition, expected] of cases) {
+                        const edited = await (await t.exceptionFilter('all')).editCondition(condition);
+                        await (await t.exceptionFilter('all')).set(true);
+                        await t.start();
+                        const seen = [];
+                        for (let i = 0; i < 6; i++) {
+                            const stop = await t.nextStop(15);
+                            if (!stop) break;
+                            // vsdbg's first stop of a session with a condition can come without the exception widget (measured: stopped at
+                            // Program.cs line 14, the InvalidOperationException's throw, widget empty for 10 s): the type from the stopped line
+                            if (stop.type.startsWith('?')) {
+                                await ctx.L.runCommand(ctx.win, 'Debug: Focus on Call Stack View').catch(() => {});
+                                const top = (await ctx.win.locator('.debug-call-stack .monaco-list-row').first().innerText({ timeout: 5000 }).catch(() => '')).replace(/\s+/g, ' ');
+                                const line = /Program\.cs (\d+):/.exec(top)?.[1];
+                                ctx.note(`a stop without the exception widget: ${top}`);
+                                if (THROW_LINES[line]) stop.type = THROW_LINES[line];
+                            }
+                            seen.push(stop.type);
+                            await t.resume();
+                        }
+                        await t.stopSession();
+                        const types = [...new Set(seen)];
+                        ctx.record(slug, edited.typed === true && seen.length === 6 && types.length === expected.length && expected.every(type => types.includes(type)),
+                            `${condition}: ${json(seen)} (condition typed ${edited.typed})`);
+                    }
+                    // back as it came: no condition, All Exceptions off, User-Unhandled Exceptions on
+                    await (await t.exceptionFilter('all')).editCondition('');
+                    ctx.record('back-as-it-came', await (await t.exceptionFilter('all')).set(false) && await (await t.exceptionFilter('unhandled')).set(true));
+                },
+                expect: recorded(['the-filters-and-their-defaults', 'a-single-type', 'a-list-separated-by-commas', 'all-but-the-types-after', 'a-list-without-commas-is-refused', 'back-as-it-came']),
+            } : {
+                id: s(10), title: 'Break on specific exceptions with netcoredbg: the filters all and user-unhandled, Edit Condition... greyed out, all stops at every type', budget: 240,
+                tour: {
+                    do: 'In the Breakpoints section right-click **all**; tick it; **F5**.',
+                    expect: 'Neither all nor user-unhandled is ticked; Edit Condition... is greyed out; with all ticked every type stops (also the one caught in user code).',
+                    doc: 'docs/run-and-debug.md#break-on-specific-exceptions',
+                },
+                run: async ctx => {
+                    const t = tools(ctx, kind);
+                    await t.stopSession();
+                    const unhandled = await t.exceptionFilter('unhandled');
+                    const all = await t.exceptionFilter('all');
+                    ctx.record('the-filters-and-their-defaults', !await unhandled.isChecked() && !await all.isChecked(), `user-unhandled ${await unhandled.isChecked()}, all ${await all.isChecked()}`);
+                    const menu = await all.editCondition();
+                    ctx.record('edit-condition-is-greyed-out', menu.listed && menu.disabled, json(menu));
+                    await all.set(true);
+                    await t.start();
+                    const seen = await t.stops(6, 15);
+                    await t.stopSession();
+                    ctx.record('all-stops-at-every-type', [IOE, ORDER, NSE].every(type => seen.includes(type)), json(seen));
+                    ctx.record('back-as-it-came', await (await t.exceptionFilter('all')).set(false));
+                },
+                expect: recorded(['the-filters-and-their-defaults', 'edit-condition-is-greyed-out', 'all-stops-at-every-type', 'back-as-it-came']),
             },
             ...(kind === 'microsoft' ? [{
                 id: s(8), title: "Ctrl+Alt+E in VS Code's own key bindings (Microsoft's VS Code)", budget: 90,

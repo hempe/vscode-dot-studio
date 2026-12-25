@@ -12,7 +12,7 @@ The sample is in git: whatever a step changes, `git status` shows it and `git re
 | `src/Shop.Api` | Minimal API (`/api/products`, `/api/prices/{name}`), `Shop.Api.http`, `http-client.env.json` | `.http` files, Endpoints Explorer, Aspire, container publish, inline values |
 | `src/Shop.Web` | Razor Pages with Entity Framework Core (SQLite, `Customer`, one migration), `Resources/Labels.resx` + `Labels.de.resx`, a Products page that reads Shop.Api over HTTP | Entity Framework, Scaffolding, the `.resx` editor, Aspire service discovery, F5 |
 | `src/Shop.Storefront` | Standalone Blazor WebAssembly app | Blazor debugging in the browser |
-| `src/Shop.Worker` | Worker service that would log a price every 5 s: `PriceCalculator.Total` throws on purpose (see "Break on specific exceptions"), so it stops at the first one | Start New Instance, Attach, exceptions |
+| `src/Shop.Worker` | Worker service that would log a price every 5 s: `PriceCalculator.Total` throws on purpose (see [Run & Debug: Break on specific exceptions](../../../docs/run-and-debug.md#break-on-specific-exceptions)), so it stops at the first one | Start New Instance, Attach, exceptions |
 | `tests/*` | xUnit v3 (Microsoft.Testing.Platform), xUnit 2 and NUnit (VSTest); `FailsOnPurpose` fails, `PriceCalculatorTests` errors (the same on-purpose exception) | Test Explorer |
 | `.config/dotnet-tools.json` | Tool manifest with `dotnet-ef` 10.0.13 | Manage .NET Tools, Entity Framework |
 
