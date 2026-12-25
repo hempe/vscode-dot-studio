@@ -5,7 +5,7 @@
 // description) in Shop.Core. 4.29-4.33 are the check's parts on the solution's NuGet manager; 4.34 puts the sample back (whatever failed
 // before it) and restores. The window's size changes in 4.31 and 4.32 are undone by the steps themselves.
 import { existsSync, readFileSync } from 'node:fs';
-import { fresh, recorded, runIn, sampleText } from '../steps-lib.mjs';
+import { csharpSettled, fresh, recorded, runIn, sampleText } from '../steps-lib.mjs';
 import { removeWhenFree, writeWhenFree } from '../helpers/p4.mjs';
 
 const read = (ctx, path) => existsSync(ctx.at(path)) ? readFileSync(ctx.at(path), 'utf8') : '';
@@ -30,6 +30,8 @@ async function installed(ctx, manager) {
 }
 /** A restore's output without the vulnerability warnings the old packages bring (NU1903 and the like): its errors and the rest, cut */
 const problems = out => (out ?? '').split(/\r?\n/).filter(line => line.trim() && !/warning NU19\d\d/.test(line)).join(' | ').slice(-1500);
+/** A restore that succeeded, or failed only with NuGet's downgrade error NU1605 (Shop.Worker's Serilog 4.1.0 below Shop.Core's 4.2.0) */
+const restoreOk = restore => restore?.code === 0 || (!!restore && (restore.out ?? '').split(/\r?\n/).filter(l => /\berror\b/.test(l)).every(l => /NU1605/.test(l)));
 const bodyText = manager => manager.locator('body').innerText({ timeout: 1000 }).catch(() => '');
 const waitText = (ctx, manager, re, seconds = 60) => ctx.waitFor(async () => re.test(await bodyText(manager)), seconds, 1000);
 
@@ -70,11 +72,15 @@ export default {
                     const added = await runIn(ctx, 'dotnet', ['add', SHOP_CORE, 'package', id, '--version', version], { seconds: 300 });
                     ctx.state.added.push(`${id} ${version}: ${added.code}`);
                 }
-                // (the extension and the C# server restore the edited projects too: a restore that ran into theirs is run again once)
-                ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', SLNX, '-v', 'q', '-nologo'], { seconds: 600 });
-                if (ctx.state.restore.code !== 0 && !/NU1605/.test(ctx.state.restore.out)) {
+                // (the extension and the C# server restore the edited projects too: a restore that ran into theirs is run again, up to twice.
+                // NU1605 always comes (Shop.Worker's Serilog 4.1.0, see 4.28/restored), so it is any other error that says the restores met:
+                // Windows CI 51841314562 had "Cannot create a file when that file already exists" from NuGet.targets beside it)
+                const restore = () => runIn(ctx, 'dotnet', ['restore', SLNX, '-v', 'q', '-nologo'], { seconds: 600 });
+                ctx.state.restore = await restore();
+                for (let again = 0; again < 2 && !restoreOk(ctx.state.restore); again++) {
                     ctx.note(`the restore failed (${ctx.state.restore.code}), again: ${problems(ctx.state.restore.out)}`);
-                    ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', SLNX, '-v', 'q', '-nologo'], { seconds: 600 });
+                    await csharpSettled(ctx, 120);
+                    ctx.state.restore = await restore();
                 }
             },
             expect: [{
@@ -82,8 +88,7 @@ export default {
                 check: async ctx => ({
                     // (Shop.Worker pins Serilog 4.1.0 below Shop.Core's 4.2.0: NuGet's downgrade error NU1605 for it, as the check's restore had and
                     // did not look at; any other error fails)
-                    ok: (ctx.state.restore?.code === 0 || (ctx.state.restore?.out ?? '').split(/\r?\n/).filter(l => /\berror\b/.test(l)).every(l => /NU1605/.test(l)))
-                        && PACKAGES.every(([id, version]) => read(ctx, SHOP_CORE).includes(`Include="${id}" Version="${version}"`)) && read(ctx, SLNX).includes('Shop.Legacy'),
+                    ok: restoreOk(ctx.state.restore) && PACKAGES.every(([id, version]) => read(ctx, SHOP_CORE).includes(`Include="${id}" Version="${version}"`)) && read(ctx, SLNX).includes('Shop.Legacy'),
                     detail: `${JSON.stringify(ctx.state.added)} restore exit ${ctx.state.restore?.code}: ${problems(ctx.state.restore?.out)}; Shop.Legacy in the slnx: ${read(ctx, SLNX).includes('Shop.Legacy')}; Shop.Core: ${read(ctx, SHOP_CORE).match(/<PackageReference [^>]*>/g)?.join(' ')}`,
                 }),
             }],

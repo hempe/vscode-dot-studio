@@ -97,6 +97,9 @@ export async function openQuickInput(win, key = 'Control+Shift+p') {
     // the input really has the keyboard (on Windows the workbench focusing it did not take the keys from a webview's frame): a click into it
     if (trapped || how !== 'key') {
         await input.click({ timeout: 5000 }).catch(() => {});
+        // the pointer off the input: it lies over the command center, whose hover ("Search <folder>") shows once the quick input closes
+        // and covers the editor tabs below it (CI 51841314562, 5.22: the click on a tab timed out under it)
+        await win.mouse.move(1, 1);
         console.log(`      ${key}: the focus was in a webview; opened by ${how}`);
     }
     return widget;
