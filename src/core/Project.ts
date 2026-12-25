@@ -434,6 +434,10 @@ export class Project {
                 log.debug(`Invalidating cache for folder: ${parentDir}`);
                 parentNode.isLoaded = false;
                 parentNode.children = [];
+                // A folder read while it was empty has something now (else the tree shows it without an arrow)
+                if (changeType === 'created') {
+                    parentNode.hasChildren = true;
+                }
             }
 
             this._changeEmitter.fire(); // Simple event - just notify change

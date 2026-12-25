@@ -470,8 +470,9 @@ export default {
                 await ownWindow(ctx, 'later', async ({ app, win, ws }) => {
                     const { L } = ctx;
                     await L.runCommand(win, '.NET: Show Error List');
-                    const toast = await L.waitForToast(win, /Error List needs a folder/, 20);
-                    ctx.record('error-list-needs-a-folder', !!toast);
+                    // the command activates the extension in this window first: on CI the toast took more than 20 s (run 51822019723)
+                    const toast = await L.waitForToast(win, /Error List needs a folder/, 60);
+                    ctx.record('error-list-needs-a-folder', !!toast, await toastText(win));
                     ctx.record('offers-open-folder', !!toast && await toast.getByRole('button', { name: 'Open Folder...' }).count() === 1);
                     await win.keyboard.press('Escape');
 
@@ -528,7 +529,7 @@ export default {
                     ctx.record('window-stays-without-folder', !switched, await titles(app));
                     ctx.record('app-sln-open-as-text', (await L.editorTabs(win)).some(tab => /App\.sln/.test(tab)), json(await L.editorTabs(win)));
                     await L.runCommand(win, '.NET: Show Error List');
-                    const toast = await L.waitForToast(win, /Error List needs a folder/, 20);
+                    const toast = await L.waitForToast(win, /Error List needs a folder/, 60);
                     ctx.record('error-list-says-it-needs-a-folder', !!toast);
                     const button = toast?.getByRole('button', { name: 'Open off' });
                     ctx.record('button-opens-the-folder', !!button && await button.count() === 1, toast ? await toast.innerText() : '');

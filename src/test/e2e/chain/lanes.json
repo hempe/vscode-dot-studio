@@ -138,13 +138,23 @@
     },
     {
       "name": "start-and-paths",
-      "chapters": "S-any-project-types,S-templates,S-namespaces,S-drag-drop,S-find,S-temporary-solution,S-odd-paths,S-two-solutions,S-global-json,S-sdk8",
+      "chapters": "S-any-project-types,S-templates,S-namespaces,S-drag-drop,S-find,S-temporary-solution",
       "budget": {
         "linux": 40,
         "windows": 60,
         "macos": 70
       },
-      "why": "P1's side tours (start, odd paths, drag and drop, templates, namespaces, SDK 8): about 25 minutes on Linux (6dce8274); SDK 8, node/npm, nuget.org, the C# extension"
+      "why": "P1's side tours (start, drag and drop, templates, namespaces): 24 step minutes on Linux in run 51822019723; node/npm, nuget.org, the C# extension"
+    },
+    {
+      "name": "paths",
+      "chapters": "S-odd-paths,S-two-solutions,S-global-json,S-sdk8",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P1's odd paths, two solutions, global.json and SDK 8, split from start-and-paths: together they ran past its 40 minutes on Linux (run 51822019723: S-odd-paths alone 12 step minutes and not done); SDK 8"
     },
     {
       "name": "nuget",
