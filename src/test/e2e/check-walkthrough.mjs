@@ -47,8 +47,10 @@ async function press(win, label) {
 
 /** The image of the open step has loaded (it is in the package's out/walkthrough) */
 async function imageLoads(win, id) {
-    await checkEventually(`${id}: its image loads`, () => page(win).locator('.getting-started-media img:visible').first()
-        .evaluate(img => img.complete && img.naturalWidth > 0 ? img.currentSrc : '', null, { timeout: 2000 }).catch(() => ''),
+    // Not only a visible one: VS Code 1.151 (Windows CI, run 51750909277) shows no media next to the step in a narrow editor (1024 px
+    // window with the side bar), the image is loaded all the same
+    await checkEventually(`${id}: its image loads`, () => page(win).locator('.getting-started-media img').evaluateAll(images =>
+        images.filter(img => img.complete && img.naturalWidth > 0).map(img => img.currentSrc).join(' ')).catch(() => ''),
     src => /walkthrough\/[\w-]+\.(png|gif)/.test(src ?? ''), { timeout: 10000 });
 }
 
@@ -132,12 +134,20 @@ try {
         const docs = page(win).locator('a[href*="docs/keyboard-shortcuts.md"]:visible');
         check('the step links the full key list', await docs.count() > 0);
         await press(win, 'Show This Extension\'s Keys');
-        await checkEventually('Show This Extension\'s Keys opens Keyboard Shortcuts', async () => (await editorTabs(win)).join('|'), tabs => /Keyboard Shortcuts/.test(tabs), { timeout: 15000 });
+        // A tab, or (VS Code 1.151, Windows CI) the editor without a tab of its own: its keybindings editor shows
+        await checkEventually('Show This Extension\'s Keys opens Keyboard Shortcuts', async () => `${(await editorTabs(win)).join('|')}${await win.locator('.keybindings-editor').first().isVisible().catch(() => false) ? ' (keybindings editor shown)' : ''}`,
+            tabs => /Keyboard Shortcuts|keybindings editor shown/.test(tabs), { timeout: 15000 });
         // The search box: an input or a small editor, by VS Code version
         const searchText = () => win.locator('.keybindings-editor .keybindings-header').first().evaluate(header =>
             [...header.querySelectorAll('input, textarea')].map(input => input.value).concat([...header.querySelectorAll('.view-lines')].map(lines => lines.textContent)).join(' '),
         null, { timeout: 1000 }).catch(() => '');
         await checkEventually('filtered to this extension', searchText, text => text.replace(/\u00a0/g, ' ').includes('@ext:shinobi.dotnet-studio'), { timeout: 10000 });
+        // The list draws only the rows in view (sorted by command: .NET: Code Cleanup and .NET: Copy came first on Windows CI): typed after
+        // the filter, Start Without Debugging is among them
+        const search = win.locator('.keybindings-editor .keybindings-header .suggest-input-container, .keybindings-editor .keybindings-header input').first();
+        await search.click({ timeout: 5000 }).catch(() => {});
+        await win.keyboard.press('End');
+        await win.keyboard.type(' Start Without Debugging');
         await checkEventually('it lists the extension\'s keys (Start Without Debugging)', () => win.locator('.keybindings-editor .monaco-list-row').allInnerTexts().then(rows => rows.join('\n')).catch(() => ''),
             text => text.includes('Start Without Debugging'), { timeout: 10000 });
         // Its list has the focus, where the palette's keys did not arrive: close it first

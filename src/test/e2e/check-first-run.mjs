@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { delimiter, join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, check, part, toasts, waitForToast, waitForNotification, modal, editorTabs, terminalText, startFeed, rowByName,
+    extensionsHome,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -27,6 +28,14 @@ const NEEDS_CSHARP = /A C# extension is needed/;
 const F5_NEEDS_CSHARP = /F5 debugs with the debugger of (a|the) C# extension/;
 // Ports of their own (the sample's 5184 is used by other checks)
 const HTTP_URL = 'http://localhost:5393';
+
+/**
+ * One C# extension where the app must run: Microsoft's in VS Code when it is installed (Windows CI has both, and with both each registers
+ * coreclr: Ctrl+F5 started a session but the app never answered, run 51750909277; the extension warns about the pair), else the Open VSX one
+ */
+const msInstalled = !!process.env.CODE_EXECUTABLE && existsSync(join(extensionsHome, '.vscode', 'extensions'))
+    && readdirSync(join(extensionsHome, '.vscode', 'extensions')).some(name => name.startsWith('ms-dotnettools.csharp-'));
+const oneCSharp = msInstalled ? { csharp: true, microsoftOnly: true } : { csharp: true };
 
 /** The sample, its http profile on a port of its own */
 function workspace(files = {}) {
@@ -191,9 +200,10 @@ await part('a feed that refuses the restore', async () => {
             const toast = await waitForToast(win, /NuGet feed 'Contoso Private' needs credentials \(401 Unauthorized\)/, 60);
             check('F5\'s failed restore: the message names the feed and its 401', !!toast, JSON.stringify(await toasts(win)));
             check('with Enter Token...', (await buttons(toast)).includes('Enter Token...'), JSON.stringify(await buttons(toast)));
-            const terminal = await terminalText(win).catch(() => '');
-            // the terminal's rows in the page are its last screen: the NU1301 line can have scrolled out, its 401 is still there
-            check('the build\'s output names the 401', /NU1301|401 \(Unauthorized\)/.test(terminal), terminal.slice(-1500));
+            // the terminal's rows in the page are its last screen: the NU1301 line can have scrolled out, its 401 is still there. Polled:
+            // on Windows CI the build ran again in the same terminal (its restore lines came later, run 51750909277)
+            await checkEventually('the build\'s output names the 401', () => terminalText(win).catch(() => ''), terminal => /NU1301|401 \(Unauthorized\)/.test(terminal),
+                { timeout: 120000, detail: terminal => terminal.slice(-1500) });
         });
     } finally { feed.close(); }
 });
@@ -201,7 +211,7 @@ await part('a feed that refuses the restore', async () => {
 await part('a folder with projects and no solution', async () => {
     const ws = workspace();
     rmSync(join(ws.folder, 'Contoso.slnx'));
-    const { app, win } = await launch(ws, { csharp: true, env: ownHome(ws) });
+    const { app, win } = await launch(ws, { ...oneCSharp, env: ownHome(ws) });
     try {
         const tree = await openSolutionExplorer(win);
         await checkEventually('the Solution Explorer opens the projects as "Contoso (not saved)"', () => rowByName(tree, 'Contoso (not saved)').count(), n => n > 0, { timeout: 60000 });
