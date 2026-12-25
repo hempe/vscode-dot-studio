@@ -179,7 +179,7 @@ export default {
             tour: {
                 do: 'Open the folder (**Fw.slnx** opens); set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK\'s framework.',
                 expect: 'Select Framework lists net471 and the SDK\'s framework; Which.cs is in Lib (the SDK\'s framework), its #if NET471 region grey; Lib\'s Dependencies > Frameworks has Microsoft.NETCore.App.',
-                doc: 'docs/building.md',
+                doc: 'docs/configuration-manager.md',
             },
             run: async ctx => {
                 // Fw.slnx is the folder's own solution: it opened at the start, and the C# server loads it
@@ -212,7 +212,7 @@ export default {
             tour: {
                 do: '**.NET: Select Framework** > **net471**; open **Lib/Other.cs**; expand Lib\'s **Dependencies**.',
                 expect: 'The language status says Lib (net471); the #if NET471 region turns active, the #else grey; Other.cs too; Frameworks loses Microsoft.NETCore.App.',
-                doc: 'docs/building.md',
+                doc: 'docs/configuration-manager.md',
             },
             run: async ctx => {
                 await quickOpen(ctx, 'Lib/Which.cs');
@@ -231,7 +231,7 @@ export default {
         },
         {
             id: 'S-configurations.3', title: 'App keeps its framework in the Startup configuration; Auto switches nothing back (#51)', budget: 90,
-            tour: { do: 'Look at .vscode/launch.json; open **Which.cs**; **.NET: Select Framework** > **Auto**.', expect: 'App runs from its own framework\'s output (no net471); Which.cs stays Lib (net471).', doc: 'docs/building.md' },
+            tour: { do: 'Look at .vscode/launch.json; open **Which.cs**; **.NET: Select Framework** > **Auto**.', expect: 'App runs from its own framework\'s output (no net471); Which.cs stays Lib (net471).', doc: 'docs/configuration-manager.md' },
             run: async ctx => {
                 const { text: launchText } = await ctx.file('.vscode/launch.json', /App[\\/]+bin/, 10);
                 ctx.record('app-keeps-framework', new RegExp(`App[\\\\/]+bin[\\\\/]+Debug[\\\\/]+${tfm().replace('.', '\\.')}`).test(launchText) && !/net471/.test(launchText), launchText.slice(0, 800));
@@ -288,7 +288,7 @@ export default {
         ...gridSteps,
         {
             id: 'S-configurations.7', title: 'Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar\'s menu lists the platforms', budget: 120,
-            tour: { do: '**Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar\'s configuration menu.', expect: 'The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.', doc: 'docs/building.md' },
+            tour: { do: '**Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar\'s configuration menu.', expect: 'The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.', doc: 'docs/configuration-manager.md' },
             run: async ctx => {
                 await fresh(ctx);
                 await openSolution(ctx, 'platform/Sample.slnx');
@@ -301,7 +301,7 @@ export default {
         },
         {
             id: 'S-configurations.8', title: '.NET: Select Solution Platform... lists them; x64 makes the title Debug | x64; Release from the toolbar Release | x64', budget: 90,
-            tour: { do: '**.NET: Select Solution Platform...** > **x64**; the toolbar\'s menu > **Release**.', expect: 'Any CPU (current) and x64 listed; the title says "Debug | x64", the menu checks x64; then "Release | x64".', doc: 'docs/building.md' },
+            tour: { do: '**.NET: Select Solution Platform...** > **x64**; the toolbar\'s menu > **Release**.', expect: 'Any CPU (current) and x64 listed; the title says "Debug | x64", the menu checks x64; then "Release | x64".', doc: 'docs/configuration-manager.md' },
             run: async ctx => {
                 await ctx.L.runCommand(ctx.win, '.NET: Select Solution Platform...');
                 let items = [];
@@ -318,7 +318,7 @@ export default {
         },
         {
             id: 'S-configurations.9', title: 'Pack under Release|x64: App into bin/x64/Release, Lib in what the solution maps it to (bin/Debug)', budget: 420,
-            tour: { do: 'Right-click **App** > **Pack**; right-click **Lib** > **Pack**.', expect: 'App.1.0.0.nupkg in bin/x64/Release (the message names it), Lib.1.0.0.nupkg in bin/Debug.', doc: 'docs/building.md' },
+            tour: { do: 'Right-click **App** > **Pack**; right-click **Lib** > **Pack**.', expect: 'App.1.0.0.nupkg in bin/x64/Release (the message names it), Lib.1.0.0.nupkg in bin/Debug.', doc: 'docs/configuration-manager.md' },
             run: async ctx => {
                 const tree = await ctx.tree();
                 await ctx.L.expandPath(ctx.win, tree, ['Sample']);
@@ -370,7 +370,7 @@ export default {
         },
         {
             id: 'S-configurations.11', title: 'With one platform left in Sample.slnx the title and the menu name no platform', budget: 60,
-            tour: { do: 'Take x64 out of Sample.slnx (from outside).', expect: 'The title says Release without a platform; the menu lists no platform.', doc: 'docs/building.md' },
+            tour: { do: 'Take x64 out of Sample.slnx (from outside).', expect: 'The title says Release without a platform; the menu lists no platform.', doc: 'docs/configuration-manager.md' },
             run: async ctx => {
                 const slnx = ctx.at('platform', 'Sample.slnx');
                 writeFileSync(slnx, readFileSync(slnx, 'utf8').replace(/\s*<Platform Name="x64" \/>/, '').replace(/\s*<Platform Solution="\*\|x64" Project="(Any CPU|x64)" \/>/g, '').replace(/\s*<Build Solution="Debug\|x64" Project="false" \/>/, ''));

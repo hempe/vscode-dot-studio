@@ -977,10 +977,10 @@ export default {
                 await manager.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 });
                 await ctx.hold(1.5);
                 const install = manager.getByRole('button', { name: 'Install', exact: true });
-                if (!await ctx.waitFor(() => install.isEnabled(), 15, 200)) throw new Error('Install is not enabled');
+                if (!await ctx.waitFor(() => install.isEnabled({ timeout: 1000 }), 15, 200)) throw new Error('Install is not enabled');
                 await install.click();
                 ctx.state.installed = await ctx.file('src/Shop.Web/Shop.Web.csproj', text => /<PackageReference Include="Humanizer\.Core" Version="[^"]+"/.test(text), 180);
-                await ctx.waitFor(() => manager.getByRole('button', { name: 'Uninstall', exact: true }).isEnabled(), 60, 300);
+                await ctx.waitFor(() => manager.getByRole('button', { name: 'Uninstall', exact: true }).isEnabled({ timeout: 1000 }), 60, 300);
                 await ctx.win.mouse.move(1000, 990);
                 await ctx.hold(2);
             },

@@ -681,7 +681,7 @@ const MORE = [
     }),
     polishStep({
         n: 21, view: 'Configure Service Reference',
-        tour: { do: 'With a WCF reference in Shop.Web: expand **Connected Services**; right-click **CardOperations** > **Configure Service Reference...**; type an ftp address and tick the reuse options.', expect: 'No contrast, overflow, alignment or font problem, also with the address\'s problem and the reuse list shown.', doc: 'docs/service-references.md' },
+        tour: { do: 'With a WCF reference in Shop.Web: expand **Connected Services**; right-click **CardOperations** > **Configure Service Reference...**; type an ftp address and tick the reuse options.', expect: 'No contrast, overflow, alignment or font problem, also with the address\'s problem and the reuse list shown.', doc: 'docs/connected-services.md' },
         prepare: async ctx => {
             const from = join(ctx.L.repo, 'src/__fixtures__/service-references/CardService', SERVICE);
             for (const file of ['ConnectedService.json', 'CardOperations.wsdl']) writeAt(ctx, `src/Shop.Web/${SERVICE}/${file}`, readFileSync(join(from, file), 'utf8'));

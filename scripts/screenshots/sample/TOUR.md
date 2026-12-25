@@ -281,7 +281,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **3.37** Build of the filtered solution builds a .slnf
   - Do: Solution menu > **Build**.
   - Expect: The terminal runs dotnet build of a .slnf (the temporary build filter).
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [solution-explorer.md#solution-filters](../../../docs/solution-explorer.md#solution-filters)
 - **3.38** After Reload Window the filter is open again
   - Do: Run **Developer: Reload Window**.
   - Expect: The Solution Explorer opens Web.slnf again: "Web (4 of 9 projects)".
@@ -297,7 +297,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **3.41** C#: Ctrl+Shift+B builds a filter of Shop.Core and Shop.Web only
   - Do: Press **Ctrl+Shift+B**.
   - Expect: The build task builds a .slnf of Shop.Core and Shop.Web; 0 errors; no project line of Shop.Worker or the tests.
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [solution-explorer.md#solution-filters](../../../docs/solution-explorer.md#solution-filters)
 - **3.42** C#: F12 on ProductDto in Shop.Web opens Shop.Core's Product.cs
   - Do: In **UsesCore.cs** put the cursor on **ProductDto**, press **F12**.
   - Expect: Product.cs of Shop.Core opens.
@@ -1781,7 +1781,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **11.21** Configure Service Reference: polish in four themes
   - Do: With a WCF reference in Shop.Web: expand **Connected Services**; right-click **CardOperations** > **Configure Service Reference...**; type an ftp address and tick the reuse options.
   - Expect: No contrast, overflow, alignment or font problem, also with the address's problem and the reuse list shown.
-  - docs: [service-references.md](../../../docs/service-references.md)
+  - docs: [connected-services.md](../../../docs/connected-services.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **11.22** Reverse Engineer: polish in four themes
   - Do: With a SQLite database (two tables and a view) and the tool manifest: right-click **Shop.Web** > **Entity Framework** > **Reverse Engineer...**; SQLite, the connection string; Next to the database objects and the options.
@@ -1830,12 +1830,12 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **11.105** Set as Startup Project replaces the user's Startup compound and keeps their configurations; a launch.json with a missing comma is left alone with a warning
   - Do: Write a launch.json with configurations Mine A, Mine B and a compound Startup; Set as Startup Project on Shop.Worker. Then a launch.json with a missing comma; Set as Startup Project on Shop.Web.
   - Expect: Startup runs Shop.Worker, Mine A and B and the comment stay; with the missing comma a warning, launch.json and tasks.json unchanged.
-  - docs: [running-and-debugging.md](../../../docs/running-and-debugging.md)
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **11.106** A publish profile cannot be renamed to a;b or a,b
   - Do: Right-click **Shop.Worker** > Publish..., Finish; Rename the profile to `a;b`, then to `a,b`.
   - Expect: The input says the name can't contain ; or ,; FolderProfile.pubxml keeps its name.
-  - docs: [publishing.md](../../../docs/publishing.md)
+  - docs: [publish.md](../../../docs/publish.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **11.107** Manage User Secrets: an error when MSBuild fails (global.json pins a missing SDK), an id like ../x refused
   - Do: Write src/Shop.Web/global.json pinning SDK 99.0.100; Manage User Secrets on Shop.Web. Then set Shop.Worker's UserSecretsId to ../x and Manage User Secrets on it.
@@ -2167,15 +2167,15 @@ Each starts in a folder of its own (not this one).
 - **S-configurations.1** Fw.slnx: Select Framework lists Lib's frameworks; on the SDK's framework the #if NET471 region is inactive
   - Do: Open the folder (**Fw.slnx** opens); set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK's framework.
   - Expect: Select Framework lists net471 and the SDK's framework; Which.cs is in Lib (the SDK's framework), its #if NET471 region grey; Lib's Dependencies > Frameworks has Microsoft.NETCore.App.
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
 - **S-configurations.2** net471 picked: Which.cs is in Lib (net471), the regions swap; Other.cs opens in net471; Dependencies follow (#53)
   - Do: **.NET: Select Framework** > **net471**; open **Lib/Other.cs**; expand Lib's **Dependencies**.
   - Expect: The language status says Lib (net471); the #if NET471 region turns active, the #else grey; Other.cs too; Frameworks loses Microsoft.NETCore.App.
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
 - **S-configurations.3** App keeps its framework in the Startup configuration; Auto switches nothing back (#51)
   - Do: Look at .vscode/launch.json; open **Which.cs**; **.NET: Select Framework** > **Auto**.
   - Expect: App runs from its own framework's output (no net471); Which.cs stays Lib (net471).
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
 - **S-configurations.4** TreeConfiguration.sln in Debug: DebugOnly.cs and the Debug-only package show, appsettings.Release.json does not
   - Do: **Open Solution...** > **Browse...** > **tree/TreeConfiguration.sln**; expand **ConfigApp** > **Dependencies** > **Packages** and **appsettings.json**.
   - Expect: DebugOnly.cs and Microsoft.Extensions.Logging.Debug show; appsettings.Release.json does not.
@@ -2211,15 +2211,15 @@ Each starts in a folder of its own (not this one).
 - **S-configurations.7** Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar's menu lists the platforms
   - Do: **Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar's configuration menu.
   - Expect: The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
 - **S-configurations.8** .NET: Select Solution Platform... lists them; x64 makes the title Debug | x64; Release from the toolbar Release | x64
   - Do: **.NET: Select Solution Platform...** > **x64**; the toolbar's menu > **Release**.
   - Expect: Any CPU (current) and x64 listed; the title says "Debug | x64", the menu checks x64; then "Release | x64".
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
 - **S-configurations.9** Pack under Release|x64: App into bin/x64/Release, Lib in what the solution maps it to (bin/Debug)
   - Do: Right-click **App** > **Pack**; right-click **Lib** > **Pack**.
   - Expect: App.1.0.0.nupkg in bin/x64/Release (the message names it), Lib.1.0.0.nupkg in bin/Debug.
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
 - **S-configurations.10** F5 runs what the solution maps the configuration and platform to (Release|x64, then Debug|x64)
   - Do: Make App and Lib console apps; set each as the startup project and press **F5** under Release|x64; the toolbar's menu > **Debug**; F5 on App.
   - Expect: Release|x64: App runs from bin/x64/Release, Lib (mapped to Debug|Any CPU) from bin/Debug; Debug|x64: App from bin/x64/Debug.
@@ -2227,7 +2227,7 @@ Each starts in a folder of its own (not this one).
 - **S-configurations.11** With one platform left in Sample.slnx the title and the menu name no platform
   - Do: Take x64 out of Sample.slnx (from outside).
   - Expect: The title says Release without a platform; the menu lists no platform.
-  - docs: [building.md](../../../docs/building.md)
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
 
 ### Central Package Management against a local feed (S-cpm)
 
@@ -3117,8 +3117,8 @@ Each starts in a folder of its own (not this one).
   - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-find.15** #212: two solutions, Escape on the pick: the empty state; a changed project or solution file does not bring the pick back, a new solution file asks again
-  - Do: A folder with Alpha.slnx and Beta.slnx: open it and press **Escape** on the pick; change Alpha.csproj and Beta.slnx from outside; add Gamma.slnx; pick **Gamma.slnx**.
-  - Expect: Escape leaves the Solution Explorer empty; the changes refresh it without asking again; the new solution file brings the pick back with Gamma, which opens.
+  - Do: A folder with One.slnx and Two.slnx: open it and press **Escape** on the pick; change Alpha.csproj and Two.slnx from outside; add Three.slnx; pick **Three.slnx**.
+  - Expect: Escape leaves the Solution Explorer empty; the changes refresh it without asking again; the new solution file brings the pick back with Three, which opens.
   - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-find.4** App.SLN (upper-case extension) loads
@@ -4350,17 +4350,17 @@ Each starts in a folder of its own (not this one).
 - **S-test-frameworks.7** A framework added to TargetFrameworks from outside comes as "not built yet"; taken out, it goes; nothing builds
   - Do: Change MSTestMtp to `<TargetFrameworks>net8.0;netN.0</TargetFrameworks>` in another editor; then put it back.
   - Expect: MSTestMtp (net8.0) "not built yet" beside MSTestMtp (netN.0), which keeps its tests; put back, MSTestMtp is one item again; nothing was built for net8.0.
-  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - docs: [tests.md#when-a-test-project-changes](../../../docs/tests.md#when-a-test-project-changes)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-test-frameworks.8** A project file MSBuild can't read: the item stays with its tests and says why; fixed, the message goes (#77)
   - Do: Save MSTestMtp.csproj with `</PropertyGrup>` from another editor; then fix it.
   - Expect: MSTestMtp says "The project file cannot be read:" with MSB4025 and keeps its tests; fixed, the message goes.
-  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - docs: [tests.md#when-a-test-project-changes](../../../docs/tests.md#when-a-test-project-changes)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-test-frameworks.9** A project added to the solution is listed once it gets a test package, its tests after a build; taken out, it goes
   - Do: Add the library Extra to TestFrameworks.slnx; **Ctrl+Shift+B**; give it MSTest packages and a test; **Ctrl+Shift+B**; take it out of the solution.
   - Expect: As a library Extra is not listed; with the test package it is listed "not built yet", after the build ExtraSaysHello shows; taken out of the solution, Extra goes.
-  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - docs: [tests.md#when-a-test-project-changes](../../../docs/tests.md#when-a-test-project-changes)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-test-frameworks.10** A test project whose test packages come from tests/Directory.Build.props is a test project
   - Do: Copy the test-build-props sample (src/Calc, tests/Calc.Tests naming only its framework, tests/Directory.Build.props with xunit) into BuildProps/ and add its projects to the solution; **Refresh Tests**; **Test: Run All Tests**.
@@ -4460,7 +4460,7 @@ Each starts in a folder of its own (not this one).
 - **S-tree-basics.21** Exclude and Include in a nested project's folder edit the right project; the two Sub rows open on their own
   - Do: Open Outer > Inner and the Inner project; Exclude **Foo.cs** under Outer > Inner, Include it again (Show All Files); Exclude Foo.cs under the Inner project; open and close the two **Sub** rows.
   - Expect: Outer.csproj gets and loses `<Compile Remove="Inner\Foo.cs" />`; Inner.csproj gets `<Compile Remove="Foo.cs" />`; each Sub opens and closes on its own.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-basics.22** Directory.Build.props and .targets change the trees of the projects below without a reload
   - Do: Open Shop.Core and Shop.Worker; add `DefaultItemExcludes Gen\**` to src/Directory.Build.props, take it out; add src/Directory.Build.targets with `<Compile Remove="Gen\**" />`, delete it.
   - Expect: Both Gen folders go and come back each time.
@@ -4497,62 +4497,62 @@ Each starts in a folder of its own (not this one).
 - **S-tree-items.7** Show All Files: a click presses it, a second click hides the removed files again; a linked file shows under Links
   - Do: Add `<Compile Remove="Old/**" />` and a linked `..\Shared\x.cs` (Link `Links/x.cs`) to Shop.Core; expand **Shop.Core**; click **Show All Files** twice.
   - Expect: Links shows; the button reads pressed after the first click, and after the second Old is hidden again.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.8** The linked file's link badge sits beside its name, not over it
   - Do: Expand **Links**.
   - Expect: x.cs has a link badge beside its name.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.9** Show All Files is remembered for the solution over a reload of the window
   - Do: Click **Show All Files**; run **Developer: Reload Window**; expand **Shop.Core**.
   - Expect: After the reload the button is still pressed and Old still shows greyed out.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.10** Show All Files is per solution: another solution opened with Open Solution... starts without it
   - Do: Add Other.slnx (Shop.Core only) to the folder; **.NET: Open Solution...** > Other.slnx; then Contoso.slnx again.
   - Expect: Show All Files is unpressed for Other and pressed again for Contoso.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.11** Clean-up: Show All Files off, Shop.Core as in the sample, Other.slnx gone
   - Do: (Show All Files off; the files of the Show All Files part deleted, Shop.Core.csproj put back)
   - Expect: Contoso as the sample, Show All Files unpressed.
 - **S-tree-items.12** Exclude/Include setup: Shop.Core with excluded, linked, explicit and block-form items; three more projects
   - Do: Write the files of the Exclude/Include part (Shop.Core: Exclude/, Skipped/, Big/ (210 files), Linked.cs, Explicit.cs, FromTargets.cs, Block.cs; Shop.Web/Pages/Legacy; the projects Tools, Legacy (old style) and NewConsole) and add the three projects to the solution; expand **Shop.Core** > **Exclude**.
   - Expect: The tree shows A.cs under Exclude.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.13** Exclude on a file keeps the rest of the project file; with Show All Files it shows greyed out; Include puts it back
   - Do: Right-click **A.cs** > **Exclude From Project**; **Show All Files**; right-click **A.cs** > **Include In Project**.
   - Expect: The Remove is written with the other lines kept; A.cs shows greyed out; Include gives the file as before.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.14** Exclude on a folder writes Remove="Exclude\**" (Compile and None); Include deletes them
   - Do: Right-click **Exclude** > **Exclude From Project**, then > **Include In Project**.
   - Expect: Compile and None Remove="Exclude\**" are written, then gone again.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.15** Include on a file DefaultItemExcludes leaves out writes an Include item
   - Do: Expand **Skipped**; right-click **B.cs** > **Include In Project**.
   - Expect: `<Compile Include="Skipped\B.cs" />` is written.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.16** No Exclude or Include on linked files, an empty folder, a folder of linked files, an old-style project
   - Do: Open the context menus of **Linked.cs**, **Empty**, **Linked** and the old-style project's **Class1.cs**.
   - Expect: None of them offers Exclude From Project (nor Include In Project for the files).
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.17** The project decides it elsewhere: Directory.Build.targets (a warning) and an explicit Include (the Remove after it)
   - Do: Right-click **FromTargets.cs** > **Exclude From Project**; right-click **Explicit.cs** > **Exclude From Project**.
   - Expect: Both get a Remove; the first warns that other items decide it; Explicit.cs shows greyed out.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.18** A block-form Remove: Include deletes it and its empty ItemGroup; Exclude writes one self-closing Remove
   - Do: Right-click **Block.cs** > **Include In Project**, then > **Exclude From Project**.
   - Expect: Block.cs starts greyed out; Include leaves no trace of it; Exclude writes `<Compile Remove="Block.cs" />` once.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.19** Include on a folder of 210 files asks first; Cancel writes nothing; Include skips .git, .vs, node_modules, bin, obj, .user
   - Do: Right-click **Big** > **Include In Project**, **Cancel**; again, **Include**.
   - Expect: "Include 210 files?"; Cancel leaves the project file; Include writes 210 Compile items and none for the tool folders.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.20** Include picks the item type (Content, Compile, EmbeddedResource, None); the Razor page answers; a console project gets None
   - Do: Look at **Tools**' menu; right-click **Shop.Web/Pages/Legacy** > **Include In Project**; run Shop.Web and open /Legacy/Hello; right-click **NewConsole/Legacy** > **Include In Project**.
   - Expect: The nested project folder has no Exclude; Hello.cshtml and data.json become Content (publish/output copy), the .cs Compile, the .resx EmbeddedResource, notes.txt None; the page answers; in NewConsole the .cshtml is None.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 - **S-tree-items.21** Excluding Index.cshtml.cs under Index.cshtml writes its Remove only and leaves the parent alone
   - Do: Expand **Shop.Web** > **Pages** > **Index.cshtml**; right-click **Index.cshtml.cs** > **Exclude From Project**.
   - Expect: Index.cshtml.cs is still nested under Index.cshtml; its Remove is written; Index.cshtml is not greyed out.
-  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)
 
 ### Solution Explorer menus, drops and linked files (S-tree-menus)
 

@@ -270,7 +270,7 @@ export default {
         },
         {
             id: '11.105', title: 'Set as Startup Project replaces the user\'s Startup compound and keeps their configurations; a launch.json with a missing comma is left alone with a warning', budget: 180, detour: true,
-            tour: { do: 'Write a launch.json with configurations Mine A, Mine B and a compound Startup; Set as Startup Project on Shop.Worker. Then a launch.json with a missing comma; Set as Startup Project on Shop.Web.', expect: 'Startup runs Shop.Worker, Mine A and B and the comment stay; with the missing comma a warning, launch.json and tasks.json unchanged.', doc: 'docs/running-and-debugging.md' },
+            tour: { do: 'Write a launch.json with configurations Mine A, Mine B and a compound Startup; Set as Startup Project on Shop.Worker. Then a launch.json with a missing comma; Set as Startup Project on Shop.Web.', expect: 'Startup runs Shop.Worker, Mine A and B and the comment stay; with the missing comma a warning, launch.json and tasks.json unchanged.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const { win, L } = ctx;
                 const tree = await ctx.tree();
@@ -321,7 +321,7 @@ export default {
         },
         {
             id: '11.106', title: 'A publish profile cannot be renamed to a;b or a,b', budget: 180, detour: true,
-            tour: { do: 'Right-click **Shop.Worker** > Publish..., Finish; Rename the profile to `a;b`, then to `a,b`.', expect: 'The input says the name can\'t contain ; or ,; FolderProfile.pubxml keeps its name.', doc: 'docs/publishing.md' },
+            tour: { do: 'Right-click **Shop.Worker** > Publish..., Finish; Rename the profile to `a;b`, then to `a,b`.', expect: 'The input says the name can\'t contain ; or ,; FolderProfile.pubxml keeps its name.', doc: 'docs/publish.md' },
             run: async ctx => {
                 const { win, L } = ctx;
                 const tree = await ctx.tree();

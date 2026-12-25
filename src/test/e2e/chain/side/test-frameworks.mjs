@@ -253,7 +253,7 @@ export default {
             tour: {
                 do: 'Change MSTestMtp to `<TargetFrameworks>net8.0;netN.0</TargetFrameworks>` in another editor; then put it back.',
                 expect: 'MSTestMtp (net8.0) "not built yet" beside MSTestMtp (netN.0), which keeps its tests; put back, MSTestMtp is one item again; nothing was built for net8.0.',
-                doc: 'docs/tests.md#when-the-testing-view-updates',
+                doc: 'docs/tests.md#when-a-test-project-changes',
             },
             run: async ctx => {
                 const original = readFileSync(ctx.at(MTP), 'utf8');
@@ -282,7 +282,7 @@ export default {
             tour: {
                 do: 'Save MSTestMtp.csproj with `</PropertyGrup>` from another editor; then fix it.',
                 expect: 'MSTestMtp says "The project file cannot be read:" with MSB4025 and keeps its tests; fixed, the message goes.',
-                doc: 'docs/tests.md#when-the-testing-view-updates',
+                doc: 'docs/tests.md#when-a-test-project-changes',
             },
             run: async ctx => {
                 const original = readFileSync(ctx.at(MTP), 'utf8');
@@ -307,7 +307,7 @@ export default {
             tour: {
                 do: 'Add the library Extra to TestFrameworks.slnx; **Ctrl+Shift+B**; give it MSTest packages and a test; **Ctrl+Shift+B**; take it out of the solution.',
                 expect: 'As a library Extra is not listed; with the test package it is listed "not built yet", after the build ExtraSaysHello shows; taken out of the solution, Extra goes.',
-                doc: 'docs/tests.md#when-the-testing-view-updates',
+                doc: 'docs/tests.md#when-a-test-project-changes',
             },
             run: async ctx => {
                 const { win } = ctx;

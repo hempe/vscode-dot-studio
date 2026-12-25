@@ -540,7 +540,7 @@ export default {
             tour: {
                 do: 'Open Outer > Inner and the Inner project; Exclude **Foo.cs** under Outer > Inner, Include it again (Show All Files); Exclude Foo.cs under the Inner project; open and close the two **Sub** rows.',
                 expect: 'Outer.csproj gets and loses `<Compile Remove="Inner\\Foo.cs" />`; Inner.csproj gets `<Compile Remove="Foo.cs" />`; each Sub opens and closes on its own.',
-                doc: 'docs/solution-explorer.md#show-all-files',
+                doc: 'docs/solution-explorer.md#show-all-files-and-linked-files',
             },
             run: async ctx => {
                 const { win, L } = ctx;

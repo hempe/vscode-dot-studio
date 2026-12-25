@@ -30,7 +30,7 @@ describe('the Contoso tour made from the chain', () => {
             { id: 0, title: 'Smoke', from: 'contoso', steps: [{ id: '0.1', title: 'Smoke step', tour: { do: 'x', expect: 'y' } }] },
             {
                 id: 2, title: 'Solution Explorer', from: 'contoso', leaves: 'Contoso built', steps: [
-                    { id: '2.1', title: 'First', tour: { do: 'Open it.', expect: 'It opens.', doc: 'docs/solution-explorer.md#show-all-files' } },
+                    { id: '2.1', title: 'First', tour: { do: 'Open it.', expect: 'It opens.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' } },
                     { id: '2.9', title: 'Later ID, earlier in the file', tour: { do: 'Click.', expect: 'A menu.' }, capture: { file: 'docs/images/context-menu.png' } },
                     { id: '2.3', title: 'A GIF', tour: { do: 'Drag.', expect: 'Moved.' }, capture: { file: 'site/assets/images/hero.gif', gif: { until: '2.4' } }, detour: true },
                 ],
@@ -44,7 +44,7 @@ process.stdout.write(renderTour(${JSON.stringify(chapters)}, { intro: '# Intro',
         expect(text).not.toContain('Smoke step');
         expect(text.indexOf('**2.1**')).toBeLessThan(text.indexOf('**2.9**'));
         expect(text.indexOf('**2.9**')).toBeLessThan(text.indexOf('**2.3**'));
-        expect(text).toContain('  - Do: Open it.\n  - Expect: It opens.\n  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)');
+        expect(text).toContain('  - Do: Open it.\n  - Expect: It opens.\n  - docs: [solution-explorer.md#show-all-files-and-linked-files](../../../docs/solution-explorer.md#show-all-files-and-linked-files)');
         expect(text).toContain('image: [context-menu.png](../../../docs/images/context-menu.png)');
         expect(text).toContain('image: [hero.gif](../../../site/assets/images/hero.gif) (steps 2.3 to 2.4)');
         expect(text).toMatch(/\*\*2\.3\*\* A GIF[\s\S]*Undo it afterwards/);

@@ -134,7 +134,7 @@ export default {
         },
         {
             id: '3.37', title: 'Build of the filtered solution builds a .slnf', budget: 300,
-            tour: { do: 'Solution menu > **Build**.', expect: 'The terminal runs dotnet build of a .slnf (the temporary build filter).', doc: 'docs/building.md' },
+            tour: { do: 'Solution menu > **Build**.', expect: 'The terminal runs dotnet build of a .slnf (the temporary build filter).', doc: 'docs/solution-explorer.md#solution-filters' },
             run: async ctx => {
                 const tree = await ctx.tree();
                 await ctx.L.contextMenu(ctx.win, tree, 'Contoso', ['Build']);
@@ -266,7 +266,7 @@ export default {
         },
         {
             id: '3.41', title: 'C#: Ctrl+Shift+B builds a filter of Shop.Core and Shop.Web only', budget: 300,
-            tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'The build task builds a .slnf of Shop.Core and Shop.Web; 0 errors; no project line of Shop.Worker or the tests.', doc: 'docs/building.md' },
+            tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'The build task builds a .slnf of Shop.Core and Shop.Web; 0 errors; no project line of Shop.Worker or the tests.', doc: 'docs/solution-explorer.md#solution-filters' },
             run: async ctx => {
                 await fresh(ctx);
                 csharpFiles(ctx);

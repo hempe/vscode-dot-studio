@@ -321,7 +321,7 @@ export default {
             tour: {
                 do: 'Add `<Compile Remove="Old/**" />` and a linked `..\\Shared\\x.cs` (Link `Links/x.cs`) to Shop.Core; expand **Shop.Core**; click **Show All Files** twice.',
                 expect: 'Links shows; the button reads pressed after the first click, and after the second Old is hidden again.',
-                doc: 'docs/solution-explorer.md#show-all-files',
+                doc: 'docs/solution-explorer.md#show-all-files-and-linked-files',
             },
             run: async ctx => {
                 writeAll(ctx, SHOW_ALL_FILES);
@@ -343,7 +343,7 @@ export default {
         },
         {
             id: 'S-tree-items.8', title: "The linked file's link badge sits beside its name, not over it", budget: 60,
-            tour: { do: 'Expand **Links**.', expect: 'x.cs has a link badge beside its name.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Expand **Links**.', expect: 'x.cs has a link badge beside its name.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const tree = await ctx.tree();
                 await ctx.L.expandPath(ctx.win, tree, ['Links']);
@@ -359,7 +359,7 @@ export default {
         },
         {
             id: 'S-tree-items.9', title: 'Show All Files is remembered for the solution over a reload of the window', budget: 150,
-            tour: { do: 'Click **Show All Files**; run **Developer: Reload Window**; expand **Shop.Core**.', expect: 'After the reload the button is still pressed and Old still shows greyed out.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Click **Show All Files**; run **Developer: Reload Window**; expand **Shop.Core**.', expect: 'After the reload the button is still pressed and Old still shows greyed out.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 let tree = await ctx.tree();
                 let toolbar = ctx.L.solutionToolbar(ctx.win, tree);
@@ -380,7 +380,7 @@ export default {
         },
         {
             id: 'S-tree-items.10', title: 'Show All Files is per solution: another solution opened with Open Solution... starts without it', budget: 120,
-            tour: { do: 'Add Other.slnx (Shop.Core only) to the folder; **.NET: Open Solution...** > Other.slnx; then Contoso.slnx again.', expect: 'Show All Files is unpressed for Other and pressed again for Contoso.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Add Other.slnx (Shop.Core only) to the folder; **.NET: Open Solution...** > Other.slnx; then Contoso.slnx again.', expect: 'Show All Files is unpressed for Other and pressed again for Contoso.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 writeFileSync(ctx.at('Other.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj" />\n</Solution>\n');
                 const tree = await ctx.tree();
@@ -422,7 +422,7 @@ export default {
             tour: {
                 do: 'Write the files of the Exclude/Include part (Shop.Core: Exclude/, Skipped/, Big/ (210 files), Linked.cs, Explicit.cs, FromTargets.cs, Block.cs; Shop.Web/Pages/Legacy; the projects Tools, Legacy (old style) and NewConsole) and add the three projects to the solution; expand **Shop.Core** > **Exclude**.',
                 expect: 'The tree shows A.cs under Exclude.',
-                doc: 'docs/solution-explorer.md#show-all-files',
+                doc: 'docs/solution-explorer.md#show-all-files-and-linked-files',
             },
             run: async ctx => {
                 writeAll(ctx, excludeIncludeFiles(ctx));
@@ -436,7 +436,7 @@ export default {
         },
         {
             id: 'S-tree-items.13', title: 'Exclude on a file keeps the rest of the project file; with Show All Files it shows greyed out; Include puts it back', budget: 90,
-            tour: { do: 'Right-click **A.cs** > **Exclude From Project**; **Show All Files**; right-click **A.cs** > **Include In Project**.', expect: 'The Remove is written with the other lines kept; A.cs shows greyed out; Include gives the file as before.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Right-click **A.cs** > **Exclude From Project**; **Show All Files**; right-click **A.cs** > **Include In Project**.', expect: 'The Remove is written with the other lines kept; A.cs shows greyed out; Include gives the file as before.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const tree = await ctx.tree();
                 const before = read(ctx, CORE);
@@ -453,7 +453,7 @@ export default {
         },
         {
             id: 'S-tree-items.14', title: 'Exclude on a folder writes Remove="Exclude\\**" (Compile and None); Include deletes them', budget: 90,
-            tour: { do: 'Right-click **Exclude** > **Exclude From Project**, then > **Include In Project**.', expect: 'Compile and None Remove="Exclude\\**" are written, then gone again.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Right-click **Exclude** > **Exclude From Project**, then > **Include In Project**.', expect: 'Compile and None Remove="Exclude\\**" are written, then gone again.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const tree = await ctx.tree();
                 const before = read(ctx, CORE);
@@ -468,7 +468,7 @@ export default {
         },
         {
             id: 'S-tree-items.15', title: 'Include on a file DefaultItemExcludes leaves out writes an Include item', budget: 60,
-            tour: { do: 'Expand **Skipped**; right-click **B.cs** > **Include In Project**.', expect: '`<Compile Include="Skipped\\B.cs" />` is written.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Expand **Skipped**; right-click **B.cs** > **Include In Project**.', expect: '`<Compile Include="Skipped\\B.cs" />` is written.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const tree = await ctx.tree();
                 await ctx.L.expandPath(ctx.win, tree, ['Skipped']);
@@ -479,7 +479,7 @@ export default {
         },
         {
             id: 'S-tree-items.16', title: 'No Exclude or Include on linked files, an empty folder, a folder of linked files, an old-style project', budget: 90,
-            tour: { do: "Open the context menus of **Linked.cs**, **Empty**, **Linked** and the old-style project's **Class1.cs**.", expect: 'None of them offers Exclude From Project (nor Include In Project for the files).', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: "Open the context menus of **Linked.cs**, **Empty**, **Linked** and the old-style project's **Class1.cs**.", expect: 'None of them offers Exclude From Project (nor Include In Project for the files).', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const { win, L } = ctx;
                 const tree = await ctx.tree();
@@ -498,7 +498,7 @@ export default {
         },
         {
             id: 'S-tree-items.17', title: 'The project decides it elsewhere: Directory.Build.targets (a warning) and an explicit Include (the Remove after it)', budget: 90,
-            tour: { do: 'Right-click **FromTargets.cs** > **Exclude From Project**; right-click **Explicit.cs** > **Exclude From Project**.', expect: 'Both get a Remove; the first warns that other items decide it; Explicit.cs shows greyed out.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Right-click **FromTargets.cs** > **Exclude From Project**; right-click **Explicit.cs** > **Exclude From Project**.', expect: 'Both get a Remove; the first warns that other items decide it; Explicit.cs shows greyed out.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const { win, L } = ctx;
                 const tree = await ctx.tree();
@@ -514,7 +514,7 @@ export default {
         },
         {
             id: 'S-tree-items.18', title: 'A block-form Remove: Include deletes it and its empty ItemGroup; Exclude writes one self-closing Remove', budget: 90,
-            tour: { do: 'Right-click **Block.cs** > **Include In Project**, then > **Exclude From Project**.', expect: 'Block.cs starts greyed out; Include leaves no trace of it; Exclude writes `<Compile Remove="Block.cs" />` once.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Right-click **Block.cs** > **Include In Project**, then > **Exclude From Project**.', expect: 'Block.cs starts greyed out; Include leaves no trace of it; Exclude writes `<Compile Remove="Block.cs" />` once.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const { win, L } = ctx;
                 const tree = await ctx.tree();
@@ -530,7 +530,7 @@ export default {
         },
         {
             id: 'S-tree-items.19', title: 'Include on a folder of 210 files asks first; Cancel writes nothing; Include skips .git, .vs, node_modules, bin, obj, .user', budget: 120,
-            tour: { do: 'Right-click **Big** > **Include In Project**, **Cancel**; again, **Include**.', expect: '"Include 210 files?"; Cancel leaves the project file; Include writes 210 Compile items and none for the tool folders.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Right-click **Big** > **Include In Project**, **Cancel**; again, **Include**.', expect: '"Include 210 files?"; Cancel leaves the project file; Include writes 210 Compile items and none for the tool folders.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const { win, L } = ctx;
                 const tree = await ctx.tree();
@@ -555,7 +555,7 @@ export default {
             tour: {
                 do: "Look at **Tools**' menu; right-click **Shop.Web/Pages/Legacy** > **Include In Project**; run Shop.Web and open /Legacy/Hello; right-click **NewConsole/Legacy** > **Include In Project**.",
                 expect: 'The nested project folder has no Exclude; Hello.cshtml and data.json become Content (publish/output copy), the .cs Compile, the .resx EmbeddedResource, notes.txt None; the page answers; in NewConsole the .cshtml is None.',
-                doc: 'docs/solution-explorer.md#show-all-files',
+                doc: 'docs/solution-explorer.md#show-all-files-and-linked-files',
             },
             run: async ctx => {
                 const { win, L } = ctx;
@@ -584,7 +584,7 @@ export default {
         },
         {
             id: 'S-tree-items.21', title: 'Excluding Index.cshtml.cs under Index.cshtml writes its Remove only and leaves the parent alone', budget: 90,
-            tour: { do: 'Expand **Shop.Web** > **Pages** > **Index.cshtml**; right-click **Index.cshtml.cs** > **Exclude From Project**.', expect: 'Index.cshtml.cs is still nested under Index.cshtml; its Remove is written; Index.cshtml is not greyed out.', doc: 'docs/solution-explorer.md#show-all-files' },
+            tour: { do: 'Expand **Shop.Web** > **Pages** > **Index.cshtml**; right-click **Index.cshtml.cs** > **Exclude From Project**.', expect: 'Index.cshtml.cs is still nested under Index.cshtml; its Remove is written; Index.cshtml is not greyed out.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
             run: async ctx => {
                 const { win, L } = ctx;
                 const tree = await ctx.tree();
