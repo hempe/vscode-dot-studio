@@ -10,7 +10,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fresh, json, recorded, tfm } from '../steps-lib.mjs';
-import { editorTabs, scene, text, command, freshP6 } from '../helpers/p6.mjs';
+import { editorTabs, scene, text, command, commandPick, freshP6 } from '../helpers/p6.mjs';
 
 const files = scene('projectPropertiesFields');
 const crlf = lines => lines.join('\r\n') + '\r\n';
@@ -128,8 +128,7 @@ export default {
                     'Fields/App/Program.cs': 'System.Console.WriteLine($"args=[{string.Join("|", args)}] MARK=[{System.Environment.GetEnvironmentVariable("MARK")}]");\n',
                     [LAUNCH]: launchJson,
                 });
-                await command(ctx, '.NET: Open Solution...');
-                await ctx.L.pickQuick(ctx.win, /^Fields\b/);
+                await commandPick(ctx, '.NET: Open Solution...', /^Fields\b/);
                 if (!await ctx.waitFor(async () => await root(ctx) === 'Fields', 60, 250)) throw new Error(`the tree shows ${await root(ctx)}, not Fields`);
                 const tree = await ctx.tree();
                 await ctx.L.expandPath(ctx.win, tree, ['Fields']);
@@ -354,8 +353,7 @@ export default {
             run: async ctx => {
                 await freshP6(ctx, fresh);
                 if (await root(ctx) !== 'Contoso') {
-                    await command(ctx, '.NET: Open Solution...');
-                    await ctx.L.pickQuick(ctx.win, /^Contoso\b/);
+                    await commandPick(ctx, '.NET: Open Solution...', /^Contoso\b/);
                 }
                 await ctx.waitFor(async () => await root(ctx) === 'Contoso', 60, 250);
                 files.restore(ctx);

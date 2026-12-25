@@ -56,6 +56,32 @@ export async function command(ctx, title) {
         }
     }
 }
+/**
+ * A palette command that answers with a quick pick, and the row matching `pattern` picked. The command again (Escape first) when no such
+ * row shows within `seconds`: on Windows the palette sometimes took the title but the command never ran (5.37, run 51752703118)
+ */
+export async function commandPick(ctx, title, pattern, attempts = 3, seconds = 15) {
+    const widget = ctx.win.locator('.quick-input-widget');
+    for (let attempt = 1; ; attempt++) {
+        await command(ctx, title);
+        let items = [];
+        const deadline = Date.now() + seconds * 1000;
+        while (Date.now() < deadline) {
+            if (await widget.isVisible().catch(() => false)) {
+                items = await ctx.L.quickItems(ctx.win);
+                const index = items.findIndex(item => pattern.test(item));
+                if (index >= 0) {
+                    await widget.locator('.quick-input-list .monaco-list-row').nth(index).click();
+                    return;
+                }
+            }
+            await ctx.win.waitForTimeout(250);
+        }
+        if (attempt >= attempts) throw new Error(`no quick pick row ${pattern} after ${title} (${attempts} times; last rows ${JSON.stringify(items)})`);
+        await ctx.win.keyboard.press('Escape');
+        await widget.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    }
+}
 /** steps-lib's fresh (Escape, every editor closed, the toasts cleared) with the focus back in the workbench first */
 export async function freshP6(ctx, fresh) {
     await unstick(ctx);

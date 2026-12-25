@@ -8,7 +8,7 @@
 // it does not have. 5.38 opens Contoso.slnx again and puts the files back.
 import { realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { collapseAll, fresh, json, quickOpen, recorded, tfm } from '../steps-lib.mjs';
-import { editorTabs, scene, text, userSettings, userSettingsPath, command, freshP6 } from '../helpers/p6.mjs';
+import { editorTabs, scene, text, userSettings, userSettingsPath, command, commandPick, freshP6 } from '../helpers/p6.mjs';
 
 const files = scene('projectPropertiesMore');
 const TYPING = { 'editor.autoClosingBrackets': 'never', 'editor.autoClosingQuotes': 'never', 'editor.autoIndent': 'none' };
@@ -275,8 +275,7 @@ export default {
                 await ctx.waitFor(hasTab(ctx, 'Shop.Web Properties'), 20, 250);
                 await ctx.L.contextMenu(ctx.win, tree, 'Shop.Core', ['Properties']);
                 ctx.record('both-tabs', await ctx.waitFor(async () => await hasTab(ctx, 'Shop.Web Properties')() && await hasTab(ctx, 'Shop.Core Properties')(), 20, 250), await tabsText(ctx));
-                await command(ctx, '.NET: Open Solution...');
-                await ctx.L.pickQuick(ctx.win, /^Other\b/);
+                await commandPick(ctx, '.NET: Open Solution...', /^Other\b/);
                 const other = await ctx.tree();
                 const root = () => other.locator('.tree-node .node-name').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
                 ctx.record('tree-other', await ctx.waitFor(async () => await root() === 'Other', 30, 250), await root());
@@ -297,8 +296,7 @@ export default {
                 const tree = await ctx.tree();
                 const root = () => tree.locator('.tree-node .node-name').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
                 if (await root() !== 'Contoso') {
-                    await command(ctx, '.NET: Open Solution...');
-                    await ctx.L.pickQuick(ctx.win, /^Contoso\b/);
+                    await commandPick(ctx, '.NET: Open Solution...', /^Contoso\b/);
                     await ctx.waitFor(async () => await root() === 'Contoso', 30, 250);
                 }
                 rmSync(ctx.at('Other.slnx'), { force: true });
