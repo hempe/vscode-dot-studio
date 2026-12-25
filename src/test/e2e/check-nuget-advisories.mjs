@@ -153,21 +153,15 @@ try {
         await manager.locator('span[title="Refresh"] button').click();
         await win.waitForTimeout(500);
         manager = await reopenManager(win);
-        // #207: after this Refresh the service index request ends in "socket hang up" (Linux and Windows, most runs), the feed counts as
-        // down and the lists are complete at once (the feed is not held then): the three steps below are XFAIL when they fail, until #207 is found
-        const known = async (name, ok, detail) => {
-            if (!ok) console.log(`XFAIL ${name} (#207: "socket hang up" after Refresh) ${detail ?? ''}`);
-            else check(name, ok, detail);
-        };
         // Since #199 the installed lists come from the project files at once, the feed still held: they are the current ones, so the
         // "Showing the last result" note (only for the moment before they are read) is gone, and the search box is ready (#211)
         const listed = await until(win, async () => /Top-level packages \(\d+\)/.test(await text(manager)) && !/Showing the last result/.test(await text(manager)), 10);
-        await known('reopened, the lists show at once while the feed is held', listed && feed.waiting() > 0, `feed requests held: ${feed.waiting()}; ${(await text(manager)).slice(0, 600)}`);
+        check('reopened, the lists show at once while the feed is held', listed && feed.waiting() > 0, `feed requests held: ${feed.waiting()}; ${(await text(manager)).slice(0, 600)}`);
         const placeholder = await manager.locator('input[placeholder]').first().getAttribute('placeholder');
-        await known('the search box is ready', placeholder !== 'Initializing...', String(placeholder));
+        check('the search box is ready', placeholder !== 'Initializing...', String(placeholder));
         // The labels of the last read come with those lists (#211), not after the feed answered
         const early = await until(win, () => labelled(manager), 8);
-        await known('the labels show from the last read while the feed is held', early && feed.waiting() > 0, `labelled ${early}, feed requests held ${feed.waiting()}`);
+        check('the labels show from the last read while the feed is held', early && feed.waiting() > 0, `labelled ${early}, feed requests held ${feed.waiting()}`);
         await select(win, manager, PKCS);
         const actions = manager.getByRole('button', { name: /^(Install|Uninstall|Update)$/ });
         const states = await actions.evaluateAll(list => list.map(b => `${b.textContent.trim()}:${b.disabled}`));

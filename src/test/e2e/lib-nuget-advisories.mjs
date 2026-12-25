@@ -32,11 +32,13 @@ export async function startAdvisoryFeed(dir, advisories, { dependencyGroups } = 
     const requests = { index: 0, vulnerability: 0, registration: 0, search: 0, flat: 0 };
     let base = '';
     const server = await startServer((req, res) => handle(req, res).catch(error => {
-        // The feed's own failure (#207: a "socket hang up" on Windows CI): printed, answered with 502 instead of a dropped connection
+        // The feed's own failure: printed, answered with 502 instead of a dropped connection
         console.log(`NOTE  the advisories feed failed on ${req.url}: ${error?.stack ?? error}`);
         if (!res.headersSent) { res.statusCode = 502; res.end(); }
     }));
     async function handle(req, res) {
+        // Offline: the connection is dropped before any answer, which the extension logs as "socket hang up" a few ms after the request
+        // (#207 was that: the "network off" part's Refresh, read as the slow-feed part's)
         if (off) { req.socket.destroy(); return; }
         if (process.env.FEED_DEBUG) console.log(`feed: ${req.url} ${req.headers['user-agent']}`);
         const path = new URL(req.url, 'http://x').pathname;
