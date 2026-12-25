@@ -507,6 +507,300 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Do: Expand **Contoso** > **src** > **Shop.Web** > **Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.
   - Expect: Labels.resx Properties: Advanced with Build Action EmbeddedResource, Copy to Output Directory Do not copy (Default), Custom Tool and Custom Tool Namespace (Default), each with what it does; Misc with File Name and Full Path.
   - docs: [file-properties.md](../../../docs/file-properties.md), image: [file-properties.png](../../../docs/images/file-properties.png)
+- **5.11** Options: Preview Selected Items checked again (its default) removes the user entry; the toolbar follows
+  - Do: Run **.NET: Options...**; on **Projects and Solutions > General** uncheck **Preview Selected Items**, then check it again.
+  - Expect: Unchecked writes `false` to the user settings.json; checked again removes the entry, and the Solution Explorer's Preview Selected Items button is pressed again.
+  - docs: [settings.md](../../../docs/settings.md)
+- **5.12** Options: a value written into the user settings.json shows in the tab, marked User; the toolbar follows
+  - Do: With the Options tab open, write `"shinobi.solutionExplorer.previewSelectedItems": false` into the user settings.json.
+  - Expect: The box is unchecked at once, marked User; the toolbar's Preview Selected Items button is no longer pressed.
+  - docs: [settings.md](../../../docs/settings.md)
+- **5.13** Options: the Workspace scope shows the inherited user value and writes .vscode/settings.json
+  - Do: In the Options tab pick the scope **Workspace**; check **Preview Selected Items**.
+  - Expect: Unchecked first (the user value it inherits); checked writes `true` to .vscode/settings.json, the user settings keep `false`, the origin says Workspace and the toolbar button is pressed.
+  - docs: [settings.md](../../../docs/settings.md)
+- **5.14** Options: File nesting is a dropdown; web picked writes the user setting, Up picks default and removes it
+  - Do: Back in the scope **User**, open the **File nesting** dropdown and pick **web**; then press **Up** on the closed dropdown.
+  - Expect: The dropdown shows default and lists off, default, web; web lands in the user settings.json, marked User; Up picks default and the entry is gone.
+  - docs: [settings.md](../../../docs/settings.md)
+- **5.15** Options: Maximum number of parallel project builds takes 4 and refuses 0, -2, 2.5 and 1-1; emptied, the entry goes
+  - Do: On **Projects and Solutions > Build and Run** type `4` and Enter into **Maximum number of parallel project builds**; then `0`, `-2`, `2.5` and `1-1`, each with Enter; empty it.
+  - Expect: The box is empty first; 4 lands in the user settings.json; every other value is refused (the file keeps 4, the box shows 4 again); emptied, the entry is gone.
+  - docs: [settings.md](../../../docs/settings.md)
+- **5.16** Options: Reset of the user value; a list setting's Edit in settings.json opens the user settings.json
+  - Do: On **Projects and Solutions > General** click **Reset** under Preview Selected Items; on **Refactorings** click **Edit in settings.json**.
+  - Expect: The user value (false) is gone; the user settings.json opens in an editor.
+  - docs: [settings.md](../../../docs/settings.md)
+- **5.17** More > Options... in the Solution Explorer's toolbar opens the Options tab; the settings as the sample has them
+  - Do: Close every editor; in the Solution Explorer's toolbar click **More** (...) > **Options...**.
+  - Expect: The Options tab opens. (The workspace value of 5.13 is taken out again.)
+  - docs: [settings.md](../../../docs/settings.md)
+- **5.20** A Description typed, confirmed with Enter and cleared at once ends cleared in the project file (#104)
+  - Do: On Shop.Web's **Package** page type `Quick shop` into **Description**, press Enter, empty the field and press Enter at once.
+  - Expect: Shop.Web.csproj has no Description; the field stays empty.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **5.21** A post-build event typed in the page runs when Shop.Web is built from its menu
+  - Do: On Shop.Web's **Build** page type `echo shinobi-post-build` into **Post-build event** and leave the field; right-click **Shop.Web** > **Build**.
+  - Expect: The build task ends and its output in the terminal has the line shinobi-post-build.
+  - docs: [project-properties.md#build-events](../../../docs/project-properties.md#build-events)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **5.22** With Shop.Web.csproj open, a change from the tab lands in the editor unsaved; Ctrl+Z undoes it, Ctrl+S saves and MSBuild evaluates again
+  - Do: Open Shop.Web.csproj in an editor; on the Properties tab's **Build** page pick Nullable **warnings**; press Ctrl+Z in the project file; pick **warnings** again and press Ctrl+S there.
+  - Expect: The project file's tab gets dirty, the file on disk stays, the Properties tab says the project file has unsaved changes and shows warnings; Ctrl+Z puts enable back; Ctrl+S writes warnings to disk, the unsaved line goes, MSBuild is asked again and answers.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **5.23** Debug page: a profile typed in the page, renamed and deleted (with the page's own question) reaches launchSettings.json
+  - Do: On Shop.Web's **Debug** page click **New profile**, type `Staging` and Enter; **Rename** it to `Qa`; **Delete** it and confirm in the page.
+  - Expect: The list has http and https; Staging lands in launchSettings.json and is selected; renamed, the file has Qa and no Staging; deleted after the page asks, Qa is gone from the file and the list, http and https stay.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **5.30** Setup for Project Properties: Multi (two frameworks) and Pinned (an SDK that is not installed) in Contoso.slnx
+  - Do: (src/Multi targets two frameworks, Authors per framework in its Directory.Build.props, Nullable set again in its Directory.Build.targets; src/Pinned has a global.json pinning SDK 1.0.100; both added to Contoso.slnx)
+  - Expect: Multi and Pinned show under src.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.31** .NET: Project Properties from the palette: the editor's project, or a pick of the solution's projects
+  - Do: Open Product.cs; run **.NET: Project Properties**; close every editor and run it again; pick **Shop.Worker**.
+  - Expect: With Product.cs it opens Shop.Core Properties (only that tab); with no editor it lists the solution's projects, and Shop.Worker picked opens its tab.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.32** A multi-targeted project: the framework picker shows the values of the framework picked, locked while MSBuild evaluates it
+  - Do: Right-click **Multi** > **Properties**; on **Package** read Authors; on **Application** pick **net8.0** in the framework picker; read Authors again.
+  - Expect: The header has the framework picker on the first framework; Assembly name is editable once MSBuild answered; Authors is Ten; picking net8.0 locks Assembly name while MSBuild evaluates, then Authors is Eight and the picker says net8.0.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.33** Nullable set again in Directory.Build.targets: Overridden, read only, the file named (full path), a click opens it at the line
+  - Do: On Multi's **Build** page look at Nullable; click **Directory.Build.targets** beside it.
+  - Expect: Nullable is marked Overridden, its dropdown disabled with the value that wins (disable); the file's button has its full path as tooltip; the click opens Directory.Build.targets at Ln 3.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.34** Pinned (an SDK that is not installed): MSBuild did not answer; Edit anyway writes Assembly name as one line
+  - Do: Right-click **Pinned** > **Properties**; at Assembly name click **Edit anyway**, type `PinnedApp`, Tab.
+  - Expect: The tab says MSBuild did not answer; Assembly name is read only, Not verified; Edit anyway makes it editable and Pinned.csproj gets one line `<AssemblyName>PinnedApp</AssemblyName>`.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.35** Remove from Solution closes the removed project's Properties tab; another project's tab stays
+  - Do: Open the Properties of **Pinned** and **Multi**; right-click **Pinned** > **Remove from Solution** (Remove).
+  - Expect: Contoso.slnx no longer has Pinned; Pinned Properties closes, Multi Properties stays.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.36** A profile typed into launchSettings.json in an editor shows in the Debug page at once; closed without saving, it goes
+  - Do: Open Shop.Web's Properties > **Debug**; open Shop.Web/Properties/launchSettings.json beside it (Ctrl+Enter in Quick Open); type `"Typed": { "commandName": "Project" },` after `"profiles": {`; close it with **Don't Save**.
+  - Expect: The editor is dirty, the file on disk unchanged, and Typed is in the Debug page at once; closed without saving, Typed goes (http and https stay) and the file is as before.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.37** Open Solution... to another solution closes the tab of a project it does not have; one it has stays
+  - Do: Write Other.slnx with Shop.Core only; open the Properties of **Shop.Web** and **Shop.Core**; run **.NET: Open Solution...** and pick **Other**.
+  - Expect: The tree shows Other; Shop.Web Properties closes, Shop.Core Properties stays and still answers.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.38** Clean-up: Contoso.slnx opened again, without Multi and Pinned; no Other.slnx
+  - Do: (**.NET: Open Solution...** > Contoso; the files of 5.30 and Other.slnx taken out, the editor settings of 5.36 too)
+  - Expect: The tree shows Contoso with its projects as the sample has them.
+- **5.40** Setup for every field of Project Properties: Fields.slnx (Lib with CRLF and tabs, App) opened with Open Solution...
+  - Do: (Fields.slnx beside Contoso.slnx, with Fields/Lib, whose project file has CRLF line ends, tabs, a comment, Authors as $(Company) and a RepositoryUrl for Debug only, and App with a commented launchSettings.json) Run **.NET: Open Solution...** and pick **Fields**.
+  - Expect: The Solution Explorer shows Fields with Lib and App.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.41** Project Properties, Application: Assembly name, Default namespace, two target frameworks and one again, Output type, Implicit global usings
+  - Do: Right-click **Lib** > **Properties** > **Application**: Assembly name `Contoso.Fields`, Default namespace `Contoso.Fields.Root`, Target framework `<tfm>;net8.0`, then `<tfm>`; Output type Exe, then Library; Implicit global usings disable.
+  - Expect: Each lands in Lib.csproj tab-indented with CRLF; two frameworks write `<TargetFrameworks>` and the header offers the framework to show; one writes `<TargetFramework>` on the same line again and the list goes; Output type is one declaration.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.42** Project Properties, Build: Treat warnings as errors, Suppress specific warnings, Language version, Pre-build event, When to run
+  - Do: On Lib's **Build** page tick Treat warnings as errors; Suppress specific warnings `$(NoWarn);CS0168`; Language version `latest`; Pre-build event `echo shinobi-pre-build`; When to run the post-build event **Always**.
+  - Expect: Each lands in Lib.csproj tab-indented with CRLF; the checkbox shows ticked; the pre-build event is Visual Studio's PreBuild target before `</Project>`.
+  - docs: [project-properties.md#build-events](../../../docs/project-properties.md#build-events)
+- **5.43** Project Properties, Package: the package fields, Escape, Authors as $(Company), a conditioned Repository URL
+  - Do: On Lib's **Package** page tick Generate NuGet package on build; Package ID `Contoso.Fields.Pkg`, version `2.3.4`; type into Package ID and press Escape; Authors `Ann`, Description `Fields lib`, License expression `MIT`; click **Show Repository URL in project file**.
+  - Expect: Each lands in Lib.csproj; Escape puts the old value back and writes nothing; Authors said "Evaluates to Contoso Ltd" and is replaced on its own line; Repository URL is Conditional, read only, names the condition, and opens Lib.csproj at its line.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.44** Lib.csproj afterwards: CRLF, the original lines kept, the new ones tab-indented; dotnet build makes the assembly and the package
+  - Do: Read Lib.csproj; run `dotnet build Fields/Lib/Lib.csproj`.
+  - Expect: Only CRLF line ends, every original line still there, the added lines tab-indented; the build succeeds (CS0168 suppressed although warnings are errors), runs the pre-build event, makes Contoso.Fields.dll and Contoso.Fields.Pkg.2.3.4.nupkg whose .nuspec has the authors, description, license and the Debug repository.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.45** Project Properties, Debug: the profile fields, Duplicate, a refused rename, Delete; launchSettings.json keeps its comment; dotnet run gets them
+  - Do: Right-click **App** > **Properties** > **Debug**: on App set Command line arguments `one two`, Working directory `..`, Launch browser, Launch URL `swagger`, App URL, Environment variables `MARK=a=b` and `SECOND=2`, untick Show dotnet run messages; on Tool set Executable; **Duplicate** App; **Rename** it to Tool; **Delete** it; run `dotnet run --project Fields/App --launch-profile App`.
+  - Expect: Each field lands in launchSettings.json (false for Show dotnet run messages, #118); Duplicate makes "App (copy)" with the same fields; Tool is refused and nothing written; Delete removes the copy; the file keeps its comment, $schema, x-custom and 2-space indentation; the app gets the arguments and MARK.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **5.46** Clean-up: Contoso.slnx opened again; no Fields folder
+  - Do: (**.NET: Open Solution...** > Contoso; the Fields folder deleted)
+  - Expect: The tree shows Contoso.
+- **5.50** Setup for File Properties: Shop.Core gets data.json, Extra.cs, an explicit EmbeddedResource and a linked file
+  - Do: (Shop.Core gets data.json, Extra.cs and Resources/logo.txt, an `<EmbeddedResource Include="Resources\logo.txt" />` and `<None Include="..\..\shared\shared.json" Link="shared.json" />`)
+  - Expect: The files show under Shop.Core.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.51** File Properties from a file's menu and with F4: one tab that follows the file; Alt+Enter on the project still opens the project's
+  - Do: Right-click **data.json** > **Properties**; select **Extra.cs** and press **F4**; select **Shop.Core** and press **Alt+Enter**.
+  - Expect: data.json Properties shows Build Action None; F4 shows Extra.cs (Compile) in the same tab, titled Extra.cs Properties; Alt+Enter opens Shop.Core's project Properties.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.52** Copy to Output Directory on a globbed file: an Update item; Do not copy restores the project file
+  - Do: F4 on **data.json**; Copy to Output Directory **Copy if newer**, then **Do not copy**, then **Copy always**.
+  - Expect: Do not copy shows first; Copy if newer adds `<None Update="data.json">` with PreserveNewest (three lines, nothing else), Set here; Do not copy makes the project file as before; Copy always writes Always.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.53** Build Action Compile -> None (Remove + Include) -> Compile (the project file as before)
+  - Do: F4 on **Extra.cs**; Build Action **None**, then **Compile**.
+  - Expect: None writes `<Compile Remove="Extra.cs" />` and `<None Include="Extra.cs" />` and the tab shows None; Compile takes both out again and the tab shows Compile.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.54** Custom Tool Namespace on an explicit Include: a child of it; emptied, self-closing again; typed and cleared at once ends cleared (#104)
+  - Do: F4 on **Resources > logo.txt**; type `Contoso.Resources` into Custom Tool Namespace and Enter; empty it and Tab; type `Quick.Namespace`, Enter, empty it, Enter at once.
+  - Expect: Build Action EmbeddedResource; the value goes into the file's own Include (no Update), Set here; emptied, the Include is self-closing again; the quick clear also ends with the project file as before and the field empty.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.55** A linked file: marked as linked; Copy if newer goes on its linking Include, Link kept
+  - Do: F4 on **shared.json** (linked from ../../shared); Copy to Output Directory **Copy if newer**.
+  - Expect: The tab says Linked file; the value goes on `<None Include="..\..\shared\shared.json" Link="shared.json">`.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.56** appsettings.json of Shop.Web: Content, Copy if newer from the SDK; Do not copy writes Never
+  - Do: Right-click **Shop.Web > appsettings.json** > **Properties**; Copy to Output Directory **Do not copy**.
+  - Expect: Build Action Content, Copy if newer (Default); Do not copy adds `<Content Update="appsettings.json">` with Never to Shop.Web.csproj (nothing removed) and the field shows Do not copy.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.57** With Shop.Core.csproj open, a change lands in the editor unsaved; after Ctrl+S MSBuild answers with it
+  - Do: Open Shop.Core.csproj; F4 on **data.json**; type `TextTemplatingFileGenerator` into Custom Tool and Enter; Ctrl+S in the project file; empty the field, Tab, Ctrl+S.
+  - Expect: The project file's editor gets dirty, the file on disk stays, the tab says the project file has unsaved changes; Ctrl+S writes the Generator, and the field shows it, Set here; emptied and saved, no Generator.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.58** dotnet build of Shop.Web copies the files as set: data.json and shared.json, not logo.txt and appsettings.json
+  - Do: Run `dotnet build src/Shop.Web/Shop.Web.csproj`.
+  - Expect: It passes; Shop.Core's output has data.json and shared.json and no Resources/logo.txt; Shop.Web's output has appsettings.Development.json and no appsettings.json.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.59** Clean-up: Shop.Core and Shop.Web as the sample has them
+  - Do: (the files of 5.50 taken out, the project files as before)
+  - Expect: Shop.Core shows no data.json.
+- **5.60** Setup for File Properties: Shop.Wpf and Shop.Multi in Contoso.slnx; Shop.Core's files with an Include, conditions, an exclusion
+  - Do: (Shop.Wpf: WPF on <tfm>-windows; Shop.Multi: two frameworks with a file conditioned on each; Shop.Core: Resources/Named.txt with `<LogicalName>`, Labels.resx, cond.json copied only in Debug, debugonly.txt included only in Debug, Excluded.txt removed)
+  - Expect: Shop.Multi and Shop.Wpf show under src.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.61** Build Action on a file with its own Include and metadata: the item renamed in place, the metadata kept
+  - Do: F4 on **Shop.Core > Resources > Named.txt**; Build Action **Content**, then **EmbeddedResource**.
+  - Expect: EmbeddedResource first; Content renames the item on the same line (the path as written, `<LogicalName>` kept, no Remove), the tab shows Content; back, the project file is as before.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.62** Custom Tool on a globbed .resx: ResXFileCodeGenerator goes into an Update item
+  - Do: F4 on **Shop.Core > Labels.resx**; type `ResXFileCodeGenerator` into Custom Tool and Enter.
+  - Expect: Build Action EmbeddedResource; `<EmbeddedResource Update="Labels.resx">` with the Generator; the field says Set here.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.63** A value under a Condition: shown with the note; Show in project file opens it at its line
+  - Do: F4 on **cond.json**; click **Show ... in project file** at Copy to Output Directory.
+  - Expect: Copy always (the Debug value) with the note "Set under a condition in the project file"; Shop.Core.csproj opens at the conditioned value's line.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.64** A file included under a Condition: another Build Action is refused with the reason
+  - Do: F4 on **debugonly.txt**; pick Build Action **None**.
+  - Expect: Content first; the tab says debugonly.txt is included under a condition (change its Build Action there); the project file is unchanged.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.65** An excluded file (Show All Files): File Name and Full Path only, with the note that it is not part of the project
+  - Do: Click **Show All Files**; F4 on **Excluded.txt**; Show All Files off again.
+  - Expect: Excluded.txt shows; its tab says it is not part of the project and has no Build Action, only File Name and Full Path.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.66** A multi-targeted project: the values of its first framework (one conditioned on it shows, one on net8.0 does not)
+  - Do: F4 on **Shop.Multi > ten.json**, then on **eight.json**.
+  - Expect: MSBuild answers (None); ten.json, conditioned on the first framework, says Copy always; eight.json, conditioned on net8.0, Do not copy.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.67** A WPF project: MainWindow.xaml is a Page; the Build Action list has WPF's actions
+  - Do: F4 on **Shop.Wpf > MainWindow.xaml**; open the Build Action list.
+  - Expect: Page; the list has ApplicationDefinition, Page, Resource and SplashScreen.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+- **5.68** Clean-up: Contoso.slnx and Shop.Core as the sample has them
+  - Do: (the projects and files of 5.60 taken out)
+  - Expect: src shows no Shop.Multi and no Shop.Wpf.
+- **5.70** Setup for the resource editor: Strings.resx with de and fr, Messages.resx with fr and Messages.Web.resx
+  - Do: (Shop.Web/Resources gets Strings.resx, Strings.de.resx, Strings.fr.resx, logo.png, Messages.resx, Messages.fr.resx and Messages.Web.resx)
+  - Expect: They show under Resources.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.71** Resource editor: Messages.Web.resx is a file of its own (Web is no culture), Messages.fr.resx a culture
+  - Do: Double-click **Messages.resx**, close it; double-click **Messages.Web.resx**.
+  - Expect: Messages.resx has the columns Name, Neutral value, fr, Comment; Messages.Web.resx only Name, Neutral value, Comment, and says it has no culture files.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.72** Resource editor: a culture file opens the whole table (tab Strings.de.resx)
+  - Do: Double-click **Strings.de.resx**.
+  - Expect: The table of Strings.resx opens in a tab Strings.de.resx, with the columns de and fr.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.73** Resource editor: Strings.resx's table (cultures, comment, the file resource read only, the Designer.cs note)
+  - Do: Double-click **Strings.resx**.
+  - Expect: Tab Strings.resx; columns Name, Neutral value, de, fr, Comment; rows Hello, Bye, Logo; Hello in de is Hallo, its comment shows; Logo (logo.png) has no text box; the editor says Strings.Designer.cs is not written by it.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.74** Resource editor: a value edited and saved; the rest of Strings.resx unchanged
+  - Do: Type `Hi <there>` into Hello's neutral value, Enter, **File: Save**.
+  - Expect: The tab gets dirty; Strings.resx differs only in that value (escaped).
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.75** Resource editor: an entry added after the last one, formatted like the others
+  - Do: Fill New name `Welcome`, New value `Welcome back`, New comment `After login`; **Add**; save.
+  - Expect: The row shows, missing in de and fr; Strings.resx has it after Logo.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.76** Resource editor: a translation added in a culture file is saved with Strings.resx (#106)
+  - Do: Type `Au revoir` into Bye's fr cell, Enter; save.
+  - Expect: The tab gets dirty and the editor says Strings.fr.resx is saved with Strings.resx; after the save Strings.fr.resx has Bye, the note goes and the cell is no longer missing.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.77** Resource editor: a comment added to Bye, Hello's cleared
+  - Do: Type `At the end` into Bye's comment, Enter; empty Hello's comment, Enter; save.
+  - Expect: Bye gets a `<comment>` after its value; Hello loses its `<comment>`.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.78** Resource editor: a value on two lines (Shift+Enter); Escape puts the value back and writes nothing
+  - Do: In Welcome's value press End, Shift+Enter, type `Second line`, Enter; save; then type something and press Escape.
+  - Expect: The saved value has a line break; Escape shows the value again, nothing written, the tab clean.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.79** Resource editor: an emptied translation leaves the culture file; an emptied neutral value stays an empty <value>
+  - Do: Empty Bye's de cell, Enter, save; empty Bye's neutral value, Enter, save (then type `Good bye` back).
+  - Expect: The de cell is marked missing and Strings.de.resx has no Bye (Hello stays); Strings.resx keeps Bye with an empty `<value>`.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.80** Resource editor: Hello renamed to Greeting in all culture files
+  - Do: Type `Greeting` over the name Hello, Enter; save.
+  - Expect: The row is renamed; Strings.resx, Strings.de.resx and Strings.fr.resx say Greeting; nothing left unsaved.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.81** Resource editor: Undo of a rename undoes it in every file
+  - Do: Rename Greeting to `Salute`; **Undo**; save.
+  - Expect: The row is Greeting again; all three files say Greeting, none Salute; nothing dirty.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.82** Resource editor: a culture cell alone: dirty tab, no second tab, Undo, Revert File, the close question (#106, #158)
+  - Do: Type `Servus` into Greeting's de cell; **Undo**; again and **File: Revert File**; again and close the tab with **Don't Save**; reopen; again and close with **Save**.
+  - Expect: Each change marks the tab dirty and opens no second tab; Undo and Revert File show the saved value, clean; closing asks: Don't Save leaves Strings.de.resx as it was, Save writes Servus.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.83** Resource editor: a duplicate or empty name is refused, the typed entry kept, nothing written
+  - Do: Rename Bye to `greeting`; Add with the name `  `; Add `bye` with a value.
+  - Expect: Each is refused with a message (There is already a resource named greeting., A resource needs a name.); the name cell is Bye again; the typed name and value stay; the file is unchanged, not dirty.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.84** Resource editor: the filter (by any culture's value) and Missing translations only
+  - Do: Type `revoir` into Filter; empty it and tick **Missing translations only**.
+  - Expect: Only Bye (its fr value); then Bye (emptied in de) and Welcome.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.85** Resource editor: a change from outside shows; an entry only in a culture file gets its neutral value
+  - Do: Outside VS Code change Greeting's de value to `Grüezi` and add an entry Orphan to Strings.de.resx; type `Orphan value` into Orphan's neutral cell; save.
+  - Expect: The table shows Grüezi and the row Orphan, marked "Not in the neutral file"; Strings.resx gets Orphan.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.86** Resource editor: Add Language... refuses what is no culture or exists, makes Strings.it.resx and its column
+  - Do: Click **Add Language...**; type `french`, then `DE`, then `it` and Enter; type `Ciao` into Greeting's it cell; save.
+  - Expect: The box asks for the culture name; french is no culture name, Strings.DE.resx already exists; Strings.it.resx is made with Strings.resx's header and no entries; its column shows, every string missing; Ciao goes into it.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.87** Resource editor: Remove takes an entry out of every file; the file resource's file stays
+  - Do: Click **Remove Bye**, save; **Remove Logo**, save.
+  - Expect: Bye is gone from Strings.resx, de and fr (the header comment and schema stay); Logo is gone from Strings.resx, logo.png stays.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.88** Resource editor: a culture file that is not well-formed says why, with line and column, until it is fixed
+  - Do: Outside VS Code write a Strings.fr.resx whose `<data>` is not closed; then the right one again.
+  - Expect: The editor says "Strings.fr.resx could not be read: Line 3, column 3: <data> is not closed."; fixed (the first Strings.fr.resx again), the table is back.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.89** Resource editor: a read-only culture file: VS Code says so on save, Revert shows the file's value
+  - Do: Make Strings.fr.resx read-only; type `Salut` into Greeting's fr cell, Enter, **File: Save**; click **Revert** in the message.
+  - Expect: VS Code says it failed to save Strings.fr.resx; the file is unchanged, the editor still says it is unsaved; Revert empties the cell again and the message goes.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.90** Resource editor: the link of the Designer.cs note opens the docs page
+  - Do: Click **How to let dotnet build generate it** in the note (Open, if VS Code asks).
+  - Expect: The browser gets the docs page of the editor (docs/resx-editor.md).
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.91** Resource editor: Open XML opens the file in the text editor
+  - Do: Click **Open XML**.
+  - Expect: Strings.resx opens in the text editor.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.92** Resource editor: dotnet build of Shop.Web makes satellite assemblies of de, fr and it, none of Web
+  - Do: Run `dotnet build src/Shop.Web/Shop.Web.csproj`.
+  - Expect: It passes with the files the editor wrote; bin has de, fr and it with Shop.Web.resources.dll, no web.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.93** Clean-up: Shop.Web/Resources as the sample has it
+  - Do: (the files of 5.70 and Strings.it.resx taken out)
+  - Expect: Resources shows Labels.resx and Texts.cs again, no Strings.resx.
+- **5.94** Resource editor, a large file: Strings.resx with 3000 entries shows all rows within 15 s of the double-click
+  - Do: (Strings.resx with 3000 entries, Strings.de.resx complete, Strings.fr.resx every third) Double-click **Strings.resx**.
+  - Expect: The table has all 3000 rows within 15 s.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.95** Resource editor, a large file: the filter shows the one row within 1 s of the last key; cleared, all rows within 3 s
+  - Do: Type `Key2749` into Filter; empty it.
+  - Expect: One row within 1 s of the last key; all 3000 again within 3 s.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.96** Resource editor, a large file: typing into a value keeps up (100 ms a key, no task of 250 ms) and is saved
+  - Do: Click Key1500's de value, Ctrl+End, type ` schnell getippt.xyz`, Enter, **File: Save**.
+  - Expect: Each key shows within 100 ms on average, no main-thread task of 250 ms or longer; Strings.de.resx has the value.
+  - docs: [resx-editor.md](../../../docs/resx-editor.md)
+- **5.97** Clean-up: no large Strings.resx
+  - Do: (the large files taken out)
+  - Expect: Resources shows no Strings.resx.
 
 ### Chapter 6: Tests
 

@@ -13,7 +13,8 @@
     "Chapters 3 and 10 with P3's parts and S-configurations: Linux b508c9bd / 5f3807cb, Windows run 51709236308 (P3's own dispatch).",
     "Chapters 3 and 10 with P3's parts and S-configurations: Windows step minutes of run 51719489300 (6837d2ff).",
     "P9 side tours: Windows step minutes of run 51722674491 (12.8 min in all).",
-    "Chapter 8 and P10's side tours: Linux step minutes of P10's runs c08de566."
+    "Chapter 8 and P10's side tours: Linux step minutes of P10's runs c08de566.",
+    "Chapter 5 with P6's parts: Linux 01ac868e (511 s)."
   ],
   "start": {
     "name": "start",
@@ -46,13 +47,24 @@
       "why": "P3's side tour (framework context, tree configuration, solution platforms on solutions of their own): 10 step minutes on Linux (5f3807cb), 13 on Windows (run 51709236308)"
     },
     {
-      "name": "4-5-6",
-      "chapters": "4,5,6",
+      "name": "4-6",
+      "chapters": "4,6",
       "budget": {
         "linux": 35,
-        "windows": 20,
+        "windows": 30,
+        "macos": 50
+      },
+      "why": "chapter 4 (with P4's parts about 7 step minutes on Linux) and chapter 6; chapter 5 got its own lane with P6"
+    },
+    {
+      "name": "5",
+      "chapters": "5",
+      "budget": {
+        "linux": 25,
+        "windows": 40,
         "macos": 45
-      }
+      },
+      "why": "chapter 5 with P6's parts 05b-05h: 8.5 minutes on Linux (01ac868e)"
     },
     {
       "name": "7",
@@ -160,7 +172,7 @@
       "2": 3.2,
       "3": 9.8,
       "4": 5,
-      "5": 1.3,
+      "5": 8.5,
       "6": 1.3,
       "7": 4.7,
       "8": 5.3,
