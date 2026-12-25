@@ -24,7 +24,9 @@ export function browserStandIn() {
     return script;
 }
 /** What the stand-in was asked to open so far */
-export const openedUrls = () => existsSync(OPENED_LOG) ? readFileSync(OPENED_LOG, 'utf8') : '';
+export const openedUrls = ctx => [OPENED_LOG, ...(ctx ? [join(ctx.ws.work, 'opened-urls.log')] : [])]
+    .map(log => existsSync(log) ? readFileSync(log, 'utf8') : '').join('\n');
+// (launch() of lib.mjs puts its own catch-all stand-in first on Linux, which writes to <work>/opened-urls.log: both are read)
 /** launch.env of a chapter with the stand-in: PATH (with `first` before it, e.g. an SDK), BROWSER, no session bus (no keyring) */
 export function browserEnv(first = []) {
     return {

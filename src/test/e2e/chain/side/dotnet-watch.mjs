@@ -150,7 +150,7 @@ async function tools(ctx) {
     };
     const edit = (path, from, to) => writeFileSync(ctx.at(path), readFileSync(ctx.at(path), 'utf8').replace(from, to));
     const setStartupProfile = profile => edit('.vscode/launch.json', /"launchSettingsProfile":\s*"\w+"/, `"launchSettingsProfile": "${profile}"`);
-    const browserUrls = () => openedUrls().split(/\r?\n/).filter(Boolean);
+    const browserUrls = () => openedUrls(ctx).split(/\r?\n/).filter(Boolean);
     return { win, L, tree, folder, url, waitFor, page, terminalTabs, watchTabs, closeWatchTerminal, newWatch, startFromTree, succeeded, waitsForAFix, lockedByDotnetWatch, edit, setStartupProfile, browserUrls };
 }
 
