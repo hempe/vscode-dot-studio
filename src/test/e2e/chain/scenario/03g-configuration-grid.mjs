@@ -34,6 +34,12 @@ async function configurations(ctx, kind) {
         await cm.getByRole('option', { name: option, exact: true }).click();
         if (written) await ctx.waitFor(() => written(text()), 15, 250);
     };
+    // Debug active (a step that failed before may have left Release active: the grid then edits Release's mapping)
+    const active = () => cm.getByLabel('Active solution configuration', { exact: true }).innerText({ timeout: 1000 }).catch(() => '');
+    if (!/Debug/.test(await active())) {
+        await pick('Active solution configuration', 'Debug');
+        await ctx.waitFor(async () => /Debug/.test(await active()), 10, 250);
+    }
     const coreRelease = kind === 'sln' ? /\.Debug\|Any CPU\.ActiveCfg = Release\|Any CPU/ : /Shop\.Core\.csproj">(?:(?!<\/Project>)[\s\S])*Project="Release"/;
 
     // The grid's Configuration against dotnet build
