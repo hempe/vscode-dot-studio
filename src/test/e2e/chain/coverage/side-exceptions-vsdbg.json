@@ -1,0 +1,4 @@
+{
+  "exception-settings:Ctrl+Alt+E: the Keyboard Shortcuts editor lists Exception Settings for it": "step:ctrl-alt-e-the-keyboard-shortcuts",
+  "exception-settings:Ctrl+Alt+E: no other command of VS Code binds it on this system": "step:ctrl-alt-e-no-other-command"
+}

@@ -16,8 +16,5 @@
   "dotnet-watch:a Razor edit: the page shows \"Razor two\"": "step:7.13/edit-applied",
   "dotnet-watch:the terminal says the edit was applied (\"Hot reload succeeded\" or \"changes applied\")": "step:7.13/edit-applied",
   "dotnet-watch:port ${httpPort} is free again": "step:7.14/stopped",
-  "attach:typing the port ${dllPort} leaves its process only": "step:7.10/filters",
-  "exception-settings:${label}: Ctrl+Alt+E opens the Exception Settings tab": "step:7.17/columns-and-note",
-  "exception-settings:${label}: Visual Studio's columns (Break When Thrown, Exception, Additional Actions)": "step:7.17/columns-and-note",
-  "exception-settings:${label}: the root row shows the dash (some types checked)": "step:7.21/ticked-and-dash"
+  "attach:typing the port ${dllPort} leaves its process only": "step:7.10/filters"
 }

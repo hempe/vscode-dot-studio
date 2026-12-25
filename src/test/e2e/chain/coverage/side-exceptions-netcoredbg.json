@@ -1,0 +1,166 @@
+{
+  "exception-settings:${label}: F5 starts the app in the debugger": [
+    "step:f5-starts-the-app-in-the",
+    "step:f5-starts-the-app-in-the"
+  ],
+  "exception-settings:${label}: Ctrl+Alt+E opens the Exception Settings tab": [
+    "step:ctrl-alt-e-opens-the-exception",
+    "step:ctrl-alt-e-opens-the-exception"
+  ],
+  "exception-settings:${label}: .NET: Exception Settings opens the tab": [
+    "step:net-exception-settings-opens-the-tab",
+    "step:net-exception-settings-opens-the-tab"
+  ],
+  "exception-settings:${label}: a second call shows the same tab (one tab)": [
+    "step:a-second-call-shows-the-same",
+    "step:a-second-call-shows-the-same"
+  ],
+  "exception-settings:${label}: Visual Studio's columns (Break When Thrown, Exception, Additional Actions)": [
+    "step:visual-studio-s-columns-break-when",
+    "step:visual-studio-s-columns-break-when"
+  ],
+  "exception-settings:${label}: the note names the debugger": [
+    "step:the-note-names-the-debugger",
+    "step:the-note-names-the-debugger"
+  ],
+  "exception-settings:${label}: the category row shows Continue when unhandled in user code": [
+    "step:the-category-row-shows-continue-when",
+    "step:the-category-row-shows-continue-when"
+  ],
+  "exception-settings:${label}: with every type continuing and nothing checked, the app runs without a stop": [
+    "step:with-every-type-continuing-and-nothing",
+    "step:with-every-type-continuing-and-nothing"
+  ],
+  "exception-settings:${label}: Break When Thrown on ${IOE} set while it runs stops on it from the next throw (only there)": [
+    "step:break-when-thrown-on-set-while",
+    "step:break-when-thrown-on-set-while"
+  ],
+  "exception-settings:${label}: the root row shows the dash (some types checked)": [
+    "step:the-root-row-shows-the-dash",
+    "step:the-root-row-shows-the-dash"
+  ],
+  "exception-settings:${label}: Add puts ${ORDER} in the list, checked": [
+    "step:add-puts-in-the-list-checked",
+    "step:add-puts-in-the-list-checked"
+  ],
+  "exception-settings:${label}: every type breaking when user-unhandled (the category's menu): both swallowed exceptions stop, the caught one not": [
+    "step:every-type-breaking-when-user-unhandled",
+    "step:every-type-breaking-when-user-unhandled"
+  ],
+  "exception-settings:${label}: a row's context menu has Continue When Unhandled in User Code, and Delete for an added type": [
+    "step:a-row-s-context-menu-has",
+    "step:a-row-s-context-menu-has"
+  ],
+  "exception-settings:${label}: the row shows Continue when unhandled in user code": [
+    "step:the-row-shows-continue-when-unhandled",
+    "step:the-row-shows-continue-when-unhandled"
+  ],
+  "exception-settings:${label}: MEASURED a \"!\" condition on the user-unhandled filter: Continue on ${ORDER} leaves only ${NSE}": [
+    "step:measured-a-condition-on-the-user",
+    "step:measured-a-condition-on-the-user"
+  ],
+  "exception-settings:${label}: ${NSE} continues when user-unhandled, ${ORDER} does not": [
+    "step:continues-when-user-unhandled-does-not",
+    "step:continues-when-user-unhandled-does-not"
+  ],
+  "exception-settings:${label}: MEASURED a list condition on the user-unhandled filter: only ${ORDER} breaking when user-unhandled stops only on it": [
+    "step:measured-a-list-condition-on-the",
+    "step:measured-a-list-condition-on-the"
+  ],
+  "exception-settings:${label}: the next F5 applies the window from the first throw (${IOE} thrown, ${ORDER} user-unhandled)": [
+    "step:the-next-f5-applies-the-window",
+    "step:the-next-f5-applies-the-window"
+  ],
+  "exception-settings:${label}: All Exceptions ticked in the Breakpoints section": [
+    "step:all-exceptions-ticked-in-the-breakpoints",
+    "step:all-exceptions-ticked-in-the-breakpoints"
+  ],
+  "exception-settings:${label}: All Exceptions ticked in the Breakpoints section: every type stops when thrown": [
+    "step:all-exceptions-ticked-in-the-breakpoints-2",
+    "step:all-exceptions-ticked-in-the-breakpoints-2"
+  ],
+  "exception-settings:${label}: All Exceptions cleared again": [
+    "step:all-exceptions-cleared-again",
+    "step:all-exceptions-cleared-again"
+  ],
+  "exception-settings:${label}: cleared again: the window's choices stay (${IOE} thrown, ${ORDER} user-unhandled, ${NSE} not)": [
+    "step:cleared-again-the-window-s-choices",
+    "step:cleared-again-the-window-s-choices"
+  ],
+  "exception-settings:${label}: stopped on ${IOE}": [
+    "step:stopped-on",
+    "step:stopped-on"
+  ],
+  "exception-settings:${label}: thrown and checked: the Call Stack offers Don't Break on This Exception Type, not Break When Thrown": [
+    "step:thrown-and-checked-the-call-stack",
+    "step:thrown-and-checked-the-call-stack"
+  ],
+  "exception-settings:${label}: Don't Break clears ${IOE} in the window": [
+    "step:don-t-break-clears-in-the",
+    "step:don-t-break-clears-in-the"
+  ],
+  "exception-settings:${label}: the window selects the stopped type's row": [
+    "step:the-window-selects-the-stopped-type",
+    "step:the-window-selects-the-stopped-type"
+  ],
+  "exception-settings:${label}: the next stops leave ${IOE} out": [
+    "step:the-next-stops-leave-out",
+    "step:the-next-stops-leave-out"
+  ],
+  "exception-settings:${label}: stopped on ${ORDER} (user-unhandled)": [
+    "step:stopped-on-user-unhandled",
+    "step:stopped-on-user-unhandled"
+  ],
+  "exception-settings:${label}: user-unhandled: Break When This Exception Type Is Thrown and Don't Break are offered": [
+    "step:user-unhandled-break-when-this-exception",
+    "step:user-unhandled-break-when-this-exception"
+  ],
+  "exception-settings:${label}: Break When Thrown checks ${ORDER} in the window": [
+    "step:break-when-thrown-checks-in-the",
+    "step:break-when-thrown-checks-in-the"
+  ],
+  "exception-settings:${label}: ${ORDER} now stops when thrown (and still only it)": [
+    "step:now-stops-when-thrown-and-still",
+    "step:now-stops-when-thrown-and-still"
+  ],
+  "exception-settings:${label}: Don't Break clears one column (Break When Thrown, or sets Continue When Unhandled)": [
+    "step:don-t-break-clears-one-column",
+    "step:don-t-break-clears-one-column"
+  ],
+  "exception-settings:${label}: ${ORDER} keeps stopping by the other column only": [
+    "step:keeps-stopping-by-the-other-column",
+    "step:keeps-stopping-by-the-other-column"
+  ],
+  "exception-settings:${label}: after Reload Window ${IOE} is still checked and ${ORDER} still listed": [
+    "step:after-reload-window-is-still-checked",
+    "step:after-reload-window-is-still-checked"
+  ],
+  "exception-settings:${label}: Add refuses a name with a space": [
+    "step:add-refuses-a-name-with-a",
+    "step:add-refuses-a-name-with-a"
+  ],
+  "exception-settings:${label}: a nested type is added, checked": [
+    "step:a-nested-type-is-added-checked",
+    "step:a-nested-type-is-added-checked"
+  ],
+  "exception-settings:${label}: Delete in the row's menu removes the added type": [
+    "step:delete-in-the-row-s-menu",
+    "step:delete-in-the-row-s-menu"
+  ],
+  "exception-settings:${label}: no Delete for a type of the list": [
+    "step:no-delete-for-a-type-of",
+    "step:no-delete-for-a-type-of"
+  ],
+  "exception-settings:${label}: Restore to Default asks": [
+    "step:restore-to-default-asks",
+    "step:restore-to-default-asks"
+  ],
+  "exception-settings:${label}: Cancel keeps the settings": [
+    "step:cancel-keeps-the-settings",
+    "step:cancel-keeps-the-settings"
+  ],
+  "exception-settings:${label}: Restore clears the choices and the added types": [
+    "step:restore-clears-the-choices-and-the",
+    "step:restore-clears-the-choices-and-the"
+  ]
+}
