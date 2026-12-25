@@ -521,15 +521,15 @@ export default {
         },
         {
             id: '5.88', title: 'Resource editor: a culture file that is not well-formed says why, with line and column, until it is fixed', budget: 60,
-            tour: { do: 'Outside VS Code write a Strings.fr.resx whose `<data>` is not closed; then the right one again.', expect: 'The editor says "Strings.fr.resx could not be read: Line 3, column 3: <data> is not closed."; fixed, the table is back.', doc: 'docs/resx-editor.md' },
+            tour: { do: 'Outside VS Code write a Strings.fr.resx whose `<data>` is not closed; then the right one again.', expect: 'The editor says "Strings.fr.resx could not be read: Line 3, column 3: <data> is not closed."; fixed (the first Strings.fr.resx again), the table is back.', doc: 'docs/resx-editor.md' },
             run: async ctx => {
                 const editor = await strings(ctx);
-                const kept = read(ctx, 'Strings.fr.resx');
                 writeFileSync(ctx.at(...path('Strings.fr.resx').split('/')), '<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <data name="Hello" xml:space="preserve">\n');
                 const alert = editor.locator('.error[role=alert]');
                 const expected = 'Strings.fr.resx could not be read: Line 3, column 3: <data> is not closed.';
                 ctx.record('says-why', await ctx.waitFor(async () => (await alert.allTextContents()).some(t => t.trim() === expected), 15, 250), json(await alert.allTextContents()));
-                writeFileSync(ctx.at(...path('Strings.fr.resx').split('/')), kept);
+                // fixed: the file as 5.70 wrote it (Hello in fr, so Greeting has no fr value: 5.89 relies on that, as the check did)
+                writeFileSync(ctx.at(...path('Strings.fr.resx').split('/')), fr);
                 ctx.record('fixed-table-back', await ctx.waitFor(async () => await alert.count() === 0, 15, 250));
             },
             expect: recorded(['says-why', 'fixed-table-back']),
