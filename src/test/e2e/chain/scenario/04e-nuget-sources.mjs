@@ -118,12 +118,16 @@ export default {
                 await tab('Sources').click();
                 ctx.record('the-sources-tab-lists-nuget-org-with-its-file', await until(async () => /nuget\.org[\s\S]*NuGet[\\/]NuGet\.Config/.test(await body())), (await body()).slice(0, 500));
 
-                // disable and enable
+                // disable and enable; each click once the row shows the state it toggles (the tab reads the sources again when it opens,
+                // and the Sources tab now comes with the last lists at once, #213: a click on the old row toggles the wrong way)
+                const ticked = async () => row('nuget.org').getByRole('checkbox').isChecked({ timeout: 1000 });
+                await until(ticked, 15);
                 await row('nuget.org').getByRole('checkbox').evaluate(e => e.click());
                 ctx.record('disabling-nuget-org-shows-in-dotnet-nuget-list-source', await until(async () => /\[Disabled\]/.test(await sources(ctx))), await sources(ctx));
                 await tab('Browse').click();
                 ctx.record('browse-dropdown-loses-it', await until(async () => !(await options('Package source')).includes('nuget.org'), 10), JSON.stringify(await options('Package source')));
                 await tab('Sources').click();
+                await until(async () => !await ticked(), 15);
                 await row('nuget.org').getByRole('checkbox').evaluate(e => e.click());
                 ctx.record('enabling-it-again-shows-too', await until(async () => !/\[Disabled\]/.test(await sources(ctx))), await sources(ctx));
 
@@ -429,8 +433,14 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 ctx.state.offManager = await ctx.L.openNuGetManager(ctx.win);
-                await ctx.state.offManager?.getByRole('tab', { name: 'Installed' }).waitFor({ timeout: 30000 });
-                ctx.record('with-the-setting-off-there-is-no-sources-tab', !!ctx.state.offManager && await ctx.state.offManager.getByRole('tab', { name: 'Sources' }).count() === 0);
+                const manager = ctx.state.offManager;
+                await manager?.getByRole('tab', { name: 'Installed' }).waitFor({ timeout: 30000 });
+                const tabs = async () => manager ? (await manager.getByRole('tab').allInnerTexts()).join(', ') : 'no manager';
+                // At once (the lists of the last time, read with the setting on, are shown first: #213) and once the new lists are in
+                const atOnce = await tabs();
+                await ctx.waitFor(async () => !/Showing the last result/.test(await manager.locator('body').innerText()), 90);
+                const later = await tabs();
+                ctx.record('with-the-setting-off-there-is-no-sources-tab', !!manager && ![atOnce, later].some(t => /Sources/.test(t)), `tabs at once: ${atOnce}; with the new lists: ${later}`);
                 await fresh(ctx);
             },
             expect: recorded(['with-the-setting-off-there-is-no-sources-tab']),

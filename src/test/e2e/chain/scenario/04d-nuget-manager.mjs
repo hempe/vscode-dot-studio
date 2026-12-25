@@ -242,6 +242,9 @@ export default {
                         if (m.idOverflow > 0) ctx.note(`${tab} at ${m.list} px: the package id goes ${Math.round(m.idOverflow)} px past its column`);
                     }
                     // a narrow editor: the version moves below the text, so the id and the description wrap within the row (run 50849233668)
+                    // the side bar as wide as on CI (~300 px; locally it came up 540 px wide and left the list 56 px of the 760)
+                    ctx.state.sidebar = (await win.locator('.part.sidebar').boundingBox())?.width;
+                    await ctx.pose({ sidebarWidth: 300 });
                     await setWindowSize(ctx, 760, 900);
                     const narrowFits = m => descriptionFits(m) && m.idOverflow <= 1 && m.rowBox <= m.list + 1 && m.row <= m.list + 1;
                     for (const tab of ['Installed', 'Updates']) {
@@ -253,6 +256,7 @@ export default {
                     }
                 } finally {
                     await setWindowSize(ctx, ...ctx.state.size);
+                    if (ctx.state.sidebar) await ctx.pose({ sidebarWidth: Math.round(ctx.state.sidebar) }).catch(() => {});
                 }
             },
             expect: recorded(['row-not-wider-than-the-list', 'narrow-window-wraps-within-the-row']),
