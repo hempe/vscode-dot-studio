@@ -952,13 +952,13 @@ const REVIEW_TREE = [
             await selectPackage(win, manager, 'Serilog');
             await chooseVersion(win, manager, '4.0.0');
             await button(manager, 'Set for This Project Only').click();
-            ctx.record('set-for-this-project-only-writes', await until(win, () => /<PackageReference Include="Serilog" VersionOverride="4\.0\.0" \/>/.test(cpm.read('App/App.csproj')), 60), cpm.read('App/App.csproj'));
+            ctx.record('set-for-this-project-only-writes', await until(win, async () => /<PackageReference Include="Serilog" VersionOverride="4\.0\.0" \/>/.test(cpm.read('App/App.csproj')), 60), cpm.read('App/App.csproj'));
             await closeEditors(win);
             // Remove Link
             await L.expandPath(win, tree, ['Central', 'App']);
             await L.settle(win, tree);
             await L.contextMenu(win, tree, 'Shared.cs', ['Remove Link']);
-            ctx.record('remove-link-takes-the-linked-compile', await until(win, () => !/Shared\.cs/.test(cpm.read('App/App.csproj')), 30), cpm.read('App/App.csproj'));
+            ctx.record('remove-link-takes-the-linked-compile', await until(win, async () => !/Shared\.cs/.test(cpm.read('App/App.csproj')), 30), cpm.read('App/App.csproj'));
             ctx.record('the-file-stays', existsSync(ctx.at('Shared/Shared.cs')));
             // The drop of Legacy onto App's Dependencies
             await L.settle(win, tree);
@@ -973,7 +973,7 @@ const REVIEW_TREE = [
             await win.mouse.move(b.x, b.y, { steps: 4 });
             await win.waitForTimeout(300); // deliberate: the drop target is marked after the last move (the check's drag)
             await win.mouse.up();
-            ctx.record('legacy-dropped-onto-app-s-dependencies', await until(win, () => /<ProjectReference Include="\.\.[\\/]Legacy[\\/]Legacy\.csproj"/.test(cpm.read('App/App.csproj')), 30), cpm.read('App/App.csproj'));
+            ctx.record('legacy-dropped-onto-app-s-dependencies', await until(win, async () => /<ProjectReference Include="\.\.[\\/]Legacy[\\/]Legacy\.csproj"/.test(cpm.read('App/App.csproj')), 30), cpm.read('App/App.csproj'));
             ctx.record('the-target-stays-where-it-was', cpm.read('App/App.csproj').includes(`</PropertyGroup>\n\n${target}`), cpm.read('App/App.csproj'));
             await L.clearToasts(win);
         },
@@ -990,7 +990,7 @@ const REVIEW_TREE = [
             await L.contextMenuOn(win, tree.locator('.tree-node').filter({ hasText: /^\W*Serilog\b/ }).last(), ['Remove']);
             let ask = await L.modal(win);
             if (ask) await ask.press('Remove');
-            ctx.record('remove-on-serilog-in-app-optout', await until(win, () => !/"Serilog"/.test(cpm.read('App/App.csproj')), 60), cpm.read('App/App.csproj'));
+            ctx.record('remove-on-serilog-in-app-optout', await until(win, async () => !/"Serilog"/.test(cpm.read('App/App.csproj')), 60), cpm.read('App/App.csproj'));
             ctx.record('no-question-about-the-packageversion-yet', !await L.modal(win, 3));
             ctx.record('directory-packages-props-keeps-serilog', /Include="Serilog"/.test(cpm.read('Directory.Packages.props')));
 
@@ -1013,7 +1013,7 @@ const REVIEW_TREE = [
             const question = await L.modal(win, 60);
             ctx.record('remove-on-serilog-in-optout-its', !!question && /No project uses Serilog any more\. Remove its version from Directory\.Packages\.props\?/.test(question.text), question?.text);
             if (question) await question.press('Remove');
-            ctx.record('remove-takes-the-packageversion-out', await until(win, () => !/Include="Serilog"/.test(cpm.read('Directory.Packages.props')), 30), cpm.read('Directory.Packages.props'));
+            ctx.record('remove-takes-the-packageversion-out', await until(win, async () => !/Include="Serilog"/.test(cpm.read('Directory.Packages.props')), 30), cpm.read('Directory.Packages.props'));
             ctx.record('and-the-packagereference-out-of-optout', !/"Serilog"/.test(cpm.read('OptOut/OptOut.csproj')), cpm.read('OptOut/OptOut.csproj'));
         },
         expect: recorded(['remove-on-serilog-in-app-optout', 'no-question-about-the-packageversion-yet', 'directory-packages-props-keeps-serilog', 'remove-on-serilog-in-optout-its', 'remove-takes-the-packageversion-out', 'and-the-packagereference-out-of-optout']),
