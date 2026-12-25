@@ -7,8 +7,8 @@
 //
 // Fixtures -> how they enter the chain: 6.20 writes Extra/ExtraTests.cs and More/MoreTests.cs into Shop.Core.XUnit2Tests (kept by the
 // marks of the steps after it); 6.30 deletes them and every breakpoint again.
-import { existsSync, rmSync } from 'node:fs';
-import { json, recorded } from '../steps-lib.mjs';
+import { existsSync } from 'node:fs';
+import { json, recorded, removeWhenFree } from '../steps-lib.mjs';
 import { brief, debuggerOf, fromTree, hasResult, openAt, testing, writeFiles } from '../helpers/p7.mjs';
 
 const extraTests = (name, first, second) => `namespace Shop.Core.XUnit2Tests.${name};
@@ -282,7 +282,7 @@ export default {
                 const d = debuggerOf(ctx);
                 await d.stopLeftover();
                 await d.removeBreakpoints();
-                for (const folder of ['Extra', 'More']) rmSync(ctx.at('tests/Shop.Core.XUnit2Tests', folder), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+                for (const folder of ['Extra', 'More']) await removeWhenFree(ctx, ctx.at('tests/Shop.Core.XUnit2Tests', folder));
             },
             expect: [{ id: '6.29/folders-gone', check: async ctx => ({ ok: !existsSync(ctx.at('tests/Shop.Core.XUnit2Tests/Extra')) && !existsSync(ctx.at('tests/Shop.Core.XUnit2Tests/More')), detail: 'Extra or More is left' }) }],
         },

@@ -7,7 +7,7 @@
 // Reload Window. The last step opens Contoso.slnx again and takes every file of these steps out.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, quickOpen, recorded, rowNames, sampleText } from '../steps-lib.mjs';
+import { fresh, json, quickOpen, recorded, removeWhenFree, rowNames, sampleText } from '../steps-lib.mjs';
 
 const SHOP_SLNF = JSON.stringify({ solution: { path: 'Contoso.slnx', projects: ['src\\Shop.Web\\Shop.Web.csproj', 'src\\Shop.Core\\Shop.Core.csproj'] } }, null, 2) + '\n';
 // The C# steps' Shop.slnf: the same two projects in another order. The session of a filter (what was loaded or unloaded since it opened)
@@ -377,7 +377,7 @@ export default {
                 if (readFileSync(ctx.at(PRODUCT), 'utf8') !== sampleText(ctx, PRODUCT)) writeFileSync(ctx.at(PRODUCT), sampleText(ctx, PRODUCT));
                 // the C# server loaded only the filter's projects at its start: a new one with the whole solution
                 await reloadWindow(ctx);
-                rmSync(ctx.at('.vs'), { recursive: true, force: true });
+                await removeWhenFree(ctx, ctx.at('.vs'));
             },
             expect: [{
                 id: '3.45/whole-solution',
