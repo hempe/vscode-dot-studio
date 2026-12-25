@@ -269,6 +269,27 @@ describe('TestExplorer', () => {
         expect(message.location.range.startLine).toBe(4);
     });
 
+    it('runs a single test whose project the run\'s build changed (discovered again, its items made anew), not skipping it', async () => {
+        // Run Test after an edit: the build writes a new test app, the run discovers it again and the tree's items are new ones; the
+        // test asked for is the new item of the same id (chain step 6.6: the run ended with the test "skipped" and no result)
+        let time = 1;
+        const testExplorer = explorer({ modified: () => time });
+        await testExplorer.refresh(false);
+        const find = (items: any, label: string): any => {
+            let found: any;
+            items.forEach((item: any) => { found ??= item.label === label ? item : find(item.children, label); });
+            return found;
+        };
+        const adds = find(mock.controller.items, 'Adds');
+        time = 2;
+        const [run] = mock.controller.profiles;
+
+        await run.handler({ include: [adds], exclude: [] }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: () => { } }) });
+
+        const [testRun] = mock.runs;
+        expect(testRun.events).toContain('passed Adds');
+    });
+
     it('names the row in the message of a theory row found at run time (#187: xUnit reports it with the theory\'s id)', async () => {
         const node = (name: string, state: string, extra: object = {}) => ({ uid: 'h', 'display-name': `X3.Math.MathTests.${name}`, 'node-type': 'action', 'execution-state': state,
             'location.type': 'X3.Math.MathTests', 'location.method': 'HasArea(X3.Shape)', 'location.file': '/repo/X3/MathTests.cs', 'location.line-start': 6, ...extra });

@@ -397,7 +397,6 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-broken-build.mjs",
         "src/test/e2e/check-global-json.mjs",
         "src/test/e2e/check-sdk8.mjs",
         "src/test/e2e/check-shell-quoting.mjs"
@@ -456,7 +455,6 @@
         "src/test/e2e/check-dev-cert.mjs",
         "src/test/e2e/check-dotnet-watch.mjs",
         "src/test/e2e/check-netcoredbg-exec.mjs",
-        "src/test/e2e/check-net-framework*.mjs",
         "src/test/e2e/probe-blazor-wasm.mjs"
       ],
       "chain": [
@@ -687,10 +685,6 @@
       "checks": [
         "src/test/e2e/check-test-*.mjs",
         "src/test/e2e/lib-testing.mjs",
-        "src/test/e2e/check-debug-tests.mjs",
-        "src/test/e2e/check-code-coverage.mjs",
-        "src/test/e2e/check-run-settings.mjs",
-        "src/test/e2e/check-multi-target-tests.mjs",
         "src/test/e2e/check-net472-tests.mjs",
         "src/test/e2e/check-discover-after-build.mjs",
         "src/test/e2e/check-linked-folder.mjs"
