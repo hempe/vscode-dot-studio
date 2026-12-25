@@ -32,10 +32,11 @@ describe('pages', () => {
         expect(definitions.filter(definition => !named.includes(definition.page.join('/'))).map(definition => definition.key)).toEqual([]);
     });
 
-    test('every page and every title has its Chinese text', () => {
+    test('every page and every title has its text in every language', () => {
         const definitions = readOptionDefinitions(manifest.contributes.configuration);
         const texts = new Set([...OPTION_PAGES.flat(), ...OTHER_PAGE, ...definitions.map(definition => definition.title)]);
-        for (const file of ['bundle.l10n.json', 'bundle.l10n.zh-cn.json']) {
+        const { LANGUAGES } = require(path.join(root, 'scripts/languages.js')) as { LANGUAGES: { code: string }[] };
+        for (const file of ['bundle.l10n.json', ...LANGUAGES.map(({ code }) => `bundle.l10n.${code}.json`)]) {
             const translations = bundle(file);
             expect([...texts].filter(text => !(text in translations))).toEqual([]);
         }

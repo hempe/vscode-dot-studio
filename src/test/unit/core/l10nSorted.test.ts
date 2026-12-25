@@ -12,8 +12,10 @@ const { translationFiles, sortedText } = require(path.join(root, 'scripts/sort-l
 describe('translation files', () => {
     const files: string[] = translationFiles();
 
-    it('are the l10n bundles and the package.nls files', () => {
-        expect(files).toEqual(expect.arrayContaining(['l10n/bundle.l10n.json', 'l10n/bundle.l10n.zh-cn.json', 'package.nls.json', 'package.nls.zh-cn.json'].map(f => path.normalize(f))));
+    it('are the l10n bundles and the package.nls files of English and every language of scripts/languages.js', () => {
+        const { LANGUAGES } = require(path.join(root, 'scripts/languages.js')) as { LANGUAGES: { code: string }[] };
+        const expected = ['l10n/bundle.l10n.json', 'package.nls.json', ...LANGUAGES.flatMap(({ code }) => [`l10n/bundle.l10n.${code}.json`, `package.nls.${code}.json`])];
+        expect(files).toEqual(expect.arrayContaining(expected.map(f => path.normalize(f))));
     });
 
     it.each(translationFiles())('%s is sorted by key (npm run sort:l10n), without duplicate keys', file => {

@@ -27,15 +27,15 @@ How the code is laid out (the extension host, the React webviews and the message
 
 - One change per pull request; CI (typecheck, tests and build on Linux, Windows and macOS) has to pass.
 - A change users can notice updates its page in [`docs/`](docs/README.md) in the same pull request.
-- Every new or changed text users see needs its Chinese translation too (a test fails otherwise); if you don't speak Chinese, say so in the pull request and we'll add it.
+- Every new or changed text users see needs its translations too, German, Spanish and Chinese (a test fails otherwise); if you don't speak them, say so in the pull request and we'll add them.
 - What can't be tested automatically goes into [docs/manual-testing.md](docs/manual-testing.md) as an unticked entry.
 - TypeScript is strict: unused variables and parameters break the build. `npm run lint` catches promises nobody waits for.
 
 ## Translations
 
-The extension speaks English and Simplified Chinese; a new language is a welcome contribution. It is two files, no code:
+The extension speaks English, German, Spanish and Simplified Chinese; a new language is a welcome contribution. It is two files and a line in `scripts/languages.js` (its code and VS Code's language pack), no code:
 
 - `package.nls.<lang>.json`: commands, settings and views (copy `package.nls.json`, translate the values)
 - `l10n/bundle.l10n.<lang>.json`: everything else, messages, questions, quick picks and the webviews (Solution Explorer, NuGet manager, wizards); copy `l10n/bundle.l10n.json`, translate the values
 
-`<lang>` is VS Code's language id (`de`, `ja`, `pt-br`...); VS Code picks both up by itself. The English text is the key; `{0}`, `{1}` are placeholders to keep. A count comes as two keys (`{0} error` and `{0} errors`): translate each the way your language says it. Words that are code (`override`, type and file names) stay as they are. A partial translation is fine: what is missing shows in English.
+`<lang>` is VS Code's language id (`de`, `ja`, `pt-br`...); VS Code picks both up by itself. The English text is the key; `{0}`, `{1}` are placeholders to keep. A count comes as two keys (`{0} error` and `{0} errors`): translate each the way your language says it. Words that are code (`override`, type and file names) stay as they are. Read like Visual Studio's own translation into your language (its menus and dialogs), and VS Code's language pack for VS Code's own words. The tests (`npx vitest run src/test/unit/core/i18nCoverage.test.ts`) ask for every key with the same placeholders and the same "..." at the end; a partial translation is still welcome as a start, what is missing then shows in English. The language's tour in the chain (a file `src/test/e2e/chain/side/<language>.mjs` with `export default languageTour('<lang>')`, its ID in `scripts/languages.js`) starts VS Code in your language with its language pack and checks the main screens: `CHAPTERS=S-german PW_DISPLAY=94 PW_BUDGET=40 ./run.sh chain/run.mjs` in `src/test/e2e`.

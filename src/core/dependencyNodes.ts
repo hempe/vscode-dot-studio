@@ -1,4 +1,5 @@
 import { NodeId, NodeIdService } from '../services/solution/nodeIdService';
+import { t } from './i18n';
 import type { ProjectChild } from '../types';
 import type { PackageVersionSource } from '../types/nuget';
 
@@ -36,12 +37,13 @@ export function dependencyCategories(projectPath: string, dependencies: readonly
     });
     return [
         // Listed by MSBuild when expanded; every SDK project has some
-        category('Analyzers', 'analyzers', true),
+        // Named in VS Code's language, as Visual Studio does; the kind is the contextValue (menus, icons)
+        category(t('Analyzers'), 'analyzers', true),
         // The shared frameworks, implicit ones included (from MSBuild; the explicit ones of the project file until it answers)
-        category('Frameworks', 'frameworks', frameworkNames.length > 0),
-        category('Packages', 'packages', count('PackageReference') > 0),
-        category('Projects', 'projects', count('ProjectReference') > 0),
-        category('Assemblies', 'assemblies', count('Reference') > 0),
+        category(t('Frameworks'), 'frameworks', frameworkNames.length > 0),
+        category(t('Packages'), 'packages', count('PackageReference') > 0),
+        category(t('Projects'), 'projects', count('ProjectReference') > 0),
+        category(t('Assemblies'), 'assemblies', count('Reference') > 0),
     ];
 }
 

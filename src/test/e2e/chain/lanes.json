@@ -238,6 +238,16 @@
       "why": "P12's S-chinese (all of check-chinese, 9.8 step minutes on Linux) and S-refactorings (the refactor-* checks, 5.7): together they would have doubled the side lane"
     },
     {
+      "name": "languages",
+      "chapters": "S-german,S-spanish",
+      "budget": {
+        "linux": 40,
+        "windows": 55,
+        "macos": 70
+      },
+      "why": "2.0's language tours (language-tour.mjs, as S-chinese: about 10 step minutes each on Linux): one more in the chinese-refactorings lane would have pushed it past its 35 minutes"
+    },
+    {
       "name": "debug",
       "chapters": "S-debug-console,S-exceptions-vsdbg,S-blazor,S-startup-profiles,S-inline-values,S-dotnet-watch",
       "csharp": "microsoft,open-vsx",

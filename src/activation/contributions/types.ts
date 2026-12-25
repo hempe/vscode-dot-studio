@@ -38,7 +38,7 @@ export type CommandContributions<Id extends string = string> = Record<Id, Comman
  * titles from these). The id is the key of its manifest.
  */
 export interface CommandDeclaration {
-    /** The English title; package.json gets `%command.<id>.title%`, package.nls.zh-cn.json needs the Chinese one */
+    /** The English title; package.json gets `%command.<id>.title%`, each package.nls.<language>.json needs its translation (scripts/languages.js) */
     readonly title: string;
     /** The Command Palette's prefix (`.NET: ...`) */
     readonly category?: string;

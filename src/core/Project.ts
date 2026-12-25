@@ -12,6 +12,7 @@ import { FileNestingService, NestedFile } from '../services/solution/fileNesting
 import { Settings } from '../services/shared/settings';
 import { NodeId, NodeIdService } from '../services/solution/nodeIdService';
 import { logger } from './logger';
+import { t } from './i18n';
 import { FILE_GONE_MS } from './fileGone';
 import { ProjectChild } from '../types';
 import { dependencyCategories, dependencyNodes, ProjectDependency } from './dependencyNodes';
@@ -788,7 +789,8 @@ export class Project {
             if (this.kind === 'dotnet') {
                 items.push({
                     type: 'dependencies',
-                    name: 'Dependencies',
+                    // In VS Code's language, as Visual Studio's (the webview goes by the type)
+                    name: t('Dependencies'),
                     nodeId: NodeIdService.generateDependenciesId(this._projectPath),
                     hasChildren: true
                 });

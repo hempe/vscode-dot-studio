@@ -547,9 +547,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             await ensureActiveSolution();
 
             // Create a virtual document for the NuGet Package Manager
-            const fileName = projectPath
-                ? `NuGet Package Manager - ${path.basename(projectPath, path.extname(projectPath))}.nuget`
-                : 'NuGet Package Manager.nuget';
+            // The tab's title, in VS Code's language; the .nuget picks the editor (customEditors' *.nuget)
+            const fileName = (projectPath
+                ? t('NuGet Package Manager - {0}', path.basename(projectPath, path.extname(projectPath)))
+                : t('NuGet Package Manager')) + '.nuget';
 
             const uri = vscode.Uri.from({ scheme: 'untitled', path: fileName, query: nugetEditorQuery({ type: 'project', target: projectPath || '' }) });
 
@@ -578,9 +579,9 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             await ensureActiveSolution();
 
             // Create a virtual document for the Solution NuGet Package Manager
-            const fileName = solutionPath
-                ? `NuGet Package Manager - ${path.basename(solutionPath, path.extname(solutionPath))} Solution.nuget`
-                : 'NuGet Package Manager - Solution.nuget';
+            const fileName = (solutionPath
+                ? t('NuGet Package Manager - {0} Solution', path.basename(solutionPath, path.extname(solutionPath)))
+                : t('NuGet Package Manager - Solution')) + '.nuget';
 
             const uri = vscode.Uri.from({ scheme: 'untitled', path: fileName, query: nugetEditorQuery({ type: 'solution', target: solutionPath || '' }) });
 

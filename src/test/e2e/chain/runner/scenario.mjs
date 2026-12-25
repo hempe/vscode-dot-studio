@@ -16,7 +16,7 @@ const EXPECT_KEYS = new Set(['id', 'check', 'recorded']);
  * A chapter's `launch` (lib.mjs launch()'s options and the runner's own):
  *   csharp, microsoftOnly, monoDebug, userSettings, args, env, workspaceTrust   launch()'s
  *   ownHome      a HOME of the run's own (fixtures.mjs ownHomeEnv)
- *   locale       VS Code in another display language ('zh-cn')
+ *   locale       VS Code in another display language (a code of scripts/languages.js: 'zh-cn', 'de'...)
  *   install      extensions from the gallery, installed into the run's extensions folder
  *   vsix         the extension installed from a .vsix instead of the development copy: true (the build under test, packed once per
  *                run) or a path
