@@ -46,9 +46,9 @@ describe('chain lanes: lanes.json against the scenario', () => {
         expect(r).toEqual({ errors: [], missing: [], twice: [] });
     });
 
-    it('keeps chapter 7 on net10.0 and nothing else', async () => {
+    it('keeps chapter 7 and the side tours of the debug lane on net10.0 and nothing else', async () => {
         const r = await run(`return lanes.matrix(config, ids, ['ubuntu-latest']).lanes.filter(l => Object.keys(l.env).length).map(l => [l.chapters, l.env]);`);
-        expect(r).toEqual([['7', { PW_TFM: 'net10.0' }]]);
+        expect(r).toEqual([['7', { PW_TFM: 'net10.0' }], ['S-debug-console,S-exceptions-vsdbg,S-blazor,S-startup-profiles,S-inline-values,S-dotnet-watch', { PW_TFM: 'net10.0' }]]);
     });
 });
 
@@ -111,10 +111,10 @@ describe('chain lanes: the report', () => {
         expect(r).toBe([
             '### The chain: 3 lane(s), 2 with failures',
             '',
-            '- **linux, lane 3-10**: 5 passed, 1 failed, 2 not run, 10 min',
+            '- **linux, lane 3-10**: 5 passed, 1 failed, 2 not run, 0 known issues (XFAIL), 10 min',
             '  - `3.4/rows` The Error List: no row second line',
             '- **windows, lane 8**: no summary.json (the run did not get that far)',
-            '- **windows, lane start**: 3 passed, 0 failed, 0 not run, 2 min',
+            '- **windows, lane start**: 3 passed, 0 failed, 0 not run, 0 known issues (XFAIL), 2 min',
             '',
         ].join('\n'));
     });

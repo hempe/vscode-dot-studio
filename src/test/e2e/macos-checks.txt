@@ -1,6 +1,5 @@
 check-activation.mjs
 check-attach.mjs
-check-debug-console.mjs
 check-dev-cert.mjs
 check-dotnet-watch.mjs
 check-drag-drop.mjs

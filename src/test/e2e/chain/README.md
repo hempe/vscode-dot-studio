@@ -284,6 +284,19 @@ solution configurations, platforms and a project's frameworks on solutions of it
 runs in its lane `configurations`. A side tour for a project whose evaluation fails (a global.json pinning a missing SDK, two starts with
 `launch.env`) is planned as `side/failed-evaluation.mjs` (S-failed-evaluation), in the project feature's `chain` (where check-failed-evaluation.mjs is).
 
+The run and debug checks (migration package P8) continue chapter 7 in `scenario/07b-status-bar.mjs` (the startup project in the status
+bar, a class library as startup project), `scenario/07c-startup-tab.mjs` (Configure Startup Projects through the tab, shared profiles),
+`scenario/07d-f5-web.mjs` (F5 on a web project with its launch profile) and `scenario/07e-attach.mjs` (Attach to Process). Their side
+tours need other C# extensions or starts of their own, so they run in two lanes: `debug` (Microsoft's C# extension and the Open VSX one,
+`PW_TFM=net10.0`) has `side/debug-console.mjs` (S-debug-console, where the console goes with vsdbg), `side/exceptions-vsdbg.mjs`
+(S-exceptions-vsdbg, Exception Settings with vsdbg), `side/blazor.mjs` (S-blazor, Blazor WebAssembly debugging in the browser),
+`side/startup-profiles.mjs` (S-startup-profiles, several startup projects; Linux only, as the old check), `side/inline-values.mjs`
+(S-inline-values) and `side/dotnet-watch.mjs` (S-dotnet-watch, Hot Reload without the C# extension); vsdbg runs only in Microsoft's VS
+Code (`CODE_EXECUTABLE`), so their Microsoft steps are NOT RUN on a local Code - OSS and get their evidence from CI on Linux and Windows.
+`open-vsx-csharp` (only the Open VSX extension) has `side/debug-console-open-vsx.mjs` (S-debug-console-open-vsx, with #192's netcoredbg
+steps), `side/exceptions-netcoredbg.mjs` (S-exceptions-netcoredbg) and `side/exceptions-chinese.mjs` (S-exceptions-chinese, the tab in
+VS Code in Chinese, `launch.locale`). The steps of these side tours are in `helpers/p8-*.mjs`.
+
 ## Chapters 4 and 8 (CM3)
 
 `scenario/04-nuget.mjs` and `scenario/08-web-and-data.mjs` start from chapter 2's checkpoint with the C# extension and nuget.org, each
@@ -416,6 +429,11 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
   when the condition does not hold, `ctx.notApplicable('<slug>', '<why>')`, never `ctx.record('<slug>', true, ...)`: the result is NOT RUN
   with "n/a: <why>", so nobody reads it as proven. `chain:status` counts it like an `only` step's not-run (listed under "Relies on only
   or n/a" for review), and a check is READY only when each of its IDs passed for real on at least one system ("Never passed").
+- **A product bug with an open GitHub issue** that makes an assertion fail (on one system or all): `ctx.knownIssue('<slug>', <issue>,
+  '<why>')` beside its `ctx.record`, only on the systems it concerns (`if (process.platform === 'win32')`). A failed record is then XFAIL
+  "#<issue> <why>: <detail>" (not passed, not failed: the run stays green, the summary and the CI report list it); a passed one stays a
+  pass with "known issue #N did not show", so a fix shows. `chain:status` treats XFAIL like an `only` step's not-run: the ID needs a real
+  pass on another system to count.
 
 ## Migrating a check: chain:status and chain:port
 

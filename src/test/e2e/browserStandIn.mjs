@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 
 /**
- * BROWSER's folder when BROWSER names a stand-in file (check-startup-profiles sets it), else the first PATH folder when it has an
+ * BROWSER's folder when BROWSER names a stand-in file (the side tour S-startup-profiles sets it), else the first PATH folder when it has an
  * xdg-open (check-aspire, check-blazor-wasm-debug), else undefined. A BROWSER that is a command name (`BROWSER=true` in a shell that
  * keeps `dotnet run` away from the desktop's browser) is not a stand-in: its folder "." took the place of the check's (#183).
  */
