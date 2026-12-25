@@ -16,7 +16,7 @@
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput } from '../steps-lib.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
 const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/scripts/screenshots/sample/${path}`, 'utf8');
@@ -105,13 +105,13 @@ export default {
                 if (!await csharpSettled(ctx)) ctx.note('the C# server did not finish loading and restoring the solution');
                 await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
                 await ctx.win.keyboard.press('Control+Shift+b');
-                await ctx.waitFor(() => existsSync(ctx.at('src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll')) && existsSync(ctx.at('src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll')), 540, 1000);
+                await ctx.waitFor(() => existsSync(ctx.at(debugOutput('src/Shop.Web', 'Shop.Web'))) && existsSync(ctx.at(debugOutput('src/Shop.Api', 'Shop.Api'))), 540, 1000);
             },
             expect: [
                 {
                     id: '7.1/outputs',
                     check: async ctx => {
-                        const outputs = ['src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll'];
+                        const outputs = [debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Api', 'Shop.Api'), debugOutput('src/Shop.Worker', 'Shop.Worker')];
                         const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 60, 1000);
                         return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                     },

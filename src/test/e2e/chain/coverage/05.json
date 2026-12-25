@@ -27,5 +27,6 @@
   "options-tab:the tab says the value comes from User": "step:5.8/origin-user",
   "options-tab:the toolbar button is no longer pressed": "step:5.8/toolbar-follows",
   "options-tab:Reset removes the entry from the user settings.json": "step:5.9/entry-removed",
-  "options-tab:and the box shows the default again (checked, Default)": "step:5.9/default-again"
+  "options-tab:and the box shows the default again (checked, Default)": "step:5.9/default-again",
+  "file-properties-more:a globbed .resx is an EmbeddedResource": "step:5.10/build-action"
 }

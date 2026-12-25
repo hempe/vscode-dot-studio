@@ -33,8 +33,9 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
 
-On CI (by hand, for a system we don't have locally): `.github/workflows/chain.yml` runs it in one job per system, chapters 1-9 and
-every side tour by default, and keeps `CHAIN_OUT` (with the run's output) as the artifact `chain-<os>`. It sets `PW_TFM=net10.0`: the
+On CI (by hand, for a system we don't have locally): `.github/workflows/chain.yml` runs it in one job per system, chapters 1-11 and
+every side tour but `S-open-vsx-csharp` by default (installed beside Microsoft's, the Open VSX C# extension would be linked into every
+chapter), and keeps `CHAIN_OUT` (with the run's output) as the artifact `chain-<os>`. It sets `PW_TFM=net10.0`: the
 steps name the sample's `net10.0` outputs, and without it `frameworks.mjs` moves the copies onto the runner SDK's `net11.0` (a machine
 whose .NET 11 runtime can't be debugged, such as Arch's, falls back to net10.0 anyway). On Windows it sets the screen to 1920x1080 (at
 1024x768 the Solution Explorer's toolbar hides buttons the steps click). Until that file is on master,
@@ -56,6 +57,7 @@ export default {
     from: 'checkpoint-1',          // a fixture (a fresh workspace, runner/fixtures.mjs) or the checkpoint of an earlier chapter
     leaves: 'Contoso built, Debug|Any CPU, no CPM',   // what the next chapter may rely on
     launch: { csharp: true },      // optional: launch()'s options (lib.mjs); a chapter with other options restarts VS Code
+                                   // the runner's own: locale: 'zh-cn' (the language pack set up first), install: [ids] (from the gallery)
     editors: ['src/Shop.Core/Order.cs'],              // optional: reopened after a reset
     steps: [{
         id: '2.4', title: 'Show All Files shows excluded files', budget: 60,       // seconds
@@ -117,7 +119,7 @@ reset is unverified until CI runs the chain there; when `git reset`/`clean` fail
 
 At the end of each chapter the workspace is tagged `checkpoint-<id>`, and for a main chapter saved as a tarball (the workspace with its
 `.git` and the settings, without `bin` and `obj`) in `CHAIN_CHECKPOINTS` as `checkpoint-<id>-<key>.tgz`. The key is a hash of the
-scenario files of every chapter up to it and of the fixture, so a changed chapter never starts from a stale checkpoint. `START=N`
+scenario files of every chapter up to it, of the fixture and of the framework the copies get (`appFramework()`: `PW_TFM` or the SDK's), so a changed chapter or another framework never starts from a stale checkpoint. `START=N`
 restores `checkpoint-<N-1>` from there; the first build after a restore rebuilds `bin` and `obj`.
 
 ## Captures
@@ -271,6 +273,35 @@ The release run, every image of the README, the docs and the site:
 
 ```bash
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=1-9,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=300 ./run.sh chain/run.mjs
+```
+
+## Chapters 10 and 11, the Chinese and the C# extension side tours
+
+`scenario/10-incidents.mjs` (from chapter 2's checkpoint) is what happens to a solution besides the work: Shop.Worker removed from the
+solution and brought back by a git checkout of Contoso.slnx (10.1-10.2), a branch switch that changes Contoso.slnx (10.3: the workspace
+copy is the runner's git repository; the step makes a branch of its own and is back on the runner's before it ends), Contoso.slnx
+replaced by `sed -i`, by a temp file renamed over it, deleted and written again 0.4 s later (10.4), deleted for good and back (10.5),
+.vscode/launch.json written from outside moving the startup mark (10.6) and a name wider than the view (10.7). It covers every assertion of
+check-solution-file-replaced.mjs and check-long-name.mjs (both kept until the old checks go); check-watchers-paths.mjs's glob-character folders and .sln edits,
+check-attach-non-ascii.mjs, check-failed-evaluation.mjs and check-unload-language-server.mjs need a workspace or starts of their own.
+
+`scenario/11-ui-sweep.mjs` (from chapter 2's checkpoint) opens every view once and looks at it the way check-accessibility.mjs and
+check-ui-polish.mjs do: axe, Tab without a trap and with the focus shown, a dropdown by its keys, the tree's ARIA and keys, High Contrast
+Dark and Light (11.2, 11.18), and lib-ui-polish.mjs's audit in four colour themes, the third-party Fili.VSCode2026 Dark installed into the
+run's extensions folder (`launch.install`); 11.19 compares the views' button rows. Not in it: ui-polish's Endpoints Explorer, .http
+response, refactoring forms, .NET Tools, Configure Service Reference and Reverse Engineer pages (workspaces of their own).
+
+`side/chinese.mjs` (S-chinese) starts VS Code in Chinese (`launch.locale: 'zh-cn'`: the language pack MS-CEINTL.vscode-language-pack-zh-hans
+in the run's extensions folder, VS Code started once to register it, `lib/chinese.mjs`) and walks check-chinese.mjs's parts and the
+interface half of check-refactorings-chinese.mjs, the expected texts read from the Chinese files by their keys. `side/microsoft-csharp.mjs`
+(S-microsoft-csharp) and `side/open-vsx-csharp.mjs` (S-open-vsx-csharp) are one tour (`csharp-tour.mjs`) with one C# extension each:
+the solution loads, the Error List is live for open files (lib-error-list-live.mjs's first half), the enhanced refactorings load into the
+server. Locally Microsoft's C# extension comes from `PW_MS_EXTENSIONS` (a folder with ms-dotnettools.csharp and its runtime extension)
+or `~/.vscode/extensions`; debugging with vsdbg needs Microsoft's VS Code and stays in chapter 7 on CI. None of them has an image.
+
+```bash
+CHAPTERS=10,11,S-chinese,S-open-vsx-csharp PW_DISPLAY=97 PW_BUDGET=60 ./run.sh chain/run.mjs
+PW_MS_EXTENSIONS=<folder> CHAPTERS=S-microsoft-csharp PW_DISPLAY=97 PW_BUDGET=30 ./run.sh chain/run.mjs
 ```
 
 ## The smoke chapter

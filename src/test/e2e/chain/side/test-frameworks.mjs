@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { collapseTests, expandTests, json, runIn, testRow, testRows } from '../steps-lib.mjs';
+import { collapseTests, expandTests, json, runIn, testRow, testRows, tfm } from '../steps-lib.mjs';
 
 const MTP = 'MSTestMtp/MSTestMtp.csproj';
 const rows = testRows;
@@ -47,7 +47,7 @@ export default {
                 if (net9Missing()) {
                     ctx.state.item = 'MSTestMtp (net9.0)';
                     ctx.state.expected = 'net9.0: the .NET 9.0 runtime is not installed';
-                    writeFileSync(ctx.at(MTP), original.replace('<TargetFramework>net10.0</TargetFramework>', '<TargetFrameworks>net10.0;net9.0</TargetFrameworks>'));
+                    writeFileSync(ctx.at(MTP), original.replace(`<TargetFramework>${tfm()}</TargetFramework>`, `<TargetFrameworks>${tfm()};net9.0</TargetFrameworks>`));
                     ctx.state.notBuilt = await ctx.waitFor(async () => (await rowTexts(ctx)).some(t => t.startsWith(ctx.state.item) && t.includes('not built yet')), 90);
                     await ctx.win.getByRole('button', { name: /Refresh Tests/i }).first().click();
                 } else {
@@ -55,9 +55,9 @@ export default {
                     ctx.state.item = 'MSTestMtp';
                     ctx.state.expected = 'net99.0: the .NET 99.0 runtime is not installed';
                     ctx.state.notBuilt = true;
-                    const output = ctx.at('MSTestMtp', 'bin', 'Debug', 'net10.0');
+                    const output = ctx.at('MSTestMtp', 'bin', 'Debug', tfm());
                     const config = join(output, 'MSTestMtp.runtimeconfig.json');
-                    writeFileSync(config, readFileSync(config, 'utf8').replace(/"version":\s*"10\.[^"]*"/, '"version": "99.0.0"'));
+                    writeFileSync(config, readFileSync(config, 'utf8').replace(new RegExp(`"version":\\s*"${tfm().replace(/^net(\d+)\..*$/, '$1')}\\.[^"]*"`), '"version": "99.0.0"'));
                     const later = new Date(Date.now() + 5000);
                     utimesSync(join(output, 'MSTestMtp.dll'), later, later);
                     writeFileSync(ctx.at(MTP), `${original}\n`);
@@ -65,7 +65,7 @@ export default {
                 ctx.state.shown = await ctx.waitFor(async () => (await rowTexts(ctx)).some(t => t.includes(ctx.state.expected)), 300, 1000);
                 // as the docs show it: the item at the top with the focus, the built framework opened down to its first test
                 await collapseTests(ctx);
-                await expandTests(ctx, [...ctx.state.item === 'MSTestMtp' ? [] : ['MSTestMtp (net10.0)'], 'MSTestMtp', 'CalculatorTests']);
+                await expandTests(ctx, [...ctx.state.item === 'MSTestMtp' ? [] : [`MSTestMtp (${tfm()})`], 'MSTestMtp', 'CalculatorTests']);
                 // the item selected, as the docs show it (in the .NET 99 case it is the project's own row, open: a click would close it)
                 if (ctx.state.item !== 'MSTestMtp') await (await testRow(ctx, ctx.state.item)).click();
                 await ctx.pose({ sidebarWidth: 559, panel: 'closed', toasts: 'clear' });

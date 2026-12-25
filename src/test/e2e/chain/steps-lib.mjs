@@ -4,10 +4,16 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { appFramework } from '../frameworks.mjs';
 import { ownHomeEnv } from './runner/fixtures.mjs';
 
-/** The names of the rows with a context (the tree's own element first, then the rows) */
-export const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
+/** The names of the rows with a context (the tree's own element first, then the rows); without the text only a screen reader gets (a
+ *  row's problems, ", 2 warnings", in a visually hidden span since the accessibility pass, #94) */
+export const names = tree => tree.locator('[data-vscode-context]').evaluateAll(list => list.map(e => {
+    let text = e.textContent ?? '';
+    for (const hidden of e.querySelectorAll('.visually-hidden')) text = text.replace(hidden.textContent ?? '', '');
+    return text.trim();
+}));
 /** The rows' names only (a row's text also has its icon: a C# file's is a glyph of the theme's icon font) */
 export const rowNames = async tree => (await tree.locator('.tree-node .node-name').allTextContents()).map(t => t.trim());
 export const focusedRow = async tree => (await tree.locator('.tree-node.focused .node-name').first().textContent({ timeout: 2000 }).catch(() => ''))?.trim();
@@ -135,10 +141,15 @@ export async function csharpSettled(ctx, seconds = 240) {
  *  of the workspace does not turn it off */
 export const doNotDisturb = async ctx => await ctx.win.locator('.part.statusbar [class*="codicon-bell-slash"]').count() > 0;
 
+/** The framework the copies target (frameworks.mjs: net10.0 as the sample is written, or PW_TFM / the SDK's own; asked when a step runs) */
+export const tfm = () => appFramework();
+/** A project's Debug output: `src/Shop.Web/bin/Debug/<tfm>/Shop.Web.dll` */
+export const debugOutput = (folder, name) => `${folder}/bin/Debug/${tfm()}/${name}.dll`;
+
 /** Contoso's outputs of a Debug build, one per project */
-export const CONTOSO_OUTPUTS = [
-    'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll', 'src/Shop.Generators/bin/Debug/netstandard2.0/Shop.Generators.dll',
-    'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll', 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll',
+export const contosoOutputs = () => [
+    debugOutput('src/Shop.Api', 'Shop.Api'), debugOutput('src/Shop.Core', 'Shop.Core'), 'src/Shop.Generators/bin/Debug/netstandard2.0/Shop.Generators.dll',
+    debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Worker', 'Shop.Worker'), debugOutput('tests/Shop.Core.Tests', 'Shop.Core.Tests'),
 ];
 
 /**
@@ -153,7 +164,7 @@ export async function buildContoso(ctx, seconds = 780) {
     if (!await csharpSettled(ctx, 480)) ctx.note('the C# server did not finish loading and restoring the solution');
     await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
     await ctx.win.keyboard.press('Control+Shift+b');
-    return ctx.waitFor(() => CONTOSO_OUTPUTS.every(p => existsSync(ctx.at(p))), seconds, 1000);
+    return ctx.waitFor(() => contosoOutputs().every(p => existsSync(ctx.at(p))), seconds, 1000);
 }
 
 /** A row's name without the file icon theme's glyphs (private use characters) */

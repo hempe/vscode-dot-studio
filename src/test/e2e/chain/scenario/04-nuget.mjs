@@ -15,7 +15,7 @@
 // step, so the chapters after this one see the plain sample.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildContoso, collapseAll, CONTOSO_OUTPUTS, doNotDisturb, editorText, expandUnder, frameWith, fresh, isOpen, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
+import { buildContoso, collapseAll, contosoOutputs, tfm, doNotDisturb, editorText, expandUnder, frameWith, fresh, isOpen, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
 const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/${SAMPLE}/${path}`, 'utf8');
@@ -200,8 +200,8 @@ export default {
                 {
                     id: '4.1/outputs',
                     check: async ctx => {
-                        const generated = 'src/Shop.Core/obj/Debug/net10.0/generated/Shop.Generators/Shop.Generators.BuildInfoGenerator/Product.Describe.g.cs';
-                        const outputs = [...CONTOSO_OUTPUTS, generated];
+                        const generated = `src/Shop.Core/obj/Debug/${tfm()}/generated/Shop.Generators/Shop.Generators.BuildInfoGenerator/Product.Describe.g.cs`;
+                        const outputs = [...contosoOutputs(), generated];
                         const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 120, 1000);
                         return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                     },

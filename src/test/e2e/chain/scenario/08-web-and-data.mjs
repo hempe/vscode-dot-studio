@@ -17,7 +17,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { buildContoso, collapseAll, CONTOSO_OUTPUTS, doNotDisturb, expandUnder, frameWith, fresh, homeEnv, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
+import { buildContoso, collapseAll, contosoOutputs, tfm, doNotDisturb, expandUnder, frameWith, fresh, homeEnv, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
 const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/${SAMPLE}/${path}`, 'utf8');
@@ -267,8 +267,8 @@ export default {
                 {
                     id: '8.1/outputs',
                     check: async ctx => {
-                        const ok = await ctx.waitFor(() => CONTOSO_OUTPUTS.every(p => existsSync(ctx.at(p))), 120, 1000);
-                        return { ok, detail: `missing: ${CONTOSO_OUTPUTS.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
+                        const ok = await ctx.waitFor(() => contosoOutputs().every(p => existsSync(ctx.at(p))), 120, 1000);
+                        return { ok, detail: `missing: ${contosoOutputs().filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                     },
                 },
                 { id: '8.1/tools-restored', check: async ctx => ({ ok: ctx.state.tools?.code === 0 && /dotnet-ef/.test(ctx.state.tools.out), detail: ctx.state.tools?.out }) },
@@ -293,7 +293,7 @@ export default {
                 id: '8.2/folder-target',
                 check: async ctx => {
                     const location = await ctx.state.publish.locator('#new-location').inputValue().catch(() => '');
-                    return { ok: /Publish to a folder/.test(await body(ctx.state.publish)) && /^bin[\\/]Release[\\/]net10\.0[\\/]publish[\\/]?$/.test(location), detail: `${location} | ${(await body(ctx.state.publish)).slice(0, 300)}` };
+                    return { ok: /Publish to a folder/.test(await body(ctx.state.publish)) && new RegExp(`^bin[\\\\/]Release[\\\\/]${tfm().replace('.', '\\.')}[\\\\/]publish[\\\\/]?$`).test(location), detail: `${location} | ${(await body(ctx.state.publish)).slice(0, 300)}` };
                 },
             }],
             capture: {

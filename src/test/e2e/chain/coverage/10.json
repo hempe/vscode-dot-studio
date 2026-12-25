@@ -1,0 +1,20 @@
+{
+  "solution-file-replaced:the sample has no tools folder at the start": "step:10.3/no-tools-at-start",
+  "solution-file-replaced:git checkout tools: the tree shows the tools folder": "step:10.3/checkout-shows-tools",
+  "solution-file-replaced:git checkout tools: src stays open (Shop.Core shown)": "step:10.3/checkout-shows-tools",
+  "solution-file-replaced:git checkout main: the tools folder is gone again": "step:10.3/checkout-back-removes-it",
+  "solution-file-replaced:git checkout main: the tree is not empty, src stays open": "step:10.3/checkout-back-removes-it",
+  "solution-file-replaced:git checkout tools again: the tools folder is back": "step:10.3/checkout-again",
+  "solution-file-replaced:sed -i: the tree shows the build folder": "step:10.4/sed-in-place",
+  "solution-file-replaced:sed -i: src stays open": "step:10.4/sed-in-place",
+  "solution-file-replaced:a temp file renamed over it: the tree shows the deploy folder": "step:10.4/temp-renamed-over",
+  "solution-file-replaced:a temp file renamed over it: the build folder is gone": "step:10.4/temp-renamed-over",
+  "solution-file-replaced:a temp file renamed over it: src stays open": "step:10.4/temp-renamed-over",
+  "solution-file-replaced:deleted and written 0.4 s later: the tree shows the later folder": "step:10.4/deleted-and-written",
+  "solution-file-replaced:deleted and written 0.4 s later: src stays open": "step:10.4/deleted-and-written",
+  "solution-file-replaced:deleted: the tree stays during the grace time": "step:10.5/grace-time",
+  "solution-file-replaced:deleted and gone for good: the solution closes (an empty tree)": "step:10.5/closes",
+  "solution-file-replaced:back on disk: the solution opens again, read anew": "step:10.5/opens-again",
+  "long-name:the name is clipped with an ellipsis": "step:10.7/ellipsis",
+  "long-name:its tooltip shows the full name": "step:10.7/tooltip-full-name"
+}

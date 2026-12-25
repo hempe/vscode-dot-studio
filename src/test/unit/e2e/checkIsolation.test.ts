@@ -81,7 +81,7 @@ function importsLib(files: Map<string, string>): Set<string> {
 }
 
 /** The files that only ever run inside an isolated process: they import lib.mjs, or every file that imports them does (lib/'s modules,
- *  frameworks.mjs and the other helpers lib.mjs and the checks share) */
+ *  frameworks.mjs and the other helpers lib.mjs, the checks and the chain share) */
 function runIsolated(files: Map<string, string>): Set<string> {
     const ok = importsLib(files);
     const importers = new Map<string, string[]>();
@@ -91,7 +91,8 @@ function runIsolated(files: Map<string, string>): Set<string> {
         grew = false;
         for (const name of files.keys()) {
             const by = importers.get(name) ?? [];
-            if (!ok.has(name) && by.length > 0 && by.every(importer => ok.has(importer))) {
+            // the chain's modules run inside chain/run.mjs, which imports lib.mjs before it loads them (as for the offenders below)
+            if (!ok.has(name) && by.length > 0 && by.every(importer => ok.has(importer) || importer.startsWith('chain/'))) {
                 ok.add(name);
                 grew = true;
             }

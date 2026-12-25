@@ -22,13 +22,17 @@
   "configuration-manager:x64 is added to the list": "step:3.7/x64-added",
   "configuration-manager:and to the file": "step:3.7/x64-added",
   "configuration-manager:and the platform dropdown appears": "step:3.7/x64-added",
+  "configuration-manager:the file says Shop.Web is not built": "step:3.7/worker-not-built",
   "solution-filters:the solution row says \"Shop (2 of N projects)\"": "step:3.9/funnel-and-count",
   "solution-filters:Shop.Web and Shop.Core show": "step:3.9/only-its-projects",
   "solution-filters:the projects outside the filter are hidden": "step:3.9/only-its-projects",
   "solution-filters:the solution row has the funnel": "step:3.9/funnel-and-count",
   "solution-filters:Show Unloaded Projects: the hidden ones show as \"(unloaded)\"": "step:3.12/shown-unloaded",
   "solution-filters:Hide Unloaded Projects: gone again": "step:3.12/hidden-again",
+  "solution-filters:Product.cs opens": "step:3.14/dirty",
+  "solution-filters:the editor is dirty": "step:3.14/dirty",
   "solution-filters:Unload asks about the unsaved file": "step:3.15/asks-about-the-file",
   "solution-filters:the Product.cs tab is closed": "step:3.15/unloaded-file-unchanged",
+  "solution-filters:Shop.Core is unloaded": "step:3.15/unloaded-file-unchanged",
   "solution-filters:the file on disk is unchanged": "step:3.15/unloaded-file-unchanged"
 }
