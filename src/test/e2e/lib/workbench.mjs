@@ -35,8 +35,14 @@ export async function closeActiveEditor(win) {
 
 /** Runs a command from the palette by its title (typed, then the first match) */
 export async function runCommand(win, title) {
-    await win.keyboard.press('Control+Shift+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+    // A key pressed while a webview takes the focus (a view just shown, check-walkthrough.mjs's Solution Explorer step) can get lost: press
+    // again when the palette did not open (a second press on an open palette keeps it open)
+    const palette = win.locator('.quick-input-widget');
+    for (let attempt = 0; attempt < 3; attempt++) {
+        await win.keyboard.press('Control+Shift+p');
+        if (await palette.waitFor({ state: 'visible', timeout: attempt < 2 ? 3000 : 8000 }).then(() => true, () => false)) break;
+    }
+    await palette.waitFor({ state: 'visible', timeout: 1000 });
     // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
     await win.mouse.move(1, 1);
     await win.keyboard.type(title);
