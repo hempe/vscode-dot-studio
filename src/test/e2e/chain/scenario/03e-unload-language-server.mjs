@@ -6,7 +6,7 @@
 // settings back and reloads the window (a server with every project).
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, quickOpen, recorded } from '../steps-lib.mjs';
+import { fresh, json, quickOpen, recorded, rowNames } from '../steps-lib.mjs';
 
 const settingsPath = ctx => ctx.at('.vscode', 'settings.json');
 const settings = ctx => { try { return JSON.parse(readFileSync(settingsPath(ctx), 'utf8') || '{}'); } catch { return {}; } };
@@ -116,7 +116,7 @@ export default {
                 check: async ctx => {
                     const tree = await ctx.tree();
                     await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'tests']);
-                    const names = async () => (await ctx.L.rows(tree)).map(r => r.name);
+                    const names = async () => rowNames(tree);
                     const ok = await ctx.waitFor(async () => (await names()).includes('Shop.Core.Tests') && !(await names()).some(n => n.endsWith('(unloaded)')), 15, 250);
                     return { ok: ok && !existsSync(ctx.at('.vs')), detail: json(await names()) };
                 },

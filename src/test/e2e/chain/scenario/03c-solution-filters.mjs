@@ -7,9 +7,13 @@
 // Reload Window. The last step opens Contoso.slnx again and takes every file of these steps out.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, quickOpen, recorded, sampleText } from '../steps-lib.mjs';
+import { fresh, json, quickOpen, recorded, rowNames, sampleText } from '../steps-lib.mjs';
 
 const SHOP_SLNF = JSON.stringify({ solution: { path: 'Contoso.slnx', projects: ['src\\Shop.Web\\Shop.Web.csproj', 'src\\Shop.Core\\Shop.Core.csproj'] } }, null, 2) + '\n';
+// The C# steps' Shop.slnf: the same two projects in another order. The session of a filter (what was loaded or unloaded since it opened)
+// is remembered while the file stays the same: 3.34 reloaded two projects of the first Shop.slnf; the C# steps start from the file's own two
+// projects, as the check's second start did
+const SHOP_SLNF_CS = JSON.stringify({ solution: { path: 'Contoso.slnx', projects: ['src\\Shop.Core\\Shop.Core.csproj', 'src\\Shop.Web\\Shop.Web.csproj'] } }, null, 2) + '\n';
 const OTHERS = ['Shop.Api', 'Shop.Generators', 'Shop.Storefront', 'Shop.Worker', 'Shop.Core.NUnitTests', 'Shop.Core.Tests', 'Shop.Core.XUnit2Tests'];
 const PRODUCT = 'src/Shop.Core/Catalog/Product.cs';
 const warn = (ns, cls) => `namespace ${ns};\n\npublic class ${cls}\n{\n    public void Run()\n    {\n        int unused;\n    }\n}\n`;
@@ -23,7 +27,7 @@ const FULL_SOLUTION = { 'dotnet.backgroundAnalysis.compilerDiagnosticsScope': 'f
 
 const total = ctx => (readFileSync(ctx.at('Contoso.slnx'), 'utf8').match(/<Project /g) ?? []).length;
 const solutionText = async ctx => (await ctx.L.rowByName(await ctx.tree(), 'Contoso').innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ').trim();
-const names = async ctx => (await ctx.L.rows(await ctx.tree())).map(row => row.name);
+const names = async ctx => rowNames(await ctx.tree());
 const openAll = async ctx => { const tree = await ctx.tree(); await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']); await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'tests']); await ctx.L.settle(ctx.win, tree, 1000); };
 async function openSolution(ctx, name) {
     await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
@@ -206,7 +210,7 @@ export default {
                 for (const [path, text] of Object.entries(CSHARP_FILES)) writeFileSync(ctx.at(path), text);
                 const settings = ctx.state.settings ? JSON.parse(ctx.state.settings) : {};
                 writeFileSync(settingsPath(ctx), json({ ...settings, ...FULL_SOLUTION }));
-                writeFileSync(ctx.at('Shop.slnf'), SHOP_SLNF);
+                writeFileSync(ctx.at('Shop.slnf'), SHOP_SLNF_CS);
                 const filter = serverFilter(ctx);
                 const before = logText(ctx, 'C#').split(`Loading ${filter}`).length;
                 await openSolution(ctx, 'Shop.slnf');
@@ -322,7 +326,7 @@ export default {
                 ctx.record('still-three-after-reload', await ctx.waitFor(async () => (await solutionText(ctx)).includes(`Shop (3 of ${total(ctx)} projects)`), 30, 250), await solutionText(ctx));
                 await ctx.L.expandPath(ctx.win, await ctx.tree(), ['Contoso', 'src']);
                 ctx.record('worker-loaded', await ctx.waitFor(async () => (await names(ctx)).includes('Shop.Worker'), 15, 250), json(await names(ctx)));
-                ctx.record('slnf-unchanged', readFileSync(ctx.at('Shop.slnf'), 'utf8') === SHOP_SLNF, readFileSync(ctx.at('Shop.slnf'), 'utf8'));
+                ctx.record('slnf-unchanged', readFileSync(ctx.at('Shop.slnf'), 'utf8') === SHOP_SLNF_CS, readFileSync(ctx.at('Shop.slnf'), 'utf8'));
             },
             expect: recorded(['three-of-n', 'server-opens-with-worker', 'no-reload-offered', 'still-three-after-reload', 'worker-loaded', 'slnf-unchanged']),
         },
