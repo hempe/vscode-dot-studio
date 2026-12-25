@@ -18,6 +18,10 @@
 // - Code - OSS, Microsoft's won (every start): F5 and Ctrl+F5 start nothing; the Debug Console says "Unable to start debugging. .NET
 //   Debugging is supported only in Microsoft versions of VS Code"; no notification
 // - no message of ours says that both are installed
+// With fix/1.9-both-csharp (55cb0d61: the C# extension for the editor started first, netcoredbg handling when the Open VSX one is the
+// one for the editor, a warning): Code - OSS 3 starts with a .cs editor restored: netcoredbg ran F5 in 2 (launch profile applied),
+// Microsoft's won once (onLanguage:csharp starts both before us; F5 dead, Ctrl+F5 ran through our run adapter); Microsoft's VS Code 3
+// starts: vsdbg every time; the warning showed in both editors naming the one to keep
 // Run in its own Xvfb display, e.g.
 //   unset WAYLAND_DISPLAY; DISPLAY=:85 CODE_EXECUTABLE=.../code PW_MS_EXTENSIONS=<folder with ms-dotnettools.csharp-*> node probe-both-csharp.mjs
 import { execSync } from 'node:child_process';
