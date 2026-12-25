@@ -661,7 +661,7 @@ On Linux trusting is only partial: .NET's documentation says it sets up trust fo
 
 ## While debugging
 
-Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view. Exception breakpoints are in its Breakpoints section and in the extension's [Exception Settings](#exception-settings) window ([Break on specific exceptions](#break-on-specific-exceptions)). Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
+Breakpoints, Variables, Watch, Call Stack and the Debug Console (Visual Studio's Immediate window) are VS Code's Run and Debug view (to hide its Start Debugging dropdown, which the startup project replaces, and the sections you don't use, see [Tidying up VS Code](tidying-up-vs-code.md)). Exception breakpoints are in its Breakpoints section and in the extension's [Exception Settings](#exception-settings) window ([Break on specific exceptions](#break-on-specific-exceptions)). Visual Studio's Diagnostic Tools and Edit and Continue are not available, and Hot Reload works only without the debugger ([Hot Reload](#hot-reload)).
 
 ### Exception Settings
 

@@ -44,6 +44,8 @@ It counts what the Error List lists (see [Where the entries come from](#where-th
 
 Problems' counter counts VS Code's own list, where the build's and the language server's entries of a file are both listed, so the two can differ.
 
+To hide Problems' tab and counter, see [Tidying up VS Code](tidying-up-vs-code.md).
+
 ![The status bar of the Contoso sample: Problems' counter, then the Error List's entry (0 errors, 2 warnings) with its tooltip: 0 errors, 2 warnings, where the entries come from, and that a click shows the Error List](images/error-list-status-bar.png)
 
 The entry shows where the Error List does (a folder with a solution or project). The setting `shinobi.errorList.statusBar` (`false`) takes it out of the status bar; right-click the status bar to hide it for now.

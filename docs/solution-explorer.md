@@ -532,4 +532,6 @@ The change applies right away, no reload. [Endpoints Explorer](http-files.md#end
 - **Already applied before:** a start leaves the Solution Explorer where it is and shows it without taking the focus, so a Ctrl+P pressed while VS Code opens stays open.
 - **Dragged elsewhere:** if you drag the Solution Explorer elsewhere, it stays there until you change the value.
 
+To hide VS Code's Explorer once the Solution Explorer is where you want it, and to share that layout with your team, see [Tidying up VS Code](tidying-up-vs-code.md).
+
 ![The Solution Explorer in VS Code's Explorer, under the files (location: explorer); no icon of its own in the activity bar](images/explorer-location.png)
