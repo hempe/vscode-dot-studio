@@ -92,6 +92,40 @@ describe('nugetReducer: host messages', () => {
         expect(state.data.sources).toEqual([{ name: 'feed' }]);
     });
 
+    it('a tick stays while the package is only missing from an in-between list (the project files\' lists, feeds still asked), as in Visual Studio', () => {
+        const ticked = start({ freshData: true, data: { updatesAvailable: [pkg('A', { selected: true }), pkg('B', { selected: true }), pkg('C')] } });
+        // An unasked refresh: first the lists of the project files (no updates known yet), then the complete ones
+        const between = run(ticked, host({ type: 'nugetData', payload: { updatesAvailable: [], feedsPending: 2 } }));
+        const complete = run(between, host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A'), pkg('B'), pkg('C')] } }));
+        expect(complete.data.updatesAvailable?.filter(p => p.selected).map(p => p.id)).toEqual(['A', 'B']);
+    });
+
+    it('a tick stays while the package is only missing from the lists of the last time (stale), or from an in-between list that has the other', () => {
+        const ticked = start({ freshData: true, data: { updatesAvailable: [pkg('A', { selected: true }), pkg('B', { selected: true })] } });
+        const state = run(ticked,
+            host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A')], stale: true } }),
+            host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A')], feedsPending: 1 } }),
+            host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A'), pkg('B')] } }));
+        expect(state.data.updatesAvailable?.filter(p => p.selected).map(p => p.id)).toEqual(['A', 'B']);
+    });
+
+    it('a tick goes when a complete list no longer has the package (it left for good), and does not come back later', () => {
+        const ticked = start({ freshData: true, data: { updatesAvailable: [pkg('A', { selected: true }), pkg('B', { selected: true })] } });
+        const gone = run(ticked, host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A')] } }));
+        expect(gone.data.updatesAvailable?.filter(p => p.selected).map(p => p.id)).toEqual(['A']);
+        const back = run(gone, host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A'), pkg('B')] } }));
+        expect(back.data.updatesAvailable?.filter(p => p.selected).map(p => p.id)).toEqual(['A']);
+    });
+
+    it('a tick held over an in-between list is not brought back after the update that cleared the ticks', () => {
+        const ticked = start({ freshData: true, data: { updatesAvailable: [pkg('A', { selected: true })] } });
+        const state = run(ticked,
+            host({ type: 'nugetData', payload: { updatesAvailable: [], feedsPending: 1 } }),
+            host({ type: 'bulkUpdateComplete', payload: { success: true } }),
+            host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A')] } }));
+        expect(state.data.updatesAvailable?.[0].selected).toBeFalsy();
+    });
+
     it('nugetData joins the feeds that answered late into the new lists', () => {
         const late = { id: 'A', sourceNames: ['feed', 'company'], sourceVersions: { company: ['9.0.0'] } };
         const state = run(start(),
