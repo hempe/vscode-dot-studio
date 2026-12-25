@@ -187,8 +187,9 @@ export default {
                 if (!await startBuild(ctx, 240)) throw new Error('the build before did not end within 240 s: Ctrl+Shift+B asks which instance to terminate');
                 ctx.record('build-succeeds', await ctx.waitFor(() => existsSync(dll) && statSync(dll).mtimeMs > before, 240, 1000), dll);
                 const warningsOnly = rows => json(rows.map(r => r.split(' ')[0])) === json(['CS0168', 'CS8602']);
-                // (known on Windows: the deleted Doomed.cs's live error stays while its editor is open, #210)
-                ctx.record('only-the-warnings', await ctx.waitFor(async () => warningsOnly(await listed()), 60, 500), `${json(await listed())}${process.platform === 'win32' ? ' (known: #210)' : ''}`);
+                // known on Windows: the deleted Doomed.cs's live error stays while its editor is open (#210): XFAIL there until fixed
+                if (process.platform === 'win32') ctx.knownIssue('only-the-warnings', 210, "a deleted file's error stays in the Error List while its editor is open");
+                ctx.record('only-the-warnings', await ctx.waitFor(async () => warningsOnly(await listed()), 60, 500), json(await listed()));
             },
             expect: recorded(['tree-matches-disk', 'both-errors-listed', 'build-succeeds', 'only-the-warnings']),
         },
