@@ -5,6 +5,19 @@
 //   breakpoint stops, whether the launch profile's environment and arguments reached the app, where its output went
 // - Ctrl+F5 (Debug: Run Without Debugging): the same, and whether it stopped at the breakpoint (it must not)
 // - the notifications on screen
+// Found 2026-12-25 (ms-dotnettools.csharp 11.10.7, muhammad-sammy.csharp 11.10.5, Microsoft's VS Code 1.151.1, Code - OSS 1.138):
+// - the C# extension that ACTIVATES FIRST serves coreclr (the other's activation logs "command 'csharp.listProcess' already exists");
+//   through the API both then look the same: isActive true and exports with the same keys (probe-both-csharp-ext), so an extension
+//   cannot ask which debugger will run
+// - which one starts first is a race and changes between starts: onLanguage:csharp (a .cs editor restored) starts Microsoft's first;
+//   workspaceContains started the Open VSX one first on a cold start; our extension's startCSharpExtension() ('api', root cause
+//   shinobi.dotnet-studio) asked for Microsoft's first and so made it win in most starts, in Code - OSS too
+// - Microsoft's VS Code, Open VSX won (1 of 7 starts): F5 ran netcoredbg, the breakpoint hit, but the launch profile's environment and
+//   arguments were missing (PROBE_ENV null, args []) and the output went to the Debug Console: our netcoredbg handling
+//   (debuggerIsNetcoredbg) is off whenever Microsoft's is installed
+// - Code - OSS, Microsoft's won (every start): F5 and Ctrl+F5 start nothing; the Debug Console says "Unable to start debugging. .NET
+//   Debugging is supported only in Microsoft versions of VS Code"; no notification
+// - no message of ours says that both are installed
 // Run in its own Xvfb display, e.g.
 //   unset WAYLAND_DISPLAY; DISPLAY=:85 CODE_EXECUTABLE=.../code PW_MS_EXTENSIONS=<folder with ms-dotnettools.csharp-*> node probe-both-csharp.mjs
 import { execSync } from 'node:child_process';
@@ -109,7 +122,14 @@ for (let start = 1; start <= STARTS; start++) {
         for (const [label, command] of [['F5', 'Debug: Start Debugging'], ['Ctrl+F5', 'Debug: Run Without Debugging']]) {
             rmSync(join(project, 'started.json'), { force: true });
             await runCommand(win, command);
-            const ran = await waitFor(async () => startedInfo() !== undefined, 180);
+            const ran = await waitFor(async () => startedInfo() !== undefined, 90);
+            if (!ran) {
+                if (process.env.PROBE_SHOTS) await win.screenshot({ path: join(process.env.PROBE_SHOTS, `start${start}-${label}.png`) }).catch(() => {});
+                if (!await win.locator('.repl').isVisible().catch(() => false)) await win.keyboard.press('Control+Shift+y');
+                await win.waitForTimeout(1000);
+                console.log(`${label}: Debug Console ${JSON.stringify((await win.locator('.repl .monaco-list-row').allInnerTexts().catch(() => [])).slice(-15))}`);
+                console.log(`${label}: dialogs ${JSON.stringify(await win.locator('.monaco-dialog-box').allInnerTexts().catch(() => []))}`);
+            }
             const debuggers = debuggersUnder(root);
             const stopped = ran && await waitFor(async () => await pausedLine() > 0, label === 'F5' ? 30 : 8);
             console.log(`${label}: app started ${ran} ${JSON.stringify(startedInfo())}`);
