@@ -44,5 +44,17 @@
   ],
   "refactorings-chinese:Ctrl+. on the interface lists \"${zh('Convert interface to abstract class...')}\"": "step:S-chinese.12/entry-chinese",
   "refactorings-chinese:the form's heading is \"${zh('Convert to Abstract Class')}\"": "step:S-chinese.12/form-heading",
-  "refactorings-chinese:${zh('Cancel')} closes the form#2": "step:S-chinese.12/cancel-changes-nothing"
+  "refactorings-chinese:${zh('Cancel')} closes the form#2": "step:S-chinese.12/cancel-changes-nothing",
+  "refactorings-chinese:the C# language server loaded the solution": "step:S-chinese.13/server-loaded",
+  "refactorings-chinese:Ctrl+. on the abstract class lists \"${zh('Convert abstract class to interface...')}\"": "step:S-chinese.13/entry-chinese",
+  "refactorings-chinese:and not the English entry": "step:S-chinese.13/not-english",
+  "refactorings-chinese:the form's heading is \"${zh('Convert to Interface')}\"": "step:S-chinese.13/form-heading",
+  "refactorings-chinese:its subtitle says \"Shape ${zh('becomes an interface')}\"": "step:S-chinese.13/form-subtitle",
+  "refactorings-chinese:its buttons are \"${zh('Cancel')}\" and \"${zh('Convert')}\"": "step:S-chinese.13/form-buttons",
+  "refactorings-chinese:its hint is \"${zh('Enter converts, Esc cancels')}\"": "step:S-chinese.13/form-hint",
+  "refactorings-chinese:no English heading or button": "step:S-chinese.13/no-english",
+  "refactorings-chinese:${zh('Cancel')} closes the form": "step:S-chinese.13/cancel-closes",
+  "refactorings-chinese:and changes nothing": "step:S-chinese.13/cancel-changes-nothing",
+  "file-properties-more:the tab opens with its header in Chinese": "step:S-chinese.14/header-chinese",
+  "file-properties-more:the groups, labels and badges are Chinese": "step:S-chinese.14/groups-labels-badges"
 }

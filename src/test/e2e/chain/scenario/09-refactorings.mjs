@@ -12,9 +12,12 @@
 // with the cursor on the name: the GIF's first frame); the GIF step is a detour, so what the refactoring changed is gone after it, and
 // the last step puts the sample's C# files back. A HOME of its own (`ownHome`): the C# server's restore never reads the user's
 // NuGet.Config.
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { EOL } from 'node:os';
 import { join, relative } from 'node:path';
-import { collapseAll, csharpSettled, editorText, fresh, json, openToSrc, quickOpen } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, editorText, fresh, homeEnv, json, openToSrc, quickOpen, recorded, tfm } from '../steps-lib.mjs';
+import { git } from '../runner/checkpoints.mjs';
 
 /** lib-refactor.mjs (Ctrl+. and the forms), loaded when a step runs: a chapter imports no lib at the top level (list-ids.mjs) */
 const R = () => import('../../lib-refactor.mjs');
@@ -217,10 +220,140 @@ const changeSignatureExpect = id => [
     { id: `${id}/call-follows`, check: async ctx => ({ ok: ctx.state.worker.ok, detail: ctx.state.worker.text.slice(0, 600) }) },
 ];
 
+// ---- check-code-cleanup.mjs, check-refactorings-load.mjs and check-rename-symbol-file.mjs (P12, 9.27-9.41), moved in nearly as they were ----
+
+/** The SDKs `dotnet --list-sdks` names (once per run) */
+const listSdks = ctx => (ctx.state.sdks ??= execFileSync('dotnet', ['--list-sdks'], { encoding: 'utf8', env: homeEnv(ctx) }));
+const sdk8Of = ctx => listSdks(ctx).match(/^(8\.0\.\d+)/m)?.[1];
+/** Written with the system's line ends, as the sample's files are after a checkout (dotnet format keeps them) */
+const lines = (...text) => text.join(EOL) + EOL;
+const messy = (namespace, type) => lines('using System.Text;', '', `namespace ${namespace};`, '', `public class ${type}`, '{', `      public int Value()`, '   {', '  return 1;', '         }', '}');
+/** check-code-cleanup.mjs's files: messy C# files, a .editorconfig for the severity setting, a project on the 8.0 SDK, one that cannot restore */
+const cleanupFiles = ctx => ({
+    'src/Shop.Core/Catalog/Messy.cs': messy('Shop.Core.Catalog', 'Messy'),
+    'src/Shop.Core/Catalog/Messy2.cs': messy('Shop.Core.Catalog', 'Messy2'),
+    'src/Shop.Core/Orders/MessyOrder.cs': messy('Shop.Core.Orders', 'MessyOrder'),
+    'src/Shop.Worker/MessyWorker.cs': messy('Shop.Worker', 'MessyWorker'),
+    'tests/Shop.Core.Tests/MessyTest.cs': messy('Shop.Core.Tests', 'MessyTest'),
+    'src/Shop.Core/Severity/.editorconfig': lines('[*.cs]', 'csharp_style_var_for_built_in_types = true', 'dotnet_diagnostic.IDE0007.severity = suggestion'),
+    'src/Shop.Core/Severity/Var.cs': lines('namespace Shop.Core.Severity;', '', 'public class Var', '{', '    public int Count()', '    {', '        int count = 1;', '        return count;', '    }', '}'),
+    // added to the solution by their steps: a solution run would build them too
+    'src/Legacy8/Legacy8.csproj': lines('<Project Sdk="Microsoft.NET.Sdk">', '', '  <PropertyGroup>', '    <OutputType>Exe</OutputType>', '    <TargetFramework>net8.0</TargetFramework>', '    <ImplicitUsings>enable</ImplicitUsings>', '  </PropertyGroup>', '', '</Project>'),
+    'src/Legacy8/Program.cs': lines('using System.Text;', '', 'Console.WriteLine("legacy");'),
+    'src/Legacy8/global.json': JSON.stringify({ sdk: { version: sdk8Of(ctx) ?? '8.0.100', rollForward: 'latestPatch' } }, null, 2),
+    'src/Broken/Broken.csproj': lines('<Project Sdk="Microsoft.NET.Sdk">', '', '  <PropertyGroup>', `    <TargetFramework>${tfm()}</TargetFramework>`, '  </PropertyGroup>', '', '  <ItemGroup>', '    <PackageReference Include="Shinobi.Does.Not.Exist" Version="1.0.0" />', '  </ItemGroup>', '', '</Project>'),
+    'src/Broken/Broken.cs': lines('namespace Broken;', '', 'public class Broken', '{', '}'),
+});
+/** The tag 9.27 puts on the workspace before it writes the files; 9.39 goes back to it */
+const BEFORE_CLEANUP = 'p12-before-code-cleanup';
+/** The workspace settings of the Code Cleanup steps: typed text goes into the editor as it is (the check's user settings) */
+const CLEANUP_SETTINGS = { 'editor.autoClosingBrackets': 'never', 'editor.autoIndent': 'none' };
+function writeCleanupSettings(ctx, extra = {}) {
+    const file = ctx.at('.vscode/settings.json');
+    const base = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+    delete base['shinobi.codeCleanup.severity'];
+    mkdirSync(ctx.at('.vscode'), { recursive: true });
+    writeFileSync(file, JSON.stringify({ ...base, ...CLEANUP_SETTINGS, ...extra }, null, 2));
+}
+const raw = (ctx, file) => readFileSync(ctx.at(file), 'utf8');
+const addToSolution = (ctx, project) => writeFileSync(ctx.at('Contoso.slnx'), raw(ctx, 'Contoso.slnx').replace('<Project Path="src/Shop.Core/Shop.Core.csproj" />', `<Project Path="${project}" />\n    <Project Path="src/Shop.Core/Shop.Core.csproj" />`));
+/** Cleaned: no unused using, every line indented by a multiple of four */
+const cleaned = text => !/System\.Text/.test(text) && text.split(/\r?\n/).every(line => /^( {4})*(\S|$)/.test(line)) && /^ {8}return 1;/m.test(text);
+/** The check's until: the condition's value once truthy (a read that timed out is "not yet"), polled every 250 ms */
+async function until(ctx, condition, seconds = 20) {
+    let value;
+    for (let i = 0; i < seconds * 4; i++) {
+        value = await Promise.resolve().then(condition).catch(() => undefined);
+        if (value) return value;
+        await ctx.win.waitForTimeout(250);
+    }
+    return value;
+}
+const toastText = async ctx => JSON.stringify(await ctx.win.locator('.notification-toast').allInnerTexts().catch(() => []));
+/** The steps the progress notification named during a run ("Formatting (1 of 3)"), watched in the window */
+const watchProgress = ctx => ctx.win.evaluate(() => {
+    window.__steps = [];
+    window.__stepsObserver?.disconnect();
+    window.__stepsObserver = new MutationObserver(() => {
+        for (const toast of document.querySelectorAll('.notification-toast')) {
+            const match = /(Formatting|Removing unused usings|Applying code style fixes) \((\d) of 3\)/.exec(toast.textContent ?? '');
+            if (match && !window.__steps.includes(match[0])) window.__steps.push(match[0]);
+        }
+    });
+    window.__stepsObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+});
+const progressSteps = ctx => ctx.win.evaluate(() => window.__steps ?? []);
+const finished = ctx => ctx.L.waitForToast(ctx.win, /Code Cleanup finished/, 300);
+/** Runs a palette command once the palette's input has the focus with its '>' (typing earlier lands in the editor) */
+async function palette(ctx, title, run = true) {
+    const { win } = ctx;
+    for (let attempt = 1; ; attempt++) {
+        await win.keyboard.press('Control+Shift+p');
+        if (await until(ctx, () => win.evaluate(() => !!document.activeElement?.matches('.quick-input-widget .quick-input-box input') && document.activeElement.value === '>'), 3)) break;
+        if (attempt >= 3) throw new Error(`the command palette did not open for ${title}`);
+        await win.keyboard.press('Escape');
+        if (await win.evaluate(() => document.activeElement === document.body)) await win.locator('.tabs-container .tab.active').first().click().catch(() => {});
+    }
+    await win.keyboard.type(title);
+    await win.waitForTimeout(900); // deliberate: the palette filters as it is typed; a pause before Enter, as the check had
+    if (run) await win.keyboard.press('Enter');
+}
+const cleanupEditorText = ctx => ctx.win.locator('.editor-instance .view-lines').first().innerText().then(t => t.replace(/\u00a0/g, ' '), () => '');
+/** Quick Open of a file by its name; until its tab shows (the check's quickOpen) */
+async function cleanupOpen(ctx, name) {
+    const { win, L } = ctx;
+    // Quick Open's file search may not list a file written a moment ago ("No matching results", 9.35 on 2026-12-25): try again
+    for (let attempt = 1; ; attempt++) {
+        await win.keyboard.press('Control+p');
+        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+        await win.keyboard.type(name);
+        try {
+            await L.pickQuick(win, new RegExp(`^${name.split('/').pop().replace(/\./g, '\\.')}\\b`));
+            break;
+        } catch (error) {
+            await win.keyboard.press('Escape');
+            if (attempt >= 4) throw error;
+        }
+    }
+    await until(ctx, async () => (await L.editorTabs(win)).includes(name.split('/').pop()), 10);
+}
+/** The Solution Explorer with Contoso > src > Shop.Core > Catalog open (the check's start) */
+async function cleanupTree(ctx) {
+    const tree = await ctx.tree();
+    await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src', 'Shop.Core', 'Catalog']);
+    return tree;
+}
+/** The logs of this VS Code start whose file name contains `namePart` */
+function sessionLog(ctx, namePart) {
+    const logs = join(ctx.ws.work, 'profile', 'logs');
+    const out = [];
+    const walk = dir => readdirSync(dir).forEach(entry => {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (entry.includes(namePart) && entry.endsWith('.log')) out.push(readFileSync(full, 'utf8'));
+    });
+    const latest = existsSync(logs) ? readdirSync(logs).filter(name => /^\d{8}T\d{6}$/.test(name)).sort().at(-1) : undefined;
+    if (latest) walk(join(logs, latest));
+    return out.join('\n');
+}
+/** The Roslyn version of the linked C# extension's server (from its deps file), e.g. [5, 14] */
+function roslynVersion(ctx) {
+    const extensions = join(ctx.ws.work, 'extensions');
+    for (const name of existsSync(extensions) ? readdirSync(extensions).filter(n => /\.csharp-/.test(n)) : []) {
+        const deps = join(extensions, name, '.roslyn', 'Microsoft.CodeAnalysis.LanguageServer.deps.json');
+        if (!existsSync(deps)) continue;
+        const common = Object.keys(JSON.parse(readFileSync(deps, 'utf8')).libraries ?? {}).find(n => n.startsWith('Microsoft.CodeAnalysis.Common/'));
+        if (common) return common.split('/')[1].split('.').slice(0, 2).map(Number);
+    }
+    return undefined;
+}
+const GADGET = 'src/Shop.Core/Gadget.cs';
+
 export default {
     id: 9, title: 'Refactorings', from: 'checkpoint-2',
     leaves: 'Contoso as the sample: its C# files as in the repository',
-    launch: { csharp: true, ownHome: true },
+    // the extension's debug log names the build of the refactorings the C# server took (9.40, check-refactorings-load.mjs)
+    launch: { csharp: true, ownHome: true, args: ['--log=shinobi.dotnet-studio:debug'] },
     steps: [
         {
             id: '9.1', title: 'The C# language server loads the solution', budget: 480,
@@ -589,6 +722,450 @@ export default {
                 restoreSources(ctx);
             },
             expect: [{ id: '9.26/sources-back', check: async ctx => ({ ok: sameAsSample(ctx), detail: 'a C# file differs from the sample' }) }],
+        },
+        // ---- Code Cleanup in every place (check-code-cleanup.mjs): 9.27 writes its files, 9.28-9.38 are its parts, 9.39 takes them away ----
+        {
+            id: '9.27', title: 'Code Cleanup\'s messy files, a project on the 8.0 SDK and one that cannot restore are written; Contoso > src > Shop.Core > Catalog open', budget: 120,
+            tour: {
+                do: 'Add messy C# files (bad indentation, an unused `using System.Text;`) to Shop.Core, Shop.Worker and Shop.Core.Tests, a Severity folder with an .editorconfig, src/Legacy8 (global.json pinning the 8.0 SDK) and src/Broken (a package that does not exist); expand **Contoso** > **src** > **Shop.Core** > **Catalog**.',
+                expect: 'Messy.cs and Messy2.cs under Catalog.',
+                doc: 'docs/code-cleanup.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                const sdks = listSdks(ctx);
+                ctx.record('sdks', !!sdk8Of(ctx) && /^10\./m.test(sdks), sdks);
+                git(ctx.ws.folder, ['tag', '-f', BEFORE_CLEANUP, 'HEAD']);
+                for (const [file, text] of Object.entries(cleanupFiles(ctx))) {
+                    mkdirSync(ctx.at(file, '..'), { recursive: true });
+                    writeFileSync(ctx.at(file), text);
+                }
+                writeCleanupSettings(ctx);
+                const tree = await cleanupTree(ctx);
+                await ctx.L.rowByName(tree, 'Messy2.cs').waitFor({ timeout: 30000 });
+            },
+            expect: recorded(['sdks']),
+        },
+        {
+            id: '9.28', title: 'Code Cleanup on a C# file in the tree cleans only that file, in three steps', budget: 360,
+            tour: { do: 'Right-click **Messy.cs** > **Code Cleanup**.', expect: 'The progress names Formatting, Removing unused usings and Applying code style fixes; "Code Cleanup finished: 1 file changed"; Messy.cs is clean on disk, Messy2.cs and MessyOrder.cs stay messy.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                const files = cleanupFiles(ctx);
+                const tree = await cleanupTree(ctx);
+                await watchProgress(ctx);
+                await L.contextMenu(win, tree, 'Messy.cs', ['Code Cleanup']);
+                const done = await finished(ctx);
+                ctx.record('file-one-file', !!done && /Code Cleanup finished: 1 file changed/.test(await done.innerText()), await toastText(ctx));
+                const steps = await progressSteps(ctx);
+                ctx.record('file-three-steps', JSON.stringify(steps) === JSON.stringify(['Formatting (1 of 3)', 'Removing unused usings (2 of 3)', 'Applying code style fixes (3 of 3)']), JSON.stringify(steps));
+                ctx.record('file-cleaned', cleaned(raw(ctx, 'src/Shop.Core/Catalog/Messy.cs')), raw(ctx, 'src/Shop.Core/Catalog/Messy.cs'));
+                ctx.record('file-others-stay', raw(ctx, 'src/Shop.Core/Orders/MessyOrder.cs') === files['src/Shop.Core/Orders/MessyOrder.cs'] && raw(ctx, 'src/Shop.Core/Catalog/Messy2.cs') === files['src/Shop.Core/Catalog/Messy2.cs']);
+                await L.clearToasts(win);
+            },
+            expect: recorded(['file-one-file', 'file-three-steps', 'file-cleaned', 'file-others-stay']),
+        },
+        {
+            id: '9.29', title: 'Code Cleanup on a file that is not C# says it works on C# files', budget: 90,
+            tour: { do: 'Expand **Shop.Worker**; right-click **appsettings.json** > **Code Cleanup**.', expect: '"Code Cleanup works on C# files".', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                const tree = await cleanupTree(ctx);
+                await L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Worker']);
+                await L.contextMenu(win, tree, 'appsettings.json', ['Code Cleanup']);
+                ctx.record('not-csharp', !!await L.waitForToast(win, /Code Cleanup works on C# files/, 15), await toastText(ctx));
+                await L.clearToasts(win);
+            },
+            expect: recorded(['not-csharp']),
+        },
+        {
+            id: '9.30', title: 'Code Cleanup on a folder cleans the folder\'s files only', budget: 360,
+            tour: { do: 'Right-click the folder **Orders** > **Code Cleanup**.', expect: '"Code Cleanup finished" counts the files; MessyOrder.cs is clean, Messy2.cs (outside the folder) stays messy.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                const tree = await cleanupTree(ctx);
+                await watchProgress(ctx);
+                await L.contextMenu(win, tree, 'Orders', ['Code Cleanup']);
+                const done = await finished(ctx);
+                ctx.record('folder-counts', !!done && /Code Cleanup finished: \d+ files? changed/.test(await done.innerText()), await toastText(ctx));
+                ctx.record('folder-cleaned', cleaned(raw(ctx, 'src/Shop.Core/Orders/MessyOrder.cs')), raw(ctx, 'src/Shop.Core/Orders/MessyOrder.cs'));
+                ctx.record('folder-three-steps', (await progressSteps(ctx)).length === 3, JSON.stringify(await progressSteps(ctx)));
+                ctx.record('folder-others-stay', raw(ctx, 'src/Shop.Core/Catalog/Messy2.cs') === cleanupFiles(ctx)['src/Shop.Core/Catalog/Messy2.cs']);
+                await L.clearToasts(win);
+            },
+            expect: recorded(['folder-counts', 'folder-cleaned', 'folder-three-steps', 'folder-others-stay']),
+        },
+        {
+            id: '9.31', title: 'Code Cleanup on a project cleans its files, not another project\'s', budget: 360,
+            tour: { do: 'Right-click **Shop.Worker** > **Code Cleanup**.', expect: 'MessyWorker.cs is clean; MessyTest.cs in Shop.Core.Tests stays messy.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                const tree = await cleanupTree(ctx);
+                await watchProgress(ctx);
+                await L.contextMenu(win, tree, 'Shop.Worker', ['Code Cleanup']);
+                const done = await finished(ctx);
+                ctx.record('project-counts', !!done && /Code Cleanup finished: \d+ files? changed/.test(await done.innerText()), await toastText(ctx));
+                ctx.record('project-cleaned', cleaned(raw(ctx, 'src/Shop.Worker/MessyWorker.cs')), raw(ctx, 'src/Shop.Worker/MessyWorker.cs'));
+                ctx.record('project-three-steps', (await progressSteps(ctx)).length === 3, JSON.stringify(await progressSteps(ctx)));
+                ctx.record('project-others-stay', raw(ctx, 'tests/Shop.Core.Tests/MessyTest.cs') === cleanupFiles(ctx)['tests/Shop.Core.Tests/MessyTest.cs']);
+                await L.clearToasts(win);
+            },
+            expect: recorded(['project-counts', 'project-cleaned', 'project-three-steps', 'project-others-stay']),
+        },
+        {
+            id: '9.32', title: 'With IDE0130 at warning and a namespace that does not match its folder, Code Cleanup of the project finishes and leaves the namespace alone', budget: 360,
+            tour: { do: 'Add src/Shop.Worker/.editorconfig (IDE0130 = warning) and Jobs/Wrong.cs in namespace Elsewhere.Somewhere; right-click **Shop.Worker** > **Code Cleanup**.', expect: '"Code Cleanup finished" (not "failed at Applying code style fixes"); Wrong.cs clean, its namespace as it was.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                // IDE0130 (namespace does not match the folder) at warning: its fix crashed `dotnet format style` ("Changing document properties is not
+                // supported"), the run failed at "Applying code style fixes"; Code Cleanup leaves the namespace to Sync Namespaces
+                const { win, L } = ctx;
+                const editorconfig = 'src/Shop.Worker/.editorconfig';
+                const wrong = 'src/Shop.Worker/Jobs/Wrong.cs';
+                writeFileSync(ctx.at(editorconfig), lines('[*.cs]', 'dotnet_diagnostic.IDE0130.severity = warning'));
+                mkdirSync(ctx.at('src/Shop.Worker/Jobs'), { recursive: true });
+                writeFileSync(ctx.at(wrong), messy('Elsewhere.Somewhere', 'Wrong'));
+                const tree = await cleanupTree(ctx);
+                await L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Worker', 'Jobs']);
+                await watchProgress(ctx);
+                await L.contextMenu(win, tree, 'Shop.Worker', ['Code Cleanup']);
+                const outcome = await L.waitForToast(win, /Code Cleanup finished|Code Cleanup failed/, 300);
+                const text = outcome ? await outcome.innerText() : await toastText(ctx);
+                ctx.record('ide0130-finishes', !!outcome && /Code Cleanup finished/.test(text), text);
+                ctx.record('ide0130-not-failed', !/failed at "Applying code style fixes"/.test(text), text);
+                ctx.record('ide0130-three-steps', (await progressSteps(ctx)).length === 3, JSON.stringify(await progressSteps(ctx)));
+                ctx.record('ide0130-namespace-alone', cleaned(raw(ctx, wrong)) && /namespace Elsewhere\.Somewhere;/.test(raw(ctx, wrong)), raw(ctx, wrong));
+                await L.clearToasts(win);
+                rmSync(ctx.at(editorconfig));
+                rmSync(ctx.at(wrong));
+            },
+            expect: recorded(['ide0130-finishes', 'ide0130-not-failed', 'ide0130-three-steps', 'ide0130-namespace-alone']),
+        },
+        {
+            id: '9.33', title: 'Cancel during the second step of a solution run: the message says it was cancelled', budget: 420,
+            tour: { do: 'Right-click **Contoso** > **Code Cleanup**; press **Cancel** on the progress once it says "Removing unused usings (2 of 3)".', expect: '"Code Cleanup of Contoso.slnx was cancelled", earlier steps stay changed; no third step.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                const tree = await cleanupTree(ctx);
+                await watchProgress(ctx);
+                await L.contextMenu(win, tree, 'Contoso', ['Code Cleanup']);
+                const progress = win.locator('.notification-toast').filter({ hasText: 'Removing unused usings (2 of 3)' }).first();
+                ctx.record('cancel-reaches-second', await until(ctx, async () => await progress.count() > 0, 300), JSON.stringify(await progressSteps(ctx)));
+                await progress.getByRole('button', { name: 'Cancel' }).click();
+                const cancelled = await L.waitForToast(win, /Code Cleanup of Contoso\.slnx was cancelled/, 60);
+                ctx.record('cancel-message', !!cancelled && /earlier steps stay changed/.test(await cancelled.innerText()), await toastText(ctx));
+                ctx.record('cancel-no-third', !(await progressSteps(ctx)).some(step => step.includes('3 of 3')), JSON.stringify(await progressSteps(ctx)));
+                await L.clearToasts(win);
+            },
+            expect: recorded(['cancel-reaches-second', 'cancel-message', 'cancel-no-third']),
+        },
+        {
+            id: '9.34', title: 'Code Cleanup on the solution cleans the messy files of every project', budget: 600,
+            tour: { do: 'Write the messy files again; right-click **Contoso** > **Code Cleanup**.', expect: '"Code Cleanup finished" counts the files; MessyTest.cs (a test project) and Messy2.cs are clean.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                // messy again: how much the cancelled run left to do depends on when Cancel landed (on CI it once took 9 s, step 2 had finished,
+                // and this run found nothing to change)
+                const { win, L } = ctx;
+                for (const [file, text] of Object.entries(cleanupFiles(ctx))) if (/Messy\w*\.cs$/.test(file)) writeFileSync(ctx.at(file), text);
+                const tree = await cleanupTree(ctx);
+                await watchProgress(ctx);
+                await L.contextMenu(win, tree, 'Contoso', ['Code Cleanup']);
+                const done = await finished(ctx);
+                ctx.record('solution-counts', !!done && /Code Cleanup finished: \d+ files? changed/.test(await done.innerText()), await toastText(ctx));
+                ctx.record('solution-three-steps', (await progressSteps(ctx)).length === 3, JSON.stringify(await progressSteps(ctx)));
+                ctx.record('solution-test-project', cleaned(raw(ctx, 'tests/Shop.Core.Tests/MessyTest.cs')), raw(ctx, 'tests/Shop.Core.Tests/MessyTest.cs'));
+                ctx.record('solution-shop-core', cleaned(raw(ctx, 'src/Shop.Core/Catalog/Messy2.cs')), raw(ctx, 'src/Shop.Core/Catalog/Messy2.cs'));
+                await L.clearToasts(win);
+            },
+            expect: recorded(['solution-counts', 'solution-three-steps', 'solution-test-project', 'solution-shop-core']),
+        },
+        {
+            id: '9.35', title: 'In the editor: Ctrl+K, Ctrl+E saves a dirty C# file and cleans it; .NET: Code Cleanup from the palette too; not offered in a JSON file', budget: 600,
+            tour: {
+                do: 'Open the messy **Messy2.cs**, type at its end, press **Ctrl+K**, **Ctrl+E**; write it messy again and run **.NET: Code Cleanup** from the palette; open **Shop.Worker/appsettings.json** and type the same in the palette.',
+                expect: 'The typed change is saved first and the editor shows the cleaned text, not dirty; the palette cleans it again; in the JSON file the palette has no .NET: Code Cleanup.',
+                doc: 'docs/code-cleanup.md',
+            },
+            run: async ctx => {
+                const { win, L } = ctx;
+                const messy2 = 'src/Shop.Core/Catalog/Messy2.cs';
+                const original = cleanupFiles(ctx)[messy2];
+                await fresh(ctx);
+                writeFileSync(ctx.at(messy2), original);
+                await cleanupOpen(ctx, 'Messy2.cs');
+                const tab = win.locator('.tabs-container .tab').filter({ hasText: 'Messy2.cs' });
+                ctx.record('editor-messy', await until(ctx, async () => /System\.Text/.test(await cleanupEditorText(ctx))), await cleanupEditorText(ctx));
+                // a change at the end, not saved
+                await win.locator('.editor-instance .view-lines').first().click();
+                await win.keyboard.press('Control+End');
+                await win.keyboard.type('// typed');
+                ctx.record('editor-dirty', await until(ctx, async () => /\bdirty\b/.test(await tab.getAttribute('class', { timeout: 1000 }) ?? ''), 5));
+                await win.keyboard.press('Control+k');
+                await win.keyboard.press('Control+e');
+                const done = await finished(ctx);
+                ctx.record('editor-ctrl-k-e', !!done && /1 file changed/.test(await done.innerText()), await toastText(ctx));
+                ctx.record('editor-saved-first', /\/\/ typed/.test(raw(ctx, messy2)) && cleaned(raw(ctx, messy2)), raw(ctx, messy2));
+                ctx.record('editor-shows-cleaned', await until(ctx, async () => !/System\.Text/.test(await cleanupEditorText(ctx)) && !/\bdirty\b/.test(await tab.getAttribute('class', { timeout: 1000 }) ?? '')), await cleanupEditorText(ctx));
+                await L.clearToasts(win);
+
+                writeFileSync(ctx.at(messy2), original);
+                ctx.record('editor-follows-file', await until(ctx, async () => /System\.Text/.test(await cleanupEditorText(ctx))), await cleanupEditorText(ctx));
+                await palette(ctx, '.NET: Code Cleanup');
+                const again = await finished(ctx);
+                ctx.record('palette-cleans', !!again && cleaned(raw(ctx, messy2)), `${await toastText(ctx)} ${raw(ctx, messy2)}`);
+                ctx.record('palette-editor-shows', await until(ctx, async () => !/System\.Text/.test(await cleanupEditorText(ctx))), await cleanupEditorText(ctx));
+                await L.clearToasts(win);
+
+                await cleanupOpen(ctx, 'Shop.Worker/appsettings.json');
+                await palette(ctx, '.NET: Code Cleanup', false);
+                const items = await L.quickItems(win);
+                ctx.record('palette-not-in-json', !items.some(item => item.startsWith('.NET: Code Cleanup')), JSON.stringify(items));
+                await win.keyboard.press('Escape');
+                await fresh(ctx);
+            },
+            expect: recorded(['editor-messy', 'editor-dirty', 'editor-ctrl-k-e', 'editor-saved-first', 'editor-shows-cleaned', 'editor-follows-file', 'palette-cleans', 'palette-editor-shows', 'palette-not-in-json']),
+        },
+        {
+            id: '9.36', title: 'shinobi.codeCleanup.severity: a rule set to suggestion is left alone with error and fixed with info', budget: 420,
+            tour: { do: 'Set **shinobi.codeCleanup.severity** to error, Code Cleanup on **Severity/Var.cs**; then to info and again.', expect: 'With error: "nothing to change in Var.cs", `int count` stays; with info: `var count = 1;`.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                const varCs = 'src/Shop.Core/Severity/Var.cs';
+                const tree = await cleanupTree(ctx);
+                await L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Severity']);
+                writeCleanupSettings(ctx, { 'shinobi.codeCleanup.severity': 'error' });
+                await win.waitForTimeout(2000); // deliberate: no state shows that the setting was read; a pause before the input (the step waits for the cleanup's toast)
+                await L.contextMenu(win, tree, 'Var.cs', ['Code Cleanup']);
+                const nothing = await finished(ctx);
+                ctx.record('severity-error', !!nothing && /nothing to change in Var\.cs/.test(await nothing.innerText()) && /int count = 1;/.test(raw(ctx, varCs)), `${await toastText(ctx)} ${raw(ctx, varCs)}`);
+                await L.clearToasts(win);
+                writeCleanupSettings(ctx, { 'shinobi.codeCleanup.severity': 'info' });
+                await win.waitForTimeout(2000); // deliberate: as above, no state shows that the setting was read
+                await L.contextMenu(win, tree, 'Var.cs', ['Code Cleanup']);
+                const done = await finished(ctx);
+                ctx.record('severity-info', !!done && /var count = 1;/.test(raw(ctx, varCs)), `${await toastText(ctx)} ${raw(ctx, varCs)}`);
+                await L.clearToasts(win);
+                writeCleanupSettings(ctx);
+            },
+            expect: recorded(['severity-error', 'severity-info']),
+        },
+        {
+            id: '9.37', title: 'A project on the 8.0 SDK (global.json): the unused using stays, and goes once the .editorconfig raises IDE0005 to warning', budget: 420,
+            needs: ['sdk:8'],
+            tour: { do: 'Add **src/Legacy8** to the solution; Code Cleanup on its **Program.cs**; add an .editorconfig with IDE0005 = warning and run it again.', expect: 'First `using System.Text;` stays; then it goes, Console.WriteLine stays.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                const program = 'src/Legacy8/Program.cs';
+                addToSolution(ctx, 'src/Legacy8/Legacy8.csproj');
+                const tree = await cleanupTree(ctx);
+                await L.expandPath(win, tree, ['Contoso', 'src', 'Legacy8']);
+                await L.settle(win, tree, 1000);
+                await L.contextMenu(win, tree, 'Program.cs', ['Code Cleanup']);
+                const first = await finished(ctx);
+                ctx.record('sdk8-using-stays', !!first && /using System\.Text;/.test(raw(ctx, program)), `${await toastText(ctx)} ${raw(ctx, program)}`);
+                await L.clearToasts(win);
+                writeFileSync(ctx.at('src/Legacy8/.editorconfig'), lines('[*.cs]', 'dotnet_diagnostic.IDE0005.severity = warning'));
+                await L.contextMenu(win, tree, 'Program.cs', ['Code Cleanup']);
+                const second = await finished(ctx);
+                ctx.record('sdk8-ide0005-goes', !!second && !/System\.Text/.test(raw(ctx, program)) && /Console\.WriteLine/.test(raw(ctx, program)), `${await toastText(ctx)} ${raw(ctx, program)}`);
+                await L.clearToasts(win);
+            },
+            expect: recorded(['sdk8-using-stays', 'sdk8-ide0005-goes']),
+        },
+        {
+            id: '9.38', title: 'A project that cannot restore: the error names the step; Show Output opens the Code Cleanup output with dotnet format\'s message', budget: 420,
+            tour: { do: 'Add **src/Broken** (a package that does not exist) to the solution; Code Cleanup on **Broken**; press **Show Output**.', expect: '"Code Cleanup failed at "Removing unused usings"": Restore operation failed; the output starts with `> dotnet format whitespace`.', doc: 'docs/code-cleanup.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                addToSolution(ctx, 'src/Broken/Broken.csproj');
+                const tree = await cleanupTree(ctx);
+                await L.rowByName(tree, 'Broken').waitFor({ timeout: 30000 });
+                await L.contextMenu(win, tree, 'Broken', ['Code Cleanup']);
+                const failed = await L.waitForToast(win, /Code Cleanup failed at "Removing unused usings"/, 300);
+                ctx.record('restore-error', !!failed && /Restore operation failed/.test(await failed.innerText()), await toastText(ctx));
+                await failed?.getByRole('button', { name: 'Show Output' }).click();
+                const output = async () => (await win.locator('.part.panel .view-lines').allInnerTexts().catch(() => [])).join('\n').replace(/\u00a0/g, ' ');
+                // The output shows the lines in view (the end, a stack trace): its start too, from Ctrl+Home inside it. The trace names the
+                // dotnet-format sources only where the SDK has them (Linux); Microsoft.CodeAnalysis.Tools is in its frames everywhere
+                const end = await until(ctx, async () => /dotnet-format|Microsoft\.CodeAnalysis\.Tools/.test(await output()) && await output(), 15);
+                // the editor's box, not its .view-lines: the lines are as tall as the text and scrolled, so in a smaller window the middle of
+                // .view-lines lies above the panel, on its title bar, and the click never lands
+                await win.locator('.part.panel .monaco-editor').first().click();
+                await win.keyboard.press('Control+Home');
+                const start = await until(ctx, async () => /^> dotnet format/m.test(await output()) && await output(), 10);
+                const seen = `${start || ''}\n${end || ''}`;
+                ctx.record('show-output', /^> dotnet format whitespace/m.test(seen) && /Restore operation failed/.test(seen), seen.slice(0, 1500));
+            },
+            expect: recorded(['restore-error', 'show-output']),
+        },
+        {
+            id: '9.39', title: 'Clean-up: Code Cleanup\'s files and projects gone, the solution and the sample\'s files as before 9.27', budget: 120,
+            tour: { do: '(the sample as it was)', expect: 'No messy files, no Legacy8 or Broken in Contoso.slnx, every C# file as in the repository.' },
+            run: async ctx => {
+                await fresh(ctx);
+                await ctx.L.runCommand(ctx.win, 'View: Close Panel').catch(() => {});
+                // the tracked files as at the tag (9.27 put it on before it wrote anything), what was added since removed; the new projects'
+                // bin and obj too (ignored, so the clean leaves them)
+                git(ctx.ws.folder, ['read-tree', '--reset', '-u', `refs/tags/${BEFORE_CLEANUP}`]);
+                git(ctx.ws.folder, ['clean', '-q', '-fd']);
+                for (const dir of ['src/Legacy8', 'src/Broken', 'src/Shop.Core/Severity', 'src/Shop.Worker/Jobs']) rmSync(ctx.at(dir), { recursive: true, force: true });
+            },
+            expect: [{
+                id: '9.39/sample-back',
+                check: async ctx => {
+                    const slnx = raw(ctx, 'Contoso.slnx');
+                    return { ok: sameAsSample(ctx) && !/Legacy8|Broken/.test(slnx) && !existsSync(ctx.at('src/Legacy8')), detail: sameAsSample(ctx) ? slnx : 'a C# file differs from the sample' };
+                },
+            }],
+        },
+        // ---- check-refactorings-load.mjs (#18): our refactorings load into the C# server ----
+        {
+            id: '9.40', title: 'Ctrl+. on a class lists our refactorings, no "cannot run in the language server" warning; the server took the build for its Roslyn', budget: 240,
+            tour: {
+                do: 'Open **src/Shop.Core/Catalog/Product.cs**, put the cursor on **Product**, press **Ctrl+.**.',
+                expect: 'Extract superclass, Extract class and Extract members to partial class are listed; no warning that they cannot run in the language server.',
+                doc: 'docs/enhanced-refactorings.md',
+            },
+            run: async ctx => {
+                const { win } = ctx;
+                await fresh(ctx);
+                // Product.cs, the cursor on the class name: opened until its tab is the active one (Ctrl+P typed blind had opened nothing on
+                // Windows in run 50481418173)
+                await (await R()).cursorOnName(win, ctx.ws, 'src/Shop.Core/Catalog/Product.cs', 'public partial class Product', 'Product');
+                // the server needs a moment after the load for code actions; Ctrl+. again until ours are there
+                let items = [];
+                const listed = async () => (await win.locator('.action-widget .monaco-list-row').allInnerTexts().catch(() => [])).map(item => item.trim());
+                for (let attempt = 0; attempt < 12 && !items.some(item => /Extract superclass/.test(item)); attempt++) {
+                    await win.keyboard.press('Control+.');
+                    // up to 4 s for ours in the list, then Escape and Ctrl+. again
+                    items = await listed();
+                    for (let i = 0; i < 16 && !items.some(item => /Extract superclass/.test(item)); i++) { await win.waitForTimeout(250); items = await listed(); }
+                    await win.keyboard.press('Escape');
+                }
+                ctx.record('ours-listed', ['Extract superclass', 'Extract class', 'Extract members to partial class'].every(title => items.some(item => item.startsWith(title))), JSON.stringify(items));
+                const warnings = (await ctx.L.toasts(win)).filter(text => /cannot run in the language server/.test(text));
+                ctx.record('no-warning', warnings.length === 0, JSON.stringify(warnings));
+                // which build the server took: the one for its Roslyn, named once (the extension's debug log: the chapter's launch.args)
+                const version = roslynVersion(ctx);
+                const newApi = !!version && (version[0] > 5 || (version[0] === 5 && version[1] >= 13));
+                const took = [...sessionLog(ctx, 'Shinobi .NET Studio').matchAll(/The server took the handlers of (.+)$/gm)].map(m => m[1].trim());
+                const expected = newApi ? /[\\/]roslyn-5\.13[\\/]Shinobi\.Refactorings\.dll$/ : /[\\/]server-extension[\\/]Shinobi\.Refactorings\.dll$/;
+                ctx.record('build-for-roslyn', took.length > 0 && took.every(path => expected.test(path)), `Roslyn ${version?.join('.') ?? '?'}: ${JSON.stringify(took)}`);
+                const csharp = sessionLog(ctx, 'C#');
+                const conflict = csharp.split('\n').filter(line => /conflicts with extension loaded from/.test(line));
+                ctx.record('no-conflict', conflict.length === 0, conflict.join('\n').slice(0, 300));
+                // only for a 5.13+ server (the old check asked it there only): on an older one the build for older servers is the one activated
+                const failed = newApi ? csharp.split('\n').filter(line => /ReflectionTypeLoadException/.test(line)) : [];
+                ctx.record('no-type-load-error', failed.length === 0, newApi ? failed.join('\n').slice(0, 300) : `Roslyn ${version?.join('.') ?? '?'}: not asked`);
+                await fresh(ctx);
+            },
+            expect: recorded(['ours-listed', 'no-warning', 'build-for-roslyn', 'no-conflict', 'no-type-load-error']),
+        },
+        // ---- check-rename-symbol-file.mjs (#19): Rename Symbol from the palette renames the file too ----
+        {
+            id: '9.41', title: 'Rename Symbol from the palette on a class named like its file offers to rename the file; Yes renames it; typing asks nothing', budget: 300, detour: true,
+            tour: {
+                do: 'Add **src/Shop.Core/Gadget.cs** (class Gadget) and open it; type a letter into the name and undo; then **Rename Symbol** from the palette to Widget and answer **Yes**.',
+                expect: 'Typing asks nothing; the rename asks to rename Gadget.cs to Widget.cs; the file and its tab become Widget.cs.',
+                doc: 'docs/enhanced-refactorings.md',
+            },
+            run: async ctx => {
+                const { win, L } = ctx;
+                await fresh(ctx);
+                writeFileSync(ctx.at(GADGET), 'namespace Shop.Core;\n\npublic class Gadget\n{\n    public int Size { get; set; }\n}\n');
+                await quickOpen(ctx, GADGET);
+                await win.keyboard.press('Control+f');
+                await win.keyboard.type('class Gadget');
+                await win.keyboard.press('Escape');
+                await win.keyboard.press('ArrowRight');
+                await win.keyboard.press('ArrowLeft');
+                // typing into the name is no rename: no question
+                await win.keyboard.type('X');
+                await win.waitForTimeout(3000); // deliberate: no question may come within 3 s (nothing to wait for)
+                ctx.record('typing-asks-nothing', !(await L.toasts(win)).some(text => /rename the file/.test(text)), JSON.stringify(await L.toasts(win)));
+                await win.keyboard.press('Control+z');
+                await win.waitForTimeout(1000); // deliberate: the undo lands in the editor before the palette opens (nothing shows it)
+                // Rename Symbol from the palette; the server needs a moment for the new file, so it is tried again
+                let question;
+                for (let attempt = 0; attempt < 6 && !question; attempt++) {
+                    await L.runCommand(win, 'Rename Symbol');
+                    await win.waitForTimeout(2000); // deliberate: the rename box opens without a sign Playwright could wait on here (as the check had)
+                    await win.keyboard.press('Control+a');
+                    await win.keyboard.type('Widget');
+                    await win.keyboard.press('Enter');
+                    question = await L.waitForToast(win, /rename the file/, 12);
+                    if (!question) { await win.keyboard.press('Escape'); await win.waitForTimeout(3000); } // deliberate: the pause of the retry loop above
+                }
+                ctx.record('question-shows', !!question && /Gadget\.cs.*Widget\.cs/.test((await question.innerText()).replace(/\s+/g, ' ')), JSON.stringify(await L.toasts(win)));
+                if (question) await question.getByRole('button', { name: 'Yes' }).click();
+                const widget = ctx.at('src/Shop.Core/Widget.cs');
+                ctx.record('file-renamed', await ctx.waitFor(() => existsSync(widget) && !existsSync(ctx.at(GADGET)), 10, 500));
+                const tabs = async () => (await win.locator('.tab .label-name').allInnerTexts().catch(() => [])).join(' ');
+                ctx.record('tab-follows', await ctx.waitFor(async () => /Widget\.cs/.test(await tabs()), 10), await tabs());
+            },
+            expect: recorded(['typing-asks-nothing', 'question-shows', 'file-renamed', 'tab-follows']),
+        },
+        // ---- check-refactor-real-solution.mjs, its Contoso part: Use Base Type counts on a real solution, the extension host answers meanwhile ----
+        {
+            id: '9.42', title: 'Use Base Type on BulkDiscount counts its declarations; Show Error List answers within 10 s while it counts; Cancel changes nothing', budget: 420, detour: true,
+            tour: {
+                do: 'Add **Shop.Core/Pricing/Checkout.cs** (BulkDiscount as two public parameters, a field and a local); Ctrl+. on **BulkDiscount** > **Use base type where possible...**; at once run **Show Error List** from the palette; then **Cancel**.',
+                expect: 'The Error List opens within 10 s; IDiscount counts every declaration of BulkDiscount, the two parameters of public methods among them; Cancel leaves Checkout.cs as it was.',
+                doc: 'docs/enhanced-refactorings.md',
+            },
+            run: async ctx => {
+                const { win, ws, L } = ctx;
+                const r = await R();
+                await fresh(ctx);
+                const checkout = 'src/Shop.Core/Pricing/Checkout.cs';
+                writeFileSync(ctx.at(checkout), [
+                    'namespace Shop.Core.Pricing;', '',
+                    'public class Checkout', '{',
+                    '    private readonly BulkDiscount _bulk = new BulkDiscount();', '',
+                    '    public decimal First(BulkDiscount discount, decimal total) => discount.Amount(total, 10);', '',
+                    '    public decimal Second(BulkDiscount discount) => discount.Amount(100m, 10) + _bulk.Amount(100m, 10);', '',
+                    '    internal decimal Third()', '    {',
+                    '        BulkDiscount local = new BulkDiscount();',
+                    '        return local.Amount(50m, 20);',
+                    '    }', '}', '',
+                ].join('\n'));
+                // the declarations of BulkDiscount in the C# files (a parameter, a local or a field: the type followed by a name)
+                const declarations = [];
+                const walk = dir => {
+                    for (const entry of readdirSync(dir)) {
+                        const full = join(dir, entry);
+                        if (statSync(full).isDirectory()) { if (!['bin', 'obj', '.git'].includes(entry)) walk(full); }
+                        else if (entry.endsWith('.cs')) for (const match of readFileSync(full, 'utf8').matchAll(/\bBulkDiscount\s+(_?\w+)\s*[,)=;]/g)) declarations.push(`${entry}: ${match[0]}`);
+                    }
+                };
+                walk(ws.folder);
+                const publicParameters = declarations.filter(text => /discount\s*[,)]/.test(text)).length;
+                ctx.note(`declarations of BulkDiscount: ${json(declarations)}`);
+                ctx.record('server-loaded', await csharpSettled(ctx));
+                await win.waitForTimeout(5000); // deliberate: nothing shows that the server has read the new Checkout.cs; a pause before Ctrl+.
+                await r.cursorOnName(win, ws, 'src/Shop.Core/Pricing/Discounts/BulkDiscount.cs', 'public class BulkDiscount', 'BulkDiscount');
+                await r.runCodeAction(win, /^Use base type where possible\.\.\./, 15);
+                // right away, while the form counts: a command of ours runs (the extension host is not blocked)
+                const started = Date.now();
+                await win.keyboard.press('Control+Shift+p');
+                await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+                await win.keyboard.type('Show Error List');
+                await win.locator('.quick-input-list .monaco-list-row', { hasText: 'Show Error List' }).first().waitFor({ timeout: 5000 }).catch(() => {});
+                await win.keyboard.press('Enter');
+                const list = await L.findFrame(win, /\d+ Errors?/, 30);
+                const answered = (Date.now() - started) / 1000;
+                ctx.record('error-list-answers', !!list && answered < 10, `${answered.toFixed(1)} s`);
+                const frame = await r.refactorForm(win, /Use Base Type/);
+                const target = frame.locator('label.target').filter({ has: frame.locator('.what', { hasText: /^IDiscount \(/ }) });
+                const text = (await target.innerText().catch(() => '')).replace(/\s+/g, ' ');
+                const places = Number(/(\d+) places?/.exec(text)?.[1] ?? -1);
+                const inPublic = Number(/(\d+) in the parameters of public methods/.exec(text)?.[1] ?? 0);
+                ctx.record('counts-declarations', places === declarations.length, `${text} (${declarations.length} declarations)`);
+                ctx.record('counts-public-parameters', inPublic === publicParameters, `${text} (${publicParameters} public parameters)`);
+                await r.clickClosing(frame.getByRole('button', { name: 'Cancel', exact: true }));
+                ctx.record('cancel-changes-nothing', readFileSync(ctx.at(checkout), 'utf8').includes('First(BulkDiscount discount'));
+                await fresh(ctx);
+            },
+            expect: recorded(['server-loaded', 'error-list-answers', 'counts-declarations', 'counts-public-parameters', 'cancel-changes-nothing']),
         },
     ],
 };

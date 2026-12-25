@@ -433,8 +433,19 @@ check-attach-non-ascii.mjs, check-failed-evaluation.mjs and check-unload-languag
 `scenario/11-ui-sweep.mjs` (from chapter 2's checkpoint) opens every view once and looks at it the way check-accessibility.mjs and
 check-ui-polish.mjs do: axe, Tab without a trap and with the focus shown, a dropdown by its keys, the tree's ARIA and keys, High Contrast
 Dark and Light (11.2, 11.18), and lib-ui-polish.mjs's audit in four colour themes, the third-party Fili.VSCode2026 Dark installed into the
-run's extensions folder (`launch.install`); 11.19 compares the views' button rows. Not in it: ui-polish's Endpoints Explorer, .http
-response, refactoring forms, .NET Tools, Configure Service Reference and Reverse Engineer pages (workspaces of their own).
+run's extensions folder (`launch.install`); 11.19 compares the views' button rows. ui-polish's other views follow on Contoso as detours
+(11.20-11.25: .NET Tools, Configure Service Reference, Reverse Engineer, Endpoints Explorer, a .http response, the refactoring forms), and
+11.26 compares their button rows too. `scenario/11b-review-fixes.mjs` goes on with check-review-fixes-webviews.mjs and
+check-review-fixes-batch8.mjs (11.100-11.112, each a detour that writes what its old check's own copy of Contoso had; 11.104 reloads the
+window on a broken Contoso.slnx and runs last).
+
+`side/refactorings.mjs` (S-refactorings) starts from `fixture:refactorings` (Zoo.*) and runs the refactor-* checks one after another:
+each check's first step closes the editors and puts the fixture back as at the start (`backToStart` in `helpers/p12.mjs`) with the
+check's own extra files, then one step per part of the old check. `side/refactorings-unavailable.mjs` (S-refactorings-unavailable) and
+`side/chinese-unavailable.mjs` (S-chinese-unavailable, in Chinese) start the extension from a copy without its refactoring assemblies
+(`launch.extensionCopy: 'without-refactorings'`): the warning that the refactorings cannot run, its Report Issue, Ctrl+. with the
+server's own entries only. Chapter 9 took check-code-cleanup.mjs (9.27-9.39),
+check-refactorings-load.mjs (9.40), check-rename-symbol-file.mjs (9.41) and check-refactor-real-solution.mjs's Contoso part (9.42).
 
 `side/chinese.mjs` (S-chinese) starts VS Code in Chinese (`launch.locale: 'zh-cn'`: the language pack MS-CEINTL.vscode-language-pack-zh-hans
 in the run's extensions folder, VS Code started once to register it, `lib/chinese.mjs`) and walks check-chinese.mjs's parts and the

@@ -121,5 +121,63 @@
     "step:11.2/button-border",
     "step:11.18/button-border"
   ],
-  "accessibility:forced colours: a selected row keeps an outline": "step:11.2/forced-colours"
+  "accessibility:forced colours: a selected row keeps an outline": "step:11.2/forced-colours",
+  "accessibility:${view}: the tree is one Tab stop (not one per exception and checkbox)": "step:11.12/tree-one-stop",
+  "accessibility:${view}: a click on the category row focuses it": "step:11.12/click-focuses-category",
+  "accessibility:${view}: Right on the open category: its first exception": "step:11.12/right-first-exception",
+  "accessibility:${view}: Down: the next exception, selected": "step:11.12/down-next-exception",
+  "accessibility:${view}: still one Tab stop after moving": "step:11.12/still-one-stop",
+  "accessibility:${view}: End: the last exception": "step:11.12/end-last-exception",
+  "accessibility:${view}: Left on an exception: the category": "step:11.12/left-to-category",
+  "accessibility:${view}: Left on the open category closes it": "step:11.12/left-closes-category",
+  "accessibility:${view}: Right opens it again": "step:11.12/right-opens-category",
+  "accessibility:${view}: the rows are one Tab stop": "step:11.3/rows-one-stop",
+  "accessibility:${view}: Down: the next row": "step:11.3/down-next-row",
+  "accessibility:${view}: still one row Tab stop": "step:11.3/still-one-row-stop",
+  "accessibility:${view}: Home: the first row": "step:11.3/home-first-row",
+  "accessibility:${view}: the tabs are one Tab stop": "step:11.4/tabs-one-stop",
+  "accessibility:${view}: the package list is one Tab stop (its rows and checkboxes are not stops)": "step:11.4/package-list-no-stops",
+  "accessibility:${view}: Right opens the next tab and focuses it": "step:11.4/right-next-tab",
+  "accessibility:${view}: Left goes back": "step:11.4/left-back",
+  "accessibility:${view}: still one tab Tab stop": "step:11.4/still-one-tab-stop",
+  "accessibility:${view}: the template list is one Tab stop": "step:11.5/templates-one-stop",
+  "accessibility:${view}: Down selects the next template and focuses it": "step:11.5/down-next-template",
+  "accessibility:${view}: still one Tab stop": "step:11.5/still-one-template-stop",
+  "accessibility:${view}: a handful of Tab stops, one per list (at most ${list.max})": [
+    "step:11.3/handful-stops",
+    "step:11.4/handful-stops",
+    "step:11.5/handful-stops",
+    "step:11.12/handful-stops"
+  ],
+  "ui-polish:${key} in ${theme.name}: no contrast, overflow, alignment or font problems": [
+    "step:11.1/polish",
+    "step:11.3/polish",
+    "step:11.4/polish",
+    "step:11.5/polish",
+    "step:11.6/polish",
+    "step:11.7/polish",
+    "step:11.8/polish",
+    "step:11.9/polish",
+    "step:11.10/polish",
+    "step:11.11/polish",
+    "step:11.12/polish",
+    "step:11.13/polish",
+    "step:11.14/polish",
+    "step:11.17/polish",
+    "step:11.20/polish",
+    "step:11.21/polish",
+    "step:11.22/polish",
+    "step:11.23/polish",
+    "step:11.24/polish",
+    "step:11.25/polish"
+  ],
+  "ui-polish:the C# language server loaded the solution": "step:11.25/csharp-loaded",
+  "ui-polish:${view}: the primary button is the right-most of its row": [
+    "step:11.19/primary-rightmost",
+    "step:11.26/primary-rightmost"
+  ],
+  "ui-polish:${view}: buttons have one height": [
+    "step:11.19/one-button-height",
+    "step:11.26/one-button-height"
+  ]
 }

@@ -23,10 +23,12 @@ jest.mock('../../../../services/solution/solutionService', () => {
         getFolderChildren: async (folder: string) => folder === '/ws/src/Web/wwwroot'
             ? [child('folder', 'css', Ids.generateFolderId('/ws/src/Web/wwwroot/css', '/ws/src/Web/Web.csproj'), true), child('file', 'site.js', Ids.generateFileId('/ws/src/Web/wwwroot/site.js', '/ws/src/Web/Web.csproj'))]
             : [child('file', 'site.css', Ids.generateFileId('/ws/src/Web/wwwroot/css/site.css', '/ws/src/Web/Web.csproj'))],
-        createFolderWatcher: () => undefined,
+        createFolderWatcher: (folder: string) => { (globalThis as any).watchedFolders.push(folder); },
     };
     return { SolutionService: { getActiveSolution: () => ({ getProject: () => project }) } };
 });
+
+(globalThis as any).watchedFolders = [] as string[];
 
 const names = (nodes: ProjectNode[] | undefined): string[] => (nodes ?? []).map(n => n.name);
 const find = (nodes: ProjectNode[], id: string): ProjectNode | undefined => {
@@ -50,5 +52,16 @@ describe('restoreExpansionStates: parents before their children', () => {
         expect(names(web?.children)).toEqual(['css', 'site.js']);
         expect(find(tree, cssId)?.expanded).toBe(true);
         expect(names(find(tree, cssId)?.children)).toEqual(['site.css']);
+    });
+
+    it('an open folder that comes back gets the watcher that expanding it by hand gives (files made in it later show)', async () => {
+        (globalThis as any).watchedFolders = [];
+        const context = { workspaceState: { get: () => [projectId, wwwrootId, cssId], update: () => Promise.resolve() } } as any;
+        const tree: ProjectNode[] = [{ type: 'solution', name: 'S', nodeId: NodeIdService.generateSolutionId('/ws/S.sln'), expanded: true,
+            children: [{ type: 'project', name: 'Web', nodeId: projectId, expanded: false }] }];
+
+        await SolutionExpansionService.restoreExpansionStates(tree, context);
+
+        expect((globalThis as any).watchedFolders).toEqual(expect.arrayContaining(['/ws/src/Web', wwwroot, css]));
     });
 });

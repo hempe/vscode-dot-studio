@@ -52,6 +52,50 @@ describe('CSharpServer', () => {
         expect(send.mock.calls.filter(call => call[0].method.includes('activate'))).toHaveLength(2);
     });
 
+    it('a server in another language (VS Code in Chinese): its "no handler" names the handler, and the handler is registered again', async () => {
+        let dispatches = 0;
+        send.mockImplementation(async (type: { method: string }) => {
+            if (type.method.includes('activate')) { return {}; }
+            // Roslyn's own text in a Chinese VS Code (C# extension 11.10.7), seen on Windows CI 2026-12-25
+            if (dispatches++ === 0) { throw new Error('找不到消息 Shinobi.Refactorings.PullUpInfoHandler 的处理程序。'); }
+            return { response: '{"value":{"ok":4}}' };
+        });
+        expect(await new CSharpServer(['/x.dll']).document(uri, 'Shinobi.Refactorings.PullUpInfoHandler', {})).toEqual({ ok: 4 });
+        expect(send.mock.calls.filter(call => call[0].method.includes('activate'))).toHaveLength(2);
+    });
+
+    it('a server in another language: "already registered" in Chinese names the assembly, which is registered again (not given up on)', async () => {
+        // seen on Linux 2026-12-25 with VS Code in Chinese: the forced registration met "扩展 '...' 已被注册。", went on to the
+        // assembly for older servers (ReflectionTypeLoadException) and the refactorings were gone for the window
+        let registered = true;
+        let lost = true;
+        send.mockImplementation(async (type: { method: string }, params: { assemblyFilePath?: string }) => {
+            if (type.method.includes('deactivate')) { registered = false; return {}; }
+            if (type.method.includes('activate')) {
+                if (params.assemblyFilePath !== '/new.dll') { throw new Error('Unable to load one or more of the requested types.'); }
+                if (registered) { throw new Error('扩展 ‘/new.dll’ 已被注册。'); }
+                registered = true;
+                lost = false;
+                return { documentMessageHandlers: ['H'] };
+            }
+            if (lost) { throw new Error('找不到消息 H 的处理程序。'); }
+            return { response: '{"value":{"ok":5}}' };
+        });
+        const server = new CSharpServer(['/new.dll', '/old.dll']);
+        expect(await server.document(uri, 'H', {})).toEqual({ ok: 5 });
+        expect(send.mock.calls.some(call => call[0].method.includes('activate') && call[1].assemblyFilePath === '/old.dll')).toBe(false);
+        expect(showWarningMessage).not.toHaveBeenCalled();
+    });
+
+    it('an activation error that names the assembly but was not a registration (deactivation fails) is passed on', async () => {
+        send.mockImplementation(async (type: { method: string }) => {
+            if (type.method.includes('deactivate')) { throw new Error('not registered'); }
+            if (type.method.includes('activate')) { throw new Error("Could not find file '/x.dll'."); }
+            return { response: '{"value":null}' };
+        });
+        await expect(new CSharpServer(['/x.dll']).document(uri, 'H', {})).rejects.toThrow("Could not find file '/x.dll'.");
+    });
+
     it('passes other errors on', async () => {
         send.mockImplementation(async (type: { method: string }) => { if (type.method.includes('dispatch')) { throw new Error('boom'); } return {}; });
         await expect(new CSharpServer(['/x.dll']).document(uri, 'H', {})).rejects.toThrow('boom');

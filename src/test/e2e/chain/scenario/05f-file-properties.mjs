@@ -8,7 +8,7 @@
 // set. 5.59 puts the sample back.
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { collapseAll, fresh, json, recorded, tfm } from '../steps-lib.mjs';
+import { collapseAll, fresh, json, quickOpen, recorded, tfm } from '../steps-lib.mjs';
 import { dirty, editorTabs, focusEditor, scene, tab, text, command, freshP6 } from '../helpers/p6.mjs';
 
 const CORE = 'src/Shop.Core/Shop.Core.csproj';
@@ -247,12 +247,10 @@ export default {
             },
             run: async ctx => {
                 const tree = await at(ctx, CORE_PATH);
-                await ctx.win.keyboard.press('Control+p');
-                await ctx.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-                await ctx.win.keyboard.type('Shop.Core.csproj');
-                await ctx.win.locator('.quick-input-list .monaco-list-row').filter({ hasText: 'Shop.Core.csproj' }).first().waitFor({ timeout: 10000 });
-                await ctx.win.keyboard.press('Enter');
-                await ctx.waitFor(async () => (await editorTabs(ctx)).includes('Shop.Core.csproj'), 20, 250);
+                // Quick Open picks the row by its name and waits for its tab (Enter on the list's first row opened Shop.Web.csproj
+                // on Windows, CI 51733374569: the edit then went to the disk, as it should for a closed project file)
+                await quickOpen(ctx, CORE);
+                if (!(await editorTabs(ctx)).includes('Shop.Core.csproj')) throw new Error(`Shop.Core.csproj is not open: ${json(await editorTabs(ctx))}`);
                 await keyOn(ctx, tree, 'data.json', 'F4');
                 const page = await tabOf(ctx, 'data.json');
                 await evaluated(ctx, page);

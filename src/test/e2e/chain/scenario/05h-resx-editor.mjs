@@ -594,7 +594,10 @@ export default {
             tour: { do: 'Run `dotnet build src/Shop.Web/Shop.Web.csproj`.', expect: 'It passes with the files the editor wrote; bin has de, fr and it with Shop.Web.resources.dll, no web.', doc: 'docs/resx-editor.md' },
             run: async ctx => {
                 await freshP6(ctx, fresh);
-                const out = await ctx.L.sh(ctx.ws, 'dotnet build src/Shop.Web/Shop.Web.csproj 2>&1');
+                let out = await ctx.L.sh(ctx.ws, 'dotnet build src/Shop.Web/Shop.Web.csproj 2>&1');
+                // the C# server's design-time build of Shop.Web can hold obj/.../rpswa.dswa.cache.json for a moment (a reload of its
+                // own, local Linux run 2026-12-25): the build once more, as a person would press it again
+                if (/being used by another process/.test(out)) out = await ctx.L.sh(ctx.ws, 'dotnet build src/Shop.Web/Shop.Web.csproj 2>&1');
                 ctx.record('build-passes', /Build succeeded/.test(out) && !/\berror\b/i.test(out.replace(/0 Error\(s\)/, '')), out.slice(-1500));
                 const bin = ctx.at('src', 'Shop.Web', 'bin', 'Debug', tfm());
                 const satellites = existsSync(bin) ? readdirSync(bin).filter(d => existsSync(join(bin, d, 'Shop.Web.resources.dll'))) : [];
