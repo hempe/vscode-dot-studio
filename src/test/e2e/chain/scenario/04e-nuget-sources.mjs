@@ -54,8 +54,6 @@ async function managerOf(ctx) {
     };
     return { manager, until, body, options, tab, row, named, updatesCount, updateButton, privRow, tickPrivLib, chooseSource };
 }
-/** The sample's packages with a newer version on nuget.org (a package added to the sample at an older version counts here) */
-const NUGET_ORG_UPDATES = 13;
 
 export default {
     id: 4, title: 'NuGet', from: 'checkpoint-2',
@@ -202,14 +200,20 @@ export default {
                 await tab('Updates').click();
                 await manager.locator('span[title="Refresh"] button').click();
                 ctx.record('updates-offers-privlib-2-0-0', await until(async () => /PrivLib[\s\S]{0,80}2\.0\.0/.test(await body()), 40), (await body()).slice(0, 500));
+                // the sample's packages with a newer version on nuget.org: the check counted 13; nuget.org's versions change, so the count is
+                // taken from All (which has PrivLib besides them)
+                // (until the count holds for 3 s: the update checks of nuget.org come in one by one)
+                let all = -1, since = Date.now();
+                await until(async () => { const now = await updatesCount(); if (now !== all) { all = now; since = Date.now(); } return Date.now() - since >= 3000; }, 60);
+                const nugetOrgUpdates = all - 1;
                 await chooseSource('nuget.org');
-                ctx.record('filtered-to-nuget-org-the-list-loses-privlib', await until(async () => await updatesCount() === NUGET_ORG_UPDATES, 10), String(await updatesCount()));
+                ctx.record('filtered-to-nuget-org-the-list-loses-privlib', await until(async () => await updatesCount() === nugetOrgUpdates && await privRow().count() === 0, 10), `${await updatesCount()} of ${all}`);
                 await chooseSource('Priv');
                 ctx.record('filtered-to-priv-only-privlib-is-left', await until(async () => await updatesCount() === 1 && /PrivLib/.test(await body()), 10), String(await updatesCount()));
                 await chooseSource('Mirror');
                 ctx.record('privlib-is-on-two-feeds-the-mirror-filter-shows-it-too', await until(async () => await updatesCount() === 1 && /PrivLib/.test(await body()), 10), String(await updatesCount()));
                 await chooseSource('All');
-                ctx.record('all-shows-privlib-once', await until(async () => await updatesCount() === NUGET_ORG_UPDATES + 1, 10), String(await updatesCount()));
+                ctx.record('all-shows-privlib-once', await until(async () => await updatesCount() === nugetOrgUpdates + 1, 10), String(await updatesCount()));
                 // Installed has the dropdown too (one choice with Updates and Consolidate), as Visual Studio: every package stays listed, the versions are the chosen feed's
                 await tab('Installed').click();
                 const installedCount = async () => Number(/Top-level packages \((\d+)\)/.exec(await body())?.[1] ?? -1);
@@ -226,19 +230,19 @@ export default {
                 await tab('Updates').click();
                 ctx.record('the-choice-holds-on-updates-filtered-to-priv-only-privlib', await until(async () => await updatesCount() === 1, 10), String(await updatesCount()));
                 await chooseSource('All');
-                await until(async () => await updatesCount() === NUGET_ORG_UPDATES + 1, 10);
+                await until(async () => await updatesCount() === nugetOrgUpdates + 1, 10);
                 // #10: selected is selected, a filter does not change what was ticked (nothing is updated here, only the button is read)
                 await tickPrivLib();
                 ctx.record('ticking-privlib-counts-it-on-the-button', await until(async () => /Update Selected \(1\)/.test(await updateButton().innerText({ timeout: 1000 })), 10), await updateButton().innerText());
                 await chooseSource('nuget.org');
-                ctx.record('privlib-is-hidden-by-the-source-filter', await until(async () => await updatesCount() === NUGET_ORG_UPDATES, 10), String(await updatesCount()));
+                ctx.record('privlib-is-hidden-by-the-source-filter', await until(async () => await updatesCount() === nugetOrgUpdates, 10), String(await updatesCount()));
                 ctx.record('the-hidden-tick-still-counts-and-enables-update-selected-1', /Update Selected \(1\)/.test(await updateButton().innerText()) && await updateButton().isEnabled(), await updateButton().innerText());
                 await manager.getByText('Select all', { exact: true }).click();
-                ctx.record('select-all-ticks-only-what-is-shown', await until(async () => updateButton().innerText({ timeout: 1000 }).then(t => t.includes(`Update Selected (${NUGET_ORG_UPDATES + 1})`)), 10), await updateButton().innerText());
+                ctx.record('select-all-ticks-only-what-is-shown', await until(async () => updateButton().innerText({ timeout: 1000 }).then(t => t.includes(`Update Selected (${nugetOrgUpdates + 1})`)), 10), await updateButton().innerText());
                 await manager.getByText('Select all', { exact: true }).click();
                 ctx.record('select-all-again-unticks-what-is-shown-the-hidden-tick-stays', await until(async () => /Update Selected \(1\)/.test(await updateButton().innerText({ timeout: 1000 })), 10), await updateButton().innerText());
                 await chooseSource('All');
-                await until(async () => await updatesCount() === NUGET_ORG_UPDATES + 1, 10);
+                await until(async () => await updatesCount() === nugetOrgUpdates + 1, 10);
                 await tickPrivLib();
                 ctx.record('unticking-privlib-by-hand-ends-the-selection', await until(async () => (await updateButton().innerText({ timeout: 1000 })).trim() === 'Update Selected' && !(await updateButton().isEnabled({ timeout: 1000 })), 10), await updateButton().innerText());
                 await pack(ctx, '3.0.0');
