@@ -686,6 +686,7 @@
   "Failed to update all {0} packages": "Failed to update all {0} packages",
   "Failed to update all {0} packages: {1}": "Failed to update all {0} packages: {1}",
   "Failed to update namespace in '{0}'": "Failed to update namespace in '{0}'",
+  "Fast up to date check": "Fast up to date check",
   "File": "File",
   "File Name": "File Name",
   "File nesting": "File nesting",

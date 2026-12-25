@@ -686,6 +686,7 @@
   "Failed to update all {0} packages": "无法更新全部 {0} 个包",
   "Failed to update all {0} packages: {1}": "无法更新全部 {0} 个包：{1}",
   "Failed to update namespace in '{0}'": "无法更新“{0}”中的命名空间",
+  "Fast up to date check": "快速最新检查",
   "File": "文件",
   "File Name": "文件名",
   "File nesting": "文件嵌套",
