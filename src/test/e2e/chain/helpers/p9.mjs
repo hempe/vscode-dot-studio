@@ -212,3 +212,28 @@ export async function openAndSend(ctx, name) {
     if (!await ctx.waitFor(async () => await lens.count() > 0, 20)) throw new Error(`${name}: no "Send request" lens`);
     await lens.first().click();
 }
+
+/**
+ * Picks a menu item of the row (a locator) that opens a quick pick, until the pick shows a row matching `expected`; the pick's rows then
+ * (lib.mjs quickItems). In the full web lane on Linux (51fd3d33) Add > Service Reference... on a window just launched ran the action
+ * (the log has it) but no quick pick was there 15 s later: it closed again or never showed. The menu is opened and picked again (at most
+ * `attempts` times; Escape first closes what may be left); the action only asks, so running it again changes nothing.
+ */
+export async function menuQuickPick(L, win, row, path, expected, attempts = 3, seconds = 15) {
+    const widget = win.locator('.quick-input-widget');
+    for (let attempt = 1; ; attempt++) {
+        await L.contextMenuOn(win, row, path);
+        let items = [];
+        const deadline = Date.now() + seconds * 1000;
+        while (Date.now() < deadline) {
+            if (await widget.isVisible().catch(() => false)) {
+                items = await L.quickItems(win);
+                if (items.some(item => expected.test(item))) return items;
+            }
+            await win.waitForTimeout(250);
+        }
+        if (attempt >= attempts) throw new Error(`no quick pick with ${expected} after ${path.join(' > ')} (${attempts} times; last rows ${JSON.stringify(items)})`);
+        await win.keyboard.press('Escape');
+        await widget.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    }
+}
