@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0
+Unreleased.
+### Known issues
+- **.NET 11 projects: CS8795 in the editor for `[LoggerMessage]` methods** ([#221](https://github.com/hempe/vscode-dot-studio/issues/221)): the C# extension's language server runs on .NET 10 and can't load the source generators of .NET 11, so the editor (Problems, Error List) reports a partial method without its implementation that the build doesn't have. Building and running are not affected. Not ours to fix; it is on our list of fixes to contribute upstream.
+
 ## 1.9.0
 Pre-release.
 ### Added
