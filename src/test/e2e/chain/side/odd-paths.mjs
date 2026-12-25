@@ -436,7 +436,7 @@ export default {
         {
             id: `${ID}.10`, title: 'Contoso opened through a link: the build\'s two warnings in the Error List by the linked path (#190)', budget: 900,
             tour: {
-                do: `Make a link \`${LINK}\` to the folder (a junction on Windows) and open it (**File: Open Folder...**); **Ctrl+Shift+B**; **Show Error List**; double-click CS0168; Quick Open Orders${sep}Order.cs.`,
+                do: `Make a link \`${LINK}\` to the folder (a junction on Windows) and open it (**File: Open Folder...**); **Ctrl+Shift+B**; **Show Error List**; double-click CS0168; Quick Open Orders/Order.cs.`,
                 expect: 'CS0168 and CS8602 only, both in Shop.Core with paths relative to it and full paths through the link; the tree marks the nodes; the double-click opens Order.cs at line 15, Quick Open shows the same editor.',
                 doc: 'docs/error-list.md',
             },
