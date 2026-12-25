@@ -202,11 +202,22 @@ export const responseTabText = async (win, source) => (await win.locator('.edito
 /** Opens `name` by Quick Open and clicks its first "Send request" lens */
 export async function openAndSend(ctx, name) {
     const { win, L } = ctx;
-    await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
-    await win.keyboard.press('Control+p');
-    if (!await L.quickInput(win)) throw new Error('Quick Open did not open');
-    await win.keyboard.type(name);
-    await L.pickQuick(win, new RegExp(`^${name.replace(/\./g, '\\.')}\\b`));
+    // A file written just before: Quick Open's file search may not know it yet ("No matching results" for big.http in the full web
+    // lane on Linux, P9-fix run 1). Quick Open is closed and opened again, which searches again (at most 3 times)
+    for (let attempt = 1; ; attempt++) {
+        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
+        await win.keyboard.press('Control+p');
+        if (!await L.quickInput(win)) throw new Error('Quick Open did not open');
+        await win.keyboard.type(name);
+        try {
+            await L.pickQuick(win, new RegExp(`^${name.replace(/\./g, '\\.')}\\b`), attempt < 3 ? 10 : 15);
+            break;
+        } catch (e) {
+            if (attempt >= 3) throw e;
+            await win.keyboard.press('Escape');
+            await win.locator('.quick-input-widget').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+        }
+    }
     await win.locator('.tab.active', { hasText: name }).waitFor({ timeout: 15000 });
     const lens = sendRequestLenses(win);
     if (!await ctx.waitFor(async () => await lens.count() > 0, 20)) throw new Error(`${name}: no "Send request" lens`);
