@@ -53,6 +53,10 @@ function logText(ctx, namePart) {
     walk(join(ctx.ws.work, 'profile', 'logs'));
     return out.join('\n');
 }
+/** The C# steps' files, written again when a reset after a failed step took them out (3.40 writes them first) */
+function csharpFiles(ctx) {
+    for (const [path, text] of Object.entries(CSHARP_FILES)) if (!existsSync(ctx.at(path))) writeFileSync(ctx.at(path), text);
+}
 const serverFilter = ctx => ctx.at('.vs', 'Contoso', 'Contoso.slnf');
 const settingsPath = ctx => ctx.at('.vscode', 'settings.json');
 
@@ -244,6 +248,7 @@ export default {
             tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'The build task builds a .slnf of Shop.Core and Shop.Web; 0 errors; no project line of Shop.Worker or the tests.', doc: 'docs/building.md' },
             run: async ctx => {
                 await fresh(ctx);
+                csharpFiles(ctx);
                 await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
                 await ctx.win.keyboard.press('Control+Shift+b');
                 let text = '';
@@ -265,6 +270,7 @@ export default {
             tour: { do: 'In **UsesCore.cs** put the cursor on **ProductDto**, press **F12**.', expect: 'Product.cs of Shop.Core opens.', doc: 'docs/solution-explorer.md' },
             run: async ctx => {
                 await fresh(ctx);
+                csharpFiles(ctx);
                 const { cursorOnName } = await import('../../lib-refactor.mjs');
                 const active = async () => (await ctx.win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim();
                 let landed = false;
@@ -283,6 +289,7 @@ export default {
             tour: { do: 'Open the Problems panel (**Ctrl+Shift+M**), filter by CoreWarning.cs, then WorkerWarning.cs.', expect: 'CS0168 of CoreWarning.cs is listed; nothing of WorkerWarning.cs.', doc: 'docs/solution-explorer.md' },
             run: async ctx => {
                 await fresh(ctx);
+                csharpFiles(ctx);
                 const win = ctx.win;
                 await win.keyboard.press('Control+Shift+m');
                 // The panel's list draws only the rows in view: its filter narrows it to one file's entries
@@ -309,6 +316,7 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
+                csharpFiles(ctx);
                 const tree = await ctx.tree();
                 const filter = serverFilter(ctx);
                 await ctx.L.contextMenu(ctx.win, tree, 'Contoso', ['Show Unloaded Projects']);
