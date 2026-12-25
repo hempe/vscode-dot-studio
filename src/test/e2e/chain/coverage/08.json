@@ -5,16 +5,11 @@
   "resx-editor:Strings.resx opens in the resource editor": "step:8.4/columns",
   "resx-editor:Bye in fr is marked missing": "step:8.4/missing-marked",
   "http-client:Focus on Endpoints Explorer View opens it": "step:8.5/endpoints",
-  "scaffolding-more:Shop.Blazor has Razor Component and Razor Components using Entity Framework (CRUD) and the endpoints": "step:8.20/every-category",
-  "scaffolding-more:the endpoint class follows the model": "step:8.21/customer-endpoints",
-  "scaffolding-more:Enable OpenAPI is on": "step:8.21/customer-endpoints",
   "grpc:in a web project Both is preselected": "step:8.8/added-from-the-url",
   "grpc:the reference is added#2": "step:8.8/added-from-the-url",
   "grpc:the item has <SourceUrl>": "step:8.8/added-from-the-url",
   "grpc:Update downloads the file again and says so": "step:8.8/updated",
   "grpc:Remove on remote.proto asks": "step:8.8/removed",
   "grpc:and remote.proto stays on disk": "step:8.8/removed",
-  "service-reference-config:the address and the namespace (`*, X`)": "step:8.26/stored-values",
-  "ef-reverse-engineer:SQLite has Browse... for the database file": "step:8.28/sqlite-connection",
-  "ef-reverse-engineer:the DbContext is named after shop.db, the namespace is the project's": "step:8.30/options"
+  "service-reference-config:the address and the namespace (`*, X`)": "step:8.26/stored-values"
 }

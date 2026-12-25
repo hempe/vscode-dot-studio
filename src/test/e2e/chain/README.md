@@ -303,6 +303,18 @@ versions nuget.org offers change, so the NuGet images change with them. A releas
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=4,7,8,S-ef6 PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
 ```
 
+The old Publish, scaffolding and Entity Framework checks (migration package P10) are moved in nearly as they were, each `check(...)` a
+`rec` of its label (`helpers/p10.mjs`: the slug is made from the label, so a step declares, records and maps the same text):
+`scenario/08c-publish.mjs` goes on with chapter 8 (8.35-8.45: folder profiles through the form, a profile made in Visual Studio, FTP,
+Delete existing files only inside the solution's folder, Azure App Service against chapter 8's stand-in, which moved into
+`helpers/p10.mjs`). The side tours each have a folder of their own, because the Entity Framework forms remember their choices per
+solution in the workspace state: `side/entity-framework.mjs` (S-entity-framework: every EF Core form, dotnet-ef installed through the
+question), `side/ef-library-startup.mjs` (S-ef-library-startup: a library as the startup project, #135), `side/reverse-engineer.mjs`
+(S-reverse-engineer: Reverse Engineer from a SQLite database, Refresh from Database), `side/scaffolding.mjs` (S-scaffolding: every
+scaffolder, Identity, a new DbContext with PostgreSQL and SQL Server, a net8.0 project, which needs the ASP.NET Core 8 runtime) and
+`side/scaffolding-more.mjs` (S-scaffolding-more: Razor View, the minimal API endpoints, Razor Components); `side/ef6.mjs` goes on
+with S-ef6.3-S-ef6.7 (Enable Migrations' Run, Add Migration, the script, a project with both Entity Frameworks).
+
 ## Chapters 5, 6 and 9 (CM4)
 
 `scenario/05-project-settings.mjs`, `scenario/06-tests.mjs` and `scenario/09-refactorings.mjs` start from chapter 2's checkpoint with the
