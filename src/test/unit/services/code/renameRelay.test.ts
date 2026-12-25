@@ -39,6 +39,7 @@ jest.mock('vscode', () => ({
         onDidChangeActiveTextEditor: (listener: (editor: any) => void) => { env.editorListeners.push(listener); return { dispose() { } }; },
     },
     extensions: { getExtension: (id: string) => env.extensions.get(id) },
+    env: { uriScheme: 'vscode' },
     workspace: {
         textDocuments: [],
         onDidOpenTextDocument: (listener: (document: any) => void) => { env.openListeners.push(listener); return { dispose() { } }; },

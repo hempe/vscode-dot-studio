@@ -24,7 +24,7 @@ jest.mock('vscode', () => ({
             return items.find(i => i === env.warningChoice);
         },
     },
-    env: { openExternal: async (uri: { toString(): string }) => { env.opened.push(uri.toString()); return true; } },
+    env: { uriScheme: 'vscode', openExternal: async (uri: { toString(): string }) => { env.opened.push(uri.toString()); return true; } },
     Uri: { parse: (value: string) => ({ toString: () => value }) },
     debug: { registerDebugConfigurationProvider: () => ({ dispose: () => undefined }) },
 }), { virtual: true });
@@ -226,7 +226,7 @@ describe('netcoredbg of the Open VSX C# extension (#192)', () => {
             expect(env.errors).toHaveLength(0);
         });
 
-        onUnix("Microsoft's C# extension is the debugger: the Open VSX one's files are not checked", async () => {
+        onUnix("Microsoft's C# extension is the debugger (both installed, in Microsoft's VS Code): the Open VSX one's files are not checked", async () => {
             env.installed[OPEN_VSX] = extension('o', 0o644, machO(X86_64));
             env.installed[MICROSOFT] = extension('m', 0o644, machO(X86_64));
             await checkNetcoredbg();

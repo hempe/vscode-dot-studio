@@ -1,9 +1,10 @@
 const installed: Record<string, { id: string; isActive: boolean }> = {};
+const editor = { uriScheme: 'vscode' };
 jest.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => installed[id] },
     workspace: { getConfiguration: () => ({ get: () => undefined }) },
     window: {},
-    env: {},
+    env: { get uriScheme() { return editor.uriScheme; } },
 }), { virtual: true });
 
 import { csharpExtensionInUse, startCSharpExtension } from '../../../../services/shared/csharpExtensionCheck';
@@ -17,10 +18,14 @@ describe('csharpExtensionInUse', () => {
         expect(csharpExtensionInUse()?.id).toBe('muhammad-sammy.csharp');
     });
 
-    it('takes Microsoft\'s first when none runs yet, and the only one installed', () => {
+    it('takes the one for the editor first when none runs yet (Microsoft\'s in VS Code, the Open VSX one elsewhere), and the only one installed', () => {
         installed['ms-dotnettools.csharp'] = { id: 'ms-dotnettools.csharp', isActive: false };
         installed['muhammad-sammy.csharp'] = { id: 'muhammad-sammy.csharp', isActive: false };
         expect(csharpExtensionInUse()?.id).toBe('ms-dotnettools.csharp');
+        // Code - OSS, VSCodium: Microsoft's debugger refuses to run there; starting it first made it win (probe/both-csharp-extensions)
+        editor.uriScheme = 'code-oss';
+        expect(csharpExtensionInUse()?.id).toBe('muhammad-sammy.csharp');
+        editor.uriScheme = 'vscode';
         delete installed['ms-dotnettools.csharp'];
         expect(csharpExtensionInUse()?.id).toBe('muhammad-sammy.csharp');
         delete installed['muhammad-sammy.csharp'];

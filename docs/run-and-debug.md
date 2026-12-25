@@ -141,6 +141,8 @@ The debugger of the Open VSX C# extension (`muhammad-sammy.csharp`, used in VSCo
 
 Console input does not reach such a program; for an app that reads from the keyboard use F5. With Microsoft's C# extension, its debugger runs without debugging itself.
 
+**Keep one C# extension.** With both turned on, only one runs in a window, and which one can change with every start; a message says which one to keep for your editor (see [Troubleshooting](troubleshooting.md#c-editing-and-debugging)).
+
 ## Fast up-to-date check
 
 Like Visual Studio, the extension skips the build before a start when nothing changed since the last successful build. F5 then starts at once, also in a large solution, where `dotnet build` alone needs seconds to find out it has nothing to do (since 1.9.0).

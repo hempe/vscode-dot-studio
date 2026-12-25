@@ -60,6 +60,13 @@ With several VS Code profiles of which only some have it installed, the extensio
 
 The message shows only in a folder with a solution or project file (or once a C# file is opened). An `.xml` or `.http` file also starts this extension, and in a folder without .NET files it neither shows the message nor starts the C# extension.
 
+**"Both C# extensions are turned on" / F5 uses the other debugger, or starts nothing.** With `ms-dotnettools.csharp` and `muhammad-sammy.csharp` both turned on, only one of them runs in a window: the one VS Code starts first. The other fails to start (its log says "command 'csharp.listProcess' already exists"). Which one comes first can change from one start to the next, for example when a C# file is open as the window opens. What you then see:
+
+- **In Microsoft's VS Code**, when the Open VSX one wins, F5 runs its debugger (netcoredbg): the app's output goes to the Debug Console, and the launch profile's environment variables and arguments are not applied.
+- **In VSCodium, Code - OSS and other editors**, when Microsoft's wins, F5 starts nothing. The Debug Console says "Unable to start debugging. .NET Debugging is supported only in Microsoft versions of VS Code".
+
+This extension starts the C# extension for the editor first (Microsoft's in VS Code, the Open VSX one elsewhere), but VS Code can start the other one before it. So a message says once which one to keep. **Show** opens the page of the other one, where **Disable** turns it off. Then reload the window.
+
 **"F5 can't start: the debugger of the C# extension muhammad-sammy.csharp (netcoredbg) is not executable" (macOS).** The Open VSX C# extension's macOS builds (11.10.5, Apple silicon and Intel) install their debugger without the execute permission, so F5 starts nothing and says nothing ([#192](https://github.com/hempe/vscode-dot-studio/issues/192)).
 
 The debugger is `.debugger/netcoredbg/netcoredbg` in the extension's folder (`~/.vscode-oss/extensions/muhammad-sammy.csharp-<version>-darwin-arm64` in VSCodium).

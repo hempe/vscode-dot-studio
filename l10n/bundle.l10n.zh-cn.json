@@ -231,6 +231,7 @@
   "Block Updates": "阻止更新",
   "Block updates of {0} for every project that uses it?": "要为所有使用 {0} 的项目阻止其更新吗？",
   "Blocking updates of {0}...": "正在阻止 {0} 的更新...",
+  "Both C# extensions are turned on: {0} and {1}. Only one of them runs in a window, and which one can change with every start, so F5 may use the other debugger or not start at all. Keep {0}, the one for this editor, and turn off {1}.": "两个 C# 扩展都已启用：{0} 和 {1}。一个窗口中只有其中一个能运行，而且每次启动时可能换成另一个，因此 F5 可能使用另一个调试器，或者根本无法启动。请保留适用于此编辑器的 {0}，并禁用 {1}。",
   "Break When Thrown": "引发时中断",
   "Brings analyzers or source generators, which the compiler runs.": "带来编译器会运行的分析器或源生成器。",
   "Browse": "浏览",

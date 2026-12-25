@@ -231,6 +231,7 @@
   "Block Updates": "Block Updates",
   "Block updates of {0} for every project that uses it?": "Block updates of {0} for every project that uses it?",
   "Blocking updates of {0}...": "Blocking updates of {0}...",
+  "Both C# extensions are turned on: {0} and {1}. Only one of them runs in a window, and which one can change with every start, so F5 may use the other debugger or not start at all. Keep {0}, the one for this editor, and turn off {1}.": "Both C# extensions are turned on: {0} and {1}. Only one of them runs in a window, and which one can change with every start, so F5 may use the other debugger or not start at all. Keep {0}, the one for this editor, and turn off {1}.",
   "Break When Thrown": "Break When Thrown",
   "Brings analyzers or source generators, which the compiler runs.": "Brings analyzers or source generators, which the compiler runs.",
   "Browse": "Browse",

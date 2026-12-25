@@ -245,6 +245,40 @@ describe('checkCSharpExtension', () => {
         expect(env.commands).toEqual([]);
     });
 
+    // probe/both-csharp-extensions: only the C# extension VS Code starts first runs, and that changes between starts (F5 ran netcoredbg in
+    // Microsoft's VS Code, or started nothing in Code - OSS, where Microsoft's debugger refuses to run)
+    describe('with both C# extensions turned on', () => {
+        beforeEach(() => { env.installed = ['ms-dotnettools.csharp', 'muhammad-sammy.csharp']; });
+
+        test.each([
+            ['vscode', 'ms-dotnettools.csharp', 'muhammad-sammy.csharp'],
+            ['vscodium', 'muhammad-sammy.csharp', 'ms-dotnettools.csharp'],
+        ])('in %s says to keep %s and turn off %s; Show opens the page of the one to turn off', async (uriScheme, keep, turnOff) => {
+            env.uriScheme = uriScheme;
+            env.choice = 'Show';
+            await checkCSharpExtension(context());
+            expect(env.warnings).toEqual([
+                `Both C# extensions are turned on: ${keep} and ${turnOff}. Only one of them runs in a window, and which one can change with every start, so F5 may use the other debugger or not start at all. Keep ${keep}, the one for this editor, and turn off ${turnOff}.`,
+            ]);
+            expect(env.commands).toEqual([['extension.open', turnOff]]);
+        });
+
+        test("Don't Show Again ends it, and the other warnings' Don't Show Again does not", async () => {
+            state = new Map([['shinobi.csharpExtensionCheck.dismissed', true]]);
+            env.choice = "Don't";
+            await checkCSharpExtension(context());
+            await checkCSharpExtension(context());
+            expect(env.warnings).toHaveLength(1);
+            expect(env.commands).toEqual([]);
+        });
+
+        test.each(['ms-dotnettools.csharp', 'muhammad-sammy.csharp'])('says nothing with only %s', async id => {
+            env.installed = [id];
+            await checkCSharpExtension(context());
+            expect(env.warnings).toEqual([]);
+        });
+    });
+
     describe('with ReSharper for VS Code', () => {
         test.each(['ms-dotnettools.csharp', 'muhammad-sammy.csharp'])('says nothing next to %s', async id => {
             env.installed = ['JetBrains.resharper-code', id];
