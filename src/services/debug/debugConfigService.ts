@@ -6,7 +6,7 @@ import { logger } from '../../core/logger';
 import { parseJsonc, removeArrayItems, upsertArrayItem } from '../../core/jsonc';
 import { activeProjectBuild } from '../build/activeBuild';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
-import { runTask } from '../build/runTask';
+import { runBuildTask } from '../build/upToDate/fastUpToDate';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { BuildConfiguration } from '../build/buildConfiguration';
 import { checkDevCertificateBeforeStart } from './devCert/devCertCheck';
@@ -437,7 +437,7 @@ export class DebugConfigService {
         const framework = startupState.project() === projectPath ? startupState.framework() ?? undefined : undefined;
         const { config, buildProperties } = await this.launchConfiguration(projectPath, workspaceFolder.uri.fsPath, framework, profile, undefined, undefined, noDebug ? 'run' : 'debug', true);
 
-        const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: projectPath, ...(buildProperties.length > 0 && { properties: buildProperties }) }));
+        const exitCode = await runBuildTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: projectPath, ...(buildProperties.length > 0 && { properties: buildProperties }) }));
         if (exitCode !== 0) {
             vscode.window.showErrorMessage(t('{0} was not started, its build failed. See the Problems panel.', projectName));
             return;

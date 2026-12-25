@@ -390,6 +390,7 @@
       "checks": [
         "src/test/e2e/check-configuration-*.mjs",
         "src/test/e2e/check-broken-build.mjs",
+        "src/test/e2e/check-fast-up-to-date.mjs",
         "src/test/e2e/check-solution-platform.mjs",
         "src/test/e2e/check-tree-configuration.mjs",
         "src/test/e2e/check-global-json.mjs",

@@ -59,6 +59,7 @@
   "check-external-changes.mjs": 5,
   "check-external-wwwroot.mjs": 15,
   "check-f5-web-profile.mjs": 3,
+  "check-fast-up-to-date.mjs": 12,
   "check-failed-evaluation.mjs": 4,
   "check-file-nesting.mjs": 4,
   "check-finding-solutions.mjs": 7,

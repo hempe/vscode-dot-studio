@@ -77,6 +77,7 @@ How the builds the extension starts run MSBuild.
 | Setting | Default | |
 |---|---|---|
 | `shinobi.build.emitGeneratedFiles` | `true` | Builds started by this extension write what source generators produce, so Dependencies > Analyzers can show it. Off: builds write nothing extra, and generators show no files |
+| `shinobi.build.fastUpToDateCheck` | `true` | Visual Studio's fast up-to-date check: F5, Ctrl+F5, Build and Start New Instance skip `dotnet build` while nothing the build reads changed since it last succeeded; off: every start and Build runs `dotnet build`. See [Run & Debug](run-and-debug.md#fast-up-to-date-check) |
 | `shinobi.build.maxCpuCount` | (empty: MSBuild's default, one per core) | How many projects build at the same time (`-maxCpuCount`), like Visual Studio's "Maximum number of parallel project builds"; for every build the extension starts (Build, Rebuild, Clean, Pack, Publish, before F5 and before tests) |
 | `shinobi.build.reuseNodes` | `true` | Keep MSBuild's worker processes for the next build (`-nodeReuse`), as Visual Studio does; off: they end with each build. The MSBuild queries the extension runs by itself (what a project contains, its analyzers, test projects) never keep them, nor does the build before a test run (so **Cancel** in the Testing view reaches every process of the build) |
 

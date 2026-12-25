@@ -9,6 +9,7 @@ import { solutionPathSpeller } from './services/solution/solutionPathSpeller';
 import { activeSolutionFiles } from './services/diagnostics/solutionFiles';
 import { IconThemeService } from './services/shared/iconThemeService';
 import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTaskProvider';
+import { registerFastUpToDate } from './services/build/upToDate/fastUpToDate';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
 import { ErrorListStatusBar } from './services/diagnostics/errorListStatusBar';
 import { ERROR_LIST_COMMAND_PREFIX } from './core/contextMenus';
@@ -371,6 +372,9 @@ export function activate(context: vscode.ExtensionContext) {
             }
         })
     );
+
+    // Visual Studio's fast up-to-date check: F5 and Build skip a build that has nothing to do (#162)
+    registerFastUpToDate(context);
 
     // The startup project: what makes its Startup configuration stale, the tree's bold project, the status bar (Visual Studio's start button)
     const startupStatusBar = registerStartup(context.subscriptions, {

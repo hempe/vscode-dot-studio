@@ -1660,6 +1660,30 @@
         "failed-evaluation:after a long collapse and deleting global.json, expanding ItemsApp ends without Old.cs (and with the Linked folder the evaluation brings)"
       ]
     },
+    "fast-up-to-date": {
+      "file": "src/test/e2e/check-fast-up-to-date.mjs",
+      "ids": [
+        "fast-up-to-date:port ${PORT} (Shop.Web's profile in this run) is free before the run",
+        "fast-up-to-date:the build of Shop.Core was checked",
+        "fast-up-to-date:the build of Shop.Core ended",
+        "fast-up-to-date:${label}: the app answers on ${PROFILE_URL}",
+        "fast-up-to-date:${label}: the app ended",
+        "fast-up-to-date:${label}: the debug session ended",
+        "fast-up-to-date:the first Build builds (no build was recorded)",
+        "fast-up-to-date:its success was recorded",
+        "fast-up-to-date:the second Build is skipped: up to date",
+        "fast-up-to-date:the log says why, per project",
+        "fast-up-to-date:no build ran",
+        "fast-up-to-date:the status bar says \"Build skipped: Shop.Core is up to date\"",
+        "fast-up-to-date:after a change Build builds again, naming the file",
+        "fast-up-to-date:the first F5 builds Shop.Web (its own build was not recorded yet)",
+        "fast-up-to-date:the first F5's build was recorded",
+        "fast-up-to-date:the second F5 skips the build: up to date",
+        "fast-up-to-date:the second F5 ran no build",
+        "fast-up-to-date:the third F5, after the app wrote shop.db into its folder, skips the build too",
+        "fast-up-to-date:with the setting off F5 builds and the check says nothing"
+      ]
+    },
     "file-nesting": {
       "file": "src/test/e2e/check-file-nesting.mjs",
       "ids": [

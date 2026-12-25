@@ -36,6 +36,8 @@ export const Settings = {
         const count = build.get<number | null>('maxCpuCount', null);
         return { maxCpuCount: count ?? undefined, reuseNodes: build.get<boolean>('reuseNodes', true) };
     },
+    /** Visual Studio's fast up-to-date check: F5 and Build skip `dotnet build` while nothing it reads changed since its last success (#162) */
+    fastUpToDateCheck: () => vscode.workspace.getConfiguration('shinobi.build').get<boolean>('fastUpToDateCheck', true),
     /** Builds write the source generators' output (Dependencies > Analyzers) */
     emitGeneratedFiles: () => vscode.workspace.getConfiguration('shinobi.build').get<boolean>('emitGeneratedFiles', true),
     /** Discover tests again after every build */

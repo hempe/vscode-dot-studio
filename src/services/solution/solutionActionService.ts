@@ -5,6 +5,7 @@ import { SolutionService } from './solutionService';
 import { NodeId, NodeIdService } from './nodeIdService';
 import { ProjectActionCmd } from '../../types/commands/project-action';
 import { createDotnetTask, DotnetTaskAction, DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
+import { fastUpToDate } from '../build/upToDate/fastUpToDate';
 import { manageUserSecrets } from '../project/userSecrets';
 import { openLaunchSettings } from '../debug/launchSettings';
 import { UnloadedVisibility } from './unloadedVisibility';
@@ -546,7 +547,12 @@ export class SolutionActionService {
                 return;
             }
 
-            await vscode.tasks.executeTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action, target: targetPath }));
+            const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action, target: targetPath });
+            // Build skips a solution or project that is up to date (fast up-to-date check, #162)
+            if (action === 'build' && await fastUpToDate()?.skip(task)) {
+                return;
+            }
+            await vscode.tasks.executeTask(task);
             log.info(`Started ${action} task for ${targetPath}`);
         } catch (error) {
             log.error(`Error during ${action}:`, error);

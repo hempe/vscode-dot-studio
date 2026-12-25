@@ -175,6 +175,7 @@
   "command.shinobi.solutionExplorer.viewOpenApiGeneratedCode.title": "View Generated Code",
   "command.shinobi.startupProjects.open.title": "Configure Startup Projects...",
   "config.shinobi.build.emitGeneratedFiles.markdownDescription": "Builds started by this extension write what source generators produce (`EmitCompilerGeneratedFiles`), so *Dependencies > Analyzers* can show it. Off: builds write nothing extra and generators show no files.",
+  "config.shinobi.build.fastUpToDateCheck.markdownDescription": "Visual Studio's *fast up-to-date check*: F5, Ctrl+F5 and Build skip `dotnet build` while nothing the build reads (project files, sources, `Directory.Build.*`, packages, referenced projects) changed since its last success. The reasons are in *Output > Shinobi .NET Studio*. Off: every start and Build runs `dotnet build`.",
   "config.shinobi.build.maxCpuCount.markdownDescription": "How many projects build at the same time (`-maxCpuCount`), like Visual Studio's *Maximum number of parallel project builds*. Empty: MSBuild's default, one per core. For every build the extension starts: Build, Rebuild, Clean, Pack, Publish, the build before F5 and before tests.",
   "config.shinobi.build.reuseNodes.markdownDescription": "Keep MSBuild's worker processes alive for the next build (`-nodeReuse`), as Visual Studio does: builds start faster. Off: they end with each build (they hold no files open between builds).",
   "config.shinobi.codeCleanup.severity.enumDescription.0": "Apply the style fixes the .editorconfig sets to suggestion, warning or error",

@@ -240,6 +240,7 @@
   "Build": "生成",
   "Build Action": "生成操作",
   "Build and Run": "生成并运行",
+  "Build skipped: {0} is up to date": "已跳过生成：{0} 已是最新",
   "Build {0}": "生成 {0}",
   "Building {0} failed; nothing was generated. The output \"Shinobi .NET Studio: Service References\" shows the errors.": "生成 {0} 失败；未生成任何内容。输出“Shinobi .NET Studio: Service References”中显示了错误。",
   "Building {0}...": "正在生成 {0}...",

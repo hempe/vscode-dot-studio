@@ -141,6 +141,52 @@ The Open VSX C# extension (`muhammad-sammy.csharp`, VSCodium, Cursor, Windsurf) 
 
 Console input does not reach such a program; for an app that reads from the keyboard use F5. With Microsoft's C# extension, its debugger runs without debugging itself.
 
+## Fast up-to-date check
+
+Like Visual Studio, the extension skips the build before a start when nothing changed since the last successful build. F5 then starts at once, also in a large solution, where `dotnet build` alone needs seconds to find out it has nothing to do (since 1.9.0).
+
+It applies to:
+- **F5** and **Ctrl+F5** on the `Startup` configuration (its `StartupPreBuild` task),
+- **Build** on the solution or a project in the Solution Explorer, and **Build Selection**,
+- **Debug > Start New Instance** and **Start Without Debugging**.
+
+**Rebuild**, **Clean**, a startup profile with several projects and the tasks you run yourself (Ctrl+Shift+B, **Tasks: Run Task**) always run `dotnet build`.
+
+### How it decides
+
+A build is up to date when the same build (same project, configuration, framework and options) succeeded before and, for the project and every project it references:
+- no file in the project's folder changed, was added or removed (`bin`, `obj`, `node_modules` and folders starting with `.` are left out),
+- no `Directory.Build.props`/`.targets`, `Directory.Packages.props`, `global.json` or `NuGet.config` in a folder above changed, appeared or went away,
+- no file the project imports, or an item outside its folder (`<Compile Include="..\Shared\*.cs" />`), changed,
+- the restore output (`obj/project.assets.json`) is the same,
+- the output in `bin` is still what the build wrote (a `dotnet clean` or another build there counts),
+- the installed .NET SDKs are the same.
+
+A file counts as changed when its size or time differs. A file saved while the build runs makes the next start build again.
+
+### When it builds anyway
+
+When the extension can't tell, it builds: correctness comes first. This is so for a project that
+- imports a file or has an item whose path uses an MSBuild property other than `$(MSBuildThisFileDirectory)`, `$(MSBuildProjectDirectory)` or `$(ProjectDir)` (for example `$(SolutionDir)`),
+- moves its output out of `bin` and `obj` (`BaseOutputPath`, `UseArtifactsOutput`, `ArtifactsPath`, ...),
+- is not a C#, F# or Visual Basic project,
+
+and for a solution with unloaded projects (it builds through a solution filter).
+
+Files an app writes into its project folder while it runs don't count when they are a database or a log (`.db`, `.sqlite`, `.log`, `.mdf`, with their `-wal`/`-shm` companions) and no MSBuild file of the project names them (by name, `*.db`, or their folder). The SDK makes them items that no build copies, as Visual Studio's check knows from MSBuild. Other files the app writes there (a `logs/log.txt`) make the next start build again; write them elsewhere, for example under `bin`, to keep the gain.
+
+### Seeing why
+
+When a build is skipped, the status bar says *Build skipped: Shop.Web is up to date*. The reason for each project is in **Output > Shinobi .NET Studio**, as in Visual Studio's build output:
+
+```
+Fast up-to-date check of Shop.Web.csproj (12 ms): building
+  Shop.Web is up to date
+  Shop.Core is not up to date: Pricing/Discount.cs changed
+```
+
+To turn it off, set `shinobi.build.fastUpToDateCheck` to `false` (see [Settings](settings.md#build)); Visual Studio's switch is *Don't call MSBuild if a project appears to be up to date*.
+
 ## Blazor WebAssembly
 
 As in Visual Studio, F5 on a Blazor WebAssembly app starts the app, opens a browser and debugs the app's code that runs in the browser: breakpoints in the `@code` of `.razor` components and in the client's `.cs` files hit, with the call stack and variables, next to the server's.

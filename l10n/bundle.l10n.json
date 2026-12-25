@@ -240,6 +240,7 @@
   "Build": "Build",
   "Build Action": "Build Action",
   "Build and Run": "Build and Run",
+  "Build skipped: {0} is up to date": "Build skipped: {0} is up to date",
   "Build {0}": "Build {0}",
   "Building {0} failed; nothing was generated. The output \"Shinobi .NET Studio: Service References\" shows the errors.": "Building {0} failed; nothing was generated. The output \"Shinobi .NET Studio: Service References\" shows the errors.",
   "Building {0}...": "Building {0}...",
