@@ -80,6 +80,11 @@ describe('a package of a private feed, with nuget.org a source too', () => {
         expect(await packageIcon('Company.Core', '1.0.0', undefined, d)).toBe('https://cdn.company.test/core.png');
     });
 
+    it('gives the page an old http:// icon address as https:// (its content security policy loads https and data: images only; check-nuget-manager)', async () => {
+        const d = deps({ found: { 'Old.Pkg': fromAll(['Company']), 'Old.Pkg|Company': fromAll(['Company'], { iconUrl: 'http://go.microsoft.com/fwlink/?LinkID=288859' }) } });
+        expect(await packageIcon('Old.Pkg', '1.0.0', undefined, d)).toBe('https://go.microsoft.com/fwlink/?LinkID=288859');
+    });
+
     it('reads an icon address on the feed itself with the feed\'s credentials (the page has none) and sends the image', async () => {
         const iconUrl = 'https://pkgs.company.test/nuget/v3/flat/company.core/1.0.0/icon';
         const fetchFromSource = jest.fn(async () => PNG);
@@ -149,6 +154,12 @@ describe('the global packages folder (restored packages)', () => {
         expect(await packageIcon('Secret.Lib', '1.0.0', undefined, d)).toBeNull();
         expect(await packageReadme('Secret.Lib', '1.0.0', undefined, d)).toBeNull();
         expect(asked.filter(entry => !entry.startsWith('details'))).toEqual([]);
+    });
+
+    it('a restored package\'s old http:// <iconUrl> goes to the page as https://', async () => {
+        restore('WindowsAzure.Storage', '9.3.3', '<iconUrl>http://go.microsoft.com/fwlink/?LinkID=288890</iconUrl>', {});
+        expect(await packageIcon('WindowsAzure.Storage', '9.3.3', undefined, deps({ globalPackagesFolder: () => root })))
+            .toBe('https://go.microsoft.com/fwlink/?LinkID=288890');
     });
 
     it('is the only place asked for a package no source has', async () => {
