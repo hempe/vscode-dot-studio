@@ -72,7 +72,8 @@ export default {
                 const before = (await loads(ctx)).length;
                 // two solutions in the folder now: the Solution Explorer keeps the one it had (Contoso), it does not ask
                 await reloadWindow(ctx, 'Contoso');
-                const loaded = await ctx.waitFor(async () => /Completed \(re\)load/.test((await csharpLog(ctx)).split(/Loading .*\/Contoso\.slnx/).slice(1).join(''))
+                // the log names the solution with the system's separators (Windows: C:\...\Contoso\Contoso.slnx)
+                const loaded = await ctx.waitFor(async () => /Completed \(re\)load/.test((await csharpLog(ctx)).split(/Loading .*[\\/]Contoso\.slnx/).slice(1).join(''))
                     && (await loads(ctx)).slice(before).some(p => p.endsWith('/Contoso.slnx')), 240, 1000);
                 ctx.record('server-loads-contoso', loaded, (await loads(ctx)).join(', '));
             },
@@ -96,7 +97,7 @@ export default {
                 ctx.record('load-writes-default-solution', await ctx.waitFor(() => settings(ctx)['dotnet.defaultSolution'] === 'Other.slnx', 15), json(settings(ctx)));
                 const loaded = await ctx.waitFor(async () => (await loads(ctx)).slice(loadsBefore).some(p => p.endsWith('/Other.slnx')), 120, 1000);
                 ctx.record('server-loads-other', loaded, `loads: ${(await loads(ctx)).join(', ')}\n${(await csharpLog(ctx)).split('\n').slice(-8).join('\n')}`);
-                await ctx.waitFor(async () => /Completed \(re\)load/.test((await csharpLog(ctx)).split(/Loading .*\/Other\.slnx/).slice(1).join('')), 120, 1000);
+                await ctx.waitFor(async () => /Completed \(re\)load/.test((await csharpLog(ctx)).split(/Loading .*[\\/]Other\.slnx/).slice(1).join('')), 120, 1000);
 
                 // go to definition from a file of the second solution into another of its projects (the server may still be loading: tried again)
                 const { cursorOnName } = await import('../../lib-refactor.mjs');

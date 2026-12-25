@@ -270,7 +270,8 @@ process.stdout.write('RESULT ' + JSON.stringify({ home: process.env.HOME, homedi
 
     it('the checks in Chinese get the isolation too', () => {
         const isolated = importsLib(files);
-        for (const name of ['check-chinese.mjs', 'check-refactorings-chinese.mjs', 'check-language-server-follows.mjs', 'lib/chinese.mjs']) {
+        // the checks still there (they move into the chain one by one); lib/chinese.mjs always
+        for (const name of ['check-chinese.mjs', 'check-refactorings-chinese.mjs', 'lib/chinese.mjs'].filter(name => name === 'lib/chinese.mjs' || files.has(name))) {
             expect([name, isolated.has(name)]).toEqual([name, true]);
         }
     });
