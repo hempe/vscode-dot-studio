@@ -1,0 +1,23 @@
+{
+  "startup-projects-tab:picking Shop.Worker writes the Startup configuration for it into launch.json": "step:7.40/picking-shop-worker-writes-the-startup",
+  "startup-projects-tab:and the status bar says Shop.Worker": "step:7.40/and-the-status-bar-says-shop",
+  "startup-projects-tab:Move up puts Shop.Worker above Shop.Web": "step:7.41/move-up-puts-shop-worker-above",
+  "startup-projects-tab:Apply writes Contoso.slnLaunch": "step:7.41/apply-writes-contoso-slnlaunch",
+  "startup-projects-tab:with the profile Startup": "step:7.41/with-the-profile-startup",
+  "startup-projects-tab:Shop.Worker first, Start without debugging; then Shop.Web, Start, DebugTarget https (Visual Studio's keys)": "step:7.41/shop-worker-first-start-without-debugging",
+  "startup-projects-tab:paths relative to the solution with backslashes, as Visual Studio writes them": "step:7.41/paths-relative-to-the-solution-with",
+  "startup-projects-tab:\"Unsaved changes\" goes away": "step:7.41/unsaved-changes-goes-away",
+  "startup-projects-tab:and no .slnLaunch.user was written": "step:7.41/and-no-slnlaunch-user-was-written",
+  "startup-projects-tab:a name another profile has (in another case) is refused in the page": "step:7.42/a-name-another-profile-has-in",
+  "startup-projects-tab:and Apply is disabled": "step:7.42/and-apply-is-disabled",
+  "startup-projects-tab:an empty name too: \"Give the profile a name.\"": "step:7.42/an-empty-name-too-give-the",
+  "startup-projects-tab:the Share box is unticked for a new profile": "step:7.42/the-share-box-is-unticked-for",
+  "startup-projects-tab:Apply writes it to Contoso.slnLaunch.user": "step:7.42/apply-writes-it-to-contoso-slnlaunch",
+  "startup-projects-tab:Contoso.slnLaunch keeps only Startup": "step:7.42/contoso-slnlaunch-keeps-only-startup",
+  "startup-projects-tab:the list marks Mine \"user file\"": "step:7.42/the-list-marks-mine-user-file",
+  "startup-projects-tab:a renamed profile keeps its projects": "step:7.43/a-renamed-profile-keeps-its-projects",
+  "startup-projects-tab:and there is no Startup profile left": "step:7.43/and-there-is-no-startup-profile",
+  "startup-projects-tab:Delete removes Mine from Contoso.slnLaunch.user": "step:7.43/delete-removes-mine-from-contoso-slnlaunch",
+  "startup-projects-tab:the shared profile stays": "step:7.43/the-shared-profile-stays",
+  "startup-projects-tab:the Single radio goes back to the single Startup configuration (no compound)": "step:7.44/the-single-radio-goes-back-to"
+}

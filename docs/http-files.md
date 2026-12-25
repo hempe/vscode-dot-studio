@@ -1,6 +1,10 @@
 # .http files and Endpoints Explorer
 
-Visual Studio's `.http` file editor and its Endpoints Explorer: send the requests of a `.http` file from the editor and see the response beside it, and list the endpoints of a web project to write requests for them. The format is Visual Studio's (see Microsoft's [Use .http files](https://learn.microsoft.com/aspnet/core/test/http-files)), so a `.http` file the team uses in Visual Studio works the same here. No other extension is needed; the REST Client extension (`humao.rest-client`) has a dialect of its own and is not needed for these files. With REST Client installed too, both put their links above each request: a message says so once per window and opens REST Client's page, where **Disable (Workspace)** turns it off for this workspace (**Don't Show Again** keeps the message away).
+Visual Studio's `.http` file editor and its Endpoints Explorer: send the requests of a `.http` file from the editor and see the response beside it, and list the endpoints of a web project to write requests for them.
+
+The format is Visual Studio's (see Microsoft's [Use .http files](https://learn.microsoft.com/aspnet/core/test/http-files)), so a `.http` file the team uses in Visual Studio works the same here.
+
+No other extension is needed; the REST Client extension (`humao.rest-client`) has a dialect of its own and is not needed for these files. With REST Client installed too, both put their links above each request. A message says so once per window and opens REST Client's page, where **Disable (Workspace)** turns it off for this workspace (**Don't Show Again** keeps the message away).
 
 The `.http` support works in any folder, also without a solution or a C# extension: it loads when the first `.http` or `.rest` file opens.
 
@@ -8,7 +12,10 @@ The `.http` support works in any folder, also without a solution or a C# extensi
 
 ## Sending a request
 
-Open a `.http` (or `.rest`) file. A **Send request** link shows above each request; click it, or run **HTTP: Send Request** from the Command Palette for the request at the cursor. The response opens in a read-only tab beside the editor (**Response &lt;file&gt;**, one per `.http` file, replaced by the next response):
+1. Open a `.http` (or `.rest`) file. A **Send request** link shows above each request.
+2. Click it, or run **HTTP: Send Request** from the Command Palette for the request at the cursor.
+
+The response opens in a read-only tab beside the editor (**Response &lt;file&gt;**, one per `.http` file, replaced by the next response):
 
 ```http
 # GET http://localhost:5094/todos/
@@ -25,13 +32,22 @@ Date: Sat, 19 Dec 2026 10:00:00 GMT
 ]
 ```
 
-The first two lines say what was sent and how long the answer took; then the status line, the headers and the body (JSON indented, a body that is not text as its size and type). A request that gets no answer (the app is not running, a wrong port) shows why in the same tab (*No response: ECONNREFUSED* when nothing listens on the port). A request runs with a progress notification that can cancel it. Redirects are followed, compressed bodies (gzip, deflate, br) unpacked, and a request waits 100 seconds at most for its answer.
+The first two lines say what was sent and how long the answer took; then the status line, the headers and the body (JSON indented, a body that is not text as its size and type).
+
+A request that gets no answer (the app is not running, a wrong port) shows why in the same tab (*No response: ECONNREFUSED* when nothing listens on the port).
+
+How a request runs:
+
+- **Progress:** a progress notification that can cancel it.
+- **Redirects** are followed, and **compressed bodies** (gzip, deflate, br) unpacked.
+- **Timeout:** a request waits 100 seconds at most for its answer.
+- **Size:** a body larger than 64 MB (as it comes or unpacked) is cut there, and the tab says so (*Response larger than 64 MB, cut*).
 
 A request to `https://localhost` (or `127.0.0.1`) accepts the ASP.NET Core development certificate also where Node does not trust it (Linux); other HTTPS addresses need a trusted certificate.
 
 ## The file format
 
-As in Visual Studio:
+The syntax is Visual Studio's:
 
 | Syntax | Meaning |
 |---|---|
@@ -50,7 +66,9 @@ As in Visual Studio:
 | `{{$processEnv NAME}}` | An environment variable of VS Code's process |
 | `{{$dotenv NAME}}` | A value from the `.env` file in the project's folder (the nearest folder above the `.http` file with a project file) |
 
-Not part of Visual Studio's format, so not supported here either: a request line over several lines, a file as body, GraphQL, cURL, prompt variables. A variable that has no value stops the request with a message naming it; the editor underlines a `{{variable}}` that is defined neither in the file (above it) nor in any environment, as Visual Studio warns about it.
+Not part of Visual Studio's format, so not supported here either: a request line over several lines, a file as body, GraphQL, cURL, prompt variables.
+
+A variable that has no value stops the request with a message naming it; the editor underlines a `{{variable}}` that is defined neither in the file (above it) nor in any environment, as Visual Studio warns about it.
 
 ## Environments
 
@@ -64,17 +82,31 @@ Variables that differ between environments go in `http-client.env.json`, in the 
 }
 ```
 
-The environment shows in the status bar while a `.http` file is open (the first one of the file until you choose); click it, or run **HTTP: Select Environment**, to choose another or **No environment**. The choice is kept per workspace. `$shared` holds the defaults of every environment; an environment's own value wins over it, and a variable defined in the `.http` file wins over both.
+The environment shows in the status bar while a `.http` file is open (the first one of the file until you choose). Click it, or run **HTTP: Select Environment**, to choose another or **No environment**. The choice is kept per workspace.
+
+Which value wins: `$shared` holds the defaults of every environment; an environment's own value wins over it, and a variable defined in the `.http` file wins over both.
 
 Values only for you go in `http-client.env.json.user` next to it (same layout; its values win over the shared file's). Don't commit it.
 
-Secrets: a value `{ "provider": "AspnetUserSecrets", "secretName": "config:ApiKeyDev" }` reads the user secret of the project in the environment file's folder (its `UserSecretsId`; set it with `dotnet user-secrets set`). Visual Studio's other providers, `AzureKeyVault` and `Encrypted` (Windows DPAPI), are not supported yet: using such a variable says so; put the value in `http-client.env.json.user` instead.
+Secrets: a value `{ "provider": "AspnetUserSecrets", "secretName": "config:ApiKeyDev" }` reads the user secret of the project in the environment file's folder (its `UserSecretsId`; set it with `dotnet user-secrets set`).
+
+Visual Studio's other providers, `AzureKeyVault` and `Encrypted` (Windows DPAPI), are not supported yet: using such a variable says so; put the value in `http-client.env.json.user` instead.
 
 ## Endpoints Explorer
 
-**Endpoints Explorer** is a view below the Solution Explorer (collapsed at first; it shows in workspaces with .NET projects); it goes wherever `shinobi.solutionExplorer.location` puts the Solution Explorer (left side bar, secondary side bar or VS Code's Explorer). To open it from anywhere (Visual Studio: View > Other Windows > Endpoints Explorer), run **Endpoints Explorer: Focus on Endpoints Explorer View** from the Command Palette (Ctrl+Shift+P, type `endpoints`), or **View: Open View...** > Endpoints Explorer. It lists the web projects (`Microsoft.NET.Sdk.Web`) of the solution, or of the workspace without one, each with its endpoints: the route and the HTTP method. Click an endpoint to open its code.
+**Endpoints Explorer** lists the web projects (`Microsoft.NET.Sdk.Web`) of the solution, or of the workspace without one, each with its endpoints: the route and the HTTP method. Click an endpoint to open its code.
 
-Right-click an endpoint > **Generate Request** (or the **+** on its row) writes a request for it into `<project>.http` in the project's folder, as Visual Studio does: the file is created when it doesn't exist, starting with `@<project>_HostAddress = ` (named as the web templates name it: `@My.Api_HostAddress` for `My.Api`, other characters than letters, digits and dots become `_`) and the first URL of the project's first launch profile (`Properties/launchSettings.json`; `http://localhost:5000` without one), unless an environment defines that variable. The request:
+It is a view below the Solution Explorer (collapsed at first; it shows in workspaces with .NET projects). It goes wherever `shinobi.solutionExplorer.location` puts the Solution Explorer (left side bar, secondary side bar or VS Code's Explorer).
+
+To open it from anywhere (Visual Studio: View > Other Windows > Endpoints Explorer), run **Endpoints Explorer: Focus on Endpoints Explorer View** from the Command Palette (Ctrl+Shift+P, type `endpoints`), or **View: Open View...** > Endpoints Explorer.
+
+### Generate Request
+
+Right-click an endpoint > **Generate Request** (or the **+** on its row) writes a request for it into `<project>.http` in the project's folder, as Visual Studio does.
+
+The file is created when it doesn't exist. It starts with `@<project>_HostAddress = ` and the first URL of the project's first launch profile (`Properties/launchSettings.json`; `http://localhost:5000` without one), unless an environment defines that variable. The variable is named as the web templates name it: `@My.Api_HostAddress` for `My.Api`, other characters than letters, digits and dots become `_`.
+
+The request:
 
 ```http
 @id=0
@@ -84,11 +116,22 @@ Accept: application/json
 ###
 ```
 
-Route parameters become variables above it (`0` for a number constraint like `{id:int}`, `string` otherwise); a POST, PUT or PATCH gets `Content-Type: application/json` and a JSON body to fill in. A `<project>.http` that is open gets the request in the editor (unsaved changes stay; a file without them is saved). The file opens with the cursor on the new request. Start the project (F5 or Ctrl+F5) and click **Send request**.
+- **Route parameters** become variables above it (`0` for a number constraint like `{id:int}`, `string` otherwise).
+- **A POST, PUT or PATCH** gets `Content-Type: application/json` and a JSON body to fill in.
+- **A `<project>.http` that is open** gets the request in the editor (unsaved changes stay; a file without them is saved).
 
-How endpoints are found: the project's C# files are read (without bin and obj), not compiled, so the list is there at once and without the C# language server. Found are minimal APIs (`app.MapGet("/x", …)`, `MapPost`, `MapPut`, `MapDelete`, `MapPatch`, with the prefixes of `MapGroup` in a variable or a chain in the same file) and controllers (`[Route]` on the class with `[controller]` and `[action]`, `[HttpGet("…")]` and the other verbs, `[AcceptVerbs]`, `~/` routes). Not found: routes built from constants or string concatenation, groups handed to another method, conventional routes (`MapControllerRoute`), endpoints of class libraries; Visual Studio finds some of these by running the app. The list follows changes of `.cs` and project files; the refresh button in the view's title reads them again.
+The file opens with the cursor on the new request. Start the project (F5 or Ctrl+F5) and click **Send request**.
+
+### How endpoints are found
+
+The project's C# files are read (without bin and obj), not compiled, so the list is there at once and without the C# language server. The list follows changes of `.cs` and project files; the refresh button in the view's title reads them again.
+
+- **Found:** minimal APIs (`app.MapGet("/x", …)`, `MapPost`, `MapPut`, `MapDelete`, `MapPatch`, with the prefixes of `MapGroup` in a variable or a chain in the same file) and controllers (`[Route]` on the class with `[controller]` and `[action]`, `[HttpGet("…")]` and the other verbs, `[AcceptVerbs]`, `~/` routes).
+- **Not found:** routes built from constants or string concatenation, groups handed to another method, conventional routes (`MapControllerRoute`), endpoints of class libraries. Visual Studio finds some of these by running the app.
 
 ## Differences from Visual Studio
+
+What works differently from Visual Studio's `.http` editor:
 
 - No **Debug** link next to Send request (Visual Studio starts the debugger for it); start the project with F5 and send the request.
 - The response is a text tab, not Visual Studio's pane with Body/Headers/Raw tabs.

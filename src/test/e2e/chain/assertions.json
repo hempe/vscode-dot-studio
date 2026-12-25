@@ -13,6 +13,27 @@
         "accessibility:${view}: the highlighted option is the dropdown's active descendant",
         "accessibility:${view}: Escape closes it",
         "accessibility:${view}: the focus stays on the dropdown",
+        "accessibility:${view}: the tree is one Tab stop (not one per exception and checkbox)",
+        "accessibility:${view}: a click on the category row focuses it",
+        "accessibility:${view}: Right on the open category: its first exception",
+        "accessibility:${view}: Down: the next exception, selected",
+        "accessibility:${view}: still one Tab stop after moving",
+        "accessibility:${view}: End: the last exception",
+        "accessibility:${view}: Left on an exception: the category",
+        "accessibility:${view}: Left on the open category closes it",
+        "accessibility:${view}: Right opens it again",
+        "accessibility:${view}: the rows are one Tab stop",
+        "accessibility:${view}: Down: the next row",
+        "accessibility:${view}: still one row Tab stop",
+        "accessibility:${view}: Home: the first row",
+        "accessibility:${view}: the tabs are one Tab stop",
+        "accessibility:${view}: the package list is one Tab stop (its rows and checkboxes are not stops)",
+        "accessibility:${view}: Right opens the next tab and focuses it",
+        "accessibility:${view}: Left goes back",
+        "accessibility:${view}: still one tab Tab stop",
+        "accessibility:${view}: the template list is one Tab stop",
+        "accessibility:${view}: Down selects the next template and focuses it",
+        "accessibility:${view}: still one Tab stop",
         "accessibility:the rows are in a tree named Solution Explorer",
         "accessibility:a click makes the row the tree's active descendant",
         "accessibility:the row is a tree item of level 2, expanded, selected, with its place among its siblings",
@@ -24,6 +45,7 @@
         "accessibility:typing \"te\" goes to the folder tests",
         "accessibility:the focused row has an outline",
         "accessibility:Shift+F10 opens the focused row's context menu (the solution folder tests: Add, Rename)",
+        "accessibility:${view}: a handful of Tab stops, one per list (at most ${list.max})",
         "accessibility:${theme}: the webview knows the theme (body.vscode-high-contrast)",
         "accessibility:${theme}: the focused row has a solid outline",
         "accessibility:${theme}: a selected row without the focus has a dotted outline",
@@ -246,6 +268,60 @@
         "broken-build:the Testing view shows Cancel Test Run for the Solution Explorer's run",
         "broken-build:within 10 s of Cancel dotnet build and its sleep are gone (#147: they ran on)",
         "broken-build:no test of the project got a result after Cancel"
+      ]
+    },
+    "build-waits-restore": {
+      "file": "src/test/e2e/check-build-waits-restore.mjs",
+      "ids": [
+        "build-waits-restore:${label}: the C# extension's server restores the solution",
+        "build-waits-restore:${label}: its restore is not complete yet",
+        "build-waits-restore:${label}: the status bar says \"Waiting for the C# extension's restore…\"",
+        "build-waits-restore:${label}: the build waited (the log says so)",
+        "build-waits-restore:${label}: the server's restore was complete before the build started",
+        "build-waits-restore:${label}: the status bar item is gone",
+        "build-waits-restore:the build succeeded",
+        "build-waits-restore:Shop.Web was built",
+        "build-waits-restore:the build ran",
+        "build-waits-restore:no wait in the log",
+        "build-waits-restore:no \"Waiting for the C# extension\" in the status bar",
+        "build-waits-restore:the Startup configuration's build ended",
+        "build-waits-restore:the Startup configuration's build succeeded"
+      ]
+    },
+    "chinese": {
+      "file": "src/test/e2e/check-chinese.mjs",
+      "ids": [
+        "chinese:the language pack is registered in the profile (languagepacks.json names zh-cn)",
+        "chinese:the activity bar entry is called ${nls('viewContainer.shinobi-solution-explorer.title')}",
+        "chinese:the side bar's title says ${title}",
+        "chinese:the palette lists \".NET: ${nuget}\"",
+        "chinese:typed in English, the palette shows the Chinese title",
+        "chinese:the project's menu has ${wanted.join(', ')}",
+        "chinese:and no English Build, Rebuild, Rename",
+        "chinese:the Settings editor describes previewSelectedItems in Chinese (\"${start}...\")",
+        "chinese:the toolbar has ${zh(key)}",
+        "chinese:and no English toolbar names",
+        "chinese:the row of Shop.Core says \"${zh('{0} warnings', 2)}\" (its name stays English)",
+        "chinese:its hint says \"${zh('{0} warnings', 2)}\" and links to the Error List in Chinese",
+        "chinese:the Error List counts \"${zh('{0} Warnings', 2)}\" and \"${zh('{0} Errors', 0)}\"",
+        "chinese:its columns are ${['Code', 'Description', 'Project', 'File'].map(k => zh(k)).join(', ')}",
+        "chinese:the NuGet manager's tabs are ${tabs.join(', ')}",
+        "chinese:with \"${zh('Include prerelease')}\"",
+        "chinese:and no English Browse / Installed tab",
+        "chinese:the Properties tab is \"${zh('{0} Properties', 'Shop.Web')}\"",
+        "chinese:with the pages ${wanted.join(', ')}",
+        "chinese:the wizard's title is \"${zh('Add New Item to {0}', '...')}\"",
+        "chinese:its search box says \"${zh('Search templates')}\"",
+        "chinese:its button says \"${zh('Add')}\"",
+        "chinese:.NET: ${nls('command.shinobi.options.open.title')} opens the Options tab with the tree \"${zh('Options pages')}\"",
+        "chinese:the page ${projects} > ${zh('General')} shows",
+        "chinese:Preview Selected Items is described in Chinese (\"${description}...\")",
+        "chinese:the setting key stays English",
+        "chinese:Add Solution Folder asks \"${zh('Enter solution folder name')}\"",
+        "chinese:with the placeholder \"${zh('Solution folder name')}\"",
+        "chinese:a taken name gets the message \"${prefix} ...\"",
+        "chinese:and its reason is Chinese too",
+        "chinese:ran through"
       ]
     },
     "code-cleanup": {
@@ -721,7 +797,7 @@
         "dependencies:Shop.Web onto Shop.Core's Dependencies would be circular",
         "dependencies:over Dependencies > Projects the pointer is link",
         "dependencies:a library dropped onto Projects is referenced",
-        "dependencies:Shop.Core (net10.0) onto Old (net8.0): the SDK's message",
+        "dependencies:Shop.Core (${tfm}) onto Old (net8.0): the SDK's message",
         "dependencies:and Old.csproj is unchanged",
         "dependencies:Shop.Core's Frameworks lists Microsoft.WindowsDesktop.App within 30 s, without a reload",
         "dependencies:next to Microsoft.NETCore.App"
@@ -923,7 +999,7 @@
         "dotnet-watch:no crash: dotnet watch runs on",
         "dotnet-watch:and no notification",
         "dotnet-watch:closed, nothing is left",
-        "dotnet-watch:a notification names the cause: \"dotnet watch of Shop.Web ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335)...\"",
+        "dotnet-watch:a notification names the cause: \"dotnet watch of Shop.Web ended: a new static file (in wwwroot, or a new .css next to a page or component) made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335)...\"",
         "dotnet-watch:the terminal shows the crash's stack trace and \"dotnet watch exited with code 1\"",
         "dotnet-watch:the notification has Start Again",
         "dotnet-watch:Start Again: a new dotnet watch with the same command line (Shop.Web, --launch-profile http, Debug)",
@@ -934,16 +1010,24 @@
         "dotnet-watch:dotnet watch runs Shop.Web with its startup profile http",
         "dotnet-watch:in a terminal \"Shop.Web (watch)\"",
         "dotnet-watch:closed, nothing is left#3",
+        "dotnet-watch:Ctrl+F5 runs Shop.Web under dotnet watch with its startup profile http",
+        "dotnet-watch:in a terminal \"Shop.Web (watch)\"#2",
+        "dotnet-watch:the app answers",
+        "dotnet-watch:no debug session",
+        "dotnet-watch:Ctrl+F5 again restarts it: a new dotnet watch, the first one ended",
+        "dotnet-watch:one terminal \"Shop.Web (watch)\"#2",
+        "dotnet-watch:the app answers again#2",
+        "dotnet-watch:closed, nothing is left#4",
         "dotnet-watch:the startup project is \"Shop.Web: https\"",
         "dotnet-watch:dotnet watch runs with --launch-profile https",
         "dotnet-watch:the HTTPS certificate is checked (log line)",
         "dotnet-watch:a missing or untrusted certificate: the prompt with Trust Certificate",
-        "dotnet-watch:closed, nothing is left#4",
+        "dotnet-watch:closed, nothing is left#5",
         "dotnet-watch:no startup project in the status bar",
         "dotnet-watch:the pick lists Shop.Web and Shop.Worker",
         "dotnet-watch:not the class library Shop.Core",
         "dotnet-watch:the picked Shop.Web runs with its first profile",
-        "dotnet-watch:closed, nothing is left#5",
+        "dotnet-watch:closed, nothing is left#6",
         "dotnet-watch:\"Legacy.App targets .NET Framework (net48), which dotnet watch cannot hot reload\"",
         "dotnet-watch:no \"(watch)\" terminal",
         "dotnet-watch:no dotnet watch process"
@@ -1060,7 +1144,7 @@
         "ef-reverse-engineer:SQL Server to start with (no provider package in the project), no Browse...",
         "ef-reverse-engineer:SQLite has Browse... for the database file",
         "ef-reverse-engineer:Next waits for a connection string",
-        "ef-reverse-engineer:efcpt is missing: install efcpt 10.x (the project targets net10.0) for the repository or globally",
+        "ef-reverse-engineer:efcpt is missing: install efcpt 10.x (the project targets ${tfm}) for the repository or globally",
         "ef-reverse-engineer:the tables and the view of the database, grouped, all checked (a new configuration)",
         "ef-reverse-engineer:efcpt is installed globally (into the throwaway home), not into a tool manifest",
         "ef-reverse-engineer:efcpt 10.x is in the tool manifest the install created",
@@ -1131,6 +1215,28 @@
         "ef-servers:${label}: Drop Database deletes it on the server"
       ]
     },
+    "ef-transitive": {
+      "file": "src/test/e2e/check-ef-transitive.mjs",
+      "ids": [
+        "ef-transitive:(the company package ${pkg} packs)",
+        "ef-transitive:the fixture restores (EntityFramework and EF Core through the company packages)",
+        "ef-transitive:(Shop.Dal references no Entity Framework itself)",
+        "ef-transitive:(the form ${title}: ${project} opens)",
+        "ef-transitive:Shop.Dal (EntityFramework through Company.Business) has the EF6 commands",
+        "ef-transitive:and not the EF Core only ones",
+        "ef-transitive:Shop.Data (EF Core through Company.Data) has the EF Core commands",
+        "ef-transitive:and not Enable Migrations (EF6 only)",
+        "ef-transitive:the question about dotnet-ef names the EF Core 10 that the restore resolved",
+        "ef-transitive:the command line of the package's ef6 (found through the restored packages)",
+        "ef-transitive:Run closes the form",
+        "ef-transitive:the database has the existing migration Initial applied (its .resx found: the convention is set)",
+        "ef-transitive:the migrations configuration found",
+        "ef-transitive:Enter runs it, the form closes",
+        "ef-transitive:the migration's .cs, .Designer.cs and .resx",
+        "ef-transitive:with the Posts table only (Initial is applied)",
+        "ef-transitive:Shop.Dal.csproj is unchanged (EmbeddedResourceUseDependentUponConvention was there: nothing added)"
+      ]
+    },
     "ef6": {
       "file": "src/test/e2e/check-ef6.mjs",
       "ids": [
@@ -1162,7 +1268,7 @@
     "ef6-servers": {
       "file": "src/test/e2e/check-ef6-servers.mjs",
       "ids": [
-        "ef6-servers:the fixture restores (EntityFramework 6.5.1 for net10.0 and net48)",
+        "ef6-servers:the fixture restores (EntityFramework 6.5.1 for ${tfm} and net48)",
         "ef6-servers:(the form ${title}: ${project} opens)",
         "ef6-servers:(no other question)",
         "ef6-servers:${project}: the form finds the DbContext",
@@ -1208,7 +1314,7 @@
         "entity-framework:a name starting with a digit is refused, Run stays disabled",
         "entity-framework:a class name is taken",
         "entity-framework:Cancel: no migration",
-        "entity-framework:Shop.Web has the Entity Framework submenu with Reverse Engineer... and the eight dotnet ef commands, each opening a form (...)",
+        "entity-framework:Shop.Web has the Entity Framework submenu with Reverse Engineer... and the ten dotnet ef commands, each opening a form (...)",
         "entity-framework:no Update Database to Migration... (Update Database... has the target) and no Enable Migrations... (EF6)",
         "entity-framework:Shop.Plain (C#, no Entity Framework package) has the submenu with Reverse Engineer... only",
         "entity-framework:Shop.Data (the library with the package) has it",
@@ -1229,9 +1335,9 @@
         "entity-framework:a web project is its own startup project (no --startup-project), although Shop.Web was the startup project used last",
         "entity-framework:Enter runs it: the form closes",
         "entity-framework:the migration files appear",
-        "entity-framework:the terminal ran dotnet ef migrations add with the project and the context",
         "entity-framework:the new migration opens in the editor (the active tab), not its .Designer.cs",
         "entity-framework:no tab of the Designer file",
+        "entity-framework:the terminal ran dotnet ef migrations add with the project and the context",
         "entity-framework:opened again: the DbContext used last is prefilled, the name is empty",
         "entity-framework:and the startup project used last in the solution",
         "entity-framework:the target is the last migration",
@@ -1258,6 +1364,14 @@
         "entity-framework:a connection string can be given (optional)",
         "entity-framework:the terminal ran dotnet ef migrations list with the project and the context",
         "entity-framework:and lists the migrations, (Pending) after those the database does not have",
+        "entity-framework:(the command line: dotnet ef migrations has-pending-model-changes)",
+        "entity-framework:the model has no changes since the last migration: the notification says so",
+        "entity-framework:the terminal ran dotnet ef migrations has-pending-model-changes with the project and the context",
+        "entity-framework:a property without a migration: the warning says the model has changes that no migration has yet",
+        "entity-framework:and the terminal has EF's own words",
+        "entity-framework:DbContext Info: the form closes, the command runs in a task",
+        "entity-framework:the terminal shows the type, the provider and the data source",
+        "entity-framework:the terminal ran dotnet ef dbcontext info with the project and the context",
         "entity-framework:the migrations are read with the database",
         "entity-framework:lists the last migration, the migrations applied / not applied and (initial)",
         "entity-framework:forward: no question#2",
@@ -1321,7 +1435,7 @@
         "error-list:at line 9",
         "error-list:the hint on Orders says \"1 warning\"",
         "error-list:a click on it narrows the Error List to Orders: CS0168 only",
-        "error-list:the chip names Orders",
+        "error-list:the chip names Orders and its warnings (the link was \"1 warning\", #93)",
         "error-list:the toggles count the node: 1 Warning",
         "error-list:a click on the chip shows the whole solution again",
         "error-list:after a build the error CS0029 is listed",
@@ -1330,10 +1444,21 @@
         "error-list:Errors off: CS0029 is hidden, the warnings stay",
         "error-list:and the tab shows no number",
         "error-list:Errors on again: CS0029 is back",
+        "error-list:the hint on Shop.Core has a link per severity: \"1 error\", \"3 warnings\"",
+        "error-list:\"3 warnings\" narrows the Error List to Shop.Core's three warnings, without CS0029",
+        "error-list:the chip says \"Warnings in Shop.Core\"",
+        "error-list:the toggles count the narrowed list: 0 Errors, 3 Warnings, and stay on",
+        "error-list:the tree keeps its markers (the toggles did not change)",
+        "error-list:the hint names Shop.Core as a link to all of its problems",
+        "error-list:the name lists all four of Shop.Core's problems, chip \"Shop.Core\"",
+        "error-list:the chip shows the whole solution again",
         "error-list:a right-click on a row shows the Error List's menu: Copy, Show Error Help, Go To Location (no Cut, no Paste)",
         "error-list:Copy puts the row with the column names on the clipboard",
         "error-list:Ctrl+C on a focused row copies it the same way",
         "error-list:Ctrl+C with selected text copies the text",
+        "error-list:the rows are one Tab stop: the clicked row",
+        "error-list:End: the last row has the focus and the Tab stop",
+        "error-list:Home: the first row",
         "error-list:Show Error Help opens the code's help page",
         "error-list:Tab from a row reaches its code link",
         "error-list:Enter on the code link opens its help page",
@@ -1553,6 +1678,62 @@
         "failed-evaluation:after a long collapse and deleting global.json, expanding ItemsApp ends without Old.cs (and with the Linked folder the evaluation brings)"
       ]
     },
+    "fast-up-to-date": {
+      "file": "src/test/e2e/check-fast-up-to-date.mjs",
+      "ids": [
+        "fast-up-to-date:port ${PORT} (Shop.Web's profile in this run) is free before the run",
+        "fast-up-to-date:the build of Shop.Core was checked",
+        "fast-up-to-date:the build of Shop.Core ended",
+        "fast-up-to-date:${label}: the app answers on ${PROFILE_URL}",
+        "fast-up-to-date:${label}: the app ended",
+        "fast-up-to-date:${label}: the debug session ended",
+        "fast-up-to-date:the first Build builds (no build was recorded)",
+        "fast-up-to-date:its success was recorded",
+        "fast-up-to-date:the second Build is skipped: up to date",
+        "fast-up-to-date:the log says why, per project",
+        "fast-up-to-date:no build ran",
+        "fast-up-to-date:the status bar says \"Build skipped: Shop.Core is up to date\"",
+        "fast-up-to-date:after a change Build builds again, naming the file",
+        "fast-up-to-date:the first F5 builds Shop.Web (its own build was not recorded yet)",
+        "fast-up-to-date:the first F5's build was recorded",
+        "fast-up-to-date:the second F5 skips the build: up to date",
+        "fast-up-to-date:the second F5 ran no build",
+        "fast-up-to-date:the third F5, after the app wrote shop.db into its folder, skips the build too",
+        "fast-up-to-date:with the setting off F5 builds and the check says nothing"
+      ]
+    },
+    "file-based-app": {
+      "file": "src/test/e2e/check-file-based-app.mjs",
+      "ids": [
+        "file-based-app:the focus is in the editor for ${combo}",
+        "file-based-app:${which}: the editor title's Run menu offers Run C# File for hello.cs",
+        "file-based-app:${which}: F5 in hello.cs stops at its breakpoint",
+        "file-based-app:${which}: after Continue the program ran on, under the debugger",
+        "file-based-app:${which}: in the file's folder",
+        "file-based-app:${which}: and the session ends with the program",
+        "file-based-app:${which}: Ctrl+F5 runs hello.cs without the debugger",
+        "file-based-app:${which}: in the file's folder too",
+        "file-based-app:${which}: and starts no debug session",
+        "file-based-app:${which}: with global.json on SDK ${old}, F5 says hello.cs needs the .NET 10 SDK, with the SDK and the global.json",
+        "file-based-app:${which}: and starts nothing",
+        "file-based-app:the file alone (as `code single.cs` opens it): Run C# File",
+        "file-based-app:Ctrl+F5 runs it in its folder",
+        "file-based-app:${which}: the cursor is on count++; (line 5)",
+        "file-based-app:${which}: F5 there stops at its breakpoint",
+        "file-based-app:${which}: and runs on under the debugger, in its folder",
+        "file-based-app:tools/report.cs (no project): Run C# File",
+        "file-based-app:Order.cs (a class of Shop.Core): no Run C# File",
+        "file-based-app:back in report.cs: Run C# File again",
+        "file-based-app:Shop.Web's Program.cs (top-level statements in a project): no Run C# File",
+        "file-based-app:report.cs once more before Ctrl+F5",
+        "file-based-app:Ctrl+F5 in report.cs runs report.cs, not the startup project",
+        "file-based-app:in its own folder",
+        "file-based-app:and starts no debug session",
+        "file-based-app:tools/broken.cs: Run C# File",
+        "file-based-app:F5 on a file that does not build says so and starts nothing",
+        "file-based-app:and the Problems panel lists its syntax error"
+      ]
+    },
     "file-nesting": {
       "file": "src/test/e2e/check-file-nesting.mjs",
       "ids": [
@@ -1635,8 +1816,8 @@
         "file-properties-more:the tab opens for it",
         "file-properties-more:it says the file is not part of the project",
         "file-properties-more:only File Name and Full Path: no Build Action",
-        "file-properties-more:MSBuild answers for net10.0;net8.0",
-        "file-properties-more:a value under net10.0 (the first) shows: Copy always",
+        "file-properties-more:MSBuild answers for ${tfm};net8.0",
+        "file-properties-more:a value under ${tfm} (the first) shows: Copy always",
         "file-properties-more:a value under net8.0 does not: Do not copy",
         "file-properties-more:MainWindow.xaml is a Page",
         "file-properties-more:the list has WPF's ApplicationDefinition, Page, Resource and SplashScreen",
@@ -1666,6 +1847,11 @@
         "finding-solutions:.NET: Open Solution... lists both, Beta as open now, and Browse...",
         "finding-solutions:picking Alpha switches the tree to it",
         "finding-solutions:Browse... opens a solution outside the folder (Gamma)",
+        "finding-solutions:two solutions: the pick shows",
+        "finding-solutions:Escape: the Solution Explorer shows its empty state",
+        "finding-solutions:a changed project or solution file does not bring the pick back",
+        "finding-solutions:a new solution file in the folder: asked again, with it",
+        "finding-solutions:picking Gamma opens it",
         "finding-solutions:no solution: the empty state offers to open or create one",
         "finding-solutions:the location is the opened folder",
         "finding-solutions:with the drive letter in upper case",
@@ -1684,7 +1870,8 @@
         "finding-solutions:with the Startup configuration of Tool",
         "finding-solutions:and tasks.json next to it",
         "finding-solutions:nothing in the first folder or next to the workspace file",
-        "finding-solutions:F5 builds the startup project with the task of the second folder",
+        "finding-solutions:F5 without a C# extension asks for one",
+        "finding-solutions:Ctrl+F5 builds the startup project with the task of the second folder",
         "finding-solutions:the solution shows (${loaded.toFixed(1)} s after the start, bound 60 s)",
         "finding-solutions:the solution folder src shows all ${count} projects (${expanded.toFixed(1)} s, bound 20 s)",
         "finding-solutions:the last project opens with its file (${opened.toFixed(1)} s, bound 20 s)",
@@ -1695,20 +1882,48 @@
         "finding-solutions:no question on the way"
       ]
     },
+    "first-run": {
+      "file": "src/test/e2e/check-first-run.mjs",
+      "ids": [
+        "first-run:at open: \"The .NET SDK was not found\" with Download .NET SDK",
+        "first-run:Download .NET SDK opens dotnet.microsoft.com/download",
+        "first-run:F5 says it again in a dialog",
+        "first-run:and does not start",
+        "first-run:at open: the message names 9.0.999 and the installed SDKs",
+        "first-run:with Download .NET SDK 9.0.999 and Open global.json",
+        "first-run:Open global.json opens the file",
+        "first-run:F5 does not start and says it in a dialog with the download",
+        "first-run:Download .NET SDK 9.0.999 opens the .NET 9.0 page",
+        "first-run:global.json fixed: F5 starts (the build runs or the debugger is there), no dialog",
+        "first-run:at open: \"A C# extension is needed\" with Install",
+        "first-run:F5 says which extension the debugger needs, with Install",
+        "first-run:not VS Code's \"Configured debug type 'coreclr' is not supported\"",
+        "first-run:Ctrl+F5 runs the app without a debugger",
+        "first-run:at open: ${id} is installed but turned off, with Show",
+        "first-run:F5 says it is turned off, with Show (not Install)",
+        "first-run:F5's failed restore: the message names the feed and its 401",
+        "first-run:with Enter Token...",
+        "first-run:the build's output names the 401",
+        "first-run:the Solution Explorer opens the projects as \"Contoso (not saved)\"",
+        "first-run:Ctrl+F5 builds and runs its startup project",
+        "first-run:the Solution Explorer says there is no solution",
+        "first-run:and offers Create New Project... and Open Solution..."
+      ]
+    },
     "framework-context": {
       "file": "src/test/e2e/check-framework-context.mjs",
       "ids": [
         "framework-context:the C# language server loaded Fw.slnx",
-        "framework-context:Select Framework lists net471 and net10.0 (Lib's, not only the startup project's)",
-        "framework-context:net10.0: Which.cs is in Lib (net10.0)",
-        "framework-context:net10.0: the #if NET471 region is inactive, the #else region active",
-        "framework-context:net10.0: Lib's Dependencies > Frameworks has Microsoft.NETCore.App",
+        "framework-context:Select Framework lists net471 and ${tfm} (Lib's, not only the startup project's)",
+        "framework-context:${tfm}: Which.cs is in Lib (${tfm})",
+        "framework-context:${tfm}: the #if NET471 region is inactive, the #else region active",
+        "framework-context:${tfm}: Lib's Dependencies > Frameworks has Microsoft.NETCore.App",
         "framework-context:net471: the language status of Which.cs says Lib (net471)",
         "framework-context:the #if NET471 region is active now and the #else region inactive",
         "framework-context:Other.cs, opened later: Lib (net471)",
         "framework-context:and its #if NET471 region is active",
         "framework-context:net471: Lib's Dependencies show net471's (Frameworks without Microsoft.NETCore.App)",
-        "framework-context:App (net10.0 only) keeps net10.0 in the Startup configuration",
+        "framework-context:App (${tfm} only) keeps ${tfm} in the Startup configuration",
         "framework-context:Which.cs back in front: still Lib (net471)",
         "framework-context:Auto switches nothing back: Which.cs stays Lib (net471)"
       ]
@@ -1744,12 +1959,12 @@
         "global-json:an 8.0 SDK and a newer one are installed (the check needs both)",
         "global-json:${name}: the wizard opens",
         "global-json:pinned: the framework option lists net8.0",
-        "global-json:and not net10.0",
+        "global-json:and not ${newest}",
         "global-json:pinned: Create writes the project",
         "global-json:and it targets net8.0",
         "global-json:pinned: the solution is a .sln, not a .slnx",
         "global-json:and says nothing about invalid options",
-        "global-json:without global.json the framework option lists net10.0",
+        "global-json:without global.json the framework option lists ${newest}",
         "global-json:Add New Item opens",
         "global-json:pinned: Add New Item lists the 8.0 SDK's \"NUnit 3 Test Item\"",
         "global-json:and not 10.0's \"MSTest Test Class\"",
@@ -1976,42 +2191,6 @@
         "inline-values:${which}: the hint comes once per window"
       ]
     },
-    "language": {
-      "file": "src/test/e2e/check-language.mjs",
-      "ids": [
-        "language:the language pack is registered in the profile (languagepacks.json names ${code})",
-        "language:the activity bar entry is called ${nls('viewContainer.shinobi-solution-explorer.title')}",
-        "language:the side bar's title says ${title}",
-        "language:the palette lists \".NET: ${nuget}\"",
-        "language:typed in English, the palette shows the ${languageName} title",
-        "language:the project's menu has ${wanted.join(', ')}",
-        "language:and no English Build, Rebuild, Rename",
-        "language:the Settings editor describes previewSelectedItems in ${languageName} (\"${start}...\")",
-        "language:the toolbar has ${tr(key)}",
-        "language:and no English toolbar names",
-        "language:the row of Shop.Core says \"${tr('{0} warnings', 2)}\" (its name stays English)",
-        "language:its hint says \"${tr('{0} warnings', 2)}\" and links to the Error List in ${languageName}",
-        "language:the Error List counts \"${tr('{0} Warnings', 2)}\" and \"${tr('{0} Errors', 0)}\"",
-        "language:its columns are ${['Code', 'Description', 'Project', 'File'].map(k => tr(k)).join(', ')}",
-        "language:the NuGet manager's tabs are ${tabs.join(', ')}",
-        "language:with \"${tr('Include prerelease')}\"",
-        "language:and no English Browse / Installed tab",
-        "language:the Properties tab is \"${tr('{0} Properties', 'Shop.Web')}\"",
-        "language:with the pages ${wanted.join(', ')}",
-        "language:the wizard's title is \"${tr('Add New Item to {0}', '...')}\"",
-        "language:its search box says \"${tr('Search templates')}\"",
-        "language:its button says \"${tr('Add')}\"",
-        "language:.NET: ${nls('command.shinobi.options.open.title')} opens the Options tab with the tree \"${tr('Options pages')}\"",
-        "language:the page ${projects} > ${tr('General')} shows",
-        "language:Preview Selected Items is described in ${languageName} (\"${description}...\")",
-        "language:the setting key stays English",
-        "language:Add Solution Folder asks \"${tr('Enter solution folder name')}\"",
-        "language:with the placeholder \"${tr('Solution folder name')}\"",
-        "language:a taken name gets the message \"${prefix} ...\"",
-        "language:and its reason is ${languageName} too",
-        "language:ran through"
-      ]
-    },
     "language-server-follows": {
       "file": "src/test/e2e/check-language-server-follows.mjs",
       "ids": [
@@ -2065,7 +2244,7 @@
         "lib-error-list-live:the C# language server loaded the solution",
         "lib-error-list-live:after the build: CS0168 and CS8602",
         "lib-error-list-live:the tree marks Order.cs",
-        "lib-error-list-live:opened: CS0168 is still listed (the language server reports it too)",
+        "lib-error-list-live:opened: CS0168 stays listed throughout, also while the language server reports on the file (#204)",
         "lib-error-list-live:fixed in the open file: CS0168 leaves at once, CS8602 (file not open) stays",
         "lib-error-list-live:the tree no longer marks Order.cs",
         "lib-error-list-live:saved and closed: CS0168 does not come back",
@@ -2101,6 +2280,7 @@
         "lib-refactor:${label}: Esc closes the form",
         "lib-refactor:${label}: Cancel closes the form",
         "lib-refactor:${label}: Esc and Cancel change nothing",
+        "lib-refactor:Report Issue shows the report to review before it is sent",
         "lib-refactor:Ctrl+. still lists the server's own refactorings",
         "lib-refactor:and none of ours",
         "lib-refactor:the warning ${warning} shows",
@@ -2162,6 +2342,17 @@
         "linked-folder:the tests of Shop.Core.Tests are discovered",
         "linked-folder:OrderTests.cs is open",
         "linked-folder:its tests have their gutter glyphs"
+      ]
+    },
+    "long-day": {
+      "file": "src/test/e2e/check-long-day.mjs",
+      "ids": [
+        "long-day:the extension host's inspector answers (--inspect-extensions)",
+        "long-day:${step} worked in every round (${results[step].ok}/${round})",
+        "long-day:between the rounds no app, dotnet watch, debugger or test host is left",
+        "long-day:${column} does not grow from round ${first.round} to ${last.round} by more than ${allowed} (${from} -> ${to})",
+        "long-day:the heap grows by at most 0.16 MB a round from round 3 (${perRound.toFixed(3)} MB: ${from} -> ${to})",
+        "long-day:the day ran through"
       ]
     },
     "long-name": {
@@ -2238,7 +2429,7 @@
         "net-framework:[${format}] Multi.Lib shows Greeter.cs",
         "net-framework:[${format}] Build on the solution writes ${outputs.join(', ')}",
         "net-framework:[${format}] the build reports no error",
-        "net-framework:[${format}] Select Framework lists net48 and net10.0 (Multi.Lib's)",
+        "net-framework:[${format}] Select Framework lists net48 and ${tfm} (Multi.Lib's)",
         "net-framework:[${format}] the NuGet manager opens for Legacy.App",
         "net-framework:[${format}] Install: \"Successfully installed Fx.Pkg\"",
         "net-framework:[${format}] Legacy.App.csproj has the PackageReference",
@@ -2280,10 +2471,10 @@
         "net-framework-mono:Ctrl+F5 on net48: the program runs under Mono",
         "net-framework-mono:Ctrl+F5 on net48: without a debugger",
         "net-framework-mono:Ctrl+F5 on net48: MARKER and the arguments reach it",
-        "net-framework-mono:the edit alone writes Startup again, for net10.0 (no reload)",
-        "net-framework-mono:F5 on net48;net10.0: launch.json's Startup has the type coreclr and the net10.0 program",
-        "net-framework-mono:F5 on net48;net10.0: the program runs on .NET 10, not Mono",
-        "net-framework-mono:F5 on net48;net10.0: in the debugger",
+        "net-framework-mono:the edit alone writes Startup again, for ${tfm} (no reload)",
+        "net-framework-mono:F5 on net48;${tfm}: launch.json's Startup has the type coreclr and the ${tfm} program",
+        "net-framework-mono:F5 on net48;${tfm}: the program runs on .NET ${appFrameworkMajor()}, not Mono",
+        "net-framework-mono:F5 on net48;${tfm}: in the debugger",
         "net-framework-mono:(Select Framework > net48 writes the net48 program into Startup)",
         "net-framework-mono:Select Framework > net48: launch.json's Startup has the type mono and the net48 program",
         "net-framework-mono:Select Framework > net48: F5 runs the program under Mono in the debugger",
@@ -2338,6 +2529,21 @@
         "netcoredbg-exec:no second message about netcoredbg at F5"
       ]
     },
+    "nuget-add-package": {
+      "file": "src/test/e2e/check-nuget-add-package.mjs",
+      "ids": [
+        "nuget-add-package:the search opens, titled for the project",
+        "nuget-add-package:a text that matches nothing: the list says so",
+        "nuget-add-package:\"Humani\" finds Humanizer.Core with its newest version",
+        "nuget-add-package:the versions start with 2.14.1, Latest stable; the prerelease is marked",
+        "nuget-add-package:Legacy.csproj gets Humanizer.Core 2.14.1",
+        "nuget-add-package:a notification says so",
+        "nuget-add-package:the tree shows Humanizer.Core (2.14.1)",
+        "nuget-add-package:GlobalOnly.csproj gets a PackageReference without a version",
+        "nuget-add-package:Directory.Packages.props gets PackageVersion Humanizer.Core 2.14.1",
+        "nuget-add-package:a notification says so#2"
+      ]
+    },
     "nuget-advisories": {
       "file": "src/test/e2e/check-nuget-advisories.mjs",
       "ids": [
@@ -2351,10 +2557,9 @@
         "nuget-advisories:${project}'s ${PKCS_VERSION} is red and bold with the severities in its tooltip",
         "nuget-advisories:a transitive-only package's details have the short note",
         "nuget-advisories:and no list of who references it",
-        "nuget-advisories:reopened, the last lists show at once with the note",
-        "nuget-advisories:the search box says Initializing...",
-        "nuget-advisories:the labels show from the last read, while the old lists are shown",
-        "nuget-advisories:the buttons are off",
+        "nuget-advisories:reopened, the lists show at once while the feed is held",
+        "nuget-advisories:the search box is ready",
+        "nuget-advisories:the labels show from the last read while the feed is held",
         "nuget-advisories:then the new lists replace them and the note goes",
         "nuget-advisories:and the search box is back",
         "nuget-advisories:Acme.Web is the last row",
@@ -2366,7 +2571,7 @@
         "nuget-advisories:and so does opening it again",
         "nuget-advisories:the lists show (from the restore)",
         "nuget-advisories:no labels",
-        "nuget-advisories:no error box"
+        "nuget-advisories:no error box, only the note naming the feed that could not be reached"
       ]
     },
     "nuget-block-updates": {
@@ -2417,7 +2622,7 @@
         "nuget-block-updates:Serilog stays blocked at [3.1.1]",
         "nuget-block-updates:the blocked Legacy keeps Polly [8.0.0]",
         "nuget-block-updates:the solution builds afterwards",
-        "nuget-block-updates:Block Updates: net8.0's reference [8.0.0] and net10.0's [8.1.0]",
+        "nuget-block-updates:Block Updates: net8.0's reference [8.0.0] and ${tfm}'s [8.1.0]",
         "nuget-block-updates:no error message",
         "nuget-block-updates:the row gets a lock#4",
         "nuget-block-updates:Allow Updates: 8.0.0 and 8.1.0 again"
@@ -2475,6 +2680,13 @@
         "nuget-credential-provider:then: signed in",
         "nuget-credential-provider:Browse lists the package with the token",
         "nuget-credential-provider:the feed got the token",
+        "nuget-credential-provider:the message names the feed: its credentials are not sent over http://",
+        "nuget-credential-provider:it mentions allowInsecureConnections and https",
+        "nuget-credential-provider:and offers Open NuGet.Config, no Sign In or Enter Token",
+        "nuget-credential-provider:the extension asked the feed (through the proxy)",
+        "nuget-credential-provider:the feed got no Authorization header from the extension",
+        "nuget-credential-provider:no credential plugin was asked for the http:// feed",
+        "nuget-credential-provider:Browse does not list the package (the feed wants credentials)",
         "nuget-credential-provider:dotnet nuget update source wrote an encrypted Password",
         "nuget-credential-provider:Browse lists the package with the decrypted password",
         "nuget-credential-provider:the feed got Basic me:<the decrypted password>",
@@ -2490,11 +2702,14 @@
         "nuget-feeds:the token in the XML comment was never sent",
         "nuget-feeds:Enter New Token... asks for the user name",
         "nuget-feeds:then for the token",
-        "nuget-feeds:a NuGet.Config in the workspace: asked where to save it",
-        "nuget-feeds:saved, escaped, in place of the expired one",
+        "nuget-feeds:saved in Secret Storage, and the old clear-text password named",
+        "nuget-feeds:NuGet.Config untouched until asked",
+        "nuget-feeds:Remove It from NuGet.Config: the source's credentials leave the file, the source stays",
+        "nuget-feeds:the new token was never written to it",
         "nuget-feeds:Browse lists the feed's package with the new token",
         "nuget-feeds:the feed got the token with & and <",
-        "nuget-feeds:dotnet restore reads the saved token",
+        "nuget-feeds:Restore NuGet Packages (a task) restores from the feed with the stored token",
+        "nuget-feeds:dotnet itself sent the token",
         "nuget-feeds:Installed lists Secret.Lib",
         "nuget-feeds:Updates offers Secret.Lib 2.0.0",
         "nuget-feeds:the second visit shows Secret.Lib",
@@ -2507,6 +2722,7 @@
         "nuget-feeds:the extension's log is at debug level",
         "nuget-feeds:no log holds the token (in clear or as the Basic value)",
         "nuget-feeds:a source with nuget.org's V2 address finds Newtonsoft.Json",
+        "nuget-feeds:no file of the profile or the workspace holds the token in clear",
         "nuget-feeds:dotnet restore uses %SHINOBI_TEST_PAT% and NuGetPackageSourceCredentials_EnvFeed",
         "nuget-feeds:%VAR% in ClearTextPassword: Browse lists the feed's package",
         "nuget-feeds:the feed got the variable's value",
@@ -2518,6 +2734,18 @@
         "nuget-feeds:a rejected NuGetPackageSourceCredentials_EnvFeed: the message names it",
         "nuget-feeds:and offers no Enter New Token...#2",
         "nuget-feeds:the NuGet.Config still has %SHINOBI_TEST_PAT% and the file's own password",
+        "nuget-feeds:nothing moves on its own: the user NuGet.Config keeps its password",
+        "nuget-feeds:Move NuGet Feed Passwords lists the clear-text password of the user NuGet.Config, with its line",
+        "nuget-feeds:the password left the user NuGet.Config",
+        "nuget-feeds:the message says what moved and where restore gets it",
+        "nuget-feeds:Restore NuGet Packages restores from the feed with the moved token",
+        "nuget-feeds:dotnet itself sent it",
+        "nuget-feeds:Browse lists the feed's package with the moved token",
+        "nuget-feeds:after a restart Browse still lists the package",
+        "nuget-feeds:with the stored token",
+        "nuget-feeds:Remove NuGet Feed Tokens lists the stored token with its user name",
+        "nuget-feeds:the message says it was removed",
+        "nuget-feeds:then the feed's 401 says no NuGet.Config has credentials for it",
         "nuget-feeds:Consolidate lists Newtonsoft.Json and Polly",
         "nuget-feeds:filtered to Second only Polly is shown",
         "nuget-feeds:Select all ticks the shown package only: Consolidate (1)",
@@ -2531,8 +2759,10 @@
         "nuget-feeds:and its details name the local feed",
         "nuget-feeds:Serilog's details name nuget.org",
         "nuget-feeds:the local Serilog 99.0.0 is not offered",
+        "nuget-feeds:Installed marks Humanizer.Core (no pattern matches) \"no source\" (#92)",
         "nuget-feeds:Humanizer.Core (no pattern matches): the NU1100 note",
-        "nuget-feeds:setting off: Company.Core's details have no mapping line",
+        "nuget-feeds:setting off: Company.Core's details still name its mapped source (Local)",
+        "nuget-feeds:Installed: Humanizer.Core (mapped by *) has no \"no source\" label (#92)",
         "nuget-feeds:the solution restores from the local feed",
         "nuget-feeds:Updates offers Feed.Metadata 16.0.0 (SemVer 2, build metadata) over 15.2.0",
         "nuget-feeds:no update from 1.0.0-RC1 to 1.0.0-beta2",
@@ -2629,6 +2859,24 @@
         "nuget-manager:a violation made on purpose is heard (so none were missed)"
       ]
     },
+    "nuget-per-framework": {
+      "file": "src/test/e2e/check-nuget-per-framework.mjs",
+      "ids": [
+        "nuget-per-framework:Consolidate does not list Serilog (App 4.0.0, Lib 3.1.1 for net8.0 and 4.0.0 for the other)",
+        "nuget-per-framework:Serilog: net8.0 v3.1.1, ${modern} v4.0.0",
+        "nuget-per-framework:Polly: net8.0 v8.0.0, ${modern} Not installed",
+        "nuget-per-framework:the frameworks that have Polly are ticked, the other is not",
+        "nuget-per-framework:Lib.csproj: only net8.0's Polly is 8.1.0, nothing else changed",
+        "nuget-per-framework:the list shows net8.0 v8.1.0",
+        "nuget-per-framework:Lib.csproj: Polly 8.2.0 in the ${modern} ItemGroup, net8.0 keeps 8.1.0, two references",
+        "nuget-per-framework:no Polly without a condition",
+        "nuget-per-framework:the list shows both versions",
+        "nuget-per-framework:Lib.csproj: net8.0's Polly is 8.2.0 in its own ItemGroup, still one reference per framework",
+        "nuget-per-framework:Lib.csproj: net8.0's Serilog is gone, ${modern}'s 4.0.0 stays",
+        "nuget-per-framework:the list shows Serilog for the other framework only",
+        "nuget-per-framework:the solution builds with what the manager wrote"
+      ]
+    },
     "nuget-private-icons": {
       "file": "src/test/e2e/check-nuget-private-icons.mjs",
       "ids": [
@@ -2643,7 +2891,15 @@
         "nuget-private-icons:read from the company feed's package",
         "nuget-private-icons:no icon, README or package request for a Company package reached the nuget.org stand-in",
         "nuget-private-icons:nor the window's requests to nuget.org",
-        "nuget-private-icons:the window loaded nuget.org's icon for Public.Lib only"
+        "nuget-private-icons:the window loaded nuget.org's icon for Public.Lib only",
+        "nuget-private-icons:the manager opens#2",
+        "nuget-private-icons:Installed lists Company.Icons and Public.Lib#2",
+        "nuget-private-icons:the extension asked the company feed for Company.Icons's details",
+        "nuget-private-icons:and the nuget.org stand-in for Public.Lib's",
+        "nuget-private-icons:Updates has checked the sources",
+        "nuget-private-icons:the details name the mapped source (the setting off)",
+        "nuget-private-icons:no request for a Company package reached the nuget.org stand-in (not its registration either)",
+        "nuget-private-icons:nor the window's requests to nuget.org#2"
       ]
     },
     "nuget-proxy": {
@@ -2736,6 +2992,27 @@
         "nuget-sources:with the setting off there is no Sources tab"
       ]
     },
+    "nuget-update-by-size": {
+      "file": "src/test/e2e/check-nuget-update-by-size.mjs",
+      "ids": [
+        "nuget-update-by-size:Newtonsoft.Json is listed",
+        "nuget-update-by-size:Newtonsoft.Json 13.0.1 → 14.0.0 says Major",
+        "nuget-update-by-size:Serilog 3.1.1 → 3.2.0 says Minor",
+        "nuget-update-by-size:the Major badge has a tooltip",
+        "nuget-update-by-size:the Major badge has a coloured frame",
+        "nuget-update-by-size:the buttons count: Update Patch (2), Update Minor (3), Update All (3)",
+        "nuget-update-by-size:Newtonsoft.Json 13.0.3 centrally and in the VersionOverride, App's Polly 8.1.2",
+        "nuget-update-by-size:Serilog stays 3.1.1 and Legacy's Polly 8.0.0",
+        "nuget-update-by-size:afterwards: Update Patch has nothing left, Update Minor (2)",
+        "nuget-update-by-size:no error message",
+        "nuget-update-by-size:Serilog 3.2.0, Legacy's Polly 8.1.2",
+        "nuget-update-by-size:Newtonsoft.Json stays 13.0.3",
+        "nuget-update-by-size:afterwards: Update All (1)",
+        "nuget-update-by-size:Newtonsoft.Json 14.0.0 centrally and in the VersionOverride",
+        "nuget-update-by-size:Updates is empty afterwards",
+        "nuget-update-by-size:no error message#2"
+      ]
+    },
     "nuget-update-from-tree": {
       "file": "src/test/e2e/check-nuget-update-from-tree.mjs",
       "ids": [
@@ -2747,13 +3024,54 @@
         "nuget-update-from-tree:no second manager tab"
       ]
     },
+    "nuget-update-to-latest": {
+      "file": "src/test/e2e/check-nuget-update-to-latest.mjs",
+      "ids": [
+        "nuget-update-to-latest:before: Legacy shows Polly (8.0.0) and Humanizer.Core (3.0.0-beta.1)",
+        "nuget-update-to-latest:Legacy.csproj gets Version=\"8.2.0\" (not the prerelease 9.0.0-beta.1)",
+        "nuget-update-to-latest:it says so",
+        "nuget-update-to-latest:the tree shows Polly (8.2.0)",
+        "nuget-update-to-latest:it says Polly 8.2.0 is the latest version",
+        "nuget-update-to-latest:Legacy.csproj is not changed",
+        "nuget-update-to-latest:Legacy.csproj gets Version=\"3.0.0-beta.2\"",
+        "nuget-update-to-latest:the tree shows Humanizer.Core (3.0.0-beta.2)",
+        "nuget-update-to-latest:App shows Serilog (3.1.1)",
+        "nuget-update-to-latest:the confirmation names OptOut",
+        "nuget-update-to-latest:Directory.Packages.props: Serilog 4.0.0",
+        "nuget-update-to-latest:App.csproj gets no version",
+        "nuget-update-to-latest:the tree shows Serilog (4.0.0) in App"
+      ]
+    },
+    "nuget-vulnerability-fix": {
+      "file": "src/test/e2e/check-nuget-vulnerability-fix.mjs",
+      "ids": [
+        "nuget-vulnerability-fix:Fake.Crypto is labelled vulnerable",
+        "nuget-vulnerability-fix:its details answer",
+        "nuget-vulnerability-fix:they name the parent and its fixing version",
+        "nuget-vulnerability-fix:Acme.Data 1.1.0 (which brings the vulnerable 1.0.1) is not offered",
+        "nuget-vulnerability-fix:a direct reference to Fake.Crypto 1.0.2 is the second choice",
+        "nuget-vulnerability-fix:App.csproj: Acme.Data 1.2.0",
+        "nuget-vulnerability-fix:the restore gets Fake.Crypto 1.0.2",
+        "nuget-vulnerability-fix:no error message",
+        "nuget-vulnerability-fix:Fake.Hash is labelled vulnerable",
+        "nuget-vulnerability-fix:its details answer#2",
+        "nuget-vulnerability-fix:they say no newer Acme.Stuck fixes it",
+        "nuget-vulnerability-fix:the direct reference is offered",
+        "nuget-vulnerability-fix:App.csproj: a direct reference to Fake.Hash 1.1.0",
+        "nuget-vulnerability-fix:Acme.Stuck stays 1.0.0"
+      ]
+    },
     "offline-feeds": {
       "file": "src/test/e2e/check-offline-feeds.mjs",
       "ids": [
         "offline-feeds:hang: the tree is usable while the only feed does not answer",
-        "offline-feeds:hang: the manager ends \"Initializing...\" after one timeout",
-        "offline-feeds:hang: it names the feed and says it did not answer",
-        "offline-feeds:hang: Installed lists the project's package anyway",
+        "offline-feeds:hang: the manager ends \"Initializing...\" before the feed's timeout (the project file's packages)",
+        "offline-feeds:hang: Installed lists the project's package at once",
+        "offline-feeds:hang: its row says its details are on their way",
+        "offline-feeds:hang: Updates says it checks the source, not \"No updates available\"",
+        "offline-feeds:hang: once the timeout passed it names the feed and says it did not answer",
+        "offline-feeds:hang: then the row no longer waits for details",
+        "offline-feeds:hang: Installed still lists the project's package",
         "offline-feeds:hang: Browse fails at once with the same words (the feed counts as down)",
         "offline-feeds:hang: the tree still answers",
         "offline-feeds:hang: after Refresh the problem is gone",
@@ -2777,6 +3095,14 @@
         "offline-feeds:install: it ends with a message (dotnet add's time limit, or NuGet giving up)",
         "offline-feeds:install: the message says why: the source did not answer, not \"Check logs\"",
         "offline-feeds:install: the manager can be used again",
+        "offline-feeds:cancel: the reference was written and the restore waits for the feed",
+        "offline-feeds:cancel: the progress notification says what runs",
+        "offline-feeds:cancel: the manager offers Cancel while it runs",
+        "offline-feeds:cancel: Cancel ends the install at once and says so",
+        "offline-feeds:cancel: the project file is as it was before the install",
+        "offline-feeds:cancel: no dotnet restore of the solution is left running",
+        "offline-feeds:cancel: no failure is reported for it",
+        "offline-feeds:cancel: the manager can be used again, without Cancel",
         "offline-feeds:nonet: the check inside the network namespace passed",
         "offline-feeds:nonet: the tree is usable without a network",
         "offline-feeds:nonet: the manager has its lists at once",
@@ -2935,6 +3261,19 @@
         "options-tab:More > Options... opens the Options tab"
       ]
     },
+    "paste-as-classes": {
+      "file": "src/test/e2e/check-paste-as-classes.mjs",
+      "ids": [
+        "paste-as-classes:${name} opens",
+        "paste-as-classes:the editor context menu has Paste Special",
+        "paste-as-classes:with Paste JSON As Classes and Paste XML As Classes",
+        "paste-as-classes:Visual Studio's classes for the JSON go in at the cursor",
+        "paste-as-classes:inside the namespace",
+        "paste-as-classes:a message says the clipboard holds no valid JSON",
+        "paste-as-classes:nothing is pasted",
+        "paste-as-classes:xsd's classes for the XML (the documentation's sample)"
+      ]
+    },
     "port-tree-basics": {
       "file": "src/test/e2e/check-port-tree-basics.mjs",
       "ids": [
@@ -2973,6 +3312,20 @@
         "port-tree-basics:Cut and Paste from the context menu moves it back into /src/",
         "port-tree-basics:the tree switches to Core.slnx",
         "port-tree-basics:with its one project"
+      ]
+    },
+    "profile-isolation": {
+      "file": "src/test/e2e/check-profile-isolation.mjs",
+      "ids": [
+        "profile-isolation:check A starts with none of them",
+        "profile-isolation:check A stored its secret",
+        "profile-isolation:VS Code has no D-Bus session of the desktop",
+        "profile-isolation:the secret is there",
+        "profile-isolation:the globalState key is there",
+        "profile-isolation:the globalStorage file is there",
+        "profile-isolation:no secret of check A",
+        "profile-isolation:no globalState key of check A",
+        "profile-isolation:no globalStorage file of check A"
       ]
     },
     "project-menus": {
@@ -3058,7 +3411,7 @@
         "project-properties-fields:${tag}: \"${label}\" is written into Lib.csproj",
         "project-properties-fields:${tag} ticked writes true",
         "project-properties-fields:the Properties tab of Lib opens",
-        "project-properties-fields:Target framework \"net10.0;net8.0\" writes <TargetFrameworks> in place of <TargetFramework>",
+        "project-properties-fields:Target framework \"${tfm};net8.0\" writes <TargetFrameworks> in place of <TargetFramework>",
         "project-properties-fields:and the header offers the framework to show",
         "project-properties-fields:one framework writes <TargetFramework> again, on the same line",
         "project-properties-fields:and the framework list goes away",
@@ -3113,7 +3466,7 @@
         "project-properties-more:Multi's tab opens",
         "project-properties-more:a multi-targeting project has the framework picker, on its first framework",
         "project-properties-more:Assembly name (not set: the SDK's value) is editable once MSBuild answered",
-        "project-properties-more:net10.0: Authors is the value set for net10.0 (Ten)",
+        "project-properties-more:${tfm}: Authors is the value set for ${tfm} (Ten)",
         "project-properties-more:the tab gets net8.0's state with MSBuild's answer",
         "project-properties-more:picking net8.0 asks MSBuild, and Assembly name is read only meanwhile",
         "project-properties-more:then it is editable again",
@@ -3204,6 +3557,13 @@
         "publish:Open .pubxml opens FolderProfile1.pubxml in an editor",
         "publish:the profile of another target says it is not supported yet and that Visual Studio can publish it",
         "publish:and its Publish button is off",
+        "publish:Publish refuses a profile that would empty a folder outside the solution, naming it",
+        "publish:the outside folder's file is still there",
+        "publish:and nothing was published into it",
+        "publish:inside the solution's folder: publishing starts",
+        "publish:and ends with \"Published.\"#3",
+        "publish:the files are in bin/pub-cloned and stale.txt is deleted",
+        "publish:the outside folder still holds its file",
         "publish:the summary names the Windows app, its group and Zip deploy",
         "publish:its Publish button is on",
         "publish:Publish ends with \"Published to https://shopwin.azurewebsites.net. Open site\"",
@@ -3226,6 +3586,38 @@
         "publish:Open site asks to open it again",
         "publish:Open site opens it",
         "publish:the tab says Azure refused it and which role deploying needs"
+      ]
+    },
+    "recent-solutions": {
+      "file": "src/test/e2e/check-recent-solutions.mjs",
+      "ids": [
+        "recent-solutions:${solution} opens in the Solution Explorer",
+        "recent-solutions:the list: Beta (opened last) first, then Alpha, each with its folder",
+        "recent-solutions:picking Alpha reopens the window on its folder",
+        "recent-solutions:in the same window",
+        "recent-solutions:with Alpha in the Solution Explorer",
+        "recent-solutions:the toolbar's ... menu has Recent Projects and Solutions...",
+        "recent-solutions:it opens the list: Alpha (open now, opened last) first",
+        "recent-solutions:the x button takes Beta off the open list",
+        "recent-solutions:and it stays off",
+        "recent-solutions:Beta (opened last) is first before pinning",
+        "recent-solutions:pinned, Alpha comes first",
+        "recent-solutions:and its button says Unpin",
+        "recent-solutions:the next time Alpha is still first",
+        "recent-solutions:Open in New Window: a second window on Alpha",
+        "recent-solutions:this window stays on Beta",
+        "recent-solutions:the new window has Alpha in the Solution Explorer",
+        "recent-solutions:the empty state lists the recent solutions under \"Open recent\"",
+        "recent-solutions:the pinned Alpha first, with its pin pressed",
+        "recent-solutions:Ctrl+click on Beta.slnx opens a new window on Beta",
+        "recent-solutions:and this window stays on its folder",
+        "recent-solutions:a click on Alpha.slnx reopens the window on its folder",
+        "recent-solutions:with Alpha in the Solution Explorer#2",
+        "recent-solutions:the list still has Alpha",
+        "recent-solutions:opening it says the file no longer exists and offers to remove it",
+        "recent-solutions:Alpha is off the list, Beta is left",
+        "recent-solutions:the list is empty now and says how it fills",
+        "recent-solutions:the window stays on its folder"
       ]
     },
     "refactor-convert-type": {
@@ -3387,6 +3779,32 @@
         "refactor-real-solution:Cancel changes nothing"
       ]
     },
+    "refactor-typescript": {
+      "file": "src/test/e2e/check-refactor-typescript.mjs",
+      "ids": [
+        "refactor-typescript:the C# language server loaded the solution",
+        "refactor-typescript:a quick pick asks where the TypeScript goes",
+        "refactor-typescript:it offers Copy to Clipboard and Open in New Editor",
+        "refactor-typescript:it says the names are snake_case, set in Json.cs of the app that uses the types",
+        "refactor-typescript:its title names the type",
+        "refactor-typescript:a new unsaved editor opens beside the C# file",
+        "refactor-typescript:with Customer as System.Text.Json writes it: snake_case, readonly init, string | null, no [JsonIgnore] member",
+        "refactor-typescript:and the Order it uses, once, with its positional properties readonly",
+        "refactor-typescript:the records the class does not use are not in it",
+        "refactor-typescript:the doc comment comes along",
+        "refactor-typescript:the editor is a TypeScript one",
+        "refactor-typescript:the title names both selected records",
+        "refactor-typescript:both are on the clipboard",
+        "refactor-typescript:a message says so",
+        "refactor-typescript:a .json file has no Generate TypeScript Interface",
+        "refactor-typescript:a .cs file has it, after Code Cleanup",
+        "refactor-typescript:the whole file: all four types",
+        "refactor-typescript:they are on the clipboard, each once",
+        "refactor-typescript:the row is still there",
+        "refactor-typescript:a file with only a static class is refused with the reason",
+        "refactor-typescript:and no quick pick opens"
+      ]
+    },
     "refactor-use-base-type": {
       "file": "src/test/e2e/check-refactor-use-base-type.mjs",
       "ids": [
@@ -3450,6 +3868,32 @@
         "refactorings-unavailable:the Solution Explorer still shows the solution"
       ]
     },
+    "remove-unused-references": {
+      "file": "src/test/e2e/check-remove-unused-references.mjs",
+      "ids": [
+        "remove-unused-references:the fixture restores",
+        "remove-unused-references:the C# language server loaded the solution",
+        "remove-unused-references:a project has Remove Unused References...",
+        "remove-unused-references:its Dependencies node too",
+        "remove-unused-references:the dialog opens",
+        "remove-unused-references:App, a project reference the tests do not use: Remove",
+        "remove-unused-references:${name}: Keep, the build needs it",
+        "remove-unused-references:Microsoft.NET.Test.Sdk is used (its generated entry point) or kept for the build",
+        "remove-unused-references:xunit (used through xunit.core and xunit.assert) is not listed",
+        "remove-unused-references:Cancel closes the tab",
+        "remove-unused-references:and leaves the project file alone",
+        "remove-unused-references:the dialog opens#2",
+        "remove-unused-references:the unused ones: Humanizer.Core and StyleCop.Analyzers (packages), Lib (project)",
+        "remove-unused-references:StyleCop.Analyzers says why it is kept",
+        "remove-unused-references:Lib set to Keep",
+        "remove-unused-references:only Humanizer.Core left the project file, the rest of it as it was",
+        "remove-unused-references:\"Removed 1 reference from App.\"",
+        "remove-unused-references:the tab closed",
+        "remove-unused-references:App still builds",
+        "remove-unused-references:\"Used has no unused references.\", no dialog",
+        "remove-unused-references:no dialog opened"
+      ]
+    },
     "rename-symbol-file": {
       "file": "src/test/e2e/check-rename-symbol-file.mjs",
       "ids": [
@@ -3458,6 +3902,21 @@
         "rename-symbol-file:the question to rename Gadget.cs to Widget.cs shows",
         "rename-symbol-file:the file is now Widget.cs",
         "rename-symbol-file:the editor tab follows the file"
+      ]
+    },
+    "report-issue": {
+      "file": "src/test/e2e/check-report-issue.mjs",
+      "ids": [
+        "report-issue:it asks whether to replace the home folder with ~",
+        "report-issue:the review message says nothing is sent before \"Open Issue on GitHub\"",
+        "report-issue:the report opens in an editor, in the bug template's layout",
+        "report-issue:nothing was opened yet",
+        "report-issue:the edit is in the editor",
+        "report-issue:Open Issue on GitHub opens one link",
+        "report-issue:a new issue of the repository, labelled bug",
+        "report-issue:the body starts with the user's edit, C#, & and # intact",
+        "report-issue:the body has ${name}",
+        "report-issue:the home folder is replaced by ~"
       ]
     },
     "resharper": {
@@ -3808,7 +4267,7 @@
         "scaffolding-more:the endpoint class follows the model",
         "scaffolding-more:Enable OpenAPI is on",
         "scaffolding-more:the generator is missing: install it for the repository or globally",
-        "scaffolding-more:then asks before adding the packages: the code generation package and Microsoft.AspNetCore.OpenApi of .NET 10",
+        "scaffolding-more:then asks before adding the packages: the code generation package and Microsoft.AspNetCore.OpenApi of .NET ${appFrameworkMajor()}",
         "scaffolding-more:Program.cs maps the endpoints and registers OpenAPI",
         "scaffolding-more:the endpoints class opens",
         "scaffolding-more:the endpoint class follows the model#2",
@@ -3834,6 +4293,22 @@
         "scaffolding-more:dotnet build of ${project} succeeds with every generated file"
       ]
     },
+    "scrollbar-fade": {
+      "file": "src/test/e2e/check-scrollbar-fade.mjs",
+      "ids": [
+        "scrollbar-fade:the tree has a list that scrolls",
+        "scrollbar-fade:at rest the thumb is not drawn (the strip is the background)",
+        "scrollbar-fade:while the list scrolls (mouse elsewhere) the thumb shows",
+        "scrollbar-fade:the thumb has the theme's slider colour (--vscode-scrollbarSlider-background)",
+        "scrollbar-fade:after the scrolling it fades out (in-between shades on the way)",
+        "scrollbar-fade:and is gone at the end",
+        "scrollbar-fade:with the mouse over the list the thumb shows",
+        "scrollbar-fade:and stays while the mouse rests there",
+        "scrollbar-fade:when the mouse leaves the list the thumb fades out",
+        "scrollbar-fade:reduced motion: the thumb shows while scrolling",
+        "scrollbar-fade:reduced motion: it hides without in-between shades"
+      ]
+    },
     "sdk8": {
       "file": "src/test/e2e/check-sdk8.mjs",
       "ids": [
@@ -3847,6 +4322,27 @@
         "sdk8:the NuGet manager opens",
         "sdk8:Installed lists Newtonsoft.Json",
         "sdk8:Updates lists Newtonsoft.Json (13.0.1 is old)"
+      ]
+    },
+    "select-sdk": {
+      "file": "src/test/e2e/check-select-sdk.mjs",
+      "ids": [
+        "select-sdk:(dotnet lists at least one SDK)",
+        "select-sdk:the installed SDKs, newest first",
+        "select-sdk:${inUse} is marked \"in use\"",
+        "select-sdk:the top line says no global.json pins one",
+        "select-sdk:no \"No pin\" while nothing is pinned",
+        "select-sdk:the roll-forward policies, latestFeature first",
+        "select-sdk:global.json next to the solution: { \"sdk\": { \"version\": \"${picked}\", \"rollForward\": \"latestPatch\" } }",
+        "select-sdk:the message: global.json pins the .NET SDK ${picked} (rollForward: latestPatch), with Reload Window",
+        "select-sdk:dotnet in the folder now uses ${majorMinor(picked)}",
+        "select-sdk:the top line says what global.json pins",
+        "select-sdk:${picked} is marked pinned",
+        "select-sdk:the roll-forward list starts on the current policy, latestPatch",
+        "select-sdk:Escape changes nothing",
+        "select-sdk:No pin removes global.json (it held only the pin)",
+        "select-sdk:and says so",
+        "select-sdk:the pin is added with rollForward disable, test.runner stays"
       ]
     },
     "service-reference-config": {
@@ -3961,6 +4457,26 @@
         "service-references:the folder and the empty Connected Services go",
         "service-references:WCFMetadata leaves the project, the packages stay",
         "service-references:the tree drops CardsApi"
+      ]
+    },
+    "shared-packages": {
+      "file": "src/test/e2e/check-shared-packages.mjs",
+      "ids": [
+        "shared-packages:the list opens",
+        "shared-packages:it offers the four shared packages with their files",
+        "shared-packages:the line of a package some projects lack names them",
+        "shared-packages:different versions: the highest for all",
+        "shared-packages:packages every project there has are ticked, the others not",
+        "shared-packages:Escape writes nothing",
+        "shared-packages:the preview names the new files",
+        "shared-packages:the preview names the project that gains a package and the raised version",
+        "shared-packages:Cancel in the preview writes nothing",
+        "shared-packages:src/Directory.Build.props imports the one above and has both packages, StyleCop with its metadata",
+        "shared-packages:tests/Directory.Build.props has coverlet.collector only",
+        "shared-packages:the references leave the project files",
+        "shared-packages:a package not picked stays in its projects",
+        "shared-packages:the restore is reported as done",
+        "shared-packages:the tree shows the package Other.Tests got"
       ]
     },
     "shell-quoting": {
@@ -4206,6 +4722,18 @@
         "startup-profiles:and not on the old one (${ws.url})",
         "startup-profiles:netcoredbg: \"Now listening on: ${newUrl}\" in the Debug Console",
         "startup-profiles:Stop ends it#5",
+        "startup-profiles:Set as Startup Project on Shop.Cli offers the Executable profile \"Tool\" with its program",
+        "startup-profiles:the Startup configuration starts the apphost, with launchSettingsProfile \"Tool\"",
+        "startup-profiles:F5: the executable runs",
+        "startup-profiles:with the debugger attached",
+        "startup-profiles:with the profile's arguments, $(Configuration) replaced",
+        "startup-profiles:and its environment variable",
+        "startup-profiles:Shop.Cli was built first",
+        "startup-profiles:its breakpoint stops it",
+        "startup-profiles:Stop ends it#6",
+        "startup-profiles:Ctrl+F5: the executable runs without a debugger",
+        "startup-profiles:Ctrl+F5: with the same arguments and variable",
+        "startup-profiles:Stop ends it#7",
         "startup-profiles:no .vscode: Select Startup Profile... lists the profile and no single project (none was set)",
         "startup-profiles:the view title names the profile",
         "startup-profiles:launch.json is written with the compound",
@@ -4223,13 +4751,13 @@
         "startup-profiles:F5 asks no \"Select a debugger\"",
         "startup-profiles:F5 starts Shop.Web#2",
         "startup-profiles:and not Shop.Cli",
-        "startup-profiles:Stop ends it#6",
+        "startup-profiles:Stop ends it#8",
         "startup-profiles:the profile is picked before any Set as Startup Project",
         "startup-profiles:deleting the .slnLaunch: \"F5 starts Shop.Web, the first project of the solution that can be started ...\"",
         "startup-profiles:launch.json starts Shop.Web",
         "startup-profiles:F5 asks no \"Select a debugger\"#2",
         "startup-profiles:F5 starts Shop.Web#3",
-        "startup-profiles:Stop ends it#7"
+        "startup-profiles:Stop ends it#9"
       ]
     },
     "startup-projects-tab": {
@@ -4416,10 +4944,10 @@
       "ids": [
         "test-explorer-project-changes:the three test projects are listed, not built yet",
         "test-explorer-project-changes:the refresh builds and discovers them",
-        "test-explorer-project-changes:net8.0 comes as \"not built yet\", net10.0 next to it",
-        "test-explorer-project-changes:net10.0 is built: it is not \"not built yet\"",
+        "test-explorer-project-changes:net8.0 comes as \"not built yet\", ${tfm} next to it",
+        "test-explorer-project-changes:${tfm} is built: it is not \"not built yet\"",
         "test-explorer-project-changes:MSTestMtp without a framework is gone",
-        "test-explorer-project-changes:net10.0 has its tests, from the build that is there",
+        "test-explorer-project-changes:${tfm} has its tests, from the build that is there",
         "test-explorer-project-changes:taken out again: MSTestMtp is one item again, net8.0 gone",
         "test-explorer-project-changes:nothing was built for net8.0",
         "test-explorer-project-changes:MSTestMtp stays, saying the project file cannot be read",
@@ -4728,6 +5256,29 @@
         "vscodium:Shift+F5 stops the debugging"
       ]
     },
+    "walkthrough": {
+      "file": "src/test/e2e/check-walkthrough.mjs",
+      "ids": [
+        "walkthrough:${id}: the step opens",
+        "walkthrough:${id}: its image loads",
+        "walkthrough:${id}: the step is ticked after its button ran",
+        "walkthrough:the walkthrough opens with its title",
+        "walkthrough:five steps: Solution Explorer, F5, NuGet, Test Explorer, the keys",
+        "walkthrough:Welcome: Open Walkthrough... lists it",
+        "walkthrough:Open the Solution Explorer shows it",
+        "walkthrough:Create New Project opens the wizard",
+        "walkthrough:Set Startup Project lists the projects that can start",
+        "walkthrough:not ticked before Start Debugging",
+        "walkthrough:Manage NuGet Packages for Solution opens the manager",
+        "walkthrough:Open the Test Explorer shows the Testing view",
+        "walkthrough:the step links the full key list",
+        "walkthrough:Show This Extension's Keys opens Keyboard Shortcuts",
+        "walkthrough:filtered to this extension",
+        "walkthrough:it lists the extension's keys (Start Without Debugging)",
+        "walkthrough:the empty view shows Getting started",
+        "walkthrough:the link opens the walkthrough"
+      ]
+    },
     "watch-build-folder": {
       "file": "src/test/e2e/check-watch-build-folder.mjs",
       "ids": [
@@ -4748,6 +5299,23 @@
         "watchers-paths:${label}: launch.json written outside for Shop.Web: the mark moves there",
         "watchers-paths:${label}: written back for Shop.Worker: the mark moves back",
         "watchers-paths:${label}: launch.json deleted: no project is marked"
+      ]
+    },
+    "windows-targeting": {
+      "file": "src/test/e2e/check-windows-targeting.mjs",
+      "ids": [
+        "windows-targeting:a message: Shop.Wpf targets Windows, NETSDK1100, the app still runs only on Windows",
+        "windows-targeting:it does not name Shop.Core or Shop.Tools",
+        "windows-targeting:with Enable Windows Targeting",
+        "windows-targeting:Enable adds EnableWindowsTargeting to Shop.Wpf.csproj after its TargetFramework",
+        "windows-targeting:Shop.Core.csproj is unchanged",
+        "windows-targeting:and says so",
+        "windows-targeting:after Ctrl+Shift+B: a message names Shop.Tools (its framework is in desktop.props)",
+        "windows-targeting:Enable adds it to Shop.Tools.csproj (a new line in its PropertyGroup)",
+        "windows-targeting:Ctrl+Shift+B builds Shop.Wpf (bin/Debug/<framework>-windows/Shop.Wpf.dll)",
+        "windows-targeting:Set as Startup Project on Shop.Wpf writes the Startup configuration",
+        "windows-targeting:${name}: \"Shop.Wpf runs only on Windows.\" in a modal dialog",
+        "windows-targeting:${name}: no debug session"
       ]
     }
   }

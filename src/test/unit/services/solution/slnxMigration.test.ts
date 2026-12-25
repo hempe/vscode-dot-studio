@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -5,7 +6,7 @@ import * as path from 'path';
 const ui = { choices: [] as (string | undefined)[], messages: [] as string[], offerDisabled: false };
 const state = new Map<string, unknown>();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'offerSlnxConversion' && ui.offerDisabled ? false : fallback }) },
     window: {
         showInformationMessage: async (message: string, ...items: any[]) => {
@@ -20,7 +21,7 @@ jest.mock('vscode', () => ({
         },
         showErrorMessage: async (message: string) => { ui.messages.push(message); },
     },
-}), { virtual: true });
+}));
 
 import { offerSlnxMigration, SlnxMigration } from '../../../../services/solution/slnxMigration';
 
@@ -50,7 +51,7 @@ describe('offering to convert a .sln to .slnx', () => {
         SlnxMigration.initialize({ get: (key: string, fallback?: unknown) => state.has(key) ? state.get(key) : fallback, update: async (key: string, value: unknown) => { state.set(key, value); } } as any);
     });
 
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('converts, deletes the .sln when confirmed, and opens the .slnx', async () => {
         ui.choices = ['Convert', 'Delete App.sln'];

@@ -16,6 +16,8 @@ export interface ProjectState {
     readonly path: string;
     /** undefined: MSBuild could not evaluate it; handled like a project without CPM (the CLI) */
     readonly packages?: ProjectPackages;
+    /** The target frameworks the project file declares (several: references may be written per framework, #116) */
+    readonly frameworks?: readonly string[];
 }
 
 /** Install or update one package to one version in the selected projects */

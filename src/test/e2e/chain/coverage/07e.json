@@ -1,0 +1,23 @@
+{
+  "attach:Shop.Web builds": "step:7.70/shop-web-builds",
+  "attach:no build server, compiler or language server is listed": "step:7.70/no-build-server-compiler-or-language",
+  "attach:the message says to start the app first": "step:7.70/the-message-says-to-start-the",
+  "attach:the three programs answer on their ports": "step:7.71/the-three-programs-answer-on-their",
+  "attach:a breakpoint is set in IndexModel.OnGet": "step:7.71/a-breakpoint-is-set-in-indexmodel",
+  "attach:${how}: listed as \"Shop.Web (pid ${child.pid}) :${port}\"": "step:7.72/listed-as-shop-web-pid",
+  "attach:${how}: the project Shop.Web as description": "step:7.72/the-project-shop-web-as-description",
+  "attach:${how}: its command line below": "step:7.72/its-command-line-below",
+  "attach:the program outside the solution is listed, without a project": "step:7.72/the-program-outside-the-solution-is",
+  "attach:the solution's programs come first (Aaa.Other after Shop.Web)": "step:7.72/the-solution-s-programs-come-first",
+  "attach:every program of the solution comes before every other": "step:7.72/every-program-of-the-solution-comes",
+  "attach:no build server, MSBuild, compiler or language server is listed": "step:7.72/no-build-server-msbuild-compiler-or",
+  "attach:typing the pid ${pid} leaves its process": "step:7.73/typing-the-pid-leaves-its-process",
+  "attach:a debug session starts": "step:7.74/a-debug-session-starts",
+  "attach:it is an attach (the toolbar has Disconnect, not Stop)": "step:7.74/it-is-an-attach-the-toolbar",
+  "attach:the breakpoint in IndexModel.OnGet stops the request": "step:7.74/the-breakpoint-in-indexmodel-onget-stops",
+  "attach:the request waits at the breakpoint": "step:7.74/the-request-waits-at-the-breakpoint",
+  "attach:after Continue the page answers 200": "step:7.74/after-continue-the-page-answers-200",
+  "attach:Disconnect ends the session": "step:7.74/disconnect-ends-the-session",
+  "attach:and the app keeps running": "step:7.74/and-the-app-keeps-running",
+  "attach:the picker lists Shop.Web": "step:7.75/the-picker-lists-shop-web"
+}

@@ -145,6 +145,7 @@ describe('contextMenus', () => {
 
         expect(categoryEntries).toEqual([
             'packages: shinobi.solutionExplorer.manageNuGetPackages',
+            'packages: shinobi.solutionExplorer.addPackage',
             'packages: shinobi.solutionExplorer.restoreDependencies',
             'projects: shinobi.solutionExplorer.addProjectReference',
             'assemblies: shinobi.solutionExplorer.addAssemblyReference',
@@ -221,8 +222,10 @@ describe('contextMenus', () => {
             ['enableMigrations', 'usesEntityFramework6', '02_group@7'],
             ['bundleMigrations', 'usesEntityFramework', '02_group@8'],
             ['removeMigration', 'usesEntityFramework', '02_group@9'],
-            ['optimizeDbContext', 'usesEntityFramework', '03_group@10'],
-            ['dropDatabase', 'usesEntityFramework', '03_group@11'],
+            ['checkPendingModelChanges', 'usesEntityFramework', '02_group@10'],
+            ['dbContextInfo', 'usesEntityFramework', '03_group@11'],
+            ['optimizeDbContext', 'usesEntityFramework', '03_group@12'],
+            ['dropDatabase', 'usesEntityFramework', '03_group@13'],
         ]);
     });
 

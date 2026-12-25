@@ -4,6 +4,8 @@ about: Something doesn't work as it should
 labels: bug
 ---
 
+<!-- Quicker: in VS Code run ".NET: Report Issue..." (Command Palette). It fills in the setup and the log below, and shows you the text before anything is sent. -->
+
 **What happened, and what you expected**
 
 

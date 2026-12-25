@@ -1,0 +1,116 @@
+{
+  "lib-debug-console:${mode} with netcoredbg: the app's output is in the Debug Console (netcoredbg ignores \"console\")": [
+    "step:S-debug-console-open-vsx.2/output-in-debug-console",
+    "step:S-debug-console-open-vsx.3/output-in-debug-console",
+    "step:S-debug-console-open-vsx.6/output-in-debug-console"
+  ],
+  "lib-debug-console:${mode} with netcoredbg: the app's input and output are redirected (no terminal)": [
+    "step:S-debug-console-open-vsx.2/redirected",
+    "step:S-debug-console-open-vsx.3/redirected",
+    "step:S-debug-console-open-vsx.6/redirected"
+  ],
+  "lib-debug-console:${mode}: F5 starts the app (it wrote started.json)": [
+    "step:S-debug-console.2/f5-starts-the-app-it-wrote",
+    "step:S-debug-console.3/f5-starts-the-app-it-wrote",
+    "step:S-debug-console.9/f5-starts-the-app-it-wrote",
+    "step:S-debug-console-open-vsx.2/f5-starts-the-app-it-wrote",
+    "step:S-debug-console-open-vsx.3/f5-starts-the-app-it-wrote",
+    "step:S-debug-console-open-vsx.9/f5-starts-the-app-it-wrote"
+  ],
+  "lib-debug-console:${mode}: the breakpoint binds and the debugger stops there (line ${BREAKPOINT_LINE})": [
+    "step:S-debug-console.2/the-breakpoint-binds-and-the-debugger",
+    "step:S-debug-console.3/the-breakpoint-binds-and-the-debugger",
+    "step:S-debug-console.9/the-breakpoint-binds-and-the-debugger",
+    "step:S-debug-console-open-vsx.2/the-breakpoint-binds-and-the-debugger",
+    "step:S-debug-console-open-vsx.3/the-breakpoint-binds-and-the-debugger",
+    "step:S-debug-console-open-vsx.9/the-breakpoint-binds-and-the-debugger"
+  ],
+  "lib-debug-console:${mode}: the Variables view shows counter": [
+    "step:S-debug-console.2/the-variables-view-shows-counter",
+    "step:S-debug-console.3/the-variables-view-shows-counter",
+    "step:S-debug-console.9/the-variables-view-shows-counter",
+    "step:S-debug-console-open-vsx.2/the-variables-view-shows-counter",
+    "step:S-debug-console-open-vsx.3/the-variables-view-shows-counter",
+    "step:S-debug-console-open-vsx.9/the-variables-view-shows-counter"
+  ],
+  "lib-debug-console:${mode}: Stop ends the debug session and the app (process ${info?.pid})": [
+    "step:S-debug-console.2/stop-ends-the-debug-session-and",
+    "step:S-debug-console.3/stop-ends-the-debug-session-and",
+    "step:S-debug-console.9/stop-ends-the-debug-session-and",
+    "step:S-debug-console-open-vsx.2/stop-ends-the-debug-session-and",
+    "step:S-debug-console-open-vsx.3/stop-ends-the-debug-session-and",
+    "step:S-debug-console-open-vsx.9/stop-ends-the-debug-session-and"
+  ],
+  "lib-debug-console:the Startup configuration in launch.json has \"console\": \"integratedTerminal\"": [
+    "step:S-debug-console.1/the-startup-configuration-in-launch-json",
+    "step:S-debug-console-open-vsx.1/the-startup-configuration-in-launch-json"
+  ],
+  "lib-debug-console:Program.cs is open": [
+    "step:S-debug-console.1/program-cs-is-open",
+    "step:S-debug-console-open-vsx.1/program-cs-is-open"
+  ],
+  "lib-debug-console:the breakpoint is set (F9)": [
+    "step:S-debug-console.1/the-breakpoint-is-set-f9",
+    "step:S-debug-console-open-vsx.1/the-breakpoint-is-set-f9"
+  ],
+  "lib-debug-console:integratedTerminal: the app's output is in a VS Code terminal": "step:S-debug-console.2/integratedterminal-the-app-s-output-is",
+  "lib-debug-console:integratedTerminal: the app has a terminal (its output is not redirected)": "step:S-debug-console.2/integratedterminal-the-app-has-a-terminal",
+  "lib-debug-console:changing the setting rewrites \"console\": \"externalTerminal\" in launch.json": [
+    "step:S-debug-console.3/changing-the-setting-rewrites-console-externalterminal",
+    "step:S-debug-console-open-vsx.3/changing-the-setting-rewrites-console-externalterminal"
+  ],
+  "lib-debug-console:externalTerminal: the app's output is in no VS Code terminal": [
+    "step:S-debug-console.3/externalterminal-the-app-s-output-is",
+    "step:S-debug-console-open-vsx.3/externalterminal-the-app-s-output-is"
+  ],
+  "lib-debug-console:externalTerminal: netcoredbg starts no external terminal": "step:S-debug-console-open-vsx.4/externalterminal-netcoredbg-starts-no-external-terminal",
+  "lib-debug-console:externalTerminal: VS Code started the external terminal (terminal.external.linuxExec)": "step:S-debug-console.4/externalterminal-vs-code-started-the-external",
+  "lib-debug-console:externalTerminal: the app has a console window of its own (GetConsoleWindow is not 0)": "step:S-debug-console.5/externalterminal-the-app-has-a-console",
+  "lib-debug-console:externalTerminal: no shell is on the app's console (it is not a VS Code terminal's)": "step:S-debug-console.5/externalterminal-no-shell-is-on-the",
+  "lib-debug-console:externalTerminal: the app's console takes input (not redirected)": "step:S-debug-console.5/externalterminal-the-app-s-console-takes",
+  "lib-debug-console:${label}: Hello starts": [
+    "step:S-debug-console.6/hello-starts",
+    "step:S-debug-console-open-vsx.6/hello-starts"
+  ],
+  "lib-debug-console:${label}: the debugger stops at the breakpoint": [
+    "step:S-debug-console.6/the-debugger-stops-at-the-breakpoint",
+    "step:S-debug-console-open-vsx.6/the-debugger-stops-at-the-breakpoint"
+  ],
+  "lib-debug-console:${label}: no debugger stops it": [
+    "step:S-debug-console.6/no-debugger-stops-it",
+    "step:S-debug-console-open-vsx.6/no-debugger-stops-it"
+  ],
+  "lib-debug-console:externalTerminal, ${label}: the app's output is in no VS Code terminal": [
+    "step:S-debug-console.6/externalterminal-the-app-s-output-is",
+    "step:S-debug-console-open-vsx.6/externalterminal-the-app-s-output-is"
+  ],
+  "lib-debug-console:externalTerminal, ${label}: netcoredbg starts no external terminal": "step:S-debug-console-open-vsx.7/externalterminal-netcoredbg-starts-no-external-terminal",
+  "lib-debug-console:externalTerminal, ${label}: the external terminal is started (terminal.external.linuxExec)": "step:S-debug-console.7/externalterminal-the-external-terminal-is-started",
+  "lib-debug-console:externalTerminal, ${label}: the app has a console window of its own": "step:S-debug-console.8/externalterminal-the-app-has-a-console",
+  "lib-debug-console:changing the setting rewrites \"console\": \"internalConsole\" in launch.json": [
+    "step:S-debug-console.9/changing-the-setting-rewrites-console-internalconsole",
+    "step:S-debug-console-open-vsx.9/changing-the-setting-rewrites-console-internalconsole"
+  ],
+  "lib-debug-console:internalConsole: the app's output is in the Debug Console": [
+    "step:S-debug-console.9/internalconsole-the-app-s-output-is",
+    "step:S-debug-console-open-vsx.9/internalconsole-the-app-s-output-is"
+  ],
+  "lib-debug-console:internalConsole: the app's input is redirected": [
+    "step:S-debug-console.9/internalconsole-the-app-s-input-is",
+    "step:S-debug-console-open-vsx.9/internalconsole-the-app-s-input-is"
+  ],
+  "lib-debug-console:internalConsole: Console.ReadLine gets nothing (null, or it keeps waiting)": [
+    "step:S-debug-console.9/internalconsole-console-readline-gets-nothing-null",
+    "step:S-debug-console-open-vsx.9/internalconsole-console-readline-gets-nothing-null"
+  ],
+  "netcoredbg-exec:macOS: the installed netcoredbg lacks the execute permission (#192; passes the other way once the .vsix is fixed upstream)": "step:S-debug-console-open-vsx.11/macos-the-installed-netcoredbg-lacks-the",
+  "netcoredbg-exec:the activation says F5 cannot start because netcoredbg is not executable": "step:S-debug-console-open-vsx.10/the-activation-says-f5-cannot-start",
+  "netcoredbg-exec:the message names the file": "step:S-debug-console-open-vsx.10/the-message-names-the-file",
+  "netcoredbg-exec:it offers Fix It and Learn More": "step:S-debug-console-open-vsx.10/it-offers-fix-it-and-learn",
+  "netcoredbg-exec:Fix It makes netcoredbg executable": "step:S-debug-console-open-vsx.10/fix-it-makes-netcoredbg-executable",
+  "netcoredbg-exec:and says so": "step:S-debug-console-open-vsx.10/and-says-so",
+  "netcoredbg-exec:macOS: it says F5 may still start nothing there, and names Microsoft's C# extension": "step:S-debug-console-open-vsx.11/macos-it-says-f5-may-still",
+  "netcoredbg-exec:only that file: the other files of its folder keep their permission": "step:S-debug-console-open-vsx.10/only-that-file-the-other-files",
+  "netcoredbg-exec:F5 starts the app under netcoredbg (it wrote started.txt)": "step:S-debug-console-open-vsx.10/f5-starts-the-app-under-netcoredbg",
+  "netcoredbg-exec:no second message about netcoredbg at F5": "step:S-debug-console-open-vsx.10/no-second-message-about-netcoredbg-at"
+}

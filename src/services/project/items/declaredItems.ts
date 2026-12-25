@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { minimatch } from 'minimatch';
 import { HARD_SKIP_DIRECTORIES } from '../../../core/constants';
+import { matchesMsBuildGlob, pathsIgnoreCase } from '../../shared/msbuildGlob';
 import { ProjectItems } from './projectItems';
 
 /** Item types that name no file of the project */
@@ -98,7 +98,7 @@ async function resolveInclude(include: string, baseDir: string): Promise<string[
                 if (!HARD_SKIP_DIRECTORIES.includes(child.name)) {
                     await walk(full);
                 }
-            } else if (minimatch(full.split(path.sep).join('/'), pattern.split(path.sep).join('/'), { dot: true, nocase: process.platform !== 'linux' })) {
+            } else if (matchesMsBuildGlob(full, pattern, pathsIgnoreCase())) {
                 files.push(full);
             }
         }

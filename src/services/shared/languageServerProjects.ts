@@ -35,6 +35,24 @@ export class LanguageServerProjects {
     }
 }
 
+/**
+ * What the server opened at its start, for LanguageServerProjects: a configured file (`dotnet.defaultSolution`) is read now, at
+ * activation, as the server reads it: the setting often names our own `.vs/<solution>/<solution>.slnf`, which Unload Project rewrites
+ * before the first open is recorded (read then, the start had the projects of the new filter and no Reload Window was offered). Without
+ * a setting, `discover` (the workspace's only solution) runs when first needed.
+ */
+export function serverStart(
+    configuredFile: string | undefined,
+    discover: () => Promise<readonly string[] | undefined>,
+    read: (file: string) => Promise<readonly string[] | undefined> = projectsOfSolutionFile,
+): () => Promise<readonly string[] | undefined> {
+    if (configuredFile === undefined) {
+        return discover;
+    }
+    const projects = read(configuredFile);
+    return () => projects;
+}
+
 /** The projects (absolute) the server loads for a solution or solution filter; undefined when the file cannot be read */
 export async function projectsOfSolutionFile(file: string): Promise<string[] | undefined> {
     try {

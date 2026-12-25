@@ -3,6 +3,7 @@ import { ExceptionRowContext, ExceptionSettingsMessage, ExceptionSettingsRequest
 import { breaksOn, effectiveSet, isValidTypeName, rootState } from '../../types/exceptionFilters';
 import { t } from '../shared/i18n';
 import { useHostMessages } from '../shared/useHostMessages';
+import { moveIndex, pageSize, TypeAhead } from '../shared/rovingFocus';
 
 export interface ExceptionSettingsApi {
     postMessage(message: ExceptionSettingsRequest): void;
@@ -33,11 +34,17 @@ const TypeName: React.FC<{ name: string }> = ({ name }) => (
 );
 
 /** A checkbox that can show "some" (the root row when only some types break) */
-const TriState: React.FC<{ state: 'checked' | 'mixed' | 'unchecked'; label: string; onChange(value: boolean): void }> = ({ state, label, onChange }) => (
+const TriState: React.FC<{ state: 'checked' | 'mixed' | 'unchecked'; label: string; onChange(value: boolean): void; onClick(): void }> = ({ state, label, onChange, onClick }) => (
     <input type="checkbox" aria-label={label} checked={state === 'checked'} aria-checked={state === 'mixed' ? 'mixed' : state === 'checked'}
-        ref={element => { if (element) { element.indeterminate = state === 'mixed'; } }}
+        ref={element => { if (element) { element.indeterminate = state === 'mixed'; } }} tabIndex={-1} onMouseDown={keepRowFocus} onClick={event => { event.stopPropagation(); onClick(); }}
         onChange={() => onChange(state !== 'checked')} />
 );
+
+/** The category row's key in the tree (no type name has a '*') */
+const ROOT = '*';
+
+/** A click on a control in a row leaves the keyboard focus on the row (the tree is one Tab stop; its controls are not) */
+const keepRowFocus = (event: React.MouseEvent) => event.preventDefault();
 
 /** A row's context for the tab's context menu (Continue When Unhandled in User Code, Delete) */
 const rowContext = (context: Omit<ExceptionRowContext, 'preventDefaultContextMenuItems'>) =>
@@ -60,6 +67,9 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
     /** A row to scroll to once it is shown (the stopped type, an added type once the host's list has it) */
     const [reveal, setReveal] = useState<string>();
     const rows = useRef(new Map<string, HTMLTableRowElement>());
+    /** The tree's current row (ROOT: the category): its one Tab stop, where the arrow keys start (#202) */
+    const [active, setActive] = useState<string>();
+    const typeAhead = useRef(new TypeAhead());
 
     useHostMessages<ExceptionSettingsMessage>({
         state: message => {
@@ -78,6 +88,7 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
         if (stoppedOn) {
             setSelected([stoppedOn]);
             setAnchor(stoppedOn);
+            setActive(stoppedOn);
             setExpanded(true);
             setSearch('');
             setReveal(stoppedOn);
@@ -134,6 +145,28 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
         setAnchor(name);
     };
 
+    // The tree's rows: the category, then its types while it is expanded
+    const order = [ROOT, ...(expanded ? visible : [])];
+    const current = active !== undefined && order.includes(active) ? active : (order.find(key => selected.includes(key)) ?? ROOT);
+    const focusRow = (key: string) => {
+        setActive(key);
+        rows.current.get(key)?.focus();
+    };
+    /** The focus to a row by a key: it selects the row as a click (Shift extends the selection, Ctrl moves only the focus) */
+    const moveTo = (key: string, event: React.KeyboardEvent) => {
+        if (!event.ctrlKey && !event.metaKey) {
+            if (key === ROOT) {
+                if (!event.shiftKey) {
+                    setSelected([]);
+                }
+            } else {
+                select(key, event);
+            }
+        }
+        focusRow(key);
+        rows.current.get(key)?.scrollIntoView?.({ block: 'nearest' });
+    };
+
     const toggle = (name: string, value: boolean) => {
         // A checkbox of a selected row sets every selected row
         const names = selected.includes(name) ? selected : [name];
@@ -166,25 +199,60 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
             setSearch('');
             setSelected([addName]);
             setAnchor(addName);
+            setActive(addName);
             setReveal(addName);
         }
     };
 
-    const onKeyDown = (event: React.KeyboardEvent, name: string) => {
-        const index = visible.indexOf(name);
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const rootThrown = rootState(effectiveSet(settings, editor, 'thrown'));
+    const setAll = (value: boolean) => api.postMessage({ type: 'setAll', column: 'thrown', value });
+
+    /**
+     * The tree's keys, as Visual Studio's: Up/Down, Home/End, Page Up/Page Down move (and select); Right expands the category or goes to its
+     * first type, Left goes from a type to the category or collapses it; Space ticks Break When Thrown; Delete removes added types; typing
+     * the start of a name goes to it
+     */
+    const onKeyDown = (event: React.KeyboardEvent) => {
+        const row = (event.target as HTMLElement).closest('tr');
+        const key = row?.dataset.key;
+        if (key === undefined || event.altKey) {
+            return;
+        }
+        const index = order.indexOf(key);
+        const moved = moveIndex(event.key, index, order.length, pageSize(null, row));
+        if (moved !== undefined) {
             event.preventDefault();
-            const next = visible[index + (event.key === 'ArrowDown' ? 1 : -1)];
-            if (next) {
-                select(next, event);
-                rows.current.get(next)?.focus();
+            moveTo(order[moved], event);
+        } else if (event.key === 'ArrowRight' && key === ROOT) {
+            event.preventDefault();
+            if (!expanded) {
+                setExpanded(true);
+            } else if (visible.length) {
+                moveTo(visible[0], event);
             }
-        } else if (event.key === ' ') {
+        } else if (event.key === 'ArrowLeft') {
             event.preventDefault();
-            toggle(name, !breaksOn(settings, editor, 'thrown', name));
+            if (key !== ROOT) {
+                moveTo(ROOT, event);
+            } else if (expanded) {
+                setExpanded(false);
+            }
+        } else if (event.key === ' ' && !typeAhead.current.typing) {
+            event.preventDefault();
+            if (key === ROOT) {
+                setAll(rootThrown !== 'checked');
+            } else {
+                toggle(key, !breaksOn(settings, editor, 'thrown', key));
+            }
         } else if (event.key === 'Delete') {
             event.preventDefault();
             remove();
+        } else {
+            const found = typeAhead.current.find(event, order.map(entry => entry === ROOT ? t('Common Language Runtime Exceptions') : entry), index);
+            if (found !== undefined) {
+                event.preventDefault();
+                moveTo(order[found], event);
+            }
         }
     };
 
@@ -235,7 +303,8 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
                 </div>
             )}
 
-            <table className="grid exceptions" aria-label={t('Exception Settings')}>
+            {/* A tree of rows with columns (a tree grid, as Visual Studio's): one Tab stop, the arrow keys inside (#202) */}
+            <table className="grid exceptions" role="treegrid" aria-multiselectable="true" aria-label={t('Exception Settings')}>
                 <thead>
                     <tr>
                         <th style={{ width: 1, whiteSpace: 'nowrap' }}>{t('Break When Thrown')}</th>
@@ -244,15 +313,17 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
                         <th style={{ whiteSpace: 'nowrap' }}>{t('Additional Actions')}</th>
                     </tr>
                 </thead>
-                <tbody>
-                    <tr className="root" data-vscode-context={rowContext({ webviewSection: 'exceptionCategory', exceptionContinuesUnhandled: userUnhandledRoot === 'unchecked' })}>
+                <tbody onKeyDown={onKeyDown}>
+                    <tr className="root" data-key={ROOT} ref={element => { if (element) { rows.current.set(ROOT, element); } else { rows.current.delete(ROOT); } }}
+                        tabIndex={current === ROOT ? 0 : -1} aria-level={1} aria-expanded={expanded}
+                        onClick={() => { setSelected([]); setActive(ROOT); }} data-vscode-context={rowContext({ webviewSection: 'exceptionCategory', exceptionContinuesUnhandled: userUnhandledRoot === 'unchecked' })}>
                         <td style={{ textAlign: 'center' }}>
-                            <TriState state={rootState(effectiveSet(settings, editor, 'thrown'))}
-                                label={`${t('Common Language Runtime Exceptions')}: ${t('Break When Thrown')}`}
-                                onChange={value => api.postMessage({ type: 'setAll', column: 'thrown', value })} />
+                            <TriState state={rootThrown} label={`${t('Common Language Runtime Exceptions')}: ${t('Break When Thrown')}`}
+                                onClick={() => focusRow(ROOT)} onChange={setAll} />
                         </td>
                         <td>
-                            <button className="twisty" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? '▾' : '▸'}</button>
+                            <button className="twisty" tabIndex={-1} aria-expanded={expanded} onMouseDown={keepRowFocus}
+                                onClick={event => { event.stopPropagation(); setExpanded(!expanded); focusRow(ROOT); }}>{expanded ? '▾' : '▸'}</button>
                             {' '}<strong>{t('Common Language Runtime Exceptions')}</strong>
                         </td>
                         <td className="actions">{userUnhandledRoot === 'unchecked' ? t('Continue when unhandled in user code') : ''}</td>
@@ -261,12 +332,12 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
                         const isSelected = selected.includes(name);
                         return (
                             <tr key={name} ref={element => { if (element) { rows.current.set(name, element); } else { rows.current.delete(name); } }}
-                                tabIndex={0} aria-selected={isSelected} className={`${isSelected ? 'selected' : ''}${name === state.stoppedOn ? ' stopped' : ''}`}
+                                data-key={name} tabIndex={name === current ? 0 : -1} aria-level={2} aria-selected={isSelected} className={`${isSelected ? 'selected' : ''}${name === state.stoppedOn ? ' stopped' : ''}`}
                                 data-vscode-context={rowContext({ webviewSection: 'exceptionType', exceptionType: name, exceptionContinuesUnhandled: continues(name), exceptionAdded: custom.has(name) })}
-                                onClick={event => select(name, event)} onKeyDown={event => onKeyDown(event, name)} onContextMenu={() => onContextMenu(name)}>
+                                onClick={event => { select(name, event); setActive(name); }} onContextMenu={() => onContextMenu(name)}>
                                 <td style={{ textAlign: 'center' }}>
                                     <input type="checkbox" aria-label={`${name}: ${t('Break When Thrown')}`} checked={breaksOn(settings, editor, 'thrown', name)}
-                                        onClick={event => event.stopPropagation()}
+                                        tabIndex={-1} onMouseDown={keepRowFocus} onClick={event => { event.stopPropagation(); focusRow(name); }}
                                         onChange={event => toggle(name, event.target.checked)} />
                                 </td>
                                 <td style={{ paddingLeft: 28 }}>
@@ -278,7 +349,7 @@ export const App: React.FC<{ api: ExceptionSettingsApi }> = ({ api }) => {
                         );
                     })}
                     {expanded && visible.length === 0 && (
-                        <tr><td colSpan={3} className="empty">{t('No exception matches.')}</td></tr>
+                        <tr aria-level={2}><td colSpan={3} className="empty">{t('No exception matches.')}</td></tr>
                     )}
                 </tbody>
             </table>

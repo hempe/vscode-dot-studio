@@ -1,15 +1,27 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const ui = { picks: 0 };
-jest.mock('vscode', () => ({
+const ui = { picks: 0, escape: false, held: undefined as Promise<void> | undefined };
+vi.mock('vscode', () => ({
     window: {
-        showQuickPick: async (items: any[]) => { ui.picks++; return items[1]; },
+        showQuickPick: async (items: any[]) => { ui.picks++; await ui.held; return ui.escape ? undefined : items[1]; },
     },
-}), { virtual: true });
+}));
 
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
+
+/** Waits for a condition with a deadline */
+async function until(condition: () => boolean): Promise<void> {
+    const deadline = Date.now() + 2000;
+    while (!condition()) {
+        if (Date.now() > deadline) {
+            throw new Error('timed out');
+        }
+        await new Promise(resolve => setTimeout(resolve, 5));
+    }
+}
 
 describe('SolutionDiscovery.findSolutionFiles', () => {
     let root: string;
@@ -21,7 +33,7 @@ describe('SolutionDiscovery.findSolutionFiles', () => {
     };
 
     beforeEach(() => { root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discovery-'))); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('finds a solution in the opened folder', async () => {
         const app = touch('App.slnx');
@@ -63,7 +75,7 @@ describe('SolutionDiscovery.findSolutionFilters', () => {
     };
 
     beforeEach(() => { root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discovery-'))); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('finds the solution filters (.slnf) the same way, and findSolutionFiles never returns them', async () => {
         touch('App.sln');
@@ -97,9 +109,11 @@ describe('SolutionDiscovery.discoverAndSelectSolution', () => {
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discovery-')));
         state.clear();
         ui.picks = 0;
+        ui.escape = false;
+        ui.held = undefined;
         SolutionDiscovery.initialize({ get: (key: string) => state.get(key), update: async (key: string, value: unknown) => { state.set(key, value); } } as any);
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('asks once which of several solutions to open, then remembers it', async () => {
         touch('A.sln');
@@ -107,6 +121,53 @@ describe('SolutionDiscovery.discoverAndSelectSolution', () => {
 
         expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBe(b);
         expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBe(b);
+        expect(ui.picks).toBe(1);
+    });
+
+    // #212: closed with Escape, the pick came back at every refresh of the tree (a project or solution file changed)
+    it('does not ask again after the pick was closed, until the solution files change', async () => {
+        touch('A.sln');
+        const b = touch('B.slnx');
+        ui.escape = true;
+
+        expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBeNull();
+        expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBeNull();
+        expect(ui.picks).toBe(1);
+
+        // another solution file: asked again
+        touch('C.sln');
+        ui.escape = false;
+        expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBe(b);
+        expect(ui.picks).toBe(2);
+    });
+
+    // Windows CI (run 51750909277): a second refresh of the tree while the pick was open showed a second pick, which came up again
+    // after Escape on the first
+    it('a refresh while the pick is open waits for its answer instead of asking twice', async () => {
+        touch('A.sln');
+        touch('B.slnx');
+        ui.escape = true;
+        let close!: () => void;
+        ui.held = new Promise<void>(resolve => { close = resolve; });
+        const find = SolutionDiscovery.findSolutionFiles.bind(SolutionDiscovery);
+        let searched = 0;
+        const spy = vi.spyOn(SolutionDiscovery, 'findSolutionFiles').mockImplementation(async (...args) => {
+            const found = await find(...args);
+            searched++;
+            return found;
+        });
+
+        const first = SolutionDiscovery.discoverAndSelectSolution(root);
+        await until(() => ui.picks === 1);
+        // the second refresh has found the same solutions while the pick is open
+        const second = SolutionDiscovery.discoverAndSelectSolution(root);
+        await until(() => searched === 2);
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: the second call past its search reaches the pick (no timer, no I/O)
+        close();
+        expect(await Promise.all([first, second])).toEqual([null, null]);
+        spy.mockRestore();
+        expect(ui.picks).toBe(1);
+        expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBeNull();
         expect(ui.picks).toBe(1);
     });
 

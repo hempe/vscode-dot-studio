@@ -1,0 +1,6 @@
+{
+  "http-client:without .NET: the .http file gets its lens": "step:S-http-no-dotnet.3/without-net-the-http-file-gets",
+  "http-client:and the environment of its http-client.env.json": "step:S-http-no-dotnet.3/and-the-environment-of-its-http",
+  "http-client:without .NET: the request is sent with the environment's value": "step:S-http-no-dotnet.3/without-net-the-request-is-sent",
+  "http-client:without .NET: no Endpoints Explorer in the side bar": "step:S-http-no-dotnet.3/without-net-no-endpoints-explorer-in"
+}

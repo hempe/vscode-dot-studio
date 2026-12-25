@@ -1,5 +1,7 @@
 // Add New Item on the solution and on solution folders (Visual Studio's; vscode-solution-explorer issue #226):
 // the file goes next to the solution and into the solution folder clicked, or "Solution Items" for the solution
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,7 +14,7 @@ const ui = {
     errors: [] as string[],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -35,15 +37,15 @@ jest.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 // Its own template cache: another file's dotnet new rewrites the shared one while this one reads it (#29)
-jest.mock('child_process', () => require('../../testSupport/dotnetCliHome').childProcessWithTestEnv());
+vi.mock('child_process', async () => (await import('../../testSupport/dotnetCliHome')).childProcessWithTestEnv());
 
 // The parsers refuse paths under /tmp
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -56,12 +58,12 @@ import { ownDotnetCliHomePerFile } from '../../testSupport/dotnetCliHome';
 
 ownDotnetCliHomePerFile();
 
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => jest.restoreAllMocks());
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+afterEach(() => { vi.restoreAllMocks(); });
 const fixture = path.join(__dirname, '..', '..', '..', '..', '__fixtures__', 'solution-hierarchy');
 
 describe.each(['TestHierarchy.sln', 'TestHierarchy.slnx'])('Add New Item on the solution (%s)', fileName => {
-    jest.setTimeout(120000);
+    vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
     let dir: string;
     let solutionFile: string;
     let solution: Solution;

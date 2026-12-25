@@ -65,6 +65,8 @@ const TITLES: Readonly<Record<EfFormCommand, () => string>> = {
     bundleMigrations: () => t('Bundle Migrations'),
     optimizeDbContext: () => t('Optimize DbContext'),
     dropDatabase: () => t('Drop Database'),
+    checkPendingModelChanges: () => t('Check Pending Model Changes'),
+    dbContextInfo: () => t('DbContext Info'),
 };
 
 const open = new OpenPanels<PanelHost<EfFormMessage>>();

@@ -1,9 +1,11 @@
 // Launch configuration as a pure function (architecture finding #22): which launch a project gets (the Aspire extension's, the C#
 // extension's blazorwasm, clr, mono, coreclr, our run-without-debugger) is decided from gathered inputs, without MSBuild, files or
 // extensions. The gathering (DebugConfigService.launchInputs) keeps its tests in debugConfigService*.test.ts.
+import { describe, expect, it, vi } from "vitest";
+
 import * as path from 'path';
 
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 import { debugsBrowser, debugTypeFor, LaunchInputs, launchConfigurationFor, workspacePathVariable } from '../../../../../services/debug/launch/launchConfiguration';
 import { LaunchProfile } from '../../../../../services/debug/launch/launchProfiles';

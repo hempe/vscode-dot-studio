@@ -13,7 +13,7 @@ import { copyLayout, MONO_VSTEST_VERSION } from '../../../../services/testing/mo
         fs.mkdirSync(tools);
         fs.writeFileSync(path.join(tools, 'vstest.console.exe'), 'exe');
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('copies the tools once into the root and returns the console', () => {
         const root = path.join(dir, 'root');

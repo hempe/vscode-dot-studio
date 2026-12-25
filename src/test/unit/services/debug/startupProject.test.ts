@@ -1,15 +1,17 @@
 // Set as Startup Project lives in services/debug, not in the model: it writes the Startup configuration, ends a
 // multi-project startup profile; the write reads the startup state back itself (architecture findings #1, #2)
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
-const mockUpdate = jest.fn<Promise<boolean>, [string, string | undefined, boolean, string | undefined]>();
-const mockChooseSingle = jest.fn<Promise<void>, [string]>();
-jest.mock('../../../../services/debug/debugConfigService', () => ({
+const mockUpdate = vi.fn<(a: string, b: string | undefined, c: boolean, d: string | undefined) => Promise<boolean>>();
+const mockChooseSingle = vi.fn<(a: string) => Promise<void>>();
+vi.mock('../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: { updateStartupConfiguration: (...args: [string, string | undefined, boolean, string | undefined]) => mockUpdate(...args) },
 }));
-jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
+vi.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
     StartupChoice: { chooseSingle: (solutionPath: string) => mockChooseSingle(solutionPath) },
 }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setStartupProject, StartupSolution } from '../../../../services/debug/startupProject';
 

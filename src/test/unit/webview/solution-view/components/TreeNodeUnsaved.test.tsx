@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from '@testing-library/react';
 import { TreeNode } from '../../../../../webview/solution-view/components/TreeNode/TreeNode';
 import { NodeIdString } from '../../../../../types/nodeId';
@@ -5,12 +6,12 @@ import { ProjectNode } from '../../../../../types';
 
 const props = {
     level: 0,
-    onProjectAction: jest.fn(),
-    onToggleExpand: jest.fn(),
-    onNodeClick: jest.fn(),
-    onNodeFocus: jest.fn(),
-    onRenameConfirm: jest.fn(),
-    onRenameCancel: jest.fn(),
+    onProjectAction: vi.fn(),
+    onToggleExpand: vi.fn(),
+    onNodeClick: vi.fn(),
+    onNodeFocus: vi.fn(),
+    onRenameConfirm: vi.fn(),
+    onRenameCancel: vi.fn(),
 };
 
 describe('a temporary solution in the tree', () => {

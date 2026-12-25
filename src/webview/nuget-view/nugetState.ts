@@ -18,10 +18,12 @@ export interface NuGetState {
     readonly initializing: boolean;
     /** The lists shown are those of the last time, the new ones are on their way (nothing can be changed until they are here) */
     readonly stale: boolean;
-    /** Fresh data came (not only the last time's): the Updates list is complete */
+    /** Fresh data came (not only the last time's, nor only the project files' while the feeds are asked): the Updates list is complete */
     readonly freshData: boolean;
     /** An install, update, uninstall or search runs */
     readonly loading: boolean;
+    /** An install, update, uninstall or consolidation runs (not a search): the manager offers Cancel (#198) */
+    readonly operationRunning: boolean;
     /** What a screen reader is told of an install, uninstall, update or consolidation (a live region): its start and its end */
     readonly announcement: string;
     /** What the host reported as failed (a search, or anything it could not do); shown above the tabs until dismissed */
@@ -44,8 +46,13 @@ export interface NuGetState {
     readonly transitiveExpanded: boolean;
     readonly consolidateLoading: boolean;
     readonly consolidateLoaded: boolean;
+    /** The projects were read again while the Consolidate list was being read: its answer may be from before, it is asked once more (#216) */
+    readonly consolidateReread: boolean;
     /** The packages the running consolidation was asked for: its end unticks these, not one ticked since */
     readonly consolidating: ReadonlySet<string>;
+    /** Ticked updates missing from an in-between list (the last time's, or the project files' while the feeds are asked): ticked
+     * again when the package comes back, dropped by a complete list without it (#215, as Visual Studio keeps them) */
+    readonly heldUpdateTicks: ReadonlySet<string>;
 
     // The selected package and what is chosen for it
     readonly selectedPackage: LocalNuGetPackage | null;
@@ -112,6 +119,7 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
         stale: false,
         freshData: false,
         loading: false,
+        operationRunning: false,
         announcement: '',
         errorMessage: null,
         searchTerm: '',
@@ -124,7 +132,9 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
         transitiveExpanded: false,
         consolidateLoading: false,
         consolidateLoaded: false,
+        consolidateReread: false,
         consolidating: new Set(),
+        heldUpdateTicks: new Set(),
         selectedPackage: null,
         selectedIndex: -1,
         selectedProjects: new Set(),
@@ -144,9 +154,20 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
 }
 
 /** The fresh list with the ticks of the shown one: a package ticked before is ticked still, one no longer listed is gone */
-function keepTicks<L extends LocalNuGetPackage[] | null | undefined>(fresh: L, shown: LocalNuGetPackage[] | null | undefined): L {
-    const ticked = new Set(ensureArray(shown).filter(pkg => pkg.selected).map(pkg => pkg.id));
+function keepTicks<L extends LocalNuGetPackage[] | null | undefined>(fresh: L, shown: LocalNuGetPackage[] | null | undefined,
+    held: ReadonlySet<string> = new Set()): L {
+    const ticked = new Set([...held, ...ensureArray(shown).filter(pkg => pkg.selected).map(pkg => pkg.id)]);
     return (ticked.size === 0 || !fresh ? fresh : fresh.map(pkg => ticked.has(pkg.id) ? { ...pkg, selected: true } : pkg)) as L;
+}
+
+/** The ticked updates an in-between list lacks: held until the package comes back or a complete list comes without it */
+function heldTicks(state: NuGetState, fresh: LocalNuGetPackage[] | null | undefined, inBetween: boolean): Set<string> {
+    if (!inBetween) {
+        return new Set();
+    }
+    const listed = new Set(ensureArray(fresh).map(pkg => pkg.id));
+    const ticked = [...state.heldUpdateTicks, ...ensureArray(state.data.updatesAvailable).filter(pkg => pkg.selected).map(pkg => pkg.id)];
+    return new Set(ticked.filter(id => !listed.has(id)));
 }
 
 /** Search results with the projects that have the package installed (Browse shows where it is) */
@@ -194,7 +215,7 @@ function nugetData(state: NuGetState, payload: NuGetViewData): NuGetState {
     // A refresh also comes unasked (a props file changed, an evaluation ended): the ticked packages stay ticked
     const data: NuGetViewData = {
         ...fresh,
-        updatesAvailable: keepTicks(fresh.updatesAvailable, prev.updatesAvailable),
+        updatesAvailable: keepTicks(fresh.updatesAvailable, prev.updatesAvailable, state.heldUpdateTicks),
         searchResults: fresh.searchResults?.length ? fresh.searchResults : prev.searchResults,
         consolidatePackages: fresh.consolidatePackages?.length ? keepTicks(fresh.consolidatePackages, prev.consolidatePackages) : prev.consolidatePackages,
         sources: fresh.sources ?? prev.sources,
@@ -221,9 +242,17 @@ function nugetData(state: NuGetState, payload: NuGetViewData): NuGetState {
     // Initialization ends with fresh data, not with the data of the last time (it stays read-only until the new data comes)
     return {
         ...state, data, selectedPackage,
+        heldUpdateTicks: heldTicks(state, fresh.updatesAvailable, !!payload.stale || !!payload.feedsPending),
+        // The projects were read again (an install, an edit outside the manager) and no Consolidate list came with them: the shown one
+        // is from before. It stays shown, and the tab asks again (now if it is open, else when it opens); one being read is asked once
+        // more after its answer (#216). The last time's lists (stale) are not a new reading
+        ...(!payload.stale && !fresh.consolidatePackages?.length
+            ? (state.consolidateLoading ? { consolidateReread: true } : { consolidateLoaded: false })
+            : {}),
         initializing: !!payload.stale,
         stale: !!payload.stale,
-        freshData: state.freshData || !payload.stale,
+        // The lists of the project files (#199) are not the complete ones: Updates is known only once the feeds answered
+        freshData: state.freshData || (!payload.stale && !payload.feedsPending),
     };
 }
 
@@ -248,7 +277,7 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
             };
         case 'error':
             // Nothing is waiting any more: the loading bar stops and the buttons work again
-            return { ...state, loading: false, consolidateLoading: false, initializing: false, errorMessage: message.payload.message };
+            return { ...state, loading: false, operationRunning: false, consolidateLoading: false, initializing: false, errorMessage: message.payload.message };
         case 'packageSources':
             return {
                 ...state,
@@ -314,19 +343,26 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
         }
         // The host sends fresh data after a successful change
         case 'installComplete':
-            return { ...state, loading: false, announcement: message.payload.success ? t('{0} installed.', message.payload.packageId) : t('Installing {0} failed.', message.payload.packageId) };
+            return { ...state, loading: false, operationRunning: false, announcement: message.payload.cancelled
+                ? t('Installing {0} was cancelled; the project files are as they were.', message.payload.packageId)
+                : message.payload.success ? t('{0} installed.', message.payload.packageId) : t('Installing {0} failed.', message.payload.packageId) };
         case 'uninstallComplete':
-            return { ...state, loading: false, announcement: message.payload.success ? t('{0} uninstalled.', message.payload.packageId) : t('Uninstalling {0} failed.', message.payload.packageId) };
+            return { ...state, loading: false, operationRunning: false, announcement: message.payload.cancelled
+                ? t('Uninstalling {0} was cancelled; the project files are as they were.', message.payload.packageId)
+                : message.payload.success ? t('{0} uninstalled.', message.payload.packageId) : t('Uninstalling {0} failed.', message.payload.packageId) };
         case 'bulkUpdateComplete':
             return {
                 ...state,
                 loading: false,
-                announcement: message.payload.success ? t('The packages are updated.') : t('Updating the packages failed.'),
-                ...(message.payload.success ? { data: { ...state.data, updatesAvailable: ticked(state.data.updatesAvailable, () => false) } } : {}),
+                operationRunning: false,
+                announcement: message.payload.cancelled ? t('The update was cancelled; the project files are as they were.')
+                    : message.payload.success ? t('The packages are updated.') : t('Updating the packages failed.'),
+                ...(message.payload.success ? { data: { ...state.data, updatesAvailable: ticked(state.data.updatesAvailable, () => false) }, heldUpdateTicks: new Set<string>() } : {}),
             };
         case 'bulkConsolidateComplete': {
             if (!message.payload.success) {
-                return { ...state, loading: false, announcement: t('Consolidating the packages failed.') };
+                return { ...state, loading: false, operationRunning: false, announcement: message.payload.cancelled
+                    ? t('Consolidating was cancelled; the project files are as they were.') : t('Consolidating the packages failed.') };
             }
             // Read again; untick what was consolidated: the new list comes before the end (the other tabs are refreshed in
             // between), and a package ticked in it meanwhile stays ticked
@@ -334,6 +370,7 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
             return {
                 ...state,
                 loading: false,
+                operationRunning: false,
                 announcement: t('The packages are consolidated.'),
                 consolidateLoaded: false,
                 data: { ...state.data, consolidatePackages: ticked(state.data.consolidatePackages, pkg => done.has(pkg.id) ? false : undefined) },
@@ -345,10 +382,11 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
                 ...state,
                 data: { ...state.data, consolidatePackages: keepTicks(ensureArray(message.payload.consolidatePackages), state.data.consolidatePackages) },
                 consolidateLoading: false,
-                consolidateLoaded: true,
+                consolidateLoaded: !state.consolidateReread,
+                consolidateReread: false,
             };
         default:
-            // dependencyPaths goes to ProjectList
+            // dependencyPaths goes to ProjectList, vulnerabilityFix to VulnerabilityFix
             return state;
     }
 }
@@ -381,16 +419,19 @@ export function nugetReducer(state: NuGetState, action: NuGetAction): NuGetState
             // The host drops its caches: the late feeds are asked again with the lists
             return { ...state, lateSources: new Map(), errorMessage: null, consolidateLoaded: false };
         case 'operationStarted':
-            return { ...state, loading: true, announcement: action.announce };
+            return { ...state, loading: true, operationRunning: true, announcement: action.announce };
         case 'bulkConsolidateStarted':
-            return { ...state, loading: true, announcement: action.announce, consolidating: new Set(action.packageIds) };
+            return { ...state, loading: true, operationRunning: true, announcement: action.announce, consolidating: new Set(action.packageIds) };
         case 'consolidateRequested':
             return { ...state, consolidateLoading: true };
         case 'packageTicked':
             return { ...state, data: { ...state.data, [action.list]: ticked(state.data[action.list], pkg => pkg.id === action.packageId ? action.checked : undefined) } };
         case 'allTicked': {
             const ids = new Set(action.packageIds);
-            return { ...state, data: { ...state.data, [action.list]: ticked(state.data[action.list], pkg => ids.has(pkg.id) ? action.checked : undefined) } };
+            // Select all unticked also drops what an in-between list hides (it would come back ticked)
+            const cleared = action.list === 'updatesAvailable' && !action.checked;
+            return { ...state, data: { ...state.data, [action.list]: ticked(state.data[action.list], pkg => ids.has(pkg.id) ? action.checked : undefined) },
+                ...(cleared ? { heldUpdateTicks: new Set<string>() } : {}) };
         }
         case 'packageSelected':
             return { ...state, selectedPackage: action.package, ...(action.index !== undefined ? { selectedIndex: action.index } : {}) };

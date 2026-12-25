@@ -1,20 +1,22 @@
 // Opening and closing nodes in the Solution Explorer: children load on demand, open nodes are remembered per workspace
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
-const mockAnalyzerChildren = jest.fn();
-const mockPackageChildren = jest.fn();
-const mockGrpcChildren = jest.fn();
-const mockGetActiveSolution = jest.fn();
-const mockIsUnloaded = jest.fn();
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockGetActiveSolution() } }));
-jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockIsUnloaded(...args) } }));
+const mockAnalyzerChildren = vi.fn();
+const mockPackageChildren = vi.fn();
+const mockGrpcChildren = vi.fn();
+const mockGetActiveSolution = vi.fn();
+const mockIsUnloaded = vi.fn();
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockGetActiveSolution() } }));
+vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockIsUnloaded(...args) } }));
+
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { registerTreeNodeContributor } from '../../../../services/solution/treeNodeContributors';
 
 // The features' nodes, asked in the order the activation registers them: analyzers, packages, gRPC references
 const unregister = [mockAnalyzerChildren, mockPackageChildren, mockGrpcChildren].map(children => registerTreeNodeContributor({ children }));
-afterAll(() => unregister.forEach(remove => remove()));
+afterAll(() => { unregister.forEach(remove => remove()); });
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
@@ -49,16 +51,16 @@ const makeProject = () => {
     };
     return {
         files,
-        getRootChildren: jest.fn(async () => [
+        getRootChildren: vi.fn(async () => [
             child('dependencies', 'Dependencies', ids.dependencies, true),
             child('folder', 'Pages', ids.pages, true),
             child('file', 'Program.cs', ids.program),
         ]),
-        getFolderChildren: jest.fn(async (folder: string) => files[folder] ?? []),
-        getDependencies: jest.fn(() => [child('dependencyCategory', 'Packages', ids.packages, true)]),
-        getDependenciesByCategory: jest.fn(() => [child('dependency', 'Serilog', ids.serilog)]),
-        createFolderWatcher: jest.fn(),
-        collapseFolder: jest.fn(),
+        getFolderChildren: vi.fn(async (folder: string) => files[folder] ?? []),
+        getDependencies: vi.fn(() => [child('dependencyCategory', 'Packages', ids.packages, true)]),
+        getDependenciesByCategory: vi.fn(() => [child('dependency', 'Serilog', ids.serilog)]),
+        createFolderWatcher: vi.fn(),
+        collapseFolder: vi.fn(),
         projectPath,
     };
 };
@@ -71,7 +73,7 @@ const makeContext = (saved: NodeIdString[] = []) => {
         saved: () => state,
         workspaceState: {
             get: (_key: string, fallback: unknown) => state ?? fallback,
-            update: jest.fn((_key: string, value: NodeIdString[]) => { state = value; return Promise.resolve(); }),
+            update: vi.fn((_key: string, value: NodeIdString[]) => { state = value; return Promise.resolve(); }),
         },
     };
 };
@@ -95,8 +97,8 @@ const find = (nodes: ProjectNode[] | undefined, id: NodeIdString): ProjectNode |
 const names = (nodes: ProjectNode[] | undefined) => (nodes ?? []).map(node => node.name);
 
 beforeEach(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     project = makeProject();
     mockAnalyzerChildren.mockReset().mockResolvedValue(undefined);
     mockPackageChildren.mockReset().mockReturnValue(undefined);
@@ -109,11 +111,11 @@ beforeEach(() => {
         getDotNetProjects: () => [project],
     });
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('opening a node', () => {
     const expand = async (id: NodeIdString, nodes: ProjectNode[] | null, context = makeContext()) => {
-        const update = jest.fn(async () => undefined);
+        const update = vi.fn(async () => undefined);
         await SolutionExpansionService.handleExpandNode(id, nodes, update, context as never);
         return { update, context };
     };
@@ -269,7 +271,7 @@ describe('closing a node', () => {
         web.expanded = true;
         web.children = [{ type: 'file', name: 'Program.cs', nodeId: ids.program } as ProjectNode];
         const context = makeContext([ids.solution, ids.project]);
-        const update = jest.fn(async () => undefined);
+        const update = vi.fn(async () => undefined);
 
         await SolutionExpansionService.handleCollapseNode(ids.project, nodes, update, context as never);
 

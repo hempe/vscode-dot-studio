@@ -9,7 +9,7 @@ describe('readLaunchProfiles', () => {
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launch-profiles-'));
         fs.mkdirSync(path.join(dir, 'Properties'));
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
     const write = (text: string) => fs.writeFileSync(path.join(dir, 'Properties', 'launchSettings.json'), text);
 
     it('reads Project profiles with comments and trailing commas, and turns numbers and booleans in environment blocks into text', () => {

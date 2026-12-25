@@ -83,6 +83,9 @@ const iconData = (file: string, bytes: Buffer | undefined) => {
 };
 const readmeData = (text: string) => `data:text/markdown;charset=utf-8;base64,${Buffer.from(text, 'utf8').toString('base64')}`;
 const httpUrl = (url: string | undefined) => url && /^https?:\/\//i.test(url) ? url : undefined;
+/** An address the page loads: https, as its content security policy allows https and data: images only (an old `http://` icon address
+ *  is asked over https, as browsers upgrade such images) */
+const pageUrl = (url: string | undefined) => httpUrl(url)?.replace(/^http:\/\//i, 'https://');
 
 /** What a package has, read from its nuspec and files: the icon (data: URL, or the old `<iconUrl>`) and the README */
 interface Assets {
@@ -96,14 +99,15 @@ function assetsOf(spec: Nuspec | undefined, read: (file: string, maxBytes: numbe
     }
     const icon = spec.icon ? iconData(spec.icon, read(spec.icon, ICON_MAX)) : undefined;
     const readme = spec.readme ? read(spec.readme, README_MAX)?.toString('utf8') : undefined;
-    return { icon: icon ?? httpUrl(spec.iconUrl), readme };
+    return { icon: icon ?? pageUrl(spec.iconUrl), readme };
 }
 
-/** The package as restore extracted it into the global packages folder (`<id>/<version>/<id>.nuspec` and its files), or nothing */
-function fromGlobalFolder(packageId: string, version: string, deps: PackageAssetsDeps): Assets {
+/** The package as restore extracted it into the global packages folder (`<id>/<version>/<id>.nuspec` and its files); undefined when it
+ *  is not there. A package found there is the package: what it lacks (no icon, no README) no feed has either */
+function fromGlobalFolder(packageId: string, version: string, deps: PackageAssetsDeps): Assets | undefined {
     const root = deps.globalPackagesFolder();
     if (!root) {
-        return {};
+        return undefined;
     }
     const dir = path.join(root, packageId.toLowerCase(), normalizeVersion(version).toLowerCase());
     const readFile = (file: string, maxBytes: number) => {
@@ -119,7 +123,7 @@ function fromGlobalFolder(packageId: string, version: string, deps: PackageAsset
         }
     };
     const nuspec = readFile(`${packageId.toLowerCase()}.nuspec`, NUSPEC_MAX);
-    return nuspec ? assetsOf(parseNuspec(nuspec.toString('utf8')), readFile) : {};
+    return nuspec ? assetsOf(parseNuspec(nuspec.toString('utf8')), readFile) : undefined;
 }
 
 /** The icon and README of the package as the feed serves it, read once per feed, id and version (both come from one download) */
@@ -163,9 +167,9 @@ export async function packageIcon(packageId: string, version: string, sourceName
     if (source && isNuGetOrg(source)) {
         return flatUrl(packageId, version, 'icon');
     }
-    const local = fromGlobalFolder(packageId, version, deps).icon;
+    const local = fromGlobalFolder(packageId, version, deps);
     if (local || !source) {
-        return local ?? null;
+        return local?.icon ?? null;
     }
     const details = await deps.details(packageId, source).catch(() => null);
     const iconUrl = httpUrl(details?.iconUrl);
@@ -176,7 +180,7 @@ export async function packageIcon(packageId: string, version: string, sourceName
     if (iconUrl) {
         if (!sameOrigin(iconUrl, source.url)) {
             // The package's own address for its icon (the old `<iconUrl>`), as Visual Studio shows it
-            return iconUrl;
+            return pageUrl(iconUrl)!;
         }
         // The feed's address (Azure Artifacts and others serve it): with the feed's credentials, which the page does not have
         const bytes = await deps.fetchFromSource(source, iconUrl, ICON_MAX).catch(() => undefined);
@@ -194,9 +198,9 @@ export async function packageReadme(packageId: string, version: string, sourceNa
     if (source && isNuGetOrg(source)) {
         return flatUrl(packageId, version, 'readme');
     }
-    const local = fromGlobalFolder(packageId, version, deps).readme;
-    if (local !== undefined || !source) {
-        return local !== undefined ? readmeData(local) : null;
+    const local = fromGlobalFolder(packageId, version, deps);
+    if (local || !source) {
+        return local?.readme !== undefined ? readmeData(local.readme) : null;
     }
     const readme = source.isLocal
         ? await deps.folderReadme(source, packageId, version).catch(() => undefined)

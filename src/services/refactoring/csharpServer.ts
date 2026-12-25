@@ -33,6 +33,12 @@ const NO_HANDLER = /No handler found/i;
 
 const ALREADY_REGISTERED = /already registered/i;
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
+/**
+ * The server could not find our handler: "No handler found for message <name>." in English; in another language (Roslyn translates its
+ * messages: "找不到消息 <name> 的处理程序。" in a Chinese VS Code) the text differs, but it names the handler, which no other error of a
+ * dispatch does (a handler that throws answers with extensionException instead)
+ */
+const isNoHandler = (error: unknown, handler: string): boolean => NO_HANDLER.test(messageOf(error)) || messageOf(error).includes(handler);
 
 function csharpExtension(): vscode.Extension<CSharpApi> | undefined {
     return csharpExtensionInUse<CSharpApi>();
@@ -90,8 +96,6 @@ interface ActivateReply { documentMessageHandlers?: string[]; workspaceMessageHa
 
 /** What the server answers a dispatch: the handler's answer as JSON ("" when the handler threw), and on newer servers the exception */
 interface DispatchReply { response?: string; extensionException?: { message?: string; Message?: string } }
-
-const ISSUES = 'https://github.com/hempe/vscode-dot-studio/issues/new';
 
 /** Messages to the handlers of our assembly in the Roslyn language server of the C# extension */
 export class CSharpServer {
@@ -196,7 +200,18 @@ export class CSharpServer {
             return await this.send<ActivateReply>(ACTIVATE, request);
         } catch (error) {
             if (!ALREADY_REGISTERED.test(messageOf(error))) {
-                throw error;
+                // In another language the server's text differs ("扩展 '<path>' 已被注册。" in a Chinese VS Code) but names the
+                // assembly: it is registered again. When it was not registered (an error that names the file for another reason) the
+                // deactivation fails and the first error stands
+                if (!messageOf(error).includes(assemblyFilePath)) {
+                    throw error;
+                }
+                try {
+                    await this.send(DEACTIVATE, request);
+                } catch {
+                    throw error;
+                }
+                return this.send<ActivateReply>(ACTIVATE, request);
             }
             if (force) {
                 await this.send(DEACTIVATE, request);
@@ -253,7 +268,7 @@ export class CSharpServer {
                 }
                 return reply;
             } catch (error) {
-                if (!NO_HANDLER.test(messageOf(error))) {
+                if (!isNoHandler(error, handler)) {
                     throw error;
                 }
                 lastError = error;
@@ -289,7 +304,8 @@ export class CSharpServer {
                 if (answer === report) {
                     const title = `Refactorings do not load with ${version}`;
                     const body = `The language server of ${version} cannot use the refactorings:\n\n\`\`\`\n${detail}\n\`\`\``;
-                    void vscode.env.openExternal(vscode.Uri.parse(`${ISSUES}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`));
+                    // Report Issue... adds the versions and the log, and shows the text before anything is sent
+                    void vscode.commands.executeCommand('shinobi.reportIssue', { title, description: body });
                 }
             });
         }
@@ -318,7 +334,7 @@ export class CSharpServer {
         try {
             reply = await dispatch();
         } catch (error) {
-            if (!NO_HANDLER.test(messageOf(error))) {
+            if (!isNoHandler(error, handler)) {
                 throw error;
             }
             // The server restarted since: it has to be told about our assembly again
@@ -327,7 +343,7 @@ export class CSharpServer {
             try {
                 reply = await dispatch();
             } catch (second) {
-                if (!NO_HANDLER.test(messageOf(second))) {
+                if (!isNoHandler(second, handler)) {
                     throw second;
                 }
                 // The server took our handlers and still does not find them for this document: it is not in a loaded project yet (it

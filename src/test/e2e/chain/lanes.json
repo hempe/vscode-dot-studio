@@ -1,0 +1,401 @@
+{
+  "comment": [
+    "The chain's CI lanes (chain.yml, lanes.mjs): the start job runs `start.chapters` and keeps the checkpoint tarballs of its main",
+    "chapters; each lane downloads them and runs its CHAPTERS (the runner restores checkpoint-<from> of its first chapter). Per system the",
+    "lane's PW_BUDGET in minutes (`budget`; the job's limit is that + 25 for the setup). `rest: true`: this lane also takes every side tour",
+    "no lane names (a new side tour lands there until the integrator packs it). `skip`: chapters no lane runs, with the reason. `env`: the",
+    "lane's own environment; `csharp`: the C# extension the lane installs (ci-install-csharp.mjs's argument; empty: Microsoft's).",
+    "`measured`: the step minutes (the sum of each step's /run seconds) of runs 51665817193 (Linux 34.9 min, Windows 41.0 min in all)",
+    "and estimates (est) from the step budgets for chapters not in that run; the integrator rewrites budgets after each Windows run.",
+    "S-tree-* and S-fsharp-order (P2): step minutes of the package's Linux runs and of Windows run 51699360391 (commit 8b0cf7d2).",
+    "windowsLaneWall and the Windows step minutes of the main chapters and side tours: run 51705131348 (commit 85b1fc48).",
+    "P8's side tours and chapter 7 with its parts b-e: Linux step minutes of P8's run 82f53931 (the vsdbg tours did not run there).",
+    "Chapters 3 and 10 with P3's parts and S-configurations: Linux b508c9bd / 5f3807cb, Windows run 51709236308 (P3's own dispatch).",
+    "Chapters 3 and 10 with P3's parts and S-configurations: Windows step minutes of run 51719489300 (6837d2ff).",
+    "P9 side tours: Windows step minutes of run 51722674491 (12.8 min in all).",
+    "Chapter 8 and P10's side tours: Linux step minutes of P10's runs c08de566.",
+    "Chapter 5 with P6's parts: Linux 01ac868e (511 s).",
+    "Chapter 8, the ef lane and chapter 5: Windows step minutes of runs 51723732615 (P10) and 51724063820 (P6).",
+    "Chapter 6 and P7's side tours: Linux 218bfe8b (run 4) and db1b3ff9 (netfx).",
+    "Chapter 6, S-test-frameworks, S-code-coverage, S-netfx: Windows step minutes of runs 51730262641 and 51730267132 (P7).",
+    "Chapter 4 with P4's parts, S-feeds and S-advisories: Linux step minutes of P4's run b01ec365.",
+    "P5's side tours: Linux step minutes of p5-all2 and p5-fix4.",
+    "Chapter 4 and P5 side tours: Windows step minutes of run 51730719777.",
+    "P1's side tours: Linux 6dce8274 (25 min).",
+    "Chapters 9 and 11, S-chinese and S-refactorings: Linux step minutes of P12's runs af6d86ef and d75ffc5b."
+  ],
+  "start": {
+    "name": "start",
+    "chapters": "1,2",
+    "budget": {
+      "linux": 25,
+      "windows": 25,
+      "macos": 40
+    }
+  },
+  "lanes": [
+    {
+      "name": "3-10",
+      "chapters": "3,10",
+      "budget": {
+        "linux": 30,
+        "windows": 55,
+        "macos": 60
+      },
+      "why": "chapter 3 with P3's parts 03b-03h and chapter 10 with 10b: 11 step minutes on Linux (b508c9bd), 26 on Windows (run 51709236308)"
+    },
+    {
+      "name": "configurations",
+      "chapters": "S-configurations",
+      "budget": {
+        "linux": 30,
+        "windows": 35,
+        "macos": 45
+      },
+      "why": "P3's side tour (framework context, tree configuration, solution platforms on solutions of their own): 10 step minutes on Linux (5f3807cb), 13 on Windows (run 51709236308)"
+    },
+    {
+      "name": "4",
+      "chapters": "4",
+      "budget": {
+        "linux": 35,
+        "windows": 30,
+        "macos": 50
+      },
+      "why": "chapter 4 with P4's parts 04c-04f: about 7 step minutes on Linux (b01ec365), 8.3 lane minutes on Windows before them"
+    },
+    {
+      "name": "6",
+      "chapters": "6",
+      "budget": {
+        "linux": 40,
+        "windows": 50,
+        "macos": 60
+      },
+      "why": "chapter 6 with P7's parts: about 25 minutes on Linux (218bfe8b)"
+    },
+    {
+      "name": "5",
+      "chapters": "5",
+      "budget": {
+        "linux": 25,
+        "windows": 40,
+        "macos": 45
+      },
+      "why": "chapter 5 with P6's parts 05b-05h: 8.5 minutes on Linux (01ac868e)"
+    },
+    {
+      "name": "7",
+      "chapters": "7",
+      "budget": {
+        "linux": 35,
+        "windows": 45,
+        "macos": 60
+      },
+      "env": {
+        "PW_TFM": "net10.0"
+      },
+      "why": "netcoredbg/vsdbg and the apps of chapter 7 stay on net10.0 (#132). Another framework is another checkpoint key, so the lane runs chapter 2 itself first (its prefix, 3-10 min) instead of the start job's checkpoint: cheaper than a second net10.0 pass in the start job, which every other lane waits for"
+    },
+    {
+      "name": "8",
+      "chapters": "8",
+      "budget": {
+        "linux": 40,
+        "windows": 20,
+        "macos": 50
+      }
+    },
+    {
+      "name": "9",
+      "chapters": "9",
+      "budget": {
+        "linux": 20,
+        "windows": 30,
+        "macos": 35
+      },
+      "why": "chapter 9 with check-code-cleanup, refactorings-load, rename-symbol-file and the real-solution part (P12): 5.2 step minutes on Linux"
+    },
+    {
+      "name": "11",
+      "chapters": "11",
+      "budget": {
+        "linux": 40,
+        "windows": 60,
+        "macos": 70
+      },
+      "why": "chapter 11 with ui-polish's detours and 11b's review fixes (P12): 15.5 step minutes on Linux; with 9 in one lane over 20"
+    },
+    {
+      "name": "side",
+      "rest": true,
+      "budget": {
+        "linux": 40,
+        "windows": 40,
+        "macos": 50
+      },
+      "chapters": "S-fsharp-order,S-code-coverage,S-test-frameworks,S-microsoft-csharp"
+    },
+    {
+      "name": "start-and-paths",
+      "chapters": "S-any-project-types,S-templates,S-namespaces,S-drag-drop,S-find,S-temporary-solution",
+      "budget": {
+        "linux": 40,
+        "windows": 60,
+        "macos": 70
+      },
+      "why": "P1's side tours (start, drag and drop, templates, namespaces): 24 step minutes on Linux in run 51822019723; node/npm, nuget.org, the C# extension"
+    },
+    {
+      "name": "paths",
+      "chapters": "S-odd-paths,S-two-solutions,S-global-json,S-sdk8",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P1's odd paths, two solutions, global.json and SDK 8, split from start-and-paths: together they ran past its 40 minutes on Linux (run 51822019723: S-odd-paths alone 12 step minutes and not done); SDK 8"
+    },
+    {
+      "name": "nuget",
+      "chapters": "S-feeds,S-advisories",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P4's NuGet side tours: S-feeds 8.7 and S-advisories 2.1 step minutes on Linux (b01ec365); local feeds, a throwaway HOME, Program Files' NuGet config on Windows CI"
+    },
+    {
+      "name": "cpm",
+      "chapters": "S-cpm",
+      "budget": {
+        "linux": 30,
+        "windows": 50,
+        "macos": 55
+      },
+      "why": "P5's central package management side tour: 12.2 step minutes on Linux (p5-all2)"
+    },
+    {
+      "name": "company-networks",
+      "chapters": "S-proxy,S-proxy-env,S-offline,S-company-feeds,S-feeds-german",
+      "budget": {
+        "linux": 30,
+        "windows": 50,
+        "macos": 55
+      },
+      "why": "P5's proxy, offline and company feed side tours: about 14 step minutes on Linux (p5-all2, p5-fix4); proxies on ports 43000+ and 45000+, the https parts Linux only"
+    },
+    {
+      "name": "netfx",
+      "chapters": "S-netfx,S-netfx-no-mono,S-netfx-mono-hidden",
+      "csharp": "microsoft,mono-debug",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 45
+      },
+      "why": "P7's .NET Framework side tours: Windows the clr debugger (Microsoft's C# extension), Linux Mono (mono-complete, installed by the lane action) with Microsoft's Mono Debug; S-netfx-no-mono (Linux) downloads Mono Debug from open-vsx.org itself; S-netfx-mono-hidden starts a VS Code with Mono hidden from its PATH (n/a on Windows)"
+    },
+    {
+      "name": "ef",
+      "chapters": "S-entity-framework,S-ef-library-startup,S-reverse-engineer,S-scaffolding,S-scaffolding-more,S-ef6",
+      "budget": {
+        "linux": 35,
+        "windows": 55,
+        "macos": 60
+      },
+      "why": "P10's Entity Framework and scaffolding side tours and S-ef6: about 14 step minutes on Linux (c08de566); they need .NET 8 with ASP.NET Core 8 (S-scaffolding.18) and nuget.org"
+    },
+    {
+      "name": "web",
+      "chapters": "S-endpoints,S-grpc,S-http-no-dotnet,S-http-no-solution,S-openapi,S-service-references,S-service-reference-config",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P9's web requests and references side tours: about 10 step minutes on Linux (3461353a); they need the network (nuget.org, the .proto download, humao.rest-client from the gallery)"
+    },
+    {
+      "name": "tree",
+      "chapters": "S-tree-basics,S-tree-items,S-tree-menus,S-tree-port,S-tree-review,S-tree-solutions",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P2's Solution Explorer side tours (the old tree checks): about 19 step minutes on Windows (run 51699360391), 13 on Linux; in the side lane they would have pushed it from 18 to about 40 of its 40 minutes"
+    },
+    {
+      "name": "chinese-refactorings",
+      "chapters": "S-chinese,S-refactorings,S-refactorings-unavailable,S-chinese-unavailable",
+      "budget": {
+        "linux": 35,
+        "windows": 55,
+        "macos": 65
+      },
+      "why": "P12's S-chinese (all of check-chinese, 9.8 step minutes on Linux) and S-refactorings (the refactor-* checks, 5.7): together they would have doubled the side lane"
+    },
+    {
+      "name": "languages",
+      "chapters": "S-german",
+      "budget": {
+        "linux": 25,
+        "windows": 35,
+        "macos": 45
+      },
+      "why": "2.0's language tours (language-tour.mjs, as S-chinese: about 10 step minutes each on Linux): one more in the chinese-refactorings lane would have pushed it past its 35 minutes"
+    },
+    {
+      "name": "debug",
+      "chapters": "S-debug-console,S-exceptions-vsdbg,S-blazor,S-startup-profiles,S-inline-values,S-dotnet-watch",
+      "csharp": "microsoft,open-vsx",
+      "env": {
+        "PW_TFM": "net10.0"
+      },
+      "budget": {
+        "linux": 45,
+        "windows": 60,
+        "macos": 70
+      },
+      "why": "P8's debugger side tours: vsdbg only in Microsoft's VS Code (CODE_EXECUTABLE, which CI always has), so S-debug-console, S-exceptions-vsdbg and S-blazor's Microsoft steps run only here; S-blazor also starts the Open VSX extension, hence both; the apps stay on net10.0 as chapter 7's (#132). Linux about 18 step minutes without the vsdbg tours (P8's run 82f53931), Windows estimated"
+    },
+    {
+      "name": "open-vsx-csharp",
+      "chapters": "S-open-vsx-csharp,S-debug-console-open-vsx,S-exceptions-netcoredbg,S-exceptions-chinese",
+      "csharp": "open-vsx",
+      "budget": {
+        "linux": 30,
+        "windows": 35,
+        "macos": 45
+      },
+      "why": "the Open VSX C# extension installed beside Microsoft's would be linked into every chapter with { csharp: true }: a job of its own installs only it; P8's netcoredbg tours (Debug Console, Exception Settings, its Chinese tab) need only this extension too"
+    }
+  ],
+  "skip": {
+    "0": "the smoke chapter: the runner's own test (CHAIN_SELFTEST), run by hand"
+  },
+  "measured": {
+    "linux": {
+      "1": 0.4,
+      "2": 3.2,
+      "3": 9.8,
+      "4": 7.0,
+      "5": 8.5,
+      "6": 1.3,
+      "7": 4.7,
+      "8": 5.3,
+      "9": 5.2,
+      "10": 1.2,
+      "11": 15.5,
+      "S-any-project-types": 0.4,
+      "S-temporary-solution": 0.4,
+      "S-fsharp-order": 0.4,
+      "S-ef6": 1.2,
+      "S-code-coverage": 2.9,
+      "S-test-frameworks": 1,
+      "S-chinese": 9.8,
+      "S-microsoft-csharp": "est 4",
+      "S-open-vsx-csharp": "est 4",
+      "S-tree-basics": 2.1,
+      "S-tree-items": 1.1,
+      "S-tree-menus": 2.5,
+      "S-tree-port": 4.1,
+      "S-tree-review": 3.4,
+      "S-tree-solutions": 0.2,
+      "S-exceptions-netcoredbg": 6.3,
+      "S-exceptions-chinese": 0.1,
+      "S-debug-console-open-vsx": 1.6,
+      "S-inline-values": 1.2,
+      "S-dotnet-watch": 2.7,
+      "S-startup-profiles": 9.0,
+      "S-blazor": 5.5,
+      "S-configurations": 10.0,
+      "S-entity-framework": 4.9,
+      "S-scaffolding": 4.5,
+      "S-scaffolding-more": 2.2,
+      "S-reverse-engineer": 0.7,
+      "S-ef-library-startup": 0.6,
+      "S-feeds": 8.7,
+      "S-advisories": 2.1,
+      "S-cpm": 12.2,
+      "S-proxy": 1.3,
+      "S-proxy-env": 0.4,
+      "S-offline": 6.4,
+      "S-company-feeds": 5.1,
+      "S-feeds-german": 0.6,
+      "S-refactorings": 5.7
+    },
+    "windows": {
+      "1": 0.4,
+      "2": 3.6,
+      "3": 15.6,
+      "4": 11.1,
+      "5": 8.5,
+      "6": 16.7,
+      "7": 11.4,
+      "8": 8.1,
+      "9": 2.4,
+      "10": 6.1,
+      "11": 3.9,
+      "S-any-project-types": 0.2,
+      "S-temporary-solution": 0.3,
+      "S-fsharp-order": 0.7,
+      "S-ef6": 2.1,
+      "S-code-coverage": 5.9,
+      "S-test-frameworks": 4.6,
+      "S-chinese": 7.8,
+      "S-microsoft-csharp": 1.9,
+      "S-open-vsx-csharp": 1.7,
+      "S-tree-basics": 3.3,
+      "S-tree-items": 2.4,
+      "S-tree-menus": 3.5,
+      "S-tree-port": 5.6,
+      "S-tree-review": 3.6,
+      "S-tree-solutions": 0.4,
+      "S-debug-console": 3.7,
+      "S-exceptions-vsdbg": 10.1,
+      "S-blazor": 3.9,
+      "S-startup-profiles": 0.0,
+      "S-inline-values": 1.3,
+      "S-dotnet-watch": 5.4,
+      "S-debug-console-open-vsx": 1.7,
+      "S-exceptions-netcoredbg": 6.4,
+      "S-exceptions-chinese": 0.1,
+      "S-configurations": 12.3,
+      "S-endpoints": 1.8,
+      "S-grpc": 4.2,
+      "S-http-no-dotnet": 0.1,
+      "S-http-no-solution": 0.1,
+      "S-openapi": 1.1,
+      "S-service-references": 1.3,
+      "S-service-reference-config": 2.6,
+      "S-entity-framework": 5.2,
+      "S-ef-library-startup": 0.7,
+      "S-reverse-engineer": 0.7,
+      "S-scaffolding": 6.0,
+      "S-scaffolding-more": 2.5,
+      "S-netfx": 5.7,
+      "S-cpm": 15.3,
+      "S-proxy": 0.8,
+      "S-proxy-env": 0.4,
+      "S-offline": 6.4,
+      "S-company-feeds": 6.1,
+      "S-feeds-german": 0.5
+    },
+    "windowsLaneWall": {
+      "3-10": 6.9,
+      "4-5-6": 8.3,
+      "7": 16.4,
+      "8": 6.3,
+      "9-11": 8.8,
+      "debug": 21.6,
+      "open-vsx-csharp": 10.1,
+      "side": 16.7,
+      "start": 4.7,
+      "tree": 22.1,
+      "run": "51716956906 (commit deb8ed8a): minutes of each lane's chain run (summary.json seconds); Windows budgets about 2-2.5x these"
+    }
+  }
+}

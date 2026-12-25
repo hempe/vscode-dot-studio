@@ -3,9 +3,13 @@
 // Coverage in the Testing view's title bar: the Test Coverage view lists Calculator.cs (not Excluded.cs), the gutter marks Add, Subtract
 // and Multiply covered (Multiply is tested on net10.0 only: the reports of both frameworks are merged) and Divide missed; a build clears
 // it. A folder of its own (capture.sh opened it in the window), so a side tour: code-coverage.gif (S-code-coverage.3) and the site's
-// coverage.png (S-code-coverage.5). A HOME of its own (`ownHome`): the restore never reads the user's NuGet.Config.
+// coverage.png (S-code-coverage.5). Then check-code-coverage.mjs's other parts as detours: Run All Tests with Coverage from the palette,
+// a build clears it and a normal run does not bring it back (.6); a Cobertura file a script writes into a new TestResults folder shows by
+// itself (.7); editing and saving keep it, a file changed on disk clears it (.8). A HOME of its own (`ownHome`): the restore never reads
+// the user's NuGet.Config.
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
-import { fresh, json, quickOpen, runIn } from '../steps-lib.mjs';
+import { join } from 'node:path';
+import { fresh, json, quickOpen, recorded, runIn, tfm } from '../steps-lib.mjs';
 
 const CALCULATOR = 'Calc/Calculator.cs';
 const coverageRows = ctx => ctx.win.locator('.test-coverage-list-item').allInnerTexts().catch(() => []);
@@ -24,7 +28,7 @@ async function ready(ctx) {
     await fresh(ctx);
     const t = await testing(ctx);
     await t.show();
-    await ctx.waitFor(async () => { const texts = await rowTexts(ctx); return ['Calc.Tests (net8.0)', 'Calc.Tests (net10.0)'].every(n => texts.some(x => x.startsWith(n))); }, 120);
+    await ctx.waitFor(async () => { const texts = await rowTexts(ctx); return ['Calc.Tests (net8.0)', `Calc.Tests (${tfm()})`].every(n => texts.some(x => x.startsWith(n))); }, 120);
     // built outside VS Code: until the Testing view has read the builds (Refresh Tests, as a person would; it said "not built yet")
     if ((await rowTexts(ctx)).some(text => text.includes('not built yet'))) {
         await ctx.win.getByRole('button', { name: /Refresh Tests/i }).first().click();
@@ -40,6 +44,19 @@ async function runWithCoverage(ctx) {
     await viewButton(ctx, 'Run Tests with Coverage').click();
     await ctx.win.mouse.move(900, 990);
     return ctx.waitFor(() => shown(ctx), 300, 1000);
+}
+
+/** Run All Tests (with coverage or not) from the palette, picked by its exact name; until the run's estimate in the status bar is gone */
+async function runAll(ctx, command) {
+    const { win, L } = ctx;
+    const estimate = win.locator('.statusbar-item[id$="shinobi.testRunEstimate"]');
+    await win.keyboard.press('Control+Shift+p');
+    await L.quickInput(win, 8);
+    await win.keyboard.type(command);
+    // the palette puts the recently used "... with Coverage" first
+    await L.pickQuick(win, new RegExp(`^${command}(?! with)`));
+    await ctx.waitFor(async () => await estimate.count() > 0, 120);
+    return ctx.waitFor(async () => await estimate.count() === 0, 300);
 }
 
 export default {
@@ -81,7 +98,7 @@ export default {
                 await ctx.win.keyboard.press('Control+Shift+b');
                 ctx.state.cleared = await ctx.waitFor(async () => !await shown(ctx), 120);
                 // the build's task to its end in the terminal
-                await ctx.waitFor(async () => /Build succeeded|Terminal will be reused/i.test(await ctx.win.locator('.part.panel .xterm-rows').innerText().catch(() => '')), 120);
+                await ctx.waitFor(async () => /Build succeeded|Terminal will be reused/i.test(await ctx.win.locator('.part.panel .xterm-rows').innerText({ timeout: 1000 }).catch(() => '')), 120);
                 await ctx.hold(2);
             },
             expect: [
@@ -122,7 +139,7 @@ export default {
                 // Test Explorer folded, so the Test Coverage view starts at the top; a click in the editor, so no row of the view is selected
                 const header = ctx.win.locator('.part.sidebar .pane-header', { hasText: /Test Explorer/i }).first();
                 if (await header.getAttribute('aria-expanded') === 'true') await header.click();
-                await ctx.waitFor(async () => await header.getAttribute('aria-expanded') === 'false', 10, 200);
+                await ctx.waitFor(async () => await header.getAttribute('aria-expanded', { timeout: 1000 }) === 'false', 10, 200);
                 await ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click({ position: { x: 600, y: 600 } });
                 await ctx.waitFor(async () => (await coverageRows(ctx)).some(r => r.includes('Calculator.cs')), 30);
                 await ctx.pose({ panel: 'closed', toasts: 'clear' });
@@ -142,6 +159,83 @@ export default {
                     { name: 'a covered line', locator: ctx.win.locator('.monaco-editor .coverage-deco-gutter.coverage-deco-hit').first() },
                 ],
             },
+        },
+        {
+            id: 'S-code-coverage.6', title: 'Run All Tests with Coverage from the palette; a build clears it, a normal run does not bring it back', budget: 600, detour: true,
+            tour: {
+                do: 'Run **Test: Run All Tests with Coverage**; then **Ctrl+Shift+B**; then **Test: Run All Tests**.',
+                expect: 'The run ends with Calculator.cs marked; the build clears the marks; the normal run shows none.',
+                doc: 'docs/tests.md#code-coverage',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                await quickOpen(ctx, CALCULATOR);
+                ctx.record('with-coverage-ends', await runAll(ctx, 'Test: Run All Tests with Coverage'));
+                await ctx.waitFor(() => shown(ctx), 60);
+                await ctx.win.keyboard.press('Control+Shift+b');
+                ctx.state.cleared = await ctx.waitFor(async () => !await shown(ctx), 60);
+                // the build's task to its end in the terminal: Run All must start after it
+                await ctx.waitFor(async () => /Build succeeded|Terminal will be reused/i.test(await ctx.win.locator('.part.panel .xterm-rows').innerText({ timeout: 1000 }).catch(() => '')), 120);
+                ctx.record('run-all-ends', await runAll(ctx, 'Test: Run All Tests'));
+                await quickOpen(ctx, CALCULATOR);
+                await ctx.win.waitForTimeout(2000); // deliberate: coverage must NOT come back; it would show within this
+                ctx.record('normal-run-no-coverage', ctx.state.cleared && !await shown(ctx), json(await gutter(ctx)));
+            },
+            expect: recorded(['with-coverage-ends', 'run-all-ends', 'normal-run-no-coverage']),
+        },
+        {
+            id: 'S-code-coverage.7', title: 'A Cobertura report a script writes into a new TestResults folder shows by itself', budget: 180, detour: true,
+            tour: {
+                do: 'Write TestResults/a1b2/coverage.cobertura.xml (2 lines of Calculator.cs covered, 1 missed) from outside; and one of that name in Calc/.',
+                expect: 'The editor shows 2 covered lines and 1 missed one; the Test Coverage view lists Calculator.cs at 66.67%; the file outside TestResults counts for nothing.',
+                doc: 'docs/tests.md#code-coverage',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                const report = `<?xml version="1.0" encoding="utf-8"?>
+<coverage line-rate="0.5" version="1.9"><sources><source>${ctx.at('Calc')}</source></sources><packages><package name="Calc"><classes>
+<class name="Calc.Calculator" filename="Calculator.cs"><lines><line number="6" hits="1" branch="False" /><line number="7" hits="1" branch="False" /><line number="11" hits="0" branch="False" /></lines></class>
+</classes></package></packages></coverage>`;
+                mkdirSync(ctx.at('TestResults', 'a1b2'), { recursive: true });
+                await ctx.win.waitForTimeout(2000); // deliberate: dotnet test creates the folder first and writes the report at the end of the run
+                writeFileSync(join(ctx.at('TestResults', 'a1b2'), 'coverage.cobertura.xml'), report);
+                // A file of that name outside TestResults is no report
+                writeFileSync(ctx.at('Calc', 'coverage.cobertura.xml'), report.replace(/hits="0"/g, 'hits="1"'));
+                await quickOpen(ctx, CALCULATOR);
+                ctx.record('script-coverage', await ctx.waitFor(() => shown(ctx), 30), json(await gutter(ctx)));
+                let g = await gutter(ctx);
+                await ctx.waitFor(async () => { g = await gutter(ctx); return g.hit === 2 && g.miss === 1; }, 10);
+                ctx.record('two-and-one', g.hit === 2 && g.miss === 1, json(g));
+                let rows = [];
+                await ctx.waitFor(async () => { rows = await coverageRows(ctx); return rows.some(r => /Calculator\.cs\s+66\.67%/.test(r)); }, 20);
+                ctx.record('view-percentage', rows.some(r => /Calculator\.cs\s+66\.67%/.test(r)), json(rows));
+            },
+            expect: recorded(['script-coverage', 'two-and-one', 'view-percentage']),
+        },
+        {
+            id: 'S-code-coverage.8', title: 'Editing and saving keep the coverage; a file changed on disk clears it', budget: 600, detour: true,
+            tour: {
+                do: 'Run **Test: Run All Tests with Coverage**; type a comment at the end of Calculator.cs and save; then change Calc/Excluded.cs from outside.',
+                expect: 'The save keeps the marks; the change on disk (a pull) clears them.',
+                doc: 'docs/tests.md#code-coverage',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                await quickOpen(ctx, CALCULATOR);
+                ctx.record('with-coverage-ends', await runAll(ctx, 'Test: Run All Tests with Coverage'));
+                await quickOpen(ctx, CALCULATOR);
+                if (!await ctx.waitFor(() => shown(ctx), 60)) throw new Error(`no coverage after the run: ${json(await gutter(ctx))}`);
+                await ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click({ position: { x: 5, y: 5 } });
+                await ctx.win.keyboard.press('Control+End');
+                await ctx.win.keyboard.type('// edited\n');
+                await ctx.win.keyboard.press('Control+s');
+                await ctx.win.waitForTimeout(4000); // deliberate: the coverage must NOT be cleared by the save; a clear would come within this
+                ctx.record('save-keeps', await shown(ctx), json(await gutter(ctx)));
+                const excluded = ctx.at('Calc', 'Excluded.cs');
+                writeFileSync(excluded, `${readFileSync(excluded, 'utf8')}\n// pulled\n`);
+                ctx.record('disk-change-clears', await ctx.waitFor(async () => !await shown(ctx), 20), json(await gutter(ctx)));
+            },
+            expect: recorded(['with-coverage-ends', 'save-keeps', 'disk-change-clears']),
         },
     ],
 };

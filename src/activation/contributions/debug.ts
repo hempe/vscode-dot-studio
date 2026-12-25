@@ -5,7 +5,9 @@ import { selectFramework } from '../../services/debug/selectFramework';
 import { DebugConfigService } from '../../services/debug/debugConfigService';
 import { trustDevCertificate } from '../../services/debug/devCert/devCertCheck';
 import { selectStartupProfile } from '../../services/debug/startupProfiles/startProfile';
+import { selectStartupProject } from '../../services/debug/startupStatusBar';
 import * as features from '../../features/loaders';
+import { Settings } from '../../services/shared/settings';
 import type { ExceptionRowContext } from '../../types/exceptionSettings';
 import type { CommandContributions, RegistryIds } from './types';
 import type { debugManifest } from './debug.manifest';
@@ -22,6 +24,13 @@ async function startDebugWithStartupProject(): Promise<void> {
     }
 }
 
+/** Ctrl+F5 with Hot Reload (`shinobi.debug.hotReloadOnStartWithoutDebugging`, #98): the startup project runs under dotnet watch */
+function underWatch(): ((projectPath: string) => Promise<boolean>) | undefined {
+    return Settings.hotReloadOnStartWithoutDebugging()
+        ? async projectPath => (await features.hotReload()).startWithoutDebuggingUnderWatch(projectPath)
+        : undefined;
+}
+
 /** Starting, the startup project and profile, the framework, attaching, Exception Settings, Hot Reload, the development certificate */
 export const debugCommands: CommandContributions<RegistryIds<typeof debugManifest>> = {
     'shinobi.solution.selectFramework': deps => () => selectFramework(deps.frameworkDropdown),
@@ -36,8 +45,14 @@ export const debugCommands: CommandContributions<RegistryIds<typeof debugManifes
     'shinobi.debug.dontBreakOnType': () => async () => (await features.exceptionSettings()).dontBreakOnType(),
     'shinobi.debug.startWithHotReload': () => async () => (await features.hotReload()).startWithHotReload(),
     'shinobi.debug.trustDevCertificate': () => () => trustDevCertificate(),
+    // The status bar's picker, for the palette and the walkthrough (whose button asks for `{ keepOpen: true }`)
+    'shinobi.solution.selectStartupProject': () => (options?: unknown) =>
+        selectStartupProject({ keepOpen: typeof options === 'object' && options !== null && (options as { keepOpen?: unknown }).keepOpen === true }),
     'shinobi.solution.selectStartupProfile': () => () => selectStartupProfile(),
     'shinobi.solution.debug': () => () => startDebugWithStartupProject(),
-    'shinobi.solution.startWithoutDebugging': () => () => DebugConfigService.startStartupProject(true),
+    'shinobi.solution.startWithoutDebugging': () => () => DebugConfigService.startStartupProject(true, underWatch()),
+    // A file-based app (#170): F5 and Ctrl+F5 in its editor, the editor title's Run menu (which passes the file)
+    'shinobi.debug.debugFile': () => async (uri?: vscode.Uri) => (await features.fileBasedApp()).startFile(false, uri),
+    'shinobi.debug.runFile': () => async (uri?: vscode.Uri) => (await features.fileBasedApp()).startFile(true, uri),
     'shinobi.startupProjects.open': () => async () => (await features.startupProjectsPanel()).show(),
 };

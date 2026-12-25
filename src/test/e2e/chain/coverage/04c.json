@@ -1,0 +1,23 @@
+{
+  "include-prerelease:the NuGet manager shows \"Include prerelease\"": "step:4.23/the-nuget-manager-shows-include-prerelease",
+  "include-prerelease:\"Include prerelease\" is ${on ? 'checked' : 'unchecked'}": "step:4.23/include-prerelease-is-checked",
+  "nuget-update-from-tree:Serilog (4.2.0) notes a newer version, muted (\"x.y.z available\")": "step:4.24/serilog-notes-a-newer-version",
+  "nuget-update-from-tree:the NuGet manager opens": "step:4.24/the-nuget-manager-opens",
+  "nuget-update-from-tree:on the Updates tab with Serilog selected": "step:4.24/on-the-updates-tab-with-serilog-selected",
+  "nuget-update-from-tree:as the manager of Shop.Core": "step:4.24/as-the-manager-of-shop-core",
+  "nuget-update-from-tree:the open manager goes back to Serilog on Updates": "step:4.24/the-open-manager-goes-back-to-serilog-on-updates",
+  "nuget-update-from-tree:no second manager tab": "step:4.24/no-second-manager-tab",
+  "transitive-packages:the manager lists \"Transitive packages (N)\"": "step:4.25/the-manager-lists-transitive-packages-n",
+  "transitive-packages:collapsed at first": "step:4.25/collapsed-at-first",
+  "transitive-packages:a click expands it": "step:4.25/a-click-expands-it",
+  "transitive-packages:it lists packages": "step:4.25/it-lists-packages",
+  "transitive-packages:the details say it is only referenced through other packages": "step:4.25/the-details-say-it-is-only-referenced-through-other-packages",
+  "transitive-packages:the list item says it is transitive (\"Transitive, in N projects\")": "step:4.25/the-list-item-says-it-is-transitive",
+  "transitive-packages:and offer no uninstall": "step:4.25/and-offer-no-uninstall",
+  "transitive-packages:the project list shows the version Shop.Web gets, \"(transitive)\"": "step:4.26/the-project-list-shows-the-version-shop-web-gets-transitive",
+  "transitive-packages:hovering it shows what brings it in: Shop.Web, then Microsoft.EntityFrameworkCore.Sqlite, down to the package": "step:4.26/hovering-it-shows-what-brings-it-in",
+  "transitive-packages:Install adds a PackageReference to Shop.Web.csproj": "step:4.26/install-adds-a-packagereference-to-shop-web-csproj",
+  "transitive-packages:and the package moves to the top-level packages": "step:4.26/and-the-package-moves-to-the-top-level-packages",
+  "nuget-in-project-files:no Problems entry for it": "step:4.27/no-problems-entry-for-it",
+  "nuget-in-project-files:inside Include=\"\" package ids from nuget.org are listed": "step:4.27/inside-include-package-ids-from-nuget-org-are-listed"
+}

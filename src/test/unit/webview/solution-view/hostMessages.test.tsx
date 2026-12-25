@@ -92,6 +92,15 @@ const recorded: { [K in SolutionUiCmd['type']]: Recorded<Extract<SolutionUiCmd, 
         message: { type: 'iconTheme', payload: { theme } }, loaded: true,
         shows: container => expect(container.querySelector('.node-icon img')?.getAttribute('src')).toBe('https://theme/cs.svg'),
     },
+    recentSolutions: {
+        // Listed while no solution is open (an empty tree), as Visual Studio's start window does
+        message: { type: 'recentSolutions', payload: { items: [{ path: '/pin/Pinned.sln', name: 'Pinned.sln', folder: '/pin', pinned: true }, { path: '/old/Legacy.sln', name: 'Legacy.sln', folder: '/old', pinned: false }] } }, loaded: false,
+        before: () => post({ type: 'solutionData', payload: { projects: [] } }),
+        shows: container => {
+            expect([...container.querySelectorAll('.recent-solutions .recent-open')].map(button => button.textContent)).toEqual(['Pinned.sln/pin', 'Legacy.sln/old']);
+            expect([...container.querySelectorAll('.recent-solutions .recent-pin')].map(button => button.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+        },
+    },
     activeFileChanged: {
         // Nothing in the tree shows it (the extension selects the node with selectNode)
         message: { type: 'activeFileChanged', payload: { filePath: '/repo/Api/Program.cs' } }, loaded: true,
@@ -112,6 +121,30 @@ describe('the Solution Explorer webview and the messages of the extension', () =
         entry.before?.(container);
         post(entry.message);
         entry.shows(container);
+        unmount();
+    });
+
+    it('a click on a recent solution asks the extension to open it', () => {
+        const { container, unmount } = render(<App />);
+        post({ type: 'solutionData', payload: { projects: [] } });
+        post({ type: 'recentSolutions', payload: { items: [{ path: '/old/Legacy.sln', name: 'Legacy.sln', folder: '/old', pinned: false }] } });
+        posted.length = 0;
+        act(() => (container.querySelector('.recent-solutions .recent-open') as HTMLButtonElement).click());
+        expect(posted).toEqual([{ type: 'openRecentSolution', payload: { path: '/old/Legacy.sln' } }]);
+        unmount();
+    });
+
+    it('Ctrl+click opens a recent solution in a new window, the pin button pins it to the top', () => {
+        const { container, unmount } = render(<App />);
+        post({ type: 'solutionData', payload: { projects: [] } });
+        post({ type: 'recentSolutions', payload: { items: [{ path: '/old/Legacy.sln', name: 'Legacy.sln', folder: '/old', pinned: false }] } });
+        posted.length = 0;
+        act(() => { (container.querySelector('.recent-solutions .recent-open') as HTMLButtonElement).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true })); });
+        act(() => (container.querySelector('.recent-solutions .recent-pin') as HTMLButtonElement).click());
+        expect(posted).toEqual([
+            { type: 'openRecentSolution', payload: { path: '/old/Legacy.sln', newWindow: true } },
+            { type: 'pinRecentSolution', payload: { path: '/old/Legacy.sln', pinned: true } },
+        ]);
         unmount();
     });
 

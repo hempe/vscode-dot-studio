@@ -1,5 +1,7 @@
 {
   "open-without-solution:the Solution Explorer shows its empty state (Create New Project... / Open Solution...), no tree": "step:1.1/empty-state",
+  "finding-solutions:the Solution Explorer shows its empty state": "step:1.1/empty-state",
+  "finding-solutions:no solution: the empty state offers to open or create one": "step:1.1/empty-state",
   "finding-solutions:the location is the opened folder": "step:1.2/location-is-the-folder",
   "finding-solutions:a solution folder Hello with the solution and the project folder Hello/Hello": "step:1.2/solution-and-project",
   "finding-solutions:opens in this window: the tree shows Hello": "step:1.2/tree-shows-it"

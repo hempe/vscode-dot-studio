@@ -1,6 +1,8 @@
 // #26: drag and drop, Paste (copy and cut) and Delete on several nodes in F# projects edit the .fsproj as Visual Studio does
 // (F# lists every compiled file, in compile order): on a copy of src/__fixtures__/fsharp-order with a second F# project (FsOther,
 // referencing FsOrder) and a C# project (CsLib, whose .csproj must stay as it is). With dotnet installed, each case builds too.
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import { spawnSync } from 'child_process';
 import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
@@ -9,7 +11,7 @@ import * as path from 'path';
 
 const ui = { answers: [] as (string | undefined)[], questions: [] as string[], errors: [] as string[] };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -46,11 +48,11 @@ jest.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -94,7 +96,7 @@ describe('F# projects: drag and drop, Paste and multi-select Delete edit the .fs
         ui.answers = [];
         ui.questions = [];
         ui.errors = [];
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'fsharp-dnd-')));
         fs.cpSync(fixture, dir, { recursive: true, filter: src => !/[\\/](bin|obj)$/.test(src) });
         // A second F# library that uses FsOrder, and a C# library

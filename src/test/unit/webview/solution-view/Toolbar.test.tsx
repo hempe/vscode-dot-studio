@@ -71,7 +71,7 @@ describe('Toolbar', () => {
             fireEvent.click(screen.getByLabelText(label));
         }
         for (const [menu, item] of [['More ways to start', 'Start Without Debugging'], ['More ways to start', 'Start with dotnet watch (Hot Reload)'], ['More ways to start', 'Attach to Process...'],
-            ['More', 'Open Solution...'], ['More', 'Create New Project...'], ['More', 'Options...']]) {
+            ['More', 'Open Solution...'], ['More', 'Recent Projects and Solutions...'], ['More', 'Create New Project...'], ['More', 'Options...']]) {
             fireEvent.click(screen.getByLabelText(menu));
             fireEvent.click(menuItem(item));
         }

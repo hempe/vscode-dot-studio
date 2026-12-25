@@ -2,7 +2,12 @@ import * as vscode from 'vscode';
 import { logger } from '../core/logger';
 import type { PackageSource } from '../types/nuget';
 import { lazy } from '../features/loaders';
-import { setFeedSources } from '../services/nuget/feedAuth';
+import * as path from 'path';
+import { configStartDir, setFeedSources } from '../services/nuget/feedAuth';
+import { FeedSecrets } from '../services/nuget/feedSecrets';
+import { onNuGetCachesInvalidated } from '../services/nuget/nugetCaches';
+import { userConfigDir } from '../services/nuget/nugetCredentials';
+import { SolutionService } from '../services/solution/solutionService';
 import { setPackageUpdateNotes } from '../services/nuget/packageNodes';
 import { OutdatedPackage, PackageUpdateNotes } from '../services/nuget/packageUpdateNotes';
 import { isPackageFile } from '../services/nuget/projectFilePackages';
@@ -90,4 +95,28 @@ export function registerNuGet(deps: NuGetDeps): { editorProvider(): Promise<NuGe
         resolveCustomTextEditor: async (document, panel, token) => (await editorProvider()).resolveCustomTextEditor(document, panel, token),
     }));
     return { editorProvider };
+}
+
+/**
+ * Feed tokens in VS Code's Secret Storage (#160): loaded at the start and handed to `dotnet` (the extension's processes, the terminals and
+ * tasks) under the source names the NuGet.Configs give; again when the solution, a NuGet.Config or the sources change
+ */
+export function registerFeedSecrets(context: Pick<vscode.ExtensionContext, 'secrets' | 'environmentVariableCollection' | 'subscriptions'>): void {
+    const refresh = () => FeedSecrets.refresh();
+    const watch = (watcher: vscode.FileSystemWatcher) => {
+        const changed = (uri: vscode.Uri) => {
+            if (path.basename(uri.fsPath).toLowerCase() === 'nuget.config') {
+                refresh();
+            }
+        };
+        context.subscriptions.push(watcher, watcher.onDidCreate(changed), watcher.onDidChange(changed), watcher.onDidDelete(changed));
+    };
+    watch(vscode.workspace.createFileSystemWatcher('**/*.{config,Config,CONFIG}'));
+    watch(vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(userConfigDir()), '*')));
+    const unregister = onNuGetCachesInvalidated(refresh);
+    context.subscriptions.push(SolutionService.onDidChangeActiveSolution(refresh), { dispose: unregister });
+    FeedSecrets.init(context.secrets, context.environmentVariableCollection, {
+        startDir: configStartDir,
+        projectDirs: () => [...SolutionService.getActiveSolution()?.projects.keys() ?? []].map(project => path.dirname(project)),
+    }).then(subscription => { context.subscriptions.push(subscription); }, error => log.error('The stored feed tokens could not be loaded:', error));
 }

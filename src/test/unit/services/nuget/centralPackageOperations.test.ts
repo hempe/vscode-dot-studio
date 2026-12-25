@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ window: { showWarningMessage: jest.fn() } }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('vscode', () => ({ window: { showWarningMessage: vi.fn() } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { OperationsHost, changePackageVersions, consolidatePackages, setUpdatesBlocked, uninstallPackages } from '../../../../services/nuget/centralPackageOperations';
 import { ProjectState } from '../../../../services/nuget/centralPackagePlan';
@@ -46,21 +47,21 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
         ];
     };
 
-    let host: jest.Mocked<OperationsHost>;
+    let host: Mocked<OperationsHost>;
     beforeEach(() => {
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cpm-operations-')));
         fs.cpSync(fixture, root, { recursive: true });
         host = {
-            ask: jest.fn(),
-            states: jest.fn().mockImplementation(async () => states()),
-            install: jest.fn().mockResolvedValue({ success: true, message: 'installed' }),
-            uninstall: jest.fn().mockResolvedValue({ success: true, message: 'uninstalled' }),
-            restore: jest.fn().mockResolvedValue({ success: true, message: 'restored' }),
-            solutionPath: jest.fn().mockReturnValue(path.join(root, 'Central.slnx')),
-            reevaluate: jest.fn().mockResolvedValue(undefined),
+            ask: vi.fn(),
+            states: vi.fn().mockImplementation(async () => states()),
+            install: vi.fn().mockResolvedValue({ success: true, message: 'installed' }),
+            uninstall: vi.fn().mockResolvedValue({ success: true, message: 'uninstalled' }),
+            restore: vi.fn().mockResolvedValue({ success: true, message: 'restored' }),
+            solutionPath: vi.fn().mockReturnValue(path.join(root, 'Central.slnx')),
+            reevaluate: vi.fn().mockResolvedValue(undefined),
         };
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     test('a central update that reaches other projects asks first; "Update All Projects" edits the props file once', async () => {
         host.ask.mockResolvedValue('Update All Projects');
@@ -103,6 +104,104 @@ describe('central package operations (confirmations, edits, CLI, restore)', () =
         expect(host.ask).toHaveBeenCalledTimes(1);
         // a global package cannot be set for one project: only "Update All Projects"
         expect(host.ask.mock.calls[0].slice(2)).toEqual(['Update All Projects']);
+    });
+
+    // #198: Cancel while the restore waits for a feed: dotnet ends, the files edited before it are put back as they were
+    describe('Cancel', () => {
+        const cancelledRestore = { success: false, cancelled: true, message: 'Cancelled' };
+
+        test('an install with the CLI cancelled in its restore: the project file is as before (dotnet add wrote the reference)', async () => {
+            const before = read(csproj('Legacy'));
+            host.install.mockImplementation(async projectPath => {
+                fs.writeFileSync(projectPath, before.replace('</Project>', '  <ItemGroup><PackageReference Include="Polly" Version="8.2.0" /></ItemGroup>\n</Project>'));
+                return { success: true, message: 'installed' };
+            });
+            const controller = new AbortController();
+            host.restore.mockImplementation(async () => { controller.abort(); return cancelledRestore; });
+
+            const outcome = await changePackageVersions([{ id: 'Polly', version: '8.2.0', projects: [csproj('Legacy')] }], 'shared', host, controller.signal);
+
+            expect(host.install).toHaveBeenCalledWith(csproj('Legacy'), 'Polly', '8.2.0', controller.signal);
+            expect(host.restore).toHaveBeenCalledWith(csproj('Legacy'), controller.signal);
+            expect(outcome).toMatchObject({ cancelled: true, stopped: true });
+            expect(read(csproj('Legacy'))).toBe(before);
+            // Evaluated again as it is now (the tree and the manager show the old version)
+            expect(host.reevaluate).toHaveBeenLastCalledWith([csproj('Legacy')]);
+        });
+
+        test('a central update cancelled in its restore: Directory.Packages.props is as before', async () => {
+            host.ask.mockResolvedValue('Update All Projects');
+            const before = read(props());
+            const controller = new AbortController();
+            host.restore.mockImplementation(async () => { controller.abort(); return cancelledRestore; });
+
+            const outcome = await changePackageVersions([{ id: 'Serilog', version: '4.0.0', projects: [csproj('App')] }], 'shared', host, controller.signal);
+
+            expect(outcome).toMatchObject({ cancelled: true, stopped: true });
+            expect(read(props())).toBe(before);
+            expect((host.reevaluate.mock.lastCall![0] as string[]).map(file => path.basename(file))).toContain('App.csproj');
+        });
+
+        test('cancelled before the CLI ran: it does not run, the edits are put back', async () => {
+            host.ask.mockResolvedValue('Update All Projects');
+            const before = read(props());
+            const controller = new AbortController();
+            controller.abort();
+
+            const outcome = await changePackageVersions([
+                { id: 'Serilog', version: '4.0.0', projects: [csproj('App')] },
+                { id: 'Polly', version: '8.2.0', projects: [csproj('Legacy')] },
+            ], 'shared', host, controller.signal);
+
+            expect(outcome).toMatchObject({ cancelled: true, stopped: true });
+            expect(host.install).not.toHaveBeenCalled();
+            expect(host.restore).not.toHaveBeenCalled();
+            expect(read(props())).toBe(before);
+        });
+
+        test('an uninstall cancelled: the project file is as before', async () => {
+            const before = read(csproj('Legacy'));
+            const controller = new AbortController();
+            host.uninstall.mockImplementation(async projectPath => {
+                fs.writeFileSync(projectPath, before.replace(/<PackageReference[^>]*Polly[^>]*\/>/, ''));
+                controller.abort();
+                return { success: false, cancelled: true, message: 'Cancelled' };
+            });
+
+            const outcome = await uninstallPackages('Polly', [csproj('Legacy')], host, controller.signal);
+
+            expect(host.uninstall).toHaveBeenCalledWith(csproj('Legacy'), 'Polly', controller.signal);
+            expect(outcome).toMatchObject({ cancelled: true, stopped: true });
+            expect(read(csproj('Legacy'))).toBe(before);
+        });
+
+        test('a consolidation cancelled in its restore: the files are as before', async () => {
+            host.ask.mockResolvedValue('Consolidate');
+            const before = { props: read(props()), legacy: read(csproj('Legacy')) };
+            host.install.mockImplementation(async projectPath => {
+                fs.writeFileSync(projectPath, before.legacy.replace('8.0.0', '8.1.0'));
+                return { success: true, message: 'installed' };
+            });
+            const controller = new AbortController();
+            host.restore.mockImplementation(async () => { controller.abort(); return cancelledRestore; });
+
+            const outcome = await consolidatePackages([{ id: 'Polly', version: '8.1.0' }], host, controller.signal);
+
+            expect(outcome).toMatchObject({ cancelled: true, stopped: true });
+            expect(read(props())).toBe(before.props);
+            expect(read(csproj('Legacy'))).toBe(before.legacy);
+        });
+
+        test('without a Cancel nothing changes: a failed restore keeps the edits (the next build restores)', async () => {
+            host.restore.mockResolvedValue({ success: false, message: 'NU1301' });
+            host.install.mockImplementation(async projectPath => {
+                fs.writeFileSync(projectPath, read(projectPath).replace('</Project>', '<!-- added -->\n</Project>'));
+                return { success: true, message: 'installed' };
+            });
+            const outcome = await changePackageVersions([{ id: 'Polly', version: '8.2.0', projects: [csproj('Legacy')] }], 'shared', host, new AbortController().signal);
+            expect(outcome.cancelled).toBe(false);
+            expect(read(csproj('Legacy'))).toContain('<!-- added -->');
+        });
     });
 
     test('a project without CPM is updated with the CLI, as before', async () => {

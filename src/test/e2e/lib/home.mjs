@@ -67,7 +67,7 @@ function useHome(home, packages, httpCache) {
 }
 
 /** NuGet's folders of the checks that keep the HOME of their process (no isolateHome): a package cache and an HTTP cache shared by
- *  them and the Jest tests (scripts/ci/jestHome.js; a package is downloaded once, not per run), never the user's; on Linux under /var/tmp
+ *  them and the unit tests (scripts/ci/testHome.js; a package is downloaded once, not per run), never the user's; on Linux under /var/tmp
  *  (/tmp is RAM); SHINOBI_TEST_NUGET names another folder */
 export const checksNuGet = process.env.SHINOBI_TEST_NUGET
     ?? (process.platform === 'linux' && existsSync('/var/tmp') ? '/var/tmp/shinobi-test-nuget' : join(tempRoot, 'shinobi-test-nuget'));
@@ -103,8 +103,9 @@ process.on('exit', () => { try { rmSync(processHome, { recursive: true, force: t
  */
 export const refPacksCache = process.env.PW_REF_PACKS
     ?? (process.platform === 'linux' && existsSync('/var/tmp') ? '/var/tmp/shinobi-pw-ref-packs' : join(tempRoot, 'shinobi-pw-ref-packs'));
-/** The frameworks of the checks' projects whose packs the cache gets */
-const refPackFrameworks = ['net8.0', 'net10.0'];
+/** The frameworks of the checks' projects whose packs the cache gets: 8 and 10, and PW_TFM's (frameworks.mjs; unset, the SDK's own,
+ *  whose packs the SDK has) */
+const refPackFrameworks = () => [...new Set(['net8.0', 'net10.0', ...(/^net\d+\.\d+$/.test(process.env.PW_TFM ?? '') ? [process.env.PW_TFM] : [])])];
 let refPacksRestored = false;
 
 /** Restores a web project of each framework against nuget.org into refPacksCache (once per process): what the SDKs lack lands there; with
@@ -116,7 +117,7 @@ function restoreRefPacks() {
     const home = join(probe, 'home');
     mkdirSync(join(probe, 'app'), { recursive: true });
     mkdirSync(join(home, 'AppData', 'Roaming'), { recursive: true });
-    writeFileSync(join(probe, 'app', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFrameworks>${refPackFrameworks.join(';')}</TargetFrameworks></PropertyGroup></Project>\n`);
+    writeFileSync(join(probe, 'app', 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFrameworks>${refPackFrameworks().join(';')}</TargetFrameworks></PropertyGroup></Project>\n`);
     writeFileSync(join(probe, 'app', 'nuget.config'), '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />\n  </packageSources>\n</configuration>\n');
     const env = {
         ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'),
@@ -147,9 +148,9 @@ export function seedRefPacks(packages) {
 }
 
 /** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch().
- *  The package cache starts with the framework packs the SDKs lack (seedRefPacks), so a check with only a local feed restores offline. */
-export function isolateHome(ws) {
-    const home = join(ws.work, 'home');
+ *  The package cache starts with the framework packs the SDKs lack (seedRefPacks), so a check with only a local feed restores offline.
+ *  `home` is the folder to use (by default `<work>/home`; check-report-issue.mjs takes the one above the workspace). */
+export function isolateHome(ws, home = join(ws.work, 'home')) {
     // The package cache named on every system: an NUGET_PACKAGES of the environment would be the user's own, and on Windows NuGet finds the
     // profile folder through Windows (the known folder), not USERPROFILE: a package a check deleted from home\.nuget\packages stayed in the
     // runner's own cache (check-nuget-config-offers.mjs, run 50408482202)

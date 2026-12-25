@@ -17,6 +17,15 @@ describe('buildRequest', () => {
 });
 
 describe('formatResponse', () => {
+    it('says when the response was cut at the limit', () => {
+        const cut = { status: 200, statusText: 'OK', httpVersion: '1.1', url: 'http://h/big', elapsedMs: 5,
+            headers: [{ name: 'Content-Type', value: 'text/plain' }], body: Buffer.from('abc'), cut: true };
+        expect(formatResponse({ method: 'GET', url: 'http://h/big', headers: [] }, cut).split('\n').slice(0, 3)).toEqual([
+            '# GET http://h/big', '# 5 ms, 3 bytes', '# Response larger than 64 MB, cut',
+        ]);
+    });
+
+
     const response = (body: string, contentType = 'application/json') => ({
         status: 201, statusText: 'Created', httpVersion: '1.1', url: 'http://h/todos', elapsedMs: 12,
         headers: [{ name: 'Content-Type', value: contentType }], body: Buffer.from(body),

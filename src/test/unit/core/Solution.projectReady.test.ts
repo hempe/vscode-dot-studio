@@ -1,11 +1,13 @@
 // The solution awaits its projects' initialization (architecture finding 6, 1.9 "the solution model's lifetime"): each
 // project's `ready` settles when its initialization ends (also when it failed or the project was disposed meanwhile), and
 // the solution is ready once all of them are; no polling of `isInitialized` every 100 ms with a 5 s limit
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class EventEmitter {
         private listeners: Array<(value?: unknown) => void> = [];
         event = (listener: (value?: unknown) => void) => { this.listeners.push(listener); return { dispose: () => undefined }; };
@@ -21,18 +23,18 @@ jest.mock('vscode', () => {
         window: { showWarningMessage: async () => undefined, showInformationMessage: async () => undefined, showErrorMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 /** Per project file: how its initialization ends (the test settles it) */
 const pending = new Map<string, { resolve(): void; reject(error: Error): void }>();
 
-jest.mock('../../../core/Project', () => {
-    const { EventEmitter } = jest.requireMock('vscode');
+vi.mock('../../../core/Project', async () => {
+    const { EventEmitter } = await vi.importMock<any>('vscode');
     class Project {
         readonly ready: Promise<void>;
         isInitialized = false;
@@ -92,7 +94,7 @@ describe('the solution awaits its projects', () => {
     afterEach(() => {
         solution?.dispose();
         solution = undefined;
-        jest.useRealTimers();
+        vi.useRealTimers();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -100,7 +102,7 @@ describe('the solution awaits its projects', () => {
         solution = new Solution(path.join(dir, 'App.slnx'));
         await created(2);
         // No timer runs from here on: a poll of the projects would never see them ready
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         pending.get(path.join(dir, 'A', 'A.csproj'))!.resolve();
         expect(await settled(solution.ready)).toBe(false);
 
@@ -113,9 +115,9 @@ describe('the solution awaits its projects', () => {
     it('a project that takes longer than five seconds is waited for', async () => {
         solution = new Solution(path.join(dir, 'App.slnx'));
         await created(2);
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         pending.get(path.join(dir, 'A', 'A.csproj'))!.resolve();
-        jest.advanceTimersByTime(6000);
+        vi.advanceTimersByTime(6000);
         expect(await settled(solution.ready)).toBe(false);
 
         pending.get(path.join(dir, 'B', 'B.csproj'))!.resolve();
@@ -125,7 +127,7 @@ describe('the solution awaits its projects', () => {
     it('a project whose initialization failed does not fail the solution', async () => {
         solution = new Solution(path.join(dir, 'App.slnx'));
         await created(2);
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         pending.get(path.join(dir, 'A', 'A.csproj'))!.resolve();
         pending.get(path.join(dir, 'B', 'B.csproj'))!.reject(new Error('unreadable project file'));
 

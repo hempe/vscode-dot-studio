@@ -1,9 +1,10 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ window: { createOutputChannel: () => ({ appendLine: () => { } }) } }), { virtual: true });
+vi.mock('vscode', () => ({ window: { createOutputChannel: () => ({ appendLine: () => { } }) } }));
 
 const projects = new Map<string, unknown>();
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ projects }) },
 }));
 
@@ -13,7 +14,7 @@ const root = path.resolve('/repo');
 const at = (...parts: string[]) => path.join(root, ...parts);
 
 describe('projectForPath', () => {
-    beforeEach(() => projects.clear());
+    beforeEach(() => { projects.clear(); });
 
     test('picks the project with the deepest folder, not the longest project file path', () => {
         projects.set(at('Web', 'AVeryLongProjectFileNameForTheWebProject.csproj'), {});

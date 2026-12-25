@@ -2,15 +2,18 @@
 // System.Security.Cryptography.Pkcs 9.0.11 vulnerable, reached through a project and a package):
 // - a transitive package: `9.0.11 (transitive)` in a project's row instead of "Not installed", the hover over it ("Loading..." first,
 //   then the hops per framework), no box over a project that has the package itself or not at all, the short note in the details
-// - old data while it reloads (a slow feed): the last lists at once with "Showing the last result...", Initializing in the search box,
-//   the buttons off, then the note goes; a vulnerable version red and bold with the severities in its tooltip; the hover box over the
-//   last row fits the window, each hop on one line
+// - reopened while the feed is slow: the lists at once from the project files (#199; no "Showing the last result" note once they are
+//   there, #211), the search box ready, the labels from the last read while the feed is held, then the details; a vulnerable version
+//   red and bold with the severities in its tooltip; the hover box over the last row fits the window, each hop on one line
 // - vulnerabilities: the Vulnerable filter fills; reopened, the labels and the filter work from the last read while the new one runs;
 //   with the network off they stay
-// - a new window with the network off: the lists show, no labels, no error box
+// - a new window with the network off: the lists show, no labels, no error box but the note naming the feed it could not reach
 import { prepareAcme, PKCS, PKCS_VERSION } from './lib-nuget-advisories.mjs';
-import { launch, openSolutionExplorer, openNuGetManager, check, part } from './lib.mjs';
+import { launch, openSolutionExplorer, openNuGetManager, check, part, appFramework } from './lib.mjs';
 import { closeEditors, openTab, packageRow, until, text } from './cpm-lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const { ws, feed, offline, dropHttpCache } = await prepareAcme();
 const debug = (...args) => { if (process.env.CHECK_DEBUG) console.log(...args); };
@@ -116,7 +119,7 @@ try {
         check('the hover over a transitive version says "Loading..." first', app.loadingFirst);
         const lines = (app.box ?? '').split('\n').map(l => l.replace(/^↳\s*/, '').trim()).filter(Boolean);
         const hopsFor = framework => { const at = lines.indexOf(framework); return at < 0 ? [] : lines.slice(at + 1, at + 5); };
-        for (const framework of ['net10.0', 'netstandard2.0']) {
+        for (const framework of [tfm, 'netstandard2.0']) {
             const hops = hopsFor(framework);
             check(`then the hops for ${framework}: the project, the referenced project, the package, Pkcs`, hops[0] === 'Acme.App' && /^Acme\.Core \(project\)/.test(hops[1] ?? '') && /^Acme\.Security/.test(hops[2] ?? '') && new RegExp(`^${PKCS.replace(/\./g, '\\.')}`).test(hops[3] ?? ''), JSON.stringify(lines));
         }
@@ -150,19 +153,19 @@ try {
         await manager.locator('span[title="Refresh"] button').click();
         await win.waitForTimeout(500);
         manager = await reopenManager(win);
-        const shown = await until(win, async () => /Showing the last result while the lists are read again/.test(await text(manager)), 10);
-        check('reopened, the last lists show at once with the note', shown && /Top-level packages \(\d+\)/.test(await text(manager)), (await text(manager)).slice(0, 600));
+        // Since #199 the installed lists come from the project files at once, the feed still held: they are the current ones, so the
+        // "Showing the last result" note (only for the moment before they are read) is gone, and the search box is ready (#211)
+        const listed = await until(win, async () => /Top-level packages \(\d+\)/.test(await text(manager)) && !/Showing the last result/.test(await text(manager)), 10);
+        check('reopened, the lists show at once while the feed is held', listed && feed.waiting() > 0, `feed requests held: ${feed.waiting()}; ${(await text(manager)).slice(0, 600)}`);
         const placeholder = await manager.locator('input[placeholder]').first().getAttribute('placeholder');
-        check('the search box says Initializing...', placeholder === 'Initializing...', String(placeholder));
-        // The labels are asked for a moment after the lists come (800 ms), and the last read answers at once
+        check('the search box is ready', placeholder !== 'Initializing...', String(placeholder));
+        // The labels of the last read come with those lists (#211), not after the feed answered
         const early = await until(win, () => labelled(manager), 8);
-        check('the labels show from the last read, while the old lists are shown', early && /Showing the last result/.test(await text(manager)));
+        check('the labels show from the last read while the feed is held', early && feed.waiting() > 0, `labelled ${early}, feed requests held ${feed.waiting()}`);
         await select(win, manager, PKCS);
         const actions = manager.getByRole('button', { name: /^(Install|Uninstall|Update)$/ });
         const states = await actions.evaluateAll(list => list.map(b => `${b.textContent.trim()}:${b.disabled}`));
-        check('the buttons are off', states.length > 0 && states.every(s => s.endsWith(':true')), JSON.stringify(states));
-        const vulnerableBox = await manager.getByText('Vulnerable', { exact: true }).evaluate(e => e.closest('label,div')?.querySelector('input,[role=checkbox]')?.disabled ?? null);
-        debug('Vulnerable checkbox disabled while stale:', vulnerableBox);
+        debug('buttons while the feed is held:', states);
         feed.delay(0);
         check('then the new lists replace them and the note goes', await until(win, () => fresh(manager), 120), (await text(manager)).slice(0, 400));
         const placeholderAfter = await manager.locator('input[placeholder]').first().getAttribute('placeholder');
@@ -237,7 +240,11 @@ await part('a new window with the network off: the lists, no labels, no error', 
         await win.waitForTimeout(20000); // deliberate: no label and no error box may come while the read fails offline; nothing to wait for
         const later = await text(manager);
         check('no labels', !/vulnerable: /.test(later), later.slice(0, 600));
-        check('no error box', await manager.locator('[role=alert]').count() === 0, await manager.locator('[role=alert]').allInnerTexts().then(JSON.stringify));
+        // Since 1.9 the manager names a feed it could not read above its lists (the offline probe): that note, naming the feed, is the
+        // only box; no error of the vulnerability read
+        const boxes = await manager.locator('[role=alert]').allInnerTexts();
+        check('no error box, only the note naming the feed that could not be reached',
+            boxes.every(box => /^Some package sources could not be read; .*\bLocal could not be reached\b/.test(box)), JSON.stringify(boxes));
     } finally { await app.close(); }
 });
 offline(false);

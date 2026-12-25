@@ -2,16 +2,18 @@
 // the wizard shows it as Windows and Visual Studio do, C:\...
 
 const mockFolders: { uri: { fsPath: string } }[] = [];
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     env: { language: 'en' },
     window: { createOutputChannel: () => ({ appendLine: () => { } }) },
     workspace: { get workspaceFolders() { return mockFolders; } },
-}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/templates/templateCache', () => ({
-    ...jest.requireActual('../../../../services/templates/templateCache'),
-    readTemplates: async () => [],
 }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/templates/templateCache', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/templates/templateCache')>('../../../../services/templates/templateCache')),
+    readTemplates: async () => []
+}));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { newSolutionWizard } from '../../../../services/templates/templateService';
 

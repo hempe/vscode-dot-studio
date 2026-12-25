@@ -7,10 +7,18 @@ import { blocksVsCodeMenu } from '../shared/altKey';
 import { IconThemeContext, IconThemeFonts } from './components/TreeNode/IconThemeContext';
 import { t } from '../shared/i18n';
 import { iconColorCss } from './iconColors';
+import { sendToSolutionBackend } from '../shared/backend';
+
+/** Under the empty view's text: VS Code's walkthrough of this extension (Solution Explorer, F5, NuGet, tests, keys) */
+const GettingStartedLink: React.FC = () => (
+    <p className="getting-started">
+        <a href="#" onClick={event => { event.preventDefault(); sendToSolutionBackend({ type: 'openGettingStarted' }); }}>{t('Getting started')}</a>
+    </p>
+);
 
 
 export const App: React.FC = React.memo(() => {
-    const { solutionData, loadError, toolbar, toolbarAction, toolbarChoose, loading, refreshing, markers, iconTheme, handleProjectAction, expandNode, collapseNode } = useVsCodeApi();
+    const { solutionData, loadError, toolbar, toolbarAction, toolbarChoose, loading, refreshing, markers, iconTheme, recent, openRecent, pinRecent, handleProjectAction, expandNode, collapseNode } = useVsCodeApi();
 
     // Prevent keyboard events from bubbling to VS Code's main UI
     React.useEffect(() => {
@@ -43,7 +51,16 @@ export const App: React.FC = React.memo(() => {
 
     if (!solutionData) {
         // The host asked for the data when the view opened; a failed load says why instead of "No solution found"
-        return <div className="error" role="alert">{loadError ? t('Could not load the solution: {0}', loadError) : t('No solution found')}</div>;
+        if (loadError) {
+            return <div className="error" role="alert">{t('Could not load the solution: {0}', loadError)}</div>;
+        }
+        // Not an error: a polite status with the message alone (a live region reads all its content again), the link next to it
+        return (
+            <div className="no-solution-found">
+                <div className="error" role="status">{t('No solution found')}</div>
+                <GettingStartedLink />
+            </div>
+        );
     }
 
     return (
@@ -62,6 +79,30 @@ export const App: React.FC = React.memo(() => {
                                 <button type="button" className="action primary" onClick={() => toolbarAction('newSolution')}>{t('Create New Project...')}</button>
                                 <button type="button" className="action" onClick={() => toolbarAction('openSolution')}>{t('Open Solution...')}</button>
                             </div>
+                            <GettingStartedLink />
+                            {recent.length > 0 && (
+                                // Visual Studio's start window: open a recent solution or project with one click (Ctrl+click: a new window),
+                                // pinned ones first; the pin button pins to the top or unpins
+                                <nav className="recent-solutions" aria-label={t('Recent Projects and Solutions')}>
+                                    <h2>{t('Open recent')}</h2>
+                                    <ul>
+                                        {recent.map(item => (
+                                            <li key={item.path} className={item.pinned ? 'pinned' : undefined}>
+                                                <button type="button" className="recent-open" title={t('{0} (Ctrl+click: open in a new window)', item.path)}
+                                                    onClick={event => openRecent(item.path, event.ctrlKey || event.metaKey)}>
+                                                    <span className="recent-name">{item.name}</span>
+                                                    <span className="recent-folder">{item.folder}</span>
+                                                </button>
+                                                <button type="button" className="recent-pin" aria-pressed={item.pinned}
+                                                    title={item.pinned ? t('Unpin') : t('Pin to Top')} aria-label={item.pinned ? t('Unpin {0}', item.name) : t('Pin {0} to the top', item.name)}
+                                                    onClick={() => pinRecent(item.path, !item.pinned)}>
+                                                    <span className={`codicon codicon-${item.pinned ? 'pinned' : 'pin'}`} aria-hidden="true" />
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </nav>
+                            )}
                         </div>
                     )}
                     <SolutionTree

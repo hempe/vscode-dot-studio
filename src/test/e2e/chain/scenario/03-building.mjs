@@ -11,11 +11,12 @@
 // the chapters after this one see the plain sample.
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames, debugOutput, removeWhenFree, sampleText } from '../steps-lib.mjs';
 
 /** A file of the sample as the repository has it (what a clean-up step puts back) */
 const SAMPLE = 'scripts/screenshots/sample';
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/${SAMPLE}/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 const slnx = ctx => readFileSync(ctx.at('Contoso.slnx'), 'utf8');
 
 /** The Error List's frame (its table) */
@@ -120,13 +121,13 @@ export default {
                 await ctx.tree();
                 // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)
                 if (!await csharpSettled(ctx)) ctx.note('the C# server did not finish loading and restoring the solution');
-                await build(ctx, () => existsSync(ctx.at('src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll')), 540);
+                await build(ctx, () => existsSync(ctx.at(debugOutput('src/Shop.Web', 'Shop.Web'))), 540);
             },
             expect: [
                 {
                     id: '3.1/outputs',
                     check: async ctx => {
-                        const outputs = ['src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll', 'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll'];
+                        const outputs = [debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Core', 'Shop.Core'), debugOutput('src/Shop.Api', 'Shop.Api'), debugOutput('tests/Shop.Core.Tests', 'Shop.Core.Tests')];
                         const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 120, 1000);
                         return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                     },
@@ -271,6 +272,9 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 writeFileSync(ctx.at(BROKEN), 'namespace Shop.Core;\n\npublic static class Broken\n{\n    public static int Value() => "not a number";\n}\n');
+                // open, so the tour video shows the line the build reports (its clip starts here: tour-video.mjs)
+                ctx.cue('broken-written');
+                await quickOpen(ctx, BROKEN);
                 ctx.state.list = await errorList(ctx, 5) ?? ctx.state.list;
                 await build(ctx, async () => /error 1 warning 2$/.test(await statusText(ctx)), 300);
             },
@@ -303,15 +307,21 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
+                // the tour video's clip starts here (tour-video.mjs)
+                ctx.cue('fixing');
                 rmSync(ctx.at(BROKEN), { force: true });
                 await build(ctx, async () => /error 0 warning 2$/.test(await statusText(ctx)), 300);
                 ctx.state.fixed = await statusText(ctx);
                 await ctx.pose({ panel: 'closed' });
+                ctx.state.panelClosed = await ctx.waitFor(async () => !await ctx.win.locator('.part.panel').isVisible().catch(() => false), 10, 250);
                 await statusItem(ctx).click();
                 ctx.state.opened = await ctx.waitFor(async () => await ctx.win.locator('.part.panel').isVisible().catch(() => false)
                     && await ctx.win.locator('.part.panel .composite-bar .action-item.checked', { hasText: /Error List/ }).count() > 0, 15);
                 const list = await errorList(ctx, 15);
                 ctx.state.rows = (await ctx.waitFor(async () => (await codes(list)).length === 2, 15)) ? 2 : (await codes(list)).length;
+                // the tour video ends here (tour-video.mjs: to 'error-list-open'), before the setting is switched
+                await ctx.hold(2);
+                ctx.cue('error-list-open');
                 ctx.state.settings = readFileSync(ctx.at('.vscode/settings.json'), 'utf8');
                 const settings = JSON.parse(ctx.state.settings);
                 writeFileSync(ctx.at('.vscode/settings.json'), json({ ...settings, 'shinobi.errorList.statusBar': false }));
@@ -322,13 +332,14 @@ export default {
             },
             expect: [
                 { id: '3.5/error-gone', check: async ctx => ({ ok: ctx.state.fixed === 'error 0 warning 2' && !existsSync(ctx.at(BROKEN)), detail: ctx.state.fixed }) },
+                { id: '3.5/panel-closed-before', check: async ctx => ({ ok: !!ctx.state.panelClosed, detail: `panel closed ${ctx.state.panelClosed}` }) },
                 { id: '3.5/click-opens-the-error-list', check: async ctx => ({ ok: !!ctx.state.opened && ctx.state.rows === 2, detail: `opened ${ctx.state.opened}, ${ctx.state.rows} rows` }) },
                 { id: '3.5/setting-hides-and-shows', check: async ctx => ({ ok: !!ctx.state.hidden && !!ctx.state.shownAgain, detail: `hidden ${ctx.state.hidden}, shown again ${ctx.state.shownAgain} (${await statusText(ctx)})` }) },
             ],
         },
         {
             id: '3.6', title: '.NET: Configuration Manager... opens the tab; with only Any CPU there is no platform dropdown', budget: 90,
-            tour: { do: 'Run **.NET: Configuration Manager...**.', expect: 'The Configuration Manager tab: the active configuration Debug, no solution platform dropdown, a row per project.', doc: 'docs/building.md' },
+            tour: { do: 'Run **.NET: Configuration Manager...**.', expect: 'The Configuration Manager tab: the active configuration Debug, no solution platform dropdown, a row per project.', doc: 'docs/configuration-manager.md#opening-it' },
             run: async ctx => {
                 await fresh(ctx);
                 await ctx.pose({ panel: 'closed' });
@@ -348,7 +359,7 @@ export default {
             tour: {
                 do: 'Click **Edit Platforms...**, type **x64** (**Create new project platforms** stays ticked, as in Visual Studio), click **Add**; untick **Build** of **Shop.Worker**.',
                 expect: 'x64 is in the list and in Contoso.slnx, the platform dropdown appears; the project files get the x64 platform; Contoso.slnx says Shop.Worker is not built.',
-                doc: 'docs/building.md',
+                doc: 'docs/configuration-manager.md#editing-the-lists',
             },
             run: async ctx => {
                 const cm = ctx.state.cm ?? await configurationManager(ctx);
@@ -386,7 +397,7 @@ export default {
                     check: async ctx => {
                         const { ok, text } = await ctx.file('Contoso.slnx', /Shop\.Worker\.csproj"[^>]*>[\s\S]*?<Build[^>]*Project="false"/, 30);
                         // (the grid is drawn again from the file after the edit: until it shows the box unticked)
-                        const unticked = await ctx.waitFor(async () => !await ctx.state.cm.getByLabel('Shop.Worker build').isChecked(), 15, 250);
+                        const unticked = await ctx.waitFor(async () => !await ctx.state.cm.getByLabel('Shop.Worker build').isChecked({ timeout: 1000 }), 15, 250);
                         return { ok: ok && unticked, detail: `unticked ${unticked}; ${text}` };
                     },
                 },
@@ -747,7 +758,7 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 if (ctx.state.settings !== undefined) writeFileSync(ctx.at('.vscode/settings.json'), ctx.state.settings);
-                rmSync(ctx.at('.vs'), { recursive: true, force: true });
+                await removeWhenFree(ctx, ctx.at('.vs'));
             },
             expect: [{
                 id: '3.16/settings-back',

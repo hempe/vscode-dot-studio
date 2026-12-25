@@ -1,13 +1,15 @@
-jest.mock('vscode', () => {
-    const watcher = () => ({ onDidCreate: jest.fn(), onDidChange: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
+vi.mock('vscode', () => {
+    const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -23,7 +25,7 @@ import { registerTreeNodeContributors } from '../../../../activation/contributio
 // The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
 let unregisterTreeNodes: () => void;
 beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
-afterAll(() => unregisterTreeNodes());
+afterAll(() => { unregisterTreeNodes(); });
 
 describe('gRPC references in the tree', () => {
     let root: string;
@@ -39,9 +41,9 @@ describe('gRPC references in the tree', () => {
         fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk"></Project>');
         fs.writeFileSync(path.join(dir, 'Program.cs'), '');
         fs.writeFileSync(path.join(dir, 'Protos', 'remote.proto'), '');
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: {
                 Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }],
                 // What the default globs give a service reference folder
@@ -53,7 +55,7 @@ describe('gRPC references in the tree', () => {
             },
         }), dir));
     });
-    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     const newProject = async () => {
         const project = new Project(projectPath, { name: 'App', path: 'App.csproj', guid: 'g', typeGuid: 't' } as never);
@@ -95,7 +97,7 @@ describe('gRPC references in the tree', () => {
     });
 
     test('no gRPC references: no Connected Services node; other nodes have no gRPC children', async () => {
-        (ProjectItemsService.instance.get as jest.Mock).mockReturnValue(parseMsbuildItems(JSON.stringify({
+        (ProjectItemsService.instance.get as Mock).mockReturnValue(parseMsbuildItems(JSON.stringify({
             Items: { Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }] },
         }), dir));
         const children = await (await newProject()).getRootChildren();

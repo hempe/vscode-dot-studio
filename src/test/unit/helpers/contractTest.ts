@@ -1,4 +1,6 @@
 // The contract between a webview and its provider: every message type of the webview's union reaches a handler (finding #15)
+import { expect, it, vi } from "vitest";
+
 import { act } from '@testing-library/react';
 import { setLogSink } from '../../../core/logger';
 import { MessageSchema, parseMessage } from '../../../types/messageSchema';
@@ -121,7 +123,7 @@ export function requestContract<M extends Message>(schema: MessageSchema<M>, sam
  */
 export function pageContract<M extends Message>(samples: Samples<M>, open: () => void): void {
     it.each(Object.keys(samples))('%s is taken by the page', type => {
-        const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
             open();
             act(() => { window.dispatchEvent(new MessageEvent('message', { data: samples[type as M['type']] })); });

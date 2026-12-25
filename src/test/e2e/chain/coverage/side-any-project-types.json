@@ -1,0 +1,15 @@
+{
+  "any-project-types:[${format}] ${name} is a project row with the ${icon} icon": ["step:S-any-project-types.2/project-row-icon", "step:S-any-project-types.5/project-row-icon"],
+  "any-project-types:[${format}] Db shows Tables/Customer.sql": ["step:S-any-project-types.2/db-shows-customer-sql", "step:S-any-project-types.5/db-shows-customer-sql"],
+  "any-project-types:[${format}] web.client shows package.json and src/main.js": ["step:S-any-project-types.2/web-client-shows-files", "step:S-any-project-types.5/web-client-shows-files"],
+  "any-project-types:[${format}] docker-compose shows docker-compose.yml": ["step:S-any-project-types.2/docker-compose-shows-yml", "step:S-any-project-types.5/docker-compose-shows-yml"],
+  "any-project-types:[${format}] Shared shows Helper.cs, not Shared.projitems": ["step:S-any-project-types.2/shared-shows-helper-not-projitems", "step:S-any-project-types.5/shared-shows-helper-not-projitems"],
+  "any-project-types:[${format}] no Dependencies under any of them": ["step:S-any-project-types.2/no-dependencies", "step:S-any-project-types.5/no-dependencies"],
+  "any-project-types:[${format}] no project file shown as a file": ["step:S-any-project-types.2/no-project-file-as-file", "step:S-any-project-types.5/no-project-file-as-file"],
+  "any-project-types:[${format}] Shared's tooltip says MSBuild could not read it": ["step:S-any-project-types.2/shared-tooltip-msbuild-could-not-read", "step:S-any-project-types.5/shared-tooltip-msbuild-could-not-read"],
+  "any-project-types:[${format}] Db's menu has Build, Rebuild, Clean and Edit Project File, no Manage NuGet Packages or Properties": ["step:S-any-project-types.2/db-menu-msbuild", "step:S-any-project-types.5/db-menu-msbuild"],
+  "any-project-types:[${format}] Build on Db makes Db.dacpac": ["step:S-any-project-types.3/build-db-makes-dacpac", "step:S-any-project-types.6/build-db-makes-dacpac"],
+  "any-project-types:[${format}] Build on web.client runs npm's build (dist/main.js)": ["step:S-any-project-types.3/build-web-client-runs-npm", "step:S-any-project-types.6/build-web-client-runs-npm"],
+  "any-project-types:[${format}] and npm's output is in the build output": ["step:S-any-project-types.3/npm-output-in-build-output", "step:S-any-project-types.6/npm-output-in-build-output"],
+  "any-project-types:[${format}] F2 on Db -> DbRenamed: the file, the solution entry and the row": ["step:S-any-project-types.4/f2-renames-sqlproj", "step:S-any-project-types.7/f2-renames-sqlproj"]
+}

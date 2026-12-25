@@ -7,10 +7,11 @@ import { SolutionDiscovery } from '../../services/solution/solutionDiscovery';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { whatToOpen } from '../../services/solution/openInSolutionExplorer';
 import { explainNoFolder } from '../../services/solution/openWithoutFolder';
+import { pickRecentSolution } from '../../services/solution/recentSolutionsCommand';
 import { offerLanguageServerSolution } from '../../services/shared/languageServerSolutionVsCode';
 import { SolutionWebviewProvider } from '../../webview/providers/SolutionWebviewProvider';
 import type { CommandContributions, RegistryIds } from './types';
-import type { solutionManifest } from './solution.manifest';
+import { GETTING_STARTED_WALKTHROUGH, type solutionManifest } from './solution.manifest';
 
 /**
  * After Open Solution / Open in Solution Explorer: offers the solution (never the .slnf) to the C# language server. Not while projects
@@ -34,6 +35,10 @@ export const solutionCommands: CommandContributions<RegistryIds<typeof solutionM
         await vscode.commands.executeCommand(`${SolutionWebviewProvider.viewType}.focus`);
         // Without a folder the view stays empty: say why (#103)
         await explainNoFolder('solutionExplorer', deps.context.globalState);
+    },
+    // VS Code's Welcome page with this extension's walkthrough (also "Welcome: Open Walkthrough..." and the Solution Explorer's empty view)
+    'shinobi.gettingStarted': () => async () => {
+        await vscode.commands.executeCommand('workbench.action.openWalkthrough', GETTING_STARTED_WALKTHROUGH, false);
     },
     // Visual Studio's File > Open > Solution: another solution or solution filter of the workspace, or any solution file
     'shinobi.solution.open': deps => async () => {
@@ -70,6 +75,8 @@ export const solutionCommands: CommandContributions<RegistryIds<typeof solutionM
             offerLanguageServer(opened);
         }
     },
+    // Visual Studio's File > Recent Projects and Solutions
+    'shinobi.solution.openRecent': deps => () => pickRecentSolution(deps.context.globalState),
     // A solution or project file in VS Code's Explorer: right-click > Open in Solution Explorer
     'shinobi.solution.openInSolutionExplorer': () => async (uri?: vscode.Uri) => {
         const target = uri?.scheme === 'file' ? await whatToOpen(uri.fsPath) : undefined;

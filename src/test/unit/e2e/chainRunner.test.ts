@@ -1,8 +1,10 @@
 /**
  * src/test/e2e/chain/runner: the pure parts of the chain runner (scenario validation and run plan, the summary, the checkpoint git
  * operations on a temp repository, the scenario key, the process filter of a reset). The modules are ESM, so each case runs in a node
- * child process, as files.test.ts does (so jsdom, the default environment, is fine: jest.setup.js needs its window).
+ * child process, as files.test.ts does (so jsdom, the default environment, is fine: vitest.setup.ts needs its window).
  */
+import { describe, expect, it } from "vitest";
+
 import { execFile, execFileSync } from 'child_process';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
@@ -32,7 +34,7 @@ const chapter = (overrides = '', step = '') => `({
     id: 2, title: 'Solution Explorer', from: 'checkpoint-1', leaves: 'Contoso built',
     steps: [{
         id: '2.4', title: 'Show All Files shows excluded files', budget: 60,
-        tour: { do: 'Click **Show All Files**.', expect: 'Old/Old.cs appears greyed.', doc: 'docs/solution-explorer.md#show-all-files' },
+        tour: { do: 'Click **Show All Files**.', expect: 'Old/Old.cs appears greyed.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
         run: async () => {},
         expect: [{ id: '2.4/excluded-greyed', check: async () => ({ ok: true }) }],
         capture: { file: 'docs/images/show-all-files.gif', crop: 'tree', gif: { until: '2.6' } },
@@ -166,7 +168,7 @@ describe('chain runner: scenario validation', () => {
             const c = ${chapter()}; c.from = 'checkpoint-7';
             const d = ${one}; d.from = 'somewhere';
             return scenario.validateScenario([{ file: '01-a.mjs', chapter: d }, { file: '02-b.mjs', chapter: c }]).errors;`);
-        expect(r.join('\n')).toMatch(/chapter 1: from "somewhere" is not empty, contoso, any-project-types, fsharp-order, shop-folder, entity-framework-6, code-coverage, test-frameworks or checkpoint-<id>/);
+        expect(r.join('\n')).toMatch(/chapter 1: from "somewhere" is not empty, contoso, any-project-types, fsharp-order, shop-folder, entity-framework-6, code-coverage, test-frameworks, fixture:<path> or checkpoint-<id>/);
         expect(r.join('\n')).toMatch(/chapter 2: from checkpoint-7, but no earlier chapter 7/);
     });
 
@@ -263,7 +265,7 @@ describe('chain runner: summary', () => {
             'SKIP  6.4/uncovered coverage shows covered lines (not run: the step failed before)',
         ]);
         expect(r.exitCode).toBe(1);
-        expect(r.counts).toEqual({ pass: 1, fail: 1, 'not-run': 1 });
+        expect(r.counts).toEqual({ pass: 1, fail: 1, 'not-run': 1, xfail: 0 });
         expect(r.json.seconds).toBe(65);
         expect(r.json.results[1]).toMatchObject({ step: '6.4', assertion: '6.4/covered-lines', result: 'fail', seconds: 3 });
     });
@@ -351,5 +353,184 @@ describe('chain runner: what a reset kills', () => {
             { pid: 4002, ppid: 4001, cmd: 'C:\\dotnet\\dotnet.exe watch' },
             { pid: 4003, ppid: 4001, cmd: '' },
         ]);
+    });
+});
+
+describe('chain runner: P0 features for the migration', () => {
+    const mod = (name: string) => JSON.stringify(url(name));
+    const lib = JSON.stringify(pathToFileURL(resolve(__dirname, '../../e2e/chain/steps-lib.mjs')).href);
+
+    it('starts a chapter from any fixture by its path, with a folder name of its own, settings, files and renames', async () => {
+        const r = await run(`const fixtures = await import(${mod('fixtures.mjs')});
+            const side = (from, fixture) => ({ file: 'side/cpm.mjs', chapter: { id: 'S-cpm', title: 'CPM', from, ...(fixture ? { fixture } : {}), steps: [{ id: 'S-cpm.1', title: 'x', budget: 5, run: async () => {} }] } });
+            const errors = c => scenario.validateScenario([c]).errors;
+            return {
+                ok: errors(side('fixture:central-packages/cpm', { folder: "R&D/John's Projects", settings: { a: 1 }, files: { 'x.txt': 'x' }, rename: { 'a.sln': null, 'b.sln': 'c/b.sln' } })),
+                missing: errors(side('fixture:central-packages/nothing-here')),
+                up: errors(side('fixture:../secrets')),
+                bad: errors(side('fixture:central-packages/cpm', { folder: '../out', colour: 1, files: { '/abs/x': 1 }, rename: { 'a': '../b' } })),
+                stray: scenario.validateScenario([{ file: '01-a.mjs', chapter: { ...${one}, fixture: { folder: 'x' } } }]).errors,
+                folder: fixtures.fixtureOf({ id: 'S-cpm', from: 'fixture:central-packages/cpm' }).folder,
+                named: fixtures.fixtureOf({ id: 'S-cpm', from: 'fixture:central-packages/cpm', fixture: { folder: 'R&D/Shop' } }).folder,
+                source: fixtures.fixtureOf({ id: 'S-cpm', from: 'fixture:central-packages/cpm' }).source,
+            };`);
+        expect(r.ok).toEqual([]);
+        expect(r.missing.join('\n')).toMatch(/no folder src\/__fixtures__\/central-packages\/nothing-here/);
+        expect(r.up.join('\n')).toMatch(/from fixture:\.\.\/secrets: no folder/);
+        expect(r.bad.join('\n')).toMatch(/fixture: unknown key "colour"/);
+        expect(r.bad.join('\n')).toMatch(/fixture: folder is a relative folder name/);
+        expect(r.bad.join('\n')).toMatch(/fixture: files: \/abs\/x is no path below the folder/);
+        expect(r.bad.join('\n')).toMatch(/fixture: files: \/abs\/x needs its text/);
+        expect(r.bad.join('\n')).toMatch(/fixture: rename: a -> \.\.\/b is no path below the folder/);
+        expect(r.stray.join('\n')).toMatch(/fixture options only with from: 'fixture:<path>'/);
+        expect(r).toMatchObject({ folder: 'cpm', named: 'R&D/Shop', source: 'src/__fixtures__/central-packages/cpm' });
+    });
+
+    it('prepares a generic fixture: the copy moved into its folder (with parts), files renamed and deleted', async () => {
+        const r = await run(`const fixtures = await import(${mod('fixtures.mjs')});
+            const L = { prepareFixture: (name, settings, files) => {
+                const work = fs.mkdtempSync(join(dir, 'w-')); const folder = join(work, name.split('/').pop());
+                fs.mkdirSync(folder, { recursive: true }); fs.writeFileSync(join(folder, 'a.sln'), ''); fs.writeFileSync(join(folder, 'b.slnx'), '');
+                fs.writeFileSync(join(folder, 'settings.json'), JSON.stringify(settings)); for (const [p, t] of Object.entries(files)) fs.writeFileSync(join(folder, p), t);
+                return { work, folder }; } };
+            const ws = fixtures.fixtureOf({ id: 'S-x', from: 'fixture:central-packages/cpm', fixture: { folder: "R&D/John's Projects", settings: { s: 1 }, files: { 'n.txt': 'n' }, rename: { 'a.sln': null, 'b.slnx': 'sub/B.slnx' } } }).prepare(L);
+            const list = d => fs.readdirSync(d, { recursive: true }).map(String).sort();
+            return { rel: ws.folder.slice(ws.work.length + 1), files: list(ws.folder), settings: fs.readFileSync(join(ws.folder, 'settings.json'), 'utf8') };`);
+        expect(r.rel.split(/[\\/]/)).toEqual(['R&D', "John's Projects"]);
+        expect(r.files).toEqual(['n.txt', 'settings.json', 'sub', join('sub', 'B.slnx')]);
+        expect(JSON.parse(r.settings)).toEqual({ s: 1 });
+    });
+
+    it('checks the launch options: the known keys only, env of strings, vsix true or a path, executable a path or env:<NAME>, extensionCopy without-refactorings', async () => {
+        const r = await run(`const c = ${one};
+            c.launch = { csharp: true, ownHome: true, env: { HTTP_PROXY: 'http://127.0.0.1:1' }, vsix: true, executable: 'env:VSCODIUM_EXECUTABLE', noFolder: true, offline: true, locale: 'zh-cn', install: ['x.y'], extensionCopy: 'without-refactorings' };
+            const good = scenario.validateScenario([{ file: '01-a.mjs', chapter: c }]).errors;
+            const d = ${one}; d.launch = { offlne: true, env: { A: 1 }, vsix: 3, executable: '', extensionCopy: 'without-everything' };
+            return { good, bad: scenario.validateScenario([{ file: '01-a.mjs', chapter: d }]).errors };`);
+        expect(r.good).toEqual([]);
+        expect(r.bad.join('\n')).toMatch(/launch: unknown key "offlne"/);
+        expect(r.bad.join('\n')).toMatch(/launch: env maps names to strings/);
+        expect(r.bad.join('\n')).toMatch(/launch: vsix is true/);
+        expect(r.bad.join('\n')).toMatch(/launch: executable is a path or env:<NAME>/);
+        expect(r.bad.join('\n')).toMatch(/launch: extensionCopy is 'without-refactorings'/);
+    });
+
+    it('marks steps and side tours per system and need; checks the names', async () => {
+        const r = await run(`const c = ${one};
+            c.only = ['linux']; c.needs = ['docker', 'sdk:8', 'runtime:9', 'cmd:xdotool', 'env:VSCODIUM_EXECUTABLE'];
+            c.steps[0].only = ['windows', 'macos']; c.steps[0].needs = ['mono'];
+            const good = scenario.validateScenario([{ file: '01-a.mjs', chapter: c }]).errors;
+            const d = ${one}; d.only = ['win32']; d.steps[0].needs = ['dokker', 'sdk:eight']; d.steps[0].only = [];
+            return { good, bad: scenario.validateScenario([{ file: '01-a.mjs', chapter: d }]).errors };`);
+        expect(r.good).toEqual([]);
+        expect(r.bad.join('\n')).toMatch(/chapter 1: only lists systems of linux, windows, macos/);
+        expect(r.bad.join('\n')).toMatch(/step 1\.1: only lists systems/);
+        expect(r.bad.join('\n')).toMatch(/step 1\.1: needs: unknown need "dokker"/);
+        expect(r.bad.join('\n')).toMatch(/step 1\.1: needs: unknown need "sdk:eight"/);
+    });
+
+    it('says why a step does not run here (only, needs) and gives each of its assertions NOT RUN with that reason', async () => {
+        const r = await run(`const needs = await import(${mod('needs.mjs')});
+            const probed = [];
+            const missing = needs.needsChecker(need => { probed.push(need); return need === 'docker' ? 'docker info failed' : undefined; });
+            const step = { id: '7.30', title: 'X pointer', expect: [{ id: '7.30/hover' }], capture: { file: 'docs/images/x.png' } };
+            return {
+                linuxOnWindows: needs.skipReason({ only: ['linux'] }, { system: 'windows', missing }),
+                two: needs.skipReason({ only: ['linux', 'macos'] }, { system: 'windows', missing }),
+                runs: needs.skipReason({ only: ['linux'], needs: ['mono'] }, { system: 'linux', missing }) ?? null,
+                docker: needs.skipReason({ needs: ['mono', 'docker'] }, { system: 'linux', missing }),
+                again: needs.skipReason({ needs: ['docker'] }, { system: 'linux', missing }),
+                probed,
+                systems: [needs.systemOf('win32'), needs.systemOf('darwin'), needs.systemOf('linux')],
+                results: needs.notRunResults(step, 'only linux'),
+            };`);
+        expect(r.linuxOnWindows).toBe('only linux');
+        expect(r.two).toBe('only linux, macos');
+        expect(r.runs).toBeNull();
+        expect(r.docker).toBe('needs docker (docker info failed)');
+        expect(r.again).toBe('needs docker (docker info failed)');
+        expect(r.probed).toEqual(['mono', 'docker']);
+        expect(r.systems).toEqual(['windows', 'macos', 'linux']);
+        expect(r.results).toEqual([
+            { step: '7.30', assertion: '7.30/run', title: 'X pointer', result: 'not-run', seconds: 0, detail: 'only linux' },
+            { step: '7.30', assertion: '7.30/hover', title: 'X pointer', result: 'not-run', seconds: 0, detail: 'only linux' },
+            { step: '7.30', assertion: '7.30/pose', title: 'X pointer', result: 'not-run', seconds: 0, detail: 'only linux' },
+        ]);
+    });
+
+    it('declares recorded assertions by slug (recorded()): their IDs become <step>/<slug>, list-ids sees them', async () => {
+        const r = await run(`const { recorded } = await import(${lib});
+            const c = ${one}; c.steps[0].expect = [...recorded(['tab-opens', 'saved']), { id: '1.1/plain', check: async () => ({ ok: true }) }];
+            const v = scenario.validateScenario([{ file: '01-a.mjs', chapter: c }]);
+            const d = ${one}; d.steps[0].expect = recorded(['Bad Slug']);
+            return { errors: v.errors, ids: v.chapters[0].steps[0].expect.map(e => e.id), bad: scenario.validateScenario([{ file: '01-a.mjs', chapter: d }]).errors };`);
+        expect(r.errors).toEqual([]);
+        expect(r.ids).toEqual(['1.1/tab-opens', '1.1/saved', '1.1/plain']);
+        expect(r.bad.join('\n')).toMatch(/assertion ID 1\.1\/Bad Slug is not 1\.1\/<slug>/);
+    });
+
+    it('records assertions from inside run: a slug recorded in a loop passes only when all passed; early records count, undeclared ones fail', async () => {
+        const r = await run(`const rec = await import(${mod('records.mjs')});
+            const { recorded } = await import(${lib});
+            const step = { id: '2.201', title: 'move', budget: 5, run: async () => {}, expect: recorded(['moved', 'renamed', 'never']) };
+            scenario.validateScenario([{ file: '02-a.mjs', chapter: { id: 2, title: 'x', from: 'contoso', steps: [step] } }]);
+            const records = new Map();
+            rec.addRecord(records, 'moved', true, '[.slnx] moved');
+            rec.addRecord(records, 'moved', false, '[.sln] still there');
+            rec.addRecord(records, 'moved', true, '[x] fine');
+            rec.addRecord(records, 'renamed', true, undefined);
+            rec.addRecord(records, 'typo', true, 'x');
+            const ctx = { recorded: slug => rec.recordOf(records, slug) };
+            return {
+                ids: step.expect.map(e => e.id),
+                moved: rec.recordOf(records, 'moved'),
+                renamed: rec.recordOf(records, 'renamed'),
+                never: await step.expect[2].check(ctx),
+                viaCheck: await step.expect[0].check(ctx),
+                early: [rec.earlyRecord(records, step, step.expect[0]), rec.earlyRecord(records, step, step.expect[2]) ?? null, rec.earlyRecord(records, step, { id: '2.201/moved' }) ?? null],
+                undeclared: rec.undeclaredRecords(records, step),
+            };`);
+        expect(r.ids).toEqual(['2.201/moved', '2.201/renamed', '2.201/never']);
+        expect(r.moved).toEqual({ ok: false, detail: '[.sln] still there' });
+        expect(r.renamed).toEqual({ ok: true });
+        expect(r.never).toEqual({ ok: false, detail: "not recorded: the step's run never called ctx.record('never', ...)" });
+        expect(r.viaCheck).toEqual(r.moved);
+        expect(r.early).toEqual([{ ok: false, detail: '[.sln] still there', seconds: 0 }, null, null]);
+        expect(r.undeclared).toEqual([{ step: '2.201', assertion: '2.201/typo', title: 'move', result: 'fail', seconds: 0, detail: "recorded (passed) but not declared: add 'typo' to the step's recorded([...])" }]);
+    });
+
+    it('a slug marked not applicable (ctx.notApplicable) is NOT RUN with "n/a: <reason>"; a real record of the same slug wins', async () => {
+        const r = await run(`const rec = await import(${mod('records.mjs')});
+            const records = new Map();
+            rec.addNotApplicable(records, 'prompt', 'the certificate is trusted');
+            rec.addNotApplicable(records, 'mixed', '[.sln] no lock');
+            rec.addRecord(records, 'mixed', true, '[.slnx] restarted');
+            return { prompt: rec.recordOf(records, 'prompt'), mixed: rec.recordOf(records, 'mixed') };`);
+        expect(r.prompt).toEqual({ ok: true, notApplicable: true, detail: 'the certificate is trusted' });
+        expect(r.mixed).toEqual({ ok: true, detail: '[.slnx] restarted' });
+    });
+
+    it('a slug with a known issue (ctx.knownIssue) that fails is XFAIL #N, one that passes stays a pass; the summary counts xfail apart and exits 0', async () => {
+        const r = await run(`const rec = await import(${mod('records.mjs')});
+            const sum = await import(${mod('summary.mjs')});
+            const records = new Map();
+            rec.addKnownIssue(records, 'stays', 210, 'the error stays while its editor is open');
+            rec.addRecord(records, 'stays', false, '[CS0168] still listed');
+            rec.addKnownIssue(records, 'fixed', 211, 'x');
+            rec.addRecord(records, 'fixed', true, 'gone');
+            const s = sum.summarize([{ step: '10.9', assertion: '10.9/stays', title: 't', result: 'xfail', detail: '#210: x' }, { step: '10.9', assertion: '10.9/run', title: 't', result: 'pass' }], { started: 0, ended: 1000 });
+            return { stays: rec.recordOf(records, 'stays'), fixed: rec.recordOf(records, 'fixed'), counts: s.counts, exitCode: s.exitCode, line: s.lines[0] };`);
+        expect(r.stays).toEqual({ ok: true, knownIssue: 210, detail: '#210 the error stays while its editor is open: [CS0168] still listed' });
+        expect(r.fixed).toEqual({ ok: true, detail: 'gone (known issue #211 did not show)' });
+        expect(r.counts).toEqual({ pass: 1, fail: 0, 'not-run': 0, xfail: 1 });
+        expect(r.exitCode).toBe(0);
+        expect(r.line).toMatch(/^XFAIL 10\.9\/stays t: #210: x/);
+    });
+
+    it('UNTIL=<step> must name a step of the run\'s chapters', async () => {
+        const r = await run(`const seq = [{ chapter: { id: 4, steps: [{ id: '4.1' }, { id: '4.7' }] } }, { chapter: { id: 'S-cpm', steps: [{ id: 'S-cpm.2' }] } }];
+            return [scenario.untilProblem(seq, '4.7') ?? null, scenario.untilProblem(seq, 'S-cpm.2') ?? null, scenario.untilProblem(seq, undefined) ?? null, scenario.untilProblem(seq, '5.1')];`);
+        expect(r.slice(0, 3)).toEqual([null, null, null]);
+        expect(r[3]).toBe('UNTIL=5.1: no such step in the chapters of this run (4, S-cpm)');
     });
 });

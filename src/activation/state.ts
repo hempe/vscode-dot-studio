@@ -14,6 +14,8 @@ import { LegacyConfigOffer } from '../services/nuget/legacyConfigOffer';
 import { NuGetV3Offer } from '../services/nuget/nugetV3Offer';
 import { FrameworkChoice } from '../services/project/frameworkChoice';
 import { SolutionDiscovery } from '../services/solution/solutionDiscovery';
+import { RecentSolutions } from '../services/solution/recentSolutions';
+import { Settings } from '../services/shared/settings';
 import { SolutionService } from '../services/solution/solutionService';
 import { staleTempFolders } from '../services/solution/tempSolution';
 import { UnloadedProjects } from '../services/solution/unloadedProjects';
@@ -39,6 +41,7 @@ export function initState(context: vscode.ExtensionContext): void {
     NuGetV3Offer.initialize(context.workspaceState);
     FrameworkChoice.initialize(context.workspaceState);
     SolutionDiscovery.initialize(context.workspaceState, context.globalState);
+    RecentSolutions.initialize(context.globalState, Settings.recentCount);
     UnloadedProjects.initialize(context.workspaceState);
     ShowAllFiles.initialize(context.workspaceState);
     initializeTemplates(context.globalState);

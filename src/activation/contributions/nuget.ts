@@ -19,4 +19,7 @@ export const nugetCommands: CommandContributions<RegistryIds<typeof nugetManifes
         (await features.nugetEditor()).NuGetCustomEditorProvider.setUpdatesBlocked(row, true),
     'shinobi.nuget.allowUpdates': () => async (row?: { nugetPackageId?: string }) =>
         (await features.nugetEditor()).NuGetCustomEditorProvider.setUpdatesBlocked(row, false),
+    // Feed tokens in VS Code's Secret Storage (#160)
+    'shinobi.nuget.moveTokensToSecretStorage': () => async () => (await features.feedTokenCommands()).moveTokensToSecretStorage(),
+    'shinobi.nuget.forgetFeedTokens': () => async () => (await features.feedTokenCommands()).forgetFeedTokens(),
 };

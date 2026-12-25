@@ -11,6 +11,7 @@ import { privateTempDir } from '../../core/privateTemp';
 import { extensionStoragePath } from '../../core/extensionStorage';
 import { reportRejectedCredentials } from './feedAuth';
 import { NuGetCredentialManager } from './nugetCredentialManager';
+import type { CatalogVersion } from './vulnerabilityFix';
 
 import { errorReason } from '../../core/errorReason';
 import { LookupCache } from './lookupCache';
@@ -156,8 +157,9 @@ export class NuGetV3Service {
             log.debug(`V3 API search URL: ${searchUrl}`);
 
             // Make authenticated request
+            // One search that got no answer is a lookup: the source counts as down only after more in a row (#209)
             const response = await this.makeRequest(searchUrl, accessToken).catch(error => {
-                this.health.failed(sourceUrl, errorReason(error));
+                this.health.failed(sourceUrl, errorReason(error), { lookup: true });
                 throw error;
             });
             if (response.statusCode !== 200) {
@@ -407,7 +409,9 @@ export class NuGetV3Service {
                     if (error instanceof SourceDownError) {
                         break;
                     }
-                    this.health.failed(upgradeNuGetOrgUrl(packageSource.url), outcome);
+                    // A failed service index is recorded as the source's failure already (fetchServiceIndex); the registration request
+                    // of one package is a lookup: the source is down only after more in a row (#209)
+                    this.health.failed(upgradeNuGetOrgUrl(packageSource.url), outcome, { lookup: true });
                     if (this.health.down(upgradeNuGetOrgUrl(packageSource.url))) {
                         break;
                     }
@@ -421,6 +425,47 @@ export class NuGetV3Service {
             outcomeOf.set(packageSource, outcome);
             return null;
         }
+    }
+
+    /**
+     * Every version of a package with its dependencies per target framework and whether the feed marks it vulnerable (the registration's
+     * catalog entries, all pages), from the first source in order that has it (#172: which version of a parent fixes a vulnerable
+     * package). Undefined when no source could say; folders of packages are not read.
+     */
+    static async getCatalogVersions(packageId: string, packageSources: PackageSource[]): Promise<CatalogVersion[] | undefined> {
+        for (const packageSource of packageSources.filter(source => source.enabled && !source.isLocal)) {
+            try {
+                const accessToken = await NuGetCredentialManager.getSourceToken(packageSource);
+                const serviceIndex = await this.fetchServiceIndex(upgradeNuGetOrgUrl(packageSource.url), accessToken);
+                const registrationUrl = this.findRegistrationService(serviceIndex);
+                if (!registrationUrl) continue;
+                const index = await this.makeRequest(`${registrationUrl}${packageId.toLowerCase()}/index.json`, accessToken);
+                if (index.statusCode !== 200) continue;
+                const pages: any[] = JSON.parse(index.body).items ?? [];
+                const leaves: any[] = [];
+                // A package with hundreds of versions has a page per 64: the first 20 pages are plenty
+                for (const page of pages.slice(0, 20)) {
+                    if (Array.isArray(page.items) && page.items.length > 0) {
+                        leaves.push(...page.items);
+                    } else if (page['@id']) {
+                        const answer = await this.makeRequest(page['@id'], accessToken);
+                        if (answer.statusCode === 200) leaves.push(...(JSON.parse(answer.body).items ?? []));
+                    }
+                }
+                const versions = leaves.map(leaf => leaf.catalogEntry).filter(entry => entry?.version).map((entry: any): CatalogVersion => ({
+                    version: String(entry.version),
+                    dependencyGroups: (entry.dependencyGroups ?? []).map((group: any) => ({
+                        ...(group.targetFramework ? { targetFramework: String(group.targetFramework) } : {}),
+                        dependencies: (group.dependencies ?? []).filter((d: any) => d?.id).map((d: any) => ({ id: String(d.id), ...(d.range ? { range: String(d.range) } : {}) })),
+                    })),
+                    ...(Array.isArray(entry.vulnerabilities) && entry.vulnerabilities.length > 0 ? { vulnerable: true } : {}),
+                }));
+                if (versions.length > 0) return versions;
+            } catch (error) {
+                log.debug(`Catalog versions of ${packageId} from ${packageSource.name}: ${errorReason(error)}`);
+            }
+        }
+        return undefined;
     }
 
     /** The feeds' service indexes, by URL and token (a tokenless request is not shared with a token one): 10 minutes; a failed one is asked again */

@@ -21,6 +21,8 @@ const TITLES: Readonly<Record<EfFormCommand, () => string>> = {
     bundleMigrations: () => t('Bundle Migrations'),
     optimizeDbContext: () => t('Optimize DbContext'),
     dropDatabase: () => t('Drop Database'),
+    checkPendingModelChanges: () => t('Check Pending Model Changes'),
+    dbContextInfo: () => t('DbContext Info'),
 };
 
 /** What each command does, under the title (Visual Studio's Package Manager Console command it stands for) */
@@ -34,6 +36,8 @@ const NOTES: Readonly<Record<EfFormCommand, () => string>> = {
     bundleMigrations: () => t('Builds an executable that applies the migrations where the SDK and the source are not (Bundle-Migration).'),
     optimizeDbContext: () => t('Generates the compiled model of the DbContext, for a faster start with large models (Optimize-DbContext).'),
     dropDatabase: () => t('Deletes the database of the DbContext; Run asks first, naming it (Drop-Database).'),
+    checkPendingModelChanges: () => t('Checks whether the model has changes that no migration has yet, for example before a commit (EF Core 8 or later).'),
+    dbContextInfo: () => t("Shows the DbContext's type, provider, database, data source and options."),
 };
 
 const problemText = (problem: EfFieldProblem) => {
