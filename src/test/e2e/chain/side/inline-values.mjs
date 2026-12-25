@@ -81,7 +81,7 @@ export default {
     from: 'fixture:refactorings',
     fixture: { files: { 'Zoo.App/Zoo.App.csproj': CSPROJ, 'Zoo.App/Program.cs': PROGRAM, '.vscode/launch.json': LAUNCH } },
     leaves: 'the refactorings fixture with Zoo.App a console app, an .editorconfig at the top and in Zoo.App',
-    launch: which === 'open-vsx' ? { csharp: 'open-vsx', args: ['--password-store=basic'] } : { csharp: true, args: ['--password-store=basic'] },
+    launch: which === 'open-vsx' ? { csharp: 'open-vsx', args: ['--password-store=basic'] } : { csharp: true, microsoftOnly: true, args: ['--password-store=basic'] },
     steps: [
         {
             id: 'S-inline-values.1', title: 'Zoo.App built; the C# language server loaded the solution; a breakpoint on count++', budget: 420,

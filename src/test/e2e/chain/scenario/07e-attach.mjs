@@ -62,11 +62,11 @@ export default {
                     // another .NET program on this machine (a developer's, another run's): the message cannot come; at least none is tooling
                     ctx.note(`other .NET programs run on this machine, the "start the app first" message cannot show: ${json(rows.map(r => r.label))}`);
                     ctx.record('no-build-server-compiler-or-language', !rows.some(row => TOOLING.test(row.detail)), json(rows));
-                    ctx.record('the-message-says-to-start-the', true, `not shown: other .NET programs run (${json(rows.map(r => r.label))})`);
+                    ctx.notApplicable('the-message-says-to-start-the', `not shown: other .NET programs run (${json(rows.map(r => r.label))})`);
                     await win.keyboard.press('Escape');
                 } else {
                     ctx.record('the-message-says-to-start-the', /Start the app first, then attach/.test(message ?? ''), json(await L.toasts(win)));
-                    ctx.record('no-build-server-compiler-or-language', true, 'no process listed at all');
+                    ctx.notApplicable('no-build-server-compiler-or-language', 'no process listed at all');
                 }
                 await L.clearToasts(win);
             },
