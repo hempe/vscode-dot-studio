@@ -387,7 +387,7 @@ async function openTreeConfiguration(ctx) {
     const icon = ctx.L.rowByName(tree, 'appsettings.json').locator('.expand-icon').first();
     if (await icon.evaluate(e => e.style.visibility !== 'hidden' && e.style.transform.includes('rotate(0deg)')).catch(() => false)) {
         await icon.click();
-        await ctx.waitFor(async () => await icon.evaluate(e => !e.style.transform.includes('rotate(0deg)')).catch(() => true), 3, 200);
+        await ctx.waitFor(async () => await icon.evaluate(e => !e.style.transform.includes('rotate(0deg)'), undefined, { timeout: 1000 }).catch(() => true), 3, 200);
     }
     await ctx.L.settle(ctx.win, tree, 1000);
 }
