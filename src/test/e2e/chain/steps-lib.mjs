@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { appFramework } from '../frameworks.mjs';
+import { appFramework, writtenFramework } from '../frameworks.mjs';
 import { ownHomeEnv } from './runner/fixtures.mjs';
 
 /** The names of the rows with a context (the tree's own element first, then the rows); without the text only a screen reader gets (a
@@ -145,6 +145,15 @@ export const doNotDisturb = async ctx => await ctx.win.locator('.part.statusbar 
 export const tfm = () => appFramework();
 /** A project's Debug output: `src/Shop.Web/bin/Debug/<tfm>/Shop.Web.dll` */
 export const debugOutput = (folder, name) => `${folder}/bin/Debug/${tfm()}/${name}.dll`;
+
+/**
+ * A file of the sample (scripts/screenshots/sample) as the workspace copy has it: project, MSBuild and JSON files retargeted to tfm(), as
+ * prepareWorkspace's retarget() wrote them (frameworks.mjs); the text a step writes back or compares with ("as in the sample")
+ */
+export function sampleText(ctx, path) {
+    const text = readFileSync(join(ctx.L.repo, 'scripts/screenshots/sample', path), 'utf8');
+    return /\.(csproj|fsproj|vbproj|props|targets|json|slnx|sln)$/i.test(path) ? text.replaceAll(writtenFramework, tfm()) : text;
+}
 
 /** Contoso's outputs of a Debug build, one per project */
 export const contosoOutputs = () => [

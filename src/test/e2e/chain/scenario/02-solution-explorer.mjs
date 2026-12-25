@@ -8,7 +8,7 @@
 // files with wrong namespaces, Legacy/Old.cs, Coupon.cs, the tools solution folder) is written by a setup step before the step with
 // the image and taken out again by a clean-up step after it, so the steps after them see the plain sample.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { below, collapseAll, csharpSettled, editorText, focusedRow, fresh, isOpen, json, names, openToSrc, quickOpen, rowNames, debugOutput } from '../steps-lib.mjs';
+import { below, collapseAll, csharpSettled, editorText, focusedRow, fresh, isOpen, json, names, openToSrc, quickOpen, rowNames, debugOutput, sampleText } from '../steps-lib.mjs';
 
 /**
  * Type-to-find in the Solution Explorer (as a person navigates, and as capture.sh's scene did): types the name and waits until its row
@@ -57,7 +57,8 @@ const CORE_PROJECT = 'src/Shop.Core/Shop.Core.csproj';
 const removeLine = /<Compile Remove="Legacy\\Old\.cs" \/>/;
 const COUPON = 'namespace Shop.Core;\n\npublic record Coupon(string Code, decimal Percent);\n';
 /** A file of the sample as the repository has it (what a clean-up step puts back) */
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/scripts/screenshots/sample/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 /** The C# files of the sample's projects (paths in the workspace), without bin and obj: a sync also edits the files that use a namespace */
 const sampleSources = ctx => {
     const root = `${ctx.L.repo}/scripts/screenshots/sample`;

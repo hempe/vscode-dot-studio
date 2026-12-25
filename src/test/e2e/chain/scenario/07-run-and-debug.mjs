@@ -16,10 +16,11 @@
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput, sampleText } from '../steps-lib.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/scripts/screenshots/sample/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 const read = (ctx, path) => existsSync(ctx.at(path)) ? readFileSync(ctx.at(path), 'utf8') : '';
 const parse = text => { try { return JSON.parse(text.replace(/^﻿/, '').replace(/^\s*\/\/.*$/mg, '')); } catch { return undefined; } };
 

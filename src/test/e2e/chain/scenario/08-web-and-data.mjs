@@ -17,10 +17,11 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { buildContoso, collapseAll, contosoOutputs, tfm, doNotDisturb, expandUnder, frameWith, fresh, homeEnv, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
+import { buildContoso, collapseAll, contosoOutputs, tfm, doNotDisturb, expandUnder, frameWith, fresh, homeEnv, json, quickOpen, rowNames, rowsUnder, runIn, sampleText } from '../steps-lib.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/${SAMPLE}/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 const read = (ctx, path) => existsSync(ctx.at(path)) ? readFileSync(ctx.at(path), 'utf8') : '';
 const body = frame => frame.locator('body').innerText({ timeout: 2000 }).then(t => t.replace(/\s+/g, ' '), () => '');
 
@@ -39,14 +40,14 @@ function filesOf(root) {
 /** A project folder as in the sample again: changed files written back in place, added ones deleted (bin and obj stay) */
 function projectAsSample(ctx, project) {
     const sample = join(ctx.L.repo, SAMPLE, project);
-    for (const path of filesOf(sample)) if (read(ctx, `${project}/${path}`) !== readFileSync(join(sample, path), 'utf8')) writeFileSync(ctx.at(project, path), readFileSync(join(sample, path)));
+    for (const path of filesOf(sample)) if (read(ctx, `${project}/${path}`) !== sampleText(ctx, `${project}/${path}`)) writeFileSync(ctx.at(project, path), sampleText(ctx, `${project}/${path}`));
     for (const path of filesOf(ctx.at(project))) if (!existsSync(join(sample, path))) rmSync(ctx.at(project, path), { force: true });
     for (const dir of ['Protos', 'OpenAPIs', 'Views', 'Connected Services']) if (existsSync(ctx.at(project, dir)) && !existsSync(join(sample, dir))) rmSync(ctx.at(project, dir), { recursive: true, force: true });
 }
 const projectIsSample = (ctx, project) => {
     const sample = join(ctx.L.repo, SAMPLE, project);
     const mine = filesOf(ctx.at(project));
-    return json(mine.sort()) === json(filesOf(sample).sort()) && mine.every(path => read(ctx, `${project}/${path}`) === readFileSync(join(sample, path), 'utf8'));
+    return json(mine.sort()) === json(filesOf(sample).sort()) && mine.every(path => read(ctx, `${project}/${path}`) === sampleText(ctx, `${project}/${path}`));
 };
 
 /** The Publish tab of Shop.Web */
