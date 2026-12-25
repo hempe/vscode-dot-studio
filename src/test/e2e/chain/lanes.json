@@ -9,7 +9,9 @@
     "and estimates (est) from the step budgets for chapters not in that run; the integrator rewrites budgets after each Windows run.",
     "S-tree-* and S-fsharp-order (P2): step minutes of the package's Linux runs and of Windows run 51699360391 (commit 8b0cf7d2).",
     "windowsLaneWall and the Windows step minutes of the main chapters and side tours: run 51705131348 (commit 85b1fc48).",
-    "P8's side tours and chapter 7 with its parts b-e: Linux step minutes of P8's run 82f53931 (the vsdbg tours did not run there)."
+    "P8's side tours and chapter 7 with its parts b-e: Linux step minutes of P8's run 82f53931 (the vsdbg tours did not run there).",
+    "Chapters 3 and 10 with P3's parts and S-configurations: Linux b508c9bd / 5f3807cb, Windows run 51709236308 (P3's own dispatch).",
+    "Chapters 3 and 10 with P3's parts and S-configurations: Windows step minutes of run 51719489300 (6837d2ff)."
   ],
   "start": {
     "name": "start",
@@ -26,9 +28,20 @@
       "chapters": "3,10",
       "budget": {
         "linux": 30,
-        "windows": 20,
-        "macos": 40
-      }
+        "windows": 55,
+        "macos": 60
+      },
+      "why": "chapter 3 with P3's parts 03b-03h and chapter 10 with 10b: 11 step minutes on Linux (b508c9bd), 26 on Windows (run 51709236308)"
+    },
+    {
+      "name": "configurations",
+      "chapters": "S-configurations",
+      "budget": {
+        "linux": 30,
+        "windows": 35,
+        "macos": 45
+      },
+      "why": "P3's side tour (framework context, tree configuration, solution platforms on solutions of their own): 10 step minutes on Linux (5f3807cb), 13 on Windows (run 51709236308)"
     },
     {
       "name": "4-5-6",
@@ -133,14 +146,14 @@
     "linux": {
       "1": 0.4,
       "2": 3.2,
-      "3": 1.8,
+      "3": 9.8,
       "4": 5,
       "5": 1.3,
       "6": 1.3,
       "7": 4.7,
       "8": 6.4,
       "9": 2.6,
-      "10": "est 4",
+      "10": 1.2,
       "11": "est 10",
       "S-any-project-types": 0.4,
       "S-temporary-solution": 0.4,
@@ -163,19 +176,20 @@
       "S-inline-values": 1.2,
       "S-dotnet-watch": 2.7,
       "S-startup-profiles": 9.0,
-      "S-blazor": 5.5
+      "S-blazor": 5.5,
+      "S-configurations": 10.0
     },
     "windows": {
       "1": 0.4,
       "2": 3.6,
-      "3": 2.7,
+      "3": 15.6,
       "4": 3.8,
       "5": 1.0,
       "6": 1.3,
       "7": 11.4,
       "8": 5.1,
       "9": 2.4,
-      "10": 3.5,
+      "10": 6.1,
       "11": 3.9,
       "S-any-project-types": 0.2,
       "S-temporary-solution": 0.3,
@@ -200,7 +214,8 @@
       "S-dotnet-watch": 5.4,
       "S-debug-console-open-vsx": 1.7,
       "S-exceptions-netcoredbg": 5.4,
-      "S-exceptions-chinese": 0.1
+      "S-exceptions-chinese": 0.1,
+      "S-configurations": 12.3
     },
     "windowsLaneWall": {
       "3-10": 6.9,
