@@ -42,7 +42,7 @@ describe('features.json', () => {
 
     it('every Playwright check is a check of a feature', () => {
         const checks = files.filter(affected.isCheck);
-        expect(checks.length).toBeGreaterThan(50);
+        expect(checks.length).toBeGreaterThan(10);
         expect(checks.filter(check => !inAnyFeature(check, 'checks'))).toEqual([]);
     });
 

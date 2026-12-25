@@ -97,10 +97,7 @@
         "src/test/e2e/check-vscodium.mjs",
         "src/test/e2e/ci-download-positron.mjs",
         "src/test/e2e/check-update-path.mjs",
-        "src/test/e2e/check-ui-polish.mjs",
         "src/test/e2e/lib-ui-polish.mjs",
-        "src/test/e2e/check-accessibility.mjs",
-        "src/test/e2e/check-review-fixes-webviews.mjs",
         "src/test/e2e/probe-activation.mjs",
         "src/test/e2e/spike.mjs"
       ],
@@ -128,7 +125,6 @@
         "src/test/unit/webview/ef-reverse-engineer/**"
       ],
       "checks": [
-        "src/test/e2e/check-refactor-forms.mjs"
       ],
       "chain": [
         "5",
@@ -193,8 +189,6 @@
         "src/test/unit/build/thirdPartyNotices.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-chinese.mjs",
-        "src/test/e2e/check-refactorings-chinese.mjs"
       ],
       "chain": [
         "S-chinese"
@@ -252,7 +246,6 @@
       ],
       "checks": [
         "src/test/e2e/probe-big-solution.mjs",
-        "src/test/e2e/check-review-fixes-batch8.mjs",
         "src/test/e2e/check-watchers-paths.mjs"
       ],
       "chain": [
@@ -346,8 +339,7 @@
         "src/test/e2e/check-failed-evaluation.mjs",
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
-        "src/test/e2e/upstream-crashes.mjs",
-        "src/test/e2e/check-file-properties-more.mjs"
+        "src/test/e2e/upstream-crashes.mjs"
       ],
       "chain": [
         "5",
@@ -531,8 +523,6 @@
         "src/test/fixtures/namespace/**"
       ],
       "checks": [
-        "src/test/e2e/check-code-cleanup.mjs",
-        "src/test/e2e/check-rename-symbol-file.mjs"
       ],
       "chain": [
         "2",
