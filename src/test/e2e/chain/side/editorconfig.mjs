@@ -95,7 +95,7 @@ export default {
                 const { ok, text } = await saved(ctx, text => /^indent_style = tab$/m.test(text));
                 ctx.record('writes-indent-style', ok, text);
                 ctx.record('keeps-the-rest', text.includes('# Team settings: keep this comment') && text.includes('my_team_flag = keep-me') && text.includes('# discussed'), text);
-                ctx.record('box-ticked', await ctx.waitFor(() => frame.getByTestId('value-indent_style').isChecked(), 10, 200));
+                ctx.record('box-ticked', await ctx.waitFor(() => frame.getByTestId('value-indent_style').isChecked({ timeout: 1000 }), 10, 200));
             },
             expect: recorded(['dirty-until-saved', 'writes-indent-style', 'keeps-the-rest', 'box-ticked']),
         },
