@@ -74,6 +74,10 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
     const deadline = Date.now() + totalTimeoutMs;
 
     return new Promise<HttpResult>((resolve, reject) => {
+        // Node keeps connections alive: a server that closes an idle one just as the next request is written on it ends that request
+        // with "socket hang up" (ECONNRESET) before any answer, which is not the feed failing; such a request is sent again once on a
+        // new connection, as Node's documentation advises (seen on Windows: the feed-health check then took the feed for down)
+        let resent = false;
         const get = (target: URL, headers: Record<string, string>, redirectsLeft: number): void => {
             const client = target.protocol === 'http:' ? http : target.protocol === 'https:' ? https : undefined;
             if (!client) {
@@ -121,7 +125,15 @@ export function httpGet(url: string, options: HttpGetOptions): Promise<HttpResul
                 });
                 response.on('error', reject);
             });
-            request.on('error', reject);
+            request.on('error', (error: NodeJS.ErrnoException) => {
+                if (!resent && request.reusedSocket && (error.code === 'ECONNRESET' || /socket hang up/i.test(error.message))) {
+                    resent = true;
+                    clearTimeout(total);
+                    get(target, headers, redirectsLeft);
+                    return;
+                }
+                reject(error);
+            });
             request.setTimeout(idleTimeoutMs, () => {
                 request.destroy();
                 reject(timedOut(`No answer within ${seconds(idleTimeoutMs)} s`));

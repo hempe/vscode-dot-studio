@@ -23,6 +23,29 @@ describe('httpGet (review A4-13)', () => {
         expect(await httpGet(`${base}/index.json`, { headers: {} })).toMatchObject({ statusCode: 200, body: '{"ok":true}' });
     });
 
+    it('asks again once on a new connection when a kept-alive one was closed by the server as it was reused (Windows CI 51689751364)', async () => {
+        // Node keeps connections alive; a server that closes an idle one just as the next request is written on it ends that request
+        // with "socket hang up" before any answer. Not the feed being down: the feed-health check would count it so for a minute
+        const answered = new WeakSet<net.Socket>();
+        let requests = 0;
+        const base = await serve((req, res) => {
+            requests++;
+            if (answered.has(req.socket)) { req.socket.destroy(); return; }
+            answered.add(req.socket);
+            res.end('ok');
+        });
+        expect((await httpGet(`${base}/first`, { headers: {} })).body).toBe('ok');
+        expect((await httpGet(`${base}/second`, { headers: {} })).body).toBe('ok');
+        expect(requests).toBe(3);
+    });
+
+    it('does not ask again when a new connection is closed (the feed is really failing)', async () => {
+        let requests = 0;
+        const base = await serve(req => { requests++; req.socket.destroy(); });
+        await expect(httpGet(`${base}/a`, { headers: {} })).rejects.toThrow(/socket hang up|ECONNRESET/);
+        expect(requests).toBe(1);
+    });
+
     it('gives the bytes as they came when asked for raw (a .nupkg)', async () => {
         const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0xff, 0xfe, 0x00, 0x80]);
         const base = await serve((_req, res) => { res.end(bytes); });
