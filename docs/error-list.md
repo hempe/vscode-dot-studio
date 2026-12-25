@@ -98,6 +98,7 @@ The entry is then listed under its project and opens. The Error List also waits 
 
 - **Two files with that name** (two `Order.cs` in the project, or in the solution and the message names no project): the Error List doesn't guess. The entry stays under Miscellaneous Files and a double-click can't open it.
 - **VS Code's Problems panel** still shows the cut path, since it reads the problem matcher directly.
+- **A break inside `warning CS8602:`** (`...\PriceCalculator.cs(9,13): warnin` and then `g CS8602: ...`) loses the entry altogether ([#214](https://github.com/hempe/vscode-dot-studio/issues/214)). The problem matcher reads neither half, so neither the Problems panel nor the Error List gets it. Extensions can't read a task's terminal, so the Error List can't repair this one. A wider terminal or a shorter path makes it rarer.
 
 To avoid the cut altogether, write your build tasks on Windows as `"type": "process"` tasks (`"command": "dotnet"`, the arguments in `args`; their lines arrive whole). Pass `-tl:off` and `/consoleloggerparameters:NoSummary;ForceNoAlign`, the settings the extension's own builds use. If you keep a `shell` task, keep the second argument in quotes, because PowerShell treats `;` as the end of a command.
 
