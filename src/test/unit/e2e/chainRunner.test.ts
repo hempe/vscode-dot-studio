@@ -263,7 +263,7 @@ describe('chain runner: summary', () => {
             'SKIP  6.4/uncovered coverage shows covered lines (not run: the step failed before)',
         ]);
         expect(r.exitCode).toBe(1);
-        expect(r.counts).toEqual({ pass: 1, fail: 1, 'not-run': 1 });
+        expect(r.counts).toEqual({ pass: 1, fail: 1, 'not-run': 1, xfail: 0 });
         expect(r.json.seconds).toBe(65);
         expect(r.json.results[1]).toMatchObject({ step: '6.4', assertion: '6.4/covered-lines', result: 'fail', seconds: 3 });
     });
@@ -399,17 +399,18 @@ describe('chain runner: P0 features for the migration', () => {
         expect(JSON.parse(r.settings)).toEqual({ s: 1 });
     });
 
-    it('checks the launch options: the known keys only, env of strings, vsix true or a path, executable a path or env:<NAME>', async () => {
+    it('checks the launch options: the known keys only, env of strings, vsix true or a path, executable a path or env:<NAME>, extensionCopy without-refactorings', async () => {
         const r = await run(`const c = ${one};
-            c.launch = { csharp: true, ownHome: true, env: { HTTP_PROXY: 'http://127.0.0.1:1' }, vsix: true, executable: 'env:VSCODIUM_EXECUTABLE', noFolder: true, offline: true, locale: 'zh-cn', install: ['x.y'] };
+            c.launch = { csharp: true, ownHome: true, env: { HTTP_PROXY: 'http://127.0.0.1:1' }, vsix: true, executable: 'env:VSCODIUM_EXECUTABLE', noFolder: true, offline: true, locale: 'zh-cn', install: ['x.y'], extensionCopy: 'without-refactorings' };
             const good = scenario.validateScenario([{ file: '01-a.mjs', chapter: c }]).errors;
-            const d = ${one}; d.launch = { offlne: true, env: { A: 1 }, vsix: 3, executable: '' };
+            const d = ${one}; d.launch = { offlne: true, env: { A: 1 }, vsix: 3, executable: '', extensionCopy: 'without-everything' };
             return { good, bad: scenario.validateScenario([{ file: '01-a.mjs', chapter: d }]).errors };`);
         expect(r.good).toEqual([]);
         expect(r.bad.join('\n')).toMatch(/launch: unknown key "offlne"/);
         expect(r.bad.join('\n')).toMatch(/launch: env maps names to strings/);
         expect(r.bad.join('\n')).toMatch(/launch: vsix is true/);
         expect(r.bad.join('\n')).toMatch(/launch: executable is a path or env:<NAME>/);
+        expect(r.bad.join('\n')).toMatch(/launch: extensionCopy is 'without-refactorings'/);
     });
 
     it('marks steps and side tours per system and need; checks the names', async () => {
@@ -494,6 +495,34 @@ describe('chain runner: P0 features for the migration', () => {
         expect(r.viaCheck).toEqual(r.moved);
         expect(r.early).toEqual([{ ok: false, detail: '[.sln] still there', seconds: 0 }, null, null]);
         expect(r.undeclared).toEqual([{ step: '2.201', assertion: '2.201/typo', title: 'move', result: 'fail', seconds: 0, detail: "recorded (passed) but not declared: add 'typo' to the step's recorded([...])" }]);
+    });
+
+    it('a slug marked not applicable (ctx.notApplicable) is NOT RUN with "n/a: <reason>"; a real record of the same slug wins', async () => {
+        const r = await run(`const rec = await import(${mod('records.mjs')});
+            const records = new Map();
+            rec.addNotApplicable(records, 'prompt', 'the certificate is trusted');
+            rec.addNotApplicable(records, 'mixed', '[.sln] no lock');
+            rec.addRecord(records, 'mixed', true, '[.slnx] restarted');
+            return { prompt: rec.recordOf(records, 'prompt'), mixed: rec.recordOf(records, 'mixed') };`);
+        expect(r.prompt).toEqual({ ok: true, notApplicable: true, detail: 'the certificate is trusted' });
+        expect(r.mixed).toEqual({ ok: true, detail: '[.slnx] restarted' });
+    });
+
+    it('a slug with a known issue (ctx.knownIssue) that fails is XFAIL #N, one that passes stays a pass; the summary counts xfail apart and exits 0', async () => {
+        const r = await run(`const rec = await import(${mod('records.mjs')});
+            const sum = await import(${mod('summary.mjs')});
+            const records = new Map();
+            rec.addKnownIssue(records, 'stays', 210, 'the error stays while its editor is open');
+            rec.addRecord(records, 'stays', false, '[CS0168] still listed');
+            rec.addKnownIssue(records, 'fixed', 211, 'x');
+            rec.addRecord(records, 'fixed', true, 'gone');
+            const s = sum.summarize([{ step: '10.9', assertion: '10.9/stays', title: 't', result: 'xfail', detail: '#210: x' }, { step: '10.9', assertion: '10.9/run', title: 't', result: 'pass' }], { started: 0, ended: 1000 });
+            return { stays: rec.recordOf(records, 'stays'), fixed: rec.recordOf(records, 'fixed'), counts: s.counts, exitCode: s.exitCode, line: s.lines[0] };`);
+        expect(r.stays).toEqual({ ok: true, knownIssue: 210, detail: '#210 the error stays while its editor is open: [CS0168] still listed' });
+        expect(r.fixed).toEqual({ ok: true, detail: 'gone (known issue #211 did not show)' });
+        expect(r.counts).toEqual({ pass: 1, fail: 0, 'not-run': 0, xfail: 1 });
+        expect(r.exitCode).toBe(0);
+        expect(r.line).toMatch(/^XFAIL 10\.9\/stays t: #210: x/);
     });
 
     it('UNTIL=<step> must name a step of the run\'s chapters', async () => {

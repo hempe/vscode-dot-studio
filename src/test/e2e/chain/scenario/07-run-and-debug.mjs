@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput, sampleText } from '../steps-lib.mjs';
+import { browserEnv, browserStandIn } from '../helpers/p8.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
 /** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
@@ -94,12 +95,15 @@ const inlineValues = async ctx => (await ctx.win.locator('.monaco-editor .debug-
 export default {
     id: 7, title: 'Run and debug', from: 'checkpoint-2',
     leaves: 'Contoso built (Debug), as the sample: Shop.Web the startup project with its http profile, no startup profile, no breakpoint, nothing running',
-    launch: { csharp: true, ...(sdk ? { env: { DOTNET_ROOT: sdk, PATH: `${sdk}${delimiter}${process.env.PATH}` } } : {}) },
+    // the browser stand-in first in PATH (helpers/p8.mjs: F5 and dotnet watch open the profile's page; the URL is recorded, nothing opens),
+    // no keyring (--password-store=basic, no session bus)
+    launch: { csharp: true, args: ['--password-store=basic'], env: { ...browserEnv(sdk ? [sdk] : []), ...(sdk ? { DOTNET_ROOT: sdk } : {}) } },
     steps: [
         {
             id: '7.1', title: 'Build Solution builds every project; the status bar shows the startup project "Shop.Web: http"', budget: 600,
             tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'Every project has its output; the status bar says Shop.Web: http, left-aligned.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
+                browserStandIn();
                 await fresh(ctx);
                 await ctx.tree();
                 // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)
@@ -460,11 +464,13 @@ export default {
         },
         {
             id: '7.14', title: 'Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample', budget: 90,
-            tour: { do: 'Run **Terminal: Kill the Active Terminal Instance**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
+            tour: { do: 'Run **Terminal: Kill All Terminals**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 await ctx.L.clearToasts(ctx.win);
-                await ctx.win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first().click().catch(() => {});
-                await ctx.L.runCommand(ctx.win, 'Terminal: Kill the Active Terminal Instance');
+                // every terminal (the watch terminal's tab may not be on the screen), and nothing typed before they are gone: a terminal
+                // that closes gives the focus back to the editor, and the next command's keys went into Index.cshtml (Windows CI run 51695117754)
+                await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                await ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined && await ctx.win.locator('.terminal-wrapper').count() === 0, 30);
                 await fresh(ctx);
                 writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
             },
@@ -758,7 +764,12 @@ export default {
             id: '7.22', title: 'Clean-up: System.ArgumentNullException unticked again (the choice is kept for the workspace), the search empty', budget: 60,
             tour: { do: '(untick **System.ArgumentNullException**, empty **Search**, close the tab)', expect: 'No exception type is checked.' },
             run: async ctx => {
-                const frame = ctx.state.exceptions ?? await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+                // the tab of 7.21 (gone after a reset: a failed step's reset closes the editors, and its frame with them; Windows CI run 51695117754)
+                let frame = ctx.state.exceptions;
+                if (!frame || await frame.locator('body').count().catch(() => -1) < 1) {
+                    await ctx.L.runCommand(ctx.win, '.NET: Exception Settings');
+                    frame = await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+                }
                 ctx.state.exceptions = frame;
                 const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
                 if (await box.count() === 0) await frame.getByLabel('Search', { exact: true }).fill('Argument');

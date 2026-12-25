@@ -104,6 +104,7 @@ runner's own:
 | `vsix: true` or a path | the extension installed from a `.vsix` as a user installs it, not the development copy (`true`: the build under test, packed once per run with `vsce package`, about a minute) |
 | `executable: 'env:VSCODIUM_EXECUTABLE'` or a path | another editor built like VS Code (VSCodium) instead of `CODE_EXECUTABLE` / Code - OSS; its CLI (`bin/codium`) installs a `vsix`. Pair `env:<NAME>` with `needs: ['env:<NAME>']` |
 | `noFolder: true` | an empty window: no folder opened (the fixture's folder is still made, for marks) |
+| `extensionCopy: 'without-refactorings'` | the extension started from a copy of the repository whose refactoring assemblies (`Shinobi.Refactorings.dll`) are renamed, so the refactorings cannot load (`lib-refactor.mjs`'s `extensionWithoutRefactorings`, made once per workspace copy in its work folder) |
 | `offline: true` | the window's network off: every host but localhost resolves to nothing (`--host-resolver-rules`, as check-tree-icons.mjs); the extension host's own requests and `dotnet` are not cut off (check-offline-feeds' network namespace is `needs: ['netns']` and its own start) |
 
 **Marked per system and need.** `only: ['linux']` (systems `linux`, `windows`, `macos`) and `needs: [...]` on a step or a whole
@@ -283,6 +284,19 @@ solution configurations, platforms and a project's frameworks on solutions of it
 runs in its lane `configurations`. A side tour for a project whose evaluation fails (a global.json pinning a missing SDK, two starts with
 `launch.env`) is planned as `side/failed-evaluation.mjs` (S-failed-evaluation), in the project feature's `chain` (where check-failed-evaluation.mjs is).
 
+The run and debug checks (migration package P8) continue chapter 7 in `scenario/07b-status-bar.mjs` (the startup project in the status
+bar, a class library as startup project), `scenario/07c-startup-tab.mjs` (Configure Startup Projects through the tab, shared profiles),
+`scenario/07d-f5-web.mjs` (F5 on a web project with its launch profile) and `scenario/07e-attach.mjs` (Attach to Process). Their side
+tours need other C# extensions or starts of their own, so they run in two lanes: `debug` (Microsoft's C# extension and the Open VSX one,
+`PW_TFM=net10.0`) has `side/debug-console.mjs` (S-debug-console, where the console goes with vsdbg), `side/exceptions-vsdbg.mjs`
+(S-exceptions-vsdbg, Exception Settings with vsdbg), `side/blazor.mjs` (S-blazor, Blazor WebAssembly debugging in the browser),
+`side/startup-profiles.mjs` (S-startup-profiles, several startup projects; Linux only, as the old check), `side/inline-values.mjs`
+(S-inline-values) and `side/dotnet-watch.mjs` (S-dotnet-watch, Hot Reload without the C# extension); vsdbg runs only in Microsoft's VS
+Code (`CODE_EXECUTABLE`), so their Microsoft steps are NOT RUN on a local Code - OSS and get their evidence from CI on Linux and Windows.
+`open-vsx-csharp` (only the Open VSX extension) has `side/debug-console-open-vsx.mjs` (S-debug-console-open-vsx, with #192's netcoredbg
+steps), `side/exceptions-netcoredbg.mjs` (S-exceptions-netcoredbg) and `side/exceptions-chinese.mjs` (S-exceptions-chinese, the tab in
+VS Code in Chinese, `launch.locale`). The steps of these side tours are in `helpers/p8-*.mjs`.
+
 ## Chapters 4 and 8 (CM3)
 
 `scenario/04-nuget.mjs` and `scenario/08-web-and-data.mjs` start from chapter 2's checkpoint with the C# extension and nuget.org, each
@@ -373,6 +387,17 @@ CHAPTERS=10,11,S-chinese,S-open-vsx-csharp PW_DISPLAY=97 PW_BUDGET=60 ./run.sh c
 PW_MS_EXTENSIONS=<folder> CHAPTERS=S-microsoft-csharp PW_DISPLAY=97 PW_BUDGET=30 ./run.sh chain/run.mjs
 ```
 
+## Web requests and references (P9)
+
+Package P9 moved its checks into side tours, one per fixture or window of the old checks (lift and shift: each part a step, each
+`check()` a `ctx.record`; helpers in `helpers/p9.mjs`, among them the .http test server): `side/endpoints.mjs` (S-endpoints: .http
+files and Endpoints Explorer on `fixture:endpoints`, check-http-client.mjs's first window and check-http-first-lens.mjs's solution round),
+`side/http-no-solution.mjs` (S-http-no-solution: a folder without a solution, with the real REST Client installed for its hint) and
+`side/http-no-dotnet.mjs` (S-http-no-dotnet: a folder without .NET, also the first-lens round there), `side/grpc.mjs` (S-grpc: each of
+check-grpc.mjs's fresh copies is the side tour's start again, `backToStart`), `side/openapi.mjs` (S-openapi),
+`side/service-references.mjs` (S-service-references) and `side/service-reference-config.mjs` (S-service-reference-config). The local
+servers are started by each side tour's first step and stopped by its last.
+
 ## Packages of the migration (1.9): who edits what
 
 The old checks move into the chain in packages P1-P12 (the migration plan, `docs/superpowers/plans/2026-12-25-chain-migration.md`
@@ -400,6 +425,15 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
 - **Migrated** means `chain:status` says READY for the check: every ID mapped, every `step:` target passed in a Linux run (the package's
   `summary.json`, kept under `~/.cache/shinobi-agents/chain-evidence/<sha>-linux.json`) and in the integrator's Windows run of the same
   steps. A target asserts the same thing as the old assertion (the same file content, row, message), not just the feature.
+- **An assertion the old check made only under a condition** (the certificate not trusted yet, #114's lock, one debugger of two) is,
+  when the condition does not hold, `ctx.notApplicable('<slug>', '<why>')`, never `ctx.record('<slug>', true, ...)`: the result is NOT RUN
+  with "n/a: <why>", so nobody reads it as proven. `chain:status` counts it like an `only` step's not-run (listed under "Relies on only
+  or n/a" for review), and a check is READY only when each of its IDs passed for real on at least one system ("Never passed").
+- **A product bug with an open GitHub issue** that makes an assertion fail (on one system or all): `ctx.knownIssue('<slug>', <issue>,
+  '<why>')` beside its `ctx.record`, only on the systems it concerns (`if (process.platform === 'win32')`). A failed record is then XFAIL
+  "#<issue> <why>: <detail>" (not passed, not failed: the run stays green, the summary and the CI report list it); a passed one stays a
+  pass with "known issue #N did not show", so a fix shows. `chain:status` treats XFAIL like an `only` step's not-run: the ID needs a real
+  pass on another system to count.
 
 ## Migrating a check: chain:status and chain:port
 

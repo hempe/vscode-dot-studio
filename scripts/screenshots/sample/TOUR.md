@@ -219,6 +219,154 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **3.16** Clean-up: the workspace settings as before, no .vs folder
   - Do: (the sample as it was: the settings the unload changed put back, .vs deleted)
   - Expect: The workspace settings are as before the unload.
+- **3.23** The Error List's column filters (Code, File, Project): a value unticked hides its rows, (Select all) brings them back
+  - Do: In the Error List click the filter icon of **Code**, untick **CS0168**, close it; open it again and tick **(Select all)**; the same for **File** (Orders/Order.cs) and **Project** (Shop.Core).
+  - Expect: Each filter lists (Select all) and its values; unticking hides those rows and fills the icon (only that one); (Select all) brings both rows back and the icon is plain again.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.24** The code CS0168 links to its documentation; a click opens it in the browser
+  - Do: Click the code **CS0168** in the Error List (answer **Open**).
+  - Expect: The code is a link to its page on learn.microsoft.com; the browser opens it.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.25** The Warnings toggle empties the list and takes the markers off the tree; on again, both are back
+  - Do: Click **Warnings** in the Error List's toolbar, then again.
+  - Expect: Off: the list is empty and the tree has no warning markers; on: both are back.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.26** Enter on a selected row opens its file at the line
+  - Do: Click the **CS8602** row, press **Enter**.
+  - Expect: PriceCalculator.cs opens at line 9.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.27** Problems of one node: the hint on Orders narrows the Error List to it; the chip shows the whole solution again
+  - Do: Expand **Shop.Core**, point at **Orders** and click its hint **1 warning**; then click the chip **Orders** in the Error List.
+  - Expect: The list shows only CS0168, the chip names Orders and the toggles count 1 Warning; the chip's click shows both warnings again.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.28** A build with an error and a #warning: the Error List's tab shows 1; the Errors toggle hides the error and the number
+  - Do: Add Broken.cs (a #warning with a URL and a string returned as an int); press **Ctrl+Shift+B**; click **Errors** in the Error List's toolbar, then again.
+  - Expect: The Error List's tab in the panel shows 1; Errors off hides CS0029 (the three warnings stay) and the tab's number; on again, CS0029 is back.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.29** A row's own context menu (Copy, Show Error Help, Go To Location); Copy and Ctrl+C copy the row, Ctrl+C a selected text
+  - Do: Right-click the **CS0168** row; **Copy**; click the **CS8602** row and press **Ctrl+C**; select its description and press **Ctrl+C**.
+  - Expect: The menu: Copy, Show Error Help, Go To Location (no Cut or Paste); Copy and Ctrl+C put the row with the column names on the clipboard; with text selected, Ctrl+C copies the text.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.30** The rows are one Tab stop: the clicked row; End and Home move the focus and the stop
+  - Do: Click the **CS8602** row; press **End**, then **Home**.
+  - Expect: Only the clicked row is a Tab stop; End focuses the last row (and makes it the stop), Home the first.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.31** Show Error Help and the code link (Tab, Enter) open the help pages; a URL in a description is a link
+  - Do: Right-click **CS0168** > **Show Error Help**; click the **CS8602** row, press **Tab** and **Enter**; click the URL in the #warning's description.
+  - Expect: Each opens its page in the browser: CS0168's, CS8602's, https://example.com/help.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.32** Go To Location opens the file at the line
+  - Do: Right-click the **CS0029** row > **Go To Location**.
+  - Expect: Broken.cs opens at line 6.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.33** Clean-up: Broken.cs gone, built again (0 errors, 2 warnings)
+  - Do: (the sample as it was: Broken.cs deleted, **Ctrl+Shift+B**)
+  - Expect: The status bar item says 0 errors and 2 warnings.
+- **3.34** Shop.slnf opened again; Ctrl+click two unloaded projects, Reload Project: both load, the .slnf file untouched
+  - Do: Add Shop.slnf again and open it; solution menu > **Show Unloaded Projects**; click **Shop.Generators (unloaded)**, Ctrl+click **Shop.Worker (unloaded)**, right-click > **Reload Project**.
+  - Expect: Both load and can be expanded; the row says "Shop (4 of 9 projects)"; Shop.slnf is unchanged (the session changes, not the file).
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.35** Shop.Core unloaded; Load Direct Dependencies on Shop.Web loads it again
+  - Do: Right-click **Shop.Core** > **Unload Project**; right-click **Shop.Web** > **Load Direct Dependencies**.
+  - Expect: Shop.Core shows "(unloaded)", then loads again.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.36** Save As Solution Filter... writes Web.slnf (paths relative) and the row says "Web (4 of 9 projects)"
+  - Do: Solution menu > **Save As Solution Filter...**, save as Web.slnf.
+  - Expect: Web.slnf lists the four loaded projects relative to the solution, the solution relative to the filter; the row says "Web (4 of 9 projects)".
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.37** Build of the filtered solution builds a .slnf
+  - Do: Solution menu > **Build**.
+  - Expect: The terminal runs dotnet build of a .slnf (the temporary build filter).
+  - docs: [building.md](../../../docs/building.md)
+- **3.38** After Reload Window the filter is open again
+  - Do: Run **Developer: Reload Window**.
+  - Expect: The Solution Explorer opens Web.slnf again: "Web (4 of 9 projects)".
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.39** Unload of Shop.Core with Product.cs changed: Cancel keeps it; Don't Save unloads it, the file unchanged
+  - Do: Open **Product.cs** and type a line (not saved); right-click **Shop.Core** > **Unload Project**, **Cancel**; again, **Don't Save**.
+  - Expect: The question names Shop.Core's unsaved file; Cancel leaves Shop.Core loaded and the editor dirty; Don't Save unloads Shop.Core without a second prompt, closes the tab, the file on disk unchanged.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.40** C#: Shop.slnf opened from a server that has more projects: the server gets the filter; Reload Window is offered (#64)
+  - Do: Add CoreWarning.cs (Shop.Core), WorkerWarning.cs (Shop.Worker), UsesCore.cs (Shop.Web) and full-solution analysis; open **Shop.slnf**; click **Reload Window** in the notification.
+  - Expect: The C# server opens .vs/Contoso/Contoso.slnf with Shop.Web and Shop.Core; a notification offers Reload Window (the running server keeps its projects); after it the new server loads Shop.Web and Shop.Core, not Shop.Worker; the row says "Shop (2 of 9 projects)".
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.41** C#: Ctrl+Shift+B builds a filter of Shop.Core and Shop.Web only
+  - Do: Press **Ctrl+Shift+B**.
+  - Expect: The build task builds a .slnf of Shop.Core and Shop.Web; 0 errors; no project line of Shop.Worker or the tests.
+  - docs: [building.md](../../../docs/building.md)
+- **3.42** C#: F12 on ProductDto in Shop.Web opens Shop.Core's Product.cs
+  - Do: In **UsesCore.cs** put the cursor on **ProductDto**, press **F12**.
+  - Expect: Product.cs of Shop.Core opens.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.43** C#: the Problems panel has Shop.Core's warning from the server and none of Shop.Worker, which the filter leaves out
+  - Do: Open the Problems panel (**Ctrl+Shift+M**), filter by CoreWarning.cs, then WorkerWarning.cs.
+  - Expect: CS0168 of CoreWarning.cs is listed; nothing of WorkerWarning.cs.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.44** C#: Reload Project of the hidden Shop.Worker: "Shop (3 of 9)", no Reload Window offered; it stays after Reload Window
+  - Do: Solution menu > **Show Unloaded Projects**; right-click **Shop.Worker (unloaded)** > **Reload Project**; run **Developer: Reload Window**.
+  - Expect: The row says "Shop (3 of 9 projects)"; the server opens the filter with Shop.Worker, without the Reload Window notification; after the reload still 3 of 9 with Shop.Worker loaded; Shop.slnf unchanged.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.45** Clean-up: Contoso.slnx open again (Reload Window: the server with every project), the filters and the added files gone
+  - Do: (the sample as it was: Contoso.slnx opened, Shop.slnf, Web.slnf, the three .cs files and .vs deleted, the settings put back, the window reloaded)
+  - Expect: The solution row says Contoso with every project.
+- **3.46** The grid's Build checkbox: Shop.Web unticked, dotnet build of the solution skips it
+  - Do: Run **.NET: Configuration Manager...**; untick **Build** of **Shop.Web**; run `dotnet build Contoso.slnx`; tick it again.
+  - Expect: Contoso.slnx says Shop.Web is not built; the build builds Shop.Core and not Shop.Web.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.47** Edit Configurations...: Staging added (the .slnx keeps everything), renamed to Qa, removed
+  - Do: Click **Edit Configurations...**, add **Staging**; rename it to **Qa**; remove it.
+  - Expect: Staging is listed and in Contoso.slnx with every folder, project and file kept; renamed, the solution side says Qa (the projects keep Debug); removed, it is gone from the list and the file.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.48** Edit Platforms...: x64 added, renamed to arm64, removed
+  - Do: Click **Edit Platforms...**, add **x64**; rename it to **arm64**; remove it.
+  - Expect: x64 is listed, in the file and the platform dropdown appears; renamed arm64 in the list and the file; removed, gone from both.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.49** The tab follows an edit of Contoso.slnx on disk
+  - Do: Write a configuration **Disk** into Contoso.slnx from outside.
+  - Expect: The tab lists Disk.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.50** The tab closes; the solution's context menu and the toolbar's configuration menu open it again
+  - Do: Close the tab; right-click **Contoso** > **Configuration Manager...**; close it; the toolbar's **Debug** > **Configuration Manager...**.
+  - Expect: Each opens the Configuration Manager tab.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.51** Clean-up: Contoso.slnx and the project files as in the sample again
+  - Do: (the sample as it was: the tab closed, Contoso.slnx and the project files put back)
+  - Expect: Contoso.slnx and the project files are as in the sample.
+- **3.52** C#: Unload Project on Shop.Core.Tests gives the server a filter without it; Reload Window is offered (#64)
+  - Do: Right-click **Shop.Core.Tests** > **Unload Project**; click **Reload Window** in the notification; open **PriceCalculatorTests.cs**.
+  - Expect: dotnet.defaultSolution names .vs/Contoso/Contoso.slnf (the eight other projects, a .gitignore of * next to it); the running server opens it and Reload Window is offered; the new server loads the filter without Shop.Core.Tests, and PriceCalculatorTests.cs is in no project of it.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.53** C#: Reload Project takes the setting out; the server opens Contoso.slnx again, nothing offered
+  - Do: Right-click **Shop.Core.Tests (unloaded)** > **Reload Project**.
+  - Expect: dotnet.defaultSolution is gone from the settings; the running server opens Contoso.slnx; no Reload Window notification.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.54** Clean-up: the settings as before, no .vs folder, every project loaded
+  - Do: (the sample as it was: the settings put back, .vs deleted)
+  - Expect: Every project is loaded.
+- **3.55** emitGeneratedFiles off: after a build the source generator Riok.Mapperly has no files
+  - Do: Set `"shinobi.build.emitGeneratedFiles": false`; press **Ctrl+Shift+B**; expand **Shop.Core** > **Dependencies** > **Analyzers**.
+  - Expect: Riok.Mapperly is listed with nothing to expand (no generator output written).
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **3.56** [slnx] The grid's Configuration, a renamed copy of Release and the active configuration against the builds; the last one stays
+  - Do: In the Configuration Manager set **Shop.Core** to Release and run `dotnet build -c Debug`; add **Staging** copied from Release (no new project configurations), rename it **Qa**, `dotnet build -c Qa`; pick **Release** as the active configuration and press **Ctrl+Shift+B**; remove Qa and Release.
+  - Expect: Shop.Core builds in Release under Debug; under Qa the projects build in their own Release; Ctrl+Shift+B builds Release; with Debug the only one its Remove is disabled and the file has no Release or Qa.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.57** Clean-up: Contoso.slnx and the project files as in the sample, Shop.Core and Shop.Web built again
+  - Do: (the sample as it was: the tab closed, the files put back, built)
+  - Expect: Contoso.slnx is as in the sample; Shop.Web has its Debug output.
+- **3.58** [sln] The same on Contoso.sln (Shop.Core and Shop.Web)
+  - Do: Replace Contoso.slnx with Contoso.sln of Shop.Core and Shop.Web and open it; the same as on the .slnx.
+  - Expect: The same results, written as the .sln's ProjectConfigurationPlatforms lines.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.59** Clean-up: Contoso.slnx open again, Contoso.sln gone, built
+  - Do: (the sample as it was: Contoso.sln deleted, Contoso.slnx back and opened, built)
+  - Expect: The solution row says Contoso with every project.
+- **3.60** Build tasks of tasks.json count as builds: "my build" (Ctrl+Shift+B) and "my msbuild" bring a closed file's changed result back
+  - Do: Add the tasks "my build" (the default build task) and "my msbuild" to .vscode/tasks.json; press **Ctrl+Shift+B**; double-click CS0168, delete its line and save; write the line back into the closed file; run **my msbuild**; the same again with Ctrl+Shift+B.
+  - Expect: Each task builds; CS0168 leaves when fixed in the open file, does not come back when written into the closed file, and is back (in Shop.Core) after the task's build; CS8602 stays.
+  - docs: [error-list.md](../../../docs/error-list.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ### Chapter 4: NuGet
 
@@ -549,7 +697,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: A terminal "Shop.Web (watch)" with the flame icon; the app answers on its http profile's port 5184; after the save the terminal says the change was applied and the page shows the new line, without a restart.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md), image: [hot-reload.gif](../../../docs/images/hot-reload.gif)
 - **7.14** Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample
-  - Do: Run **Terminal: Kill the Active Terminal Instance**.
+  - Do: Run **Terminal: Kill All Terminals**.
   - Expect: dotnet watch and the app end; port 5184 is free.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 - **7.18** Shop.Web with dotnet watch again, its page in VS Code's browser beside Index.cshtml (the site's hotreload image)
@@ -582,6 +730,78 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **7.22** Clean-up: System.ArgumentNullException unticked again (the choice is kept for the workspace), the search empty
   - Do: (untick **System.ArgumentNullException**, empty **Search**, close the tab)
   - Expect: No exception type is checked.
+- **7.30** The status bar picker: Shop.Web with its https launch profile
+  - Do: Click **Shop.Web: http** in the status bar, pick **Shop.Worker**; click it again, pick **Shop.Web**, then **https**.
+  - Expect: The item says Shop.Web: https.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.31** A class library as startup project (#135): Set as Startup Project on Shop.Core and Shop.Core.Tests; the picker marks Shop.Core
+  - Do: Right-click **Shop.Core.Tests**, then **Shop.Core**; on Shop.Core click **Set as Startup Project**; right-click it again; click the status bar item; **Escape**.
+  - Expect: Both menus offer Set as Startup Project (the library keeps Pack, has no Debug and no launch settings); the item says Shop.Core; its menu no longer offers it; the picker marks Shop.Core current.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.32** F5 and Ctrl+F5 on the class library: Visual Studio's "cannot be started directly", nothing built or started
+  - Do: Press **F5**, **OK**; press **Ctrl+F5**, **OK**.
+  - Expect: Each time a dialog: "A project with an Output Type of Class Library cannot be started directly ..."; no build, no debug session.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.33** Clean-up: Shop.Web: http the startup project again, Shop.Core's build output back, launch.json and tasks.json as in the sample
+  - Do: (Shop.Web with its http profile picked in the status bar; the sample's launch.json and tasks.json)
+  - Expect: The status bar says Shop.Web: http.
+- **7.40** Configure Startup Projects: Single startup project set to Shop.Worker in the tab's dropdown
+  - Do: Right-click **Contoso** > **Configure Startup Projects...**; pick **Shop.Worker** under **Single startup project**.
+  - Expect: launch.json gets the Startup configuration for Shop.Worker; the status bar says Shop.Worker.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.41** A shared profile: Shop.Web Start (https), Shop.Worker Start without debugging moved up, Share profile, Apply
+  - Do: Click **Multiple startup projects**, **New profile**; Shop.Web **Start** with **https**, Shop.Worker **Start without debugging**, **Move up** until it is above Shop.Web; tick **Share profile**; **Apply**.
+  - Expect: Contoso.slnLaunch has the profile Startup in Visual Studio's format (Shop.Worker first, paths with backslashes); launch.json gets the Startup compound; "Unsaved changes" goes away.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.42** A second profile: a name taken (in another case) or empty is refused; "Mine", unshared, goes to Contoso.slnLaunch.user
+  - Do: **New profile**, name it **startup**, then nothing, then **Mine**; Shop.Api **Start**; **Apply**.
+  - Expect: "A profile with this name exists." and "Give the profile a name." with Apply disabled; Mine goes to Contoso.slnLaunch.user, the list says "user file".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.43** The shared profile renamed keeps its projects; Delete removes Mine from its file
+  - Do: Select **Startup**, rename it **Web and Worker**, **Apply**; select **Mine**, **Delete**.
+  - Expect: Contoso.slnLaunch has Web and Worker with its two projects; Mine is gone from Contoso.slnLaunch.user.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.44** The Single radio goes back to the single startup project
+  - Do: Click **Single startup project**.
+  - Expect: launch.json has the single Startup configuration (Shop.Worker) again, no compound.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.45** Clean-up: no startup profile; Shop.Web: http the startup project; launch.json and tasks.json as in the sample
+  - Do: (the profile files deleted; Shop.Web with http picked in the status bar; the sample's launch.json and tasks.json)
+  - Expect: The status bar says Shop.Web: http.
+- **7.60** F5 starts Shop.Web with its launch profile http: port 5184, Development (its output in the Debug Console)
+  - Do: Set **shinobi.debug.console** to **internalConsole**; press **F5**.
+  - Expect: Shop.Web answers on http://localhost:5184 (not on 5000); the Debug Console says "Hosting environment: Development" and "Now listening on: http://localhost:5184".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.61** Stop (the debug toolbar's button) ends Shop.Web; clean-up: the sample's settings, launch.json and tasks.json
+  - Do: Click **Stop** in the debug toolbar; set **shinobi.debug.console** back.
+  - Expect: Port 5184 is free again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.70** Attach to Process with nothing of the solution running: "Start the app first, then attach"
+  - Do: Build Shop.Web (`dotnet build`); run **.NET: Attach to Process...**.
+  - Expect: A message says to start the app first (no build server, compiler or language server is offered).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.71** Shop.Web runs as its apphost and as dotnet Shop.Web.dll, Aaa.Other (no project of the solution) beside them; a breakpoint in IndexModel.OnGet
+  - Do: Start Shop.Web's output twice outside VS Code (`Shop.Web` and `dotnet Shop.Web.dll`, each on its own port) and a renamed copy Aaa.Other; open **Index.cshtml.cs**, **F9** on line 11.
+  - Expect: The three programs answer; a breakpoint on OnGet's closing brace.
+- **7.72** .NET: Attach to Process... lists both Shop.Web processes with port, project and command line, the solution's first, no tooling
+  - Do: Run **.NET: Attach to Process...**.
+  - Expect: Shop.Web (pid N) :port twice, with Shop.Web as description and the command line below; Aaa.Other after them without a project; no build server, MSBuild, compiler or language server.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.73** Typing the pid of a process leaves it (and only rows whose command line holds the number)
+  - Do: Type the apphost's pid into the picker.
+  - Expect: Its row stays; every row left has the number.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.74** Picking the apphost attaches; the breakpoint stops a request, Continue answers it, Disconnect leaves the app running
+  - Do: Type the apphost's port, **Enter**; request its page; **F5**; click **Disconnect**.
+  - Expect: A debug session with Disconnect (not Stop); the request waits at the breakpoint in IndexModel.OnGet, then answers 200; after Disconnect the app still answers.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.75** The Solution Explorer toolbar's Start arrow > Attach to Process... opens the same picker
+  - Do: Click the arrow next to the Solution Explorer toolbar's **Start** > **Attach to Process...**; **Escape**.
+  - Expect: The picker lists both Shop.Web processes.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.76** Clean-up: the three programs stopped, no breakpoint
+  - Do: (the programs stopped; **Debug: Remove All Breakpoints**)
+  - Expect: Nothing answers on their ports; no breakpoint.
 
 ### Chapter 8: Web and data
 
@@ -869,6 +1089,21 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: Its row ends in "..."; the tooltip shows the full name.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **10.8** A burst of changes from outside (files created, deleted, rewritten, a folder renamed, Order.cs edited): the tree shows the disk
+  - Do: Expand **Shop.Core** > **Orders** and **Pricing** > **Discounts**, open **Order.cs**; from outside: 40 files and a folder Batch of 20 created in Orders, 10 deleted, 10 rewritten, Discounts renamed to Rebates, Order.cs edited, Shop.Api's Catalog/Temp.cs deleted.
+  - Expect: Orders, Batch, Pricing, Rebates and Shop.Api > Catalog show exactly the files on disk; the editor shows the new text of Order.cs.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **10.9** The Error List after builds with files written, fixed and deleted from outside
+  - Do: From outside write Orders/Broken.cs and Orders/Doomed.cs with an error each; **Ctrl+Shift+B**; open both, fix Broken.cs and delete Doomed.cs from outside; **Ctrl+Shift+B**.
+  - Expect: The first build lists both errors and the two warnings; the second succeeds and the Error List lists only the two warnings.
+  - docs: [error-list.md](../../../docs/error-list.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **10.10** A Directory.Build.props edited from outside above a project under build/, packages/ and other/: the linked file shows (#75)
+  - Do: Add projects build/_build, packages/Lib and other/Fresh to Contoso.slnx, each with a Directory.Build.props above it; edit each props file from outside to link a file into its project.
+  - Expect: Each linked file shows in its project without a reload (the watchers no longer skip folders named build or packages).
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ### Chapter 11: The UI sweep
 
@@ -964,6 +1199,42 @@ Each starts in a folder of its own (not this one).
   - Expect: Db has the database icon, web.client the braces, docker-compose and Shared the plain project icon; Db shows Tables/Customer.sql, web.client src/main.js and package.json, no Dependencies.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md), image: [any-project-types.png](../../../docs/images/any-project-types.png)
 
+### Blazor WebAssembly: F5 debugs the browser's code (both C# extensions) (S-blazor)
+
+<a id="s-blazor"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: nothing: the steps' own VS Codes are closed.
+
+- **S-blazor.1** The apps from dotnet new: WasmApp (standalone) and WebApp with WebApp.Client, a counter that ticks, profiles on 5297-5299
+  - Do: `dotnet new blazorwasm` and `dotnet new blazor -int WebAssembly` in one Blazor.slnx; Counter.razor ticks by Greeter.Next.
+  - Expect: The solution restores.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.2** CI on Linux: the browser starts and opens its DevTools port (Edge's sandbox helper set up as its package does)
+  - Do: (the runner's Edge started as the JavaScript debugger starts it)
+  - Expect: Its DevTools port answers.
+- **S-blazor.3** Microsoft's C# extension: Set as Startup Project on WasmApp with its profile "other" writes a blazorwasm entry
+  - Do: Open Blazor with Microsoft's C# extension; right-click **WasmApp** > **Set as Startup Project**, pick **other**.
+  - Expect: launch.json's Startup: type blazorwasm, the profile other with http://localhost:5299/counter, a Chromium browser, WasmApp's project.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.4** F5 on WasmApp stops in the browser's Counter.razor and Greeter.cs; Stop ends the app
+  - Do: Breakpoints in Counter.razor (Greeter.Next) and Greeter.cs; **F5**; **F5** at the first stop; **Debug: Stop**.
+  - Expect: The debugger stops in both, in the browser's code; Stop frees port 5299.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.5** Ctrl+F5 starts WasmApp without the debugger: port 5299, the page in the default browser, no stop
+  - Do: Press **Ctrl+F5**; **Debug: Stop**.
+  - Expect: The app answers on 5299; the default browser gets http://localhost:5299/counter; the breakpoints do not stop it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.6** The Blazor Web App: a hosted blazorwasm entry; F5 stops in the server's Program.cs, then in the client's Counter.razor
+  - Do: Right-click **WebApp** > **Set as Startup Project**; breakpoints in WebApp/Program.cs and WebApp.Client's Counter.razor; **F5**, **F5**.
+  - Expect: A hosted blazorwasm entry with the server's URL and the client project; the stops in the server, then in the browser.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.7** The Open VSX C# extension with .NET 11's template (no debugging proxy): a message says why; F5 runs the app without the browser debugger
+  - Do: Open Blazor with the Open VSX C# extension; **Set as Startup Project** on WasmApp, **http**; a breakpoint in Counter.razor; **F5**; **Debug: Stop**.
+  - Expect: "... has no debugging proxy"; launch.json's Startup is dotnet-run; the app answers on 5298 and does not stop.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.8** The Open VSX C# extension with the DevServer: F5 turns csharp.wasm.debug.useVSDbg off and stops in Counter.razor
+  - Do: (WasmApp with the DevServer package) **Set Launch Profile...** / **Set as Startup Project** on WasmApp, **http**; **F5**; **Debug: Stop**.
+  - Expect: The workspace gets "csharp.wasm.debug.useVSDbg": false; the debugger stops in Counter.razor in the browser's code.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
 ### VS Code in Chinese (S-chinese)
 
 <a id="s-chinese"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
@@ -1055,6 +1326,229 @@ Each starts in a folder of its own (not this one).
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 
+### Configurations, platforms and frameworks (S-configurations)
+
+<a id="s-configurations"></a>Starts from the fixture `fixture:configurations`. Leaves: platform/Sample.slnx open with one platform, Release.
+
+- **S-configurations.1** Fw.slnx: Select Framework lists Lib's frameworks; on the SDK's framework the #if NET471 region is inactive
+  - Do: Open the folder (**Fw.slnx** opens); set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK's framework.
+  - Expect: Select Framework lists net471 and the SDK's framework; Which.cs is in Lib (the SDK's framework), its #if NET471 region grey; Lib's Dependencies > Frameworks has Microsoft.NETCore.App.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.2** net471 picked: Which.cs is in Lib (net471), the regions swap; Other.cs opens in net471; Dependencies follow (#53)
+  - Do: **.NET: Select Framework** > **net471**; open **Lib/Other.cs**; expand Lib's **Dependencies**.
+  - Expect: The language status says Lib (net471); the #if NET471 region turns active, the #else grey; Other.cs too; Frameworks loses Microsoft.NETCore.App.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.3** App keeps its framework in the Startup configuration; Auto switches nothing back (#51)
+  - Do: Look at .vscode/launch.json; open **Which.cs**; **.NET: Select Framework** > **Auto**.
+  - Expect: App runs from its own framework's output (no net471); Which.cs stays Lib (net471).
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.4** TreeConfiguration.sln in Debug: DebugOnly.cs and the Debug-only package show, appsettings.Release.json does not
+  - Do: **Open Solution...** > **Browse...** > **tree/TreeConfiguration.sln**; expand **ConfigApp** > **Dependencies** > **Packages** and **appsettings.json**.
+  - Expect: DebugOnly.cs and Microsoft.Extensions.Logging.Debug show; appsettings.Release.json does not.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-configurations.5** Release from the toolbar: the Debug-only file and package go, appsettings.Release.json shows nested; the folders stay open
+  - Do: The toolbar's configuration menu > **Release**.
+  - Expect: DebugOnly.cs and the package are gone, appsettings.Release.json shows under appsettings.json, Program.cs and Dependencies stay; the view says Release.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-configurations.6** Debug again: back as before (cached per configuration)
+  - Do: The toolbar's configuration menu > **Debug**.
+  - Expect: DebugOnly.cs and the package are back, appsettings.Release.json is gone, within seconds.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-configurations.12** The grid's Platform column: App set to x64 under Debug|Any CPU builds into App/bin/x64/Debug
+  - Do: Open **GridPlatform.slnx**; in the Configuration Manager set **App**'s Platform to **x64**; `dotnet build` in Debug|Any CPU.
+  - Expect: The solution maps App to x64 under Debug|Any CPU; App builds into bin/x64/Debug, Lib stays Any CPU.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.13** [slnx] A project's own platforms (#143): <New...> x64, a build in Debug|x64, <Edit...> Rename and Remove
+  - Do: Open **ProjectPlatforms.slnx**; App's Platform dropdown > **<New...>** > **OK**; `dotnet build` in Debug|x64; **<Edit...>**: rename x64 to ARM64, remove it, **Close**.
+  - Expect: App.csproj gets <Platforms>AnyCPU;x64</Platforms> and a copy of the Debug|AnyCPU group; the solution maps App to x64 under Debug|x64 and the build writes a 64-bit App; the rename and the removal follow in both files; the last platform cannot be removed.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.14** [sln] A project's own platforms (#143): <New...> x64, a build in Debug|x64, <Edit...> Rename and Remove
+  - Do: Open **ProjectPlatforms.sln**; App's Platform dropdown > **<New...>** > **OK**; `dotnet build` in Debug|x64; **<Edit...>**: rename x64 to ARM64, remove it, **Close**.
+  - Expect: App.csproj gets <Platforms>AnyCPU;x64</Platforms> and a copy of the Debug|AnyCPU group; the solution maps App to x64 under Debug|x64 and the build writes a 64-bit App; the rename and the removal follow in both files; the last platform cannot be removed.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.15** [slnx] The solution lists with project entries (#145, #146): add, rename the active one, refusals, a project's own configuration
+  - Do: Open **SolutionLists.slnx**; add the platform x64; rename the active platform and configuration; try the names "release" and "A;B"; add Staging; App's **<New...>** and **<Edit...>** configuration; Lib's **<New...>** platform.
+  - Expect: App gets x64, Lib (its <Platforms> under a condition) is left alone; renamed active ones stay active; the refusals show in the tab's message; a project's configuration without "Create new solution configurations" maps only that row; Lib's platform is refused.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.16** [sln] The solution lists with project entries (#145, #146): add, rename the active one, refusals, a project's own configuration
+  - Do: Open **SolutionLists.sln**; add the platform x64; rename the active platform and configuration; try the names "release" and "A;B"; add Staging; App's **<New...>** and **<Edit...>** configuration; Lib's **<New...>** platform.
+  - Expect: App gets x64, Lib (its <Platforms> under a condition) is left alone; renamed active ones stay active; the refusals show in the tab's message; a project's configuration without "Create new solution configurations" maps only that row; Lib's platform is refused.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.7** Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar's menu lists the platforms
+  - Do: **Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar's configuration menu.
+  - Expect: The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.8** .NET: Select Solution Platform... lists them; x64 makes the title Debug | x64; Release from the toolbar Release | x64
+  - Do: **.NET: Select Solution Platform...** > **x64**; the toolbar's menu > **Release**.
+  - Expect: Any CPU (current) and x64 listed; the title says "Debug | x64", the menu checks x64; then "Release | x64".
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.9** Pack under Release|x64: App into bin/x64/Release, Lib in what the solution maps it to (bin/Debug)
+  - Do: Right-click **App** > **Pack**; right-click **Lib** > **Pack**.
+  - Expect: App.1.0.0.nupkg in bin/x64/Release (the message names it), Lib.1.0.0.nupkg in bin/Debug.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.10** F5 runs what the solution maps the configuration and platform to (Release|x64, then Debug|x64)
+  - Do: Make App and Lib console apps; set each as the startup project and press **F5** under Release|x64; the toolbar's menu > **Debug**; F5 on App.
+  - Expect: Release|x64: App runs from bin/x64/Release, Lib (mapped to Debug|Any CPU) from bin/Debug; Debug|x64: App from bin/x64/Debug.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-configurations.11** With one platform left in Sample.slnx the title and the menu name no platform
+  - Do: Take x64 out of Sample.slnx (from outside).
+  - Expect: The title says Release without a platform; the menu lists no platform.
+  - docs: [building.md](../../../docs/building.md)
+
+### Where the console goes, with Microsoft's debugger (vsdbg) (S-debug-console)
+
+<a id="s-debug-console"></a>Starts from the fixture `fixture:debug-console`. Leaves: Hello, nothing running, shinobi.debug.console internalConsole.
+
+- **S-debug-console.1** Hello the startup project: launch.json's Startup configuration has "console": "integratedTerminal"; a breakpoint in its loop
+  - Do: Right-click **Hello** > **Set as Startup Project**; open **Program.cs**, **F9** on the `// breakpoint` line.
+  - Expect: launch.json's Startup configuration has "console": "integratedTerminal"; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.2** integratedTerminal (the default): F5 stops at the breakpoint; the output is in a VS Code terminal; Stop ends it
+  - Do: Press **F5**; look at the Variables view and the terminal (or the Debug Console); **Debug: Stop**.
+  - Expect: The debugger stops at the breakpoint (counter in Variables); HELLO-CONSOLE-MARKER in a VS Code terminal; Stop ends the app.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.3** externalTerminal: the setting rewrites launch.json; F5: the output is in no VS Code terminal
+  - Do: Set **shinobi.debug.console** to **externalTerminal**; **Terminal: Kill All Terminals**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "externalTerminal"; the marker is in no VS Code terminal (an external one has the app).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.4** externalTerminal on Linux: VS Code started terminal.external.linuxExec
+  - Do: (the external terminal stand-in's log)
+  - Expect: It was called with bash -c and vsdbg's launcher.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.5** externalTerminal on Windows: the app has a console window of its own, no shell on it, input not redirected
+  - Do: (started.json of the externalTerminal run, the process table)
+  - Expect: GetConsoleWindow is not 0; no pwsh, cmd or bash on the app's console; input and output not redirected.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.6** externalTerminal with Ctrl+F5, Debug > Start New Instance and a startup profile: Hello starts each way, the output in no VS Code terminal
+  - Do: Press **Ctrl+F5**, then **Debug** > **Start New Instance** on Hello, then select the startup profile "Hello only" and **F5**; stop each.
+  - Expect: Each start runs Hello (the debugged ones stop at the breakpoint, Ctrl+F5 does not); the marker is in no VS Code terminal.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.7** The three ways on Linux: the external terminal is started each time
+  - Do: (the external terminal stand-in's log)
+  - Expect: One call per start.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.8** The three ways on Windows: the app has a console window of its own each time
+  - Do: (started.json of each start)
+  - Expect: GetConsoleWindow is not 0.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.9** internalConsole: the output in the Debug Console, the input redirected, Console.ReadLine gets nothing
+  - Do: Set **shinobi.debug.console** to **internalConsole**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "internalConsole"; HELLO-CONSOLE-MARKER in the Debug Console; ReadLine returns null or keeps waiting.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
+### Where the console goes, with the Open VSX debugger (netcoredbg) (S-debug-console-open-vsx)
+
+<a id="s-debug-console-open-vsx"></a>Starts from the fixture `fixture:debug-console`. Leaves: Hello, nothing running, shinobi.debug.console internalConsole.
+
+- **S-debug-console-open-vsx.1** Hello the startup project: launch.json's Startup configuration has "console": "integratedTerminal"; a breakpoint in its loop
+  - Do: Right-click **Hello** > **Set as Startup Project**; open **Program.cs**, **F9** on the `// breakpoint` line.
+  - Expect: launch.json's Startup configuration has "console": "integratedTerminal"; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.2** integratedTerminal (the default): F5 stops at the breakpoint; netcoredbg puts the output in the Debug Console; Stop ends it
+  - Do: Press **F5**; look at the Variables view and the terminal (or the Debug Console); **Debug: Stop**.
+  - Expect: The debugger stops at the breakpoint; HELLO-CONSOLE-MARKER in the Debug Console (netcoredbg ignores "console"), input and output redirected; Stop ends the app.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.3** externalTerminal: the setting rewrites launch.json; F5: the output is in no VS Code terminal
+  - Do: Set **shinobi.debug.console** to **externalTerminal**; **Terminal: Kill All Terminals**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "externalTerminal"; the marker is in no VS Code terminal but in the Debug Console (netcoredbg).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.4** externalTerminal on Linux: netcoredbg starts no external terminal
+  - Do: (the external terminal stand-in's log)
+  - Expect: It was never called.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.6** externalTerminal with Ctrl+F5, Debug > Start New Instance and a startup profile: Hello starts each way, the output in no VS Code terminal
+  - Do: Press **Ctrl+F5**, then **Debug** > **Start New Instance** on Hello, then select the startup profile "Hello only" and **F5**; stop each.
+  - Expect: Each start runs Hello (the debugged ones stop at the breakpoint, Ctrl+F5 does not); the marker is in no VS Code terminal.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.7** The three ways on Linux: netcoredbg starts no external terminal
+  - Do: (the external terminal stand-in's log)
+  - Expect: No call.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.9** internalConsole: the output in the Debug Console, the input redirected, Console.ReadLine gets nothing
+  - Do: Set **shinobi.debug.console** to **internalConsole**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "internalConsole"; HELLO-CONSOLE-MARKER in the Debug Console; ReadLine returns null or keeps waiting.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.10** #192: netcoredbg without the execute permission (a copy of the extension, in a VS Code of its own): the message, Fix It, F5 starts the app
+  - Do: Start VS Code with a copy of the Open VSX C# extension whose netcoredbg is not executable; click **Fix It**; press **F5**.
+  - Expect: At the activation: "... (netcoredbg) is not executable", naming the file, with Fix It and Learn More; Fix It makes only that file executable and says so; F5 starts the app.
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+- **S-debug-console-open-vsx.11** #192 on macOS: the installed netcoredbg lacks the execute permission; after Fix It the message says F5 may still start nothing
+  - Do: (the step before, on macOS)
+  - Expect: The message names Microsoft's C# extension and does not say "Start debugging again".
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+
+### Start with dotnet watch (Hot Reload) (S-dotnet-watch)
+
+<a id="s-dotnet-watch"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with the edited page, nothing running.
+
+- **S-dotnet-watch.1** The page shows a Razor string, a C# string and its process id; the profiles on free ports; Shop.Web: http the startup project
+  - Do: (Index.cshtml and IndexModel get the three values; launchSettings.json the ports of the run, launchBrowser on)
+  - Expect: The status bar says Shop.Web: http.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.2** Debug > Start with dotnet watch (Hot Reload): the watch process with its command line, the terminal with the flame, the page
+  - Do: Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)**.
+  - Expect: A terminal "Shop.Web (watch)" with the flame icon runs `dotnet watch run --project ...Shop.Web.csproj --launch-profile http --non-interactive --configuration Debug --framework ...`; the page shows Razor one and Code one.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.3** The profile's launchBrowser opened the browser on its URL (Linux: the stand-in xdg-open)
+  - Do: (the stand-in browser's log)
+  - Expect: It was asked to open the http profile's URL.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.4** A Razor edit and a C# edit saved: applied while it runs, the same process
+  - Do: Change "Razor one" to "Razor two" in Index.cshtml, then "Code one" to "Code two" in Index.cshtml.cs, saving each.
+  - Expect: The terminal says each was applied; the page shows both; the same process serves it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.5** A rude edit (a parameter type changed) restarts the app; the same dotnet watch runs on
+  - Do: Change `Greeting(int n)` to `Greeting(long n)` and save.
+  - Expect: A new process serves the page with the edits; the same dotnet watch.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.6** Keys reach dotnet watch in its terminal: typed text changes nothing, Ctrl+R restarts the app
+  - Do: Click into the terminal; type `abc`, **Backspace**, **Enter**; press **Ctrl+R**.
+  - Expect: The same app answers after the typing; Ctrl+R starts a new process; dotnet watch runs on.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.7** Started again: the previous dotnet watch ends, a new app, one terminal
+  - Do: Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)** again.
+  - Expect: A new dotnet watch and app; one terminal "Shop.Web (watch)".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.8** Release in the configuration dropdown: dotnet watch runs the Release build
+  - Do: Pick **Release** in the Solution Explorer's configuration dropdown; start with dotnet watch again; then **Debug** again.
+  - Expect: `--configuration Release` and `-property:EnableHotReloadInRuntimeConfigDevFile=true` (#72); the app from bin/Release.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.9** Closing the terminal ends dotnet watch and the app, the port is free
+  - Do: Run **Terminal: Kill the Active Terminal Instance** on "Shop.Web (watch)".
+  - Expect: No "(watch)" terminal, no dotnet watch or Shop.Web process of this copy; the port is free.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.10** Ctrl+C in the terminal ends dotnet watch and the app and closes the terminal, without a failure message (#66, #152)
+  - Do: Start with dotnet watch; press **Ctrl+C** in its terminal.
+  - Expect: The terminal closes without "dotnet watch exited with code" or a crash notification; nothing is left; the port is free.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.11** A failed start (a global.json asking for a missing SDK) keeps its terminal with the reason; a key closes it (#66)
+  - Do: Put a global.json asking for SDK 99.0.100 into Shop.Worker; start Shop.Worker with dotnet watch; press **Enter** in its terminal.
+  - Expect: The terminal "Shop.Worker (watch)" stays with dotnet's reason and "dotnet watch exited with code N. Press any key to close the terminal."; no notification; the key closes it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.12** A file added to wwwroot: dotnet watch's crash is named, Start Again starts it again (#152)
+  - Do: Start with dotnet watch; change wwwroot/css/site.css, then add a new .css next to it; click **Start Again** in the notification.
+  - Expect: When dotnet watch crashes on the added file (dotnet/sdk#55335) a notification names the cause with Start Again, which starts the same run again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.13** .NET: Start with dotnet watch (Hot Reload) from the palette runs the startup project
+  - Do: Run **.NET: Start with dotnet watch (Hot Reload)**; close its terminal.
+  - Expect: dotnet watch runs Shop.Web with --launch-profile http in "Shop.Web (watch)".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.14** From the palette with the https profile: the HTTPS development certificate is checked
+  - Do: Make **https** the startup profile; run **.NET: Start with dotnet watch (Hot Reload)**.
+  - Expect: dotnet watch runs with --launch-profile https; the log says the certificate was checked (a missing or untrusted one brings Trust Certificate).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.15** From the palette without a startup project: a pick of the startable projects
+  - Do: Empty launch.json's configurations; run **.NET: Start with dotnet watch (Hot Reload)**, pick **Shop.Web**.
+  - Expect: No startup project in the status bar; the pick lists Shop.Web and Shop.Worker, not Shop.Core; Shop.Web runs with its first profile.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.16** A .NET Framework project (net48, in a VS Code of its own): dotnet watch cannot hot reload it
+  - Do: Open the net-framework fixture; right-click **Legacy.App** > **Debug** > **Start with dotnet watch (Hot Reload)**.
+  - Expect: "Legacy.App targets .NET Framework (net48), which dotnet watch cannot hot reload"; no watch terminal or process.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.17** Clean-up: nothing of this copy runs
+  - Do: (every terminal killed)
+  - Expect: No dotnet watch or Shop.Web process of this copy.
+
 ### Entity Framework 6 (S-ef6)
 
 <a id="s-ef6"></a>Starts from a copy of `src/__fixtures__/entity-framework-6` in a folder named `Shop6`. Leaves: Shop6 built, no migrations.
@@ -1067,6 +1561,171 @@ Each starts in a folder of its own (not this one).
   - Do: Expand **Shop6**; right-click **Shop.Ef6** > **Entity Framework** > **Enable Migrations...**.
   - Expect: The form finds Shop.Ef6.ShopContext; the command line runs `dotnet exec ... ef6.dll migrations enable` of the EntityFramework package.
   - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6), image: [entity-framework-6-enable-migrations.png](../../../docs/images/entity-framework-6-enable-migrations.png)
+
+### .http files and Endpoints Explorer on TodoApi, My.Api and Hooks (S-endpoints)
+
+<a id="s-endpoints"></a>Starts from the fixture `fixture:endpoints`. Leaves: TodoApi.http, Hooks.http and the requests in My.Api.http generated; the environment other chosen; TodoApi stopped.
+
+- **S-endpoints.1** The test server; requests.http, http-client.env.json, launchSettings.json and the user secret with this run's ports
+  - Do: Serve requests locally; write requests.http and its environments next to TodoApi, and TodoApi's user secret Api:Key.
+  - Expect: The files are there; the Solution Explorer shows TodoApi.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.2** A .http file opened and left for the Command Palette at once still gets its "Send request" lenses (#182), twice
+  - Do: Open first.http with Quick Open and press Ctrl+Shift+P at once; then the same with second.http.
+  - Expect: Each file shows its "Send request" lenses while the Command Palette is open.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.4** requests.http: HTTP language, a lens per request, highlighting, the status bar's environment dev
+  - Do: Open TodoApi/Requests/requests.http.
+  - Expect: The status bar says HTTP and the environment dev; each request has a "Send request" lens; GET, HostAddress and ### are coloured.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.5** Send request: the GET with file, $shared, environment and .user variables; the response tab beside it
+  - Do: Click **Send request** above the first request.
+  - Expect: The server gets GET /echo?n=7 with dev's Tag, $shared's Shared and the .user file's UserOnly; the response tab "Response requests.http" shows the status, a header, the indented body and what was sent.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.6** Send request: the POST with a body and request variables of the GET
+  - Do: Click **Send request** above the POST.
+  - Expect: The body has the file variable; X-Token is the GET's response token (JSONPath), X-First-Accept the GET's Accept header.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.7** HTTP: Send Request at the cursor: every dynamic variable, a user secret, XPath and header request variables
+  - Do: Put the cursor on the requests to /headers, /xml and /dynamic and run **HTTP: Send Request** for each.
+  - Expect: The /dynamic request carries $guid, $timestamp, $datetime, $localDatetime, $processEnv, $dotenv, a response header, XPath values and the user secret Api:Key.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.8** The response views: text, binary, gzip, a redirect followed, an empty 204
+  - Do: Send the requests to /text, /png, /gzip, /redirect and /empty.
+  - Expect: Text as it came, a binary body as its size and type, gzip unpacked and indented, the redirect followed, 204 with 0 bytes.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.9** Errors: an undefined variable, a request variable not sent yet, an unsupported secret provider; an unreachable host
+  - Do: Send the request with {{undefinedThing}}, the one that uses notyet's response, the one with the AzureKeyVault secret, and the one to a closed port.
+  - Expect: The first three say why and send nothing; the unreachable host's reason (ECONNREFUSED) is in the response tab.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.10** Cancelling a request: the progress notification's Cancel
+  - Do: Send the request to /hang and click **Cancel** on its notification.
+  - Expect: The notification names the request; Cancel ends it and no response shows.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.11** The environment picker: both files' environments and No environment; a .rest file sent with the chosen one
+  - Do: Click the environment in the status bar, pick **No environment**, send; pick **mine**; open other.rest and send it.
+  - Expect: dev (current), other, mine, No environment; without one only $shared is there; other.rest is HTTP with its lens and is sent with mine's values into its own response tab.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.12** The Problems panel names only the undefined variable
+  - Do: Open the Problems panel.
+  - Expect: One problem: undefinedThing is not defined in the .http file.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.13** HTTP: Send Request and Select Environment are not offered in the response tab or a C# file
+  - Do: Focus the response tab, then Program.cs, and type HTTP: in the Command Palette.
+  - Expect: Neither command is offered; nothing is sent; no environment in the status bar for C#.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.14** Endpoints Explorer: Focus on Endpoints Explorer View; the endpoints of every web project; a click opens the code
+  - Do: Run **Endpoints Explorer: Focus on Endpoints Explorer View** and click /todos/{id:int} GET.
+  - Expect: Hooks, My.Api and TodoApi in name order with every endpoint kind (MapGroup chains, controllers, AcceptVerbs, ~/, no [NonAction], no class library); the click opens Program.cs at line 10.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.15** Generate Request: a new TodoApi.http, then into it open, then open and edited
+  - Do: **Generate Request** on /todos/ POST, /todos/{id:int} GET, /api/WeatherForecast/{city} GET, then type a note in TodoApi.http and generate /todos/ GET.
+  - Expect: TodoApi.http starts with the host from launchSettings.json; route parameters become variables (@id=0, @city=string); with unsaved edits the request goes into the editor, not the file.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.16** Generate Request into the existing My.Api.http (dotted name), and with the + of Hooks' row (host from an environment)
+  - Do: **Generate Request** on /api/v1/items/{id:guid} PATCH; then the **+** of /hooks POST.
+  - Expect: The request goes after My.Api.http's own, with its @My.Api_HostAddress; Hooks.http has no host line (an environment defines Hooks_HostAddress).
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.17** Endpoints Explorer follows a changed .cs file; the refresh button
+  - Do: Add a MapDelete to Hooks/Program.cs; click **Refresh**.
+  - Expect: /hooks/{id} DELETE shows; after Refresh the list is there again.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.18** The generated requests against the running TodoApi (dotnet run)
+  - Do: Run TodoApi and send the generated GET requests from TodoApi.http.
+  - Expect: The todos (200), the app's 404 for @id=0, and the controller's answer for {{city}}.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.19** The chosen environment is kept for the workspace across Developer: Reload Window
+  - Do: Pick **other**, run **Developer: Reload Window**, open other.rest and send it.
+  - Expect: The status bar still shows other and the request carries other's Tag.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.20** Clean-up: TodoApi and the test server stopped
+  - Do: Stop TodoApi and the local server.
+  - Expect: Nothing listens on their ports any more.
+
+### Exception Settings in Chinese (S-exceptions-chinese)
+
+<a id="s-exceptions-chinese"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app in Chinese, the tab closed.
+
+- **S-exceptions-chinese.1** Ctrl+Alt+E opens the tab with its Chinese texts; the row's context menu in Chinese
+  - Do: In VS Code in Chinese press **Ctrl+Alt+E**; right-click **System.InvalidOperationException**.
+  - Expect: The tab, its columns and buttons in Chinese; the row's menu in Chinese.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
+### Exception Settings with the Open VSX debugger (netcoredbg) (S-exceptions-netcoredbg)
+
+<a id="s-exceptions-netcoredbg"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app, nothing running, the exception settings as they came.
+
+- **S-exceptions-netcoredbg.1** Demo built; Ctrl+Alt+E and .NET: Exception Settings open the tab, a second call the same tab; Visual Studio's columns, the note names the debugger
+  - Do: Build **Demo.slnx**; press **Ctrl+Alt+E**, close the tab; run **.NET: Exception Settings** twice more.
+  - Expect: One tab Exception Settings: Break When Thrown, Exception, Additional Actions; the note names netcoredbg.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.2** Every type continuing when user-unhandled: F5 runs without a stop; Break When Thrown set while it runs stops from the next throw
+  - Do: Right-click **Common Language Runtime Exceptions** > **Continue When Unhandled in User Code**; **F5**; tick **System.InvalidOperationException**.
+  - Expect: The app runs without a stop; from the next throw it stops on InvalidOperationException only; the root row shows a dash.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.3** User-unhandled per type: every type breaking, all but Demo.OrderException ("!" condition), only Demo.OrderException (a list)
+  - Do: Stop; untick InvalidOperationException; **Add** Demo.OrderException and untick it; set the category back to breaking; F5 each time after switching **Continue When Unhandled in User Code** on Demo.OrderException, then on the others.
+  - Expect: Both swallowed exceptions stop, the caught one not; then only NotSupportedException; then only Demo.OrderException.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.4** The next F5 applies the window from the first throw; All Exceptions in the Breakpoints section during the session
+  - Do: Tick InvalidOperationException; **F5**; while stopped tick **All Exceptions** in the Breakpoints section, continue; then clear it again.
+  - Expect: The first stop is InvalidOperationException, Demo.OrderException stops as user-unhandled; with All Exceptions every type stops; cleared, the window's choices again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.5** From an exception stop: the Call Stack's Don't Break on This Exception Type and Break When This Exception Type Is Thrown
+  - Do: Stopped on InvalidOperationException: right-click the top frame in **Call Stack** > **Don't Break on This Exception Type**; stopped on Demo.OrderException: **Break When This Exception Type Is Thrown**, later **Don't Break** again.
+  - Expect: The window follows each choice (and selects the stopped type's row); the next stops follow the window.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.6** Reload Window keeps the settings
+  - Do: Tick InvalidOperationException; run **Developer: Reload Window**; open the tab again.
+  - Expect: InvalidOperationException still checked, Demo.OrderException still listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.7** Add (a name with a space refused, a nested type added checked), Delete in the row's menu, Restore to Default (Cancel keeps, Restore clears)
+  - Do: **Add** `not a type`, then `My.Other+Nested`; right-click it > **Delete**; right-click NotSupportedException; **Restore to Default**, **Cancel**; again, **Restore**.
+  - Expect: The name with a space is refused; the nested type comes checked and goes with Delete; a type of the list has no Delete; Restore clears the choices and the added types.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.9** Clean-up: no debug session, the tab closed
+  - Do: (debugging stopped, the editors closed)
+  - Expect: Nothing runs.
+
+### Exception Settings with Microsoft's debugger (vsdbg) (S-exceptions-vsdbg)
+
+<a id="s-exceptions-vsdbg"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app, nothing running, the exception settings as they came.
+
+- **S-exceptions-vsdbg.1** Demo built; Ctrl+Alt+E and .NET: Exception Settings open the tab, a second call the same tab; Visual Studio's columns, the note names the debugger
+  - Do: Build **Demo.slnx**; press **Ctrl+Alt+E**, close the tab; run **.NET: Exception Settings** twice more.
+  - Expect: One tab Exception Settings: Break When Thrown, Exception, Additional Actions; the note names vsdbg.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.2** Every type continuing when user-unhandled: F5 runs without a stop; Break When Thrown set while it runs stops from the next throw
+  - Do: Right-click **Common Language Runtime Exceptions** > **Continue When Unhandled in User Code**; **F5**; tick **System.InvalidOperationException**.
+  - Expect: The app runs without a stop; from the next throw it stops on InvalidOperationException only; the root row shows a dash.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.3** User-unhandled per type: every type breaking, all but Demo.OrderException ("!" condition), only Demo.OrderException (a list)
+  - Do: Stop; untick InvalidOperationException; **Add** Demo.OrderException and untick it; set the category back to breaking; F5 each time after switching **Continue When Unhandled in User Code** on Demo.OrderException, then on the others.
+  - Expect: Both swallowed exceptions stop, the caught one not; then only NotSupportedException; then only Demo.OrderException.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.4** The next F5 applies the window from the first throw; All Exceptions in the Breakpoints section during the session
+  - Do: Tick InvalidOperationException; **F5**; while stopped tick **All Exceptions** in the Breakpoints section, continue; then clear it again.
+  - Expect: The first stop is InvalidOperationException, Demo.OrderException stops as user-unhandled; with All Exceptions every type stops; cleared, the window's choices again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.5** From an exception stop: the Call Stack's Don't Break on This Exception Type and Break When This Exception Type Is Thrown
+  - Do: Stopped on InvalidOperationException: right-click the top frame in **Call Stack** > **Don't Break on This Exception Type**; stopped on Demo.OrderException: **Break When This Exception Type Is Thrown**, later **Don't Break** again.
+  - Expect: The window follows each choice (and selects the stopped type's row); the next stops follow the window.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.6** Reload Window keeps the settings
+  - Do: Tick InvalidOperationException; run **Developer: Reload Window**; open the tab again.
+  - Expect: InvalidOperationException still checked, Demo.OrderException still listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.7** Add (a name with a space refused, a nested type added checked), Delete in the row's menu, Restore to Default (Cancel keeps, Restore clears)
+  - Do: **Add** `not a type`, then `My.Other+Nested`; right-click it > **Delete**; right-click NotSupportedException; **Restore to Default**, **Cancel**; again, **Restore**.
+  - Expect: The name with a space is refused; the nested type comes checked and goes with Delete; a type of the list has no Delete; Restore clears the choices and the added types.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.8** Ctrl+Alt+E in VS Code's own key bindings (Microsoft's VS Code)
+  - Do: Run **Preferences: Open Keyboard Shortcuts**, search `"ctrl+alt+e"`.
+  - Expect: Only .NET: Exception Settings is bound to it.
+  - docs: [keyboard-shortcuts.md](../../../docs/keyboard-shortcuts.md)
+- **S-exceptions-vsdbg.9** Clean-up: no debug session, the tab closed
+  - Do: (debugging stopped, the editors closed)
+  - Expect: Nothing runs.
 
 ### F# compile order (S-fsharp-order)
 
@@ -1092,6 +1751,88 @@ Each starts in a folder of its own (not this one).
   - Do: Click **Report.fs**, Ctrl+click **Geometry**, press **Delete**, answer **Delete**.
   - Expect: One question for the 2 items; Report.fs and Geometry are gone from disk, the .fsproj and the tree.
   - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order)
+
+### gRPC references: the tree, added from a file and a URL, failures and offline packages, Central Package Management, update, remove, an older Google.Protobuf (S-grpc)
+
+<a id="s-grpc"></a>Starts from the fixture `fixture:grpc`. Leaves: the fixture as at the start with Web's older Google.Protobuf raised under Central Package Management.
+
+- **S-grpc.1** The tree: Consumer's Connected Services with its three gRPC references; a hand-written <Protobuf> item, Server -> Both; a WCF reference folder lists first
+  - Do: Expand **Grpc > Consumer > Connected Services**; double-click greet.proto, Enter on money.proto; add a <Protobuf> item to Client.csproj by hand, change it to Both; copy a WCF reference into Consumer.
+  - Expect: Connected Services (plug icon) above Dependencies lists greet.proto (Client), money.proto (None), remote.proto (Client); the files open; Client gets the node, relabelled without a reload; the WCF reference comes first.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+- **S-grpc.2** Add > Service Reference... > gRPC from a file on Client: the packages, the tree, the generated client; the same file again; Remove
+  - Do: On **Client**: **Add > Service Reference...**, **gRPC**, **Browse for .proto File** shared/greet.proto, Client; build; add it again; **Remove gRPC Reference**.
+  - Expect: The Protobuf item with Link="Protos\greet.proto", Google.Protobuf, Grpc.Net.ClientFactory and Grpc.Tools; Connected Services and the linked file in the tree; GreeterClient generated; "already"; Remove asks and takes Connected Services away.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+- **S-grpc.3** gRPC from a URL in a web project; a failed download, an HTML page, Cancel; the package source away and back; Central Package Management
+  - Do: On **Web**: add the greet.proto URL from GitHub; then an address that does not answer, one that sends an HTML page, a slow one cancelled; take the package source away and add on Client, then bring it back and add again; under Central Package Management add on Web.
+  - Expect: Both preselected, Protos/greet.proto with <SourceUrl>, only Grpc.AspNetCore; each failure says why and changes nothing; offline the item is written and the packages failed, online again only the packages are added; under CPM the version goes to Directory.Packages.props.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+- **S-grpc.4** Update and Remove on Consumer's references: Update only on remote.proto, up to date the second time; the wildcard refused; Remove keeps the file
+  - Do: Right-click each reference; **Update gRPC Reference** on remote.proto twice; **Remove gRPC Reference** on money.proto, then on remote.proto.
+  - Expect: Update only on the reference from a URL; the second update says up to date and keeps the time stamp; money.proto's wildcard Contracts\*.proto is named and nothing changes; remote.proto's block leaves Consumer.csproj and the file stays.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+- **S-grpc.5** An older Google.Protobuf (3.20.0) in Web: Raise, Cancel, and under Central Package Management
+  - Do: Add shared/greet.proto to Web while it has Google.Protobuf 3.20.0: answer **Raise to ...**, then (on a fresh copy) **Cancel**, then with the version in Directory.Packages.props.
+  - Expect: It asks to raise Google.Protobuf; Raise sets the version, adds Grpc.AspNetCore and the build succeeds; Cancel adds only the item and says to raise it; under CPM it names Client, which uses it too, and raises the PackageVersion.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+
+### A folder without .NET: a .http file loads the client (lenses, environment, sent), no Endpoints Explorer (S-http-no-dotnet)
+
+<a id="s-http-no-dotnet"></a>Starts from the fixture `fixture:endpoints`. Leaves: notes.http sent once.
+
+- **S-http-no-dotnet.1** The test server; http-client.env.json with its address
+  - Do: Serve requests locally; write http-client.env.json with an environment local whose Base is that address.
+  - Expect: The file is next to notes.http.
+  - docs: [http-files.md#environments](../../../docs/http-files.md#environments)
+- **S-http-no-dotnet.2** A .http file opened and left for the Command Palette at once still gets its lenses (#182): the first, whose opening loads the client, and another
+  - Do: Open first.http with Quick Open and press Ctrl+Shift+P at once; then the same with more.http.
+  - Expect: Each file shows its "Send request" lenses while the Command Palette is open.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-http-no-dotnet.3** notes.http: its lens and the environment local; sent with the environment's value; no Endpoints Explorer
+  - Do: Open notes.http and click **Send request**.
+  - Expect: The status bar shows the environment local; the request reaches the server; the side bar has no Endpoints Explorer.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-http-no-dotnet.4** Clean-up: the test server stopped
+  - Do: Stop the local server.
+  - Expect: Nothing listens on its port any more.
+
+### A folder without a solution: the .http client and Endpoints Explorer; REST Client installed too (S-http-no-solution)
+
+<a id="s-http-no-solution"></a>Starts from the fixture `fixture:endpoints`. Leaves: calls.http sent once.
+
+- **S-http-no-solution.1** The test server; calls.http with its address
+  - Do: Serve requests locally; write calls.http with one request to it.
+  - Expect: calls.http is next to the Api folder.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-http-no-solution.2** REST Client installed too: a hint once, Show REST Client opens its page
+  - Do: With REST Client installed, open calls.http; click **Show REST Client**.
+  - Expect: A hint says REST Client is installed too and how to turn it off (Disable (Workspace)); its page opens; the hint is gone.
+  - docs: [http-files.md#differences-from-visual-studio](../../../docs/http-files.md#differences-from-visual-studio)
+- **S-http-no-solution.3** Without a solution: calls.http is sent; Endpoints Explorer lists the workspace's web project
+  - Do: In calls.http click **Send request**; run **Endpoints Explorer: Focus on Endpoints Explorer View**.
+  - Expect: The request reaches the server; Endpoints Explorer lists Api with /ping GET.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-http-no-solution.4** Clean-up: the test server stopped
+  - Do: Stop the local server.
+  - Expect: Nothing listens on its port any more.
+
+### Inline values while debugging (the Open VSX C# extension) (S-inline-values)
+
+<a id="s-inline-values"></a>Starts from the fixture `fixture:refactorings`. Leaves: the refactorings fixture with Zoo.App a console app, an .editorconfig at the top and in Zoo.App.
+
+- **S-inline-values.1** Zoo.App built; the C# language server loaded the solution; a breakpoint on count++
+  - Do: Build **Zoo.App**; open **Program.cs**, **F9** on `count++;`.
+  - Expect: The C# server loaded the solution; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-inline-values.2** The values in the editor: by default, with debug.inlineValues on and off, and with shinobi.debug.inlineValues off
+  - Do: **Debug: Select and Start Debugging** > **Inline**, four times: with the default settings, `debug.inlineValues` on, off, and `shinobi.debug.inlineValues` off; **F10** at the stop.
+  - Expect: By default count = 41, name = "zebra" and args at the stop, count = 42 after F10, each once; on: once, not twice; off: nothing; ours off: nothing.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-inline-values.3** A new .editorconfig brings the hint once per window; Restart Language Server restarts the C# server
+  - Do: Write an **.editorconfig** next to the solution; click **Restart Language Server**; write another in Zoo.App.
+  - Expect: "Configure severity in Ctrl+. works again after the C# language server restarts." with Restart Language Server, which loads the solution again; the second file brings no hint.
+  - docs: [code-analysis.md](../../../docs/code-analysis.md)
 
 ### Microsoft's C# extension (S-microsoft-csharp)
 
@@ -1208,6 +1949,173 @@ Each starts in a folder of its own (not this one).
   - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick **Convert interface to abstract class...**; Cancel.
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+
+### OpenAPI references: Visual Studio's, added from a URL and a file, configured, updated, removed (S-openapi)
+
+<a id="s-openapi"></a>Starts from the fixture `fixture:openapi`. Leaves: Client without references again, Legacy's weather.json updated.
+
+- **S-openapi.1** The documents served locally; Legacy's SourceUri points at the server
+  - Do: Serve the OpenAPI documents locally and point Legacy's reference at them.
+  - Expect: Legacy.csproj names the local address.
+- **S-openapi.2** Legacy's Connected Services: weather.json (OpenAPI), its menu, double-click opens it, Update from Visual Studio's SourceUri
+  - Do: Expand **Legacy > Connected Services**, open **weather.json (OpenAPI)**, then **Update OpenAPI Reference** on it.
+  - Expect: The menu has Open, Update, Configure, View Generated Code and Remove; the update says "1 schema changed (Forecast)" and Visual Studio's item stays as it was.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.3** Add > Service Reference... > OpenAPI on Client: a web page refused in the form, then petstore.json from the URL
+  - Do: On **Client**: **Add > Service Reference...**, **OpenAPI**; first an address that answers with a web page, then the petstore document's URL, class name PetsClient, **Finish**.
+  - Expect: The web page is refused in the form; then OpenAPIs/petstore.json, the item with SourceUri, NSwag.ApiDescription.Client and Newtonsoft.Json, and Connected Services > petstore.json (OpenAPI) in the tree.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.4** Configure OpenAPI Reference...: the stored values, the namespace changed in place; dotnet build generates the client; View Generated Code
+  - Do: **Configure OpenAPI Reference...** on petstore.json, namespace Client.Pets, **Finish**; build Client; **View Generated Code**.
+  - Expect: The form shows the stored values with the source read-only; the namespace changes in place; the client builds; obj/petstoreClient.cs opens.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.5** Update OpenAPI Reference after the document changed: the added operation named, Show Changes, then up to date
+  - Do: Change the served document (a POST /pets), **Update OpenAPI Reference**, **Show Changes**, update again.
+  - Expect: "1 operation added (POST /pets)", the diff opens, the second update says it is up to date, the client has AddPet.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.6** Add an OpenAPI reference from a YAML file outside the project: the same name refused, linked into OpenAPIs, both clients build
+  - Do: **Add > Service Reference... > OpenAPI**, **File**, **Browse...** api/petstore.json (refused: the name is taken), then api/inventory.yaml as InventoryClient.
+  - Expect: The same name is refused; inventory.yaml is linked into OpenAPIs in the namespace Client.Pets, has no Update, and both clients build.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.7** Remove OpenAPI Reference: the file reference, then the last one (document and NSwag go, Newtonsoft.Json stays)
+  - Do: **Remove OpenAPI Reference** on inventory.yaml, then on petstore.json.
+  - Expect: Each asks first; the last removal deletes the downloaded document and NSwag, keeps Newtonsoft.Json, and Connected Services leaves Client.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.8** Clean-up: the local server stopped
+  - Do: Stop serving the documents.
+  - Expect: Nothing listens on the address any more.
+
+### Configure Service Reference...: every option of the tab through the real dotnet-svcutil (S-service-reference-config)
+
+<a id="s-service-reference-config"></a>Starts from the fixture `fixture:service-reference-config`. Leaves: Catalog updated from the URL, CatalogCli with synchronous methods; Client builds.
+
+- **S-service-reference-config.1** Client > Connected Services open; the WSDL served locally
+  - Do: Expand **Shop > Client > Connected Services**.
+  - Expect: Catalog, CatalogCli and greet.proto (Client) are listed.
+- **S-service-reference-config.2** Configure Service Reference... is on both WCF reference folders, after Update and before Remove; not on Connected Services or the gRPC reference
+  - Do: Right-click Catalog, CatalogCli, Connected Services and greet.proto (Client).
+  - Expect: The two WCF references have Update, Configure Service Reference..., Remove in that order; the other two have no Configure.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.3** The tab opens with the stored values; opened again it is the same tab; Cancel writes nothing
+  - Do: **Configure Service Reference...** on Catalog, again from the menu, change the namespace, **Cancel**.
+  - Expect: Address Catalog.wsdl, namespace Client.Catalog, Internal, List`1 and Dictionary`2, reuse All with Contracts listed; one tab; Cancel closes it and writes nothing.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.4** The address and namespace checks: empty, not http(s), a missing file, an invalid namespace
+  - Do: Clear the address, then ftp://..., then Missing.wsdl and **Finish**; then the namespace Client.1Catalog; **Cancel**.
+  - Expect: Each says what is wrong and Finish is disabled (the missing file: Finish says so); nothing is written.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.5** Finish without dotnet-svcutil: declined, the tab stays; installed, the reference is generated and the client builds
+  - Do: **Finish**, **Cancel** the install question, **Finish** again and **Install for this Repository**.
+  - Expect: Declined: the tab stays usable. Installed: "Service reference Catalog updated", the tab closes, the WCF packages are added, the file keeps its byte order mark, CRLF and other entries, Reference.cs is internal with List<T>, Client builds.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.6** The flags on and off: public classes, synchronous methods, message contracts
+  - Do: Set Public, synchronous operations and message contracts, **Finish**; reopen and clear both, **Finish**.
+  - Expect: ConnectedService.json and Reference.cs follow each change; the client builds both times.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.7** Type reuse: a build that fails stops Finish; All builds first and reuses Product; Specified Contracts; nothing checked is None
+  - Do: Break Contracts/Product.cs and **Finish** (reuse All); fix it, **Finish**; then Specified with Contracts; then Specified with nothing checked.
+  - Expect: The failed build stops Finish (nothing generated); All builds first and reuses Acme.Contracts.Product; Specified stores the Contracts assembly; nothing checked is None and Product is generated.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.8** Collection types: System.Array; the lists offer only what svcutil can load, a stored ObservableCollection`1 stays as a choice and fails
+  - Do: Choose System.Array, **Finish**; then store ObservableCollection`1 by hand, open the lists, **Finish**.
+  - Expect: Arrays instead of List<T>; the lists show the stored type first and the four loadable ones; svcutil fails, the tab stays and says so, nothing changes.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.9** Finish twice runs dotnet-svcutil once
+  - Do: Click **Finish**, press Enter and click **Finish** again at once.
+  - Expect: One "updated" message.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.10** Browse... for a WSDL elsewhere: copied in with the schema it imports
+  - Do: **Browse...** wsdl/Catalog2.wsdl, **Finish**.
+  - Expect: The address is the picked file; stored by its name with the further input; Catalog2.wsdl and Arrays.xsd copied in; Product has Sku.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.11** A URL as the address: the further input dropped, the client from the served WSDL builds
+  - Do: Enter the local server's Catalog.svc?wsdl address, **Finish**.
+  - Expect: inputs holds only the URL; Reference.cs has no Sku; Client builds.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.12** A reference made with the dotnet-svcutil command: its values; Finish keeps dotnet-svcutil.params.json's format
+  - Do: **Configure Service Reference...** on CatalogCli, synchronous operations, **Finish**.
+  - Expect: Namespace Client.CatalogCli without reuse; params.json keeps providerId, version, options; Reference.cs has synchronous methods; Client builds; both references stay in the tree.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.13** Clean-up: the local server stopped
+  - Do: Stop serving the WSDL.
+  - Expect: Nothing listens on the address any more.
+
+### WCF service references: added with the dotnet-svcutil install, updated, a WSDL with schemas, Visual Studio's reference, removed (S-service-references)
+
+<a id="s-service-references"></a>Starts from the fixture `fixture:service-references`. Leaves: SoapClient without references again (its packages stay), CardService's reference updated without the .NET Framework <Reference>.
+
+- **S-service-references.1** The WSDL files to browse for, outside the projects; Services in the Solution Explorer
+  - Do: Keep CardOperations.wsdl and a copy whose types are in imported schemas in a folder outside the solution.
+  - Expect: The Solution Explorer shows Services with CardService and SoapClient.
+- **S-service-references.2** Add > Service Reference... > WCF Web Service on SoapClient from a WSDL file: the dotnet-svcutil install question, the reference generated, the project builds
+  - Do: On **SoapClient**: **Add > Service Reference...**, **WCF Web Service**, **Browse for WSDL File** (CardOperations.wsdl), name CardsApi, namespace SoapClient.CardsApi; answer **Install for this Repository**.
+  - Expect: dotnet-tools.json gets dotnet-svcutil; Connected Services/CardsApi has Reference.cs and ConnectedService.json; the project gets WCFMetadata and the System.ServiceModel packages; it builds.
+  - docs: [connected-services.md#wcf-add](../../../docs/connected-services.md#wcf-add)
+- **S-service-references.3** Update Service Reference on CardsApi: Reference.cs written again, the message says so
+  - Do: **Update Service Reference** on CardsApi.
+  - Expect: "Service reference CardsApi updated"; Reference.cs is newer.
+  - docs: [connected-services.md#wcf-update-and-remove](../../../docs/connected-services.md#wcf-update-and-remove)
+- **S-service-references.4** A WSDL that imports .xsd files (next to it and in a subfolder): added, the schemas copied in their layout, builds, updates
+  - Do: Add CardOperationsXsd.wsdl (its types in Messages.xsd, which imports types/Codes.xsd) as CardsXsd, then **Update Service Reference** on it.
+  - Expect: The client has the operations and the Reference type; the schemas are in the reference folder as laid out; the project builds; the update works.
+  - docs: [connected-services.md#wcf-add](../../../docs/connected-services.md#wcf-add)
+- **S-service-references.5** The reference Visual Studio made (CardService, net471): Update with and without the .NET Framework <Reference>
+  - Do: **Update Service Reference** on CardService's CardOperations; then remove `<Reference Include="System.ServiceModel" />` from CardService.csproj and update again.
+  - Expect: The first update works or says why in the Output; without the <Reference> it works, ConnectedService.json keeps Visual Studio's format and messageContract.
+  - docs: [connected-services.md#wcf-update-and-remove](../../../docs/connected-services.md#wcf-update-and-remove)
+- **S-service-references.6** Remove Service Reference: CardsXsd (not the last one), then CardsApi (Connected Services and WCFMetadata go, the packages stay)
+  - Do: **Remove Service Reference** on CardsXsd, then on CardsApi.
+  - Expect: Each folder goes; after the last one Connected Services and WCFMetadata go, the System.ServiceModel packages stay.
+  - docs: [connected-services.md#wcf-update-and-remove](../../../docs/connected-services.md#wcf-update-and-remove)
+
+### Startup profiles: several startup projects, F5 and Ctrl+F5, switching, without .vscode (S-startup-profiles)
+
+<a id="s-startup-profiles"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: nothing: the steps' own VS Codes are closed.
+
+- **S-startup-profiles.1** Contoso with Shop.Cli (Shop.Web on a free port, a build log, the browser stand-in) in a VS Code of its own; the startup project is Shop.Web
+  - Do: (the sample with Shop.Cli, without Shop.Api and Shop.Storefront; VS Code started on it)
+  - Expect: The status bar says Shop.Web.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.2** Select Startup Profile... is offered once Contoso.slnLaunch exists; picked from the toolbar's Debug dropdown, the profile shows everywhere
+  - Do: Click the status bar item; write **Contoso.slnLaunch** (the profile Web and Cli); click it again; pick **Startup Profile...** in the toolbar's Debug dropdown > **Web and Cli**.
+  - Expect: The picker offers Startup Profile... only with the file; the view title says Debug · Web and Cli, the framework dropdown the profile; launch.json the Startup compound; Run and Debug shows Startup.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.3** F5 on the profile: one build, two sessions, Shop.Web stops at its breakpoint, Shop.Cli runs without a debugger; Shift+F5 ends both
+  - Do: Set breakpoints in Shop.Web's Program.cs and Shop.Cli's loop; **F5**; **F5** again; **Shift+F5**.
+  - Expect: Each project built once; Shop.Web stops at its breakpoint, Shop.Cli runs without a debugger; after Continue Shop.Web answers; Shift+F5 ends both apps.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.4** Ctrl+F5 on the profile: both without a debugger, the browser gets Shop.Web's URL; Shop.Cli killed, Shop.Web runs on
+  - Do: Press **Ctrl+F5**; end Shop.Cli's process; **Stop**.
+  - Expect: Shop.Web answers without stopping, Shop.Cli runs without a debugger, the browser is asked for Shop.Web's URL; after Shop.Cli ends Shop.Web still runs.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.5** Switching between Single and the profile; Set as Startup Project on Shop.Cli; the .slnLaunch deleted
+  - Do: **Select Startup Profile...** > Single: Shop.Web, then the profile; F5 twice; **Set as Startup Project** on Shop.Cli; the profile again; delete Contoso.slnLaunch.
+  - Expect: The title and launch.json follow each choice; F5 on the profile starts both, Run and Debug stays on Startup; with the file deleted Shop.Cli is the startup project again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.6** Ctrl+F5, the toolbar's Start Without Debugging and the project menu's Debug > Start New Instance / Start Without Debugging
+  - Do: **Ctrl+F5**; the Start arrow > **Start Without Debugging**; on Shop.Web **Debug** > **Start New Instance**, then **Start Without Debugging**.
+  - Expect: Shop.Cli runs without a debugger twice; Start New Instance starts Shop.Web in the debugger (its breakpoint stops), Start Without Debugging without.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.7** Launch profile fields typed in the Properties tab's Debug page reach the program
+  - Do: On Shop.Cli **Properties** > **Debug**: **New profile** Run, arguments `--alpha beta`, `MARKER=from-the-tab`; on Shop.Web the App URL; **F5** on each.
+  - Expect: Shop.Cli gets the arguments and MARKER; Shop.Web answers on the new App URL, not on the old one.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.8** Without .vscode: Select Startup Profile... lists only the profile; F5 builds once and starts both
+  - Do: Open Contoso without .vscode and with Contoso.slnLaunch; **.NET: Select Startup Profile...** > Web and Cli; **F5**; **Shift+F5**.
+  - Expect: launch.json is written with the compound; Run and Debug shows Startup only; both projects start after one build.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.9** Without .vscode: a launch.json as 0.1.1 wrote it; picking the profile selects Startup in Run and Debug
+  - Do: Write a launch.json with the 0.1.1 entries, select **Web and Cli: Shop.Web** in Run and Debug; pick the profile again.
+  - Expect: Run and Debug switches to Startup and hides the project entries.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.10** Without .vscode: Single in Configure Startup Projects names Shop.Web; F5 starts it without asking for a debugger
+  - Do: **.NET: Configure Startup Projects** > **Single startup project**; **F5**.
+  - Expect: "F5 starts Shop.Web, the first project of the solution that can be started ..."; F5 starts Shop.Web, not Shop.Cli, without "Select a debugger".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.11** Without .vscode: the profile picked, then its file deleted: Shop.Web as the fallback
+  - Do: Open Contoso without .vscode and with Contoso.slnLaunch; pick the profile; delete Contoso.slnLaunch; **F5**.
+  - Expect: "F5 starts Shop.Web, the first project ..."; launch.json starts Shop.Web; F5 starts it without "Select a debugger".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 
 ### A folder without a solution (S-temporary-solution)
 

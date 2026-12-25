@@ -308,6 +308,7 @@ export default {
                 await build(ctx, async () => /error 0 warning 2$/.test(await statusText(ctx)), 300);
                 ctx.state.fixed = await statusText(ctx);
                 await ctx.pose({ panel: 'closed' });
+                ctx.state.panelClosed = await ctx.waitFor(async () => !await ctx.win.locator('.part.panel').isVisible().catch(() => false), 10, 250);
                 await statusItem(ctx).click();
                 ctx.state.opened = await ctx.waitFor(async () => await ctx.win.locator('.part.panel').isVisible().catch(() => false)
                     && await ctx.win.locator('.part.panel .composite-bar .action-item.checked', { hasText: /Error List/ }).count() > 0, 15);
@@ -323,6 +324,7 @@ export default {
             },
             expect: [
                 { id: '3.5/error-gone', check: async ctx => ({ ok: ctx.state.fixed === 'error 0 warning 2' && !existsSync(ctx.at(BROKEN)), detail: ctx.state.fixed }) },
+                { id: '3.5/panel-closed-before', check: async ctx => ({ ok: !!ctx.state.panelClosed, detail: `panel closed ${ctx.state.panelClosed}` }) },
                 { id: '3.5/click-opens-the-error-list', check: async ctx => ({ ok: !!ctx.state.opened && ctx.state.rows === 2, detail: `opened ${ctx.state.opened}, ${ctx.state.rows} rows` }) },
                 { id: '3.5/setting-hides-and-shows', check: async ctx => ({ ok: !!ctx.state.hidden && !!ctx.state.shownAgain, detail: `hidden ${ctx.state.hidden}, shown again ${ctx.state.shownAgain} (${await statusText(ctx)})` }) },
             ],

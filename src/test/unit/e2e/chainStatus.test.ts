@@ -68,6 +68,28 @@ describe('chain:status', () => {
         expect(r).toEqual({ ready: true, only: ['b:one windows', 'b:two windows'], text: true });
     });
 
+    it('a not-run "n/a: ..." (ctx.notApplicable: the old check skipped it too) counts like only, but an ID never passed anywhere is not ready', async () => {
+        const r = await run(`
+            const coverage = { '02.json': { 'b:one': 'step:2.5/cert', 'b:two': 'step:2.6/lock' } };
+            const linux = ${summary([['2.5/cert', 'not-run', 'n/a: the certificate is trusted: no prompt to check'], ['2.6/lock', 'not-run', 'n/a: no #114 lock']])};
+            const windows = ${summary([['2.5/cert', 'pass'], ['2.6/lock', 'not-run', 'n/a: no #114 lock']])};
+            const s = S.computeStatus(${inventory}, coverage, { linux: [linux], windows: [windows] });
+            const b = s.checks.find(c => c.name === 'b');
+            return { ready: b.ready, statuses: b.detail.map(row => row.id + ' ' + row.linux.status + ' ' + row.windows.status), neverPassed: s.neverPassed, only: s.reliesOnOnly.length };`);
+        expect(r).toEqual({ ready: false, statuses: ['b:one only pass', 'b:two only only'], neverPassed: ['b:two'], only: 3 });
+    });
+
+    it('an xfail (a known issue) counts like a not-run of an only step: ready only with a real pass on another system', async () => {
+        const r = await run(`
+            const coverage = { '10.json': { 'b:one': 'step:10.9/stays', 'b:two': 'step:10.9/gone' } };
+            const linux = ${summary([['10.9/stays', 'pass'], ['10.9/gone', 'xfail', '#210: x']])};
+            const windows = ${summary([['10.9/stays', 'xfail', '#210: x'], ['10.9/gone', 'xfail', '#210: x']])};
+            const s = S.computeStatus(${inventory}, coverage, { linux: [linux], windows: [windows] });
+            const b = s.checks.find(c => c.name === 'b');
+            return { ready: b.ready, statuses: b.detail.map(row => row.id + ' ' + row.linux.status + ' ' + row.windows.status), neverPassed: s.neverPassed };`);
+        expect(r).toEqual({ ready: false, statuses: ['b:one pass xfail', 'b:two xfail xfail'], neverPassed: ['b:two'] });
+    });
+
     it('several summaries of one system merge: a pass in any of them counts, otherwise the last result', async () => {
         const r = await run(`
             const m = S.mergeSummaries([${summary([['1.1/a', 'pass'], ['1.1/b', 'fail']])}, ${summary([['1.1/a', 'fail'], ['1.1/b', 'not-run', 'the step failed before'], ['3.1/c', 'pass']])}]);
