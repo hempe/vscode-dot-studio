@@ -13,6 +13,12 @@
     <NoWarn>$(NoWarn);NU1608</NoWarn>
   </PropertyGroup>
 
+  <!-- The C# of the TypeScript fixtures is read by the tests, not compiled into them -->
+  <ItemGroup>
+    <Compile Remove="TypeScript/**" />
+    <None Remove="TypeScript/**" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.2" />

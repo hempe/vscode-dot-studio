@@ -3668,6 +3668,32 @@
         "refactor-real-solution:Cancel changes nothing"
       ]
     },
+    "refactor-typescript": {
+      "file": "src/test/e2e/check-refactor-typescript.mjs",
+      "ids": [
+        "refactor-typescript:the C# language server loaded the solution",
+        "refactor-typescript:a quick pick asks where the TypeScript goes",
+        "refactor-typescript:it offers Copy to Clipboard and Open in New Editor",
+        "refactor-typescript:it says the names are snake_case, set in Json.cs of the app that uses the types",
+        "refactor-typescript:its title names the type",
+        "refactor-typescript:a new unsaved editor opens beside the C# file",
+        "refactor-typescript:with Customer as System.Text.Json writes it: snake_case, readonly init, string | null, no [JsonIgnore] member",
+        "refactor-typescript:and the Order it uses, once, with its positional properties readonly",
+        "refactor-typescript:the records the class does not use are not in it",
+        "refactor-typescript:the doc comment comes along",
+        "refactor-typescript:the editor is a TypeScript one",
+        "refactor-typescript:the title names both selected records",
+        "refactor-typescript:both are on the clipboard",
+        "refactor-typescript:a message says so",
+        "refactor-typescript:a .json file has no Generate TypeScript Interface",
+        "refactor-typescript:a .cs file has it, after Code Cleanup",
+        "refactor-typescript:the whole file: all four types",
+        "refactor-typescript:they are on the clipboard, each once",
+        "refactor-typescript:the row is still there",
+        "refactor-typescript:a file with only a static class is refused with the reason",
+        "refactor-typescript:and no quick pick opens"
+      ]
+    },
     "refactor-use-base-type": {
       "file": "src/test/e2e/check-refactor-use-base-type.mjs",
       "ids": [

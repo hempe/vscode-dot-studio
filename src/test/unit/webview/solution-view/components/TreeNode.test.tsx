@@ -115,6 +115,8 @@ describe('TreeNode Focus and Selection States', () => {
       expect(JSON.parse(nodeElement.closest('[data-vscode-context]')!.getAttribute('data-vscode-context')!)).toEqual({
         webviewSection: 'node',
         nodeType: 'file',
+        // a C# file: Generate TypeScript Interface is in its menu
+        csharpFile: true,
         nodeId: 'file:/test/Program.cs',
         preventDefaultContextMenuItems: true
       });

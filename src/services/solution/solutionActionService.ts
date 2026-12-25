@@ -162,6 +162,12 @@ export class SolutionActionService {
                 await this._handleCodeCleanup(nodeId);
                 break;
 
+            case 'generateTypeScriptInterface':
+                if (nodeId.type === 'file' && /\.cs$/i.test(nodeId.path)) {
+                    await (await features.refactorings()).generateTypeScriptForFile(nodeId.path);
+                }
+                break;
+
             case 'syncNamespaces':
                 if (nodeId.type === 'project' || nodeId.type === 'folder') {
                     await (await features.syncNamespaces()).runSyncNamespaces({ kind: nodeId.type, path: nodeId.path });

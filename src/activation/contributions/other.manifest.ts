@@ -36,6 +36,7 @@ export const otherManifests = {
         'shinobi.refactor.moveTypeNamespace': { title: 'Move Type to Namespace...', category: '.NET' },
         'shinobi.refactor.changeSignature': { title: 'Change Signature...', category: '.NET' },
         'shinobi.refactor.extractSuperclass': { title: 'Extract Superclass...', category: '.NET' },
+        'shinobi.generateTypeScriptInterface': { title: 'Generate TypeScript Interface', category: '.NET' },
     },
     support: {
         'shinobi.reportIssue': { title: 'Report Issue...', category: '.NET' },

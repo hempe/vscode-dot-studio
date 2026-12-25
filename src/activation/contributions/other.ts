@@ -35,8 +35,12 @@ export const templateCommands: CommandContributions<Declared<'templates'>> = {
 };
 
 /** The refactorings of our server extension: their code loads with the first one run */
-export const refactoringCommands = Object.fromEntries(REFACTORING_COMMANDS.map(command =>
-    [command, () => async (...args: unknown[]) => (await features.refactorings()).run(command, args)])) as unknown as CommandContributions<Declared<'refactoring'>>;
+export const refactoringCommands = {
+    ...Object.fromEntries(REFACTORING_COMMANDS.map(command =>
+        [command, () => async (...args: unknown[]) => (await features.refactorings()).run(command, args)])),
+    // Generate TypeScript Interface in the C# editor's context menu: the selection or the type at the cursor
+    'shinobi.generateTypeScriptInterface': () => async () => (await features.refactorings()).generateTypeScriptFromEditor(),
+} as unknown as CommandContributions<Declared<'refactoring'>>;
 
 /** Report Issue...: the versions and the log, reviewed by the user, into a new GitHub issue (a caller can add a title and what went wrong) */
 export const supportCommands: CommandContributions<Declared<'support'>> = {

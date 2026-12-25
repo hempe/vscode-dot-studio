@@ -77,6 +77,7 @@ Each refactoring below, whether Visual Studio has it, and where it stands here:
 | Move Type to Namespace (pick the namespace) | Yes | ✅ [Added](#move-type-to-namespace) |
 | Change Signature (add, remove, reorder, rename, retype parameters and update the callers) | Yes | ✅ [Added](#change-signature) |
 | Extract Interface: generic constraints of the type | Yes | ✅ Added: the interface gets the type's `where` clauses |
+| Generate TypeScript Interface (the TypeScript of C# types as System.Text.Json writes them, for a web frontend) | No (extensions: TypeWriter, Reinforced.Typings) | ✅ [Added](#generate-typescript-interface) |
 
 Every refactoring here follows the same pattern: the lightbulb entry opens the form, the confirm button applies, Cancel or Esc changes nothing.
 
@@ -777,6 +778,92 @@ A parameter of a method other code can call changes its signature. A caller stil
 **The result is compiled first.** What the analysis accepted but does not compile (an overload that now has the same signature, a conversion it did not see) is found by compiling halves of the changes on a copy of the solution. The offending ones are left out, and when none compiles nothing is changed.
 
 After it ran, a message says how many places use the new type now.
+
+## Generate TypeScript Interface
+
+For a web frontend that talks to an ASP.NET Core API: the TypeScript of C# types, as System.Text.Json writes them as JSON. It is written from what the C# server knows about them (the compiler's types, not a reading of the text).
+
+Visual Studio has no such command (extensions such as TypeWriter or Reinforced.Typings do it).
+
+- **In the C# editor:** right-click > **Generate TypeScript Interface** (also in the Command Palette, *.NET: Generate TypeScript Interface*). What it takes:
+  - with a selection: every type the selection touches;
+  - without one: the class, record, struct, interface or enum the cursor is in (the innermost one, for a nested type);
+  - on a line outside every type (the `using` lines): all types of the file.
+- **In the Solution Explorer:** right-click a `.cs` file > **Generate TypeScript Interface**: all types of the file.
+
+A quick pick asks where it goes: **Copy to Clipboard** or **Open in New Editor** (an unsaved TypeScript file). Its placeholder says how the property names are written and why. The indentation is the one of your TypeScript editor (`editor.tabSize`, `editor.insertSpaces` for TypeScript).
+
+Every type a written type uses is written too, once, after it: the property types, the base class, the type arguments.
+
+A C# type whose name TypeScript has itself (`Record`, `Partial`, `Date`...), or whose name two types share, gets the name of its namespace or containing type in front (`InventoryRecord`, `WarehouseItem`).
+
+What it writes, as System.Text.Json does:
+
+| C# | TypeScript |
+|---|---|
+| `string`, `char`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan`, `Guid`, `Uri`, `Version` | `string` (ISO dates, `"01:30:00"`) |
+| `int`, `long`, `double`, `decimal` and the other numbers | `number` |
+| `bool` | `boolean` |
+| `byte[]` | `string` (Base64) |
+| `List<T>`, `T[]`, `IEnumerable<T>`, `HashSet<T>`, `IReadOnlyList<T>`... | `T[]` |
+| `Dictionary<string, V>`, `IReadOnlyDictionary<K, V>` | `Record<string, V>` (`Record<number, V>` for number keys) |
+| `object`, `JsonElement`, `JsonNode` | `unknown` |
+| A class, record, struct or interface of the solution | `export interface`, with `extends` for its base class; generic types keep their type parameters (`Page<T>`, used as `Page<Order>`) |
+| An enum | `export enum Status { Active = 0, ... }`; as strings (`export type Channel = 'Web' \| 'Phone';`) when a `JsonStringEnumConverter` is on the enum or in the options, with the converter's naming policy and `[JsonStringEnumMemberName]`; a `[Flags]` enum as strings is `string` |
+
+- **Names:** `[JsonPropertyName]` as written; otherwise the project's naming policy, found in this order:
+  1. a `PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower` (or `null`, `CamelCase`, `KebabCaseLower`...) in the source of the project or of a project that references it;
+  2. camelCase when an ASP.NET Core project uses the types (the types' own project or one that references it, as an API that keeps its contracts in a library), or the code uses `JsonSerializerDefaults.Web`;
+  3. otherwise the C# names, System.Text.Json's default.
+
+  The policies follow System.Text.Json's rules (`URLValue` is `urlValue`).
+- **Left out:** `[JsonIgnore]`, static, non-public and indexer properties, fields without `[JsonInclude]`. `[JsonExtensionData]` becomes `[key: string]: unknown;`.
+- **`readonly`:** get-only properties (also computed ones, `=> ...`), `init` setters (the properties of positional records), non-public setters, `readonly` fields.
+- **`null`:** `T | null` for `Nullable<T>` (`int?`) and for reference types marked `?` where nullable reference types are enabled (`#nullable enable` or `<Nullable>enable</Nullable>`); where they are not, a `string` stays `string`.
+- **Optional (`?`)** only where the JSON can leave the property out: `[JsonIgnore(Condition = WhenWritingNull)]` on a nullable member (then it is `name?: T`, without `| null`) or `WhenWritingDefault`, and the same from `DefaultIgnoreCondition` in the options. Everything else is always written, and so required in TypeScript.
+- **`required` and nullable:** `public required string? Owner { get; set; }` is legal C#. `required` only says that C# code must set it; under `WhenWritingNull` the serializer still leaves it out when it is null, so it is `owner?: string`, as the JSON is. Without `WhenWritingNull` it is `owner: string | null`.
+- The summary of a type's or member's XML documentation becomes a `/** ... */` comment.
+
+Example: for
+
+```csharp
+public class Customer
+{
+    public Guid Id { get; init; }
+    public required string Name { get; set; }
+    public string? Email { get; set; }
+    public List<Order> Orders { get; set; } = [];
+    [JsonIgnore] public string Password { get; set; } = "";
+}
+
+public record Order(int Number, decimal Total, DateTime? ShippedAt);
+```
+
+in an ASP.NET Core project, it writes
+
+```ts
+export interface Customer {
+  readonly id: string;
+  name: string;
+  email: string | null;
+  orders: Order[];
+}
+
+export interface Order {
+  readonly number: number;
+  readonly total: number;
+  readonly shippedAt: string | null;
+}
+```
+
+The options are read from the source as written: `options.PropertyNamingPolicy = ...`, `Converters.Add(new JsonStringEnumConverter(...))`, `DefaultIgnoreCondition = ...`, also in `AddJsonOptions(...)` and `ConfigureHttpJsonOptions(...)`.
+
+Not taken into account:
+
+- options built at run time some other way (read from configuration, a custom naming policy or converter);
+- custom converters, `[JsonDerivedType]` polymorphism and `[JsonNumberHandling]`.
+
+Like the refactorings, it runs in the C# extension's language server and needs it. The C# server's own messages (a file without types, a cursor outside a type) are in English.
 
 ## Keeping file and type names in step
 

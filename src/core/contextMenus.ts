@@ -93,6 +93,8 @@ export const HAS_UNLOADED_DEPENDENCIES = 'hasUnloadedDependencies';
 export const IN_COMPILE_ORDER = 'inCompileOrder';
 export const CAN_MOVE_UP = 'canMoveUp';
 export const CAN_MOVE_DOWN = 'canMoveDown';
+/** A C# source file (`.cs`): Generate TypeScript Interface */
+export const CSHARP_FILE = 'csharpFile';
 
 export const FOCUSED_NODE_TYPE_CONTEXT = 'shinobi.solutionExplorer.focusedNodeType';
 
@@ -171,6 +173,7 @@ export const menuCommands = {
     publish: { title: 'Publish...', description: 'Opens the Publish tab of the project: publish profiles, settings and the Publish button.' },
     configurationManager: { title: 'Configuration Manager...', description: 'Opens the Configuration Manager tab: solution configurations and platforms, and which configuration, platform and Build setting each project uses.' },
     codeCleanup: { title: 'Code Cleanup', description: "Runs Code Cleanup on the solution, project, folder or C# file: formatting, unused usings and the `.editorconfig` code style fixes (`dotnet format`), with progress and Cancel. See the `shinobi.codeCleanup.severity` setting." },
+    generateTypeScriptInterface: { title: 'Generate TypeScript Interface', description: "C# files: writes TypeScript interfaces of the file's classes, records, structs and interfaces (and TypeScript enums or string unions of its enums), with every type they use, as System.Text.Json writes them: the project's naming policy (camelCase in ASP.NET Core), `[JsonPropertyName]`, `[JsonIgnore]`, nullable types with `null`, read-only and `init` properties as `readonly`. Asks whether to copy it to the clipboard or open it in a new editor. Needs the C# extension. The editor's context menu has it for the selection or the type at the cursor; see [Generate TypeScript Interface](enhanced-refactorings.md#generate-typescript-interface)." },
     syncNamespaces: { title: 'Sync Namespaces', description: "Changes the namespaces of the C# files of the project or folder to match the project's root namespace and the folders (the language server's \"Change namespace\" action, which also updates references in other files); needs the C# extension. Asks first, with progress and Cancel." },
     removeUnusedReferences: { title: 'Remove Unused References...', description: "Visual Studio's Remove Unused References: the C# language server's compiler says which assemblies the project's code uses, the last restore (`obj/project.assets.json`) which package and project reference brings each; a dialog lists the references of the project file the code does not use, each with Remove or Keep (Keep, with the reason, for analyzers, build-only packages such as test runners and collectors, and references the build needs otherwise), and Apply removes the chosen ones from the project file. Needs the C# extension and a restored project without compile errors." },
     startupProjects: { title: 'Configure Startup Projects...', description: 'Opens the Configure Startup Projects tab: the single startup project, or a profile that starts several projects (with the action, launch profile and order of each) and is shared with Visual Studio through the `.slnLaunch` file.' },
@@ -537,6 +540,11 @@ export const flagMenus: readonly FlagMenu[] = [
         flags: [HAS_UNLOADED_DEPENDENCIES],
         name: 'On loaded projects that reference unloaded projects',
         menus: { project: [['loadDirectDependencies', 'loadEntireDependencyTree']] },
+    },
+    {
+        flags: [CSHARP_FILE],
+        name: 'On C# files',
+        menus: { file: [[], [], [], [], [], [], ['generateTypeScriptInterface']] },
     },
     {
         flags: [IN_COMPILE_ORDER],

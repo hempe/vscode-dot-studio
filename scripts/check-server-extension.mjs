@@ -223,6 +223,14 @@ try {
   await probe('PushDownInfoHandler', at('public abstract class Base', 'Base'), i => i.derived.length > 0);
   await probe('ConvertTypeInfoHandler', at('public abstract class Base', 'Base'), i => i.direction === 'toInterface');
   await probe('ChangeSignatureInfoHandler', at('public double Scale', 'Scale'), i => i.parameters.length === 2);
+  // Generate TypeScript Interface: Order's public properties (the computed Total is read-only), names as they are (no ASP.NET Core here)
+  try {
+    const typeScript = await ask('TypeScriptInterfacesHandler', { start: order, end: order, indent: '  ' });
+    check('TypeScriptInterfacesHandler', /export interface Order \{\n {2}readonly Total: number;\n\}/.test(typeScript?.typeScript ?? '') && typeScript?.namingSource === 'default',
+      JSON.stringify(typeScript)?.slice(0, 300) ?? 'no answer');
+  } catch (error) {
+    check('TypeScriptInterfacesHandler', false, error.message);
+  }
 
   // two complete runs: the edits come back, compiled and without errors
   try {

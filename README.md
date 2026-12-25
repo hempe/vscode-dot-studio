@@ -309,6 +309,8 @@ The Visual Studio and Rider refactorings the C# language server lacks, in the sa
 
 Choices are asked in a form in the editor area; Esc or Cancel changes nothing, and every result is compiled before it is applied. A refactoring you never use can be hidden with the setting `shinobi.refactorings.disabled`.
 
+**Generate TypeScript Interface** (right-click in a C# file or on a `.cs` file in the Solution Explorer) writes the TypeScript of the selected types and every type they use, as System.Text.Json writes them as JSON: the naming policy (camelCase in ASP.NET Core), `[JsonPropertyName]`, `[JsonIgnore]`, nullable types, `readonly`, enums as numbers or strings, generics, inheritance; to the clipboard or a new editor.
+
 ![Change Signature: swapping two parameters, the call follows](docs/images/change-signature.gif)
 
 [Enhanced refactorings](docs/enhanced-refactorings.md)

@@ -69,6 +69,10 @@ jest.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeC
 jest.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
 jest.mock('../../../../services/nuget/updateToLatest', () => ({ updateToLatest: mockRecord('updateToLatest') }));
 jest.mock('../../../../services/nuget/addPackage', () => ({ addPackage: mockRecord('addPackage') }));
+jest.mock('../../../../services/refactoring/refactorings', () => ({
+    Refactorings: class { generateTypeScriptForFile = mockRecord('generateTypeScriptForFile'); },
+}));
+jest.mock('../../../../webview/providers/RefactoringPanel', () => ({ RefactoringPanel: { pick: mockRecord('RefactoringPanel.pick') } }));
 jest.mock('../../../../services/templates/templateService', () => ({
     projectForPath: (p: string) => p.startsWith('/repo/App/') ? '/repo/App/App.csproj' : undefined,
 }));
@@ -474,6 +478,13 @@ describe('Code Cleanup and Sync Namespaces', () => {
         await run('codeCleanup', { type: 'dependencies', path: project });
         expect(mockCalls).toEqual([]);
         expect(mockUi.infos).toEqual([]);
+    });
+
+    it('Generate TypeScript Interface works on C# files only, with the whole file', async () => {
+        await run('generateTypeScriptInterface', fileNode);
+        await run('generateTypeScriptInterface', { type: 'file', path: '/repo/App/appsettings.json' });
+        await run('generateTypeScriptInterface', folderNode);
+        expect(mockCalls).toEqual([['generateTypeScriptForFile', fileNode.path]]);
     });
 
     it('Sync Namespaces works on a project or folder only', async () => {

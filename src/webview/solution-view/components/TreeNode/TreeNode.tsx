@@ -10,7 +10,7 @@ import { nodeIdToKey } from '../../../shared/nodeIdUtils';
 /** The DOM id of a node's row (the tree's aria-activedescendant names it) */
 export const treeRowId = (nodeId: string) => `tree-row-${nodeId}`;
 import { sln } from '../../../../core/utils';
-import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, CAN_REVERSE_ENGINEER, ENTITY_FRAMEWORK_6_PROJECT, ENTITY_FRAMEWORK_MENU, ENTITY_FRAMEWORK_PROJECT, MIGRATIONS_PROJECT, HAS_EFPT_CONFIG, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, IN_WEB_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
+import { ASPIRE_ORCHESTRATION_CANDIDATE, CAN_MOVE_DOWN, CAN_MOVE_UP, CSHARP_FILE, CAN_REVERSE_ENGINEER, ENTITY_FRAMEWORK_6_PROJECT, ENTITY_FRAMEWORK_MENU, ENTITY_FRAMEWORK_PROJECT, MIGRATIONS_PROJECT, HAS_EFPT_CONFIG, FILTER_OPEN, IN_COMPILE_ORDER, HAS_UNLOADED_DEPENDENCIES, HAS_UNLOADED_PROJECTS, IN_TEST_PROJECT, IN_WEB_PROJECT, SHOWS_ALL_FILES, SHOWS_UNLOADED } from '../../../../core/contextMenus';
 import { isDraggable } from '../../../../core/dropRules';
 import { describeMarker } from './diagnosticMarker';
 import { t } from '../../../shared/i18n';
@@ -420,6 +420,7 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
                     ...(node.compileOrder && { [IN_COMPILE_ORDER]: true }),
                     ...(node.compileOrder?.up && { [CAN_MOVE_UP]: true }),
                     ...(node.compileOrder?.down && { [CAN_MOVE_DOWN]: true }),
+                    ...(node.type === 'file' && /\.cs$/i.test(node.name) && { [CSHARP_FILE]: true }),
                     nodeId: nodeIdentifier,
                     preventDefaultContextMenuItems: true
                 })}

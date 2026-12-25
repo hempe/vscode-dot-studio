@@ -474,6 +474,12 @@ export declare type CodeCleanupActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** Generate TypeScript Interface on a C# file: the TypeScript of its types */
+export declare type GenerateTypeScriptInterfaceActionCmd = {
+    readonly action: 'generateTypeScriptInterface';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type SyncNamespacesActionCmd = {
     readonly action: 'syncNamespaces';
     readonly nodeId: NodeIdString;
@@ -607,6 +613,7 @@ export type ProjectActionCmd =
     | CodeCleanupActionCmd
     | SyncNamespacesActionCmd
     | RemoveUnusedReferencesActionCmd
+    | GenerateTypeScriptInterfaceActionCmd
     | PropertiesActionCmd
     | FilePropertiesActionCmd;
 
@@ -715,6 +722,7 @@ export const isProjectAction: Check<ProjectActionCmd> = is.variants<ProjectActio
     codeCleanup: onNode,
     syncNamespaces: onNode,
     removeUnusedReferences: onNode,
+    generateTypeScriptInterface: onNode,
     startupProjects: onNode,
     properties: onNode,
     fileProperties: onNode,
