@@ -22,7 +22,7 @@
   "configuration-manager:x64 is added to the list": "step:3.7/x64-added",
   "configuration-manager:and to the file": "step:3.7/x64-added",
   "configuration-manager:and the platform dropdown appears": "step:3.7/x64-added",
-  "configuration-manager:the file says Shop.Web is not built": "step:3.7/worker-not-built",
+  "configuration-manager:the file says Shop.Web is not built": "step:3.46/file-says-not-built",
   "solution-filters:the solution row says \"Shop (2 of N projects)\"": "step:3.9/funnel-and-count",
   "solution-filters:Shop.Web and Shop.Core show": "step:3.9/only-its-projects",
   "solution-filters:the projects outside the filter are hidden": "step:3.9/only-its-projects",
@@ -107,5 +107,17 @@
   "solution-filters:C#: without the Reload Window notification": "step:3.44/no-reload-offered",
   "solution-filters:C#: after Reload Window still \"Shop (3 of N projects)\"": "step:3.44/still-three-after-reload",
   "solution-filters:C#: with Shop.Worker loaded": "step:3.44/worker-loaded",
-  "solution-filters:C#: Shop.slnf is byte-identical": "step:3.44/slnf-unchanged"
+  "solution-filters:C#: Shop.slnf is byte-identical": "step:3.44/slnf-unchanged",
+  "configuration-manager:dotnet build of the solution skips it": "step:3.46/build-skips-it",
+  "configuration-manager:Staging is added to the list": "step:3.47/staging-listed",
+  "configuration-manager:and to the file, which keeps every folder, project and file of the solution": "step:3.47/staging-in-file",
+  "configuration-manager:rename works (the solution side is Qa, the projects keep building in the configuration it was copied from)": "step:3.47/rename",
+  "configuration-manager:removing it takes it out of the list and the file": "step:3.47/removed",
+  "configuration-manager:platform rename works": "step:3.48/platform-rename",
+  "configuration-manager:removing the platform takes it out of the list and the file": "step:3.48/platform-removed",
+  "configuration-manager:the tab follows an edit of the solution file on disk": "step:3.49/follows-disk",
+  "configuration-manager:the tab can be closed": "step:3.50/tab-closes",
+  "configuration-manager:the solution's context menu > Configuration Manager... opens the tab": "step:3.50/from-context-menu",
+  "configuration-manager:the tab can be closed#2": "step:3.50/tab-closes-again",
+  "configuration-manager:the toolbar's configuration menu (Debug) > Configuration Manager... opens the tab": "step:3.50/from-toolbar-menu"
 }
