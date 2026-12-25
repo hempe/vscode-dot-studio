@@ -37,12 +37,11 @@ if ! git merge --no-edit "$other"; then
     git commit -q --no-edit || exit 1
 fi
 "$here/convert.sh"
-echo "--- other places that name Jest (docs/history.md and CHANGELOG entries of earlier versions may stay):"
-git grep -nIE '\bjest\b|jest\.config|npx jest|ts-jest' -- . ':!package-lock.json' ':!scripts/vitest-convert' ':!docs/history.md' ':!docs/superpowers' ':!CHANGELOG.md' \
-    | grep -vE 'testing-library/jest-dom|vitest-jest-dom|globalThis as Record<string, unknown>\)\.jest|Jest' | head -50
+echo "--- files that name jest (look at the new lines; past measurements in docs/roadmap.md, history and old CHANGELOG entries stay):"
+git grep -lIE '\bjest\b|jest\.config|npx jest|ts-jest' -- . ':!package-lock.json' ':!scripts/vitest-convert' ':!docs/history.md' ':!docs/superpowers' ':!CHANGELOG.md'
 npm run -s typecheck; tc=$?
 mapfile -t tests < <(git diff --name-only --diff-filter=AM "$before" HEAD -- 'src/*.test.ts' 'src/*.test.tsx' 'src/*.spec.ts' 'src/*.spec.tsx'; git diff --name-only -- 'src/*.test.ts' 'src/*.test.tsx' 'src/*.spec.ts' 'src/*.spec.tsx')
-mapfile -t tests < <(printf '%s\n' "${tests[@]}" | grep -v '^src/test/e2e/' | sort -u)
+mapfile -t tests < <(printf '%s\n' "${tests[@]}" | grep -v -e '^src/test/e2e/' -e '^$' | sort -u)
 vt=0
 [ ${#tests[@]} -gt 0 ] && { npx vitest run --maxWorkers=4 "${tests[@]}"; vt=$?; }
 echo "typecheck rc=$tc, vitest on ${#tests[@]} merged/converted files rc=$vt; review, then commit and push"
