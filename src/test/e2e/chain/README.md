@@ -104,6 +104,7 @@ runner's own:
 | `vsix: true` or a path | the extension installed from a `.vsix` as a user installs it, not the development copy (`true`: the build under test, packed once per run with `vsce package`, about a minute) |
 | `executable: 'env:VSCODIUM_EXECUTABLE'` or a path | another editor built like VS Code (VSCodium) instead of `CODE_EXECUTABLE` / Code - OSS; its CLI (`bin/codium`) installs a `vsix`. Pair `env:<NAME>` with `needs: ['env:<NAME>']` |
 | `noFolder: true` | an empty window: no folder opened (the fixture's folder is still made, for marks) |
+| `extensionCopy: 'without-refactorings'` | the extension started from a copy of the repository whose refactoring assemblies (`Shinobi.Refactorings.dll`) are renamed, so the refactorings cannot load (`lib-refactor.mjs`'s `extensionWithoutRefactorings`, made once per workspace copy in its work folder) |
 | `offline: true` | the window's network off: every host but localhost resolves to nothing (`--host-resolver-rules`, as check-tree-icons.mjs); the extension host's own requests and `dotnet` are not cut off (check-offline-feeds' network namespace is `needs: ['netns']` and its own start) |
 
 **Marked per system and need.** `only: ['linux']` (systems `linux`, `windows`, `macos`) and `needs: [...]` on a step or a whole
@@ -412,6 +413,11 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
   when the condition does not hold, `ctx.notApplicable('<slug>', '<why>')`, never `ctx.record('<slug>', true, ...)`: the result is NOT RUN
   with "n/a: <why>", so nobody reads it as proven. `chain:status` counts it like an `only` step's not-run (listed under "Relies on only
   or n/a" for review), and a check is READY only when each of its IDs passed for real on at least one system ("Never passed").
+- **A product bug with an open GitHub issue** that makes an assertion fail (on one system or all): `ctx.knownIssue('<slug>', <issue>,
+  '<why>')` beside its `ctx.record`, only on the systems it concerns (`if (process.platform === 'win32')`). A failed record is then XFAIL
+  "#<issue> <why>: <detail>" (not passed, not failed: the run stays green, the summary and the CI report list it); a passed one stays a
+  pass with "known issue #N did not show", so a fix shows. `chain:status` treats XFAIL like an `only` step's not-run: the ID needs a real
+  pass on another system to count.
 
 ## Migrating a check: chain:status and chain:port
 

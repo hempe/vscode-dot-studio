@@ -474,6 +474,9 @@ export default {
                 const inTree = await tree.evaluate(() => document.hasFocus() && !!document.activeElement?.closest('.solution-tree, [data-vscode-context]')).catch(() => false);
                 ctx.record('focus-stays-in-tree', inTree, '');
                 await ctx.L.solutionToolbar(ctx.win, tree).click('Preview Selected Items');
+                // the switch shows off once the extension has the setting (it answers with the state); a click before that still
+                // previewed on Windows (CI 51712176142: Error.cshtml opened). The old check waited 0.5 s here
+                await ctx.waitFor(async () => await ctx.L.solutionToolbar(ctx.win, tree).pressed('Preview Selected Items') === 'false', 10, 200);
                 await ctx.L.rowByName(tree, 'Error.cshtml').click();
                 // the click must open NOTHING: watched for a while
                 const opened = await ctx.waitFor(async () => (await ctx.L.editorTabs(ctx.win)).includes('Error.cshtml'), 2, 250);
