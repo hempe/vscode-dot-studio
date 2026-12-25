@@ -190,6 +190,8 @@ export class SolutionActionService {
             case 'bundleMigrations':
             case 'optimizeDbContext':
             case 'dropDatabase':
+            case 'checkPendingModelChanges':
+            case 'dbContextInfo':
                 // Every command opens its form (Visual Studio's Package Manager Console parameters); Run there runs it
                 await (await features.efForm()).openEfFormFromMenu(cmd.action, nodeId.path);
                 break;

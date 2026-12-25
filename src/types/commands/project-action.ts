@@ -398,6 +398,16 @@ export declare type DropDatabaseActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+export declare type CheckPendingModelChangesActionCmd = {
+    readonly action: 'checkPendingModelChanges';
+    readonly nodeId: NodeIdString;
+}
+
+export declare type DbContextInfoActionCmd = {
+    readonly action: 'dbContextInfo';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type ReverseEngineerActionCmd = {
     readonly action: 'reverseEngineer';
     readonly nodeId: NodeIdString;
@@ -565,6 +575,8 @@ export type ProjectActionCmd =
     | BundleMigrationsActionCmd
     | OptimizeDbContextActionCmd
     | DropDatabaseActionCmd
+    | CheckPendingModelChangesActionCmd
+    | DbContextInfoActionCmd
     | ReverseEngineerActionCmd
     | RefreshFromDatabaseActionCmd
     | UnloadProjectActionCmd
@@ -671,6 +683,8 @@ export const isProjectAction: Check<ProjectActionCmd> = is.variants<ProjectActio
     bundleMigrations: onNode,
     optimizeDbContext: onNode,
     dropDatabase: onNode,
+    checkPendingModelChanges: onNode,
+    dbContextInfo: onNode,
     reverseEngineer: onNode,
     refreshFromDatabase: onNode,
     unloadProject: onNode,

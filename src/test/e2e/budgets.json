@@ -46,7 +46,7 @@
   "check-ef6.mjs": 8,
   "check-ef6-servers.mjs": 15,
   "check-ef-transitive.mjs": 15,
-  "check-entity-framework.mjs": 12,
+  "check-entity-framework.mjs": 15,
   "check-error-list-live-fsharp.mjs": 6,
   "check-error-list-live-open-vsx.mjs": 10,
   "check-error-list-live-tasks.mjs": 12,

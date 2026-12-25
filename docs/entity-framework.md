@@ -48,6 +48,8 @@ Each command adds its own fields to the common ones and runs one `dotnet ef` com
 | **Remove Last Migration...** (EF Core) | **Revert it when it is applied** (`--force`; without it EF refuses a migration the database has) | `dotnet ef migrations remove` |
 | **Optimize DbContext...** (EF Core) | **Output folder** (**CompiledModels** to start with, `--output-dir`; a folder outside the project is refused) and **Namespace** (empty: EF takes the project's and the folder's) | `dotnet ef dbcontext optimize`: the compiled model, which makes the first query faster with large models (hundreds of entity types). EF Core 9 and later use it automatically when it is in the DbContext's project; older versions need `options.UseModel(<Context>Model.Instance)`, as the tool's output says. Run it again whenever the model changes; compiled models have [limitations](https://learn.microsoft.com/ef/core/performance/advanced-performance-topics#compiled-models) (for example no global query filters) |
 | **Drop Database...** (EF Core) | | `dotnet ef database drop --force`, after a question that names the database the DbContext uses (read with `dotnet ef dbcontext info`): the SQLite file, or the database and its server: *Drop the database Shop on localhost of Shop.Web? All its data is lost.* Cancel drops nothing and the form stays |
+| **Check Pending Model Changes...** (EF Core 8 or later) | | `dotnet ef migrations has-pending-model-changes`: whether the model has changes that no migration has yet. See [Check the model before a commit](#check-the-model-before-a-commit) |
+| **DbContext Info...** (EF Core) | | `dotnet ef dbcontext info`: the DbContext's type, provider, database name, data source and options, in the task's terminal |
 
 ![Entity Framework > Add Migration... on Shop.Web opens its form with the DbContext found; typing AddOrders as the migration name puts it into the command line, Run builds the project and runs dotnet ef migrations add AddOrders in the terminal, and the AddOrders migration appears under Migrations in the tree and opens in the editor](images/entity-framework.gif)
 
@@ -84,6 +86,18 @@ A project (or its startup project) that was never restored (a fresh clone, no `o
 
 **Tested** end to end through the forms in VS Code with SQLite (every command), and against SQL Server 2022 and PostgreSQL 17 (Linux: in Docker containers; Windows: SQL Server LocalDB and a PostgreSQL 17 server): Add Migration, Update Database (the tables and the migrations history on the server), Generate SQL Script with Idempotent, and Drop Database (the database is gone from the server).
 
+<a id="check-the-model-before-a-commit"></a>**Check the model before a commit.** Did you change an entity and forget the migration? **Entity Framework > Check Pending Model Changes...** tells you, without adding anything:
+
+1. The form asks only for the DbContext and the startup project, like the other commands.
+2. **Run** builds the project and runs `dotnet ef migrations has-pending-model-changes` in a task.
+3. A notification says what it found:
+   - *The model of Shop.Web has no changes since the last migration.*
+   - *The model of Shop.Web has changes that no migration has yet, or the check failed*: the terminal shows the tool's own words ("Changes have been made to the model since the last migration. Add a new migration.", or the build error).
+
+The command exists since EF Core 8. With an older EF Core in the project the form says so and runs nothing. It is not a Visual Studio command; EF Core Power Tools and the Package Manager Console have no direct equivalent.
+
+**DbContext Info...** shows what the DbContext connects to, as `dotnet ef dbcontext info` prints it: its type, the provider (for example `Microsoft.EntityFrameworkCore.Sqlite`), the database name, the data source and the options. Useful to see which database a startup project's configuration really picks.
+
 **Why the script opens unsaved:** like Visual Studio's `Script-Migration`, which opens the script in an editor. Nothing is written into the project unless you give an output file (a script in the repository goes stale with the next migration), and Save As puts it where your deployment pipeline expects it.
 
 Reading the migrations for the script does not connect to the database (`--no-connect`). The Update Database form does, to show which migrations are applied (when the database cannot be reached, it asks before any update that is not to the last migration).
@@ -92,7 +106,7 @@ Reading the migrations for the script does not connect to the database (`--no-co
 
 Projects that reference the `EntityFramework` package get Add Migration..., **Enable Migrations...**, List Migrations..., Update Database... and Generate SQL Script... with the same forms. That is EF6, 6.3 or later, in SDK-style projects, on .NET or .NET Framework; the package also counts through another package, see [below](#which-projects-get-the-entity-framework-menu).
 
-EF6 has no Remove Migration, Bundle, compiled model or Drop Database, so those stay EF Core only. A project that references both packages (in the middle of a move to EF Core) gets a field **Entity Framework** in the form: **Entity Framework Core (dotnet ef)** or **Entity Framework 6 (ef6)**.
+EF6 has no Remove Migration, Bundle, compiled model, Drop Database, Check Pending Model Changes or DbContext Info, so those stay EF Core only. A project that references both packages (in the middle of a move to EF Core) gets a field **Entity Framework** in the form: **Entity Framework Core (dotnet ef)** or **Entity Framework 6 (ef6)**.
 
 ![The Enable Migrations form of the EF6 project Shop.Ef6: the DbContext Shop.Ef6.ShopContext found, Migrations folder, Automatic migrations and Overwrite the configuration, the connection string with its provider System.Data.SqlClient, and the command line that runs the EntityFramework package's ef6.dll with dotnet exec: migrations enable --assembly Shop.Ef6.dll](images/entity-framework-6-enable-migrations.png)
 

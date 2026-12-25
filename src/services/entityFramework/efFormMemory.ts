@@ -28,6 +28,8 @@ export const REMEMBERED_FIELDS: Readonly<Record<EfFormCommand, readonly (keyof E
     bundleMigrations: ['runtime', 'selfContained', 'output'],
     optimizeDbContext: ['outputDir', 'namespace'],
     dropDatabase: [],
+    checkPendingModelChanges: [],
+    dbContextInfo: [],
 };
 
 export const contextKey = (tool: EfTool, project: string) => `${tool}|${project}`;

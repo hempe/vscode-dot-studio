@@ -162,6 +162,8 @@ export const menuCommands = {
     bundleMigrations: { title: 'Bundle Migrations...', description: 'EF Core: opens the Bundle Migrations form (`Bundle-Migration`): the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and the output file; Run builds `efbundle` with `dotnet ef migrations bundle`, an executable that updates a database without the SDK or the source.' },
     optimizeDbContext: { title: 'Optimize DbContext...', description: 'EF Core: opens the Optimize DbContext form (`Optimize-DbContext`): the folder of the project (`CompiledModels` to start with) and the namespace (empty: from the folder); Run generates the compiled model with `dotnet ef dbcontext optimize`, for a faster start with large models. Run it again when the model changes.' },
     dropDatabase: { title: 'Drop Database...', description: 'EF Core: opens the Drop Database form (`Drop-Database`); Run asks, naming the database the DbContext uses (the SQLite file, or the database and its server), then deletes it with `dotnet ef database drop`.' },
+    checkPendingModelChanges: { title: 'Check Pending Model Changes...', description: 'EF Core 8 or later: opens the Check Pending Model Changes form (DbContext, startup project); Run checks with `dotnet ef migrations has-pending-model-changes` whether the model has changes that no migration has yet, for example before a commit. The task\'s terminal shows the tool\'s answer and a notification says what it found.' },
+    dbContextInfo: { title: 'DbContext Info...', description: 'EF Core: opens the DbContext Info form (DbContext, startup project); Run shows the DbContext\'s type, provider, database name, data source and options with `dotnet ef dbcontext info` in a task\'s terminal.' },
     reverseEngineer: { title: 'Reverse Engineer...', description: 'Database-first, as EF Core Power Tools: a wizard for the connection (SQL Server, SQLite, PostgreSQL), the tables, views, stored procedures and functions, and the options (namespace, DbContext name, folders, data annotations, pluralization, nullable reference types, database names, connection string). Generates the DbContext and entity classes with `efcpt` (EF Core Power Tools CLI) and saves the choices in `efpt.config.json`, the file Power Tools for Visual Studio uses.' },
     refreshFromDatabase: { title: 'Refresh from Database', description: "Generates the code again with the choices in the project's `efpt.config.json` (Power Tools' Refresh), for example after the database changed; the connection is the one used last on this machine (asked when there is none)." },
     removeMigration: { title: 'Remove Last Migration...', description: 'EF Core: opens the Remove Migration form (`Remove-Migration`); Run deletes the last migration with `dotnet ef migrations remove`, which fails when it is applied to the database unless Force (revert it first) is on.' },
@@ -251,14 +253,14 @@ export const submenus = {
     addToFolder: { label: 'Add', description: "Visual Studio's Add submenu of folders.", groups: [['addNewItem', 'addExistingItem', 'addExistingItemAsLink', scaffoldedItemInWebProjects, 'addFolder', 'addFile']] },
     debug: { label: 'Debug', description: "Visual Studio's Debug submenu of projects that can be started.", groups: [['startNewInstance', 'startWithoutDebugging', 'startWithHotReload']] },
     entityFramework: {
-        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations on projects that reference Entity Framework Core (`dotnet ef`) or Entity Framework 6 (`ef6`), each command in a form; the compiled model, Bundle Migrations and Drop Database with EF Core.', groups: [
+        label: 'Entity Framework', description: 'Reverse Engineer (database-first) on C# projects with EF Core Power Tools; migrations on projects that reference Entity Framework Core (`dotnet ef`) or Entity Framework 6 (`ef6`), each command in a form; the compiled model, Bundle Migrations, Drop Database, Check Pending Model Changes and DbContext Info with EF Core.', groups: [
             [{ action: 'reverseEngineer', flags: [CAN_REVERSE_ENGINEER] }, { action: 'refreshFromDatabase', flags: [CAN_REVERSE_ENGINEER, HAS_EFPT_CONFIG] }],
             [
                 ...(['addMigration', 'listMigrations', 'updateDatabase', 'generateScript'] as const).map(action => ({ action, flags: [MIGRATIONS_PROJECT] })),
                 { action: 'enableMigrations', flags: [ENTITY_FRAMEWORK_6_PROJECT] },
-                ...(['bundleMigrations', 'removeMigration'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+                ...(['bundleMigrations', 'removeMigration', 'checkPendingModelChanges'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
             ],
-            (['optimizeDbContext', 'dropDatabase'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
+            (['dbContextInfo', 'optimizeDbContext', 'dropDatabase'] as const).map(action => ({ action, flags: [ENTITY_FRAMEWORK_PROJECT] })),
         ],
     },
     addAbove: { label: 'Add Above', description: "F# projects: Visual Studio's Add Above, new or existing files right above the clicked file in the compile order.", groups: [['addNewItemAbove', 'addExistingItemAbove']] },

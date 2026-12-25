@@ -1117,6 +1117,16 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.checkPendingModelChanges",
+        "title": "%command.shinobi.solutionExplorer.checkPendingModelChanges.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.solutionExplorer.dbContextInfo",
+        "title": "%command.shinobi.solutionExplorer.dbContextInfo.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.reverseEngineer",
         "title": "%command.shinobi.solutionExplorer.reverseEngineer.title%",
         "category": ".NET"
@@ -2515,6 +2525,14 @@
           "when": "false"
         },
         {
+          "command": "shinobi.solutionExplorer.checkPendingModelChanges",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.dbContextInfo",
+          "when": "false"
+        },
+        {
           "command": "shinobi.solutionExplorer.reverseEngineer",
           "when": "false"
         },
@@ -2843,14 +2861,24 @@
           "group": "02_group@9"
         },
         {
+          "command": "shinobi.solutionExplorer.checkPendingModelChanges",
+          "when": "usesEntityFramework",
+          "group": "02_group@10"
+        },
+        {
+          "command": "shinobi.solutionExplorer.dbContextInfo",
+          "when": "usesEntityFramework",
+          "group": "03_group@11"
+        },
+        {
           "command": "shinobi.solutionExplorer.optimizeDbContext",
           "when": "usesEntityFramework",
-          "group": "03_group@10"
+          "group": "03_group@12"
         },
         {
           "command": "shinobi.solutionExplorer.dropDatabase",
           "when": "usesEntityFramework",
-          "group": "03_group@11"
+          "group": "03_group@13"
         }
       ],
       "shinobi.solutionExplorer.addAbove": [

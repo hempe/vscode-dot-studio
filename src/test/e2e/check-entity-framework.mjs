@@ -17,6 +17,8 @@
 // - Generate SQL Script...: From (initial), To the migrations, Run: an untitled SQL editor with CREATE TABLE; Idempotent on SQLite: EF's
 //   message in the form; a DbContext without migrations: the form says it found none
 // - a manifest whose dotnet-ef is not restored on this machine (a fresh clone): the form restores it; List Migrations... runs in the terminal
+// - #175: Check Pending Model Changes... (dotnet ef migrations has-pending-model-changes): no changes, a notification says so; a property
+//   without a migration: the warning, and EF's own words in the terminal; DbContext Info... (dotnet ef dbcontext info): type, provider, data source
 // - Update Database... with a target: the list says applied / not applied, forward without a question, back asks (Cancel does nothing)
 // - Bundle Migrations...: This machine, the file prefilled next to the solution; Run writes efbundle, which applies the migrations
 // - Optimize DbContext...: CompiledModels prefilled, a folder outside the project refused in the form; Compiled + namespace: the model there
@@ -27,7 +29,7 @@ import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, clearToasts, terminalText, isolateHome, sh, settle, part, check, runCommand,
-    DOTNET_IN_TERMINAL, samePath, editorTabs,
+    DOTNET_IN_TERMINAL, samePath, editorTabs, waitForToast,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -138,8 +140,9 @@ try {
 
     await part('menus', async () => {
         const webMenu = await menuLabels(win, tree, 'Shop.Web', 'Entity Framework');
-        check('Shop.Web has the Entity Framework submenu with Reverse Engineer... and the eight dotnet ef commands, each opening a form (...)',
-            ['Reverse Engineer...', 'Add Migration...', 'List Migrations...', 'Update Database...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration...', 'Optimize DbContext...', 'Drop Database...']
+        check('Shop.Web has the Entity Framework submenu with Reverse Engineer... and the ten dotnet ef commands, each opening a form (...)',
+            ['Reverse Engineer...', 'Add Migration...', 'List Migrations...', 'Update Database...', 'Generate SQL Script...', 'Bundle Migrations...', 'Remove Last Migration...',
+                'Check Pending Model Changes...', 'DbContext Info...', 'Optimize DbContext...', 'Drop Database...']
                 .every(l => webMenu.includes(l)) && !webMenu.includes('Refresh from Database'), JSON.stringify(webMenu));
         check('no Update Database to Migration... (Update Database... has the target) and no Enable Migrations... (EF6)',
             !webMenu.includes('Update Database to Migration...') && !webMenu.includes('Enable Migrations...'), JSON.stringify(webMenu));
@@ -336,6 +339,48 @@ try {
             new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationslist--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(all), all.slice(-800));
         check('and lists the migrations, (Pending) after those the database does not have',
             listed && new RegExp(`${migrationId('Initial')}(?! \\(Pending)`).test(text) && new RegExp(`${migrationId('AddPrice')} \\(Pending\\)`).test(text), text.slice(-800));
+    });
+
+    // #175: the model against its last migration, and what the DbContext connects to
+    await part('check pending model changes and dbcontext info', async () => {
+        const check175 = async () => {
+            const form = await openForm('Shop.Web', 'Check Pending Model Changes...', 'Check Pending Model Changes');
+            await contextsListed(form);
+            if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
+            await checkEventually('(the command line: dotnet ef migrations has-pending-model-changes)', () => commandLine(form),
+                text => /ef migrations has-pending-model-changes --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext/.test(text), { timeout: 15000 });
+            await clearToasts(win);
+            const recorded = recordTerminal();
+            await runButton(form).click();
+            const toast = await waitForToast(win, /The model of Shop\.Web has/, 240);
+            await until(taskEnded, 60);
+            return { toast: toast ? (await toast.innerText()).replace(/\s+/g, ' ') : '', terminal: await recorded() };
+        };
+        const clean = await check175();
+        check('the model has no changes since the last migration: the notification says so', /The model of Shop\.Web has no changes since the last migration\./.test(clean.toast), clean.toast || 'no notification');
+        check('the terminal ran dotnet ef migrations has-pending-model-changes with the project and the context',
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efmigrationshas-pending-model-changes--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(clean.terminal), clean.terminal.slice(-800));
+        const file = join(web, 'ShopContext.cs');
+        const before = readFileSync(file, 'utf8');
+        changeModel('Rating');
+        const changed = await check175();
+        writeFileSync(file, before);
+        check('a property without a migration: the warning says the model has changes that no migration has yet',
+            /The model of Shop\.Web has changes that no migration has yet, or the check failed/.test(changed.toast), changed.toast || 'no notification');
+        check('and the terminal has EF\'s own words', /Changeshavebeenmadetothemodelsincethelastmigration/i.test(changed.terminal), changed.terminal.slice(-800));
+
+        const form = await openForm('Shop.Web', 'DbContext Info...', 'DbContext Info');
+        await contextsListed(form);
+        if (!/ShopContext/.test(await selected(form, 'context'))) await choose(form, 'context', 'Shop.Web.ShopContext');
+        const recorded = recordTerminal();
+        await runButton(form).click();
+        check('DbContext Info: the form closes, the command runs in a task', await closed('DbContext Info: Shop\\.Web', 60));
+        check('the terminal shows the type, the provider and the data source', await until(async () => /Type:Shop\.Web\.ShopContext/.test(await terminal().then(t => t.replace(/\s+/g, '')))
+            && /Providername:Microsoft\.EntityFrameworkCore\.Sqlite/i.test((await terminal()).replace(/\s+/g, '')) && /Datasource:\S*shop\.db/i.test((await terminal()).replace(/\s+/g, '')), 240), (await terminal()).slice(-800));
+        await until(taskEnded, 60);
+        const text = await recorded();
+        check('the terminal ran dotnet ef dbcontext info with the project and the context',
+            new RegExp(String.raw`${DOTNET_NO_SPACE}efdbcontextinfo--project\S*?Shop\.Web\.csproj--contextShop\.Web\.ShopContext`, 'i').test(text), text.slice(-800));
     });
 
     await part('update database to a migration', async () => {

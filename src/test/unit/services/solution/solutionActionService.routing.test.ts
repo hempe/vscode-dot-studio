@@ -281,6 +281,8 @@ describe('project actions with the project path', () => {
         ['bundleMigrations', 'openEfForm', ['bundleMigrations', project]],
         ['optimizeDbContext', 'openEfForm', ['optimizeDbContext', project]],
         ['dropDatabase', 'openEfForm', ['dropDatabase', project]],
+        ['checkPendingModelChanges', 'openEfForm', ['checkPendingModelChanges', project]],
+        ['dbContextInfo', 'openEfForm', ['dbContextInfo', project]],
     ];
     it.each(byPath)('%s', async (action, handler, args) => {
         await run(action, projectNode);
