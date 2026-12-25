@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 const mockTokenAfterRejection = vi.fn(async (): Promise<string | undefined> => undefined);
 vi.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: { getSourceToken: async () => undefined, tokenAfterRejection: () => mockTokenAfterRejection() } }));

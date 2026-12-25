@@ -46,7 +46,7 @@ vi.mock('vscode', () => ({
         showQuickPick: async (items: any[]) => { env.quickPickItems = items; return env.quickPickAnswer?.(items); },
     },
     ThemeIcon: class { constructor(public id: string) { } },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: {

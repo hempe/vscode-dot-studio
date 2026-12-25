@@ -2,7 +2,7 @@
 const mockShowErrorMessage = vi.fn();
 vi.mock('vscode', () => ({
     window: { showErrorMessage: (...args: unknown[]) => mockShowErrorMessage(...args) },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
 

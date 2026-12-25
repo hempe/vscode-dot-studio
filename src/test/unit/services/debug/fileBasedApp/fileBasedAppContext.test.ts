@@ -32,7 +32,7 @@ vi.mock('vscode', () => ({
             }
         },
     },
-}), { virtual: true });
+}));
 
 import { FILE_BASED_APP_CONTEXT, isFileBasedApp, registerFileBasedAppContext } from '../../../../../services/debug/fileBasedApp/fileBasedAppContext';
 

@@ -2,8 +2,8 @@
 // and the Error List listed that error after the next build. Paths as on Windows: the build reports C:\, VS Code's tabs c:\.
 vi.mock('vscode', () => ({
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
-}), { virtual: true });
-vi.mock('path', async () => (await vi.importActual('path')).win32);
+}));
+vi.mock('path', async () => (await vi.importActual<typeof import('path')>('path')).win32);
 
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 

@@ -15,15 +15,15 @@ vi.mock('vscode', () => ({
             return ui.choose(items);
         },
     },
-}), { virtual: true });
+}));
 
 const where = { dir: '', home: '' };
 vi.mock('../../../../services/nuget/feedAuth', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/feedAuth')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/feedAuth')>('../../../../services/nuget/feedAuth')),
     configStartDir: () => where.dir
 }));
 vi.mock('../../../../services/nuget/nugetCredentials', async () => {
-    const actual = await vi.importActual('../../../../services/nuget/nugetCredentials');
+    const actual = await vi.importActual<typeof import('../../../../services/nuget/nugetCredentials')>('../../../../services/nuget/nugetCredentials');
     return {
         ...actual,
         nugetConfigFiles: (startDir: string) => actual.nugetConfigFiles(startDir, where.home, {}),

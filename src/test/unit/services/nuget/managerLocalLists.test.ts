@@ -1,8 +1,8 @@
 // #199: the manager's lists as the project files give them go out before any feed is asked; Installed did not show anything until
 // every package's details came from the feeds (30 s and more with a feed that does not answer)
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
 vi.mock('../../../../services/nuget/packageGraph', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/packageGraph')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/packageGraph')>('../../../../services/nuget/packageGraph')),
     readPackageGraphs: () => []
 }));
 

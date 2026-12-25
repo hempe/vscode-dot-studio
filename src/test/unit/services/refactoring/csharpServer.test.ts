@@ -12,7 +12,7 @@ vi.mock('vscode', () => ({
     commands: { executeCommand: (...args: unknown[]) => executeCommand(...args) },
     Uri: { parse: (value: string) => ({ value }) },
     CancellationTokenSource: class { token = {}; },
-}), { virtual: true });
+}));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

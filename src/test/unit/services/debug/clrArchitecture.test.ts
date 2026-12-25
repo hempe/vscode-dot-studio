@@ -3,7 +3,7 @@ const showErrorMessage = vi.fn();
 vi.mock('vscode', () => ({
     debug: { stopDebugging: (...args: unknown[]) => stopDebugging(...(args as [])) },
     window: { showErrorMessage: (...args: unknown[]) => showErrorMessage(...(args as [])) },
-}), { virtual: true });
+}));
 
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 

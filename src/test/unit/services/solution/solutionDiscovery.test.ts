@@ -11,7 +11,7 @@ vi.mock('vscode', () => ({
         showErrorMessage: vi.fn()
     },
     commands: { executeCommand: vi.fn() }
-}), { virtual: true });
+}));
 
 describe('SolutionDiscovery', () => {
     let mockVscode: Mocked<typeof vscode>;

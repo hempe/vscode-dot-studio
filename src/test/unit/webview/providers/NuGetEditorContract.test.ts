@@ -14,7 +14,7 @@ vi.mock('vscode', () => ({
     window: { showWarningMessage: vi.fn(), showErrorMessage: vi.fn() },
     commands: { executeCommand: vi.fn(async () => undefined) },
     Uri: { joinPath: vi.fn(() => ({})) },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
 vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
 vi.mock('../../../../services/nuget/nugetManagerService', () => ({
@@ -33,7 +33,7 @@ vi.mock('../../../../services/project/items/projectItemsService', () => ({
 }));
 vi.mock('../../../../services/nuget/centralPackageOperations', () => ({ setUpdatesBlocked: vi.fn(), solutionProjectStates: vi.fn() }));
 
-const mockHandlers: Record<string, Mock> = {
+const mockHandlers = vi.hoisted((): Record<string, Mock> => ({
     ensureActiveSolution: vi.fn(async () => undefined),
     handleSources: vi.fn(async () => undefined),
     handleSearchPackages: vi.fn(async () => undefined),
@@ -47,12 +47,13 @@ const mockHandlers: Record<string, Mock> = {
     getPackageReadme: vi.fn(async () => undefined),
     pickSourceFolder: vi.fn(async () => undefined),
     cancelOperation: vi.fn(() => undefined),
-};
-vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new Proxy({}, {
-    get: (_target, name: string) => (...args: unknown[]) => mockHandlers[name](...args),
 }));
+// Each handler calls the current mock (a test may replace one); a Proxy would also answer `then` and make the module a thenable
+vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () =>
+    Object.fromEntries(Object.keys(mockHandlers).map(name => [name, (...args: unknown[]) => mockHandlers[name](...args)])));
 
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import * as vscode from 'vscode';
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 import { NuGetBackendCmd, nugetBackendSchema } from '../../../../types/nugetManager';
@@ -106,7 +107,7 @@ const contract: Contract<NuGetBackendCmd, unknown> = {
     removeSource: { message: { type: 'removeSource', payload: { name: 'feed' } }, reached: called(mockHandlers.handleSources) },
     setSourceEnabled: { message: { type: 'setSourceEnabled', payload: { name: 'feed', enabled: false } }, reached: called(mockHandlers.handleSources) },
     pickSourceFolder: { message: { type: 'pickSourceFolder' }, reached: called(mockHandlers.pickSourceFolder) },
-    moveTokensToSecretStorage: { message: { type: 'moveTokensToSecretStorage' }, reached: async () => ((await vi.importMock('vscode')).commands.executeCommand as Mock).mock.calls.some(([id]) => id === 'shinobi.nuget.moveTokensToSecretStorage') },
+    moveTokensToSecretStorage: { message: { type: 'moveTokensToSecretStorage' }, reached: () => (vscode.commands.executeCommand as unknown as Mock).mock.calls.some(([id]) => id === 'shinobi.nuget.moveTokensToSecretStorage') },
     getConsolidatePackages: { message: { type: 'getConsolidatePackages', payload: { includePrerelease: false } }, reached: called(mockHandlers.handleGetConsolidatePackages) },
     installPackage: {
         message: { type: 'installPackage', payload: { package: pkg, projects: ['/repo/A/A.csproj'], version: '2.0.0', includePrerelease: false } },

@@ -6,7 +6,7 @@
  * - assertions.json is stale for a check that still exists (an old check changed: regenerate),
  * - an ID of a check file that no longer exists has no target,
  * - a `step:` target is not a step or assertion ID that list-ids.mjs prints,
- * - a `jest:` target's file or test name does not exist,
+ * - a `unit:` target's file or test name does not exist,
  * - and, so that a target cannot silently go stale: a coverage key that is no ID of the inventory, a `dup:` of an unknown ID, a
  *   `dropped:` without a reason, a target of another form, an ID mapped in two coverage files.
  *
@@ -46,7 +46,7 @@ function listIds(chainDir: string): Ids {
 process.stdout.write(JSON.stringify(await listIds(${JSON.stringify(chainDir)})));`));
 }
 
-/** The names a jest test can be given by: each test's own title and its full name (the describe titles and its title, by spaces) */
+/** The names a unit test can be given by: each test's own title and its full name (the describe titles and its title, by spaces) */
 export function testNames(source: string): Set<string> {
     const file = ts.createSourceFile('x.test.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     const names = new Set<string>();
@@ -115,11 +115,11 @@ export function problems({ repoRoot, e2eDir, chainDir }: { repoRoot: string; e2e
             if (kind === 'step') {
                 ids ??= listIds(chainDir);
                 if (!ids.assertions.includes(value) && !ids.steps.includes(value)) found.push(`${at}: no such step or assertion in the scenario`);
-            } else if (kind === 'jest') {
+            } else if (kind === 'unit') {
                 const sep = value.indexOf('::');
                 const file = sep < 0 ? value : value.slice(0, sep);
                 const test = sep < 0 ? '' : value.slice(sep + 2);
-                if (!file || !test) { found.push(`${at}: write jest:<file>::<test name>`); continue; }
+                if (!file || !test) { found.push(`${at}: write unit:<file>::<test name>`); continue; }
                 const path = join(repoRoot, file);
                 if (!existsSync(path)) { found.push(`${at}: no file ${file}`); continue; }
                 if (!names.has(path)) names.set(path, testNames(readFileSync(path, 'utf8')));
@@ -129,7 +129,7 @@ export function problems({ repoRoot, e2eDir, chainDir }: { repoRoot: string; e2e
             } else if (kind === 'dropped') {
                 if (!value.trim()) found.push(`${at}: dropped: needs a reason (and the user's OK, listed in the PR)`);
             } else {
-                found.push(`${at}: a target is step:, jest:, dup: or dropped:`);
+                found.push(`${at}: a target is step:, unit:, dup: or dropped:`);
             }
         }
     }
@@ -186,15 +186,15 @@ describe('e2e assertion coverage', () => {
             expect(problems(dir)).toEqual(['coverage/01.json: gone:the row shows#2 → step:1.9/nowhere: no such step or assertion in the scenario']);
         });
 
-        it('when a jest: target\'s file or test name does not exist', () => {
+        it('when a unit: target\'s file or test name does not exist', () => {
             const dir = fake({
                 inventory: deleted,
                 files: { 'src/x.test.ts': `describe('rows', () => { it('show the name', () => {}); });\n` },
-                coverage: { '01.json': { 'gone:the row shows': 'jest:src/x.test.ts::rows show the name', 'gone:the row shows#2': ['jest:src/x.test.ts::show the size', 'jest:src/y.test.ts::show the name'] } },
+                coverage: { '01.json': { 'gone:the row shows': 'unit:src/x.test.ts::rows show the name', 'gone:the row shows#2': ['unit:src/x.test.ts::show the size', 'unit:src/y.test.ts::show the name'] } },
             });
             expect(problems(dir)).toEqual([
-                'coverage/01.json: gone:the row shows#2 → jest:src/x.test.ts::show the size: no test "show the size" in src/x.test.ts',
-                'coverage/01.json: gone:the row shows#2 → jest:src/y.test.ts::show the name: no file src/y.test.ts',
+                'coverage/01.json: gone:the row shows#2 → unit:src/x.test.ts::show the size: no test "show the size" in src/x.test.ts',
+                'coverage/01.json: gone:the row shows#2 → unit:src/y.test.ts::show the name: no file src/y.test.ts',
             ]);
         });
 
@@ -209,7 +209,7 @@ describe('e2e assertion coverage', () => {
             expect(problems(dir)).toEqual([
                 'coverage/01.json: gone:renamed is no ID in assertions.json (a label changed? map the new ID)',
                 'coverage/02.json: gone:the row shows is mapped in coverage/01.json too',
-                'coverage/02.json: gone:the row shows → elsewhere: a target is step:, jest:, dup: or dropped:',
+                'coverage/02.json: gone:the row shows → elsewhere: a target is step:, unit:, dup: or dropped:',
                 'coverage/01.json: gone:the row shows#2 → dropped:: dropped: needs a reason (and the user\'s OK, listed in the PR)',
             ]);
         });

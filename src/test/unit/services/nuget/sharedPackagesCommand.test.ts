@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ window: {} }), { virtual: true });
+vi.mock('vscode', () => ({ window: {} }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { SharedHost, moveSharedPackages } from '../../../../services/nuget/sharedPackagesCommand';

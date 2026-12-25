@@ -1,5 +1,5 @@
 // #201: with a mapping no pattern matches the package, no source is asked (restore says NU1100; the manager's note says why)
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => true } }));
 vi.mock('../../../../services/nuget/packageSourceMappingFiles', () => ({
     readSourceMapping: () => ({ 'nuget.org': ['Serilog*'], 'Company Feed': ['Company.*'] }),

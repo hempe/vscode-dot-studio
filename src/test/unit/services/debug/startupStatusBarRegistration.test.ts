@@ -13,7 +13,7 @@ vi.mock('vscode', () => ({
         showQuickPick: async (_items: unknown, options: unknown) => { mockPickOptions.push(options); return undefined; },
     },
     commands: { registerCommand: () => ({ dispose: () => { } }) },
-}), { virtual: true });
+}));
 
 const mockSolution = {
     solutionPath: '/ws/App.slnx',
@@ -37,8 +37,8 @@ vi.mock('../../../../services/debug/launch/launchProfiles', () => ({ hasLaunchPr
 
 const mockDisk: { projectPath: string | null } = { projectPath: '/ws/Web/Web.csproj' };
 vi.mock('../../../../services/debug/startupState', async () => {
-    const { StartupState } = await vi.importActual('../../../../services/debug/startupState');
-    const { NO_STARTUP } = await vi.importActual('../../../../services/debug/launch/startupBuild');
+    const { StartupState } = await vi.importActual<typeof import('../../../../services/debug/startupState')>('../../../../services/debug/startupState');
+    const { NO_STARTUP } = await vi.importActual<typeof import('../../../../services/debug/launch/startupBuild')>('../../../../services/debug/launch/startupBuild');
     return { startupState: new StartupState({ folder: () => '/ws', read: () => ({ ...NO_STARTUP, projectPath: mockDisk.projectPath }), delayMs: 100 }) };
 });
 

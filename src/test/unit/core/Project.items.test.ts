@@ -11,7 +11,6 @@ vi.mock('vscode', () => {
 
 import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';

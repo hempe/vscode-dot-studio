@@ -1,7 +1,6 @@
 // The NuGet manager keeps its search results across refreshes, walks the list it shows and says when something failed (review A3-3, A3-4, A3-6)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 

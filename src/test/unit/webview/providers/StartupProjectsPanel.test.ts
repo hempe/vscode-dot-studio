@@ -1,7 +1,6 @@
 // The Configure Startup Projects tab on the host: what its messages change (single startup project, profiles) and the state it sends
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 
 import * as path from 'path';
 

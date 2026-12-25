@@ -39,7 +39,7 @@ vi.mock('vscode', () => ({
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
     ThemeIcon: class { constructor(readonly id: string) {} },
     QuickPickItemKind: { Separator: -1 },
-}), { virtual: true });
+}));
 
 import { RecentSolutions } from '../../../../services/solution/recentSolutions';
 import { openRecent, pickRecentSolution } from '../../../../services/solution/recentSolutionsCommand';

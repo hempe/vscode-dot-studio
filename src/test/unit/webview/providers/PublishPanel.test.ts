@@ -57,7 +57,7 @@ vi.mock('vscode', () => ({
     env: { openExternal: (...args: unknown[]) => mockOpenExternal(...args), clipboard: { writeText: (...args: unknown[]) => mockClipboard(...args) } },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }), parse: (url: string) => ({ url }) },
-}), { virtual: true });
+}));
 // Azure: VS Code's Microsoft account, the Azure CLI and HTTP (ARM and Kudu) are stand-ins
 const mockGetSession = vi.fn();
 const mockExec = vi.fn();

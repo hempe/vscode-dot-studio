@@ -11,7 +11,7 @@ vi.mock('vscode', () => ({
         joinPath: vi.fn(() => ({})),
         from: ({ scheme, path, query }: { scheme: string; path: string; query: string }) => ({ scheme, path, query, toString: () => `${scheme}:${path}?${query}` }),
     },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
 vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
 vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => ({

@@ -1,7 +1,6 @@
 // Unloaded projects are not evaluated by MSBuild until they are reloaded
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+
 
 import * as fs from 'fs';
 import * as os from 'os';

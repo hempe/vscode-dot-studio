@@ -5,18 +5,18 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
 
 const mockDirs = { configStart: '', home: '' };
 // The user's folder is the test's own (os.homedir() does not follow process.env in a test)
 vi.mock('os', async () => ({
-    ...(await vi.importActual('os')),
+    ...(await vi.importActual<typeof import('os')>('os')),
     homedir: () => mockDirs.home
 }));
 vi.mock('../../../../services/nuget/feedAuth', () => ({ configStartDir: () => mockDirs.configStart }));
 vi.mock('../../../../services/nuget/dotnetCli', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/dotnetCli')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/dotnetCli')>('../../../../services/nuget/dotnetCli')),
     execDotnet: vi.fn()
 }));
 vi.mock('../../../../services/nuget/nugetCredentialManager', () => ({

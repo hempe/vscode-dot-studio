@@ -12,15 +12,14 @@ vi.mock('vscode', () => ({
             return { dispose: () => env.openListeners.delete(listener) };
         },
     },
-}), { virtual: true });
+}));
 
 type Presence = typeof import('../../../../services/shared/dotnetPresence');
 
 /** A fresh copy of the module: what it found stays found for the window */
-const load = (): Presence => {
-    let presence: Presence | undefined;
-    vi.isolateModules(async () => { presence = (await import('../../../../services/shared/dotnetPresence')); });
-    return presence!;
+const load = async (): Promise<Presence> => {
+    vi.resetModules();
+    return await import('../../../../services/shared/dotnetPresence');
 };
 const open = (languageId: string) => {
     env.documents.push({ languageId });
@@ -32,9 +31,9 @@ beforeEach(() => {
     env.openListeners.clear();
 });
 
-describe('whenDotnet (#144: nothing .NET starts in a folder without .NET files)', () => {
-    it('waits in a folder without .NET files: an .xml or .http file opening changes nothing', () => {
-        const { whenDotnet, isDotnetWindow } = load();
+describe('whenDotnet (#144: nothing .NET starts in a folder without .NET files)', async () => {
+    it('waits in a folder without .NET files: an .xml or .http file opening changes nothing', async () => {
+        const { whenDotnet, isDotnetWindow } = await load();
         const run = vi.fn();
         whenDotnet(run);
         open('xml');
@@ -43,8 +42,8 @@ describe('whenDotnet (#144: nothing .NET starts in a folder without .NET files)'
         expect(isDotnetWindow()).toBe(false);
     });
 
-    it('runs once when .NET files are found (at the start or appearing later), and right away after that', () => {
-        const { whenDotnet, dotnetFound } = load();
+    it('runs once when .NET files are found (at the start or appearing later), and right away after that', async () => {
+        const { whenDotnet, dotnetFound } = await load();
         const run = vi.fn();
         whenDotnet(run);
         dotnetFound();
@@ -59,8 +58,8 @@ describe('whenDotnet (#144: nothing .NET starts in a folder without .NET files)'
         expect(later).toHaveBeenCalledTimes(1);
     });
 
-    it('runs once when the first C# document opens, or right away when one is open', () => {
-        const presence = load();
+    it('runs once when the first C# document opens, or right away when one is open', async () => {
+        const presence = await load();
         const run = vi.fn();
         presence.whenDotnet(run);
         open('csharp');
@@ -68,14 +67,14 @@ describe('whenDotnet (#144: nothing .NET starts in a folder without .NET files)'
         presence.dotnetFound();
         expect(run).toHaveBeenCalledTimes(1);
 
-        const fresh = load();
+        const fresh = await load();
         const now = vi.fn();
         fresh.whenDotnet(now);
         expect(now).toHaveBeenCalledTimes(1);
     });
 
-    it('drops what was disposed before .NET was found', () => {
-        const { whenDotnet, dotnetFound } = load();
+    it('drops what was disposed before .NET was found', async () => {
+        const { whenDotnet, dotnetFound } = await load();
         const run = vi.fn();
         whenDotnet(run).dispose();
         dotnetFound();

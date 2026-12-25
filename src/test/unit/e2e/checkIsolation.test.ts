@@ -5,7 +5,7 @@
  *   re-exports it right after env.mjs, so importing lib.mjs isolates before any other helper runs. Every check that starts `dotnet` or
  *   VS Code has to import lib.mjs (directly or through a helper that does) and must not undo it or look at the real home;
  * - the chain (src/test/e2e/chain/run.mjs) imports lib.mjs before anything else; a chapter with `ownHome` gets a HOME of its run on top;
- * - Jest's globalSetup (scripts/ci/jestHome.js) does the same for the workers and every dotnet a test starts;
+ * - Vitest's globalSetup (scripts/ci/testHome.js) does the same for the workers and every dotnet a test starts;
  * - macOS: that HOME gets the login keychain (~/Library/Keychains, the search list's plist) as links, only on CI; nothing else of ~/Library.
  */
 import { describe, expect, it } from "vitest";
@@ -357,12 +357,12 @@ describe('VS Code of a check never reaches the desktop\'s keyring', () => {
     });
 });
 
-describe('Jest tests run with a HOME of their own', () => {
+describe('Vitest tests run with a HOME of their own', () => {
     const realHome = userInfo().homedir;
 
-    it('jest.config.js isolates through scripts/ci/jestHome.js (jest.fast.config.js takes it over)', () => {
-        expect(readFileSync(join(repo, 'jest.config.js'), 'utf8')).toMatch(/globalSetup: '<rootDir>\/scripts\/ci\/jestHome\.js'/);
-        expect(readFileSync(join(repo, 'jest.fast.config.js'), 'utf8')).toMatch(/\.\.\.base,/);
+    it('vitest.config.mts isolates through scripts/ci/testHome.js (vitest.fast.config.mts takes it over)', () => {
+        expect(readFileSync(join(repo, 'vitest.config.mts'), 'utf8')).toMatch(/globalSetup: \['\.\/scripts\/ci\/testHome\.js'\]/);
+        expect(readFileSync(join(repo, 'vitest.fast.config.mts'), 'utf8')).toMatch(/mergeConfig\(base,/);
     });
 
     it('a test and the processes it starts see the run\'s HOME and package cache, not the user\'s', () => {

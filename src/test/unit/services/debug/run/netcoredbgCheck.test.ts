@@ -27,7 +27,7 @@ vi.mock('vscode', () => ({
     env: { uriScheme: 'vscode', openExternal: async (uri: { toString(): string }) => { env.opened.push(uri.toString()); return true; } },
     Uri: { parse: (value: string) => ({ toString: () => value }) },
     debug: { registerDebugConfigurationProvider: () => ({ dispose: () => undefined }) },
-}), { virtual: true });
+}));
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

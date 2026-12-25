@@ -42,7 +42,7 @@ vi.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 
 import { UnusedReferencesPanel } from '../../../../webview/providers/UnusedReferencesPanel';

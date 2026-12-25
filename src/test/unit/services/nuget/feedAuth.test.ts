@@ -30,12 +30,12 @@ vi.mock('vscode', () => ({
     Uri: { file: (p: string) => ({ fsPath: p }), parse: (u: string) => u },
     Position: class { constructor(public line: number, public character: number) { } },
     Range: class { constructor(public start: unknown, public end: unknown) { } },
-}), { virtual: true });
+}));
 
 /** The environment and home the credentials are read with: never the real ones */
 const credentialEnv = { env: {} as NodeJS.ProcessEnv, home: '' };
 vi.mock('../../../../services/nuget/nugetCredentials', async () => {
-    const actual = await vi.importActual('../../../../services/nuget/nugetCredentials');
+    const actual = await vi.importActual<typeof import('../../../../services/nuget/nugetCredentials')>('../../../../services/nuget/nugetCredentials');
     return {
         ...actual,
         // With the variables the stored tokens set in this process (#160), as the extension reads them
@@ -126,7 +126,7 @@ describe('rejected feed credentials', () => {
     it('takes the old clear-text password out of the file when asked (#160)', async () => {
         ui.choices = ['Enter New Token...'];
         ui.inputs = ['me', 'fresh'];
-        const info = vi.spyOn((await vi.importMock('vscode')).window, 'showInformationMessage').mockImplementationOnce(async (message: unknown) => {
+        const info = vi.spyOn((await vi.importMock<any>('vscode')).window, 'showInformationMessage').mockImplementationOnce(async (message: unknown) => {
             ui.infos.push(message as string);
             return 'Remove It from NuGet.Config';
         });

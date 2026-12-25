@@ -20,7 +20,7 @@ vi.mock('vscode', () => ({
     },
     commands: { executeCommand: async () => undefined },
     Uri: { joinPath: () => ({}), parse: (value: string) => ({ toString: () => value }), file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 vi.mock('../../../../webview/providers/views/ErrorListWebview', () => ({ ErrorListWebview: { getHtmlForWebview: () => '' } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 

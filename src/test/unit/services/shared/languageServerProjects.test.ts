@@ -3,7 +3,6 @@
 // Problems), and a restart reopens the C# extension's own solution: only a new window drops projects.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';

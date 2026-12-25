@@ -8,7 +8,7 @@ vi.mock('vscode', () => ({
     workspace: { get workspaceFolders() { return [{ uri: { fsPath: workspace.dir } }]; } },
     window: {},
     env: {},
-}), { virtual: true });
+}));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 const dpapi = { decrypt: vi.fn(async (_value: string) => undefined as string | undefined) };
 vi.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));

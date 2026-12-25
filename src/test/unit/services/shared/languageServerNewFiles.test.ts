@@ -42,7 +42,7 @@ vi.mock('vscode', () => ({
     },
     commands: { executeCommand: (...args: unknown[]) => vscodeWrites.executeCommand(...args) },
     extensions: { getExtension: (id: string) => id === 'ms-dotnettools.csharp' ? csharp : undefined },
-}), { virtual: true });
+}));
 
 import {
     isSourceCandidate, owningProjects, ProjectChangeBatch, reloadProjectsInLanguageServer, registerNewSourceFilesForLanguageServer,
@@ -166,10 +166,10 @@ describe('languageServerNewFiles: only the C# server hears of the project change
             }
         };
         spies = [
-            ...fsMutations.map(name => vi.spyOn(nodeFs, name as never).mockImplementation(((file: unknown) => { reachesProjectWatcher(file); return undefined; }) as never)),
-            ...promiseMutations.map(name => vi.spyOn(nodeFs.promises, name as never).mockImplementation(((file: unknown) => { reachesProjectWatcher(file); return Promise.resolve(); }) as never)),
+            ...fsMutations.map(name => vi.spyOn(nodeFs as any, name).mockImplementation(((file: unknown) => { reachesProjectWatcher(file); return undefined; }) as never)),
+            ...promiseMutations.map(name => vi.spyOn(nodeFs.promises as any, name).mockImplementation(((file: unknown) => { reachesProjectWatcher(file); return Promise.resolve(); }) as never)),
         ];
-        (await vi.importMock('vscode')).workspace.getWorkspaceFolder = () => ({ uri: { fsPath: root } });
+        (await vi.importMock<any>('vscode')).workspace.getWorkspaceFolder = () => ({ uri: { fsPath: root } });
     });
 
     afterEach(() => {

@@ -17,13 +17,13 @@ vi.mock('vscode', () => ({
         },
     },
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
-}), { virtual: true });
+}));
 
 const refused = { startup: false };
 vi.mock('../../../../../services/debug/notStartable', () => ({ refusedAsStartup: () => refused.startup }));
 
 vi.mock('../../../../../services/shared/csharpExtensionCheck', async () => {
-    const actual = await vi.importActual('../../../../../services/shared/csharpExtensionCheck');
+    const actual = await vi.importActual<typeof import('../../../../../services/shared/csharpExtensionCheck')>('../../../../../services/shared/csharpExtensionCheck');
     return { ...actual, turnedOffCSharpExtension: () => env.turnedOff };
 });
 

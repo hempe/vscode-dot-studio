@@ -1,11 +1,11 @@
 // The NuGet manager's requests on the host: data for the tabs, search, install, uninstall, update, consolidate, icons
-const mockWindow = {
+const mockWindow = vi.hoisted(() => ({
     withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
     showInformationMessage: vi.fn(),
     showWarningMessage: vi.fn(),
     showErrorMessage: vi.fn(),
-};
-vi.mock('vscode', () => ({ window: mockWindow, ProgressLocation: { Notification: 15 } }), { virtual: true });
+}));
+vi.mock('vscode', () => ({ window: mockWindow, ProgressLocation: { Notification: 15 } }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => true } }));
 const mockSolution: { active: unknown; folder: unknown } = { active: undefined, folder: undefined };
 vi.mock('../../../../services/solution/solutionService', () => ({
@@ -21,7 +21,7 @@ vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
     changePackageVersions: vi.fn(), consolidatePackages: vi.fn(), uninstallPackages: vi.fn(),
 }));
 vi.mock('../../../../services/nuget/sourceManagement', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/sourceManagement')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/sourceManagement')>('../../../../services/nuget/sourceManagement')),
     listManagedSources: vi.fn(async () => { throw new Error('no dotnet'); }),
     setSourceEnabled: vi.fn(async () => { throw new Error('locked config'); })
 }));

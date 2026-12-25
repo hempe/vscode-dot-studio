@@ -7,7 +7,7 @@ import * as path from 'path';
 /** The home the configs are read from: never the real one */
 const home = { dir: '' };
 vi.mock('../../../../services/nuget/nugetCredentials', async () => {
-    const actual = await vi.importActual('../../../../services/nuget/nugetCredentials');
+    const actual = await vi.importActual<typeof import('../../../../services/nuget/nugetCredentials')>('../../../../services/nuget/nugetCredentials');
     return {
         ...actual,
         nugetConfigFiles: (startDir: string) => actual.nugetConfigFiles(startDir, home.dir, {}),

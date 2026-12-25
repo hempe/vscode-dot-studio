@@ -28,7 +28,7 @@ vi.mock('vscode', () => ({
         parse: (value: string) => ({ toString: () => value }),
         file: (fsPath: string) => ({ fsPath }),
     },
-}), { virtual: true });
+}));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

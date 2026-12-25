@@ -1,22 +1,22 @@
 // Making sure a tool a feature needs is there: found, restored, or installed for the repository or globally after asking
-const mockWindow = {
+const mockWindow = vi.hoisted(() => ({
     showWarningMessage: vi.fn(),
     showErrorMessage: vi.fn(),
     showInformationMessage: vi.fn(),
     withProgress: vi.fn((_options: unknown, task: (progress: unknown, token: unknown) => Promise<unknown>) => task({ report: vi.fn() }, mockToken)),
     createOutputChannel: vi.fn(() => mockOutput),
-};
+}));
 const mockOutput = { appendLine: vi.fn(), show: vi.fn() };
 // The Cancel of the progress notification
 const cancelListeners: (() => void)[] = [];
 const mockToken = { isCancellationRequested: false, onCancellationRequested: (listener: () => void) => { cancelListeners.push(listener); return { dispose: () => undefined }; } };
-const mockWorkspace: { workspaceFolders: { uri: { fsPath: string } }[] } = { workspaceFolders: [] };
+const mockWorkspace = vi.hoisted((): { workspaceFolders: { uri: { fsPath: string } }[] } => ({ workspaceFolders: [] }));
 
 vi.mock('vscode', () => ({
     window: mockWindow,
     workspace: mockWorkspace,
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/tools/dotnetTools', () => ({ findTool: vi.fn(), installTool: vi.fn(), restoreTools: vi.fn() }));
 
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";

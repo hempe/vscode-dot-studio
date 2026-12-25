@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -79,7 +78,7 @@ vi.mock('../../../../services/debug/launch/targetFramework', async () => (await 
 // F5 on Windows builds an app the SDK makes x86 by itself for x64 (#134): what MSBuild would answer, set per test
 const x64Debug = { targetPath: undefined as string | undefined, calls: 0 };
 vi.mock('../../../../services/debug/launch/x64Debug', async () => ({
-    ...(await vi.importActual('../../../../services/debug/launch/x64Debug')),
+    ...(await vi.importActual<typeof import('../../../../services/debug/launch/x64Debug')>('../../../../services/debug/launch/x64Debug')),
     x64DebugTargetPath: async () => { x64Debug.calls++; return x64Debug.targetPath; }
 }));
 

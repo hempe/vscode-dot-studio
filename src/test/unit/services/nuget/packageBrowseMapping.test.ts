@@ -1,5 +1,5 @@
 // Browse follows Package Source Mapping when the setting is on: a package counts only from a source the mapping lets provide it
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 let enabled = true;
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => enabled } }));
 vi.mock('../../../../services/nuget/packageSourceMappingFiles', () => ({
@@ -76,7 +76,7 @@ describe('PackageBrowseService.getPackageDetails with Package Source Mapping', (
     afterEach(() => { vi.restoreAllMocks(); enabled = true; });
 
     it('keeps the versions of the mapped sources only: the Package source of Installed offers no version from a source the mapping refuses', async () => {
-        const { NuGetV3Service } = await vi.importActual('../../../../services/nuget/nugetV3Service');
+        const { NuGetV3Service } = await vi.importActual<typeof import('../../../../services/nuget/nugetV3Service')>('../../../../services/nuget/nugetV3Service');
         vi.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: {
             id: 'Company.Core', currentVersion: '9.9.9', versions: ['9.9.9'], sourceName: 'nuget.org', sourceNames: ['nuget.org', 'Company Feed'],
             sourceVersions: { 'nuget.org': ['9.9.9'], 'Company Feed': ['1.0.0'] },
@@ -94,7 +94,7 @@ describe('PackageBrowseService.lookupPackageDetails: the reason with the answer'
     afterEach(() => { vi.restoreAllMocks(); });
 
     it('passes on why each source gave no package', async () => {
-        const { NuGetV3Service } = await vi.importActual('../../../../services/nuget/nugetV3Service');
+        const { NuGetV3Service } = await vi.importActual<typeof import('../../../../services/nuget/nugetV3Service')>('../../../../services/nuget/nugetV3Service');
         const failures = [{ source: 'Company Feed', reason: 'status 401' }];
         vi.spyOn(NuGetV3Service, 'lookupPackageDetails').mockResolvedValue({ package: null, failures, error: 'No package details for Company.X (Company Feed: status 401)' });
 
@@ -105,7 +105,7 @@ describe('PackageBrowseService.lookupPackageDetails: the reason with the answer'
     });
 
     it('a lookup that throws is a failure with its reason, not an exception', async () => {
-        const { NuGetV3Service } = await vi.importActual('../../../../services/nuget/nugetV3Service');
+        const { NuGetV3Service } = await vi.importActual<typeof import('../../../../services/nuget/nugetV3Service')>('../../../../services/nuget/nugetV3Service');
         vi.spyOn(NuGetV3Service, 'lookupPackageDetails').mockRejectedValue(new Error('boom'));
 
         const result = await PackageBrowseService.lookupPackageDetails('X', source('nuget.org') as any);
@@ -119,7 +119,7 @@ describe('PackageBrowseService.lookupPackageDetails asks only the sources the ma
     let asked: string[][];
     beforeEach(async () => {
         asked = [];
-        const { NuGetV3Service } = await vi.importActual('../../../../services/nuget/nugetV3Service');
+        const { NuGetV3Service } = await vi.importActual<typeof import('../../../../services/nuget/nugetV3Service')>('../../../../services/nuget/nugetV3Service');
         vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([source('nuget.org'), source('Company Feed')]);
         vi.spyOn(NuGetV3Service, 'lookupPackageDetails').mockImplementation(async (id: any, sources: any) => {
             asked.push(sources.map((s: any) => s.name));

@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 

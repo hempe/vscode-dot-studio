@@ -49,7 +49,6 @@ vi.mock('vscode', () => ({
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { executeRename, registerRenameRelay, renameRelay, takeRename } from '../../../../services/code/renameRelay';

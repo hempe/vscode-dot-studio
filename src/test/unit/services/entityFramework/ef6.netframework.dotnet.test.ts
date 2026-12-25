@@ -10,7 +10,7 @@ import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { cannotRun } from '../../testSupport/cannotRun';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
 vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
@@ -19,7 +19,7 @@ import { ef6InvocationFor } from '../../../../services/entityFramework/efCommand
 import { ef6Args } from '../../../../services/entityFramework/efCommandLine';
 import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
-vi.setTimeout(900_000);
+vi.setConfig({ testTimeout: 900_000 });
 
 const PROJECT = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>

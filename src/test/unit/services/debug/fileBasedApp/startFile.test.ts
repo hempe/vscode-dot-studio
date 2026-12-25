@@ -86,11 +86,11 @@ vi.mock('vscode', () => {
             startDebugging: async (folder: unknown, config: any) => { env.started.push({ folder, config }); return true; },
         },
     };
-}, { virtual: true });
+});
 
 vi.mock('child_process', () => ({
-    spawn: async (command: string, args: string[], options: { cwd: string }) => {
-        const { EventEmitter } = await vi.importActual('events');
+    spawn: (command: string, args: string[], options: { cwd: string }) => {
+        const { EventEmitter }: typeof import('events') = require('events');
         expect(command).toBe('dotnet');
         env.spawned.push({ args, cwd: options.cwd });
         const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), kill: () => true });

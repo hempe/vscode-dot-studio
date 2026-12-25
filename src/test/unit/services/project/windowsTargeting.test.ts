@@ -1,6 +1,6 @@
 // WPF and Windows Forms projects on Linux and macOS: their restore and build fail with NETSDK1100 until EnableWindowsTargeting is set.
 // Which projects need it (from the project file, MSBuild's evaluation, the Error List), the edit that adds it, and the offer.
-vi.mock('vscode', () => ({ window: {} }), { virtual: true });
+vi.mock('vscode', () => ({ window: {} }));
 
 import { describe, expect, it, vi } from "vitest";
 

@@ -1,7 +1,7 @@
 // The Sources tab messages: only with the setting, validated and confirmed on the host
 let enabled = false;
-const mockVscode = { showWarningMessage: vi.fn(), showOpenDialog: vi.fn() };
-vi.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: vi.fn(() => ({})) } }), { virtual: true });
+const mockVscode = vi.hoisted(() => ({ showWarningMessage: vi.fn(), showOpenDialog: vi.fn() }));
+vi.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: vi.fn(() => ({})) } }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => enabled } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
@@ -15,7 +15,7 @@ const mockManage = {
     listManagedSources: vi.fn(async () => sources),
 };
 vi.mock('../../../../services/nuget/sourceManagement', async () => ({
-    ...(await vi.importActual('../../../../services/nuget/sourceManagement')),
+    ...(await vi.importActual<typeof import('../../../../services/nuget/sourceManagement')>('../../../../services/nuget/sourceManagement')),
     addSource: (...args: unknown[]) => (mockManage.addSource as any)(...args),
     removeSource: (...args: unknown[]) => (mockManage.removeSource as any)(...args),
     setSourceEnabled: (...args: unknown[]) => (mockManage.setSourceEnabled as any)(...args),

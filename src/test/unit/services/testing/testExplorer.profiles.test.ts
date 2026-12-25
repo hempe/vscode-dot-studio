@@ -19,7 +19,7 @@ vi.mock('vscode', () => {
         workspace: { workspaceFolders: undefined },
         window: {},
     };
-}, { virtual: true });
+});
 vi.mock('../../../../core/i18n', () => ({ t: (text: string, ...args: unknown[]) => `zh:${args.reduce<string>((s, arg, i) => s.replace(`{${i}}`, String(arg)), text)}` }));
 
 import { expect, it, vi } from "vitest";

@@ -1,6 +1,6 @@
 // A local folder as a package source, as Visual Studio browses one: Browse searches it, the details (Installed, Updates, Consolidate)
 // come from it, Package Source Mapping and a disabled folder are followed
-vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
 let mappingOn = false;
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => mappingOn } }));
 vi.mock('../../../../services/nuget/packageSourceMappingFiles', () => ({

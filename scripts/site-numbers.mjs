@@ -5,8 +5,8 @@
 //
 // What is counted, and how (no estimates, no CI logs):
 // - unitTests / unitTestFiles: the `it(...)` and `test(...)` declarations (also `.each`, `.concurrent`, `.failing`; not `.skip` or
-//   `.todo`) in the files Jest runs (jest.config.js: *.test.ts(x), *.spec.ts(x) and files under __tests__, below src/, without src/test/e2e).
-//   A declaration is counted once: an `it.each` table and a test declared in a loop run more often than that, so Jest runs more tests than this.
+//   `.todo`) in the files Vitest runs (vitest.config.mts: *.test.ts(x), *.spec.ts(x) below src/, without src/test/e2e).
+//   A declaration is counted once: an `it.each` table and a test declared in a loop run more often than that, so Vitest runs more tests than this.
 // - csharpTests: the [Fact] and [Theory] methods of the refactorings' C# tests (server-extension/*Tests*), a theory counted once.
 // - checks: the Playwright checks, src/test/e2e/check-*.mjs, each a run of the real VS Code; macosChecks: those listed in
 //   src/test/e2e/macos-checks.txt, the set that runs on macOS.

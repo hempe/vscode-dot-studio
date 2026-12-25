@@ -31,10 +31,10 @@ vi.mock('vscode', () => ({
         },
     },
     extensions: { getExtension: (id: string) => mockExtensions[id] },
-}), { virtual: true });
+}));
 
 vi.mock('os', async () => ({
-    ...(await vi.importActual('os')),
+    ...(await vi.importActual<typeof import('os')>('os')),
     homedir: () => '/home/alice'
 }));
 
@@ -77,8 +77,8 @@ describe('Report Issue', () => {
 
     it('sends what is in the editor when the user chooses to open the issue', async () => {
         mockAnswers.push('Replace with ~', 'Open Issue on GitHub');
-        const original = (await vi.importMock('vscode')).workspace.openTextDocument;
-        (await vi.importMock('vscode')).workspace.openTextDocument = async (options: { content: string }) => {
+        const original = (await vi.importMock<any>('vscode')).workspace.openTextDocument;
+        (await vi.importMock<any>('vscode')).workspace.openTextDocument = async (options: { content: string }) => {
             const document = await original(options);
             mockDocumentText = 'Edited by the user: C# & more';
             return document;
@@ -86,7 +86,7 @@ describe('Report Issue', () => {
         try {
             await reportIssue(extension, { title: 'Refactorings do not load' }, run);
         } finally {
-            (await vi.importMock('vscode')).workspace.openTextDocument = original;
+            (await vi.importMock<any>('vscode')).workspace.openTextDocument = original;
         }
         expect(mockOpened).toHaveLength(1);
         expect(typeof mockOpened[0]).toBe('string');

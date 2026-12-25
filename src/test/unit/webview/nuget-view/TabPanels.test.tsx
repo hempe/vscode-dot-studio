@@ -9,7 +9,6 @@ vi.mock('vscrui', () => {
     };
 });
 import { describe, expect, it, vi } from "vitest";
-import { describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as path from 'path';
 import { render, screen, fireEvent } from '@testing-library/react';

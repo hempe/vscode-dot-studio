@@ -6,7 +6,7 @@ vi.mock('vscode', () => {
         fire(value: T) { this.listeners.forEach(listener => listener(value)); }
     }
     return { EventEmitter };
-}, { virtual: true });
+});
 
 import { describe, expect, it, vi } from "vitest";
 

@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 import { expandLaunchValue, LaunchInputs, launchConfigurationFor, launchTokens } from '../../../../../services/debug/launch/launchConfiguration';
 import { LaunchProfile, profileDescription, readLaunchProfiles } from '../../../../../services/debug/launch/launchProfiles';

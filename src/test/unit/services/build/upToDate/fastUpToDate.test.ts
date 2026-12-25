@@ -8,7 +8,7 @@ vi.mock('vscode', () => ({
     workspace: { getConfiguration: (section: string) => ({ get: (key: string, fallback: unknown) => env.settings[`${section}.${key}`] ?? fallback }) },
     window: { setStatusBarMessage: (message: string) => { env.statusBar.push(message); return { dispose: () => undefined }; } },
     l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_, index) => String(args[Number(index)])) },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => undefined },

@@ -1,4 +1,4 @@
-vi.mock('vscode', () => ({ window: {}, ProgressLocation: { Notification: 15 } }), { virtual: true });
+vi.mock('vscode', () => ({ window: {}, ProgressLocation: { Notification: 15 } }));
 vi.mock('../../../../services/nuget/centralPackageOperations', () => ({ changePackageVersions: vi.fn() }));
 vi.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { lookupPackageDetails: vi.fn() } }));
 vi.mock('../../../../services/nuget/packageInstalledService', () => ({ PackageInstalledService: { getProjectPackagesListed: vi.fn() } }));

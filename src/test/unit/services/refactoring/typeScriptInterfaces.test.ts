@@ -30,7 +30,7 @@ vi.mock('vscode', () => ({
         openTextDocument: async (options: { language: string; content: string }) => { mockUi.opened.push(options); return options; },
     },
     env: { clipboard: { writeText: async (text: string) => { mockUi.clipboard.push(text); } } },
-}), { virtual: true });
+}));
 
 vi.mock('../../../../services/refactoring/applyResult', () => ({
     showRefactoringFailure: (title: string, error: Error) => mockUi.errors.push(`${title}: ${error.message}`),

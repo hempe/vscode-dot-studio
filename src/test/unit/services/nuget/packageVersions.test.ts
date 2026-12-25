@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { afterEach, describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 
 vi.mock('vscode', () => ({}));

@@ -14,7 +14,7 @@ vi.mock('vscode', () => ({
         showErrorMessage: async () => { ui.offered++; return undefined; },
     },
     commands: { executeCommand: async () => undefined },
-}), { virtual: true });
+}));
 
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import { recordPendingOpen } from '../../../../services/solution/pendingOpen';

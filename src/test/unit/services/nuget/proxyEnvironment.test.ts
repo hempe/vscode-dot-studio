@@ -2,7 +2,7 @@ const settings: Record<string, unknown> = {};
 vi.mock('vscode', () => ({
     workspace: { getConfiguration: (section: string) => ({ get: (key: string) => settings[`${section}.${key}`] }) },
     l10n: { t: (text: string) => text },
-}), { virtual: true });
+}));
 const execFile = vi.fn();
 vi.mock('child_process', () => ({ execFile: (...args: unknown[]) => execFile(...args) }));
 

@@ -67,7 +67,6 @@ vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebvie
 
 import { describe, expect, it, vi } from "vitest";
 
-import { describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import * as os from 'os';
@@ -350,7 +349,7 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
         await edited(g);
 
         // VS Code's dirty file tracker opens it (inactive, pinned) in the default editor of .resx: this resource editor
-        const vscode = await vi.importMock('vscode') as { TabInputCustom: new (uri: unknown, viewType: string) => unknown };
+        const vscode = await vi.importMock<any>('vscode') as { TabInputCustom: new (uri: unknown, viewType: string) => unknown };
         const opened = { input: new vscode.TabInputCustom(g.culture.uri, 'shinobi.resxEditor'), isActive: false };
         const other = { input: new vscode.TabInputCustom(g.opened.uri, 'shinobi.resxEditor'), isActive: false };
         mockClosedTabs.length = 0;
@@ -362,7 +361,7 @@ describe('ResxEditorProvider: a change of a culture file only is a change of the
 
     it('a culture file the user opens (the active tab) or one not changed here keeps its tab', async () => {
         const g = group();
-        const vscode = await vi.importMock('vscode') as { TabInputCustom: new (uri: unknown, viewType: string) => unknown };
+        const vscode = await vi.importMock<any>('vscode') as { TabInputCustom: new (uri: unknown, viewType: string) => unknown };
         mockClosedTabs.length = 0;
         // Not changed here yet
         mockListeners.onDidChangeTabs?.({ opened: [{ input: new vscode.TabInputCustom(g.culture.uri, 'shinobi.resxEditor'), isActive: false }], closed: [], changed: [] });

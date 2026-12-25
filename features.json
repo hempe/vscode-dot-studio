@@ -568,7 +568,7 @@
         "src/types/unusedReferences.ts",
         "src/__fixtures__/unused-references/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/references/**",
         "src/test/unit/webview/unused-references/**",
         "src/test/unit/webview/providers/UnusedReferencesPanel.test.ts"
@@ -782,7 +782,7 @@
         "src/webview/providers/OpenApiReferencePanel.ts",
         "src/types/openApiReference.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/openapi/**",
         "src/test/unit/webview/openapi-view/**",
         "src/test/unit/webview/providers/OpenApiReferencePanel.test.ts"
@@ -850,7 +850,7 @@
         "src/services/support/**",
         "src/core/recentLog.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/support/**"
       ],
       "checks": [

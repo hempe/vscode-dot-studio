@@ -33,7 +33,7 @@ the same file). Each maps old IDs to a target, or to a list of targets:
 {
   "drag-drop:Pages is the drop target": "step:2.4/drop-target",
   "project-rename:${format}: the five references follow": ["step:2.7/references-follow", "step:2.17/references-follow"],
-  "nuget-manager:the version box keeps its value": "jest:src/test/unit/webview/nuget-view/VersionBox.test.tsx::keeps the typed version"
+  "nuget-manager:the version box keeps its value": "unit:src/test/unit/webview/nuget-view/VersionBox.test.tsx::keeps the typed version"
 }
 ```
 
@@ -41,7 +41,7 @@ the same file). Each maps old IDs to a target, or to a list of targets:
 |---|---|---|
 | `step:<step>/<slug>` | an assertion of a chain step (or `<step>/run`: the step ran through; `<step>/capture`: its image was written) | `list-ids.mjs` prints it |
 | `step:<step>` | the step as a whole | `list-ids.mjs` prints the step |
-| `jest:<file>::<test name>` | a unit test reaches it: it moves to jest, not into the chain (unit test first) | the file exists and has a test of that title, or of that full name (describe titles and title, separated by spaces) |
+| `unit:<file>::<test name>` | a unit test reaches it: it moves to a unit test (Vitest), not into the chain (unit test first) | the file exists and has a test of that title, or of that full name (describe titles and title, separated by spaces) |
 | `dup:<old ID>` | the same assertion as another old one (which has its own target) | the other ID is in `assertions.json` |
 | `dropped:<reason>` | not kept; only with the user's OK, and listed in the PR | a reason is given |
 

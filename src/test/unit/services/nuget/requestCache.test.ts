@@ -3,7 +3,6 @@ vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredential
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -111,7 +110,7 @@ describe('the request cache of the NuGet V3 client', () => {
     });
 
     it('a 401 is tried once more with what the credential plugins give; only a second rejection is reported', async () => {
-        const { reportRejectedCredentials } = await vi.importMock('../../../../services/nuget/feedAuth');
+        const { reportRejectedCredentials } = await vi.importMock<typeof import('../../../../services/nuget/feedAuth')>('../../../../services/nuget/feedAuth');
         reportRejectedCredentials.mockClear();
         const ask = vi.spyOn(NuGetCredentialManager, 'tokenAfterRejection').mockResolvedValueOnce('from-plugin').mockResolvedValueOnce('rejected-too');
         const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (...args: unknown[]) =>

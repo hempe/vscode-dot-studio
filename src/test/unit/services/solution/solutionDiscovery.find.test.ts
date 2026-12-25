@@ -8,7 +8,7 @@ vi.mock('vscode', () => ({
     window: {
         showQuickPick: async (items: any[]) => { ui.picks++; await ui.held; return ui.escape ? undefined : items[1]; },
     },
-}), { virtual: true });
+}));
 
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 

@@ -35,7 +35,7 @@ vi.mock('vscode', () => ({
             mockUi.tasks.push(task);
         },
     },
-}), { virtual: true });
+}));
 
 const mockLogLines: string[] = [];
 vi.mock('../../../../core/logger', () => {
@@ -64,7 +64,10 @@ vi.mock('../../../../webview/providers/StartupProjectsPanel', () => ({ StartupPr
 vi.mock('../../../../webview/providers/PublishPanel', () => ({ PublishPanel: { show: mockRecordWithContext('PublishPanel.show') } }));
 vi.mock('../../../../webview/providers/ProjectPropertiesPanel', () => ({ ProjectPropertiesPanel: { show: mockRecordWithContext('ProjectPropertiesPanel.show') } }));
 vi.mock('../../../../webview/providers/FilePropertiesPanel', () => ({ FilePropertiesPanel: { show: mockRecordWithContext('FilePropertiesPanel.show') } }));
-vi.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewProjectWizard: mockRecordWithContext('openNewProjectWizard') }));
+vi.mock('../../../../webview/providers/TemplateWizardPanel', () => ({
+    openNewProjectWizard: mockRecordWithContext('openNewProjectWizard'),
+    openNewItemWizard: undefined, openNewSolutionItemWizard: undefined, openNewSolutionWizard: undefined,
+}));
 vi.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: mockRecord('runCodeCleanup') }));
 vi.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
 vi.mock('../../../../services/nuget/updateToLatest', () => ({ updateToLatest: mockRecord('updateToLatest') }));
@@ -93,8 +96,8 @@ vi.mock('../../../../services/grpc/grpcReferenceService', () => ({
     removeGrpcReference: mockRecord('removeGrpcReference'),
 }));
 vi.mock('../../../../webview/providers/EfFormPanel', () => ({ openEfFormFromMenu: mockRecord('openEfForm') }));
-const mockFileClipboard: { current: unknown } = { current: null };
-const mockSolutionClipboard: { current: unknown[] } = { current: [] };
+const mockFileClipboard = vi.hoisted((): { current: unknown } => ({ current: null }));
+const mockSolutionClipboard = vi.hoisted((): { current: unknown[] } => ({ current: [] }));
 vi.mock('../../../../services/solution/actions/fileActions', () => ({
     clipboard: mockFileClipboard,
     solutionClipboard: mockSolutionClipboard,

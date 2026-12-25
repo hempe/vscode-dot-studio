@@ -21,7 +21,7 @@ vi.mock('vscode', () => ({
         dispose() { /* none */ }
     },
     Uri: class { },
-}), { virtual: true });
+}));
 
 const activateHttpClient = vi.fn();
 const activateEndpoints = vi.fn();

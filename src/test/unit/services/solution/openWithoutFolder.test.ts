@@ -2,7 +2,6 @@
 // (vscode.openFolder, same window) and that solution is the one the Solution Explorer opens there
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';

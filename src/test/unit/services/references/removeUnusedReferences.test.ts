@@ -20,7 +20,7 @@ vi.mock('vscode', () => ({
     },
     ProgressLocation: { Notification: 15 },
     Uri: { file: (fsPath: string) => ({ fsPath, toString: () => `file://${fsPath}` }) },
-}), { virtual: true });
+}));
 vi.mock('../../../../services/refactoring/csharpServer', () => {
     class RefactoringRefusedError extends Error {}
     class ServerExtensionIncompatibleError extends Error {}

@@ -5,7 +5,7 @@ vi.mock('vscode', () => ({
     workspace: { getConfiguration: () => ({ get: () => undefined }) },
     window: {},
     env: { get uriScheme() { return editor.uriScheme; } },
-}), { virtual: true });
+}));
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

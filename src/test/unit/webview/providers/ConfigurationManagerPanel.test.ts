@@ -51,7 +51,9 @@ vi.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
-}), { virtual: true });
+    // no open documents (the code reads `vscode.workspace?.textDocuments`)
+    workspace: undefined,
+}));
 vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: vi.fn(), setPlatform: vi.fn(), renamed: vi.fn(), renamedPlatform: vi.fn() };
 vi.mock('../../../../services/build/buildConfiguration', () => ({
