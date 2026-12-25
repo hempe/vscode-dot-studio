@@ -56,6 +56,22 @@ async function runFileOffered(win, wanted, seconds = 20) {
  * without it VS Code's own F5 starts the `Startup` entry (Windows CI run 51730580982: "coreclr is not supported" after the context key
  * was set). Says what had the focus when it was not the editor, then clicks into the editor and waits until it has it.
  */
+/**
+ * F9 on the cursor's line, until the editor shows the breakpoint: Windows CI once ran hello.cs to its end under vsdbg without stopping
+ * (run 51750909277; the same check passed on its own branch): the F9 had set none. A second F9 only when the first one set nothing.
+ */
+async function toggleBreakpoint(win, what) {
+    const glyph = win.locator('.editor-group-container.active .monaco-editor .codicon-debug-breakpoint').first();
+    for (let attempt = 0; attempt < 2; attempt++) {
+        await win.keyboard.press('F9');
+        if (await glyph.waitFor({ timeout: 10000 }).then(() => true, () => false)) {
+            return;
+        }
+        console.log(`      F9 set no breakpoint in ${what} (attempt ${attempt + 1})`);
+    }
+    console.log(`      no breakpoint in ${what}: F5 will not stop`);
+}
+
 async function pressInEditor(win, combo) {
     const focusedIn = () => win.evaluate(() => {
         const active = document.activeElement;
@@ -109,8 +125,7 @@ for (const [which, options] of debuggers) {
         try {
             await cursorAt(win, ws, 'scripts/hello.cs', 'count++;');
             check(`${which}: the editor title's Run menu offers Run C# File for hello.cs`, await runFileOffered(win, true, 60));
-            await win.keyboard.press('F9');
-            await win.locator('.monaco-editor .codicon-debug-breakpoint').first().waitFor({ timeout: 5000 }).catch(() => {});
+            await toggleBreakpoint(win, 'hello.cs');
 
             // F5 in the editor: build, then the C# extension's debugger stops at the breakpoint (the first build restores: minutes)
             await pressInEditor(win, 'F5');
@@ -191,8 +206,7 @@ await part('a file opened in a window without a folder', async () => {
                 if (!onLine) await win.waitForTimeout(250); // deliberate: the pause of the polling loop
             }
             check(`${which}: the cursor is on count++; (line 5)`, onLine);
-            await win.keyboard.press('F9');
-            await win.locator('.monaco-editor .codicon-debug-breakpoint').first().waitFor({ timeout: 5000 }).catch(() => {});
+            await toggleBreakpoint(win, 'the file');
             await pressInEditor(win, 'F5');
             const paused = await stopped(win, 240);
             if (!paused) await screenshotFailure(win);
