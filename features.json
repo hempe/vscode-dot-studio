@@ -873,7 +873,8 @@
         "src/test/e2e/check-openapi.mjs"
       ],
       "chain": [
-        "8"
+        "8",
+        "S-openapi"
       ]
     },
     "service-references": {
@@ -897,7 +898,8 @@
       ],
       "chain": [
         "8",
-        "S-service-references"
+        "S-service-references",
+        "S-service-reference-config"
       ]
     },
     "http-client": {
@@ -911,7 +913,9 @@
       ],
       "chain": [
         "8",
-        "S-endpoints"
+        "S-endpoints",
+        "S-http-no-solution",
+        "S-http-no-dotnet"
       ]
     },
     "endpoints": {

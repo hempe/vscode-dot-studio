@@ -374,6 +374,17 @@ CHAPTERS=10,11,S-chinese,S-open-vsx-csharp PW_DISPLAY=97 PW_BUDGET=60 ./run.sh c
 PW_MS_EXTENSIONS=<folder> CHAPTERS=S-microsoft-csharp PW_DISPLAY=97 PW_BUDGET=30 ./run.sh chain/run.mjs
 ```
 
+## Web requests and references (P9)
+
+Package P9 moved its checks into side tours, one per fixture or window of the old checks (lift and shift: each part a step, each
+`check()` a `ctx.record`; helpers in `helpers/p9.mjs`, among them the .http test server): `side/endpoints.mjs` (S-endpoints: .http
+files and Endpoints Explorer on `fixture:endpoints`, check-http-client.mjs's first window and check-http-first-lens.mjs's solution round),
+`side/http-no-solution.mjs` (S-http-no-solution: a folder without a solution, with the real REST Client installed for its hint) and
+`side/http-no-dotnet.mjs` (S-http-no-dotnet: a folder without .NET, also the first-lens round there), `side/grpc.mjs` (S-grpc: each of
+check-grpc.mjs's fresh copies is the side tour's start again, `backToStart`), `side/openapi.mjs` (S-openapi),
+`side/service-references.mjs` (S-service-references) and `side/service-reference-config.mjs` (S-service-reference-config). The local
+servers are started by each side tour's first step and stopped by its last.
+
 ## Packages of the migration (1.9): who edits what
 
 The old checks move into the chain in packages P1-P12 (the migration plan, `docs/superpowers/plans/2026-12-25-chain-migration.md`

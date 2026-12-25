@@ -942,6 +942,86 @@ Each starts in a folder of its own (not this one).
   - Expect: The form finds Shop.Ef6.ShopContext; the command line runs `dotnet exec ... ef6.dll migrations enable` of the EntityFramework package.
   - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6), image: [entity-framework-6-enable-migrations.png](../../../docs/images/entity-framework-6-enable-migrations.png)
 
+### .http files and Endpoints Explorer on TodoApi, My.Api and Hooks (S-endpoints)
+
+<a id="s-endpoints"></a>Starts from the fixture `fixture:endpoints`. Leaves: TodoApi.http, Hooks.http and the requests in My.Api.http generated; the environment other chosen; TodoApi stopped.
+
+- **S-endpoints.1** The test server; requests.http, http-client.env.json, launchSettings.json and the user secret with this run's ports
+  - Do: Serve requests locally; write requests.http and its environments next to TodoApi, and TodoApi's user secret Api:Key.
+  - Expect: The files are there; the Solution Explorer shows TodoApi.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.2** A .http file opened and left for the Command Palette at once still gets its "Send request" lenses (#182), twice
+  - Do: Open first.http with Quick Open and press Ctrl+Shift+P at once; then the same with second.http.
+  - Expect: Each file shows its "Send request" lenses while the Command Palette is open.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.4** requests.http: HTTP language, a lens per request, highlighting, the status bar's environment dev
+  - Do: Open TodoApi/Requests/requests.http.
+  - Expect: The status bar says HTTP and the environment dev; each request has a "Send request" lens; GET, HostAddress and ### are coloured.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.5** Send request: the GET with file, $shared, environment and .user variables; the response tab beside it
+  - Do: Click **Send request** above the first request.
+  - Expect: The server gets GET /echo?n=7 with dev's Tag, $shared's Shared and the .user file's UserOnly; the response tab "Response requests.http" shows the status, a header, the indented body and what was sent.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.6** Send request: the POST with a body and request variables of the GET
+  - Do: Click **Send request** above the POST.
+  - Expect: The body has the file variable; X-Token is the GET's response token (JSONPath), X-First-Accept the GET's Accept header.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.7** HTTP: Send Request at the cursor: every dynamic variable, a user secret, XPath and header request variables
+  - Do: Put the cursor on the requests to /headers, /xml and /dynamic and run **HTTP: Send Request** for each.
+  - Expect: The /dynamic request carries $guid, $timestamp, $datetime, $localDatetime, $processEnv, $dotenv, a response header, XPath values and the user secret Api:Key.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.8** The response views: text, binary, gzip, a redirect followed, an empty 204
+  - Do: Send the requests to /text, /png, /gzip, /redirect and /empty.
+  - Expect: Text as it came, a binary body as its size and type, gzip unpacked and indented, the redirect followed, 204 with 0 bytes.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.9** Errors: an undefined variable, a request variable not sent yet, an unsupported secret provider; an unreachable host
+  - Do: Send the request with {{undefinedThing}}, the one that uses notyet's response, the one with the AzureKeyVault secret, and the one to a closed port.
+  - Expect: The first three say why and send nothing; the unreachable host's reason (ECONNREFUSED) is in the response tab.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.10** Cancelling a request: the progress notification's Cancel
+  - Do: Send the request to /hang and click **Cancel** on its notification.
+  - Expect: The notification names the request; Cancel ends it and no response shows.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.11** The environment picker: both files' environments and No environment; a .rest file sent with the chosen one
+  - Do: Click the environment in the status bar, pick **No environment**, send; pick **mine**; open other.rest and send it.
+  - Expect: dev (current), other, mine, No environment; without one only $shared is there; other.rest is HTTP with its lens and is sent with mine's values into its own response tab.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.12** The Problems panel names only the undefined variable
+  - Do: Open the Problems panel.
+  - Expect: One problem: undefinedThing is not defined in the .http file.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.13** HTTP: Send Request and Select Environment are not offered in the response tab or a C# file
+  - Do: Focus the response tab, then Program.cs, and type HTTP: in the Command Palette.
+  - Expect: Neither command is offered; nothing is sent; no environment in the status bar for C#.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.14** Endpoints Explorer: Focus on Endpoints Explorer View; the endpoints of every web project; a click opens the code
+  - Do: Run **Endpoints Explorer: Focus on Endpoints Explorer View** and click /todos/{id:int} GET.
+  - Expect: Hooks, My.Api and TodoApi in name order with every endpoint kind (MapGroup chains, controllers, AcceptVerbs, ~/, no [NonAction], no class library); the click opens Program.cs at line 10.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.15** Generate Request: a new TodoApi.http, then into it open, then open and edited
+  - Do: **Generate Request** on /todos/ POST, /todos/{id:int} GET, /api/WeatherForecast/{city} GET, then type a note in TodoApi.http and generate /todos/ GET.
+  - Expect: TodoApi.http starts with the host from launchSettings.json; route parameters become variables (@id=0, @city=string); with unsaved edits the request goes into the editor, not the file.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.16** Generate Request into the existing My.Api.http (dotted name), and with the + of Hooks' row (host from an environment)
+  - Do: **Generate Request** on /api/v1/items/{id:guid} PATCH; then the **+** of /hooks POST.
+  - Expect: The request goes after My.Api.http's own, with its @My.Api_HostAddress; Hooks.http has no host line (an environment defines Hooks_HostAddress).
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.17** Endpoints Explorer follows a changed .cs file; the refresh button
+  - Do: Add a MapDelete to Hooks/Program.cs; click **Refresh**.
+  - Expect: /hooks/{id} DELETE shows; after Refresh the list is there again.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.18** The generated requests against the running TodoApi (dotnet run)
+  - Do: Run TodoApi and send the generated GET requests from TodoApi.http.
+  - Expect: The todos (200), the app's 404 for @id=0, and the controller's answer for {{city}}.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-endpoints.19** The chosen environment is kept for the workspace across Developer: Reload Window
+  - Do: Pick **other**, run **Developer: Reload Window**, open other.rest and send it.
+  - Expect: The status bar still shows other and the request carries other's Tag.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-endpoints.20** Clean-up: TodoApi and the test server stopped
+  - Do: Stop TodoApi and the local server.
+  - Expect: Nothing listens on their ports any more.
+
 ### F# compile order (S-fsharp-order)
 
 <a id="s-fsharp-order"></a>Starts from a copy of `src/__fixtures__/fsharp-order` in a folder named `FsOrder`. Leaves: FsOrder with Types.fs and README.md only (Report.fs and Geometry deleted).
@@ -966,6 +1046,71 @@ Each starts in a folder of its own (not this one).
   - Do: Click **Report.fs**, Ctrl+click **Geometry**, press **Delete**, answer **Delete**.
   - Expect: One question for the 2 items; Report.fs and Geometry are gone from disk, the .fsproj and the tree.
   - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order)
+
+### gRPC references: the tree, added from a file and a URL, failures and offline packages, Central Package Management, update, remove, an older Google.Protobuf (S-grpc)
+
+<a id="s-grpc"></a>Starts from the fixture `fixture:grpc`. Leaves: the fixture as at the start with Web's older Google.Protobuf raised under Central Package Management.
+
+- **S-grpc.1** The tree: Consumer's Connected Services with its three gRPC references; a hand-written <Protobuf> item, Server -> Both; a WCF reference folder lists first
+  - Do: Expand **Grpc > Consumer > Connected Services**; double-click greet.proto, Enter on money.proto; add a <Protobuf> item to Client.csproj by hand, change it to Both; copy a WCF reference into Consumer.
+  - Expect: Connected Services (plug icon) above Dependencies lists greet.proto (Client), money.proto (None), remote.proto (Client); the files open; Client gets the node, relabelled without a reload; the WCF reference comes first.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+- **S-grpc.2** Add > Service Reference... > gRPC from a file on Client: the packages, the tree, the generated client; the same file again; Remove
+  - Do: On **Client**: **Add > Service Reference...**, **gRPC**, **Browse for .proto File** shared/greet.proto, Client; build; add it again; **Remove gRPC Reference**.
+  - Expect: The Protobuf item with Link="Protos\greet.proto", Google.Protobuf, Grpc.Net.ClientFactory and Grpc.Tools; Connected Services and the linked file in the tree; GreeterClient generated; "already"; Remove asks and takes Connected Services away.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+- **S-grpc.3** gRPC from a URL in a web project; a failed download, an HTML page, Cancel; the package source away and back; Central Package Management
+  - Do: On **Web**: add the greet.proto URL from GitHub; then an address that does not answer, one that sends an HTML page, a slow one cancelled; take the package source away and add on Client, then bring it back and add again; under Central Package Management add on Web.
+  - Expect: Both preselected, Protos/greet.proto with <SourceUrl>, only Grpc.AspNetCore; each failure says why and changes nothing; offline the item is written and the packages failed, online again only the packages are added; under CPM the version goes to Directory.Packages.props.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+- **S-grpc.4** Update and Remove on Consumer's references: Update only on remote.proto, up to date the second time; the wildcard refused; Remove keeps the file
+  - Do: Right-click each reference; **Update gRPC Reference** on remote.proto twice; **Remove gRPC Reference** on money.proto, then on remote.proto.
+  - Expect: Update only on the reference from a URL; the second update says up to date and keeps the time stamp; money.proto's wildcard Contracts\*.proto is named and nothing changes; remote.proto's block leaves Consumer.csproj and the file stays.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+- **S-grpc.5** An older Google.Protobuf (3.20.0) in Web: Raise, Cancel, and under Central Package Management
+  - Do: Add shared/greet.proto to Web while it has Google.Protobuf 3.20.0: answer **Raise to ...**, then (on a fresh copy) **Cancel**, then with the version in Directory.Packages.props.
+  - Expect: It asks to raise Google.Protobuf; Raise sets the version, adds Grpc.AspNetCore and the build succeeds; Cancel adds only the item and says to raise it; under CPM it names Client, which uses it too, and raises the PackageVersion.
+  - docs: [connected-services.md#grpc](../../../docs/connected-services.md#grpc)
+
+### A folder without .NET: a .http file loads the client (lenses, environment, sent), no Endpoints Explorer (S-http-no-dotnet)
+
+<a id="s-http-no-dotnet"></a>Starts from the fixture `fixture:endpoints`. Leaves: notes.http sent once.
+
+- **S-http-no-dotnet.1** The test server; http-client.env.json with its address
+  - Do: Serve requests locally; write http-client.env.json with an environment local whose Base is that address.
+  - Expect: The file is next to notes.http.
+  - docs: [http-files.md#environments](../../../docs/http-files.md#environments)
+- **S-http-no-dotnet.2** A .http file opened and left for the Command Palette at once still gets its lenses (#182): the first, whose opening loads the client, and another
+  - Do: Open first.http with Quick Open and press Ctrl+Shift+P at once; then the same with more.http.
+  - Expect: Each file shows its "Send request" lenses while the Command Palette is open.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-http-no-dotnet.3** notes.http: its lens and the environment local; sent with the environment's value; no Endpoints Explorer
+  - Do: Open notes.http and click **Send request**.
+  - Expect: The status bar shows the environment local; the request reaches the server; the side bar has no Endpoints Explorer.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-http-no-dotnet.4** Clean-up: the test server stopped
+  - Do: Stop the local server.
+  - Expect: Nothing listens on its port any more.
+
+### A folder without a solution: the .http client and Endpoints Explorer; REST Client installed too (S-http-no-solution)
+
+<a id="s-http-no-solution"></a>Starts from the fixture `fixture:endpoints`. Leaves: calls.http sent once.
+
+- **S-http-no-solution.1** The test server; calls.http with its address
+  - Do: Serve requests locally; write calls.http with one request to it.
+  - Expect: calls.http is next to the Api folder.
+  - docs: [http-files.md](../../../docs/http-files.md)
+- **S-http-no-solution.2** REST Client installed too: a hint once, Show REST Client opens its page
+  - Do: With REST Client installed, open calls.http; click **Show REST Client**.
+  - Expect: A hint says REST Client is installed too and how to turn it off (Disable (Workspace)); its page opens; the hint is gone.
+  - docs: [http-files.md#differences-from-visual-studio](../../../docs/http-files.md#differences-from-visual-studio)
+- **S-http-no-solution.3** Without a solution: calls.http is sent; Endpoints Explorer lists the workspace's web project
+  - Do: In calls.http click **Send request**; run **Endpoints Explorer: Focus on Endpoints Explorer View**.
+  - Expect: The request reaches the server; Endpoints Explorer lists Api with /ping GET.
+  - docs: [http-files.md#endpoints-explorer](../../../docs/http-files.md#endpoints-explorer)
+- **S-http-no-solution.4** Clean-up: the test server stopped
+  - Do: Stop the local server.
+  - Expect: Nothing listens on its port any more.
 
 ### Microsoft's C# extension (S-microsoft-csharp)
 
@@ -1024,6 +1169,124 @@ Each starts in a folder of its own (not this one).
   - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick **Convert interface to abstract class...**; Cancel.
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+
+### OpenAPI references: Visual Studio's, added from a URL and a file, configured, updated, removed (S-openapi)
+
+<a id="s-openapi"></a>Starts from the fixture `fixture:openapi`. Leaves: Client without references again, Legacy's weather.json updated.
+
+- **S-openapi.1** The documents served locally; Legacy's SourceUri points at the server
+  - Do: Serve the OpenAPI documents locally and point Legacy's reference at them.
+  - Expect: Legacy.csproj names the local address.
+- **S-openapi.2** Legacy's Connected Services: weather.json (OpenAPI), its menu, double-click opens it, Update from Visual Studio's SourceUri
+  - Do: Expand **Legacy > Connected Services**, open **weather.json (OpenAPI)**, then **Update OpenAPI Reference** on it.
+  - Expect: The menu has Open, Update, Configure, View Generated Code and Remove; the update says "1 schema changed (Forecast)" and Visual Studio's item stays as it was.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.3** Add > Service Reference... > OpenAPI on Client: a web page refused in the form, then petstore.json from the URL
+  - Do: On **Client**: **Add > Service Reference...**, **OpenAPI**; first an address that answers with a web page, then the petstore document's URL, class name PetsClient, **Finish**.
+  - Expect: The web page is refused in the form; then OpenAPIs/petstore.json, the item with SourceUri, NSwag.ApiDescription.Client and Newtonsoft.Json, and Connected Services > petstore.json (OpenAPI) in the tree.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.4** Configure OpenAPI Reference...: the stored values, the namespace changed in place; dotnet build generates the client; View Generated Code
+  - Do: **Configure OpenAPI Reference...** on petstore.json, namespace Client.Pets, **Finish**; build Client; **View Generated Code**.
+  - Expect: The form shows the stored values with the source read-only; the namespace changes in place; the client builds; obj/petstoreClient.cs opens.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.5** Update OpenAPI Reference after the document changed: the added operation named, Show Changes, then up to date
+  - Do: Change the served document (a POST /pets), **Update OpenAPI Reference**, **Show Changes**, update again.
+  - Expect: "1 operation added (POST /pets)", the diff opens, the second update says it is up to date, the client has AddPet.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.6** Add an OpenAPI reference from a YAML file outside the project: the same name refused, linked into OpenAPIs, both clients build
+  - Do: **Add > Service Reference... > OpenAPI**, **File**, **Browse...** api/petstore.json (refused: the name is taken), then api/inventory.yaml as InventoryClient.
+  - Expect: The same name is refused; inventory.yaml is linked into OpenAPIs in the namespace Client.Pets, has no Update, and both clients build.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.7** Remove OpenAPI Reference: the file reference, then the last one (document and NSwag go, Newtonsoft.Json stays)
+  - Do: **Remove OpenAPI Reference** on inventory.yaml, then on petstore.json.
+  - Expect: Each asks first; the last removal deletes the downloaded document and NSwag, keeps Newtonsoft.Json, and Connected Services leaves Client.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+- **S-openapi.8** Clean-up: the local server stopped
+  - Do: Stop serving the documents.
+  - Expect: Nothing listens on the address any more.
+
+### Configure Service Reference...: every option of the tab through the real dotnet-svcutil (S-service-reference-config)
+
+<a id="s-service-reference-config"></a>Starts from the fixture `fixture:service-reference-config`. Leaves: Catalog updated from the URL, CatalogCli with synchronous methods; Client builds.
+
+- **S-service-reference-config.1** Client > Connected Services open; the WSDL served locally
+  - Do: Expand **Shop > Client > Connected Services**.
+  - Expect: Catalog, CatalogCli and greet.proto (Client) are listed.
+- **S-service-reference-config.2** Configure Service Reference... is on both WCF reference folders, after Update and before Remove; not on Connected Services or the gRPC reference
+  - Do: Right-click Catalog, CatalogCli, Connected Services and greet.proto (Client).
+  - Expect: The two WCF references have Update, Configure Service Reference..., Remove in that order; the other two have no Configure.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.3** The tab opens with the stored values; opened again it is the same tab; Cancel writes nothing
+  - Do: **Configure Service Reference...** on Catalog, again from the menu, change the namespace, **Cancel**.
+  - Expect: Address Catalog.wsdl, namespace Client.Catalog, Internal, List`1 and Dictionary`2, reuse All with Contracts listed; one tab; Cancel closes it and writes nothing.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.4** The address and namespace checks: empty, not http(s), a missing file, an invalid namespace
+  - Do: Clear the address, then ftp://..., then Missing.wsdl and **Finish**; then the namespace Client.1Catalog; **Cancel**.
+  - Expect: Each says what is wrong and Finish is disabled (the missing file: Finish says so); nothing is written.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.5** Finish without dotnet-svcutil: declined, the tab stays; installed, the reference is generated and the client builds
+  - Do: **Finish**, **Cancel** the install question, **Finish** again and **Install for this Repository**.
+  - Expect: Declined: the tab stays usable. Installed: "Service reference Catalog updated", the tab closes, the WCF packages are added, the file keeps its byte order mark, CRLF and other entries, Reference.cs is internal with List<T>, Client builds.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.6** The flags on and off: public classes, synchronous methods, message contracts
+  - Do: Set Public, synchronous operations and message contracts, **Finish**; reopen and clear both, **Finish**.
+  - Expect: ConnectedService.json and Reference.cs follow each change; the client builds both times.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.7** Type reuse: a build that fails stops Finish; All builds first and reuses Product; Specified Contracts; nothing checked is None
+  - Do: Break Contracts/Product.cs and **Finish** (reuse All); fix it, **Finish**; then Specified with Contracts; then Specified with nothing checked.
+  - Expect: The failed build stops Finish (nothing generated); All builds first and reuses Acme.Contracts.Product; Specified stores the Contracts assembly; nothing checked is None and Product is generated.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.8** Collection types: System.Array; the lists offer only what svcutil can load, a stored ObservableCollection`1 stays as a choice and fails
+  - Do: Choose System.Array, **Finish**; then store ObservableCollection`1 by hand, open the lists, **Finish**.
+  - Expect: Arrays instead of List<T>; the lists show the stored type first and the four loadable ones; svcutil fails, the tab stays and says so, nothing changes.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.9** Finish twice runs dotnet-svcutil once
+  - Do: Click **Finish**, press Enter and click **Finish** again at once.
+  - Expect: One "updated" message.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.10** Browse... for a WSDL elsewhere: copied in with the schema it imports
+  - Do: **Browse...** wsdl/Catalog2.wsdl, **Finish**.
+  - Expect: The address is the picked file; stored by its name with the further input; Catalog2.wsdl and Arrays.xsd copied in; Product has Sku.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.11** A URL as the address: the further input dropped, the client from the served WSDL builds
+  - Do: Enter the local server's Catalog.svc?wsdl address, **Finish**.
+  - Expect: inputs holds only the URL; Reference.cs has no Sku; Client builds.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.12** A reference made with the dotnet-svcutil command: its values; Finish keeps dotnet-svcutil.params.json's format
+  - Do: **Configure Service Reference...** on CatalogCli, synchronous operations, **Finish**.
+  - Expect: Namespace Client.CatalogCli without reuse; params.json keeps providerId, version, options; Reference.cs has synchronous methods; Client builds; both references stay in the tree.
+  - docs: [connected-services.md#wcf-configure](../../../docs/connected-services.md#wcf-configure)
+- **S-service-reference-config.13** Clean-up: the local server stopped
+  - Do: Stop serving the WSDL.
+  - Expect: Nothing listens on the address any more.
+
+### WCF service references: added with the dotnet-svcutil install, updated, a WSDL with schemas, Visual Studio's reference, removed (S-service-references)
+
+<a id="s-service-references"></a>Starts from the fixture `fixture:service-references`. Leaves: SoapClient without references again (its packages stay), CardService's reference updated without the .NET Framework <Reference>.
+
+- **S-service-references.1** The WSDL files to browse for, outside the projects; Services in the Solution Explorer
+  - Do: Keep CardOperations.wsdl and a copy whose types are in imported schemas in a folder outside the solution.
+  - Expect: The Solution Explorer shows Services with CardService and SoapClient.
+- **S-service-references.2** Add > Service Reference... > WCF Web Service on SoapClient from a WSDL file: the dotnet-svcutil install question, the reference generated, the project builds
+  - Do: On **SoapClient**: **Add > Service Reference...**, **WCF Web Service**, **Browse for WSDL File** (CardOperations.wsdl), name CardsApi, namespace SoapClient.CardsApi; answer **Install for this Repository**.
+  - Expect: dotnet-tools.json gets dotnet-svcutil; Connected Services/CardsApi has Reference.cs and ConnectedService.json; the project gets WCFMetadata and the System.ServiceModel packages; it builds.
+  - docs: [connected-services.md#wcf-add](../../../docs/connected-services.md#wcf-add)
+- **S-service-references.3** Update Service Reference on CardsApi: Reference.cs written again, the message says so
+  - Do: **Update Service Reference** on CardsApi.
+  - Expect: "Service reference CardsApi updated"; Reference.cs is newer.
+  - docs: [connected-services.md#wcf-update-and-remove](../../../docs/connected-services.md#wcf-update-and-remove)
+- **S-service-references.4** A WSDL that imports .xsd files (next to it and in a subfolder): added, the schemas copied in their layout, builds, updates
+  - Do: Add CardOperationsXsd.wsdl (its types in Messages.xsd, which imports types/Codes.xsd) as CardsXsd, then **Update Service Reference** on it.
+  - Expect: The client has the operations and the Reference type; the schemas are in the reference folder as laid out; the project builds; the update works.
+  - docs: [connected-services.md#wcf-add](../../../docs/connected-services.md#wcf-add)
+- **S-service-references.5** The reference Visual Studio made (CardService, net471): Update with and without the .NET Framework <Reference>
+  - Do: **Update Service Reference** on CardService's CardOperations; then remove `<Reference Include="System.ServiceModel" />` from CardService.csproj and update again.
+  - Expect: The first update works or says why in the Output; without the <Reference> it works, ConnectedService.json keeps Visual Studio's format and messageContract.
+  - docs: [connected-services.md#wcf-update-and-remove](../../../docs/connected-services.md#wcf-update-and-remove)
+- **S-service-references.6** Remove Service Reference: CardsXsd (not the last one), then CardsApi (Connected Services and WCFMetadata go, the packages stay)
+  - Do: **Remove Service Reference** on CardsXsd, then on CardsApi.
+  - Expect: Each folder goes; after the last one Connected Services and WCFMetadata go, the System.ServiceModel packages stay.
+  - docs: [connected-services.md#wcf-update-and-remove](../../../docs/connected-services.md#wcf-update-and-remove)
 
 ### A folder without a solution (S-temporary-solution)
 
