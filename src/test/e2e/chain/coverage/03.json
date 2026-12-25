@@ -135,5 +135,33 @@
   "emit-generated:emit ? 'the generator has files to expand' : 'the generator has no files'": [
     "step:4.2/generator-files",
     "step:3.55/generator-no-files"
+  ],
+  "configuration-grid:[${kind}] the tab opens": [
+    "step:3.56/tab-opens",
+    "step:3.58/tab-opens"
+  ],
+  "configuration-grid:[${kind}] Shop.Core, set to Release in the grid, builds in Release under Debug": [
+    "step:3.56/grid-configuration-builds",
+    "step:3.58/grid-configuration-builds"
+  ],
+  "configuration-grid:[${kind}] the renamed configuration is Qa": [
+    "step:3.56/renamed-qa",
+    "step:3.58/renamed-qa"
+  ],
+  "configuration-grid:[${kind}] dotnet build -c Qa builds the projects in their own Release (copied from Release)": [
+    "step:3.56/qa-builds-release",
+    "step:3.58/qa-builds-release"
+  ],
+  "configuration-grid:[${kind}] Ctrl+Shift+B builds the active configuration (Release)": [
+    "step:3.56/ctrl-shift-b-active",
+    "step:3.58/ctrl-shift-b-active"
+  ],
+  "configuration-grid:[${kind}] with Debug the only one, its Remove button is disabled": [
+    "step:3.56/last-cannot-be-removed",
+    "step:3.58/last-cannot-be-removed"
+  ],
+  "configuration-grid:[${kind}] the file lists no Release or Qa configuration any more": [
+    "step:3.56/file-without-them",
+    "step:3.58/file-without-them"
   ]
 }
