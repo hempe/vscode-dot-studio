@@ -260,6 +260,18 @@ audit, Dependencies, linked files), `side/tree-items.mjs` (Exclude/Include, Show
 `side/tree-solutions.mjs` (the Configuration Manager and startup tabs follow Open Solution... to a second solution). A second VS Code
 start of an old check is a **Developer: Reload Window** there (the state it checks is kept in the workspace's storage either way).
 
+The start, odd paths and drag and drop checks (migration package P1) are side tours in the lane `start-and-paths`, with
+`side/any-project-types.mjs` and `side/temporary-solution.mjs`:
+
+- `side/templates.mjs` (S-templates): the template wizards on a fresh Contoso.
+- `side/namespaces.mjs` (S-namespaces): namespaces that follow a move, with the C# extension.
+- `side/drag-drop.mjs` (S-drag-drop): drag and drop, project rename, solution filters and the .sln grammar, on the .slnx and a .sln.
+- `side/find.mjs` (S-find): how the extension finds and opens a solution.
+- `side/odd-paths.mjs` (S-odd-paths): a workspace path with shell syntax, a quote, non-ASCII and glob characters.
+- `side/two-solutions.mjs` (S-two-solutions): the C# language server follows the Solution Explorer between two solutions.
+- `side/global-json.mjs` (S-global-json): New Project and Add New Item with a global.json pinning SDK 8.
+- `side/sdk8.mjs` (S-sdk8): a folder that allows only SDK 8.
+
 ## Chapters 3 and 7 (CM2)
 
 `scenario/03-building.mjs` and `scenario/07-run-and-debug.mjs` start from chapter 2's checkpoint (Contoso as the sample) with the C#

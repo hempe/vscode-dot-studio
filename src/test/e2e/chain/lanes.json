@@ -20,7 +20,8 @@
     "Chapter 6, S-test-frameworks, S-code-coverage, S-netfx: Windows step minutes of runs 51730262641 and 51730267132 (P7).",
     "Chapter 4 with P4's parts, S-feeds and S-advisories: Linux step minutes of P4's run b01ec365.",
     "P5's side tours: Linux step minutes of p5-all2 and p5-fix4.",
-    "Chapter 4 and P5 side tours: Windows step minutes of run 51730719777."
+    "Chapter 4 and P5 side tours: Windows step minutes of run 51730719777.",
+    "P1's side tours: Linux 6dce8274 (25 min)."
   ],
   "start": {
     "name": "start",
@@ -121,7 +122,17 @@
         "windows": 40,
         "macos": 50
       },
-      "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
+      "chapters": "S-fsharp-order,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
+    },
+    {
+      "name": "start-and-paths",
+      "chapters": "S-any-project-types,S-templates,S-namespaces,S-drag-drop,S-find,S-temporary-solution,S-odd-paths,S-two-solutions,S-global-json,S-sdk8",
+      "budget": {
+        "linux": 40,
+        "windows": 60,
+        "macos": 70
+      },
+      "why": "P1's side tours (start, odd paths, drag and drop, templates, namespaces, SDK 8): about 25 minutes on Linux (6dce8274); SDK 8, node/npm, nuget.org, the C# extension"
     },
     {
       "name": "nuget",

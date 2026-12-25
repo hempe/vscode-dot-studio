@@ -282,7 +282,9 @@
         "S-tree-port",
         "S-tree-menus",
         "S-tree-items",
-        "S-tree-solutions"
+        "S-tree-solutions",
+        "S-drag-drop",
+        "S-templates"
       ]
     },
     "solution-file-edits": {
@@ -323,7 +325,8 @@
         "S-any-project-types",
         "S-tree-menus",
         "S-tree-port",
-        "S-tree-basics"
+        "S-tree-basics",
+        "S-drag-drop"
       ]
     },
     "project": {
@@ -559,7 +562,8 @@
       ],
       "chain": [
         "2",
-        "9"
+        "9",
+        "S-namespaces"
       ]
     },
     "refactoring": {
@@ -709,7 +713,8 @@
         "src/test/e2e/check-add-new-item-solution.mjs"
       ],
       "chain": [
-        "1"
+        "1",
+        "S-templates"
       ]
     },
     "scaffolding": {

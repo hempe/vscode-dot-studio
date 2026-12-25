@@ -1738,6 +1738,36 @@ Each starts in a folder of its own (not this one).
   - Do: Open the folder; expand **AnyProjectTypes**, **Db** > **Tables** and **web.client** > **src**; open **Customer.sql**.
   - Expect: Db has the database icon, web.client the braces, docker-compose and Shared the plain project icon; Db shows Tables/Customer.sql, web.client src/main.js and package.json, no Dependencies.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md), image: [any-project-types.png](../../../docs/images/any-project-types.png)
+- **S-any-project-types.2** [slnx] Each project's files, the shared project's tooltip and the MSBuild project menu
+  - Do: Expand **Db** > **Tables**, **web.client** > **src**, **docker-compose** and **Shared**; hover **Shared**; right-click **Db**.
+  - Expect: Customer.sql, package.json and main.js, docker-compose.yml, Helper.cs (no Shared.projitems), no Dependencies, no project file as a file; Shared's tooltip says MSBuild could not read it; Db's menu has Build, Rebuild, Clean, Edit Project File, no NuGet or Properties.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-any-project-types.3** [slnx] Build on the .sqlproj makes Db.dacpac; Build on the .esproj runs npm's build
+  - Do: Right-click **Db** > **Build**, then **web.client** > **Build**.
+  - Expect: Db/bin/Debug/Db.dacpac; web.client/dist/main.js and npm's "web.client: built dist/main.js" in the build output.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-any-project-types.4** [slnx] F2 on the .sqlproj renames the file, the solution entry and the row
+  - Do: Select **Db**, press **F2**, type **DbRenamed**, Enter.
+  - Expect: Db/DbRenamed.sqlproj, the .slnx lists it, the row is DbRenamed.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-any-project-types.5** [sln] The same solution as a .sln: the projects, icons, files, tooltip and menu
+  - Do: Replace AnyProjectTypes.slnx with the fixture's AnyProjectTypes.sln and reload the window; expand the projects as before.
+  - Expect: The same rows, icons, files, tooltip and Db menu as with the .slnx.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-any-project-types.6** [sln] Build on the .sqlproj and the .esproj
+  - Do: Right-click **Db** > **Build**, then **web.client** > **Build**.
+  - Expect: Db.dacpac; dist/main.js and npm's output, as with the .slnx.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-any-project-types.7** [sln] F2 on the .sqlproj renames the file, the .sln entry and the row
+  - Do: Select **Db**, press **F2**, type **DbRenamed**, Enter.
+  - Expect: Db/DbRenamed.sqlproj, the .sln lists it, the row is DbRenamed.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-any-project-types.8** Back to the .slnx (the fixture as the side tour found it)
+  - Do: Put AnyProjectTypes.slnx back, delete the .sln and reload the window.
+  - Expect: The tree shows AnyProjectTypes from the .slnx.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
 
 ### Blazor WebAssembly: F5 debugs the browser's code (both C# extensions) (S-blazor)
 
@@ -2332,6 +2362,116 @@ Each starts in a folder of its own (not this one).
   - Do: (every terminal killed)
   - Expect: No dotnet watch or Shop.Web process of this copy.
 
+### Drag and drop, project rename and solution filters (S-drag-drop)
+
+<a id="s-drag-drop"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso (.slnx) with Shop.Web/Docs (a-d.txt) and Shop.Web/Target (keep.txt).
+
+- **S-drag-drop.1** Plain files to drag: Docs/a-d.txt and Target/keep.txt in Shop.Web
+  - Do: Add the folders **Docs** (a.txt to d.txt) and **Target** (keep.txt) to Shop.Web.
+  - Expect: Both folders show under Shop.Web.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-drag-drop.2** Refused drops do nothing (effect none, no highlight); hovering a collapsed folder opens it; a selection moves together
+  - Do: Drag appsettings.json onto **src** and onto **Dependencies**; **Pages** onto its own **Shared**; hold appsettings.json over the collapsed **Properties**; Ctrl+click a, b, c.txt and drag them onto **Target**.
+  - Expect: The refused drops show the not-allowed pointer and move nothing; Properties opens while hovered; a, b and c move into Target with the folder highlighted, d stays.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.3** An unselected row moves alone; while renaming (F2) the mouse selects text instead of dragging the row
+  - Do: Select a.txt, drag d.txt onto **wwwroot**; select b.txt, **F2**, click into the name and drag the mouse across it; **Escape**.
+  - Expect: Only d.txt moves; the drag selects text in the name box, no row is dragged; b.txt stays as it was.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.4** The drop target's highlight is list.dropBackground and stands out, in Default Dark Modern and Default Light Modern
+  - Do: In **Default Dark Modern**, then **Default Light Modern**: drag a.txt and hold it over **Pages**; drop it back on **Docs**.
+  - Expect: Pages is highlighted with the list's drop background, unlike a plain row, with a contrast of at least 1.1:1 against the view.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.5** [slnx] A file dropped onto a collapsed folder opens it and is selected; collapsing the target right after the drop keeps it collapsed
+  - Do: (slnx) Collapse **wwwroot** and drag appsettings.json onto it; collapse **Pages**, drag appsettings.Development.json onto it and collapse it at once.
+  - Expect: wwwroot opens with the file selected; Pages stays collapsed.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.6** [slnx] A project, two projects and a solution folder dropped onto the collapsed tests open it and select what moved
+  - Do: (slnx) Drag **Shop.Worker** onto the collapsed **tests**; collapse it, Ctrl+click **Shop.Generators** and **Shop.Web** and drag them onto it; collapse it, drag **src** onto it.
+  - Expect: Each time tests opens and the moved nodes are selected.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.7** In a .slnx without Ids, an open solution folder with open subfolders dragged into another stays open
+  - Do: Contoso.slnx with the folders A, A/B, A/B/C and Z (no Ids); open A, B and C; drag **A** onto **Z**.
+  - Expect: Z opens; A, B and C stay open and README.md below C shows.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.8** [.slnx] A project and a solution item dragged to other solution folders; only the moved lines change; dotnet build still works
+  - Do: Drag **Shop.Worker** onto **tests** and **README.md** (Solution Items) onto **src**; run `dotnet build Contoso.slnx`.
+  - Expect: Contoso.slnx has Shop.Worker under /tests/ and README.md under /src/, its other lines as they were; the build succeeds.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.9** [slnx] Rename Shop.Core to Shop.Domain: file, solution and references follow; with a read-only file it is all or nothing
+  - Do: (.slnx) Rename **Shop.Core** to Shop.Domain; make Contoso.slnx read-only and rename **Shop.Worker**; make Shop.Core.XUnit2Tests.csproj read-only and rename **Shop.Domain**.
+  - Expect: The first rename updates the file, the solution, the five references and the tree; the other two show "Error renaming" and change nothing on disk.
+  - docs: [solution-explorer.md#rename](../../../docs/solution-explorer.md#rename)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.10** [slnx] Windows: the solution file locked by another program: the rename fails and changes nothing; once free it goes through
+  - Do: (.slnx, Windows) Hold Contoso.slnx open without sharing in another program; rename **Shop.Worker** to Shop.Service; close the program; rename again.
+  - Expect: While locked: "Error renaming", nothing changed; once free the rename goes through.
+  - docs: [solution-explorer.md#rename](../../../docs/solution-explorer.md#rename)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.11** [slnx] Solution filters with backslashes: one opens, follows a change outside, a build with a project unloaded and Save As Solution Filter... write filters MSBuild accepts
+  - Do: (.slnx) Write Shop.slnf (Shop.Web, Shop.Core with backslashes) and open it with **.NET: Open Solution...**; add Shop.Worker to it outside; unload Shop.Worker and **Build** the solution; **Save As Solution Filter...** Web.slnf.
+  - Expect: "Shop (2 of 9 projects)", then 3 of 9; the build filter and Web.slnf name their projects with backslashes and `dotnet restore` accepts them (no MSB5028).
+  - docs: [solution-explorer.md#solution-filters](../../../docs/solution-explorer.md#solution-filters)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.12** The workspace as a .sln (Contoso.sln instead of Contoso.slnx, no offer to convert it)
+  - Do: Replace Contoso.slnx with a Contoso.sln of the same projects (`shinobi.solution.offerSlnxConversion` off); **Developer: Reload Window**.
+  - Expect: The tree shows Contoso from the .sln.
+- **S-drag-drop.13** Contoso.sln opened as text is a "Solution File", highlighted in Default Dark Modern and Default Light Modern
+  - Do: Open **Contoso.sln** with Quick Open; switch from **Default Dark Modern** to **Default Light Modern**.
+  - Expect: The status bar says Solution File; Global, GlobalSection, a project GUID, Debug and Any CPU are coloured, the GUID unlike Global, in both themes.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.14** [sln] A file dropped onto a collapsed folder opens it and is selected; collapsing the target right after the drop keeps it collapsed
+  - Do: (sln) Collapse **wwwroot** and drag appsettings.json onto it; collapse **Pages**, drag appsettings.Development.json onto it and collapse it at once.
+  - Expect: wwwroot opens with the file selected; Pages stays collapsed.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.15** [sln] A project, two projects and a solution folder dropped onto the collapsed tests open it and select what moved
+  - Do: (sln) Drag **Shop.Worker** onto the collapsed **tests**; collapse it, Ctrl+click **Shop.Generators** and **Shop.Web** and drag them onto it; collapse it, drag **src** onto it.
+  - Expect: Each time tests opens and the moved nodes are selected.
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.16** [.sln] A taken folder name is refused; a project, a solution folder and a solution item move; only NestedProjects and SolutionItems change
+  - Do: Contoso.sln with Solution Items (README.md), src (with an empty docs), tests and docs: drag **docs** onto **src**; **Shop.Core.Tests** onto **docs**; **tests** onto **docs** and back onto **Contoso**; **README.md** onto **tests**.
+  - Expect: The first is refused with a message, the file byte-identical; the others move, only the NestedProjects and SolutionItems lines change (CRLF kept).
+  - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.17** [sln] Rename Shop.Core to Shop.Domain: file, solution and references follow; with a read-only file it is all or nothing
+  - Do: (.sln) Rename **Shop.Core** to Shop.Domain; make Contoso.sln read-only and rename **Shop.Worker**; make Shop.Core.XUnit2Tests.csproj read-only and rename **Shop.Domain**.
+  - Expect: The first rename updates the file, the solution, the five references and the tree; the other two show "Error renaming" and change nothing on disk.
+  - docs: [solution-explorer.md#rename](../../../docs/solution-explorer.md#rename)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.18** [sln] Windows: the solution file locked by another program: the rename fails and changes nothing; once free it goes through
+  - Do: (.sln, Windows) Hold Contoso.sln open without sharing in another program; rename **Shop.Worker** to Shop.Service; close the program; rename again.
+  - Expect: While locked: "Error renaming", nothing changed; once free the rename goes through.
+  - docs: [solution-explorer.md#rename](../../../docs/solution-explorer.md#rename)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.19** [sln] Solution filters with backslashes: one opens, follows a change outside, a build with a project unloaded and Save As Solution Filter... write filters MSBuild accepts
+  - Do: (.sln) Write Shop.slnf (Shop.Web, Shop.Core with backslashes) and open it with **.NET: Open Solution...**; add Shop.Worker to it outside; unload Shop.Worker and **Build** the solution; **Save As Solution Filter...** Web.slnf.
+  - Expect: "Shop (2 of 9 projects)", then 3 of 9; the build filter and Web.slnf name their projects with backslashes and `dotnet restore` accepts them (no MSB5028).
+  - docs: [solution-explorer.md#solution-filters](../../../docs/solution-explorer.md#solution-filters)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.20** Back to Contoso.slnx
+  - Do: Delete Contoso.sln, put Contoso.slnx back; **Developer: Reload Window**.
+  - Expect: The tree shows Contoso from the .slnx.
+- **S-drag-drop.21** Without a C# extension: Update All after Cut/Paste changes the declarations only, and a warning says so
+  - Do: Without a C# extension: cut **Inventory** of Shop.Core, paste on **Orders**, **Update All**.
+  - Expect: A warning: the namespace changed in 3 files, but the files that use them were not updated; the declarations changed, the using of UsesInventory.cs did not.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-drag-drop.22** Without a C# extension Sync Namespaces asks to install one
+  - Do: Without a C# extension: right-click **Billing** of Shop.Core > **Sync Namespaces**.
+  - Expect: "Sync Namespaces needs a C# extension. Install..."
+  - docs: [sync-namespaces.md](../../../docs/sync-namespaces.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+
 ### Entity Framework: a library as the startup project (S-ef-library-startup)
 
 <a id="s-ef-library-startup"></a>Starts from the fixture `fixture:entity-framework`. Leaves: Shop.Data is the startup project with its migration Stock applied to factory.db.
@@ -2752,6 +2892,74 @@ Each starts in a folder of its own (not this one).
   - Do: (the feed stopped)
   - Expect: Nothing is left beside the workspace.
 
+### Finding and opening a solution (S-find)
+
+<a id="s-find"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: Start empty again (every step is a detour or works in a VS Code of its own).
+
+- **S-find.1** An empty folder: no "No solution found" notification
+  - Do: Open an empty folder.
+  - Expect: The Solution Explorer shows its empty state; no notification.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+- **S-find.2** #142: solutions only in subfolders: a plain folder; Open Solution... lists both, the one picked opens again at the next start
+  - Do: A folder with src/App.sln and samples/Demo.slnx (nothing at the root): open it; click **Open Solution...** in the Solution Explorer, pick **App.sln**; reload the window.
+  - Expect: The empty state "No solution in this folder" with Create New Project... and Open Solution..., no notification, no pick; Open Solution... lists both; App opens, and again after the reload without asking.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-find.3** Two solutions: the pick "Multiple Solution Files Found", remembered at the next start; Open Solution... switches and Browse... opens one outside
+  - Do: A folder with Alpha.slnx and Beta.slnx: open it and pick **Beta.slnx**; reload the window; **.NET: Open Solution...** > **Alpha.slnx**; **.NET: Open Solution...** > **Browse...** > Gamma.slnx outside the folder.
+  - Expect: The pick lists both; Beta opens, and again after the reload without asking; Open Solution... lists both (Beta "Open now") and Browse...; Alpha, then Gamma open.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-find.4** App.SLN (upper-case extension) loads
+  - Do: A folder with App.SLN and its project: open it.
+  - Expect: The Solution Explorer shows App with its project.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-find.5** Scale: a solution with 100 projects loads, its folder and last project open within bounds
+  - Do: A folder with Big.sln and 100 projects in the solution folder src: open it; expand **Big** > **src** and **Lib100**.
+  - Expect: The solution shows within 60 s of the start; src shows all 100 projects and Lib100 its file within 20 s each.
+  - docs: [solution-explorer.md#large-solutions](../../../docs/solution-explorer.md#large-solutions)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-find.6** Create New Project... in an open folder: "Place solution and project in the same directory"
+  - Do: In a folder without a solution (only notes.md): **.NET: Create New Project...**, **Console App**, name **Same**, tick **Place solution and project in the same directory**, **Create**.
+  - Expect: The location is the opened folder (on Windows with an upper-case drive letter); Same holds the solution and Same.csproj; the tree shows Same.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-find.7** A folder without .NET (a Node project): Create New Project... cancelled, F5/Ctrl+F5 stay VS Code's; a solution turns the .NET features on
+  - Do: A folder with package.json and index.js: open it; **.NET: Create New Project...**, **Cancel**; Ctrl+F5 and F5 in index.js; then `dotnet new sln -n Web --format slnx` in a terminal and Ctrl+F5 again.
+  - Expect: The wizard closes and nothing is created; no Error List; Ctrl+F5 and F5 open VS Code's debugger picker; with Web.slnx the Error List is there, Ctrl+F5 says "There is no startup project", the tree shows Web.
+  - docs: [solution-explorer.md#without-a-solution](../../../docs/solution-explorer.md#without-a-solution)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-find.8** #136: File > Open File... of a solution in another folder opens a new window on it; the running window keeps its folder, solution and unsaved editor
+  - Do: With the solution Shop open and an unsaved Untitled editor: **File: Open File...** > App.sln of a folder elsewhere (with App.sln and Other.slnx); then **File: Open File...** > Shop/Shop.csproj.
+  - Expect: A second window opens on "elsewhere" with App (no pick); the running window keeps Start, Shop and its unsaved editor, App.sln's text tab is gone; Shop.csproj opens as text, no third window.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-find.9** App.sln passed without a folder, in a folder with two solutions: the window reopens on the folder with App.sln, remembered at the next start (own VS Code)
+  - Do: Start VS Code with only App.sln of a folder that also has Other.slnx (`code App.sln`); start it again on the folder.
+  - Expect: The same window reopens on the folder with App and its project, no pick; the next start opens App again, no pick.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+- **S-find.10** An empty window where the extension runs: Show Error List needs a folder; File > Open File... on a solution asks about an unsaved editor, then reopens on its folder (own VS Code)
+  - Do: Start VS Code with only a text file; **.NET: Show Error List**; with an unsaved editor **File: Open File...** App.sln, **Cancel**; close it unsaved and open Other.slnx.
+  - Expect: "Error List needs a folder" with Open Folder...; the question about the unsaved editor; Cancel keeps the empty window with App.sln as text; Other.slnx reopens the window on its folder with Other.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+- **S-find.11** shinobi.solution.openFolderOfFile off: the solution file stays text; Show Error List says why and its button opens the folder (own VS Code)
+  - Do: With **shinobi.solution.openFolderOfFile** off, start VS Code with only App.sln; **.NET: Show Error List**; click **Open off**.
+  - Expect: App.sln stays open as text in an empty window; "Error List needs a folder" with a button that reopens the window on the folder with App.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-find.12** Create New Project... in an empty window: the location is the home folder, the window opens the new solution's folder (own VS Code)
+  - Do: In an empty window: **.NET: Create New Project...**, **Console App**, name **Fresh**, **Create**.
+  - Expect: The location is the home folder; Fresh is created there; the window opens Fresh's folder and shows the solution Fresh.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+- **S-find.13** A multi-root workspace with the solution in the second folder: launch.json and tasks.json go there, F5 builds with its task (own VS Code)
+  - Do: Open a .code-workspace with the folders docs and code (Tool.slnx); pick **Tool** in the status bar's **Set Startup Project**; press F5.
+  - Expect: The solution of the second folder opens; code/.vscode gets launch.json with the Startup configuration and tasks.json, nothing in docs or beside the workspace file; F5 builds Tool.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-find.14** A .csproj passed without a folder whose solution is one folder up: the window opens that folder with that solution (own VS Code)
+  - Do: Start VS Code with only repo/App/App.csproj (what a double-click with the --new-window launcher does); repo has App.sln listing it.
+  - Expect: The window opens on repo with the solution App and its project, not a "(not saved)" one, without a question.
+  - docs: [solution-explorer.md#opening-solutions](../../../docs/solution-explorer.md#opening-solutions)
+
 ### F# compile order (S-fsharp-order)
 
 <a id="s-fsharp-order"></a>Starts from a copy of `src/__fixtures__/fsharp-order` in a folder named `FsOrder`. Leaves: FsOrder with Types.fs and README.md only (Report.fs and Geometry deleted).
@@ -2776,6 +2984,33 @@ Each starts in a folder of its own (not this one).
   - Do: Click **Report.fs**, Ctrl+click **Geometry**, press **Delete**, answer **Delete**.
   - Expect: One question for the 2 items; Report.fs and Geometry are gone from disk, the .fsproj and the tree.
   - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order)
+
+### A global.json pinning an older SDK (S-global-json)
+
+<a id="s-global-json"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso without global.json.
+
+- **S-global-json.1** A global.json pinning the installed 8.0 SDK (rollForward disable)
+  - Do: Write a global.json with the installed 8.0 SDK's version and `"rollForward": "disable"`; reload the window.
+  - Expect: An 8.0 SDK and a newer one are installed; the Solution Explorer shows Contoso again.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-global-json.2** Pinned: the New Project wizard offers net8.0, not the newest; Create writes a net8.0 project and a .sln
+  - Do: **.NET: Create New Project...**, **Console App**, **Next**; open the framework list; **Create**.
+  - Expect: net8.0 is offered, the newest SDK's framework is not; ConsoleApp1 targets net8.0 in a .sln; no "Invalid option(s)".
+  - docs: [templates.md](../../../docs/templates.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-global-json.3** Pinned: Add New Item lists 8.0's item templates and writes an API Controller with its actions
+  - Do: Right-click **Pricing** in Shop.Core > **Add** > **New Item...**; pick **API Controller** with read/write actions, name it OrdersController, **Add**.
+  - Expect: "NUnit 3 Test Item" is listed, "MSTest Test Class" is not; OrdersController.cs has [HttpPost]; no "Invalid option(s)".
+  - docs: [templates.md](../../../docs/templates.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-global-json.4** Without global.json the New Project wizard offers the newest SDK's framework
+  - Do: Delete global.json and reload the window; **.NET: Create New Project...**, **Console App**, **Next**; open the framework list.
+  - Expect: The newest SDK's framework is offered.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-global-json.5** Without global.json Add New Item lists 10.0's "MSTest Test Class", not "NUnit 3 Test Item"
+  - Do: Right-click **Pricing** in Shop.Core > **Add** > **New Item...**.
+  - Expect: "MSTest Test Class" is listed, "NUnit 3 Test Item" is not.
+  - docs: [templates.md](../../../docs/templates.md)
 
 ### gRPC references: the tree, added from a file and a URL, failures and offline packages, Central Package Management, update, remove, an older Google.Protobuf (S-grpc)
 
@@ -2896,6 +3131,84 @@ Each starts in a folder of its own (not this one).
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
 
+### Namespaces that follow a move (S-namespaces)
+
+<a id="s-namespaces"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with Shop.Core/Single/S.cs and Shop.Core/Inventory/A-C.cs added.
+
+- **S-namespaces.1** Set-up: C# files whose namespace the moves change (Single/S.cs, Inventory/A-C.cs); the C# server has loaded the solution
+  - Do: (Shop.Core gets Single/S.cs and Inventory/A.cs, B.cs, C.cs, each in its folder's namespace)
+  - Expect: The tree shows Single and Inventory under Shop.Core.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-namespaces.10** With the server loaded and IDE0130 on, Update All also changes the using of the file that uses the moved types; Shop.Core builds
+  - Do: With IDE0130 as a warning and Catalog/UsesInventory.cs using Shop.Core.Inventory: cut **Inventory**, paste on **Orders**, **Update All**.
+  - Expect: The summary says 3 files updated; the declarations and the using of UsesInventory.cs follow; no warning, no editor left open; Shop.Core builds.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.2** A C# file dragged onto a folder of another project moves, and one question offers the new namespace
+  - Do: Drag **Single/S.cs** of Shop.Core onto **Pages** of Shop.Web; answer **Update Namespace**.
+  - Expect: While dragging the pointer over Pages is move and only Pages is highlighted; S.cs moves; the question names Shop.Web.Pages, and the file gets it.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.3** A C# file dropped on a file goes into that file's folder
+  - Do: Drag **S.cs** onto **Program.cs** of Shop.Web; answer **Skip**.
+  - Expect: S.cs is in Shop.Web, next to Program.cs, and nowhere else.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.4** Ctrl while dropping copies the file, and nothing is asked
+  - Do: Drag **S.cs** onto **Pages** with **Ctrl** held.
+  - Expect: The pointer over Pages is copy and Pages is highlighted; S.cs is in both places; no question.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.5** A folder with three C# files dragged onto a folder of another project asks once
+  - Do: Drag **Inventory** of Shop.Core onto **Pages** of Shop.Web.
+  - Expect: The folder moves; one question for the three files.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.6** Cut a folder with three C# files and paste it: one question (Update All / Review Each / Skip); Update All rewrites them
+  - Do: Select **Inventory** of Shop.Core, **Ctrl+X**; select **Orders**, **Ctrl+V**; answer **Update All**.
+  - Expect: One question for the three files with Update All, Review Each and Skip; the three files get namespace Shop.Core.Orders.Inventory.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.7** Review Each asks once per file: Update, Skip, Update
+  - Do: Cut **Inventory**, paste on **Orders**, answer **Review Each**; then **Update** for A.cs, **Skip** for B.cs, **Update** for C.cs.
+  - Expect: One notification per file; A.cs and C.cs get the new namespace, B.cs keeps Shop.Core.Inventory.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.8** A single cut file asks about that file (Skip leaves it); Copy and Paste asks nothing
+  - Do: Cut **Single/S.cs**, paste on **Catalog**, answer **Skip**; then copy **Product.cs** and paste it on **Pricing**.
+  - Expect: The question names S.cs with Update Namespace and Skip; Skip leaves `namespace Shop.Core.Single;`; the copy asks nothing.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.9** Renaming a folder asks only when the namespaces do not fit the new name
+  - Do: Rename **Match** (its file says Shop.Core.Matched) to **Matched** (F2); rename **Catalog** to **Products**, answer **Skip**.
+  - Expect: The first rename asks nothing; the second asks about the 2 files; Skip leaves `namespace Shop.Core.Catalog;`.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-namespaces.11** Sync Namespaces on a folder (IDE0130 on): asks, changes and saves the two files that do not match, the references follow
+  - Do: With IDE0130 as a warning: right-click **Billing** of Shop.Core > **Sync Namespaces**, **Sync**; then **Show Details**.
+  - Expect: The question names the 3 files, the progress names them; Invoice.cs and Tax/TaxRule.cs get their folder's namespace, Fine.cs is untouched; the using and the qualified name in Catalog follow; 2 changed, 0 failed; Shop.Core builds.
+  - docs: [sync-namespaces.md](../../../docs/sync-namespaces.md)
+- **S-namespaces.12** A second Sync Namespaces on the folder says all namespaces already match
+  - Do: Right-click **Billing** > **Sync Namespaces** once more, **Sync**.
+  - Expect: "All namespaces already match"; the files stay as they are.
+  - docs: [sync-namespaces.md](../../../docs/sync-namespaces.md)
+- **S-namespaces.13** Sync Namespaces on a project (Shop.Worker) changes its one file that does not match
+  - Do: Right-click **Shop.Worker** > **Sync Namespaces**, **Sync**.
+  - Expect: 1 file changed: Jobs/Job.cs gets namespace Shop.Worker.Jobs.
+  - docs: [sync-namespaces.md](../../../docs/sync-namespaces.md)
+- **S-namespaces.14** Cancel stops a Sync Namespaces of 25 files: the summary says after how many
+  - Do: Right-click **Bulk** (25 files) > **Sync Namespaces**, **Sync**; **Cancel** once the progress is past the second file.
+  - Expect: The summary says "cancelled after N of 25 files"; the files after that keep their namespace.
+  - docs: [sync-namespaces.md](../../../docs/sync-namespaces.md)
+- **S-namespaces.15** Clean-up: the files of the Sync Namespaces steps are gone again
+  - Do: (the sample as before S-namespaces.11: its files deleted, the changed ones put back)
+  - Expect: No Billing, Bulk, Jobs or .editorconfig left.
+- **S-namespaces.16** Without IDE0130 in .editorconfig the server syncs all the same; a partial type in two files gets no fix
+  - Do: With an .editorconfig without IDE0130: **Sync Namespaces** on **Probe** (until the server has the projects), then on **Billing**, then on **Parts** (a partial type in two files).
+  - Expect: Billing: 2 of 3 files synced, no word of IDE0130; Parts: "offered no fix for 2 files", naming the partial type; Half.cs unchanged.
+  - docs: [sync-namespaces.md](../../../docs/sync-namespaces.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+
 ### .NET Framework projects (S-netfx)
 
 <a id="s-netfx"></a>Starts from the fixture `fixture:net-framework`. Leaves: NetFramework as the fixture (.slnx); the last step leaves NetFramework.sln open.
@@ -2952,6 +3265,75 @@ Each starts in a folder of its own (not this one).
 - **S-netfx-no-mono.2** The Extensions view lists Mono Debug as installed
   - Do: **Extensions: Show Installed Extensions**; search `@installed mono-debug`.
   - Expect: Mono Debug is listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
+### Odd characters in the workspace's path (S-odd-paths)
+
+<a id="s-odd-paths"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Contoso as "Contoso[old] {copy}.sln" in R&D/John's Projects/Prüfung-测试 [v2] {copy}.
+
+- **S-odd-paths.1** A solution Quoting with the project folders Shop(2) and Evil$(touch PWNED), a package on a local feed
+  - Do: In `R&D/John's Projects/Prüfung-测试 [v2] {copy}` write Quoting.slnx (App, Shop(2)/Shop.Lib, Tool, Evil$(touch PWNED)/Evil, an empty solution folder Empty) and a nuget.config with only a local feed; reload the window.
+  - Expect: The Solution Explorer shows Quoting.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-odd-paths.2** Remove from Solution of the project in Evil$(touch PWNED): no command runs, the empty solution folder stays (#130)
+  - Do: Right-click **Evil** > **Remove from Solution** > **Remove**.
+  - Expect: Evil leaves Quoting.slnx; no terminal opens, no PWNED file; the solution folder Empty stays.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-odd-paths.3** Build, Rebuild, Clean and Restore NuGet Packages on the solution end without an error
+  - Do: Right-click **Quoting** > **Build**, **Rebuild**, **Clean**, **Restore NuGet Packages**.
+  - Expect: Each ends in its terminal without an error and leaves its output (the dlls, newer dlls, none, project.assets.json); no PWNED file.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-odd-paths.4** Ctrl+Shift+B builds without an error
+  - Do: Click into the editor area, press **Ctrl+Shift+B**.
+  - Expect: The build ends in its terminal without an error; App.dll is there.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-odd-paths.5** Pack on Shop.Lib in Shop(2) makes the .nupkg
+  - Do: Right-click **Shop.Lib** > **Pack**.
+  - Expect: The message names the .nupkg; it is in Shop(2)/bin.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-odd-paths.6** Publish... of App ends with "Published." and the published App.dll
+  - Do: Right-click **App** > **Publish...**; **Finish** with a folder profile, **Publish**.
+  - Expect: "Published. Open folder"; App.dll in the folder.
+  - docs: [publish.md](../../../docs/publish.md)
+- **S-odd-paths.7** Add Project Reference... refuses a circle and the project itself; adds a valid one without a terminal
+  - Do: Shop.Lib's **Dependencies** > **Add Project Reference...**: App, then Shop.Lib itself; Tool's **Dependencies** > **Add Project Reference...**: Shop.Lib.
+  - Expect: A circle and the project itself are refused with a message, Shop.Lib.csproj unchanged; Tool gets the reference, no terminal opens.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-odd-paths.8** The NuGet manager installs and uninstalls a package in App (a folder error-pages); no PWNED file anywhere
+  - Do: Right-click **App** > **Manage NuGet Packages...**; search **Quoting.Pkg**, **Install**; on **Installed** **Uninstall** it.
+  - Expect: "Successfully installed", the PackageReference in App.csproj; "Successfully uninstalled", it is gone; no error in the manager.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-odd-paths.9** Contoso in place of Quoting in the same folder
+  - Do: Delete the Quoting solution and its nuget.config; copy the Contoso sample into the folder; reload the window.
+  - Expect: The Solution Explorer shows Contoso.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-odd-paths.10** Contoso opened through a link: the build's two warnings in the Error List by the linked path (#190)
+  - Do: Make a link `odd-link` to the folder (a junction on Windows) and open it (**File: Open Folder...**); **Ctrl+Shift+B**; **Show Error List**; double-click CS0168; Quick Open Orders/Order.cs.
+  - Expect: CS0168 and CS8602 only, both in Shop.Core with paths relative to it and full paths through the link; the tree marks the nodes; the double-click opens Order.cs at line 15, Quick Open shows the same editor.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-odd-paths.11** Through the link: the tests are discovered and get their gutter glyphs; then back to the real folder
+  - Do: Open the **Testing** view, **Refresh Tests**; Quick Open **OrderTests.cs**; then open the real folder again.
+  - Expect: Shop.Core.Tests > OrderTests is listed; OrderTests.cs shows the run glyphs in its gutter.
+  - docs: [tests.md](../../../docs/tests.md)
+- **S-odd-paths.12** Attach to Process lists Shop.Web started twice from the folder, with "Prüfung-测试" intact
+  - Do: Build Shop.Web; start it as its apphost and as `dotnet Shop.Web.dll`; **.NET: Attach to Process...**.
+  - Expect: Both are listed with their pid, as Shop.Web of the solution, their command line with "Prüfung-测试" intact.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-odd-paths.13** glob characters in the folder: Contoso.sln edited outside: a solution folder added shows in the tree, removed it goes
+  - Do: Make the sample a Contoso.sln (src and tests folders) and reload the window. Write a solution folder **tools** into Contoso.sln from outside, then take it out again.
+  - Expect: tools shows in the tree and src stays open; taken out, it goes.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-odd-paths.14** glob characters in the folder: launch.json written outside moves the startup mark; deleted, no project is marked
+  - Do: Right-click **Shop.Worker** > **Set as Startup Project**; write launch.json and tasks.json for Shop.Web from outside, then Shop.Worker's back; delete launch.json.
+  - Expect: The mark goes to Shop.Worker, Shop.Web, back to Shop.Worker; without launch.json no project is marked.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-odd-paths.15** glob characters in the solution file name: Contoso[old] {copy}.sln edited outside: a solution folder added shows in the tree, removed it goes
+  - Do: Rename Contoso.sln to **Contoso[old] {copy}.sln** and reload the window. Write a solution folder **tools** into Contoso[old] {copy}.sln from outside, then take it out again.
+  - Expect: tools shows in the tree and src stays open; taken out, it goes.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-odd-paths.16** glob characters in the solution file name: launch.json written outside moves the startup mark; deleted, no project is marked
+  - Do: Right-click **Shop.Worker** > **Set as Startup Project**; write launch.json and tasks.json for Shop.Web from outside, then Shop.Worker's back; delete launch.json.
+  - Expect: The mark goes to Shop.Worker, Shop.Web, back to Shop.Worker; without launch.json no project is marked.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 
 ### The window offline; feeds that hang, answer slowly or refuse (S-offline)
@@ -3276,6 +3658,31 @@ Each starts in a folder of its own (not this one).
   - Expect: None; both build.
   - docs: [scaffolding.md](../../../docs/scaffolding.md)
 
+### A solution of the 8.0 SDK (S-sdk8)
+
+<a id="s-sdk8"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Sdk8 built by the 8.0 SDK, its test passed.
+
+- **S-sdk8.1** The 8.0 SDK's templates make a .sln with net8.0 projects; the window shows it
+  - Do: In a folder whose global.json allows only an 8.0 SDK, run `dotnet new sln`, `console`, `classlib`, `xunit`, add them and Newtonsoft.Json 13.0.1; reload the window.
+  - Expect: `dotnet --version` is 8.0.x; Sdk8.sln with App, Lib and Lib.Tests; the Solution Explorer shows Sdk8.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-sdk8.2** The tree lists the three projects and App's package
+  - Do: Expand **Sdk8** and **App** > **Dependencies** > **Packages**.
+  - Expect: App, Lib, Lib.Tests; Newtonsoft.Json under Packages.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-sdk8.3** Ctrl+Shift+B builds App and Lib.Tests for net8.0
+  - Do: Press **Ctrl+Shift+B**.
+  - Expect: App.dll and Lib.Tests.dll in bin/Debug/net8.0.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-sdk8.4** The Testing view lists Test1 after the build; Run All Tests passes it
+  - Do: Open the **Testing** view; **Test: Run All Tests**.
+  - Expect: Lib.Tests > ... > Test1 is listed and passes.
+  - docs: [tests.md](../../../docs/tests.md)
+- **S-sdk8.5** The NuGet manager lists Newtonsoft.Json on Installed and on Updates
+  - Do: **.NET: Open NuGet Package Manager for Solution**; look at **Installed** and **Updates**.
+  - Expect: Newtonsoft.Json on both (13.0.1 is old).
+  - docs: [nuget.md](../../../docs/nuget.md)
+
 ### Configure Service Reference...: every option of the tab through the real dotnet-svcutil (S-service-reference-config)
 
 <a id="s-service-reference-config"></a>Starts from the fixture `fixture:service-reference-config`. Leaves: Catalog updated from the URL, CatalogCli with synchronous methods; Client builds.
@@ -3408,9 +3815,62 @@ Each starts in a folder of its own (not this one).
   - Expect: "F5 starts Shop.Web, the first project ..."; launch.json starts Shop.Web; F5 starts it without "Select a debugger".
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 
+### The template wizards (S-templates)
+
+<a id="s-templates"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with what the wizards added (Lib2, Tool2, FsTool, VbLib, Fresh, the items), testsettings.json and NOTES.txt under tests.
+
+- **S-templates.1** Add New Item on a folder: a class with the folder's namespace, an API Controller with read/write actions, Web Config
+  - Do: Right-click **Pages** in Shop.Web > **Add** > **New Item...**: **Class** "Thing", then **API Controller** "OrdersController" with read/write actions, then **Web Config**.
+  - Expect: Pages/Thing.cs (namespace Shop.Web.Pages) in the tree, OrdersController.cs with Get/Post/Put/Delete, web.config in Pages.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.2** Interface, Record (a name with .cs), Enum and Struct in "Admin Tools": namespace Shop.Web.Admin_Tools; the collapsed folder opens on the new file (#124)
+  - Do: With **Admin Tools** collapsed, right-click it > **Add** > **New Item...** > **Interface** "IThing"; then **Record** "Price.cs", **Enum** "Size", **Struct** "Point".
+  - Expect: Each file has `namespace Shop.Web.Admin_Tools;` and its declaration; Admin Tools opens with IThing.cs selected and in view; Price.cs has no second .cs.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.3** Add New Project on the solution (netstandard2.1) and on the solution folder src; "Recently used"; a category shows only its templates
+  - Do: Right-click **Contoso** > **Add** > **New Project...** > **Class Library** "Lib2", framework netstandard2.1; then on **src**: look at the list, pick the **Test** category, back to all, **Console App** "Tool2".
+  - Expect: Lib2.csproj (netstandard2.1) where the location said, in Contoso.slnx outside the folders; the second wizard lists Class Library under "Recently used"; Test lists only test templates; Tool2 inside src in the .slnx.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.4** The language filter (#195): C# first, All languages, F#; an F# console app and a Visual Basic class library
+  - Do: Right-click **Contoso** > **Add** > **New Project...**; look at **Console App**; switch the language to **All languages**, then **F#**; create the F# **Console App** "FsTool". Then **Add New Project...** again: **Visual Basic** **Class Library** "VbLib".
+  - Expect: The filter starts on C# (Console App in C# only); All languages lists it in C#, F#, Visual Basic; F# only the F# one. FsTool.fsproj in the solution; the next wizard starts on F#; VbLib.vbproj in the solution.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.5** An F# Source File above Program.fs (compile order); Visual Basic's Class and Module
+  - Do: Expand **FsTool**, right-click **Program.fs** > **Add Above** > **New Item...** > **Source File** "Helpers". Expand **VbLib**: **Add** > **New Item...** > **Class** "Customer", then **Module** "Helpers".
+  - Expect: Helpers.fs is a module compiled before Program.fs in FsTool.fsproj; Customer.vb (Public Class Customer) and Helpers.vb (Module Helpers) in VbLib and the tree.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.6** Renaming Privacy.cshtml renames its nested Privacy.cshtml.cs too
+  - Do: Rename **Privacy.cshtml** in Pages to **Policy.cshtml** (F2).
+  - Expect: Policy.cshtml and Policy.cshtml.cs on disk, no Privacy.cshtml.cs.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.7** The solution builds with everything the wizards added
+  - Do: Build Contoso.slnx (`dotnet build`).
+  - Expect: It builds: Lib2, Tool2, FsTool, VbLib and their items, the C# types, the controller, the renamed page.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.8** Ctrl+Shift+A on the solution folder tests: a JSON file next to the solution, under tests
+  - Do: Select the solution folder **tests**, press **Ctrl+Shift+A**, pick **JSON File** "testsettings", **Add**.
+  - Expect: testsettings.json next to Contoso.slnx (not in tests/ on disk), in the .slnx under tests, open in the editor and under tests in the tree.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.9** A name already taken: it asks before replacing; Cancel keeps the file and the .slnx
+  - Do: Right-click **tests** > **Add** > **New Item...** > **JSON File** "testsettings" again, **Add**; answer **Cancel**.
+  - Expect: A question that testsettings.json already exists; after Cancel the file and Contoso.slnx are unchanged.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.10** Shift+Alt+A on the solution folder tests: an existing file lands under tests, unchanged
+  - Do: Select **tests**, press **Shift+Alt+A** and pick NOTES.txt (next to the solution) in the file dialog.
+  - Expect: NOTES.txt under tests in the .slnx and the tree; the file is not copied or changed.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.11** A fresh `dotnet new console` project added to the solution shows Dependencies with its five groups
+  - Do: In a terminal: `dotnet new console -n Fresh -o src/Fresh` and `dotnet sln Contoso.slnx add src/Fresh/Fresh.csproj --solution-folder src`; expand **src** > **Fresh** > **Dependencies**.
+  - Expect: Fresh has Dependencies with Analyzers, Packages, Projects, Assemblies and Frameworks.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-templates.12** The Dependencies node's menu has Add Service Reference..., offering WCF and gRPC like the project's Add > Service Reference...
+  - Do: Right-click Fresh's **Dependencies** > **Add Service Reference...**; then **Fresh** > **Add** > **Service Reference...**.
+  - Expect: Both offer WCF Web Service and gRPC, the same choices.
+  - docs: [connected-services.md](../../../docs/connected-services.md)
+
 ### A folder without a solution (S-temporary-solution)
 
-<a id="s-temporary-solution"></a>Starts from a folder named `Shop` with copies of `src/Shop.Core` and `src/Shop.Web` of this folder, and no solution. Leaves: Shop with the saved Shop.slnx.
+<a id="s-temporary-solution"></a>Starts from a folder named `Shop` with copies of `src/Shop.Core` and `src/Shop.Web` of this folder, and no solution. Leaves: Shop with the saved Shop.slnx (with the solution folder Libs) and built.
 
 - **S-temporary-solution.1** The folder opens as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu
   - Do: Open a folder with two projects and no solution; expand **Shop (not saved)** and **Shop.Core**; right-click the solution.
@@ -3419,6 +3879,14 @@ Each starts in a folder of its own (not this one).
 - **S-temporary-solution.2** Save Solution As... writes Shop.slnx with the projects; the tree loses "(not saved)"
   - Do: Click **Save Solution As...** and save **Shop.slnx** in the folder.
   - Expect: Shop.slnx lists both projects; the tree shows the solution Shop.
+  - docs: [solution-explorer.md#without-a-solution](../../../docs/solution-explorer.md#without-a-solution)
+- **S-temporary-solution.3** The temporary solution builds with the default build task and writes no solution file; Add Solution Folder asks to save first, Cancel writes nothing
+  - Do: Delete Shop.slnx and reload the window; press **Ctrl+Shift+B**; right-click **Shop (not saved)** > **Add** > **New Solution Folder** "Libs", **Cancel**.
+  - Expect: Shop.Core is built and no solution file is written; the question says the solution is not saved yet; after Cancel there is still no solution file and the solution stays "(not saved)".
+  - docs: [solution-explorer.md#without-a-solution](../../../docs/solution-explorer.md#without-a-solution)
+- **S-temporary-solution.4** Add Solution Folder, Save...: Shop.slnx is written next to the projects with them and the folder; the tree shows the saved solution with Libs
+  - Do: Right-click **Shop (not saved)** > **Add** > **New Solution Folder** "Libs", **Save...**, save **Shop.slnx** in the folder.
+  - Expect: Shop.slnx lists Shop.Core, Shop.Web and the folder /Libs/; the tree shows Shop (not "not saved") with Libs.
   - docs: [solution-explorer.md#without-a-solution](../../../docs/solution-explorer.md#without-a-solution)
 
 ### Test frameworks (S-test-frameworks)
@@ -3869,6 +4337,27 @@ Each starts in a folder of its own (not this one).
   - Do: Back on the Configuration Manager tab, click **Edit Configurations...**; add a configuration OldOne to Contoso.slnx and NewOne to Other.slnx outside VS Code.
   - Expect: The list shows Debug and Release; NewOne appears in it, OldOne never does.
   - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+
+### The C# language server follows the Solution Explorer (S-two-solutions)
+
+<a id="s-two-solutions"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with Other.slnx next to it; dotnet.defaultSolution is Other.slnx.
+
+- **S-two-solutions.1** Two solutions, dotnet.defaultSolution Contoso.slnx: the C# server loads Contoso.slnx
+  - Do: Add Other.slnx (Other/App using Other/Lib) next to Contoso.slnx, set `dotnet.defaultSolution` to Contoso.slnx, reload the window and pick Contoso.slnx.
+  - Expect: The C# language server loads Contoso.slnx (its log).
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-two-solutions.2** Open Solution... > Other.slnx asks to load it in the C# server; Load writes the setting, the server loads it, F12 crosses its projects
+  - Do: **.NET: Open Solution...** > **Other.slnx**; click **Load** on the question; F12 on `Greeter` in Other/App/Use.cs.
+  - Expect: "Load Other.slnx in the C# language server too?"; dotnet.defaultSolution is Other.slnx; the server loads it; F12 opens Lib/Greeter.cs.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-two-solutions.3** Open Solution... > Contoso.slnx asks again; Not Now writes nothing
+  - Do: **.NET: Open Solution...** > **Contoso.slnx**; click **Not Now**.
+  - Expect: "Load Contoso.slnx in the C# language server too?"; .vscode/settings.json unchanged.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-two-solutions.4** Open Solution... > Other.slnx again (the solution in the setting): no question
+  - Do: **.NET: Open Solution...** > **Other.slnx**.
+  - Expect: No question about the C# language server.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
 
 ## Not in the chain yet
 
