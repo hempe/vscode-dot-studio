@@ -9,7 +9,7 @@
 // lib/fakeCredentialPlugin.mjs whose mode each step writes (`none` until the credential plugin's parts: NotFound for any source).
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fresh, recorded, tfm } from '../steps-lib.mjs';
 import { ownHomeEnv } from '../runner/fixtures.mjs';
@@ -225,12 +225,30 @@ const FEEDS_WORKSPACE = {
 };
 
 // ---- check-nuget-feeds.mjs: token ----
+/** The files of the profile and the workspace (under 32 MB) that hold any of `secrets`; a file still busy (Windows: EBUSY, EPERM) is
+ *  waited for, up to 30 s */
+async function filesHolding(ctx, secrets) {
+    const files = [];
+    const walkAll = dir => { for (const e of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) { const p = join(dir, e.name); if (e.isDirectory()) walkAll(p); else if (e.isFile() && statSync(p).size < 32 * 1024 * 1024) files.push(p); } };
+    walkAll(join(ctx.ws.work, 'profile'));
+    walkAll(ctx.ws.folder);
+    const found = [];
+    for (const file of files) {
+        let content = Buffer.alloc(0);
+        await ctx.waitFor(() => {
+            try { content = readFileSync(file); return true; } catch (error) { return error.code === 'ENOENT' || !['EBUSY', 'EPERM'].includes(error.code); }
+        }, 30, 250);
+        if (secrets.some(secret => content.includes(secret))) found.push(file);
+    }
+    return found;
+}
+
 const TOKEN = 'a&b<c';
 const TOKEN_STEP = {
-    id: 'S-company-feeds.3', title: 'token: an expired token is explained; Enter New Token... saves the new one escaped (with & and <) and it works for Browse, restore, Installed and Updates; the commented token never goes out; a second visit comes from the cache; the cache and the log hold no token', budget: 600, detour: true,
+    id: 'S-company-feeds.3', title: 'token: an expired token is explained; Enter New Token... keeps the new one (with & and <) in Secret Storage (#160) and it works for Browse, restore, Installed and Updates; the commented token never goes out; a second visit comes from the cache; the cache and the log hold no token', budget: 600, detour: true,
     tour: {
-        do: 'A NuGet.Config with an expired token for Secret (an older one in an XML comment) and nuget.org by its V2 address; Browse **Secret**: "Secret.Lib"; **Enter New Token...**: me, `a&b<c`, **Save Here Anyway**; search again; `dotnet restore`; Installed, Updates; close and open the manager again.',
-        expect: '"Secret ... rejected its credentials"; the token saved as `a&amp;b&lt;c`; Secret.Lib found and offered in 2.0.0; the second visit asks the feed nothing; the cache files are named by hashes (mode 600 in a 700 folder); no log holds the token; the V2 address finds Newtonsoft.Json.',
+        do: 'A NuGet.Config with an expired token for Secret (an older one in an XML comment) and nuget.org by its V2 address; Browse **Secret**: "Secret.Lib"; **Enter New Token...**: me, `a&b<c`; **Remove It from NuGet.Config**; search again; **Restore NuGet Packages**; Installed, Updates; close and open the manager again.',
+        expect: '"Secret ... rejected its credentials"; the token kept in VS Code\'s Secret Storage, NuGet.Config keeps the old password until Remove It from NuGet.Config and never gets the new one; Secret.Lib found and offered in 2.0.0; the second visit asks the feed nothing; the cache files are named by hashes (mode 600 in a 700 folder); no log holds the token; the V2 address finds Newtonsoft.Json.',
         doc: 'docs/nuget.md',
     },
     run: async ctx => {
@@ -261,17 +279,24 @@ const TOKEN_STEP = {
         await L.answerInput(win, 'me');
         ctx.record('then-for-the-token', await L.waitForInputPrompt(win, /Token or password for 'Secret'/), '');
         await L.answerInput(win, TOKEN);
-        const where = await L.modal(win);
-        ctx.record('a-nuget-config-in-the-workspace', !!where && /part of your workspace/.test(where.text), where?.text);
-        await where?.press('Save Here Anyway');
-        const saved = await ctx.file(NUGET_CONFIG, /value="a&amp;b&lt;c"/);
-        ctx.record('saved-escaped-in-place-of-the', saved.ok && !/value="expired"/.test(saved.text) && /commented-token/.test(saved.text), saved.text);
+        // #160: the token goes to VS Code's Secret Storage; the old clear-text password leaves the file only when the user says so
+        const savedToast = await notification(ctx, /Saved the token for 'Secret' in VS Code's Secret Storage\..*still has the old password in clear text/);
+        ctx.record('saved-in-secret-storage', !!savedToast);
+        const configText = () => L.readText(ctx.at(NUGET_CONFIG));
+        ctx.record('nuget-config-untouched-until-asked', /value="expired"/.test(configText()) && !configText().includes('a&amp;b'), configText());
+        await savedToast?.getByRole('button', { name: 'Remove It from NuGet.Config' }).click();
+        const removed = await ctx.file(NUGET_CONFIG, text => !/value="expired"/.test(text) && /<add key="Secret"/.test(text));
+        ctx.record('remove-it-from-nuget-config', removed.ok && !/packageSourceCredentials/.test(removed.text), removed.text);
+        ctx.record('new-token-never-written', !removed.text.includes('a&amp;b') && !removed.text.includes(TOKEN));
         await L.clearToasts(win);
         await search(win, manager, 'Secret.Lib');
         ctx.record('browse-lists-the-feed-s-package', await until(win, () => listed(lib, manager, 'Secret.Lib'), 30), (await text(manager)).slice(0, 400));
         ctx.record('the-feed-got-the-token-with', feed.requests.some(r => r.authorization === basic('me', TOKEN)));
-        const restored = await runWith(ctx, 'dotnet', ['restore', 'Feeds.slnx', '--disable-build-servers'], { env: ENV });
-        ctx.record('dotnet-restore-reads-the-saved-token', /Restored|up-to-date/i.test(restored.out) && !/error/i.test(restored.out), restored.out);
+        // A restore VS Code starts (a task, as Restore NuGet Packages) gets the token through NuGetPackageSourceCredentials_Secret
+        await L.contextMenu(win, await ctx.tree(), 'Feeds', ['Restore NuGet Packages']);
+        const restoredAssets = await ctx.file('App/obj/project.assets.json', /"Secret\.Lib\/1\.0\.0"/, 120);
+        ctx.record('restore-task-with-stored-token', restoredAssets.ok, restoredAssets.text?.slice(0, 300));
+        ctx.record('dotnet-sent-the-token', feed.requests.some(r => /NuGet/i.test(r.agent ?? '') && r.authorization === basic('me', TOKEN)), JSON.stringify(feed.requests.filter(r => /NuGet/i.test(r.agent ?? '')).slice(0, 3)));
         await openTab(win, manager, 'Installed');
         await manager.locator('span[title="Refresh"] button').click();
         ctx.record('installed-lists-secret-lib', await until(win, () => listed(lib, manager, 'Secret.Lib'), 60), (await text(manager)).slice(0, 400));
@@ -323,8 +348,13 @@ const TOKEN_STEP = {
         await browseSource(ctx, again, 'NuGetV2');
         ctx.record('a-source-with-nuget-org-s', await searchUntilListed(ctx, lib, again, 'Newtonsoft.Json', 'Newtonsoft.Json'), (await text(again)).slice(0, 400));
         closeFeeds(ctx);
+        // #160: Secret Storage keeps it encrypted, the terminals' variables are not saved: no file of the profile or the workspace has it in
+        // clear (the old check read them after VS Code closed; here it runs on: a file it holds open is waited for, as on Windows)
+        await closeEditors(win);
+        const inClear = await filesHolding(ctx, [TOKEN, Buffer.from(`me:${TOKEN}`).toString('base64'), `Password=${TOKEN}`]);
+        ctx.record('no-file-holds-the-token-in-clear', inClear.length === 0, inClear.join(', '));
     },
-    expect: recorded(['an-expired-token-the-feed-s', 'the-expired-token-was-sent', 'the-token-in-the-xml-comment', 'enter-new-token-asks-for-the', 'then-for-the-token', 'a-nuget-config-in-the-workspace', 'saved-escaped-in-place-of-the', 'browse-lists-the-feed-s-package', 'the-feed-got-the-token-with', 'dotnet-restore-reads-the-saved-token', 'installed-lists-secret-lib', 'updates-offers-secret-lib-2-0', 'the-second-visit-shows-secret-lib', 'and-the-extension-asks-the-feed', 'the-commented-token-was-still-never', 'the-cache-files-are-named-by', 'no-feed-address-or-token-in', 'the-cache-folder-is-mode-700', 'its-files-are-mode-600', 'the-extension-s-log-is-at', 'no-log-holds-the-token-in', 'a-source-with-nuget-org-s']),
+    expect: recorded(['an-expired-token-the-feed-s', 'the-expired-token-was-sent', 'the-token-in-the-xml-comment', 'enter-new-token-asks-for-the', 'then-for-the-token', 'saved-in-secret-storage', 'nuget-config-untouched-until-asked', 'remove-it-from-nuget-config', 'new-token-never-written', 'browse-lists-the-feed-s-package', 'the-feed-got-the-token-with', 'restore-task-with-stored-token', 'dotnet-sent-the-token', 'installed-lists-secret-lib', 'updates-offers-secret-lib-2-0', 'the-second-visit-shows-secret-lib', 'and-the-extension-asks-the-feed', 'the-commented-token-was-still-never', 'the-cache-files-are-named-by', 'no-feed-address-or-token-in', 'the-cache-folder-is-mode-700', 'its-files-are-mode-600', 'the-extension-s-log-is-at', 'no-log-holds-the-token-in', 'a-source-with-nuget-org-s', 'no-file-holds-the-token-in-clear']),
 };
 
 // ---- check-nuget-feeds.mjs: token-variables (#159) ----
@@ -393,6 +423,93 @@ const TOKEN_VARIABLES = {
     expect: recorded(['dotnet-restore-uses-shinobi-test-pat', 'var-in-cleartextpassword-browse-lists-the', 'the-feed-got-the-variable-s', 'never-the-reference-itself', 'nugetpackagesourcecredentials-envfeed-browse-lists-the-feed', 'the-variable-wins-over-the-nuget', 'a-rejected-var-token-the-message', 'and-offers-no-enter-new-token', 'a-rejected-nugetpackagesourcecredentials-envfeed-the-message', 'and-offers-no-enter-new-token-2', 'the-nuget-config-still-has-shinobi']),
 };
 
+// ---- check-nuget-feeds.mjs: secret-storage (#160) ----
+const SECRET_STORAGE = {
+    id: 'S-company-feeds.13', title: 'secret-storage (#160): Move NuGet Feed Passwords to Secret Storage... takes a clear-text password out of the user NuGet.Config (only on the command); restore and Browse use it, also after a reload; Remove NuGet Feed Tokens from Secret Storage... forgets it', budget: 600, detour: true,
+    tour: {
+        do: 'The user NuGet.Config has a ClearTextPassword for Secret; run **.NET: Move NuGet Feed Passwords to Secret Storage...**, Enter; **Restore NuGet Packages**; Browse **Secret**; reload the window, Browse and **Refresh**; **.NET: Remove NuGet Feed Tokens from Secret Storage...**, Enter; search again.',
+        expect: 'The password leaves the user NuGet.Config only with the command; the restore and Browse send it, also after the reload; once removed, the feed\'s 401 says no NuGet.Config has credentials for it.',
+        doc: 'docs/nuget.md',
+    },
+    run: async ctx => {
+        const { win, L } = ctx;
+        const lib = await cpmLib();
+        const { openTab, search, until, text } = lib;
+        await fresh(ctx);
+        closeFeeds(ctx);
+        await writeApp(ctx, [['Secret.Lib', '1.0.0']]);
+        const feedDir = join(workDir(ctx), 'moved-feed');
+        await packInto(ctx, 'moved-pkg', feedDir, [['Secret.Lib', '1.0.0']]);
+        const MOVED = 'pat-moved';
+        const feed = keep(ctx, await L.startFeed(feedDir, { authorize: req => req.headers.authorization === basic('me', MOVED) }));
+        await writeWhenFree(ctx, NUGET_CONFIG, config(`    <add key="Secret" value="${feed.url}" allowInsecureConnections="true" />\n`));
+        // the password is in the user's NuGet.Config (%AppData%\NuGet on Windows, ~/.nuget/NuGet elsewhere): put back as it was at the end
+        const userConfig = L.userNuGetConfig(ownHomeEnv(ctx.ws).HOME);
+        const userBefore = existsSync(userConfig) ? readFileSync(userConfig, 'utf8') : undefined;
+        mkdirSync(dirname(userConfig), { recursive: true });
+        writeFileSync(userConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSourceCredentials>\n    <Secret>\n      <add key="Username" value="me" />\n      <add key="ClearTextPassword" value="${MOVED}" />\n    </Secret>\n  </packageSourceCredentials>\n</configuration>\n`);
+        try {
+            let tree = await reload(ctx);
+            ctx.record('nothing-moves-on-its-own', L.readText(userConfig).includes(MOVED), L.readText(userConfig));
+
+            await L.runCommand(win, '.NET: Move NuGet Feed Passwords to Secret Storage...');
+            await ctx.waitFor(async () => (await L.quickItems(win)).length > 0, 15, 250);
+            const offered = await L.quickItems(win);
+            ctx.record('move-lists-the-clear-text-password', offered.some(item => /^Secret\b/.test(item) && item.includes(feed.url) && /NuGet\.Config:6$/.test(item)), offered.join(' | '));
+            await win.keyboard.press('Enter');
+            const moved = await L.waitForFileContent(userConfig, t => !t.includes(MOVED) && t.includes('</configuration>'));
+            ctx.record('the-password-left-the-user-config', moved.ok && !/packageSourceCredentials/.test(moved.text), moved.text);
+            ctx.record('the-message-says-what-moved', !!await notification(ctx, /Moved 1 password to VS Code's Secret Storage\. Restore and build started from VS Code get it/));
+
+            // A restore VS Code starts (a task) gets the token as NuGetPackageSourceCredentials_Secret
+            await L.contextMenu(win, tree, 'Feeds', ['Restore NuGet Packages']);
+            const restored = await ctx.file('App/obj/project.assets.json', /"Secret\.Lib\/1\.0\.0"/, 120);
+            ctx.record('restore-with-the-moved-token', restored.ok, restored.text?.slice(0, 300));
+            ctx.record('dotnet-itself-sent-it', feed.requests.some(r => /NuGet/i.test(r.agent ?? '') && r.authorization === basic('me', MOVED)));
+
+            let manager = await L.openNuGetManager(win);
+            await openTab(win, manager, 'Browse');
+            await browseSource(ctx, manager, 'Secret');
+            await search(win, manager, 'Secret.Lib');
+            ctx.record('browse-with-the-moved-token', await until(win, () => listed(lib, manager, 'Secret.Lib'), 30), (await text(manager)).slice(0, 400));
+
+            // The token stays in Secret Storage across the next start (a reload here; the old check restarted VS Code)
+            tree = await reload(ctx);
+            const before = feed.requests.length;
+            manager = await L.openNuGetManager(win);
+            await openTab(win, manager, 'Browse');
+            await browseSource(ctx, manager, 'Secret');
+            await search(win, manager, 'Secret.Lib');
+            // Refresh: the answers kept on disk from before are dropped, so the feed is asked again
+            await manager.locator('span[title="Refresh"] button').click();
+            ctx.record('after-a-reload-browse-still-lists', await until(win, async () => await listed(lib, manager, 'Secret.Lib') && feed.requests.length > before, 30), (await text(manager)).slice(0, 400));
+            ctx.record('with-the-stored-token', feed.requests.slice(before).some(r => r.authorization === basic('me', MOVED)), JSON.stringify(feed.requests.slice(before, before + 3)));
+
+            // Forgotten: the feed asks for credentials again
+            await L.runCommand(win, '.NET: Remove NuGet Feed Tokens from Secret Storage...');
+            await ctx.waitFor(async () => (await L.quickItems(win)).length > 0, 15, 250);
+            const stored = await L.quickItems(win);
+            ctx.record('remove-lists-the-stored-token', stored.some(item => /^Secret\b/.test(item) && item.includes(feed.url) && /User name: me/.test(item)), stored.join(' | '));
+            // This feed's entry (the profile may hold others of earlier steps)
+            await L.pickQuick(win, new RegExp(`^Secret\\b.*${feed.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+            await win.keyboard.press('Enter');
+            ctx.record('the-message-says-it-was-removed', !!await notification(ctx, /Removed 1 token from VS Code's Secret Storage/));
+            await L.clearToasts(win);
+            const forgotten = feed.requests.length;
+            await search(win, manager, 'Secret');
+            ctx.record('then-the-401-says-no-credentials', !!await notification(ctx, /NuGet feed 'Secret' needs credentials \(401 Unauthorized\), but no NuGet\.Config has any for it/),
+                `${(await text(manager)).slice(0, 300)} | requests since: ${JSON.stringify(feed.requests.slice(forgotten).map(r => [r.path, r.authorization, r.agent]))}`);
+        } finally {
+            if (userBefore === undefined) await removeWhenFree(ctx, userConfig).catch(() => {});
+            else writeFileSync(userConfig, userBefore);
+            closeFeeds(ctx);
+        }
+    },
+    expect: recorded(['nothing-moves-on-its-own', 'move-lists-the-clear-text-password', 'the-password-left-the-user-config', 'the-message-says-what-moved', 'restore-with-the-moved-token',
+        'dotnet-itself-sent-it', 'browse-with-the-moved-token', 'after-a-reload-browse-still-lists', 'with-the-stored-token', 'remove-lists-the-stored-token', 'the-message-says-it-was-removed',
+        'then-the-401-says-no-credentials']),
+};
+
 // ---- check-nuget-feeds.mjs: mapping ----
 /** App with Humanizer.Core, a local feed (Company.Core, a local Serilog 99.0.0 and Newtonsoft.Json 1.0.0) next to nuget.org, mapped; restored */
 async function mappedWorkspace(ctx, packageSources) {
@@ -415,7 +532,7 @@ async function mappedWorkspace(ctx, packageSources) {
 }
 const MAPPING = [
     {
-        id: 'S-company-feeds.5', title: 'mapping (nuget.org `*`, Local `Company.*` and `Newtonsoft.Json`): the details name the mapped source, the local Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0; a package no pattern matches gets the NU1100 note', budget: 480, detour: true,
+        id: 'S-company-feeds.5', title: 'mapping (nuget.org `*`, Local `Company.*` and `Newtonsoft.Json`): the details name the mapped source, the local Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0; a package no pattern matches gets the NU1100 note and "no source" in Installed (#92)', budget: 480, detour: true,
         tour: {
             do: 'A nuget.config with nuget.org and Local and a Package Source Mapping; Browse **Company.Core**, **Newtonsoft.Json**, **Serilog** (its versions); then map nuget.org to Serilog and Microsoft.* only: **Installed** > **Humanizer.Core**.',
             expect: '"Package source mapping: Local" for Company.Core and Newtonsoft.Json (1.0.0, not 13.x), "nuget.org" for Serilog without 99.0.0; Humanizer.Core says no source is mapped (NU1100).',
@@ -449,14 +566,18 @@ const MAPPING = [
             await closeEditors(win);
             manager = await L.openNuGetManager(win);
             await openTab(win, manager, 'Installed');
+            // #92: the list marks it, without opening the details
+            const label = packageRow(manager, 'Humanizer.Core').locator('[data-unmapped]');
+            ctx.record('installed-marks-no-source', await ctx.waitFor(async () => (await label.innerText({ timeout: 1000 }).catch(() => '')).trim() === 'no source', 30, 250),
+                await packageRow(manager, 'Humanizer.Core').innerText({ timeout: 1000 }).catch(() => ''));
             await selectPackage(win, manager, 'Humanizer.Core');
             ctx.record('humanizer-core-no-pattern-matches-the', /no source is mapped for this package[\s\S]*NU1100/.test(await lib.text(manager)), (await detailsText(lib, manager)).slice(0, 400));
             closeFeeds(ctx);
         },
-        expect: recorded(['company-core-s-details-name-the', 'browse-all-shows-newtonsoft-json-from', 'and-its-details-name-the-local', 'serilog-s-details-name-nuget-org', 'the-local-serilog-99-0-0', 'humanizer-core-no-pattern-matches-the']),
+        expect: recorded(['company-core-s-details-name-the', 'browse-all-shows-newtonsoft-json-from', 'and-its-details-name-the-local', 'serilog-s-details-name-nuget-org', 'the-local-serilog-99-0-0', 'installed-marks-no-source', 'humanizer-core-no-pattern-matches-the']),
     },
     {
-        id: 'S-company-feeds.6', title: 'mapping with shinobi.nuget.packageSources off (#201): Company.Core\'s details still name its mapped source (Local)', budget: 360, detour: true,
+        id: 'S-company-feeds.6', title: 'mapping with shinobi.nuget.packageSources off (#201): Company.Core\'s details still name its mapped source (Local); Humanizer.Core (mapped by *) has no "no source" label (#92)', budget: 360, detour: true,
         tour: { do: 'The same mapped nuget.config, `shinobi.nuget.packageSources` off; Browse **Local**: **Company.Core**.', expect: '"Package source mapping: Local".', doc: 'docs/nuget.md' },
         run: async ctx => {
             const { win, L } = ctx;
@@ -469,9 +590,14 @@ const MAPPING = [
             await lib.selectPackage(win, manager, 'Company.Core');
             const details = await detailsText(lib, manager);
             ctx.record('setting-off-company-core-s-details', /Company\.Core/.test(details) && /Package source mapping: Local/.test(details), details.slice(0, 400));
+            // #92: `*` maps Humanizer.Core to nuget.org: no label
+            await lib.openTab(win, manager, 'Installed');
+            const shown = await ctx.waitFor(async () => await lib.packageRow(manager, 'Humanizer.Core').count() > 0, 30, 250);
+            ctx.record('mapped-by-star-no-label', shown && await lib.packageRow(manager, 'Humanizer.Core').locator('[data-unmapped]').count() === 0,
+                await lib.packageRow(manager, 'Humanizer.Core').innerText({ timeout: 1000 }).catch(() => ''));
             closeFeeds(ctx);
         },
-        expect: recorded(['setting-off-company-core-s-details']),
+        expect: recorded(['setting-off-company-core-s-details', 'mapped-by-star-no-label']),
     },
 ];
 
@@ -792,6 +918,7 @@ export default {
         FEEDS_WORKSPACE,
         TOKEN_STEP,
         TOKEN_VARIABLES,
+        SECRET_STORAGE,
         ...MAPPING,
         FOLDER,
         ...CREDENTIALS,

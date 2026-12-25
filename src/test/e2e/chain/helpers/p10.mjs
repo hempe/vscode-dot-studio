@@ -89,7 +89,10 @@ export function tools(ctx) {
         const loop = (async () => { try { while (on) { await readRows(); await new Promise(resolve => setTimeout(resolve, 300)); } } catch { /* the step is over */ } })(); // deliberate: a polling loop
         return async () => { on = false; await loop; await readRows(); return [...seen].join('').replace(/\s+/g, ''); };
     };
-    return { until, eventually, formText, openForm, contextsListed, commandLine, choose, selected, runButton, closed, terminal, terminalText, taskEnded, recordTerminal };
+    /** The terminal's whole buffer on one line, scrollback included: for a command line that the command's output (EF's SQL log on
+     *  Windows) has scrolled out of the visible rows. Read once the task has ended */
+    const wholeTerminal = async () => (await L.terminalBuffer(ctx.app, win)).replace(/\s*\n\s*/g, '');
+    return { until, eventually, formText, openForm, contextsListed, commandLine, choose, selected, runButton, closed, terminal, terminalText, taskEnded, recordTerminal, wholeTerminal };
 }
 
 /**
