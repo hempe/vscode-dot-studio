@@ -1293,7 +1293,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [entity-framework.md](../../../docs/entity-framework.md)
 - **8.2** Shop.Web's menu > Publish... opens the tab on Publish to a folder
   - Do: Expand **Contoso** > **src**; right-click **Shop.Web** > **Publish...**.
-  - Expect: The tab Publish: Shop.Web, Target Folder, "Publish to a folder", the folder bin/Release/net10.0/publish/.
+  - Expect: The tab Publish: Shop.Web, Target Folder, "Publish to a folder", the folder bin/Release/netN.0/publish/ (netN.0: the framework of the run, net10.0 or net11.0).
   - docs: [publish.md](../../../docs/publish.md), image: [publish.png](../../../docs/images/publish.png)
 - **8.3** Target > Container registry shows the container settings (nothing written)
   - Do: Pick **Container registry** as the **Target**.
@@ -2058,13 +2058,13 @@ Each starts in a folder of its own (not this one).
 
 <a id="s-code-coverage"></a>Starts from a copy of `src/__fixtures__/code-coverage` in a folder named `Coverage`. Leaves: Coverage built, no coverage shown.
 
-- **S-code-coverage.1** Coverage restores and builds (Calc and Calc.Tests on net8.0 and net10.0)
+- **S-code-coverage.1** Coverage restores and builds (Calc and Calc.Tests on net8.0 and netN.0)
   - Do: Run `dotnet build Coverage.slnx`.
   - Expect: Both projects build for both frameworks.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
 - **S-code-coverage.2** The Testing view lists Calc.Tests of both frameworks; Calculator.cs in the editor, no coverage
   - Do: Open the **Testing** view; open **Calc/Calculator.cs**.
-  - Expect: Calc.Tests (net8.0) and Calc.Tests (net10.0); no lines marked.
+  - Expect: Calc.Tests (net8.0) and Calc.Tests (netN.0, the framework of the run); no lines marked.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
 - **S-code-coverage.3** Run Tests with Coverage: Calculator.cs covered but Divide; a build clears it
   - Do: Click **Run Tests with Coverage** in the Testing view's title bar; then press **Ctrl+Shift+B**.

@@ -1,5 +1,5 @@
 // Side tour S-code-coverage: code coverage (docs/tests.md, "Code coverage") on src/__fixtures__/code-coverage in a folder Coverage: Calc
-// and Calc.Tests (xUnit v3 with coverlet.collector) on net8.0 and net10.0, a .runsettings that leaves out Calc.Excluded. Run Tests with
+// and Calc.Tests (xUnit v3 with coverlet.collector) on net8.0 and net10.0 (the copy: net8.0 and appFramework()), a .runsettings that leaves out Calc.Excluded. Run Tests with
 // Coverage in the Testing view's title bar: the Test Coverage view lists Calculator.cs (not Excluded.cs), the gutter marks Add, Subtract
 // and Multiply covered (Multiply is tested on net10.0 only: the reports of both frameworks are merged) and Divide missed; a build clears
 // it. A folder of its own (capture.sh opened it in the window), so a side tour: code-coverage.gif (S-code-coverage.3) and the site's
@@ -65,7 +65,7 @@ export default {
     launch: { csharp: true, ownHome: true },
     steps: [
         {
-            id: 'S-code-coverage.1', title: 'Coverage restores and builds (Calc and Calc.Tests on net8.0 and net10.0)', budget: 420,
+            id: 'S-code-coverage.1', title: 'Coverage restores and builds (Calc and Calc.Tests on net8.0 and netN.0)', budget: 420,
             tour: { do: 'Run `dotnet build Coverage.slnx`.', expect: 'Both projects build for both frameworks.', doc: 'docs/tests.md#code-coverage' },
             run: async ctx => {
                 await ctx.tree();
@@ -76,7 +76,7 @@ export default {
         {
             // (a GIF is recorded from its step's start: this step sets its first frame)
             id: 'S-code-coverage.2', title: 'The Testing view lists Calc.Tests of both frameworks; Calculator.cs in the editor, no coverage', budget: 240,
-            tour: { do: 'Open the **Testing** view; open **Calc/Calculator.cs**.', expect: 'Calc.Tests (net8.0) and Calc.Tests (net10.0); no lines marked.', doc: 'docs/tests.md#code-coverage' },
+            tour: { do: 'Open the **Testing** view; open **Calc/Calculator.cs**.', expect: 'Calc.Tests (net8.0) and Calc.Tests (netN.0, the framework of the run); no lines marked.', doc: 'docs/tests.md#code-coverage' },
             run: async ctx => { await ready(ctx); },
             expect: [{ id: 'S-code-coverage.2/no-coverage', check: async ctx => ({ ok: !await shown(ctx), detail: json(await gutter(ctx)) }) }],
         },

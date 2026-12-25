@@ -1,4 +1,4 @@
-// Side tour S-ef6: Entity Framework 6 on .NET (src/__fixtures__/entity-framework-6 in a folder Shop6: Shop.Ef6, an SDK-style net10.0
+// Side tour S-ef6: Entity Framework 6 on .NET (src/__fixtures__/entity-framework-6 in a folder Shop6: Shop.Ef6, an SDK-style net10.0 (retargeted to appFramework())
 // project with the EntityFramework 6.5 package and a DbContext, and Shop.Both). Enable Migrations... opens its form: the DbContext found,
 // the command line of the package's ef6. Its own folder (capture.sh opened it in the window for
 // entity-framework-6-enable-migrations.png), so a side tour. A HOME of its own (`ownHome`): the packages come from nuget.org into the

@@ -211,7 +211,7 @@ export default {
         },
         {
             id: '8.2', title: "Shop.Web's menu > Publish... opens the tab on Publish to a folder", budget: 120,
-            tour: { do: 'Expand **Contoso** > **src**; right-click **Shop.Web** > **Publish...**.', expect: 'The tab Publish: Shop.Web, Target Folder, "Publish to a folder", the folder bin/Release/net10.0/publish/.', doc: 'docs/publish.md' },
+            tour: { do: 'Expand **Contoso** > **src**; right-click **Shop.Web** > **Publish...**.', expect: 'The tab Publish: Shop.Web, Target Folder, "Publish to a folder", the folder bin/Release/netN.0/publish/ (netN.0: the framework of the run, net10.0 or net11.0).', doc: 'docs/publish.md' },
             run: async ctx => {
                 await fresh(ctx);
                 const tree = await ctx.tree();
