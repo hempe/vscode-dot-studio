@@ -165,7 +165,11 @@ export default {
                 await manager.getByRole('tab', { name: 'Installed', exact: true }).click();
                 const header = manager.getByText(/Transitive packages \(\d+\)/).first();
                 await header.waitFor({ timeout: 90000 });
-                const before = (await text(manager)).match(/Top-level packages \((\d+)\)/)?.[1];
+                // A manager that opens again shows the lists of the last time first (#40), marked as such: 4.62 installed Humanizer.Core
+                // there and 4.63 took it out again, so those lists have one top-level package more than Shop.Web.csproj. The count before
+                // is the project file's; the list is read once the last time's lists are gone
+                await ctx.waitFor(async () => !/Showing the last result while the lists are read again/.test(await text(manager)), 90);
+                const before = (read(ctx, SHOP_WEB).match(/<PackageReference\s/g) ?? []).length;
                 if (await header.getAttribute('aria-expanded') === 'false') await header.click();
                 const id = 'Microsoft.Data.Sqlite.Core';
                 await packageRow(manager, id).waitFor({ timeout: 15000 });
