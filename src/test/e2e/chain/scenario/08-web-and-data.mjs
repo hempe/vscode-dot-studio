@@ -335,6 +335,8 @@ export default {
                 ctx.state.publish = form;
                 await pick(form, 'new-target', 'Azure App Service');
                 await ctx.waitFor(async () => /Signed in as alex\.morgan@contoso\.com \(Azure CLI\)/.test(await body(form)), 60);
+                // a notification of the machine (VS Code's keyring message under Xvfb) is not part of the image: closed before the list opens
+                for (const close of await ctx.win.locator('.notification-toast .codicon-notifications-clear, .notification-toast .codicon-close').all()) await close.click().catch(() => {});
                 await form.locator('#azure-app').click();
                 await form.getByRole('option', { name: 'contoso-shop', exact: true }).waitFor({ timeout: 30000 });
                 ctx.state.apps = (await form.getByRole('option').allInnerTexts()).map(t => t.trim());

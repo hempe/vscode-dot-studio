@@ -7,7 +7,12 @@ import { join } from 'node:path';
 import { ownHomeEnv } from './runner/fixtures.mjs';
 
 /** The names of the rows with a context (the tree's own element first, then the rows) */
-export const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
+export const names = async tree => (await tree.locator('[data-vscode-context]').evaluateAll(list => list.map(e => {
+    // without what is there for a screen reader only (", 2 warnings" after a build, #94)
+    const copy = e.cloneNode(true);
+    copy.querySelectorAll('.visually-hidden').forEach(hidden => hidden.remove());
+    return copy.textContent;
+}))).map(t => t.trim());
 /** The rows' names only (a row's text also has its icon: a C# file's is a glyph of the theme's icon font) */
 export const rowNames = async tree => (await tree.locator('.tree-node .node-name').allTextContents()).map(t => t.trim());
 export const focusedRow = async tree => (await tree.locator('.tree-node.focused .node-name').first().textContent({ timeout: 2000 }).catch(() => ''))?.trim();

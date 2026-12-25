@@ -213,7 +213,7 @@ export default {
             run: async ctx => {
                 const page = ctx.state.page ?? await startupPage(ctx);
                 await page.getByRole('radio', { name: 'Multiple startup projects' }).click();
-                await page.getByRole('button', { name: 'Shop.Web action', exact: true }).waitFor({ timeout: 15000 });
+                await page.getByRole('combobox', { name: 'Shop.Web action', exact: true }).waitFor({ timeout: 15000 });
                 await pick(page, 'Shop.Web action', 'Start');
                 await pick(page, 'Shop.Worker action', 'Start');
                 await ctx.pose({ pointer: 'away' });
@@ -238,7 +238,7 @@ export default {
             ],
             capture: {
                 file: 'site/assets/images/startup.png', box: { x: 485, y: 82, width: 860, height: 565 },
-                shows: async ctx => [{ name: 'Shop.Web set to Start', locator: ctx.state.page.getByRole('button', { name: 'Shop.Web action', exact: true }) }],
+                shows: async ctx => [{ name: 'Shop.Web set to Start', locator: ctx.state.page.getByRole('combobox', { name: 'Shop.Web action', exact: true }) }],
             },
         },
         {
@@ -267,7 +267,7 @@ export default {
                 const page = ctx.state.page ?? await startupPage(ctx);
                 await ctx.hold(1);
                 await page.getByRole('radio', { name: 'Multiple startup projects' }).click();
-                await page.getByRole('button', { name: 'Shop.Web action', exact: true }).waitFor({ timeout: 15000 });
+                await page.getByRole('combobox', { name: 'Shop.Web action', exact: true }).waitFor({ timeout: 15000 });
                 await pick(page, 'Shop.Web action', 'Start');
                 await pick(page, 'Shop.Worker action', 'Start');
                 await page.getByRole('button', { name: 'Apply', exact: true }).click();
