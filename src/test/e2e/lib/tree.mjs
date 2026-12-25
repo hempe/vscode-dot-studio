@@ -25,7 +25,7 @@ export async function openSolutionExplorer(win) {
             await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
             // The mouse stays where it clicked the activity bar item, and the Testing item appears there once the tests load (the item
             // moves down): its hover then stays beside the activity bar and covers the chevrons of the rows at its height (Outer > Inner
-            // in check-nested-projects.mjs: on 1.9 the toolbar takes two lines and the rows start 24 px lower). The mouse goes onto the
+            // in the old nested-projects check, now S-tree-basics: on 1.9 the toolbar takes two lines and the rows start 24 px lower). The mouse goes onto the
             // side bar's title, in the workbench: a move into the webview leaves the workbench's mouse on the activity bar (tried: the
             // hover still showed), until the hover is gone
             const title = await win.locator('.part.sidebar .composite.title').first().boundingBox({ timeout: 5000 }).catch(() => null);
@@ -161,7 +161,7 @@ export async function narrowSideBar(win, frame) {
 /**
  * Closes a workbench hover the mouse left open: after openSolutionExplorer's click the mouse rests on the activity bar, whose items move
  * while the extensions start, and the hover of the one now under it ("Testing") covers the tree's chevrons next to it (a click on one
- * waited for it, check-nested-projects). The mouse goes to the status bar's middle, in the window's own page (in the tree's frame the
+ * waited for it, the old nested-projects check, now S-tree-basics). The mouse goes to the status bar's middle, in the window's own page (in the tree's frame the
  * hover stays). Not done in openSolutionExplorer for every check: a mouse moved there changed what Ctrl+. listed in check-refactor-forms
  */
 export async function closeWorkbenchHover(win) {
@@ -263,7 +263,7 @@ export async function rowInfo(frame, name) {
     const row = rowByName(frame, name);
     if (await row.count() === 0) return null;
     // The row can go between the count and the evaluate (the tree is rebuilt after a file change): that is no row, not a 30 s wait
-    // for one (check-exclude-include.mjs on windows-latest in run 50151694687, while it waited for A.cs to leave the tree)
+    // for one (the old exclude-include check, now S-tree-items, on windows-latest in run 50151694687, while it waited for A.cs to leave the tree)
     return row.evaluate(e => ({
         depth: parseFloat(getComputedStyle(e).paddingLeft) || 0,
         expandable: (e.querySelector('.expand-icon')?.style.visibility ?? '') !== 'hidden' && !!e.querySelector('.expand-icon'),

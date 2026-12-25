@@ -251,6 +251,14 @@ CAPTURE=1 CHAPTERS=1-2,S-any-project-types,S-temporary-solution,S-fsharp-order P
 `src/test/unit/build/docsImagesCaptured.test.ts` checks that every image of the README, the docs and the site has exactly one source:
 one step's `capture.file` (the smoke chapter does not count).
 
+The Solution Explorer's old checks (migration package P2) are side tours on a fresh Contoso without the C# extension, as the checks
+ran, so they run in a lane of their own instead of lengthening chapter 2, which every lane waits for: `side/tree-review.mjs` (review
+fixes, hover, the real X pointer's hover as a Linux step, trackActiveItem), `side/tree-basics.mjs` (Visual Studio basics, file nesting,
+nested projects), `side/tree-port.mjs` (the ported tree basics and project menus, .slnx and .sln), `side/tree-menus.mjs` (the menus
+audit, Dependencies, linked files), `side/tree-items.mjs` (Exclude/Include, Show All Files, the Explorer location) and
+`side/tree-solutions.mjs` (the Configuration Manager and startup tabs follow Open Solution... to a second solution). A second VS Code
+start of an old check is a **Developer: Reload Window** there (the state it checks is kept in the workspace's storage either way).
+
 ## Chapters 3 and 7 (CM2)
 
 `scenario/03-building.mjs` and `scenario/07-run-and-debug.mjs` start from chapter 2's checkpoint (Contoso as the sample) with the C#
@@ -263,6 +271,17 @@ apps are net10.0 (netcoredbg cannot debug a .NET 11 app here). A release run of 
 ```bash
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=3,7 PW_DISPLAY=97 PW_BUDGET=60 ./run.sh chain/run.mjs
 ```
+
+The old build checks (migration package P3) continue chapter 3 in parts after it, each moved in nearly as the check was:
+`scenario/03b-error-list.mjs` (the rest of the Error List), `scenario/03c-solution-filters.mjs` (the rest of the solution filters, with the
+C# server's side), `scenario/03d-configuration-manager.mjs` (the rest of the Configuration Manager), `scenario/03e-unload-language-server.mjs`
+(an unloaded project gone for the C# server too), `scenario/03f-emit-generated.mjs` (`shinobi.build.emitGeneratedFiles` off),
+`scenario/03g-configuration-grid.mjs` (the grid against `dotnet build`, on the .slnx and a .sln) and `scenario/03h-error-list-tasks.mjs`
+(build tasks of your own in tasks.json count as builds for the Error List); chapter 10 goes on in `scenario/10b-external-changes.mjs`
+(files, folders and Directory.Build.props changed outside VS Code). The side tour `side/configurations.mjs` (S-configurations) has
+solution configurations, platforms and a project's frameworks on solutions of its own (a copy of `src/__fixtures__/configurations`); it
+runs in its lane `configurations`. A side tour for a project whose evaluation fails (a global.json pinning a missing SDK, two starts with
+`launch.env`) is planned as `side/failed-evaluation.mjs` (S-failed-evaluation), in the project feature's `chain` (where check-failed-evaluation.mjs is).
 
 ## Chapters 4 and 8 (CM3)
 
@@ -381,6 +400,10 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
 - **Migrated** means `chain:status` says READY for the check: every ID mapped, every `step:` target passed in a Linux run (the package's
   `summary.json`, kept under `~/.cache/shinobi-agents/chain-evidence/<sha>-linux.json`) and in the integrator's Windows run of the same
   steps. A target asserts the same thing as the old assertion (the same file content, row, message), not just the feature.
+- **An assertion the old check made only under a condition** (the certificate not trusted yet, #114's lock, one debugger of two) is,
+  when the condition does not hold, `ctx.notApplicable('<slug>', '<why>')`, never `ctx.record('<slug>', true, ...)`: the result is NOT RUN
+  with "n/a: <why>", so nobody reads it as proven. `chain:status` counts it like an `only` step's not-run (listed under "Relies on only
+  or n/a" for review), and a check is READY only when each of its IDs passed for real on at least one system ("Never passed").
 
 ## Migrating a check: chain:status and chain:port
 

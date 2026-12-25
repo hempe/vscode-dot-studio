@@ -130,7 +130,7 @@ describe('npm run affected', () => {
         expect(nuget.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-nuget-manager.mjs', 'src/test/e2e/check-nuget-feeds.mjs']));
         expect(nuget.checks).not.toContain('src/test/e2e/check-drag-drop.mjs');
         // probe-big-solution.mjs uses startFeed but is no helper library (nothing imports it): not the Solution Explorer's checks
-        expect(nuget.checks).not.toContain('src/test/e2e/check-vs-basics.mjs');
+        expect(nuget.checks).not.toContain('src/test/e2e/check-solution-file-replaced.mjs');
         expect(nuget.checks.length).toBeLessThan(checks.length / 3);
         expect(nuget.smoke).toBe(false);
         expect(nuget.unmapped).toEqual([]);
@@ -147,7 +147,8 @@ describe('npm run affected', () => {
     it('a hub file adds the smoke set', () => {
         const result = select('src/core/Solution.ts');
         expect(result.smoke).toBe(true);
-        expect(result.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-activation.mjs', 'src/test/e2e/check-vs-basics.mjs']));
+        expect(result.checks).toContain('src/test/e2e/check-activation.mjs');
+        expect(result.chain).toEqual(expect.arrayContaining(['0', '2']));
         expect(result.jest).toContain('src/test/unit/build/webviewBundle.test.ts');
     });
 
@@ -164,7 +165,7 @@ describe('npm run affected', () => {
 
     it('a changed check, check library or chain file adds the assertion inventory test', () => {
         const coverage = 'src/test/unit/build/e2eAssertionCoverage.test.ts';
-        expect(select('src/test/e2e/check-vs-basics.mjs').jest).toContain(coverage);
+        expect(select('src/test/e2e/check-drag-drop.mjs').jest).toContain(coverage);
         expect(select('src/test/e2e/lib.mjs').jest).toContain(coverage);
         expect(select('src/test/e2e/chain/scenario/00-smoke.mjs').jest).toContain(coverage);
         expect(select('src/services/resx/resxDocument.ts').jest).not.toContain(coverage);
@@ -183,7 +184,8 @@ describe('npm run affected', () => {
             expect({ file, features: result.features }).toEqual({ file, features: ['solution-file-edits'] });
             expect(result.jest).toEqual(expect.arrayContaining(['src/test/unit/handlers/solutionEditor.contract.test.ts', 'src/parsers/solutionFileEditor.spec.ts']));
             expect(result.jest.length).toBeLessThan(40);
-            expect(result.checks).toContain('src/test/e2e/check-tree-menus-audit.mjs');
+            expect(result.checks).toContain('src/test/e2e/check-project-rename.mjs');
+            expect(result.chain).toContain('2');
             expect(result.checks.length).toBeLessThan(15);
         }
     });
