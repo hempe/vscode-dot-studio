@@ -170,6 +170,7 @@
         "src/test/e2e/*.sh",
         "src/test/e2e/run-check.mjs",
         "src/test/e2e/budgets.json",
+        "src/test/e2e/kept-checks.json",
         "src/test/e2e/README.md",
         "src/test/e2e/package*.json",
         "src/test/e2e/ci-*.mjs",
