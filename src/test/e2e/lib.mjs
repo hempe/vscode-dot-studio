@@ -17,7 +17,7 @@ export { check, part, samePath, screenshotFailure } from './lib/report.mjs';
 // The copies a check works in (the Contoso sample, a fixture) and .sln files for them
 export { prepareFixture, prepareWorkspace, toSln, writeSln } from './lib/workspace.mjs';
 // Starting VS Code with a throwaway profile, the C# and Mono Debug extensions, installing extensions
-export { extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
+export { editorCli, extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
 // VS Code and the extension in Chinese
 export { chinese, zh } from './lib/chinese.mjs';
 // Commands and servers outside VS Code
