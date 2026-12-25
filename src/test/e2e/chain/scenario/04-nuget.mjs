@@ -15,10 +15,11 @@
 // step, so the chapters after this one see the plain sample.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildContoso, collapseAll, contosoOutputs, tfm, doNotDisturb, editorText, expandUnder, frameWith, fresh, isOpen, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
+import { buildContoso, collapseAll, contosoOutputs, tfm, doNotDisturb, editorText, expandUnder, frameWith, fresh, isOpen, json, quickOpen, rowNames, rowsUnder, runIn, sampleText } from '../steps-lib.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/${SAMPLE}/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 const read = (ctx, path) => existsSync(ctx.at(path)) ? readFileSync(ctx.at(path), 'utf8') : '';
 /** The project files of the sample (paths in the workspace) */
 const projectFiles = ctx => {

@@ -11,11 +11,12 @@
 // the chapters after this one see the plain sample.
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames, debugOutput } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames, debugOutput, sampleText } from '../steps-lib.mjs';
 
 /** A file of the sample as the repository has it (what a clean-up step puts back) */
 const SAMPLE = 'scripts/screenshots/sample';
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/${SAMPLE}/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 const slnx = ctx => readFileSync(ctx.at('Contoso.slnx'), 'utf8');
 
 /** The Error List's frame (its table) */
