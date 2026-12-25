@@ -567,6 +567,7 @@
         "src/test/unit/helpers/contractTest.ts",
         "src/types/nuget.ts",
         "src/types/nugetManager.ts",
+        "src/types/updateSize.ts",
         "src/core/dependencyNodes.ts",
         "src/activation/contributions/nuget.ts",
         "src/activation/nuget.ts",

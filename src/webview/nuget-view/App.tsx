@@ -28,7 +28,8 @@ import { openAtTarget } from './openAt';
 import { withSourceVersions } from './sourceVersions';
 import { enhanceWithInstalledInfo, initialNuGetState, nugetReducer } from './nugetState';
 import { baseVersion } from '../../services/nuget/versionRange';
-import { offeredVersions, packageRowContext, pendingUpdate, rangeNote, updatesBlocked, updateTarget } from './blockedUpdates';
+import { offeredVersions, packageRowContext, pendingUpdate, rangeNote, updatesBlocked, updateSizeOf, updateTarget } from './blockedUpdates';
+import type { UpdateSize } from '../../types/updateSize';
 
 const log = logger('NuGetReact');
 
@@ -386,6 +387,25 @@ export const App: React.FC = () => {
                 }
             });
         }
+    };
+
+    // Update Patch / Update Minor / Update All (#171): the packages the list shows with an update of at most that size (blocked ones have none)
+    const updatableUpTo = (size: UpdateSize) => filteredUpdates.filter(pkg => !!pendingUpdate(pkg, includePrerelease, size));
+    const updateUpTo = (size: UpdateSize) => {
+        const packages = updatableUpTo(size);
+        if (packages.length > 0) {
+            dispatch({ type: 'operationStarted', announce: t('Updating the packages...') });
+            // Update All is the newest version, as Update Selected
+            sendToNuGetBackend({ type: 'bulkUpdatePackages', payload: { packages, includePrerelease, ...(size === 'major' ? {} : { size }) } });
+        }
+    };
+    const sizeButton = (size: UpdateSize, label: (count: number) => string) => {
+        const count = updatableUpTo(size).length;
+        return (
+            <Button onClick={() => updateUpTo(size)} disabled={initializing || loading || count === 0} appearance="secondary">
+                {label(count)}
+            </Button>
+        );
     };
 
     // Consolidate package selection management
@@ -798,6 +818,11 @@ export const App: React.FC = () => {
                         {selectedUpdatesCount > 0 ? t('Update Selected ({0})', selectedUpdatesCount) : t('Update Selected')}
                     </Button>
                 </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                    {sizeButton('patch', count => count > 0 ? t('Update Patch ({0})', count) : t('Update Patch'))}
+                    {sizeButton('minor', count => count > 0 ? t('Update Minor ({0})', count) : t('Update Minor'))}
+                    {sizeButton('major', count => count > 0 ? t('Update All ({0})', count) : t('Update All'))}
+                </div>
                 {/* wraps as on Installed: a narrow editor or a long feed name moves Select all to the next line instead of past the edge */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
@@ -839,6 +864,7 @@ export const App: React.FC = () => {
                     getPackageIconUrl={getPackageIconUrl}
                     showUpdateInfo={true}
                     getVersionChangeText={getVersionChangeText}
+                    getUpdateSize={pkg => updateSizeOf(pkg, includePrerelease)}
                     title={t('Updates')}
                     getRowContext={packageRowContext}
                     isBlocked={updatesBlocked}

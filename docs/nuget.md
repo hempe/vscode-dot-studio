@@ -17,7 +17,7 @@ The manager has four tabs, as in Visual Studio:
 |---|---|
 | **Browse** | Search the package feeds; pick a version and the projects, then Install |
 | **Installed** | **Top-level packages** the projects reference, and a collapsible **Transitive packages** section: packages they only get through other packages, each marked "Transitive, in N projects" (hover a project's version in its details to see what brings it in) |
-| **Updates** | Packages with newer versions; update one, or check several and **Update Selected** |
+| **Updates** | Packages with newer versions, each marked Patch, Minor or Major; update one, check several and **Update Selected**, or update all of a size (see [Updates by size](#updates-by-size)) |
 | **Consolidate** | (solution only) Packages used in different versions across projects, to bring them to one version |
 
 By keyboard the tabs are one Tab stop (Left/Right switch tabs), and so is the package list (Up/Down, Home/End and Page Up/Page Down move, Space ticks a package in Updates and Consolidate); see [Accessibility](accessibility.md#keyboard).
@@ -137,6 +137,31 @@ It installs the package the way the manager's Install does:
 - With [Central Package Management](#central-package-management) the project gets a `PackageReference` without a version, and the version goes into `Directory.Packages.props`. When that central version is already shared by other projects, it asks first and names them.
 
 A notification shows the progress, with **Cancel**, and then says *Installed Serilog 4.0.0 in Api.* When a search fails (a feed that does not answer), the list says *Search failed:* with the reason.
+
+### Updates by size
+
+The Updates tab says how big each update is, so you can take the safe ones in one step. Visual Studio doesn't have this; the idea comes from [lazydotnet](https://github.com/ckob/lazydotnet).
+
+Each row shows the size of its update after the versions, as a word with a coloured dot:
+
+- **Patch** (green): only the third or fourth number changes, `1.2.3` → `1.2.4`; usually bug fixes.
+- **Minor** (yellow): the second number changes, `1.2.3` → `1.3.0`; new features.
+- **Major** (red): the first number changes, `1.2.3` → `2.0.0`; may have breaking changes.
+
+The word is always there, so the colour is never the only sign. Hovering the badge says the same.
+
+Three buttons under the filter update every package the list shows (the filter text and the package source count, the ticks don't):
+
+1. **Update Patch (n)** takes each package to its newest patch version, `1.2.3` → `1.2.9`, even when a minor or major version is out too.
+2. **Update Minor (n)** takes each package to its newest version with the same major number, `1.2.3` → `1.5.0`.
+3. **Update All (n)** takes each package to its newest version, as **Update Selected** does.
+
+The number counts the packages that have such an update. They follow the same rules as Update Selected:
+
+- **Include prerelease** decides whether prerelease versions count.
+- A blocked package (an exact version, see Block updates above) is not updated, and a version range keeps the update inside it.
+- Under [Central Package Management](#central-package-management) the central version changes, after the same question when it reaches other projects.
+- In the solution's manager each project goes from the version it writes, so two projects on `3.0.0` and `3.1.0` get `3.0.x` and `3.1.x` with Update Patch.
 
 ## In project files
 

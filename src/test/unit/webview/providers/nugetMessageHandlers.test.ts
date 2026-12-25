@@ -307,6 +307,26 @@ describe('handleBulkUpdatePackages', () => {
         ], 'shared', undefined, expect.any(AbortSignal));
     });
 
+    // #171: Update Patch / Update Minor take the newest version of at most that size, per project from the version it writes
+    it('with a size, each project goes to the newest version of at most that size, and one without such an update is left out', async () => {
+        change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        const inProject = (path: string, currentVersion: string) => ({ path, packages: [{ id: 'Serilog', currentVersion }] });
+        const mixed = {
+            id: 'Serilog', currentVersion: '3.0.0', versions: ['3.0.0', '3.0.2', '3.1.0', '3.1.4', '4.0.0'],
+            projects: [inProject('/repo/A.csproj', '3.0.0'), inProject('/repo/B.csproj', '3.1.0'), inProject('/repo/C.csproj', '4.0.0')],
+        };
+        const sized = (size: string) => ({ type: 'bulkUpdatePackages', payload: { packages: [mixed], includePrerelease: false, size } }) as any;
+
+        await handleBulkUpdatePackages(sized('patch'), webview as any, solution, host);
+        expect(change).toHaveBeenLastCalledWith([
+            { id: 'Serilog', version: '3.0.2', projects: ['/repo/A.csproj'] },
+            { id: 'Serilog', version: '3.1.4', projects: ['/repo/B.csproj'] },
+        ], 'shared', undefined, expect.any(AbortSignal));
+
+        await handleBulkUpdatePackages(sized('minor'), webview as any, solution, host);
+        expect(change).toHaveBeenLastCalledWith([{ id: 'Serilog', version: '3.1.4', projects: ['/repo/A.csproj', '/repo/B.csproj'] }], 'shared', undefined, expect.any(AbortSignal));
+    });
+
     it('in a project manager the package\'s own version counts: blocked, it is not updated', async () => {
         change.mockResolvedValue({ cancelled: false, results: [] });
         await handleBulkUpdatePackages(update([{ ...serilog, currentVersion: '[3.0.0]' }]), webview as any, project, host);

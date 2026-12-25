@@ -7,6 +7,14 @@ import { VersionUtils } from '../../../services/shared/versionUtils';
 import { isGlobal, versionLabel } from '../versionLabels';
 import { advisoryBadges } from '../advisoryView';
 import { t } from '../../shared/i18n';
+import type { UpdateSize } from '../../../types/updateSize';
+
+/** How the Updates tab names an update's size (#171): the word always, the colour only adds to it (never colour alone) */
+const sizeBadges: Record<UpdateSize, { text: () => string; title: () => string; colour: string }> = {
+    patch: { text: () => t('Patch'), title: () => t('Patch update: bug fixes'), colour: 'var(--vscode-charts-green)' },
+    minor: { text: () => t('Minor'), title: () => t('Minor update: new features'), colour: 'var(--vscode-charts-yellow)' },
+    major: { text: () => t('Major'), title: () => t('Major update: may have breaking changes'), colour: 'var(--vscode-charts-red)' },
+};
 
 
 
@@ -25,6 +33,8 @@ interface PackageListProps {
     getPackageIconUrl: (pkg: LocalNuGetPackage) => string;
     showUpdateInfo?: boolean; // For Updates tab to show version changes
     getVersionChangeText?: (pkg: LocalNuGetPackage) => string;
+    /** The size of the row's update (patch, minor, major): a labelled badge after the version change */
+    getUpdateSize?: (pkg: LocalNuGetPackage) => UpdateSize | undefined;
     title: string;
     showCheckboxes?: boolean; // For Updates tab to show checkboxes
     onPackageToggle?: (pkg: LocalNuGetPackage, checked: boolean) => void;
@@ -64,6 +74,7 @@ export const PackageList: React.FC<PackageListProps> = ({
     showCheckboxes = false,
     onPackageToggle,
     getVersionChangeText,
+    getUpdateSize,
     title,
     getNote,
     getAdvisory,
@@ -296,6 +307,27 @@ export const PackageList: React.FC<PackageListProps> = ({
                                             fontWeight: 500
                                         }}>
                                             {getVersionChangeText(pkg)}
+                                            {(() => {
+                                                const size = getUpdateSize?.(pkg);
+                                                const badge = size && sizeBadges[size];
+                                                return badge && (
+                                                    <span
+                                                        className={`nuget-update-size nuget-update-${size}`}
+                                                        title={badge.title()}
+                                                        style={{
+                                                            marginLeft: '8px',
+                                                            padding: '0 4px',
+                                                            borderRadius: '2px',
+                                                            border: `1px solid ${badge.colour}`,
+                                                            fontWeight: 'normal',
+                                                            color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-foreground)',
+                                                        }}
+                                                    >
+                                                        <span aria-hidden="true" style={{ display: 'inline-block', width: '7px', height: '7px', borderRadius: '50%', marginRight: '4px', background: badge.colour, verticalAlign: 'middle' }} />
+                                                        {badge.text()}
+                                                    </span>
+                                                );
+                                            })()}
                                         </div>
                                     )}
 

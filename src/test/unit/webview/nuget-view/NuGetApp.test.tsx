@@ -230,6 +230,59 @@ describe('NuGet manager', () => {
     });
 });
 
+// #171: each update says its size (text, the colour only adds to it); Update Patch / Update Minor / Update All update what the list shows
+describe('NuGet manager: updates by size', () => {
+    const outdated = (id: string, versions: string[], currentVersion = '1.0.0') => ({ id, currentVersion, version: currentVersion, versions, projects: [project] });
+    const updates = [
+        outdated('Acme.Patch', ['1.0.0', '1.0.1']),
+        outdated('Acme.Minor', ['1.0.0', '1.0.2', '1.2.0']),
+        outdated('Acme.Major', ['1.0.0', '2.0.0']),
+        outdated('Acme.Blocked', ['1.0.0', '1.0.1'], '[1.0.0]'),
+    ];
+    const openUpdates = () => {
+        render(<App />);
+        post({ type: 'nugetData', payload: { installedPackages: updates, projects: [project], searchResults: [], updatesAvailable: updates } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        mockSent.length = 0;
+    };
+    const lastUpdate = () => mockSent.filter(message => message.type === 'bulkUpdatePackages').slice(-1)[0]?.payload;
+
+    it('each row names the size of its update in words', () => {
+        openUpdates();
+        expect(screen.getByText('Patch')).toBeTruthy();
+        expect(screen.getByText('Minor')).toBeTruthy();
+        expect(screen.getByText('Major')).toBeTruthy();
+        expect(screen.getByTitle('Major update: may have breaking changes')).toBeTruthy();
+    });
+
+    it('the buttons count the packages with an update of at most that size; a blocked package is not one of them', () => {
+        openUpdates();
+        expect(screen.getByText('Update Patch (2)')).toBeTruthy();
+        expect(screen.getByText('Update Minor (2)')).toBeTruthy();
+        expect(screen.getByText('Update All (3)')).toBeTruthy();
+    });
+
+    it('Update Patch sends the packages with a patch update and the size; Update All every package with an update, without one', () => {
+        openUpdates();
+        fireEvent.click(screen.getByText('Update Patch (2)'));
+        expect(lastUpdate().size).toBe('patch');
+        expect(lastUpdate().packages.map((p: { id: string }) => p.id)).toEqual(['Acme.Patch', 'Acme.Minor']);
+        post({ type: 'bulkUpdateComplete', payload: { success: true } });
+
+        fireEvent.click(screen.getByText('Update All (3)'));
+        expect(lastUpdate().size).toBeUndefined();
+        expect(lastUpdate().packages.map((p: { id: string }) => p.id)).toEqual(['Acme.Patch', 'Acme.Minor', 'Acme.Major']);
+    });
+
+    it('the buttons follow the filter', () => {
+        openUpdates();
+        fireEvent.change(screen.getByPlaceholderText('Filter packages with updates...'), { target: { value: 'Minor' } });
+        fireEvent.click(screen.getByText('Update Minor (1)'));
+        expect(lastUpdate().size).toBe('minor');
+        expect(lastUpdate().packages.map((p: { id: string }) => p.id)).toEqual(['Acme.Minor']);
+    });
+});
+
 describe('NuGet manager: refresh and package source', () => {
     const sent = mockSent;
     beforeEach(() => { sent.length = 0; });

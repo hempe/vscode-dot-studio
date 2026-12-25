@@ -11,6 +11,7 @@ import { NuGetSourcesCmd, BulkConsolidatePackagesCmd, BulkUpdatePackagesCmd, Ins
 import { NuGetViewData } from '../../../types/nugetManager';
 import { VersionUtils } from '../../../services/shared/versionUtils';
 import { isBlockedVersion, newestAllowed } from '../../../services/nuget/versionRange';
+import { newestWithin } from '../../../services/nuget/updateSize';
 import { solutionWorkspaceFolder } from '../../../services/solution/workspaceFolders';
 import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
@@ -399,7 +400,10 @@ export async function handleBulkUpdatePackages(message: BulkUpdatePackagesCmd, w
                 }));
             const byVersion = new Map<string, string[]>();
             for (const { path: projectPath, written } of projects) {
-                const version = newestAllowed(written, pkg.versions, message.payload.includePrerelease);
+                // Update Patch / Update Minor (#171): the newest version of at most that size
+                const size = message.payload.size;
+                const version = size ? newestWithin(written, pkg.versions, message.payload.includePrerelease, size)
+                    : newestAllowed(written, pkg.versions, message.payload.includePrerelease);
                 // A version not known ('', none sent, a $(property)) is updated to the newest, as before; a known one only when that is newer
                 const known = !!written && /^\s*[[(\d]/.test(written);
                 if (version && !isBlockedVersion(written) && (!known || VersionUtils.isOutdated(written, version))) {

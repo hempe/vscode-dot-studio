@@ -102,6 +102,8 @@ export declare type BulkUpdatePackagesCmd = {
     readonly payload: {
         readonly packages: LocalNuGetPackage[]
         readonly includePrerelease: boolean,
+        /** Update Patch / Update Minor (#171): the newest version of at most that size; none (Update Selected, Update All) is the newest */
+        readonly size?: 'patch' | 'minor' | 'major',
     }
 }
 
@@ -173,7 +175,9 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
         }),
     },
     uninstallPackage: { payload: is.object<UnInstallPackageCmd['payload']>({ package: isPackage, projects: is.array(is.string), includePrerelease: is.boolean }) },
-    bulkUpdatePackages: { payload: is.object<BulkUpdatePackagesCmd['payload']>({ packages: is.array(isPackage), includePrerelease: is.boolean }) },
+    bulkUpdatePackages: {
+        payload: is.object<BulkUpdatePackagesCmd['payload']>({ packages: is.array(isPackage), includePrerelease: is.boolean, size: is.optional(is.literal('patch', 'minor', 'major')) }),
+    },
     bulkConsolidatePackages: { payload: is.object<BulkConsolidatePackagesCmd['payload']>({ packages: is.array(isPackage), includePrerelease: is.boolean }) },
     getConsolidatePackages: prerelease,
     getDependencyPaths: { payload: is.object<GetDependencyPathsCmd['payload']>({ projectPath: is.string, packageId: is.string }) },

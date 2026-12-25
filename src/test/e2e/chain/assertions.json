@@ -2895,6 +2895,27 @@
         "nuget-sources:with the setting off there is no Sources tab"
       ]
     },
+    "nuget-update-by-size": {
+      "file": "src/test/e2e/check-nuget-update-by-size.mjs",
+      "ids": [
+        "nuget-update-by-size:Newtonsoft.Json is listed",
+        "nuget-update-by-size:Newtonsoft.Json 13.0.1 → 14.0.0 says Major",
+        "nuget-update-by-size:Serilog 3.1.1 → 3.2.0 says Minor",
+        "nuget-update-by-size:the Major badge has a tooltip",
+        "nuget-update-by-size:the Major badge has a coloured frame",
+        "nuget-update-by-size:the buttons count: Update Patch (2), Update Minor (3), Update All (3)",
+        "nuget-update-by-size:Newtonsoft.Json 13.0.3 centrally and in the VersionOverride, App's Polly 8.1.2",
+        "nuget-update-by-size:Serilog stays 3.1.1 and Legacy's Polly 8.0.0",
+        "nuget-update-by-size:afterwards: Update Patch has nothing left, Update Minor (2)",
+        "nuget-update-by-size:no error message",
+        "nuget-update-by-size:Serilog 3.2.0, Legacy's Polly 8.1.2",
+        "nuget-update-by-size:Newtonsoft.Json stays 13.0.3",
+        "nuget-update-by-size:afterwards: Update All (1)",
+        "nuget-update-by-size:Newtonsoft.Json 14.0.0 centrally and in the VersionOverride",
+        "nuget-update-by-size:Updates is empty afterwards",
+        "nuget-update-by-size:no error message#2"
+      ]
+    },
     "nuget-update-from-tree": {
       "file": "src/test/e2e/check-nuget-update-from-tree.mjs",
       "ids": [
