@@ -825,6 +825,117 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **6.5** Clean-up: the peek and the editors closed, the Testing view collapsed
   - Do: (Escape; close the editors; the Testing view collapsed)
   - Expect: No editor is open.
+- **6.6** Run Test on single tests in the Testing view: one xUnit v2 test, one NUnit case; the others stay "not run"
+  - Do: Run **Test: Clear All Results**; in the Testing view click **Run Test** on Shop.Core.XUnit2Tests' NoDiscountBelowTen, then on one case of Shop.Core.NUnitTests' CountsQuantities.
+  - Expect: Each run gives only its test a result (passed); every other test stays "not run".
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.7** Run Tests in the Solution Explorer's menu of Shop.Core.XUnit2Tests: only its tests get results
+  - Do: Run **Test: Clear All Results**; right-click **Shop.Core.XUnit2Tests** in the Solution Explorer, **Run Tests**.
+  - Expect: Its tests get results (NoDiscountBelowTen passed, FailsOnPurpose failed); the other two projects' tests stay "not run".
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.8** A double-click on a failed test opens its file at the test's line
+  - Do: Double-click the failed **FailsOnPurpose** in the Testing view.
+  - Expect: Its file opens at the test's line.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.9** A test project mapped to Release in the Configuration Manager is built and run in Release (#148)
+  - Do: In the **Configuration Manager** set Shop.Core.XUnit2Tests to Release; delete its bin folder; **Run Tests** in its Solution Explorer menu.
+  - Expect: Contoso.slnx maps it to Release under Debug; its tests get results from a build in bin/Release, not bin/Debug.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.10** xUnit v3 theory rows: each [InlineData] row its own result; a [MemberData] theory one test that fails with its row's message
+  - Do: Add the project Rows.Tests (xUnit v3, a theory with three [InlineData] rows, one failing, and a [MemberData] theory) to Contoso.slnx; **Refresh Tests**; **Test: Run All Tests**.
+  - Expect: IsPositive lists its three rows: 1 and 2 passed, -3 failed with "-3 is not positive"; HasArea is one test, failed with "HasArea(shape: Shape -1): Shape -1 has no area".
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.11** A test project that does not build: errored, the compiler's error line in the message
+  - Do: Write a syntax error into tests/Shop.Core.Tests/Broken.cs; run **Test: Run All Tests**; click the message in **Test Results**.
+  - Expect: Shop.Core.Tests is errored; the message "Build failed" has the error line with its code (CS1001 or the like) and Broken.cs(3,n).
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.12** Cancel during a slow build stops dotnet build and the process tree under it; no test gets a result after it
+  - Do: Give Shop.Core.XUnit2Tests a target that sleeps 97 s before its build; **Test: Run All Tests**; while it sleeps, click **Cancel Test Run** in the Testing view.
+  - Expect: Within 10 s `dotnet build` and the sleep under it are gone, the run ends, no test gets a result after Cancel.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.13** Cancel of Run Tests from the Solution Explorer stops dotnet build too (#147)
+  - Do: With the slow target again, **Run Tests** in Shop.Core.XUnit2Tests' Solution Explorer menu; **Cancel Test Run** while it sleeps.
+  - Expect: The Testing view shows Cancel for that run; within 10 s the build and its sleep are gone; no test of the project gets a result.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.14** shinobi.tests.discoverAfterBuild on: after Build Solution the Testing view lists the tests
+  - Do: Set `shinobi.tests.discoverAfterBuild` to true; the test projects restored only (their bin deleted); **Ctrl+Shift+B**.
+  - Expect: The three test projects say "not built yet"; after the build their tests are discovered.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.15** shinobi.tests.discoverAfterBuild off: a build discovers nothing; Refresh Tests builds and discovers
+  - Do: Set `shinobi.tests.discoverAfterBuild` to false; the test projects restored only; **Ctrl+Shift+B**; then **Refresh Tests**.
+  - Expect: After the build they still say "not built yet"; the refresh builds and discovers them.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.16** Run All Tests on test projects that are restored only: built, run, the tree filled in
+  - Do: The test projects restored only (their bin deleted); **Test: Run All Tests**.
+  - Expect: They say "not built yet" with no tests listed; the run builds them, fills the tree: FailsOnPurpose failed in all three, RejectsZeroQuantity, NoDiscountBelowTen and SumsTheLines passed.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.20** Shop.Core.XUnit2Tests gets the folders Extra and More; Refresh Tests builds and discovers the test projects
+  - Do: Add Extra/ExtraTests.cs and More/MoreTests.cs to Shop.Core.XUnit2Tests; click **Refresh Tests**.
+  - Expect: The test projects are built and discovered: SumsTheLines (xUnit v3) and TenPercentFromTen (xUnit v2) among them.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.21** Microsoft.Testing.Platform: Debug Test from the gutter's menu stops at the breakpoint in SumsTheLines
+  - Do: Open Shop.Core.Tests/Orders/OrderTests.cs at line 13, **F9**; right-click SumsTheLines' test glyph in the gutter, **Debug Test**; **Continue**.
+  - Expect: The debugger stops at line 13 (SumsTheLines in the call stack, `order` in Variables); after Continue SumsTheLines passed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.22** VSTest: Debug Test from the Testing view's menu stops in both cases of the theory TenPercentFromTen
+  - Do: Open Shop.Core.XUnit2Tests/Pricing/BulkDiscountTests.cs at line 25, **F9**; right-click TenPercentFromTen in the Testing view, **Debug Test**; **Continue** at each stop.
+  - Expect: The debugger stops at line 25 (TenPercentFromTen, `quantity`) once per case; then it passed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.23** Debug Tests in the Solution Explorer's menu of Shop.Core.XUnit2Tests stops at the same breakpoint
+  - Do: Right-click **Shop.Core.XUnit2Tests** in the Solution Explorer, **Debug Tests**; **Continue** at each stop.
+  - Expect: It stops at TenPercentFromTen's breakpoint; after the run NoDiscountBelowTen passed and FailsOnPurpose failed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.24** Run Tests on a folder and a file in the Solution Explorer: only their tests get results
+  - Do: **Run Tests** in the Solution Explorer's menu of the folder Extra, the file MoreTests.cs, the folder Catalog and the file PriceCalculatorTests.cs (the results cleared before each).
+  - Expect: Each run gives its own tests results and no other test.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.25** Run Tests on the solution in the Solution Explorer: every project's tests get results
+  - Do: **Run Tests** in the solution's menu.
+  - Expect: Every test of the three projects has a result; FailsOnPurpose failed in each.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.26** Debug Tests on the folder Extra (VSTest) stops at its breakpoint; only its tests get results
+  - Do: A breakpoint in ExtraAdds (line 9); **Debug Tests** in the menu of the folder Extra; **Continue**.
+  - Expect: It stops at line 9 (`sum`); ExtraAdds passed; no test outside the folder ran.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.27** Debug Tests on the file ProductTests.cs (Microsoft.Testing.Platform) stops at its breakpoint; only its tests get results
+  - Do: A breakpoint in MapsToTheDto (line 13); **Debug Tests** in the menu of ProductTests.cs; **Continue**.
+  - Expect: It stops at line 13 (`this`); MapsToTheDto passed; no test outside the file ran.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.28** Debug Tests on the solution stops at TenPercentFromTen's breakpoint and runs every project to the end
+  - Do: **Debug Tests** in the solution's menu; **Continue** at each stop.
+  - Expect: It stops at TenPercentFromTen (line 25); every test of the three projects gets a result.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.29** Clean-up: no debug session, no breakpoint, Extra and More deleted
+  - Do: (Debug: Stop; Debug: Remove All Breakpoints; Extra and More deleted)
+  - Expect: Shop.Core.XUnit2Tests has its own tests only.
+- **6.40** Run settings: RunSettings/ with team.runsettings named in its Directory.Build.props; its four test projects discovered
+  - Do: Add RunSettings/ (A, B, C on net8.0, MR; Directory.Build.props with RunSettingsFilePath to team.runsettings) to Contoso.slnx; **Refresh Tests**.
+  - Expect: The tests of A, B, C and MR are listed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.41** Run All with the run settings: the parameter and the variable reach the tests; A and B run in parallel; no coverage warning
+  - Do: Run **Test: Run All Tests**; open the **Test Results** output.
+  - Expect: Param and Variable passed in A, B, C and MR; A's and B's 3 s sleeps ran at the same time (under 5.5 s for both); no warning about the coverage collector.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.42** Debug Test with the run settings: stops at a breakpoint in A (VSTest) and in MR (Microsoft.Testing.Platform)
+  - Do: A breakpoint in A's Param; **Debug Test** on it in the Testing view; **Continue**. The same in MR.
+  - Expect: The debugger stops at the breakpoint's line each time; the test passed after Continue.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.43** The run settings file renamed: the run says it can't be read and runs without it
+  - Do: Rename RunSettings/team.runsettings; **Test: Run All Tests**.
+  - Expect: Every test has a result; Param fails (no parameter), A's Sleeps passed; the output says the file can't be read and runs without it.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.44** Clean-up: RunSettings/ out of Contoso.slnx and deleted
+  - Do: (Contoso.slnx back as it was; RunSettings/ deleted)
+  - Expect: The Testing view lists Contoso's three test projects only.
 
 ### Chapter 7: Run and debug
 
@@ -1536,6 +1647,21 @@ Each starts in a folder of its own (not this one).
   - Do: Click **Run Tests with Coverage**; fold the **Test Explorer** section; click into the editor.
   - Expect: The Test Coverage view lists Calculator.cs with its percentage; Add, Subtract and Multiply covered, Divide missed.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage), image: [coverage.png](../../../site/assets/images/coverage.png)
+- **S-code-coverage.6** Run All Tests with Coverage from the palette; a build clears it, a normal run does not bring it back
+  - Do: Run **Test: Run All Tests with Coverage**; then **Ctrl+Shift+B**; then **Test: Run All Tests**.
+  - Expect: The run ends with Calculator.cs marked; the build clears the marks; the normal run shows none.
+  - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-code-coverage.7** A Cobertura report a script writes into a new TestResults folder shows by itself
+  - Do: Write TestResults/a1b2/coverage.cobertura.xml (2 lines of Calculator.cs covered, 1 missed) from outside; and one of that name in Calc/.
+  - Expect: The editor shows 2 covered lines and 1 missed one; the Test Coverage view lists Calculator.cs at 66.67%; the file outside TestResults counts for nothing.
+  - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-code-coverage.8** Editing and saving keep the coverage; a file changed on disk clears it
+  - Do: Run **Test: Run All Tests with Coverage**; type a comment at the end of Calculator.cs and save; then change Calc/Excluded.cs from outside.
+  - Expect: The save keeps the marks; the change on disk (a pull) clears them.
+  - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ### Configurations, platforms and frameworks (S-configurations)
 
@@ -2192,6 +2318,64 @@ Each starts in a folder of its own (not this one).
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
 
+### .NET Framework projects (S-netfx)
+
+<a id="s-netfx"></a>Starts from the fixture `fixture:net-framework`. Leaves: NetFramework as the fixture (.slnx); the last step leaves NetFramework.sln open.
+
+- **S-netfx.1** net48 on the .slnx: the tree, Build, Select Framework, the NuGet manager installing and removing a package
+  - Do: Open Legacy.App > Dependencies > Packages and Multi.Lib; **Build** on the solution; **Select Framework**; **Manage NuGet Packages...** on Legacy.App: install Fx.Pkg from the local feed, then uninstall it.
+  - Expect: Program.cs, Newtonsoft.Json (13.0.3), Greeter.cs; the build writes Legacy.App.exe (net48) and Multi.Lib.dll for both frameworks; Select Framework lists net48 and netN.0; "Successfully installed Fx.Pkg" and "Successfully uninstalled", the PackageReference comes and goes.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.2** Outside Windows Set as Startup Project on net48 writes a Startup of the type mono
+  - Do: Right-click Legacy.App, **Set as Startup Project**.
+  - Expect: launch.json's Startup has the type mono and the program Legacy.App.exe.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.3** Windows: F5 on net48 with the clr debugger (Any CPU, x64, native packages; Prefer32Bit and x86 refused with our message)
+  - Do: Set Legacy.App as the startup project; a breakpoint in Program.cs; **F5** as it is, with PlatformTarget x64, with Microsoft.Data.Sqlite (native files), **Ctrl+F5**; then Prefer32Bit true and PlatformTarget x86.
+  - Expect: Startup has the type clr; F5 stops at the breakpoint in a 64-bit process each time (the native packages through bin/Debug/net48/win-x64); Ctrl+F5 runs the normal 32-bit build; Prefer32Bit and x86 say why instead of the debugger's "can only debug x64 processes".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.4** Linux: F5 and Ctrl+F5 on net48 under Mono with the profile; net48;netN.0 debugs netN.0; Select Framework > net48 back to Mono
+  - Do: Legacy.App (it writes started.json) with a launch profile (args, MARKER) as the startup project: **F5**, **Ctrl+F5**; write `<TargetFrameworks>net48;netN.0</TargetFrameworks>` into the open project, **F5**; **Select Framework** > net48, **F5**.
+  - Expect: F5 runs it under Mono in the debugger (Startup type mono) with the profile's args and MARKER, Ctrl+F5 without a debugger; with netN.0 Startup is coreclr and it runs on .NET N in the debugger; after Select Framework > net48 it is Mono again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.5** Windows: net472 test projects discovered, run, and debugged with the clr debugger
+  - Do: Add Fx/Fx.XUnit2 (xUnit v2) and Fx/Fx.XUnit3 (xUnit v3, net472) to the solution; **Refresh Tests**; **Run Tests**; a breakpoint in Fx2Adds and Fx3Adds, **Debug Test** on each.
+  - Expect: Every test is listed; the passing ones pass, the two FailsOnPurpose fail; the debugger stops at each breakpoint and the test passes after Continue.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.6** Linux and macOS with Mono: net472 test projects run through the Mono runner copy; Debug Test is refused
+  - Do: Add Fx/Fx.XUnit2 and Fx/Fx.XUnit3 (net472) to the solution; **Refresh Tests**; **Run Tests**; **Debug Test** on Fx2Adds and Fx3Adds.
+  - Expect: Every test is listed and run (FailsOnPurpose failed); vstest-mono-18.0.1 is in the extension's global storage, not in the shared temp folder; Debug Test says "Debugging .NET Framework tests is not supported outside Windows" and starts no session.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.7** A test project on net8.0;net9.0;net472: one item per framework, Run Test and Debug Test on one framework's test
+  - Do: Add Multi/UnitTests (xUnit v2, net8.0;net9.0;net472) to the solution; **Refresh Tests**; **Run Test** on Adds of net8.0; a breakpoint in it, **Debug Test**.
+  - Expect: UnitTests (net8.0), (net9.0) and (net472); a framework without its runtime says why; only Adds (net8.0) gets a result; the debugger stops at the breakpoint, Adds passed after Continue.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.8** net48 on the .sln: the tree, Build, Select Framework, the NuGet manager (NetFramework.sln instead of the .slnx)
+  - Do: Replace NetFramework.slnx with NetFramework.sln; **Developer: Reload Window**; then as on the .slnx.
+  - Expect: The same as on the .slnx.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+
+### .NET Framework without Mono Debug (S-netfx-no-mono)
+
+<a id="s-netfx-no-mono"></a>Starts from the fixture `fixture:net-framework`. Leaves: NetFramework with Mono Debug installed into the run's extensions folder.
+
+- **S-netfx-no-mono.1** Ctrl+F5 on net48 offers Mono Debug; Install downloads 0.16.3 from Open VSX and the program starts under Mono
+  - Do: Legacy.App as the startup project; **Ctrl+F5** in Program.cs; click **Install ms-vscode.mono-debug**.
+  - Expect: The offer "needs the Mono Debug extension (ms-vscode.mono-debug)"; "Downloading Mono Debug 0.16.3 from Open VSX..."; the extension is installed and the program runs under Mono without a debugger.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-netfx-no-mono.2** The Extensions view lists Mono Debug as installed
+  - Do: **Extensions: Show Installed Extensions**; search `@installed mono-debug`.
+  - Expect: Mono Debug is listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
 ### The Open VSX C# extension (S-open-vsx-csharp)
 
 <a id="s-open-vsx-csharp"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built with the Open VSX C# extension, Order.cs as in the sample.
@@ -2548,10 +2732,46 @@ Each starts in a folder of its own (not this one).
 
 <a id="s-test-frameworks"></a>Starts from a copy of `src/__fixtures__/test-frameworks` in a folder named `TestFrameworks`. Leaves: TestFrameworks built; MSTestMtp also targets net9.0 (or asks for .NET 99.0).
 
+- **S-test-frameworks.3** The three test projects are listed "not built yet"; Refresh Tests builds and discovers their tests
+  - Do: Open the **Testing** view; click **Refresh Tests**.
+  - Expect: MSTestMtp, MSTestVsTest and TUnitTests say "not built yet"; the refresh builds them and lists their three tests each.
+  - docs: [tests.md](../../../docs/tests.md)
 - **S-test-frameworks.1** The Testing view lists MSTestMtp, MSTestVsTest and TUnitTests (built)
   - Do: Run `dotnet build TestFrameworks.slnx`; open the **Testing** view.
   - Expect: The three test projects are listed.
   - docs: [tests.md](../../../docs/tests.md)
+- **S-test-frameworks.4** Run All Tests: two passed and one failed per project, the failure's message in Test Results; the estimate counts 9
+  - Do: Run **Test: Run All Tests**.
+  - Expect: The status bar counts the 9 tests and is gone at the end; MtpFailsOnPurpose, VsTestFailsOnPurpose and TUnitFailsOnPurpose failed with their messages, the other six passed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **S-test-frameworks.5** The gutter: the class's glyph failed on its line, a test's glyph its own state; a click runs that test only
+  - Do: Open each project's CalculatorTests.cs; click the glyph of its first test in the gutter.
+  - Expect: The class's glyph shows failed, the test's passed; the click runs that one test (the estimate counts 1), the other results stay.
+  - docs: [tests.md](../../../docs/tests.md)
+- **S-test-frameworks.6** Run Test with Coverage of each project: Numbers/Calculator.cs shows the lines its tests cover
+  - Do: Right-click each project in the Testing view, **Run Test with Coverage**; open **Numbers/Calculator.cs**.
+  - Expect: Each run counts its 3 tests; MSTestMtp and TUnitTests cover 6 lines (Add and Subtract), MSTestVsTest 7 (Add and Divide without its b == 0 branch); the other lines are missed.
+  - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
+- **S-test-frameworks.7** A framework added to TargetFrameworks from outside comes as "not built yet"; taken out, it goes; nothing builds
+  - Do: Change MSTestMtp to `<TargetFrameworks>net8.0;netN.0</TargetFrameworks>` in another editor; then put it back.
+  - Expect: MSTestMtp (net8.0) "not built yet" beside MSTestMtp (netN.0), which keeps its tests; put back, MSTestMtp is one item again; nothing was built for net8.0.
+  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-test-frameworks.8** A project file MSBuild can't read: the item stays with its tests and says why; fixed, the message goes (#77)
+  - Do: Save MSTestMtp.csproj with `</PropertyGrup>` from another editor; then fix it.
+  - Expect: MSTestMtp says "The project file cannot be read:" with MSB4025 and keeps its tests; fixed, the message goes.
+  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-test-frameworks.9** A project added to the solution is listed once it gets a test package, its tests after a build; taken out, it goes
+  - Do: Add the library Extra to TestFrameworks.slnx; **Ctrl+Shift+B**; give it MSTest packages and a test; **Ctrl+Shift+B**; take it out of the solution.
+  - Expect: As a library Extra is not listed; with the test package it is listed "not built yet", after the build ExtraSaysHello shows; taken out of the solution, Extra goes.
+  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-test-frameworks.10** A test project whose test packages come from tests/Directory.Build.props is a test project
+  - Do: Copy the test-build-props sample (src/Calc, tests/Calc.Tests naming only its framework, tests/Directory.Build.props with xunit) into BuildProps/ and add its projects to the solution; **Refresh Tests**; **Test: Run All Tests**.
+  - Expect: Calc.Tests is listed, the library Calc is not; the refresh discovers AddsTwoNumbers, which passes.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-test-frameworks.2** A framework whose runtime is missing: its item says so, not dotnet's output
   - Do: Add net9.0 to MSTestMtp's TargetFrameworks (from outside VS Code); click **Refresh Tests**.
   - Expect: MSTestMtp (net9.0) comes as "not built yet"; after the refresh it says "net9.0: the .NET 9.0 runtime is not installed".
