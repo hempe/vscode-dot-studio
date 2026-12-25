@@ -200,10 +200,13 @@ export default {
             run: async ctx => {
                 const el = await shownList(ctx, 4);
                 const win = ctx.win;
-                await rowOf(el, 'CS0168').locator('td:nth-child(6)').click({ button: 'right' });
+                // openContextMenu right-clicks again when no menu showed: on Windows CI the first right-click on the row opened none (run
+                // 51719489300: the labels were [], while the Copy below, through the same helper, worked); then until its items are drawn
                 const shownMenu = win.locator('.context-view .monaco-menu:visible');
-                await shownMenu.first().waitFor({ timeout: 8000 }).catch(() => {});
-                const labels = (await shownMenu.last().locator('.action-label').allTextContents().catch(() => [])).map(label => label.trim()).filter(Boolean);
+                const menuItems = async () => (await shownMenu.last().locator('.action-label').allTextContents().catch(() => [])).map(label => label.trim()).filter(Boolean);
+                await ctx.L.openContextMenu(win, rowOf(el, 'CS0168').locator('td:nth-child(6)')).catch(() => {});
+                await ctx.waitFor(async () => (await menuItems()).length > 0, 5, 200);
+                const labels = await menuItems();
                 ctx.record('row-menu', json(labels) === json(['Copy', 'Show Error Help', 'Go To Location']), json(labels));
                 await win.keyboard.press('Escape');
                 await shownMenu.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
