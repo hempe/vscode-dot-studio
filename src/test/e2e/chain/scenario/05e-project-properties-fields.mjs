@@ -1,5 +1,5 @@
 // Chapter 5, part h: every field of every page of Project Properties (check-project-properties-fields.mjs, moved in nearly as it was: its
-// assertions recorded with ctx.record). The check had a solution of its own; here 5.40 writes it into the workspace as Fields/Fields.slnx
+// assertions recorded with ctx.record). The check had a solution of its own; here 5.40 writes it into the workspace as Fields.slnx (its projects in the folder Fields)
 // (a library Lib whose project file has CRLF line ends, tab indentation and a comment, and a console App with a launchSettings.json that
 // has a comment, $schema and a key the page does not know) and opens it with .NET: Open Solution...; 5.46 opens Contoso.slnx again and
 // deletes the folder. Application: Assembly name, Default namespace, Target framework (two, then one), Output type, Implicit global
@@ -110,7 +110,7 @@ export default {
         {
             id: '5.40', title: 'Setup for every field of Project Properties: Fields.slnx (Lib with CRLF and tabs, App) opened with Open Solution...', budget: 120,
             tour: {
-                do: '(Fields/Fields.slnx with Lib, whose project file has CRLF line ends, tabs, a comment, Authors as $(Company) and a RepositoryUrl for Debug only, and App with a commented launchSettings.json) Run **.NET: Open Solution...** and pick **Fields**.',
+                do: '(Fields.slnx beside Contoso.slnx, with Fields/Lib, whose project file has CRLF line ends, tabs, a comment, Authors as $(Company) and a RepositoryUrl for Debug only, and App with a commented launchSettings.json) Run **.NET: Open Solution...** and pick **Fields**.',
                 expect: 'The Solution Explorer shows Fields with Lib and App.',
                 doc: 'docs/project-properties.md',
             },
@@ -118,7 +118,9 @@ export default {
                 await freshP6(ctx, fresh);
                 const t = tfm();
                 files.write(ctx, {
-                    'Fields/Fields.slnx': '<Solution>\n  <Project Path="Lib/Lib.csproj" />\n  <Project Path="App/App.csproj" />\n</Solution>\n',
+                    // beside Contoso.slnx (Open Solution... lists the workspace's top folder); written now: with two solutions at the start the
+                    // extension would ask which one to open
+                    'Fields.slnx': '<Solution>\n  <Project Path="Fields/Lib/Lib.csproj" />\n  <Project Path="Fields/App/App.csproj" />\n</Solution>\n',
                     [LIB]: crlf(libLines(t)),
                     // CS0168 (declared, never used): a warning, an error under TreatWarningsAsErrors unless NoWarn has it; no usings (ImplicitUsings disable)
                     'Fields/Lib/Class1.cs': 'namespace Lib;\n\npublic class Class1\n{\n    public int Count()\n    {\n        int unused;\n        return System.Environment.ProcessorCount;\n    }\n}\n',
@@ -358,10 +360,11 @@ export default {
                 await ctx.waitFor(async () => await root(ctx) === 'Contoso', 60, 250);
                 files.restore(ctx);
                 rmSync(ctx.at('Fields'), { recursive: true, force: true });
+                rmSync(ctx.at('Fields.slnx'), { force: true });
             },
             expect: [{
                 id: '5.46/contoso-again',
-                check: async ctx => ({ ok: await ctx.waitFor(async () => await root(ctx) === 'Contoso' && !existsSync(join(ctx.ws.folder, 'Fields')), 30, 250), detail: await root(ctx) }),
+                check: async ctx => ({ ok: await ctx.waitFor(async () => await root(ctx) === 'Contoso' && !existsSync(join(ctx.ws.folder, 'Fields')) && !existsSync(join(ctx.ws.folder, 'Fields.slnx')), 30, 250), detail: await root(ctx) }),
             }],
         },
     ],

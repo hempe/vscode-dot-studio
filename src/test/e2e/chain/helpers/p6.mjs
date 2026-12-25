@@ -39,9 +39,11 @@ export const dirty = async (ctx, name) => /\bdirty\b/.test(await tab(ctx, name).
 export async function unstick(ctx) {
     const lost = () => ctx.win.evaluate(() => document.activeElement === document.body || document.activeElement?.tagName === 'IFRAME' || !!document.activeElement?.closest('.webview')).catch(() => true);
     if (!await lost()) return;
-    const active = ctx.win.locator('.tabs-container .tab.active').first();
-    if (await active.count()) await active.click().catch(() => {});
-    else await ctx.win.locator('.part.statusbar').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+    // a click on the active tab gives the focus back to the webview of a webview tab: the side bar's pane header takes it instead
+    const header = ctx.win.locator('.part.sidebar .pane-header').first();
+    if (await header.isVisible().catch(() => false)) await header.focus().catch(() => {});
+    if (await lost()) await ctx.win.locator('.part.activitybar .action-item.checked a, .part.activitybar .action-item.checked .action-label').first().focus().catch(() => {});
+    if (await lost()) await ctx.win.locator('.tabs-container .tab.active').first().click().catch(() => {});
 }
 /** A palette command, the focus brought back to the workbench first (unstick), tried again when the palette did not open */
 export async function command(ctx, title) {
@@ -50,7 +52,7 @@ export async function command(ctx, title) {
         try { return await ctx.L.runCommand(ctx.win, title); } catch (error) {
             if (attempt >= 3) throw error;
             await ctx.win.keyboard.press('Escape');
-            await ctx.win.locator('.tabs-container .tab.active').first().click().catch(() => {});
+            await ctx.win.locator('.part.sidebar .pane-header').first().focus().catch(() => {});
         }
     }
 }
@@ -58,7 +60,7 @@ export async function command(ctx, title) {
 export async function freshP6(ctx, fresh) {
     await unstick(ctx);
     try { await fresh(ctx); } catch {
-        await ctx.win.locator('.tabs-container .tab.active').first().click().catch(() => {});
+        await ctx.win.locator('.part.sidebar .pane-header').first().focus().catch(() => {});
         await fresh(ctx);
     }
 }
