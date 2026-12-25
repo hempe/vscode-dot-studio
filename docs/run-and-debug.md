@@ -377,7 +377,7 @@ The Debug dropdown (Solution Configuration) in the Solution Explorer's toolbar s
 
 Solutions with several platforms (Any CPU, x64) add **Select Solution Platform...** to that menu, and the view title shows both (`Debug | x64`). Which configuration and platform each project builds in, and whether it builds, is set in the [Configuration Manager](configuration-manager.md); F5 and the build before it use the project's mapped values.
 
-**Select Framework** in the toolbar lists every target framework any project of the solution has (not only the startup project's) and picks one for the solution. The chosen framework applies to:
+**Select Framework** in the toolbar (Command Palette: **.NET: Select Framework**) lists every target framework any project of the solution has (not only the startup project's) and picks one for the solution. The chosen framework applies to:
 
 - **F5:** it uses it when the startup project targets it (otherwise the startup project keeps its own).
 - **The Dependencies tree:** it shows it for the projects that target it.
