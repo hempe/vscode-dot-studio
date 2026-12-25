@@ -284,7 +284,7 @@ export default {
                 await d.removeBreakpoints();
                 for (const folder of ['Extra', 'More']) rmSync(ctx.at('tests/Shop.Core.XUnit2Tests', folder), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
             },
-            expect: [{ id: '6.29/no-breakpoint', check: async ctx => ({ ok: await ctx.win.locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count() === 0, detail: 'a breakpoint glyph is left' }) }],
+            expect: [{ id: '6.29/no-breakpoint', check: async ctx => ({ ok: await ctx.waitFor(async () => await ctx.win.locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count() === 0, 10, 250), detail: 'a breakpoint glyph is left' }) }],
         },
     ],
 };

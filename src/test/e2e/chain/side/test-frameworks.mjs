@@ -26,7 +26,7 @@ const rowTexts = async ctx => (await rows(ctx).allInnerTexts().catch(() => [])).
 const net9Missing = () => !/^Microsoft\.NETCore\.App 9\./m.test(execFileSync('dotnet', ['--list-runtimes'], { encoding: 'utf8' }));
 const notBuilt = async ctx => (await rowTexts(ctx)).filter(t => t.includes('not built yet')).length;
 /** The text of the project's root row ("MSTestMtp (net8.0) not built yet: ..."), or undefined when it isn't listed */
-const projectRow = async (ctx, name) => (await rowTexts(ctx)).find(t => t.replace(/\s*not built yet.*$/, '') === name);
+const projectRow = async (ctx, name) => (await rowTexts(ctx)).find(t => t.replace(/\s*not built yet.*$/, '').replace(/\s*\d+(\.\d+)?\s*(ms|s|min)$/, '') === name);
 
 const PROJECTS = [
     { name: 'MSTestMtp', passing: ['MtpAdds', 'MtpSubtracts'], failing: 'MtpFailsOnPurpose', message: /Assertion failed\. Expected values to be equal/, single: 'MtpAdds', hits: 6 },
@@ -146,11 +146,15 @@ export default {
                 ctx.record('estimate-gone', gone, json(texts));
                 let seen = new Map();
                 await ctx.waitFor(async () => { seen = await walkNames(ctx); return PROJECTS.every(p => seen.get(p.failing)?.state === 'failed'); }, 60, 2000);
+                // the Test Results panel (the chain's settings do not open it on a failure, as VS Code's default does)
+                await ctx.L.runCommand(ctx.win, 'Test Results: Focus on Test Results View');
                 for (const project of PROJECTS) {
                     const passed = project.passing.filter(name => seen.get(name)?.state === 'passed');
                     ctx.record('two-passed', passed.length === 2, `${project.name}: ${json(project.passing.map(name => seen.get(name)))}`);
                     ctx.record('failed', seen.get(project.failing)?.state === 'failed', `${project.name}: ${json(seen.get(project.failing))}`);
-                    const result = (await ctx.win.locator('.part.panel .monaco-list-row').filter({ hasText: project.failing }).first().innerText({ timeout: 5000 }).catch(() => '')).replace(/\s+/g, ' ');
+                    const row = ctx.win.locator('.part.panel .monaco-list-row').filter({ hasText: project.failing }).first();
+                    let result = '';
+                    await ctx.waitFor(async () => { result = (await row.innerText({ timeout: 1000 }).catch(() => '')).replace(/\s+/g, ' '); return project.message.test(result); }, 20);
                     ctx.record('message', project.message.test(result), `${project.name}: ${result}`);
                 }
             },
@@ -267,7 +271,8 @@ export default {
                 writeFileSync(ctx.at(MTP), original);
                 const removed = await ctx.waitFor(async () => !await projectRow(ctx, 'MSTestMtp (net8.0)') && !await projectRow(ctx, `MSTestMtp (${tfm()})`) && !!await projectRow(ctx, 'MSTestMtp'), 60);
                 ctx.record('taken-out', removed, json(await rowTexts(ctx)));
-                ctx.record('nothing-built', !existsSync(ctx.at('MSTestMtp', 'bin', 'Debug', 'net8.0')));
+                const net8 = ctx.at('MSTestMtp', 'bin', 'Debug', 'net8.0');
+                ctx.record('nothing-built', !existsSync(net8), existsSync(net8) ? json(readdirSync(net8).slice(0, 20)) : '');
             },
             expect: recorded(['net8-not-built', 'built-framework', 'no-plain-item', 'tests-kept', 'taken-out', 'nothing-built']),
         },

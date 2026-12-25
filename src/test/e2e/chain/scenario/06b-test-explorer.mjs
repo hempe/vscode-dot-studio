@@ -202,7 +202,7 @@ export default {
         {
             id: '6.10', title: 'xUnit v3 theory rows: each [InlineData] row its own result; a [MemberData] theory one test that fails with its row\'s message', budget: 600, detour: true,
             tour: {
-                do: 'Add the project Rows.Tests (xUnit v3, a theory with three [InlineData] rows, one failing, and a [MemberData] theory) to Contoso.slnx; **Refresh Tests**; **Run Test** on Rows.Tests.',
+                do: 'Add the project Rows.Tests (xUnit v3, a theory with three [InlineData] rows, one failing, and a [MemberData] theory) to Contoso.slnx; **Refresh Tests**; **Test: Run All Tests**.',
                 expect: 'IsPositive lists its three rows: 1 and 2 passed, -3 failed with "-3 is not positive"; HasArea is one test, failed with "HasArea(shape: Shape -1): Shape -1 has no area".',
                 doc: 'docs/tests.md',
             },
@@ -224,15 +224,17 @@ export default {
                 await ctx.waitFor(async () => { entries = await t.walk(300); return t.leaves(entries, `${theory('IsPositive')} >`).length >= 3 && entries.some(e => e.key === theory('HasArea')); }, 300, 1000);
                 const rows = () => t.leaves(entries, `${theory('IsPositive')} >`);
                 ctx.record('three-rows', rows().length === 3, brief(entries.filter(e => e.key.startsWith('Rows.Tests'))));
-                // Run Test on the project's row (the old check ran Run All; the rows' results are the same)
-                await t.rowAction(await t.rowOf('Rows.Tests'), 'Run Test');
-                await t.waitForRunEnd(240);
+                // Run All Tests, as the old check (a Run Test on the project's row gave the rows their states but left the Test Results panel without the messages)
+                await ctx.L.runCommand(ctx.win, 'Test: Run All Tests');
+                await t.waitForRunEnd(480);
                 const area = () => t.leaves(entries, theory('HasArea'));
                 await ctx.waitFor(async () => { entries = await t.walk(300); return rows().length >= 3 && rows().every(hasResult) && area().every(hasResult); }, 90, 1000);
                 const row = value => rows().find(e => new RegExp(`(^|[^-\\d])${value.replace('-', '\\-')}\\)?$`).test(e.name));
                 ctx.record('rows-passed', row('1')?.state === 'passed' && row('2')?.state === 'passed', brief(rows()));
                 ctx.record('row-failed', row('-3')?.state === 'failed', brief(rows()));
                 ctx.record('theory-failed', entries.find(e => e.key === theory('IsPositive'))?.state === 'failed', brief(entries.filter(e => e.key.startsWith(theory('IsPositive')))));
+                // the Test Results panel (the chain's settings never open it by themselves; VS Code's default opens it on a failure)
+                await ctx.L.runCommand(ctx.win, 'Test Results: Focus on Test Results View');
                 const results = ctx.win.locator('.part.panel .monaco-list-row');
                 const messages = async () => (await results.allInnerTexts().catch(() => [])).join(' | ').replace(/\s+/g, ' ');
                 let message = '';
@@ -412,7 +414,11 @@ export default {
                 await t.show();
                 await t.clearResults();
                 unbuild(ctx);
-                ctx.record('not-built-yet', await ctx.waitFor(async () => await t.notBuilt() === 3, 60), json(await t.rowTexts()));
+                // a window that starts on them (as after a clone): Reload Window, so the Test Explorer knows no tests of an earlier build
+                await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
+                await ctx.waitFor(async () => !!await ctx.L.openSolutionExplorer(ctx.win).catch(() => undefined), 120, 1000);
+                await t.show();
+                ctx.record('not-built-yet', await ctx.waitFor(async () => await t.notBuilt() === 3, 90), json(await t.rowTexts()));
                 ctx.record('no-test-listed', (await t.rowTexts()).length === 3, json(await t.rowTexts()));
                 await ctx.L.runCommand(ctx.win, 'Test: Run All Tests');
                 await t.waitForRunEnd(480);
