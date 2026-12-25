@@ -42,7 +42,9 @@ export async function runCommand(win, title) {
         await win.keyboard.press('Control+Shift+p');
         if (await palette.waitFor({ state: 'visible', timeout: attempt < 2 ? 3000 : 8000 }).then(() => true, () => false)) break;
     }
-    await palette.waitFor({ state: 'visible', timeout: 1000 });
+    // A palette still on its way after the third press (Windows CI during a build: it showed after the 14 s, check-vscodium in run
+    // 51750909277): wait for it before typing
+    await palette.waitFor({ state: 'visible', timeout: 15000 });
     // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
     await win.mouse.move(1, 1);
     await win.keyboard.type(title);

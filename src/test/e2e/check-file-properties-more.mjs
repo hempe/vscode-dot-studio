@@ -88,9 +88,16 @@ const shown = (page, id) => page.locator(`#${id}`).innerText().catch(() => '');
 const fieldOf = (page, id) => page.locator('.pp-field').filter({ has: page.locator(`#${id}`) });
 /** F4 on the row (the extension learns the focused row through the webview: wait for that) */
 const f4 = async (tree, name) => {
-    await rowByName(tree, name).click();
-    await win.waitForTimeout(800);
-    await win.keyboard.press('F4');
+    // Pressed again while the Properties tab does not show the file: on Windows CI one F4 after Show in project file opened nothing (the
+    // tab stayed on cond.json, run 51750909277; F4 acts on the node the webview reported focused)
+    for (let attempt = 0; attempt < 3; attempt++) {
+        await rowByName(tree, name).click();
+        await win.waitForTimeout(800);
+        await win.keyboard.press('F4');
+        // the tab's heading: the file, then "Project: Shop..." (in Chinese another label, the same colon); not the tree's rows
+        if (await findFrame(win, new RegExp(`${name.replace(/\./g, '\\.')}\\s+[^\\n]*?[:：]\\s*Shop\\.`), 10)) return;
+        console.log(`      F4 on ${name} showed no Properties tab for it (attempt ${attempt + 1})`);
+    }
 };
 
 try {

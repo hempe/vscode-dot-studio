@@ -31,13 +31,19 @@ const { app, win } = await launch({ work, folder });
 const setClipboard = text => app.evaluate(({ clipboard }, value) => clipboard.writeText(value), text);
 /** Opens a file of the folder by name (Quick Open) and waits for its tab */
 async function openFile(name) {
-    await win.keyboard.press('Control+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-    await win.keyboard.type(name);
-    await until(async () => (await win.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
-    await win.keyboard.press('Enter');
-    check(`${name} opens`, await until(async () => (await win.locator('.tabs-container .tab.active .label-name').textContent({ timeout: 1000 }))?.trim() === name, 15),
-        JSON.stringify(await editorTabs(win)));
+    const active = async () => (await win.locator('.tabs-container .tab.active .label-name').textContent({ timeout: 1000 }))?.trim() === name;
+    // Quick Open again when it opened nothing (right after the start the file search found no row yet: no tab, Linux 2026-12-25)
+    let opened = false;
+    for (let attempt = 0; attempt < 3 && !opened; attempt++) {
+        await win.keyboard.press('Escape');
+        await win.keyboard.press('Control+p');
+        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+        await win.keyboard.type(name);
+        await until(async () => (await win.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
+        await win.keyboard.press('Enter');
+        opened = await until(active, 15);
+    }
+    check(`${name} opens`, opened, JSON.stringify(await editorTabs(win)));
     // Its language is C# (the status bar's language mode), what the commands and the menu ask for
     await until(async () => /C#/.test(await win.locator('.statusbar-item[id="status.editor.mode"]').innerText({ timeout: 1000 })), 15);
 }
@@ -46,10 +52,18 @@ const editorText = () => win.locator('.editor-instance .view-lines').first();
 try {
     await part('the context menu of a C# editor has Paste Special', async () => {
         await openFile('Models.cs');
-        await openContextMenu(win, editorText());
-        await win.waitForTimeout(600); // deliberate: a menu ignores the hover right after it opened (the mouse-up of the right-click)
         const special = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: /^Paste Special$/ }) }).last();
-        check('the editor context menu has Paste Special', await special.waitFor({ timeout: 8000 }).then(() => true, () => false));
+        // The menu is built when it opens: right after the file opened its C# context may not be there yet (Windows CI, run 51750909277,
+        // the first menu had no Paste Special, the one of the XML part later had it): opened again until it has it, up to 30 s
+        let found = false;
+        for (const end = Date.now() + 30000; !found && Date.now() < end;) {
+            await openContextMenu(win, editorText());
+            found = await special.waitFor({ timeout: 5000 }).then(() => true, () => false);
+            if (!found) await win.keyboard.press('Escape');
+        }
+        check('the editor context menu has Paste Special', found);
+        if (!found) return;
+        await win.waitForTimeout(600); // deliberate: a menu ignores the hover right after it opened (the mouse-up of the right-click)
         await special.hover();
         await win.keyboard.press('ArrowRight');
         const submenu = win.locator('.context-view .monaco-menu:visible').nth(1);
@@ -97,7 +111,10 @@ try {
         await pickMenu(win, ['Paste Special', 'Paste XML As Classes']);
         await until(async () => /partial class/.test(await editorText().innerText({ timeout: 1000 })), 15);
         await win.keyboard.press('Control+s');
-        const { ok, text } = await waitForFileContent(feed, /public partial class rootColor[\s\S]*typeField = value;[\s\S]*}\s*$/);
+        const read = await waitForFileContent(feed, /public partial class rootColor[\s\S]*typeField = value;[\s\S]*}\s*$/);
+        // Feed.cs was empty: VS Code gives a new document the system's line ends (CRLF on Windows), the pasted lines take them
+        const { ok } = read;
+        const text = read.text.replace(/\r\n/g, '\n');
         check('xsd\'s classes for the XML (the documentation\'s sample)', ok
             && text.startsWith('// NOTE: Generated code may require at least .NET Framework 4.5 or .NET Core/Standard 2.0.\n/// <remarks/>\n[System.SerializableAttribute()]')
             && text.includes('[System.Xml.Serialization.XmlElementAttribute("color")]\n    public rootColor[] color')

@@ -208,7 +208,7 @@ try {
         // Wide again: everything back in the row, the menu has only its own entries
         await dragSideBarTo(win, left + 520);
         await checkEventually('wide again: every button is back in the row', shownButtons, shown => shown.length === rowButtons.length, { timeout: 5000 });
-        check('wide again: the ... menu has only its own entries', JSON.stringify(await moreMenu()) === JSON.stringify(['Open Solution...', 'Create New Project...', 'Options...']));
+        check('wide again: the ... menu has only its own entries', JSON.stringify(await moreMenu()) === JSON.stringify(['Open Solution...', 'Recent Projects and Solutions...', 'Create New Project...', 'Options...']), JSON.stringify(await moreMenu()));
         check('wide again: one line', await height() <= wide + 0.5, `${await height()}px`);
         // The helper's row path
         await showAllFilesBothWays('wide again', 'row');

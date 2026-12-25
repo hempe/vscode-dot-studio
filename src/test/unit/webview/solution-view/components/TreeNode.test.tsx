@@ -122,6 +122,14 @@ describe('TreeNode Focus and Selection States', () => {
       });
     });
 
+    test('a C# file missing on disk has no Generate TypeScript Interface (only Remove from Project and Copy Full Path, as Visual Studio)', () => {
+      render(<TreeNode {...defaultProps} node={{ ...fileNode, contextValue: 'missing' }} />);
+
+      const context = JSON.parse(document.querySelector('.tree-node')!.getAttribute('data-vscode-context')!);
+      expect(context.contextValue).toBe('missing');
+      expect(context.csharpFile).toBeUndefined();
+    });
+
     test('should suppress the context menu for temporary nodes', async () => {
       render(<TreeNode {...defaultProps} node={{ ...fileNode, name: 'New.cs', isTemporary: true }} />);
 

@@ -65,7 +65,10 @@ try {
             ['the solution\'s format and projects', /^- Solution: \.slnx?, \d+ projects?$/m],
             ['the log\'s newest lines', /\*\*Log\*\* \(the last \d+ lines[^\n]*\n\n```\n\d\d:\d\d:\d\d\.\d{3} \[(info|warn|error|debug|trace)\]/],
         ]) check(`the body has ${name}`, pattern.test(body), body.slice(0, 1200));
-        check('the home folder is replaced by ~', !body.includes(home) && body.includes('~/'), body.slice(0, 1200));
+        // Windows: ~\AppData\... (the paths keep their backslashes; run 51750909277 failed on '~/')
+        const tilde = body.search(/~[\\/]/);
+        check('the home folder is replaced by ~', !body.toLowerCase().includes(home.toLowerCase()) && tilde >= 0,
+            tilde >= 0 ? body.slice(Math.max(0, tilde - 200), tilde + 200) : body.slice(-1500));
     });
 } catch (error) {
     await screenshotFailure(win);

@@ -7,6 +7,7 @@ import { t } from '../../core/i18n';
 import { takePendingOpen } from './pendingOpen';
 import { findProjectFiles } from './tempSolution';
 import { isSolutionFilter } from './solutionFilter';
+import { upperCaseDrive } from '../../core/windowsPath';
 
 /** What the Solution Explorer opens: a solution file, or a temporary solution with these projects */
 export type DiscoveredSolution =
@@ -23,12 +24,15 @@ export class SolutionDiscovery {
      * tree refresh discovers again), only when the solution files change or with Open Solution...
      */
     private static dismissed: string | undefined;
+    /** The pick open now: the solutions offered and its answer */
+    private static asking: { offered: string; answer: Promise<string | null> } | undefined;
 
     /** Workspace state, where the chosen solution is remembered; global state, where a file opened without a folder waits for its window */
     static initialize(state: vscode.Memento, globalState?: vscode.Memento): void {
         this.state = state;
         this.globalState = globalState;
         this.dismissed = undefined;
+        this.asking = undefined;
     }
 
     /**
@@ -127,7 +131,7 @@ export class SolutionDiscovery {
     static async selectSolution(availableSolutions: string[]): Promise<string | null> {
         const items = availableSolutions.map(solutionPath => ({
             label: path.basename(solutionPath),
-            description: path.dirname(solutionPath),
+            description: upperCaseDrive(path.dirname(solutionPath)),
             solutionPath
         }));
 
@@ -163,6 +167,23 @@ export class SolutionDiscovery {
         if (offered === this.dismissed) {
             return null;
         }
+        // Asked already, the pick still open (a second refresh of the tree meanwhile): its answer, not a second pick that would come up
+        // again after the first one was closed (Windows CI, run 51750909277)
+        if (this.asking?.offered === offered) {
+            return this.asking.answer;
+        }
+        const answer = this.ask(found, offered);
+        this.asking = { offered, answer };
+        try {
+            return await answer;
+        } finally {
+            if (this.asking?.answer === answer) {
+                this.asking = undefined;
+            }
+        }
+    }
+
+    private static async ask(found: string[], offered: string): Promise<string | null> {
         const selected = await this.selectSolution(found);
         if (selected) {
             await this.remember(selected);

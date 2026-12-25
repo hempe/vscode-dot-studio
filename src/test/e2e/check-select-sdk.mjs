@@ -37,7 +37,10 @@ try {
         // (clearToasts presses Escape, which would close a quick pick: before the command)
         await clearToasts(win);
         await open();
-        check('the installed SDKs, newest first', JSON.stringify(await versions()) === JSON.stringify(installed), JSON.stringify(await quickItems(win)));
+        // The list draws only the rows in view (the Windows runner has 14 SDKs, run 51750909277): those are the newest, in dotnet's order
+        const shown = await versions();
+        check('the installed SDKs, newest first', shown.length >= Math.min(installed.length, 5) && JSON.stringify(shown) === JSON.stringify(installed.slice(0, shown.length)),
+            JSON.stringify(await quickItems(win)));
         check(`${inUse} is marked "in use"`, (await quickItems(win)).some(item => item.startsWith(`${inUse} in use`)), JSON.stringify(await quickItems(win)));
         check('the top line says no global.json pins one', (await placeholder()) === `No global.json pins an SDK; ${inUse} is in use, the newest installed`, await placeholder());
         check('no "No pin" while nothing is pinned', !(await quickItems(win)).some(item => item.startsWith('No pin')), JSON.stringify(await quickItems(win)));
@@ -71,6 +74,8 @@ try {
         check('Escape changes nothing', JSON.parse(readFileSync(globalJson, 'utf8')).sdk.rollForward === 'latestPatch', readFileSync(globalJson, 'utf8'));
         await clearToasts(win);
         await open();
+        // No pin is the last row, below the view with many SDKs installed: typed into the filter it is in view
+        await (await quickInput(win)).locator('.quick-input-box input').fill('No pin');
         await pickQuick(win, /^No pin\b/);
         check('No pin removes global.json (it held only the pin)', await until(() => !existsSync(globalJson), 15));
         const toast = await waitForToast(win, /was removed/, 15);
