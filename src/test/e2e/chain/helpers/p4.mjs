@@ -1,8 +1,8 @@
 // P4's helpers (chapter 4 NuGet, the side tours S-feeds and S-advisories): what the steps need beside steps-lib.mjs (frozen since P0).
 // No Playwright and no lib.mjs at the top level (list-ids.mjs imports the chapters under jest): reach them through ctx.
-import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { kill, processTable } from '../runner/processes.mjs';
 
 /** A path as a process's command line has it, for comparing: one kind of slash, lower case (Windows writes `c:\Users` or `C:\Users`) */
@@ -54,9 +54,9 @@ export async function deleteOutputs(ctx, seconds = 90) {
 export async function writeWhenFree(ctx, path, text, seconds = 30) {
     let error;
     const ok = await ctx.waitFor(() => {
-        try { writeFileSync(ctx.at(path), text); return true; } catch (e) { error = e; return false; }
+        try { mkdirSync(dirname(ctx.at(path)), { recursive: true }); writeFileSync(ctx.at(path), text); return true; } catch (e) { error = e; return false; }
     }, seconds, 250);
-    if (!ok) throw new Error(`${path} stayed busy for ${seconds} s: ${error?.message}`);
+    if (!ok) throw new Error(`${path} could not be written in ${seconds} s: ${error?.message}`);
 }
 
 /** Deletes a file or folder of the workspace (or a path given whole), again while Windows says it is busy */
