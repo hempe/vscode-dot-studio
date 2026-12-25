@@ -399,17 +399,18 @@ describe('chain runner: P0 features for the migration', () => {
         expect(JSON.parse(r.settings)).toEqual({ s: 1 });
     });
 
-    it('checks the launch options: the known keys only, env of strings, vsix true or a path, executable a path or env:<NAME>', async () => {
+    it('checks the launch options: the known keys only, env of strings, vsix true or a path, executable a path or env:<NAME>, extensionCopy without-refactorings', async () => {
         const r = await run(`const c = ${one};
-            c.launch = { csharp: true, ownHome: true, env: { HTTP_PROXY: 'http://127.0.0.1:1' }, vsix: true, executable: 'env:VSCODIUM_EXECUTABLE', noFolder: true, offline: true, locale: 'zh-cn', install: ['x.y'] };
+            c.launch = { csharp: true, ownHome: true, env: { HTTP_PROXY: 'http://127.0.0.1:1' }, vsix: true, executable: 'env:VSCODIUM_EXECUTABLE', noFolder: true, offline: true, locale: 'zh-cn', install: ['x.y'], extensionCopy: 'without-refactorings' };
             const good = scenario.validateScenario([{ file: '01-a.mjs', chapter: c }]).errors;
-            const d = ${one}; d.launch = { offlne: true, env: { A: 1 }, vsix: 3, executable: '' };
+            const d = ${one}; d.launch = { offlne: true, env: { A: 1 }, vsix: 3, executable: '', extensionCopy: 'without-everything' };
             return { good, bad: scenario.validateScenario([{ file: '01-a.mjs', chapter: d }]).errors };`);
         expect(r.good).toEqual([]);
         expect(r.bad.join('\n')).toMatch(/launch: unknown key "offlne"/);
         expect(r.bad.join('\n')).toMatch(/launch: env maps names to strings/);
         expect(r.bad.join('\n')).toMatch(/launch: vsix is true/);
         expect(r.bad.join('\n')).toMatch(/launch: executable is a path or env:<NAME>/);
+        expect(r.bad.join('\n')).toMatch(/launch: extensionCopy is 'without-refactorings'/);
     });
 
     it('marks steps and side tours per system and need; checks the names', async () => {
@@ -494,6 +495,17 @@ describe('chain runner: P0 features for the migration', () => {
         expect(r.viaCheck).toEqual(r.moved);
         expect(r.early).toEqual([{ ok: false, detail: '[.sln] still there', seconds: 0 }, null, null]);
         expect(r.undeclared).toEqual([{ step: '2.201', assertion: '2.201/typo', title: 'move', result: 'fail', seconds: 0, detail: "recorded (passed) but not declared: add 'typo' to the step's recorded([...])" }]);
+    });
+
+    it('a slug marked not applicable (ctx.notApplicable) is NOT RUN with "n/a: <reason>"; a real record of the same slug wins', async () => {
+        const r = await run(`const rec = await import(${mod('records.mjs')});
+            const records = new Map();
+            rec.addNotApplicable(records, 'prompt', 'the certificate is trusted');
+            rec.addNotApplicable(records, 'mixed', '[.sln] no lock');
+            rec.addRecord(records, 'mixed', true, '[.slnx] restarted');
+            return { prompt: rec.recordOf(records, 'prompt'), mixed: rec.recordOf(records, 'mixed') };`);
+        expect(r.prompt).toEqual({ ok: true, notApplicable: true, detail: 'the certificate is trusted' });
+        expect(r.mixed).toEqual({ ok: true, detail: '[.slnx] restarted' });
     });
 
     it('UNTIL=<step> must name a step of the run\'s chapters', async () => {

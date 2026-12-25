@@ -105,11 +105,6 @@ jobs:
           (cd ../../.. && npx vsce package --no-dependencies --out "$RUNNER_TEMP/shinobi-dotnet.vsix")
           echo "VSIX=$RUNNER_TEMP/shinobi-dotnet.vsix" >> "$GITHUB_ENV"
 
-      # check-hover-real-mouse.mjs moves the X server's pointer with xdotool
-      - name: Install xdotool
-        if: matrix.check == 'check-hover-real-mouse.mjs' && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xdotool
-
       # check-net-framework-mono.mjs and check-net-framework-mono-install.mjs only, Linux (they skip elsewhere): Mono runs the .NET
       # Framework program, Microsoft's Mono Debug extension (ms-vscode.mono-debug, linked by launch's { monoDebug: true }) debugs it; the
       # install check does not link it (it installs it through the extension's offer). check-net472-tests.mjs runs without Mono on

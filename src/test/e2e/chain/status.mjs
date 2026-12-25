@@ -38,7 +38,8 @@ export function mergeSummaries(summaries = []) {
     return { results, steps };
 }
 
-const isOnly = r => r?.result === 'not-run' && /^only /.test(String(r.detail ?? ''));
+// an `only` step's not-run on another system, or a recorded assertion that did not apply (ctx.notApplicable: "n/a: <reason>")
+const isOnly = r => r?.result === 'not-run' && /^(only |n\/a: )/.test(String(r.detail ?? ''));
 
 /** The status of one result: pass, only (a not-run of an `only` step), fail (failed or not run for another reason), missing */
 function statusOf(r) {
@@ -99,6 +100,7 @@ export function computeStatus(inventory, coverage = {}, summaries = {}, { exists
 
     const checks = [];
     const reliesOnOnly = [];
+    const neverPassed = [];
     for (const [name, entry] of Object.entries(inventory?.checks ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
         const detail = entry.ids.map(id => {
             const row = { id, targets: targets.get(id) ?? [] };
@@ -106,6 +108,8 @@ export function computeStatus(inventory, coverage = {}, summaries = {}, { exists
                 row[system] = resolvers[system](id);
                 if (row[system].status === 'only') reliesOnOnly.push({ id, system, targets: row.targets });
             }
+            // only and n/a count as passed, but an ID must have passed for real on at least one system
+            if (row.targets.length && SYSTEMS.every(system => row[system].status !== 'pass') && SYSTEMS.some(system => row[system].status === 'only')) neverPassed.push(id);
             return row;
         });
         const count = system => detail.filter(row => passed(row[system].status)).length;
@@ -114,12 +118,12 @@ export function computeStatus(inventory, coverage = {}, summaries = {}, { exists
             name, file: entry.file, deleted: !exists(entry.file), ids: entry.ids.length, mapped,
             linux: count('linux'), windows: count('windows'), detail,
         };
-        row.ready = row.ids > 0 && row.mapped === row.ids && row.linux === row.ids && row.windows === row.ids;
+        row.ready = row.ids > 0 && row.mapped === row.ids && row.linux === row.ids && row.windows === row.ids && !detail.some(r => neverPassed.includes(r.id));
         checks.push(row);
     }
     const sum = key => checks.reduce((n, c) => n + c[key], 0);
     return {
-        checks, reliesOnOnly,
+        checks, reliesOnOnly, neverPassed,
         totals: { checks: checks.length, ids: sum('ids'), mapped: sum('mapped'), linux: sum('linux'), windows: sum('windows'), ready: checks.filter(c => c.ready).length },
     };
 }
@@ -133,8 +137,12 @@ export function formatTable(status) {
     const t = status.totals;
     out.push(line(`total (${t.checks} checks, ${t.ready} ready)`, t.ids, t.mapped, t.linux, t.windows, ''));
     if (status.reliesOnOnly.length) {
-        out.push('', `Relies on only (counted as passed: check that the old check skipped there too): ${status.reliesOnOnly.length}`);
+        out.push('', `Relies on only or n/a (counted as passed: check that the old check skipped there too): ${status.reliesOnOnly.length}`);
         for (const r of status.reliesOnOnly) out.push(`  ${r.system.padEnd(7)}  ${r.id}  → ${r.targets.join(', ')}`);
+    }
+    if (status.neverPassed?.length) {
+        out.push('', `Never passed on any system (only or n/a everywhere: not ready): ${status.neverPassed.length}`);
+        for (const id of status.neverPassed) out.push(`  ${id}`);
     }
     return out.join('\n');
 }

@@ -6,7 +6,9 @@
     "no lane names (a new side tour lands there until the integrator packs it). `skip`: chapters no lane runs, with the reason. `env`: the",
     "lane's own environment; `csharp`: the C# extension the lane installs (ci-install-csharp.mjs's argument; empty: Microsoft's).",
     "`measured`: the step minutes (the sum of each step's /run seconds) of runs 51665817193 (Linux 34.9 min, Windows 41.0 min in all)",
-    "and estimates (est) from the step budgets for chapters not in that run; the integrator rewrites budgets after each Windows run."
+    "and estimates (est) from the step budgets for chapters not in that run; the integrator rewrites budgets after each Windows run.",
+    "S-tree-* and S-fsharp-order (P2): step minutes of the package's Linux runs and of Windows run 51699360391 (commit 8b0cf7d2).",
+    "windowsLaneWall and the Windows step minutes of the main chapters and side tours: run 51705131348 (commit 85b1fc48)."
   ],
   "start": {
     "name": "start",
@@ -78,6 +80,16 @@
       "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
     },
     {
+      "name": "tree",
+      "chapters": "S-tree-basics,S-tree-items,S-tree-menus,S-tree-port,S-tree-review,S-tree-solutions",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P2's Solution Explorer side tours (the old tree checks): about 19 step minutes on Windows (run 51699360391), 13 on Linux; in the side lane they would have pushed it from 18 to about 40 of its 40 minutes"
+    },
+    {
       "name": "open-vsx-csharp",
       "chapters": "S-open-vsx-csharp",
       "csharp": "open-vsx",
@@ -113,40 +125,53 @@
       "S-test-frameworks": 1,
       "S-chinese": "est 6",
       "S-microsoft-csharp": "est 4",
-      "S-open-vsx-csharp": "est 4"
+      "S-open-vsx-csharp": "est 4",
+      "S-tree-basics": 2.1,
+      "S-tree-items": 1.1,
+      "S-tree-menus": 2.5,
+      "S-tree-port": 4.1,
+      "S-tree-review": 3.4,
+      "S-tree-solutions": 0.2
     },
     "windows": {
-      "1": 0.4,
-      "2": 8.3,
-      "3": 2.4,
-      "4": 3,
-      "5": 0.8,
-      "6": 1.1,
+      "1": 0.7,
+      "2": 4.4,
+      "3": 2.3,
+      "4": 3.8,
+      "5": 1.0,
+      "6": 1.3,
       "7": 4.1,
-      "8": 5.3,
+      "8": 5.2,
       "9": 2.4,
-      "10": 2.9,
-      "11": 4.3,
+      "10": 3.4,
+      "11": 3.5,
       "S-any-project-types": 0.2,
-      "S-temporary-solution": 0.3,
-      "S-fsharp-order": 0.5,
-      "S-ef6": 0.5,
-      "S-code-coverage": 3.2,
-      "S-test-frameworks": 1.2,
-      "S-chinese": 7.9,
-      "S-microsoft-csharp": 2,
-      "S-open-vsx-csharp": 1.5
+      "S-temporary-solution": 0.4,
+      "S-fsharp-order": 0.7,
+      "S-ef6": 0.4,
+      "S-code-coverage": 2.8,
+      "S-test-frameworks": 1.0,
+      "S-chinese": 1.9,
+      "S-microsoft-csharp": 1.6,
+      "S-open-vsx-csharp": 1.9,
+      "S-tree-basics": 3.1,
+      "S-tree-items": 2.2,
+      "S-tree-menus": 3.4,
+      "S-tree-port": 5.2,
+      "S-tree-review": 3.5,
+      "S-tree-solutions": 0.3
     },
     "windowsLaneWall": {
-      "7": 13.8,
-      "8": 6.7,
-      "start": 10.3,
-      "3-10": 7.1,
-      "4-5-6": 6.8,
-      "9-11": 9.2,
-      "side": 17.9,
-      "open-vsx-csharp": 2.4,
-      "run": "51695117754 (lanes): job minutes of the run step; Windows budgets about 2-2.5x these"
+      "3-10": 6.3,
+      "4-5-6": 8.5,
+      "7": 9.0,
+      "8": 6.5,
+      "9-11": 8.3,
+      "open-vsx-csharp": 2.9,
+      "side": 10.3,
+      "start": 5.6,
+      "tree": 20.4,
+      "run": "51705131348 (commit 85b1fc48): minutes of each lane's chain run (summary.json seconds); Windows budgets about 2-2.5x these"
     }
   }
 }
