@@ -4,6 +4,7 @@
 import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as L from '../../lib.mjs';
+import { extensionWithoutRefactorings } from '../../lib-refactor.mjs';
 import { sidebarWidth, sizeWindow } from './capture.mjs';
 import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
 import { ownHomeEnv } from './fixtures.mjs';
@@ -43,16 +44,31 @@ export function guard(target, state) {
     });
 }
 
+/** launch.offline: the window's network off, every host name but localhost resolves to nothing (check-tree-icons.mjs's switch) */
+export const OFFLINE_ARG = '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1';
+
+/** launch.executable: a path, or env:<NAME> (the path in that variable: CI downloads VSCodium and names it); undefined without one */
+export function resolveExecutable(executable, env = process.env) {
+    if (!executable) return undefined;
+    const m = /^env:(.+)$/.exec(executable);
+    const path = m ? env[m[1]] : executable;
+    if (!path) throw new Error(`launch.executable ${executable}: ${m[1]} is not set (mark the side tour with needs: ['env:${m[1]}'])`);
+    if (!existsSync(path)) throw new Error(`launch.executable ${executable}: no file ${path}`);
+    return path;
+}
+
 export class Session {
     /**
      * ws: { work, folder } (the workspace copy, a git repository); launchOptions: launch()'s (MSBUILDDISABLENODEREUSE=1 is added);
      * capture: { vsix } for a capture run: the extension installed from the .vsix (no Extension Development Host in the title), the
      * window at 0,0 and 1600x1000, the side bar 423 px wide
      */
-    constructor(ws, launchOptions = {}, { capture } = {}) {
+    constructor(ws, launchOptions = {}, { capture, vsix } = {}) {
         this.ws = ws;
         this.launchOptions = launchOptions;
         this.capture = capture;
+        // launch.vsix: true → the build under test packed once per run (run.mjs gives the function)
+        this.packVsix = vsix;
         this.app = undefined;
         this.win = undefined;
         this.closed = true;
@@ -75,10 +91,28 @@ export class Session {
             await L.installExtension(this.ws, this.capture.vsix);
             writeFileSync(installed, this.capture.vsix);
         }
-        const { app, win } = await L.launch(this.ws, {
-            ...options, userSettings: { ...chainProfile(), ...(options.userSettings ?? {}), ...userSettings }, env,
+        // locale: VS Code in another display language (the Chinese side tour): the language pack installed into the run's extensions
+        // folder and VS Code started once to register it (lib/chinese.mjs), the first time only; every start then gets --locale
+        if (options.locale) await this.setUpLocale(options);
+        // install: extensions from the gallery in the run's extensions folder (chapter 11's third-party colour theme), the first time only
+        if (options.install?.length) await this.setUpExtensions(options);
+        // executable: another editor (VSCodium) instead of CODE_EXECUTABLE / Code - OSS
+        const executable = resolveExecutable(options.executable);
+        // vsix: the extension installed from a .vsix as a user installs it (not the development copy), once per workspace copy
+        if (options.vsix && !this.capture) await this.setUpVsix(options, executable);
+        const { ownHome, locale, install, vsix, noFolder, offline, executable: named, extensionCopy, ...launchOptions } = options;
+        void ownHome; void install; void named;
+        const { app, win } = await L.launch(noFolder ? { ...this.ws, folder: null } : this.ws, {
+            ...launchOptions, userSettings: { ...chainProfile(), ...(options.userSettings ?? {}), ...userSettings }, env,
+            ...(executable ? { executable } : {}),
+            // no OS keyring on CI's Linux runner (no desktop's secret service): without this VS Code's "An OS keyring couldn't be
+            // identified" dialog covered the Publish tab at the first secret (8.17, run 51665817193); the refactoring checks do the same
+            args: ['--password-store=basic', ...(options.args ?? []), ...(locale ? [`--locale=${locale}`] : []), ...(offline ? [OFFLINE_ARG] : [])],
             // a capture run as capture.sh: with the C# extension (its CodeLens and no hint that one is missing)
             ...(this.capture ? { extensionPath: null, csharp: options.csharp ?? true } : {}),
+            ...(vsix ? { extensionPath: null } : {}),
+            // extensionCopy: the extension from a changed copy of the repository (without-refactorings: its refactoring assemblies renamed)
+            ...(extensionCopy ? { extensionPath: this.extensionCopy(extensionCopy) } : {}),
         });
         this.app = app;
         this.win = win;
@@ -92,6 +126,47 @@ export class Session {
             await sidebarWidth(win);
         }
         return this;
+    }
+
+    /** launch.extensionCopy: the copy of the extension (lib-refactor.mjs's extensionWithoutRefactorings: directories linked, the server
+     *  extension copied with Shinobi.Refactorings.dll renamed), made once per workspace copy in its work folder */
+    extensionCopy(kind) {
+        if (kind !== 'without-refactorings') throw new Error(`launch.extensionCopy ${kind}: unknown`);
+        const copy = join(this.ws.work, 'extension');
+        return existsSync(join(copy, 'package.json')) ? copy : extensionWithoutRefactorings(this.ws);
+    }
+
+    /** launch.vsix: the .vsix (true: the build under test, packed once per run) installed into the run's extensions folder, once per copy;
+     *  the C# extension linked first (VS Code registers the folder's extensions at the first install and drops a link made later) */
+    async setUpVsix(options, executable) {
+        const marker = join(this.ws.work, 'extensions', '.shinobi-from-vsix');
+        if (existsSync(marker)) return;
+        const file = options.vsix === true ? this.packVsix?.() : options.vsix;
+        if (!file) throw new Error('launch.vsix: true needs the run\'s packed .vsix (run.mjs)');
+        if (options.csharp) L.linkCSharp(this.ws, options.csharp, { microsoftOnly: options.microsoftOnly });
+        await L.installExtension(this.ws, file, executable ? { executable } : {});
+        writeFileSync(marker, file);
+    }
+
+    /** The language pack of `options.locale` in the run's profile, once per workspace copy (a marker in its extensions folder) */
+    async setUpLocale(options) {
+        if (options.locale !== 'zh-cn') throw new Error(`launch.locale ${options.locale}: only zh-cn has a language pack set-up (lib/chinese.mjs)`);
+        const marker = join(this.ws.work, 'extensions', '.shinobi-locale');
+        if (existsSync(marker)) return;
+        await L.chinese(this.ws, { csharp: options.csharp ?? false });
+        writeFileSync(marker, options.locale);
+    }
+
+    /** The extensions of `options.install` in the run's extensions folder, once per workspace copy (a marker each); the C# extension
+     *  linked first: VS Code registers the folder's extensions at the first install and drops a link made later (lib.mjs linkCSharp) */
+    async setUpExtensions(options) {
+        if (options.csharp) L.linkCSharp(this.ws, options.csharp, { microsoftOnly: options.microsoftOnly });
+        for (const id of options.install) {
+            const marker = join(this.ws.work, 'extensions', `.shinobi-installed-${id}`);
+            if (existsSync(marker)) continue;
+            await L.installExtension(this.ws, id);
+            writeFileSync(marker, id);
+        }
     }
 
     /** The pids below VS Code now (the baseline of a step, for the reset) */
@@ -179,8 +254,7 @@ export class Session {
     /** Opens the files (paths in the workspace) with Quick Open */
     async reopen(editors) {
         for (const file of editors ?? []) {
-            await this.win.keyboard.press('Control+p');
-            await this.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+            await L.openQuickInput(this.win, 'Control+p');
             await this.win.keyboard.type(file);
             await L.pickQuick(this.win, new RegExp(file.split('/').pop().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 15);
         }

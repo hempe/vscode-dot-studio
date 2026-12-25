@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { checkPose, pose } from './capture.mjs';
 import { firstLine, guard } from './session.mjs';
+import { addKnownIssue, addNotApplicable, addRecord, earlyRecord, recordOf, undeclaredRecords } from './records.mjs';
 
 /**
  * The context a step's `run` and `check` get:
@@ -20,9 +21,17 @@ import { firstLine, guard } from './session.mjs';
  *   hold(s)         a pause for the viewer of a GIF or the tour video (a result to read): its full time while one is recorded, nothing
  *                   otherwise
  *   cue(name)       marks this moment of the tour video's clip (tour-video.mjs `to`: the clip ends there); nothing otherwise
+ *   record(slug, ok, detail)  an assertion recorded from inside `run` (`<step>/<slug>`, declared with steps-lib.mjs recorded([...]));
+ *                   recorded again (a loop), it passes only when every record passed
+ *   notApplicable(slug, reason)  the slug does not apply in this run (the old check asserted it only under a condition that does not
+ *                   hold here): NOT RUN with "n/a: <reason>", which chain:status counts like an `only` step's not-run, never a pass
+ *   knownIssue(slug, issue, why)  the slug fails here for a product bug with an open GitHub issue (call it only on the systems it
+ *                   concerns): a failed record is XFAIL "#<issue> <why>" (the run stays green; chain:status needs a real pass
+ *                   elsewhere), a passed one stays a pass ("known issue #N did not show")
+ *   recorded(slug)  what was recorded for the slug: { ok, detail } (recorded()'s checks read it)
  * While a GIF or a clip of the tour video is recorded, a waitFor or file wait longer than 4 s is cut out of it (but its last 0.2 s).
  */
-export function makeContext(session, guardState, state, { step, chapter, captures, video }) {
+export function makeContext(session, guardState, state, { step, chapter, captures, video, records = new Map() }) {
     const recorder = () => captures?.recorder ?? video?.recorder;
     const win = guard(session.win, guardState);
     const at = (...parts) => join(session.ws.folder, ...parts);
@@ -56,6 +65,10 @@ export function makeContext(session, guardState, state, { step, chapter, capture
         pose: options => pose(ctx, options),
         hold: async seconds => { await recorder()?.hold(seconds); },
         cue: name => { video?.cue(name); },
+        record: (slug, ok, detail) => { addRecord(records, slug, ok, detail); },
+        notApplicable: (slug, reason) => { addNotApplicable(records, slug, reason); },
+        knownIssue: (slug, issue, why) => { addKnownIssue(records, slug, issue, why); },
+        recorded: slug => recordOf(records, slug),
     };
     return ctx;
 }
@@ -68,7 +81,8 @@ export function makeContext(session, guardState, state, { step, chapter, capture
 export async function runStep(session, { step, chapter, state, budgetScale = 1, out, captures, video }) {
     const started = Date.now();
     const guardState = { revoked: false, step: step.id };
-    const ctx = makeContext(session, guardState, state, { step, chapter, captures, video });
+    const records = new Map();
+    const ctx = makeContext(session, guardState, state, { step, chapter, captures, video, records });
     let recordingError;
     if (step.capture) await captures?.beforeStep(session, step).catch(error => { recordingError = error; });
     // the tour video's clip of this step (VIDEO=1, runner/video.mjs): started before the step's budget runs
@@ -82,7 +96,7 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
             const t0 = Date.now();
             let outcome;
             try { outcome = await assertion.check(ctx); } catch (error) { outcome = { ok: false, detail: `threw: ${firstLine(error)}` }; }
-            checks.push({ assertion: assertion.id, ok: !!outcome?.ok, detail: outcome?.detail, seconds: (Date.now() - t0) / 1000 });
+            checks.push({ assertion: assertion.id, ok: !!outcome?.ok, detail: outcome?.detail, seconds: (Date.now() - t0) / 1000, ...(outcome?.notApplicable ? { notApplicable: true } : {}), ...(outcome?.knownIssue ? { knownIssue: outcome.knownIssue } : {}) });
         }
         // the pose last: the image shows what the step's assertions proved, and nothing it does not name
         if (step.capture && checks.every(c => c.ok)) {
@@ -117,11 +131,19 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
     results.push({ step: step.id, assertion: `${step.id}/run`, title, result: runDetail ? 'fail' : 'pass', seconds, ...(runDetail ? { detail: runDetail } : {}) });
     const done = new Map(checks.map(c => [c.assertion, c]));
     for (const assertion of [...step.expect ?? [], ...(step.capture ? [{ id: `${step.id}/pose` }] : [])]) {
-        const c = done.get(assertion.id);
+        let c = done.get(assertion.id);
+        // a recorded assertion the run recorded before it failed or ran out of its budget: its own result, not "not run"
+        c ??= earlyRecord(records, step, assertion);
         if (!c) { results.push({ step: step.id, assertion: assertion.id, title, result: 'not-run', seconds: 0, detail: runDetail ? 'the step failed before' : 'not reached' }); continue; }
+        if (c.notApplicable) { results.push({ step: step.id, assertion: assertion.id, title, result: 'not-run', seconds: c.seconds ?? 0, detail: `n/a: ${c.detail}` }); continue; }
+        if (c.knownIssue) { results.push({ step: step.id, assertion: assertion.id, title, result: 'xfail', seconds: c.seconds ?? 0, detail: c.detail }); continue; }
         if (!c.ok) failed = true;
         results.push({ step: step.id, assertion: assertion.id, title, result: c.ok ? 'pass' : 'fail', seconds: c.seconds, ...(c.detail !== undefined && !c.ok ? { detail: String(c.detail) } : {}) });
     }
+
+    // a record of a slug the step does not declare (a typo, or recorded() not updated): fails, so that no result goes unseen
+    const undeclared = undeclaredRecords(records, step);
+    if (undeclared.length) { failed = true; results.push(...undeclared); }
 
     if (recordingError) {
         failed = true;

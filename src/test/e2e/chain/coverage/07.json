@@ -12,6 +12,9 @@
   "startup-projects-tab:the profile is active: launch.json has the Startup compound with both projects": "step:7.7/active",
   "dotnet-watch:the startup project is \"Shop.Web: http\"": "step:7.1/startup-item",
   "dotnet-watch:a terminal \"Shop.Web (watch)\" with the flame icon": "step:7.13/watch-terminal",
+  "dotnet-watch:the app answers on the profile's ${url}": "step:7.13/watch-terminal",
   "dotnet-watch:a Razor edit: the page shows \"Razor two\"": "step:7.13/edit-applied",
-  "dotnet-watch:the terminal says the edit was applied (\"Hot reload succeeded\" or \"changes applied\")": "step:7.13/edit-applied"
+  "dotnet-watch:the terminal says the edit was applied (\"Hot reload succeeded\" or \"changes applied\")": "step:7.13/edit-applied",
+  "dotnet-watch:port ${httpPort} is free again": "step:7.14/stopped",
+  "attach:typing the port ${dllPort} leaves its process only": "step:7.10/filters"
 }

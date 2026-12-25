@@ -3402,9 +3402,12 @@
     "test:server-extension": "dotnet test server-extension/Shinobi.Refactorings.Tests --nologo -v q",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "chain:port": "node src/test/e2e/chain/port.mjs",
+    "chain:status": "node src/test/e2e/chain/status.mjs",
     "generate:assertions": "node src/test/e2e/chain/assertion-inventory.mjs",
     "generate:manifest": "node scripts/generate-manifest.js",
     "generate:menus": "node scripts/generate-context-menus.js",
+    "generate:tour": "node src/test/e2e/chain/tour.mjs",
     "sort:l10n": "node scripts/sort-l10n.js",
     "affected": "node scripts/affected.js",
     "lint": "eslint src"

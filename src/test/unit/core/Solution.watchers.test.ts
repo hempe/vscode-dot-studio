@@ -1,6 +1,6 @@
 // The Solution watches its own file (review A1-12; launch.json and tasks.json are watched by the startup state). An absolute path given to
 // createFileSystemWatcher as a string is a glob: a folder named "Contoso [v2]" or "{copy}" never matches it (seen in VS Code with
-// check-watchers-paths.mjs), and VS Code drops events outside the workspace for string patterns. A RelativePattern on the file's folder
+// the chain's S-odd-paths.13-.18), and VS Code drops events outside the workspace for string patterns. A RelativePattern on the file's folder
 // matches the file name only, whatever the folder is called.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

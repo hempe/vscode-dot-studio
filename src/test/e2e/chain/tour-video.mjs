@@ -15,7 +15,7 @@ export const TOUR_VIDEO = [
     { step: '2.1', caption: 'Contoso.slnx open in the Solution Explorer: its solution folders and projects', before: 2, after: 2.5 },
     { step: '3.4', from: 'broken-written', caption: 'Build Solution (Ctrl+Shift+B) with an error: CS0029 in the Error List, 1 error in the status bar', after: 3 },
     { step: '3.5', from: 'fixing', caption: 'Broken.cs deleted, built again: no error; the status bar item opens the Error List', to: 'error-list-open' },
-    { step: '4.23', caption: 'Manage NuGet Packages... on Shop.Web: Humanizer.Core found on Browse and installed', after: 1.5 },
+    { step: '4.62', caption: 'Manage NuGet Packages... on Shop.Web: Humanizer.Core found on Browse and installed', after: 1.5 },
     { step: '6.4', caption: 'Run Tests in the Testing view; the failed test\'s message opens its peek', after: 1 },
     { step: '7.15', caption: 'Debug > Start New Instance on Shop.Api: stopped at the breakpoint, the values at the ends of the lines', after: 3 },
     { step: '7.19', caption: 'Shop.Web started with dotnet watch (Hot Reload): Index.cshtml edited and saved, the page shows it without a restart', after: 1, poster: true },

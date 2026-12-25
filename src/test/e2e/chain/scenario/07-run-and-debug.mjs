@@ -16,10 +16,12 @@
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput, sampleText, unstick } from '../steps-lib.mjs';
+import { browserEnv, browserStandIn } from '../helpers/p8.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/scripts/screenshots/sample/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 const read = (ctx, path) => existsSync(ctx.at(path)) ? readFileSync(ctx.at(path), 'utf8') : '';
 const parse = text => { try { return JSON.parse(text.replace(/^﻿/, '').replace(/^\s*\/\/.*$/mg, '')); } catch { return undefined; } };
 
@@ -93,25 +95,28 @@ const inlineValues = async ctx => (await ctx.win.locator('.monaco-editor .debug-
 export default {
     id: 7, title: 'Run and debug', from: 'checkpoint-2',
     leaves: 'Contoso built (Debug), as the sample: Shop.Web the startup project with its http profile, no startup profile, no breakpoint, nothing running',
-    launch: { csharp: true, ...(sdk ? { env: { DOTNET_ROOT: sdk, PATH: `${sdk}${delimiter}${process.env.PATH}` } } : {}) },
+    // the browser stand-in first in PATH (helpers/p8.mjs: F5 and dotnet watch open the profile's page; the URL is recorded, nothing opens),
+    // no keyring (--password-store=basic, no session bus)
+    launch: { csharp: true, args: ['--password-store=basic'], env: { ...browserEnv(sdk ? [sdk] : []), ...(sdk ? { DOTNET_ROOT: sdk } : {}) } },
     steps: [
         {
             id: '7.1', title: 'Build Solution builds every project; the status bar shows the startup project "Shop.Web: http"', budget: 600,
             tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'Every project has its output; the status bar says Shop.Web: http, left-aligned.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
+                browserStandIn();
                 await fresh(ctx);
                 await ctx.tree();
                 // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)
                 if (!await csharpSettled(ctx)) ctx.note('the C# server did not finish loading and restoring the solution');
                 await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
                 await ctx.win.keyboard.press('Control+Shift+b');
-                await ctx.waitFor(() => existsSync(ctx.at('src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll')) && existsSync(ctx.at('src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll')), 540, 1000);
+                await ctx.waitFor(() => existsSync(ctx.at(debugOutput('src/Shop.Web', 'Shop.Web'))) && existsSync(ctx.at(debugOutput('src/Shop.Api', 'Shop.Api'))), 540, 1000);
             },
             expect: [
                 {
                     id: '7.1/outputs',
                     check: async ctx => {
-                        const outputs = ['src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll'];
+                        const outputs = [debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Api', 'Shop.Api'), debugOutput('src/Shop.Worker', 'Shop.Worker')];
                         const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 60, 1000);
                         return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                     },
@@ -459,11 +464,13 @@ export default {
         },
         {
             id: '7.14', title: 'Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample', budget: 90,
-            tour: { do: 'Run **Terminal: Kill the Active Terminal Instance**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
+            tour: { do: 'Run **Terminal: Kill All Terminals**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 await ctx.L.clearToasts(ctx.win);
-                await ctx.win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first().click().catch(() => {});
-                await ctx.L.runCommand(ctx.win, 'Terminal: Kill the Active Terminal Instance');
+                // every terminal (the watch terminal's tab may not be on the screen), and nothing typed before they are gone: a terminal
+                // that closes gives the focus back to the editor, and the next command's keys went into Index.cshtml (Windows CI run 51695117754)
+                await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                await ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined && await ctx.win.locator('.terminal-wrapper').count() === 0, 30);
                 await fresh(ctx);
                 writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
             },
@@ -598,13 +605,30 @@ export default {
         },
         {
             id: '7.20', title: 'Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib', budget: 90,
-            tour: { do: 'Run **Terminal: Kill the Active Terminal Instance**; close the editors.', expect: 'dotnet watch and the app end; port 5184 is free; the sample as it was.', doc: 'docs/run-and-debug.md' },
+            tour: { do: 'Run **Terminal: Kill All Terminals**; close the editors.', expect: 'dotnet watch and the app end; port 5184 is free; the sample as it was.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
-                // the workbench gets the keyboard back from the browser's page (its own web contents) through a tab of the window
+                // the browser's page (its own web contents) keeps the window's keyboard focus after 7.19 (a click on a tab does not take it
+                // back): the workbench's web contents focused first, then the palette
                 await ctx.win.locator('.tabs-container .tab', { hasText: 'Index.cshtml' }).first().click({ timeout: 5000 }).catch(() => {});
+                await ctx.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => /workbench/.test(w.webContents.getURL()))?.webContents.focus()).catch(() => {});
                 await ctx.L.clearToasts(ctx.win);
-                // (the panel may be closed: then the watch terminal's tab is not on the screen, and all terminals go)
-                await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                // every terminal (the panel may be closed: then the watch terminal's tab is not on the screen), and nothing else before they
+                // are gone (as 7.14); a question about it answered, not cancelled by fresh() below; once more when the app still answers
+                // (the 1.9 gate's runs: the terminals stayed and fresh() then closed only the editors)
+                const stopped = () => ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined && await ctx.win.locator('.terminal-wrapper').count() === 0, 30);
+                for (let attempt = 1; attempt <= 2; attempt++) {
+                    await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                    const question = await ctx.L.modal(ctx.win, 2);
+                    if (question) {
+                        ctx.note(`Kill All Terminals asked: ${question.text} [${question.buttons.join(', ')}]`);
+                        const go = question.buttons.find(label => /terminate|kill|yes|ok/i.test(label));
+                        if (go) await question.press(go);
+                    }
+                    if (await stopped()) break;
+                    ctx.note(`attempt ${attempt}: the app still answers on 5184; terminals ${json(await terminalTabs(ctx))}`);
+                    await ctx.win.keyboard.press('Escape');
+                    await unstick(ctx);
+                }
                 await fresh(ctx);
                 writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
                 rmSync(ctx.at(LIB), { recursive: true, force: true });
@@ -725,8 +749,9 @@ export default {
                 await ctx.waitFor(async () => await frame.locator('tbody tr').filter({ hasText: 'System.NullReferenceException' }).count() === 0, 15, 250);
                 const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
                 if (!await box.isChecked()) await box.click();
-                await ctx.waitFor(() => box.isChecked(), 10, 200);
-                await ctx.win.mouse.move(1000, 990);
+                await ctx.waitFor(() => box.isChecked({ timeout: 1000 }), 10, 200);
+                // (not mouse.move(1000, 990): outside CI's 1440x900 window, the pointer stayed where it was)
+                await ctx.pose({ pointer: 'away' });
             },
             expect: [
                 {
@@ -756,12 +781,17 @@ export default {
             id: '7.22', title: 'Clean-up: System.ArgumentNullException unticked again (the choice is kept for the workspace), the search empty', budget: 60,
             tour: { do: '(untick **System.ArgumentNullException**, empty **Search**, close the tab)', expect: 'No exception type is checked.' },
             run: async ctx => {
-                const frame = ctx.state.exceptions ?? await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+                // the tab of 7.21 (gone after a reset: a failed step's reset closes the editors, and its frame with them; Windows CI run 51695117754)
+                let frame = ctx.state.exceptions;
+                if (!frame || await frame.locator('body').count().catch(() => -1) < 1) {
+                    await ctx.L.runCommand(ctx.win, '.NET: Exception Settings');
+                    frame = await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+                }
                 ctx.state.exceptions = frame;
                 const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
                 if (await box.count() === 0) await frame.getByLabel('Search', { exact: true }).fill('Argument');
                 if (await box.isChecked()) await box.click();
-                ctx.state.unticked = await ctx.waitFor(async () => !await box.isChecked(), 10, 200);
+                ctx.state.unticked = await ctx.waitFor(async () => !await box.isChecked({ timeout: 1000 }), 10, 200);
                 await frame.getByLabel('Search', { exact: true }).fill('');
                 ctx.state.dash = await frame.getByLabel('Common Language Runtime Exceptions: Break When Thrown', { exact: true }).evaluate(e => e.indeterminate || e.checked).catch(() => true);
                 await fresh(ctx);

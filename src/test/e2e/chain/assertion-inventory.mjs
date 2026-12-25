@@ -102,6 +102,10 @@ export function labels(text, file = 'check.mjs', shared = new Set()) {
             label: labelOf(arg, source),
             dynamic: !(ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)),
             line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+            // where the call is (port.mjs rewrites it): the call, its callee and its label argument as source offsets; `direct`: a
+            // plain check(...) call (not a wrapper's)
+            start: node.getStart(source), end: node.end, calleeStart: node.expression.getStart(source), argEnd: arg.end,
+            callee: node.expression.getText(source), direct: ts.isIdentifier(node.expression) && node.expression.text === 'check',
         });
     });
     return found;
@@ -116,6 +120,11 @@ export function idsOf(text, file, shared = new Set()) {
         seen.set(label, n);
         return `${name}:${label}${n > 1 ? `#${n}` : ''}`;
     });
+}
+
+/** The wrappers the helper modules below `e2eDir` export (they count as assertions where a check calls them) */
+export function sharedWrappers(e2eDir) {
+    return new Set(sourceFiles(e2eDir).flatMap(entry => [...wrappers(readFileSync(join(e2eDir, entry), 'utf8'), entry).exported]));
 }
 
 /** The check and helper files below `e2eDir` that have at least one assertion: { name: { file, ids } }, `file` relative to `repoRoot` */

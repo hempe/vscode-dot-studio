@@ -1,0 +1,166 @@
+{
+  "exception-settings:${label}: F5 starts the app in the debugger": [
+    "step:S-exceptions-netcoredbg.2/f5-starts-the-app-in-the",
+    "step:S-exceptions-vsdbg.2/f5-starts-the-app-in-the"
+  ],
+  "exception-settings:${label}: Ctrl+Alt+E opens the Exception Settings tab": [
+    "step:S-exceptions-netcoredbg.1/ctrl-alt-e-opens-the-exception",
+    "step:S-exceptions-vsdbg.1/ctrl-alt-e-opens-the-exception"
+  ],
+  "exception-settings:${label}: .NET: Exception Settings opens the tab": [
+    "step:S-exceptions-netcoredbg.1/net-exception-settings-opens-the-tab",
+    "step:S-exceptions-vsdbg.1/net-exception-settings-opens-the-tab"
+  ],
+  "exception-settings:${label}: a second call shows the same tab (one tab)": [
+    "step:S-exceptions-netcoredbg.1/a-second-call-shows-the-same",
+    "step:S-exceptions-vsdbg.1/a-second-call-shows-the-same"
+  ],
+  "exception-settings:${label}: Visual Studio's columns (Break When Thrown, Exception, Additional Actions)": [
+    "step:S-exceptions-netcoredbg.1/visual-studio-s-columns-break-when",
+    "step:S-exceptions-vsdbg.1/visual-studio-s-columns-break-when"
+  ],
+  "exception-settings:${label}: the note names the debugger": [
+    "step:S-exceptions-netcoredbg.1/the-note-names-the-debugger",
+    "step:S-exceptions-vsdbg.1/the-note-names-the-debugger"
+  ],
+  "exception-settings:${label}: the category row shows Continue when unhandled in user code": [
+    "step:S-exceptions-netcoredbg.2/the-category-row-shows-continue-when",
+    "step:S-exceptions-vsdbg.2/the-category-row-shows-continue-when"
+  ],
+  "exception-settings:${label}: with every type continuing and nothing checked, the app runs without a stop": [
+    "step:S-exceptions-netcoredbg.2/with-every-type-continuing-and-nothing",
+    "step:S-exceptions-vsdbg.2/with-every-type-continuing-and-nothing"
+  ],
+  "exception-settings:${label}: Break When Thrown on ${IOE} set while it runs stops on it from the next throw (only there)": [
+    "step:S-exceptions-netcoredbg.2/break-when-thrown-on-set-while",
+    "step:S-exceptions-vsdbg.2/break-when-thrown-on-set-while"
+  ],
+  "exception-settings:${label}: the root row shows the dash (some types checked)": [
+    "step:S-exceptions-netcoredbg.2/the-root-row-shows-the-dash",
+    "step:S-exceptions-vsdbg.2/the-root-row-shows-the-dash"
+  ],
+  "exception-settings:${label}: Add puts ${ORDER} in the list, checked": [
+    "step:S-exceptions-netcoredbg.3/add-puts-in-the-list-checked",
+    "step:S-exceptions-vsdbg.3/add-puts-in-the-list-checked"
+  ],
+  "exception-settings:${label}: every type breaking when user-unhandled (the category's menu): both swallowed exceptions stop, the caught one not": [
+    "step:S-exceptions-netcoredbg.3/every-type-breaking-when-user-unhandled",
+    "step:S-exceptions-vsdbg.3/every-type-breaking-when-user-unhandled"
+  ],
+  "exception-settings:${label}: a row's context menu has Continue When Unhandled in User Code, and Delete for an added type": [
+    "step:S-exceptions-netcoredbg.3/a-row-s-context-menu-has",
+    "step:S-exceptions-vsdbg.3/a-row-s-context-menu-has"
+  ],
+  "exception-settings:${label}: the row shows Continue when unhandled in user code": [
+    "step:S-exceptions-netcoredbg.3/the-row-shows-continue-when-unhandled",
+    "step:S-exceptions-vsdbg.3/the-row-shows-continue-when-unhandled"
+  ],
+  "exception-settings:${label}: MEASURED a \"!\" condition on the user-unhandled filter: Continue on ${ORDER} leaves only ${NSE}": [
+    "step:S-exceptions-netcoredbg.3/measured-a-condition-on-the-user",
+    "step:S-exceptions-vsdbg.3/measured-a-condition-on-the-user"
+  ],
+  "exception-settings:${label}: ${NSE} continues when user-unhandled, ${ORDER} does not": [
+    "step:S-exceptions-netcoredbg.3/continues-when-user-unhandled-does-not",
+    "step:S-exceptions-vsdbg.3/continues-when-user-unhandled-does-not"
+  ],
+  "exception-settings:${label}: MEASURED a list condition on the user-unhandled filter: only ${ORDER} breaking when user-unhandled stops only on it": [
+    "step:S-exceptions-netcoredbg.3/measured-a-list-condition-on-the",
+    "step:S-exceptions-vsdbg.3/measured-a-list-condition-on-the"
+  ],
+  "exception-settings:${label}: the next F5 applies the window from the first throw (${IOE} thrown, ${ORDER} user-unhandled)": [
+    "step:S-exceptions-netcoredbg.4/the-next-f5-applies-the-window",
+    "step:S-exceptions-vsdbg.4/the-next-f5-applies-the-window"
+  ],
+  "exception-settings:${label}: All Exceptions ticked in the Breakpoints section": [
+    "step:S-exceptions-netcoredbg.4/all-exceptions-ticked-in-the-breakpoints",
+    "step:S-exceptions-vsdbg.4/all-exceptions-ticked-in-the-breakpoints"
+  ],
+  "exception-settings:${label}: All Exceptions ticked in the Breakpoints section: every type stops when thrown": [
+    "step:S-exceptions-netcoredbg.4/all-exceptions-ticked-in-the-breakpoints-2",
+    "step:S-exceptions-vsdbg.4/all-exceptions-ticked-in-the-breakpoints-2"
+  ],
+  "exception-settings:${label}: All Exceptions cleared again": [
+    "step:S-exceptions-netcoredbg.4/all-exceptions-cleared-again",
+    "step:S-exceptions-vsdbg.4/all-exceptions-cleared-again"
+  ],
+  "exception-settings:${label}: cleared again: the window's choices stay (${IOE} thrown, ${ORDER} user-unhandled, ${NSE} not)": [
+    "step:S-exceptions-netcoredbg.4/cleared-again-the-window-s-choices",
+    "step:S-exceptions-vsdbg.4/cleared-again-the-window-s-choices"
+  ],
+  "exception-settings:${label}: stopped on ${IOE}": [
+    "step:S-exceptions-netcoredbg.5/stopped-on",
+    "step:S-exceptions-vsdbg.5/stopped-on"
+  ],
+  "exception-settings:${label}: thrown and checked: the Call Stack offers Don't Break on This Exception Type, not Break When Thrown": [
+    "step:S-exceptions-netcoredbg.5/thrown-and-checked-the-call-stack",
+    "step:S-exceptions-vsdbg.5/thrown-and-checked-the-call-stack"
+  ],
+  "exception-settings:${label}: Don't Break clears ${IOE} in the window": [
+    "step:S-exceptions-netcoredbg.5/don-t-break-clears-in-the",
+    "step:S-exceptions-vsdbg.5/don-t-break-clears-in-the"
+  ],
+  "exception-settings:${label}: the window selects the stopped type's row": [
+    "step:S-exceptions-netcoredbg.5/the-window-selects-the-stopped-type",
+    "step:S-exceptions-vsdbg.5/the-window-selects-the-stopped-type"
+  ],
+  "exception-settings:${label}: the next stops leave ${IOE} out": [
+    "step:S-exceptions-netcoredbg.5/the-next-stops-leave-out",
+    "step:S-exceptions-vsdbg.5/the-next-stops-leave-out"
+  ],
+  "exception-settings:${label}: stopped on ${ORDER} (user-unhandled)": [
+    "step:S-exceptions-netcoredbg.5/stopped-on-user-unhandled",
+    "step:S-exceptions-vsdbg.5/stopped-on-user-unhandled"
+  ],
+  "exception-settings:${label}: user-unhandled: Break When This Exception Type Is Thrown and Don't Break are offered": [
+    "step:S-exceptions-netcoredbg.5/user-unhandled-break-when-this-exception",
+    "step:S-exceptions-vsdbg.5/user-unhandled-break-when-this-exception"
+  ],
+  "exception-settings:${label}: Break When Thrown checks ${ORDER} in the window": [
+    "step:S-exceptions-netcoredbg.5/break-when-thrown-checks-in-the",
+    "step:S-exceptions-vsdbg.5/break-when-thrown-checks-in-the"
+  ],
+  "exception-settings:${label}: ${ORDER} now stops when thrown (and still only it)": [
+    "step:S-exceptions-netcoredbg.5/now-stops-when-thrown-and-still",
+    "step:S-exceptions-vsdbg.5/now-stops-when-thrown-and-still"
+  ],
+  "exception-settings:${label}: Don't Break clears one column (Break When Thrown, or sets Continue When Unhandled)": [
+    "step:S-exceptions-netcoredbg.5/don-t-break-clears-one-column",
+    "step:S-exceptions-vsdbg.5/don-t-break-clears-one-column"
+  ],
+  "exception-settings:${label}: ${ORDER} keeps stopping by the other column only": [
+    "step:S-exceptions-netcoredbg.5/keeps-stopping-by-the-other-column",
+    "step:S-exceptions-vsdbg.5/keeps-stopping-by-the-other-column"
+  ],
+  "exception-settings:${label}: after Reload Window ${IOE} is still checked and ${ORDER} still listed": [
+    "step:S-exceptions-netcoredbg.6/after-reload-window-is-still-checked",
+    "step:S-exceptions-vsdbg.6/after-reload-window-is-still-checked"
+  ],
+  "exception-settings:${label}: Add refuses a name with a space": [
+    "step:S-exceptions-netcoredbg.7/add-refuses-a-name-with-a",
+    "step:S-exceptions-vsdbg.7/add-refuses-a-name-with-a"
+  ],
+  "exception-settings:${label}: a nested type is added, checked": [
+    "step:S-exceptions-netcoredbg.7/a-nested-type-is-added-checked",
+    "step:S-exceptions-vsdbg.7/a-nested-type-is-added-checked"
+  ],
+  "exception-settings:${label}: Delete in the row's menu removes the added type": [
+    "step:S-exceptions-netcoredbg.7/delete-in-the-row-s-menu",
+    "step:S-exceptions-vsdbg.7/delete-in-the-row-s-menu"
+  ],
+  "exception-settings:${label}: no Delete for a type of the list": [
+    "step:S-exceptions-netcoredbg.7/no-delete-for-a-type-of",
+    "step:S-exceptions-vsdbg.7/no-delete-for-a-type-of"
+  ],
+  "exception-settings:${label}: Restore to Default asks": [
+    "step:S-exceptions-netcoredbg.7/restore-to-default-asks",
+    "step:S-exceptions-vsdbg.7/restore-to-default-asks"
+  ],
+  "exception-settings:${label}: Cancel keeps the settings": [
+    "step:S-exceptions-netcoredbg.7/cancel-keeps-the-settings",
+    "step:S-exceptions-vsdbg.7/cancel-keeps-the-settings"
+  ],
+  "exception-settings:${label}: Restore clears the choices and the added types": [
+    "step:S-exceptions-netcoredbg.7/restore-clears-the-choices-and-the",
+    "step:S-exceptions-vsdbg.7/restore-clears-the-choices-and-the"
+  ]
+}

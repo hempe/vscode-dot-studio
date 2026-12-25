@@ -7,8 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Checks with a setup step that tests matrix.check for their name */
-export const alone = new Set(['check-vscodium.mjs', 'check-restricted-mode.mjs']);
+/** Checks with a setup step that tests matrix.check for their name (playwright-os.yml: VSCodium and the .vsix, xdotool, Mono) */
+export const alone = new Set(['check-vscodium.mjs', 'check-restricted-mode.mjs', 'check-net-framework-mono.mjs', 'check-net-framework-mono-install.mjs', 'check-ef6-servers.mjs']);
 
 /** The jobs for `checks` (first fit, the longest first), each at most `cap` budget minutes (a longer check gets a job of its own) */
 export function chunk(checks, budgets, cap) {

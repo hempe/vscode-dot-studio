@@ -3,7 +3,7 @@
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { checkStandInFolder } from '../browserStandIn.mjs';
 import { firstLine, repo, shotsDir, tempRoot } from './env.mjs';
 import { realHome } from './home.mjs';
@@ -87,8 +87,9 @@ export function linkMonoDebug({ work }) {
  *  CI: ci-install-csharp.mjs open-vsx); { csharp: 'pre-release' } only Microsoft's pre-release (from ~/.vscode-prerelease, ci-install-csharp.mjs pre-release); { microsoftOnly } leaves the Open VSX one out; { env } adds to the environment of VS Code only (a HOME of its own for VS Code while the C# extension is still found in the real one); { extensionPath } loads another copy of this extension. Without a template (/tmp/shinobi-pw-profile-template) a start of its own makes one first
  *  (makeTemplate: an empty window without extensions, the welcome dialog dismissed), and every start copies it into its fresh profile
  *  and needs no dialog (about 10 s less); nothing of a check's start goes into the template. { monoDebug: true } adds Mono Debug (linkMonoDebug). `workspaceTrust` leaves workspace trust on (no --disable-workspace-trust);
- *  a `folder` of null starts an empty window (args can name a file to open instead). */
-export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false, makingTemplate = false } = {}) {
+ *  a `folder` of null starts an empty window (args can name a file to open instead). `executable`: another editor's executable (the
+ *  chain's launch.executable, VSCodium) instead of CODE_EXECUTABLE / Code - OSS. */
+export async function launch({ work, folder }, { csharp = false, microsoftOnly = false, monoDebug = false, userSettings = {}, args = [], extensionPath = repo, env = {}, workspaceTrust = false, makingTemplate = false, executable } = {}) {
     startWatchdog();
     // run-check.mjs: what names this folder belongs to the run, killed with it when the budget ends (also what left the check's process
     // tree, as Aspire's DCP and its services)
@@ -140,7 +141,7 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
     // CODE_EXECUTABLE: a VS Code build's own executable (CI downloads one with ci-download-vscode.mjs); otherwise Code - OSS as Electron plus its main script
     // macOS: the login keychain for a HOME the launch gives VS Code (home.mjs)
     if (env.HOME) provideKeychain(env.HOME);
-    const code = process.env.CODE_EXECUTABLE;
+    const code = executable ?? process.env.CODE_EXECUTABLE;
     const app = await electron.launch({
         executablePath: code ?? process.env.ELECTRON_BIN ?? '/usr/lib/electron42/electron',
         args: [
@@ -160,8 +161,8 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             // The shells agents run checks from suppress dotnet watch's browser (DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1, so a `dotnet watch`
             // on the command line cannot reach the desktop's browser); in the check the stand-ins below take the URL, and check-dotnet-watch
             // expects it ("the browser was opened" failed on SDK 11 for that alone, 2026-12-23; #183)
-            // A check with a stand-in of its own keeps it (check-startup-profiles and check-aspire record the URL the browser gets: their
-            // xdg-open is in the first PATH folder, check-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
+            // A check with a stand-in of its own keeps it (S-startup-profiles and check-aspire record the URL the browser gets: their
+            // xdg-open is in the first PATH folder, S-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
             // first took their URLs, "the browser gets ..." failed on Linux)
             // (env.PATH: a launch's own PATH, such as the chain's chapter 7 with another .NET SDK first; the stand-ins still come first)
             ...env,
@@ -234,11 +235,15 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
 
 /** Installs an extension (ID or .vsix) into the test profile (its own extensions and user data folders, never the user's) with the CLI of the
  *  VS Code under test: CODE_EXECUTABLE (CI, Microsoft's VS Code: the Marketplace) or Code - OSS (Open VSX). Call before launch().
- *  `force`: also an older version over a newer one (a downgrade) */
-export async function installExtension({ work }, extension, { force = false } = {}) {
+ *  `force`: also an older version over a newer one (a downgrade); `executable`: another editor's (VSCodium), whose CLI is in its bin folder */
+export async function installExtension({ work }, extension, { force = false, executable } = {}) {
     const target = ['--install-extension', extension, ...(force ? ['--force'] : []), '--extensions-dir', join(work, 'extensions'), `--user-data-dir=${join(work, 'profile')}`];
     // No VSCODE_* of the shell this runs in: VSCODE_IPC_HOOK_CLI would hand the command to the editor that owns that terminal
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^VSCODE_|^ELECTRON_RUN_AS_NODE$/.test(k)));
+    if (executable) {
+        execFileSync(editorCli(executable), target, { stdio: 'inherit', shell: process.platform === 'win32', env });
+        return;
+    }
     if (process.env.CODE_EXECUTABLE) {
         const { resolveCliArgsFromVSCodeExecutablePath } = await import('@vscode/test-electron');
         const [cli] = resolveCliArgsFromVSCodeExecutablePath(process.env.CODE_EXECUTABLE);
@@ -248,4 +253,12 @@ export async function installExtension({ work }, extension, { force = false } = 
     const main = process.env.CODE_MAIN ?? '/usr/lib/code/code.mjs';
     execFileSync(process.env.ELECTRON_BIN ?? '/usr/lib/electron42/electron', [join(main, '..', 'out/cli.js'), main, ...target],
         { stdio: 'inherit', env: { ...env, ELECTRON_RUN_AS_NODE: '1' } });
+}
+
+/** The CLI of an editor built like VS Code (VSCodium: bin/codium, Positron: bin/positron; macOS: in the app's Resources), as check-vscodium.mjs finds it */
+export function editorCli(executable) {
+    const bin = process.platform === 'darwin' ? join(dirname(executable), '..', 'Resources', 'app', 'bin') : join(dirname(executable), 'bin');
+    const name = readdirSync(bin).find(file => process.platform === 'win32' ? /\.cmd$/.test(file) : !/\./.test(file));
+    if (!name) throw new Error(`no CLI in ${bin}`);
+    return join(bin, name);
 }

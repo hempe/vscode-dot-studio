@@ -8,7 +8,7 @@
 // files with wrong namespaces, Legacy/Old.cs, Coupon.cs, the tools solution folder) is written by a setup step before the step with
 // the image and taken out again by a clean-up step after it, so the steps after them see the plain sample.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { below, collapseAll, csharpSettled, editorText, focusedRow, fresh, isOpen, json, names, openToSrc, quickOpen, rowNames } from '../steps-lib.mjs';
+import { below, collapseAll, csharpSettled, editorText, focusedRow, fresh, isOpen, json, names, openToSrc, quickOpen, rowNames, debugOutput, sampleText } from '../steps-lib.mjs';
 
 /**
  * Type-to-find in the Solution Explorer (as a person navigates, and as capture.sh's scene did): types the name and waits until its row
@@ -57,7 +57,8 @@ const CORE_PROJECT = 'src/Shop.Core/Shop.Core.csproj';
 const removeLine = /<Compile Remove="Legacy\\Old\.cs" \/>/;
 const COUPON = 'namespace Shop.Core;\n\npublic record Coupon(string Code, decimal Percent);\n';
 /** A file of the sample as the repository has it (what a clean-up step puts back) */
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/scripts/screenshots/sample/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 /** The C# files of the sample's projects (paths in the workspace), without bin and obj: a sync also edits the files that use a namespace */
 const sampleSources = ctx => {
     const root = `${ctx.L.repo}/scripts/screenshots/sample`;
@@ -133,7 +134,7 @@ export default {
             expect: [{
                 id: '2.2/outputs',
                 check: async ctx => {
-                    const outputs = ['src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll', 'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll'];
+                    const outputs = [debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Core', 'Shop.Core'), debugOutput('src/Shop.Api', 'Shop.Api'), debugOutput('tests/Shop.Core.Tests', 'Shop.Core.Tests')];
                     const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 540, 2000);
                     return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                 },
@@ -302,8 +303,8 @@ export default {
                 id: '2.9/only-the-solution',
                 check: async ctx => {
                     const tree = await ctx.tree();
-                    const ok = await ctx.waitFor(async () => json((await names(tree)).slice(1)) === '["Contoso"]' && await focusedRow(tree) === 'Contoso', 15, 200);
-                    return { ok, detail: `${json(await names(tree))}, focused ${await focusedRow(tree)}` };
+                    const ok = await ctx.waitFor(async () => json(await rowNames(tree)) === '["Contoso"]' && await focusedRow(tree) === 'Contoso', 15, 200);
+                    return { ok, detail: `${json(await rowNames(tree))}, focused ${await focusedRow(tree)}` };
                 },
             }],
         },
@@ -385,6 +386,11 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 writeFiles(ctx, SYNC_FILES);
+                // Shop.Core.csproj written again (the same text): the C# server reloads the project and takes the new files in. On Windows it
+                // never noticed the two new files by itself (CI 51688738663: Shipment.cs stayed a miscellaneous file of the server's
+                // FileBasedProgramsProjectSystem for 4 minutes, Shop.Core was not reloaded, so neither IDE0130 nor its fix came); a change of
+                // the project file itself it does notice (as the restore's project.assets.json). On Linux it reloads either way.
+                writeFileSync(ctx.at(CORE_PROJECT), readFileSync(ctx.at(CORE_PROJECT), 'utf8'));
                 await quickOpen(ctx, 'src/Shop.Core/Orders/Shipment.cs');
                 const tree = await ctx.tree();
                 await openToSrc(ctx, tree);
@@ -432,14 +438,15 @@ export default {
                 {
                     id: '2.13/namespace-changed',
                     check: async ctx => {
-                        const { ok, text } = await ctx.file('src/Shop.Core/Orders/Shipment.cs', /^namespace Shop\.Core\.Orders;$/m, 30);
+                        // (\r?: the server writes the file again with the system's line ends, CRLF on Windows)
+                        const { ok, text } = await ctx.file('src/Shop.Core/Orders/Shipment.cs', /^namespace Shop\.Core\.Orders;\r?$/m, 30);
                         return { ok, detail: text };
                     },
                 },
                 {
                     id: '2.13/using-follows',
                     check: async ctx => {
-                        const { ok, text } = await ctx.file('src/Shop.Core/Pricing/ShippingCost.cs', text => /^using Shop\.Core\.Orders;$/m.test(text) && !/Legacy/.test(text), 30);
+                        const { ok, text } = await ctx.file('src/Shop.Core/Pricing/ShippingCost.cs', text => /^using Shop\.Core\.Orders;\r?$/m.test(text) && !/Legacy/.test(text), 30);
                         return { ok, detail: text };
                     },
                 },
