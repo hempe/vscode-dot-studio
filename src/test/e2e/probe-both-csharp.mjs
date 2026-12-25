@@ -64,7 +64,7 @@ const exthostLog = () => {
 
 for (let start = 1; start <= STARTS; start++) {
     console.log(`\n=== start ${start} (${process.env.CODE_EXECUTABLE ? 'CODE_EXECUTABLE' : 'Code - OSS'}) ===`);
-    const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'] });
+    const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic', `--extensionDevelopmentPath=${join(import.meta.dirname, 'probe-both-csharp-ext')}`] });
     const root = app.process().pid;
     const waitFor = async (condition, seconds) => {
         for (let i = 0; i < seconds * 2; i++) {
@@ -123,10 +123,16 @@ for (let start = 1; start <= STARTS; start++) {
         }
         const log = exthostLog();
         const lines = log.split('\n').filter(l => /csharp|coreclr|DebugAdapter|already exists/i.test(l) && /activat|fail|error|already|register/i.test(l));
+        const stateFile = join(work, 'probe-state.jsonl');
+        console.log(`probe-state.jsonl:\n  ${(existsSync(stateFile) ? readFileSync(stateFile, 'utf8') : '').trim().split('\n').join('\n  ')}`);
+        rmSync(stateFile, { force: true });
         console.log(`exthost.log (C# lines):\n  ${lines.map(l => l.slice(0, 300)).join('\n  ')}`);
     } catch (error) {
         console.log(`ERROR ${error?.stack ?? error}`);
     } finally {
+        // PROBE_CLOSE_EDITORS=1: no C# file open at the next start (the C# extensions then start by workspaceContains, not onLanguage:csharp)
+        if (process.env.PROBE_CLOSE_EDITORS === '1') await runCommand(win, 'View: Close All Editors').catch(() => {});
+        await win.waitForTimeout(1000);
         await app.close().catch(() => {});
     }
 }
