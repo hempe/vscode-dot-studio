@@ -161,6 +161,7 @@
   "command.shinobi.solutionExplorer.updateOpenApiReference.title": "Update OpenAPI Reference",
   "command.shinobi.solutionExplorer.updatePackage.title": "Update...",
   "command.shinobi.solutionExplorer.updateServiceReference.title": "Update Service Reference",
+  "command.shinobi.solutionExplorer.updateToLatestVersion.title": "Update to Latest Version",
   "command.shinobi.solutionExplorer.viewOpenApiGeneratedCode.title": "View Generated Code",
   "command.shinobi.startupProjects.open.title": "Configure Startup Projects...",
   "config.shinobi.build.emitGeneratedFiles.markdownDescription": "Builds started by this extension write what source generators produce (`EmitCompilerGeneratedFiles`), so *Dependencies > Analyzers* can show it. Off: builds write nothing extra and generators show no files.",

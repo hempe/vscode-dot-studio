@@ -5,6 +5,7 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 - Right-click a **project** (or its Dependencies / Packages node) > **Manage NuGet Packages...**: packages of that project.
 - Right-click the **solution** > **Manage NuGet Packages...**: packages of all projects, with the Consolidate tab.
 - Right-click a **package** under Dependencies > Packages > **Update...**: the project's manager on the Updates tab with that package selected (on Installed when it has no update), as in Visual Studio. A manager that is already open goes to the package.
+- Right-click a **package** > **Update to Latest Version**: updates it in one step, without opening the manager. See [Update to Latest Version](#update-to-latest-version).
 - .NET tools (`dotnet ef`, `dotnet csharpier`) have their own tab with the same lists: right-click the solution > **Manage .NET Tools...**, see [.NET Tools](dotnet-tools.md).
 
 ## Tabs
@@ -102,6 +103,24 @@ The lists show the versions as they are again.
 **Transitive packages:** Install makes one a direct reference, e.g. to pin a newer version with a security fix. They have no Uninstall, since only the package that brings them in can be removed.
 
 In Solution Explorer, [Dependencies > Packages](solution-explorer.md#dependencies) shows the same tree under each package.
+
+## Update to Latest Version
+
+Right-click a package under a project's Dependencies > Packages > **Update to Latest Version** to update it without opening the manager ([#89](https://github.com/hempe/vscode-dot-studio/issues/89)).
+
+Which version it takes:
+
+- **The newest stable version** on the package's sources, the same version the manager's Updates tab offers.
+- **The newest prerelease** instead, when the project already uses a prerelease of the package (as if Include prerelease were ticked).
+- **The newest version inside a range** the project writes, such as `[4.0,5.0)`. An exact version (Block Updates, `[4.1.0]`) is left alone; the message says how to allow updates again.
+- With [Package Source Mapping](#package-sources-and-package-source-mapping), only the sources mapped to the package are asked.
+
+It installs that version the way the manager's Update does:
+
+- A project without Central Package Management gets `dotnet add package` with that version.
+- With [Central Package Management](#central-package-management) the version in `Directory.Packages.props` (or a `VersionOverride`) changes. When that central version is shared by other projects, it asks first and names them, with **Set for This Project Only** as the alternative.
+
+A notification shows the progress, with **Cancel**, and then says what it did: *Updated Serilog to 4.0.0 in Api.* When the package is already at its newest version, it says so and changes nothing.
 
 ## In project files
 

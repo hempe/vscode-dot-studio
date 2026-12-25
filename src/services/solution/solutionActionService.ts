@@ -322,6 +322,13 @@ export class SolutionActionService {
                 }
                 break;
 
+            case 'updateToLatestVersion':
+                // #89: without the manager, the newest version the package's sources have
+                if (nodeId.type === 'dependency') {
+                    await (await features.updateToLatest()).updateToLatest(nodeId.path, nodeId.name);
+                }
+                break;
+
             case 'addSolutionFolder':
                 await handleAddSolutionFolder(nodeId);
                 break;

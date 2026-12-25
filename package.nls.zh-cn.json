@@ -161,6 +161,7 @@
   "command.shinobi.solutionExplorer.updateOpenApiReference.title": "更新 OpenAPI 引用",
   "command.shinobi.solutionExplorer.updatePackage.title": "更新...",
   "command.shinobi.solutionExplorer.updateServiceReference.title": "更新服务引用",
+  "command.shinobi.solutionExplorer.updateToLatestVersion.title": "更新到最新版本",
   "command.shinobi.solutionExplorer.viewOpenApiGeneratedCode.title": "查看生成的代码",
   "command.shinobi.startupProjects.open.title": "配置启动项目...",
   "config.shinobi.build.emitGeneratedFiles.markdownDescription": "由本扩展启动的生成会将源生成器生成的内容写出（`EmitCompilerGeneratedFiles`），以便*依赖项 > 分析器*可以显示它。关闭：生成不会写出额外内容，生成器也不显示文件。",

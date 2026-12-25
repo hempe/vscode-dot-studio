@@ -28,6 +28,7 @@ export const lazyFeatures: string[] = [
     'webview/providers/NuGetCustomEditorProvider.ts',
     'services/nuget/nugetManagerService.ts',
     'services/nuget/projectFileNuGet.ts',
+    'services/nuget/updateToLatest.ts',
     'services/nuget/nugetV3Service.ts',
     'webview/providers/ResxEditorProvider.ts',
     'services/testing/testExplorer.ts',

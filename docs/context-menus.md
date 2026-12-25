@@ -448,6 +448,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 | Command | Key | What it does |
 |---|---|---|
 | Update... |  | Opens the NuGet Package Manager at the package: on Updates with it selected, or on Installed when it has no update (Visual Studio's Update... on a package). |
+| Update to Latest Version |  | Updates the package to its newest version on the package sources without opening the NuGet Package Manager: the newest stable one, or the newest prerelease when the project uses a prerelease of it, inside a version range the project writes. With Central Package Management it changes the version in `Directory.Packages.props` (asking first when that changes other projects too). An exact version (Block Updates) is left alone. |
 
 ## Package a package depends on
 

@@ -67,6 +67,7 @@ jest.mock('../../../../webview/providers/FilePropertiesPanel', () => ({ FileProp
 jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewProjectWizard: mockRecordWithContext('openNewProjectWizard') }));
 jest.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: mockRecord('runCodeCleanup') }));
 jest.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
+jest.mock('../../../../services/nuget/updateToLatest', () => ({ updateToLatest: mockRecord('updateToLatest') }));
 jest.mock('../../../../services/templates/templateService', () => ({
     projectForPath: (p: string) => p.startsWith('/repo/App/') ? '/repo/App/App.csproj' : undefined,
 }));
@@ -237,6 +238,12 @@ describe('each action reaches the handler that does it, with the node it was cho
     it("Update... on a package opens the project's NuGet manager at that package", async () => {
         await run('updatePackage', dependency);
         expect(mockUi.commands).toEqual([['shinobi.openNuGetManager', project, { packageId: 'Serilog' }]]);
+    });
+
+    it('Update to Latest Version on a package updates it in its project, without the manager (#89)', async () => {
+        await run('updateToLatestVersion', dependency);
+        expect(mockCalls).toEqual([['updateToLatest', project, 'Serilog']]);
+        expect(mockUi.commands).toEqual([]);
     });
 
     it('Exclude From Project and Include In Project change the membership the right way round', async () => {

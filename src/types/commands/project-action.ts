@@ -294,7 +294,7 @@ export declare type RemoveFromProjectActionCmd = {
 }
 
 export declare type UpdatePackageActionCmd = {
-    readonly action: 'updatePackage';
+    readonly action: 'updatePackage' | 'updateToLatestVersion';
     readonly nodeId: NodeIdString;
 }
 
@@ -663,6 +663,7 @@ export const isProjectAction: Check<ProjectActionCmd> = is.variants<ProjectActio
     addExistingItemBelow: onNode,
     removeFromProject: onNode,
     updatePackage: onNode,
+    updateToLatestVersion: onNode,
     addExistingItemAsLink: onNode,
     startNewInstance: onNode,
     startWithoutDebugging: onNode,

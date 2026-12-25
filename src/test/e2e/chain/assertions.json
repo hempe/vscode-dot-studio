@@ -2873,6 +2873,24 @@
         "nuget-update-from-tree:no second manager tab"
       ]
     },
+    "nuget-update-to-latest": {
+      "file": "src/test/e2e/check-nuget-update-to-latest.mjs",
+      "ids": [
+        "nuget-update-to-latest:before: Legacy shows Polly (8.0.0) and Humanizer.Core (3.0.0-beta.1)",
+        "nuget-update-to-latest:Legacy.csproj gets Version=\"8.2.0\" (not the prerelease 9.0.0-beta.1)",
+        "nuget-update-to-latest:it says so",
+        "nuget-update-to-latest:the tree shows Polly (8.2.0)",
+        "nuget-update-to-latest:it says Polly 8.2.0 is the latest version",
+        "nuget-update-to-latest:Legacy.csproj is not changed",
+        "nuget-update-to-latest:Legacy.csproj gets Version=\"3.0.0-beta.2\"",
+        "nuget-update-to-latest:the tree shows Humanizer.Core (3.0.0-beta.2)",
+        "nuget-update-to-latest:App shows Serilog (3.1.1)",
+        "nuget-update-to-latest:the confirmation names OptOut",
+        "nuget-update-to-latest:Directory.Packages.props: Serilog 4.0.0",
+        "nuget-update-to-latest:App.csproj gets no version",
+        "nuget-update-to-latest:the tree shows Serilog (4.0.0) in App"
+      ]
+    },
     "offline-feeds": {
       "file": "src/test/e2e/check-offline-feeds.mjs",
       "ids": [
