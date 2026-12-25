@@ -437,7 +437,15 @@ export default {
                 console.log(`      sessions: ${JSON.stringify(sessions)}`);
                 ctx.record('two-debug-sessions-one-per-project', sessions.length === 2 && sessions.some(n => n.includes('Shop.Web')) && sessions.some(n => n.includes('Shop.Cli')), JSON.stringify(sessions));
                 if (csharp === 'open-vsx') {
+                    // the Debug Console shows the focused session's output: Shop.Cli's session picked in the debug toolbar, Shop.Web's again after
+                    const focusSession = async name => {
+                        const options = await win.locator('.debug-toolbar select option').allInnerTexts().catch(() => []);
+                        const index = options.findIndex(o => o.includes(name));
+                        if (index >= 0) await win.locator('.debug-toolbar select').first().selectOption({ index }).catch(() => {});
+                    };
+                    await focusSession('Shop.Cli');
                     ctx.record('netcoredbg-shop-cli-s-output-is', await s.waitFor(async () => (await s.debugConsole('SHOP-CLI-STARTED')).includes('SHOP-CLI-STARTED'), 20), await s.debugConsole(''));
+                    await focusSession('Shop.Web');
                 } else ctx.record('netcoredbg-shop-cli-s-output-is', true, 'Microsoft\'s debugger: a netcoredbg assertion (the old check ran it only with CSHARP=open-vsx)');
                 // Continue: Shop.Web listens; Shop.Cli's breakpoint never stops it
                 await s.key('F5');
