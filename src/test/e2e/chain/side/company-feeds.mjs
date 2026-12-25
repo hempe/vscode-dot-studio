@@ -710,10 +710,12 @@ const CREDENTIALS = [
             const { text } = lib;
             // An http:// feed on another machine (feed.test, reached through VS Code's http.proxy) that wants Basic credentials, with a ClearTextPassword
             // and allowInsecureConnections: the credentials are not sent (security review D2), the message names the feed, no plugin is asked
-            const proxy = keep(ctx, await startPlainProxy());
+            let proxy;
             const { feed, pluginLog } = await credentialPart(ctx, 'http', 'me', 'http-pat', { FAKE_PLUGIN_MODE: 'token' }, {
                 feedOptions: { origin: port => `http://feed.test:${port}` },
                 before: async feed => {
+                    // started here: the part's start stops every server of the step before (closeFeeds)
+                    proxy = keep(ctx, await startPlainProxy());
                     await writeWhenFree(ctx, NUGET_CONFIG, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Secret" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n  <packageSourceCredentials>\n    <Secret>\n      <add key="Username" value="me" />\n      <add key="ClearTextPassword" value="http-pat" />\n    </Secret>\n  </packageSourceCredentials>\n</configuration>\n`);
                     // VS Code's http.proxy (the user settings; the runner writes the mark's back after the detour)
                     const file = join(ctx.ws.work, 'profile', 'User', 'settings.json');
@@ -727,7 +729,9 @@ const CREDENTIALS = [
             ctx.record('it-mentions-allowinsecureconnections-and-https', !!told && /allowInsecureConnections[\s\S]*https:\/\//.test(await told.innerText()));
             ctx.record('and-offers-open-nuget-config-no', !!told && await told.getByRole('button', { name: 'Open NuGet.Config' }).count() > 0
                 && await told.getByRole('button', { name: 'Sign In' }).count() === 0 && await told.getByRole('button', { name: /Enter (New )?Token/ }).count() === 0);
-            const extension = feed.requests.filter(r => !/NuGet/i.test(r.agent ?? ''));
+            const ofExtension = () => feed.requests.filter(r => !/NuGet/i.test(r.agent ?? ''));
+            await ctx.waitFor(() => ofExtension().length > 0, 30);
+            const extension = ofExtension();
             ctx.record('the-extension-asked-the-feed-through', extension.length > 0, JSON.stringify(feed.requests.slice(0, 6)));
             // dotnet's own requests (NuGet's User-Agent: a restore with allowInsecureConnections sends them, NuGet's choice) are not the extension's
             ctx.record('the-feed-got-no-authorization-header', extension.every(r => r.authorization === undefined), JSON.stringify(extension.filter(r => r.authorization).slice(0, 4)));
