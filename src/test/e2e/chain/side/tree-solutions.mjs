@@ -31,8 +31,9 @@ export default {
                 doc: 'docs/configuration-manager.md',
             },
             run: async ctx => {
+                // Contoso loaded first: with two solutions in the folder at the start the extension asks which one to open
+                if (!await ctx.waitFor(async () => await rootRow(ctx) === 'Contoso', 60)) throw new Error(`before Other.slnx: the tree's root is "${await rootRow(ctx)}"`);
                 writeFileSync(ctx.at('Other.slnx'), OTHER);
-                if (!await ctx.waitFor(async () => await rootRow(ctx) === 'Contoso', 60)) throw new Error(`the tree's root is ${await rootRow(ctx)}`);
                 await ctx.L.runCommand(ctx.win, '.NET: Configuration Manager...');
                 ctx.state.cm = await ctx.L.findFrame(ctx.win, /Configuration Manager[\s\S]*Project contexts/, 40);
                 ctx.record('configuration-manager-on-contoso', !!ctx.state.cm && await ctx.waitFor(async () => /Shop\.Web/.test(await bodyText(ctx.state.cm)), 20),
