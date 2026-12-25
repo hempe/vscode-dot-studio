@@ -466,7 +466,7 @@ const GLOBAL_UNINSTALL = [
             ctx.record('two-packages-ticked', await until(win, async () => {
                 for (const id of ids) {
                     const box = packageRow(manager, id).getByRole('checkbox');
-                    if (!await box.isChecked({ timeout: 1000 })) await box.evaluate(e => e.click());
+                    if (!await box.isChecked({ timeout: 1000 })) await box.evaluate(e => e.click(), undefined, { timeout: 1000 });
                 }
                 return /Update Selected \(2\)/.test(await text(manager)) && (await Promise.all(ids.map(id => packageRow(manager, id).getByRole('checkbox').isChecked({ timeout: 1000 })))).every(Boolean);
             }, 30), (await text(manager)).slice(0, 600));

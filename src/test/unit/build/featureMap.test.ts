@@ -129,7 +129,7 @@ describe('npm run affected', () => {
     it('a helper module of lib.mjs selects the checks that use its helpers, not every check', () => {
         const checks = files.filter(affected.isCheck);
         const nuget = select('src/test/e2e/lib/nuget.mjs');
-        expect(nuget.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-nuget-sources.mjs', 'src/test/e2e/check-nuget-advisories.mjs']));
+        expect(nuget.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-offline-feeds.mjs', 'src/test/e2e/check-nuget-advisories.mjs']));
         expect(nuget.checks).not.toContain('src/test/e2e/check-drag-drop.mjs');
         // probe-big-solution.mjs uses startFeed but is no helper library (nothing imports it): not the Solution Explorer's checks
         expect(nuget.checks).not.toContain('src/test/e2e/check-watchers-paths.mjs');
@@ -138,10 +138,9 @@ describe('npm run affected', () => {
         expect(nuget.unmapped).toEqual([]);
         const drag = select('src/test/e2e/lib/drag.mjs');
         // the drag and drop checks moved into the chain (S-drag-drop); no check left uses drag.mjs
-        expect(drag.checks).not.toContain('src/test/e2e/check-nuget-sources.mjs');
+        expect(drag.checks).not.toContain('src/test/e2e/check-nuget-advisories.mjs');
         expect(drag.jest).toEqual(expect.arrayContaining(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/e2e/lib.test.ts']));
-        // through a helper library: cpm-lib.mjs uses startFeed, check-cpm-global-uninstall.mjs only imports cpm-lib.mjs's helpers
-        expect(nuget.checks).toContain('src/test/e2e/check-cpm-global-uninstall.mjs');
+        // (through a helper library: cpm-lib.mjs's last check moved into the chain, S-cpm)
         // a module that another module uses selects that one's users too: menus.mjs uses tree.mjs's rowByName
         expect(select('src/test/e2e/lib/tree.mjs').checks).toEqual(expect.arrayContaining(select('src/test/e2e/lib/menus.mjs').checks));
     });

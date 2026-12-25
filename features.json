@@ -596,7 +596,6 @@
       "checks": [
         "src/test/e2e/check-nuget-*.mjs",
         "src/test/e2e/lib-nuget-advisories.mjs",
-        "src/test/e2e/check-cpm-*.mjs",
         "src/test/e2e/cpm-lib.mjs",
         "src/test/e2e/check-offline-feeds.mjs"
       ],

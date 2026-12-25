@@ -438,7 +438,7 @@ export default {
                 const tabs = async () => manager ? (await manager.getByRole('tab').allInnerTexts()).join(', ') : 'no manager';
                 // At once (the lists of the last time, read with the setting on, are shown first: #213) and once the new lists are in
                 const atOnce = await tabs();
-                await ctx.waitFor(async () => !/Showing the last result/.test(await manager.locator('body').innerText()), 90);
+                await ctx.waitFor(async () => !/Showing the last result/.test(await manager.locator('body').innerText({ timeout: 1000 }).catch(() => 'Showing the last result')), 90);
                 const later = await tabs();
                 ctx.record('with-the-setting-off-there-is-no-sources-tab', !!manager && ![atOnce, later].some(t => /Sources/.test(t)), `tabs at once: ${atOnce}; with the new lists: ${later}`);
                 await fresh(ctx);
