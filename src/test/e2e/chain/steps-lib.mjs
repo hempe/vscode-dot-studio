@@ -54,6 +54,20 @@ export async function openToSrc(ctx, tree, root = 'Contoso') {
 }
 
 /**
+ * The focus back in the workbench when a webview tab holds it (found by P6: once a Properties webview has the focus, Ctrl+Shift+P no
+ * longer reaches the workbench, so every palette command after it timed out, CI 51715702485 5.3-5.10): the side bar's pane header takes
+ * it, else the active activity bar item, else a click on the active tab. Does nothing while the workbench has the focus.
+ */
+export async function unstick(ctx) {
+    const lost = () => ctx.win.evaluate(() => document.activeElement === document.body || document.activeElement?.tagName === 'IFRAME' || !!document.activeElement?.closest('.webview')).catch(() => true);
+    if (!await lost()) return;
+    const header = ctx.win.locator('.part.sidebar .pane-header').first();
+    if (await header.isVisible().catch(() => false)) await header.focus().catch(() => {});
+    if (await lost()) await ctx.win.locator('.part.activitybar .action-item.checked a, .part.activitybar .action-item.checked .action-label').first().focus().catch(() => {});
+    if (await lost()) await ctx.win.locator('.tabs-container .tab.active').first().click().catch(() => {});
+}
+
+/**
  * capture.sh's scene_start and reset: a menu or question left open closed (Escape), every editor closed without saving, the
  * notifications cleared
  */
@@ -62,6 +76,8 @@ export async function fresh(ctx) {
     await win.keyboard.press('Escape');
     await win.keyboard.press('Escape');
     if (await win.locator('.tabs-container .tab').count() > 0) {
+        // a palette command: the focus out of a webview first (unstick)
+        await unstick(ctx);
         await L.runCommand(win, 'View: Close All Editors');
         const save = await L.modal(win, 2);
         if (save) await save.press(save.buttons.find(b => /Don't Save/i.test(b)) ?? save.buttons.at(-1));
