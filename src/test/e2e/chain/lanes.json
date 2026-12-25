@@ -8,7 +8,8 @@
     "`measured`: the step minutes (the sum of each step's /run seconds) of runs 51665817193 (Linux 34.9 min, Windows 41.0 min in all)",
     "and estimates (est) from the step budgets for chapters not in that run; the integrator rewrites budgets after each Windows run.",
     "S-tree-* and S-fsharp-order (P2): step minutes of the package's Linux runs and of Windows run 51699360391 (commit 8b0cf7d2).",
-    "windowsLaneWall and the Windows step minutes of the main chapters and side tours: run 51705131348 (commit 85b1fc48)."
+    "windowsLaneWall and the Windows step minutes of the main chapters and side tours: run 51705131348 (commit 85b1fc48).",
+    "Chapters 9 and 11, S-chinese and S-refactorings: Linux step minutes of P12's runs af6d86ef and d75ffc5b."
   ],
   "start": {
     "name": "start",
@@ -61,13 +62,24 @@
       }
     },
     {
-      "name": "9-11",
-      "chapters": "9,11",
+      "name": "9",
+      "chapters": "9",
+      "budget": {
+        "linux": 20,
+        "windows": 30,
+        "macos": 35
+      },
+      "why": "chapter 9 with check-code-cleanup, refactorings-load, rename-symbol-file and the real-solution part (P12): 5.2 step minutes on Linux"
+    },
+    {
+      "name": "11",
+      "chapters": "11",
       "budget": {
         "linux": 40,
-        "windows": 25,
-        "macos": 50
-      }
+        "windows": 60,
+        "macos": 70
+      },
+      "why": "chapter 11 with ui-polish's detours and 11b's review fixes (P12): 15.5 step minutes on Linux; with 9 in one lane over 20"
     },
     {
       "name": "side",
@@ -77,7 +89,7 @@
         "windows": 40,
         "macos": 50
       },
-      "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
+      "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-microsoft-csharp"
     },
     {
       "name": "tree",
@@ -88,6 +100,16 @@
         "macos": 55
       },
       "why": "P2's Solution Explorer side tours (the old tree checks): about 19 step minutes on Windows (run 51699360391), 13 on Linux; in the side lane they would have pushed it from 18 to about 40 of its 40 minutes"
+    },
+    {
+      "name": "chinese-refactorings",
+      "chapters": "S-chinese,S-refactorings",
+      "budget": {
+        "linux": 35,
+        "windows": 55,
+        "macos": 65
+      },
+      "why": "P12's S-chinese (all of check-chinese, 9.8 step minutes on Linux) and S-refactorings (the refactor-* checks, 5.7): together they would have doubled the side lane"
     },
     {
       "name": "open-vsx-csharp",
@@ -114,16 +136,16 @@
       "6": 1.3,
       "7": 3.7,
       "8": 6.4,
-      "9": 2.6,
+      "9": 5.2,
       "10": "est 4",
-      "11": "est 10",
+      "11": 15.5,
       "S-any-project-types": 0.4,
       "S-temporary-solution": 0.4,
       "S-fsharp-order": 0.4,
       "S-ef6": 0.4,
       "S-code-coverage": 2.9,
       "S-test-frameworks": 1,
-      "S-chinese": "est 6",
+      "S-chinese": 9.8,
       "S-microsoft-csharp": "est 4",
       "S-open-vsx-csharp": "est 4",
       "S-tree-basics": 2.1,
@@ -131,7 +153,8 @@
       "S-tree-menus": 2.5,
       "S-tree-port": 4.1,
       "S-tree-review": 3.4,
-      "S-tree-solutions": 0.2
+      "S-tree-solutions": 0.2,
+      "S-refactorings": 5.7
     },
     "windows": {
       "1": 0.7,
