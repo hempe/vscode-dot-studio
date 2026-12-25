@@ -33,14 +33,18 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
 
-On CI (by hand, for a system we don't have locally): `.github/workflows/chain.yml` runs it in one job per system, chapters 1-11 and
-every side tour but `S-open-vsx-csharp` by default (installed beside Microsoft's, the Open VSX C# extension would be linked into every
-chapter), and keeps `CHAIN_OUT` (with the run's output) as the artifact `chain-<os>`. It sets `PW_TFM=net10.0`: the
-steps name the sample's `net10.0` outputs, and without it `frameworks.mjs` moves the copies onto the runner SDK's `net11.0` (a machine
-whose .NET 11 runtime can't be debugged, such as Arch's, falls back to net10.0 anyway). On Windows it sets the screen to 1920x1080 (at
-1024x768 the Solution Explorer's toolbar hides buttons the steps click). Until that file is on master,
-a branch starts it through the Playwright checks workflow: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
-os=windows-latest` (`checks=chain:3,7` for some chapters). DEVELOPER.md, "CI", has the rest.
+On CI: `.github/workflows/chain.yml` runs it for every pull request into master and every push to master, on Linux and Windows, in
+lanes (`lanes.json`, turned into the job matrix by `lanes.mjs`): a start job per system runs chapters 1-2 and keeps chapter 2's
+checkpoint as an artifact, each lane downloads it and runs its chapters in a job of its own (`3,10`, `4,5,6`, `7`, `8`, `9,11`, the
+side tours, and `S-open-vsx-csharp` in a job that installs only the Open VSX C# extension). A new main chapter needs a lane in
+`lanes.json` (`chainLanes.test.ts` fails without one); a new side tour goes to the lane with `rest: true` until the lanes are re-packed.
+Chapter 7's lane sets `PW_TFM=net10.0` (the steps debug a net10.0 app, #132); with another framework the checkpoint key differs, so that
+lane makes chapter 2 itself first. Every other lane runs on the SDK's framework (`appFramework()`), like the checks. On Windows the
+screen is 1920x1080 (at 1024x768 the Solution Explorer's toolbar hides buttons the steps click). Each lane keeps `CHAIN_OUT` as the
+artifact `chain-<os>-<lane>`; a last job lists the failed assertions per lane and runs `chain:status` over all summaries. By hand
+(`workflow_dispatch`, or from a branch before the file is on master: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
+os=windows-latest`) it runs the lanes for one system, or with `chapters` (`checks=chain:3,7`) one job with those. DEVELOPER.md, "CI",
+has the rest.
 
 The output has one line per event: `CHAPTER`, `STEP`, `PASS`/`FAIL`/`NOT RUN` per assertion, `RESET`, `RESTART`, `RESTORE`,
 `CHECKPOINT`, then `SUMMARY` and the path of `summary.json` (step, assertion, result, seconds, detail, screenshot). The exit code is 1
