@@ -2,9 +2,9 @@
 // can pick the tests a change needs. A new file outside every feature's globs fails here: add it to its feature (or to core).
 import * as path from 'path';
 
-interface Feature { files?: string[]; jest?: string[]; checks?: string[] }
-interface FeatureMap { hubs: { files: string[]; smoke: { jest: string[]; checks: string[] } }; features: Record<string, Feature> }
-interface Selection { features: string[]; jest: string[]; checks: string[]; smoke: boolean; unmapped: string[] }
+interface Feature { files?: string[]; jest?: string[]; checks?: string[]; chain?: string[] }
+interface FeatureMap { hubs: { files: string[]; smoke: { jest: string[]; checks: string[]; chain?: string[] } }; features: Record<string, Feature> }
+interface Selection { features: string[]; jest: string[]; checks: string[]; chain: string[]; smoke: boolean; unmapped: string[] }
 
 const affected = require(path.join(__dirname, '../../../../scripts/affected.js')) as {
     loadMap(): FeatureMap;
@@ -13,6 +13,8 @@ const affected = require(path.join(__dirname, '../../../../scripts/affected.js')
     isJestTest(file: string): boolean;
     isCheck(file: string): boolean;
     matches(file: string, globs: string[] | undefined): boolean;
+    chainIdOf(file: string): string | undefined;
+    chainList(ids: string[]): string;
 };
 
 describe('features.json', () => {
@@ -48,6 +50,30 @@ describe('features.json', () => {
         const helpers = files.filter(file => file.startsWith('src/test/') && !affected.isJestTest(file) && !affected.isCheck(file) && !file.includes('/node_modules/'));
         expect(helpers.filter(file => !inAnyFeature(file, 'files') && !inAnyFeature(file, 'jest') && !inAnyFeature(file, 'checks')
             && !affected.matches(file, map.hubs.files))).toEqual([]);
+    });
+
+    it('every chapter and side tour of the chain is a chain entry of a feature, by the ID its file name gives', () => {
+        // the IDs the chapter modules declare, by file (runner/scenario.mjs loads them without VS Code)
+        const chainDir = path.join(__dirname, '../../e2e/chain');
+        const script = `import { loadScenario } from ${JSON.stringify(require('url').pathToFileURL(path.join(chainDir, 'runner/scenario.mjs')).href)};
+const out = {}; for (const c of await loadScenario(${JSON.stringify(chainDir)})) for (const f of c.files) out[f] = String(c.id);
+process.stdout.write(JSON.stringify(out));`;
+        const declared: Record<string, string> = JSON.parse(require('child_process').execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', env: { ...process.env, CHAIN_SELFTEST: '1' } }));
+        expect(Object.keys(declared).length).toBeGreaterThan(10);
+        const ids = new Set(features.flatMap(feature => feature.chain ?? []));
+        const problems: string[] = [];
+        for (const [file, id] of Object.entries(declared)) {
+            const derived = affected.chainIdOf(`src/test/e2e/chain/${file}`);
+            if (derived !== id) problems.push(`${file}: declares ${id}, its file name gives ${derived}`);
+            if (!ids.has(id)) problems.push(`${file}: ${id} is in no feature's "chain"`);
+        }
+        expect(problems).toEqual([]);
+    });
+
+    it('chain entries are chapter numbers or S-<name>', () => {
+        const bad = Object.entries(map.features).flatMap(([name, feature]) => (feature.chain ?? []).filter(id => !/^(\d+|S-[a-z0-9]+(-[a-z0-9]+)*)$/.test(id)).map(id => `${name}: ${id}`));
+        expect(bad).toEqual([]);
+        expect(map.hubs.smoke.chain).toEqual(['0', '2']);
     });
 
     it('every glob matches a file (no entry left behind by a rename)', () => {
@@ -160,6 +186,18 @@ describe('npm run affected', () => {
             expect(result.checks).toContain('src/test/e2e/check-tree-menus-audit.mjs');
             expect(result.checks.length).toBeLessThan(15);
         }
+    });
+
+    it('the chain: a feature\'s change selects its chapters and side tours, a chapter file itself, the runner and hubs chapters 0 and 2', () => {
+        expect(select('src/services/resx/resxDocument.ts').chain).toEqual(['5', '8']);
+        expect(select('src/test/e2e/chain/scenario/04-nuget.mjs').chain).toEqual(['4']);
+        expect(select('src/test/e2e/chain/side/ef6.mjs').chain).toEqual(['S-ef6']);
+        expect(select('src/test/e2e/chain/runner/steps.mjs').chain).toEqual(['0', '2']);
+        expect(select('src/core/Solution.ts').chain).toEqual(expect.arrayContaining(['0', '2']));
+        expect(affected.chainIdOf('src/test/e2e/chain/scenario/04b-cpm.mjs')).toBe('4');
+        expect(affected.chainIdOf('src/test/e2e/chain/side/microsoft-csharp.mjs')).toBe('S-microsoft-csharp');
+        expect(affected.chainIdOf('src/test/e2e/chain/runner/steps.mjs')).toBeUndefined();
+        expect(affected.chainList(['S-cpm', '10', '4', '0', 'S-chinese', '4'])).toBe('0,4,10,S-chinese,S-cpm');
     });
 
     it('lists a file of no feature', () => {
