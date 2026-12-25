@@ -18,8 +18,10 @@ async function openFresh(ctx, folder, files, solution) {
         mkdirSync(dirname(ctx.at(folder, path)), { recursive: true });
         writeFileSync(ctx.at(folder, path), text);
     }
+    // Browse...: the list offers only the folder's own solution (Fw.slnx)
     await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
-    await ctx.L.pickQuick(ctx.win, new RegExp(`^${solution.replace(/\./g, '\\.')}`), 30);
+    await ctx.L.pickQuick(ctx.win, /Browse\.\.\./, 30);
+    await ctx.L.answerFileDialog(ctx.win, ctx.at(folder, solution));
     const name = solution.replace(/\.slnx?$/, '');
     if (!await ctx.waitFor(async () => await ctx.L.rowByName(await ctx.tree(), name).count() > 0, 60, 500)) throw new Error(`${solution} did not open`);
 }

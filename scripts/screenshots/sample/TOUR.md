@@ -1097,7 +1097,7 @@ Each starts in a folder of its own (not this one).
 <a id="s-configurations"></a>Starts from the fixture `fixture:configurations`. Leaves: grid-lists-sln/SolutionLists.sln open.
 
 - **S-configurations.1** Fw.slnx: Select Framework lists Lib's frameworks; on the SDK's framework the #if NET471 region is inactive
-  - Do: Open **fw/Fw.slnx**; set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK's framework.
+  - Do: Open the folder (**Fw.slnx** opens); set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK's framework.
   - Expect: Select Framework lists net471 and the SDK's framework; Which.cs is in Lib (the SDK's framework), its #if NET471 region grey; Lib's Dependencies > Frameworks has Microsoft.NETCore.App.
   - docs: [building.md](../../../docs/building.md)
 - **S-configurations.2** net471 picked: Which.cs is in Lib (net471), the regions swap; Other.cs opens in net471; Dependencies follow (#53)
@@ -1109,7 +1109,7 @@ Each starts in a folder of its own (not this one).
   - Expect: App runs from its own framework's output (no net471); Which.cs stays Lib (net471).
   - docs: [building.md](../../../docs/building.md)
 - **S-configurations.4** TreeConfiguration.sln in Debug: DebugOnly.cs and the Debug-only package show, appsettings.Release.json does not
-  - Do: **Open Solution...** > **TreeConfiguration.sln**; expand **ConfigApp** > **Dependencies** > **Packages** and **appsettings.json**.
+  - Do: **Open Solution...** > **Browse...** > **tree/TreeConfiguration.sln**; expand **ConfigApp** > **Dependencies** > **Packages** and **appsettings.json**.
   - Expect: DebugOnly.cs and Microsoft.Extensions.Logging.Debug show; appsettings.Release.json does not.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
 - **S-configurations.5** Release from the toolbar: the Debug-only file and package go, appsettings.Release.json shows nested; the folders stay open
@@ -1121,7 +1121,7 @@ Each starts in a folder of its own (not this one).
   - Expect: DebugOnly.cs and the package are back, appsettings.Release.json is gone, within seconds.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
 - **S-configurations.7** Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar's menu lists the platforms
-  - Do: **Open Solution...** > **Sample.slnx**; open the toolbar's configuration menu.
+  - Do: **Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar's configuration menu.
   - Expect: The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.
   - docs: [building.md](../../../docs/building.md)
 - **S-configurations.8** .NET: Select Solution Platform... lists them; x64 makes the title Debug | x64; Release from the toolbar Release | x64

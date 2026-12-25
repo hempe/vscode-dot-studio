@@ -1,8 +1,8 @@
 // Side tour S-configurations: solution configurations and platforms and the frameworks of a project, on solutions of their own (moved in
 // nearly as they were from check-framework-context.mjs, check-tree-configuration.mjs and check-solution-platform.mjs: their assertions
-// recorded with ctx.record). One folder, a copy of src/__fixtures__/configurations, holds three solutions in subfolders (so the folder opens
-// none by itself; each group of steps opens its own with Open Solution...):
-// - fw/Fw.slnx (written here): Lib targets the SDK's framework and net471 with `#if NET471` regions, App is the startup project. Select
+// recorded with ctx.record). One folder, a copy of src/__fixtures__/configurations, holds Fw.slnx at its root (it opens at the start, and the
+// C# server loads it) and the other solutions in subfolders, which their steps open with Open Solution... > Browse...:
+// - Fw.slnx (written here): Lib targets the SDK's framework and net471 with `#if NET471` regions, App is the startup project. Select
 //   Framework switches the C# server's project context of Lib's files to net471 (the regions swap, Dependencies > Frameworks follows, #53),
 //   App keeps its framework, Auto switches nothing back (#51). The inactive region gets a colour of its own (the workspace's
 //   editor.semanticTokenColorCustomizations), so it is told by colour in any theme;
@@ -32,15 +32,15 @@ function fixtureFiles(name, below) {
     return out;
 }
 
-// fw/: check-framework-context.mjs's solution ('net10.0' is retargeted to the run's framework when the copy is made)
+// Fw.slnx: check-framework-context.mjs's solution ('net10.0' is retargeted to the run's framework when the copy is made)
 const region = (cls, what) => `namespace Lib;\n\npublic static class ${cls}\n{\n#if NET471\n    public static string Name => "${what} framework region";\n#else\n    public static string Name => "${what} modern region";\n#endif\n}\n`;
 const FW = {
-    'fw/Fw.slnx': '<Solution>\n  <Project Path="App/App.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n',
-    'fw/Lib/Lib.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFrameworks>net10.0;net471</TargetFrameworks>\n    <LangVersion>latest</LangVersion>\n  </PropertyGroup>\n</Project>\n',
-    'fw/Lib/Which.cs': region('Which', 'which'),
-    'fw/Lib/Other.cs': region('Other', 'other'),
-    'fw/App/App.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include="..\\Lib\\Lib.csproj" />\n  </ItemGroup>\n</Project>\n',
-    'fw/App/Program.cs': 'System.Console.WriteLine(Lib.Which.Name);\n',
+    'Fw.slnx': '<Solution>\n  <Project Path="App/App.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n',
+    'Lib/Lib.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFrameworks>net10.0;net471</TargetFrameworks>\n    <LangVersion>latest</LangVersion>\n  </PropertyGroup>\n</Project>\n',
+    'Lib/Which.cs': region('Which', 'which'),
+    'Lib/Other.cs': region('Other', 'other'),
+    'App/App.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include="..\\Lib\\Lib.csproj" />\n  </ItemGroup>\n</Project>\n',
+    'App/Program.cs': 'System.Console.WriteLine(Lib.Which.Name);\n',
 };
 // platform/: check-solution-platform.mjs's libraries (Pack is offered on libraries only); for F5 they become console apps that write the
 // path of their assembly into location.txt in the working folder (the project's)
@@ -59,9 +59,11 @@ const PLATFORM = {
 // The server marks an inactive region's text with the semantic token `excludedCode`; few themes colour it: a colour of its own
 const INACTIVE = 'rgb(128, 128, 128)';
 
-async function openSolution(ctx, name) {
+/** Open Solution... > Browse... and the file (a path in the workspace): the list offers only Fw.slnx, the folder's own solution */
+async function openSolution(ctx, path) {
     await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
-    await ctx.L.pickQuick(ctx.win, new RegExp(`^${name.replace(/\./g, '\\.')}`), 30);
+    await ctx.L.pickQuick(ctx.win, /Browse\.\.\./, 30);
+    await ctx.L.answerFileDialog(ctx.win, ctx.at(path));
 }
 const header = ctx => ctx.win.locator('.pane-header', { hasText: 'Solution Explorer' }).first().innerText({ timeout: 2000 }).then(text => text.replace(/\s+/g, ' '), () => '');
 const names = async ctx => (await ctx.L.rows(await ctx.tree())).map(row => row.name);
@@ -165,7 +167,7 @@ export default {
     fixture: {
         settings: { 'editor.semanticTokenColorCustomizations': { rules: { excludedCode: '#808080' } } },
         files: { ...FW, ...fixtureFiles('tree-configuration', 'tree'), ...PLATFORM },
-        // no solution in the folder itself: each group of steps opens its own
+        // the fixture's solutions out of the folder's root: Fw.slnx is its own solution
         rename: { 'Sample.sln': null, 'Sample.slnx': null },
     },
     launch: { csharp: true, args: ['--password-store=basic'] },
@@ -174,21 +176,21 @@ export default {
         {
             id: 'S-configurations.1', title: 'Fw.slnx: Select Framework lists Lib\'s frameworks; on the SDK\'s framework the #if NET471 region is inactive', budget: 420,
             tour: {
-                do: 'Open **fw/Fw.slnx**; set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK\'s framework.',
+                do: 'Open the folder (**Fw.slnx** opens); set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK\'s framework.',
                 expect: 'Select Framework lists net471 and the SDK\'s framework; Which.cs is in Lib (the SDK\'s framework), its #if NET471 region grey; Lib\'s Dependencies > Frameworks has Microsoft.NETCore.App.',
                 doc: 'docs/building.md',
             },
             run: async ctx => {
-                await runIn(ctx, 'dotnet', ['restore', 'fw/Fw.slnx', '-nologo', '-v', 'q'], { seconds: 240 });
-                await openSolution(ctx, 'Fw.slnx');
+                // Fw.slnx is the folder's own solution: it opened at the start, and the C# server loads it
+                await runIn(ctx, 'dotnet', ['restore', 'Fw.slnx', '-nologo', '-v', 'q'], { seconds: 240 });
                 const tree = await ctx.tree();
                 if (!await ctx.waitFor(async () => await visible(ctx, 'Fw'), 60, 500)) throw new Error(`Fw.slnx did not open: ${json(await names(ctx))}`);
-                ctx.record('server-loaded', await ctx.waitFor(() => /Fw\.slnx/.test(logText(ctx, 'C#')) && /Completed \(re\)load of \d+ project/.test(logText(ctx, 'C#').split('Fw.slnx').slice(1).join('')), 240, 1000),
+                ctx.record('server-loaded', await ctx.waitFor(() => /Completed \(re\)load of \d+ project/.test(logText(ctx, 'C#')), 240, 1000),
                     logText(ctx, 'C#').split('\n').slice(-6).join('\n'));
                 await ctx.L.expandPath(ctx.win, tree, ['Fw']);
                 await ctx.L.contextMenu(ctx.win, tree, 'App', ['Set as Startup Project']);
                 await ctx.file('.vscode/launch.json', /App/, 15);
-                await quickOpen(ctx, 'fw/Lib/Which.cs');
+                await quickOpen(ctx, 'Lib/Which.cs');
                 // The server starts a file on one of its frameworks: the SDK's is picked first, to know where the switch starts from
                 const items = await selectFramework(ctx, new RegExp(String.raw`^${tfm().replace('.', '\\.')}`));
                 ctx.record('lists-frameworks', items.some(i => /^net471/.test(i)) && items.some(i => i.startsWith(tfm())), json(items));
@@ -212,12 +214,12 @@ export default {
                 doc: 'docs/building.md',
             },
             run: async ctx => {
-                await quickOpen(ctx, 'fw/Lib/Which.cs');
+                await quickOpen(ctx, 'Lib/Which.cs');
                 await selectFramework(ctx, /^net471/);
                 ctx.record('net471-context', await ctx.waitFor(async () => /Lib \(net471\)/.test(await projectContext(ctx)), 30, 500), await projectContext(ctx));
                 ctx.record('regions-swap', await ctx.waitFor(async () => { const r = await regions(ctx, 'which'); return r.modern === INACTIVE && r.framework && r.framework !== INACTIVE; }, 30, 500),
                     `${json(ctx.state.start)} -> ${json(await regions(ctx, 'which'))}`);
-                await quickOpen(ctx, 'fw/Lib/Other.cs');
+                await quickOpen(ctx, 'Lib/Other.cs');
                 ctx.record('other-net471', await ctx.waitFor(async () => /Lib \(net471\)/.test(await projectContext(ctx)), 30, 500), await projectContext(ctx));
                 ctx.record('other-region-active', await ctx.waitFor(async () => { const r = await regions(ctx, 'other'); return r.modern === INACTIVE && r.framework && r.framework !== INACTIVE; }, 30, 500), json(await regions(ctx, 'other')));
                 const deps = await libDependencies(ctx);
@@ -232,7 +234,7 @@ export default {
             run: async ctx => {
                 const { text: launchText } = await ctx.file('.vscode/launch.json', /App[\\/]+bin/, 10);
                 ctx.record('app-keeps-framework', new RegExp(`App[\\\\/]+bin[\\\\/]+Debug[\\\\/]+${tfm().replace('.', '\\.')}`).test(launchText) && !/net471/.test(launchText), launchText.slice(0, 800));
-                await quickOpen(ctx, 'fw/Lib/Which.cs');
+                await quickOpen(ctx, 'Lib/Which.cs');
                 ctx.record('still-net471', await ctx.waitFor(async () => /Lib \(net471\)/.test(await projectContext(ctx)), 20, 500), await projectContext(ctx));
                 await selectFramework(ctx, /^Auto/);
                 // Auto must switch nothing back: the context stays as it was for 5 s (nothing to wait for)
@@ -243,10 +245,10 @@ export default {
         },
         {
             id: 'S-configurations.4', title: 'TreeConfiguration.sln in Debug: DebugOnly.cs and the Debug-only package show, appsettings.Release.json does not', budget: 240,
-            tour: { do: '**Open Solution...** > **TreeConfiguration.sln**; expand **ConfigApp** > **Dependencies** > **Packages** and **appsettings.json**.', expect: 'DebugOnly.cs and Microsoft.Extensions.Logging.Debug show; appsettings.Release.json does not.', doc: 'docs/solution-explorer.md' },
+            tour: { do: '**Open Solution...** > **Browse...** > **tree/TreeConfiguration.sln**; expand **ConfigApp** > **Dependencies** > **Packages** and **appsettings.json**.', expect: 'DebugOnly.cs and Microsoft.Extensions.Logging.Debug show; appsettings.Release.json does not.', doc: 'docs/solution-explorer.md' },
             run: async ctx => {
                 await fresh(ctx);
-                await openSolution(ctx, 'TreeConfiguration.sln');
+                await openSolution(ctx, 'tree/TreeConfiguration.sln');
                 if (!await ctx.waitFor(async () => await visible(ctx, 'TreeConfiguration'), 60, 500)) throw new Error(`TreeConfiguration.sln did not open: ${json(await names(ctx))}`);
                 await openTreeConfiguration(ctx);
                 ctx.record('debug-only-file', await ctx.waitFor(() => visible(ctx, 'DebugOnly.cs'), 30, 250), json(await names(ctx)));
@@ -282,10 +284,10 @@ export default {
         },
         {
             id: 'S-configurations.7', title: 'Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar\'s menu lists the platforms', budget: 120,
-            tour: { do: '**Open Solution...** > **Sample.slnx**; open the toolbar\'s configuration menu.', expect: 'The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.', doc: 'docs/building.md' },
+            tour: { do: '**Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar\'s configuration menu.', expect: 'The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.', doc: 'docs/building.md' },
             run: async ctx => {
                 await fresh(ctx);
-                await openSolution(ctx, 'Sample.slnx');
+                await openSolution(ctx, 'platform/Sample.slnx');
                 if (!await ctx.waitFor(async () => await visible(ctx, 'Sample'), 60, 500)) throw new Error(`Sample.slnx did not open: ${json(await names(ctx))}`);
                 ctx.record('title-debug-any-cpu', await ctx.waitFor(async () => /Debug \| Any CPU/.test(await header(ctx)), 20, 250), await header(ctx));
                 const items = await configurationMenu(ctx);
