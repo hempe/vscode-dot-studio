@@ -172,7 +172,7 @@ export default {
         rename: { 'Sample.sln': null, 'Sample.slnx': null },
     },
     launch: { csharp: true, args: ['--password-store=basic'] },
-    leaves: 'grid-lists-sln/SolutionLists.sln open',
+    leaves: 'platform/Sample.slnx open with one platform, Release',
     steps: [
         {
             id: 'S-configurations.1', title: 'Fw.slnx: Select Framework lists Lib\'s frameworks; on the SDK\'s framework the #if NET471 region is inactive', budget: 420,
@@ -283,6 +283,9 @@ export default {
             },
             expect: recorded(['debug-file-back', 'release-file-gone', 'package-back']),
         },
+        // check-configuration-grid.mjs's parts on the fixture: the Platform column, a project's platforms, the solution lists. Before the
+        // platform steps: they start from Debug | Any CPU, which the workspace keeps (the platform steps leave Release and one platform)
+        ...gridSteps,
         {
             id: 'S-configurations.7', title: 'Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar\'s menu lists the platforms', budget: 120,
             tour: { do: '**Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar\'s configuration menu.', expect: 'The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.', doc: 'docs/building.md' },
@@ -377,8 +380,6 @@ export default {
             },
             expect: recorded(['title-no-platform', 'menu-no-platform']),
         },
-        // check-configuration-grid.mjs's parts on the fixture: the Platform column, a project's platforms, the solution lists
-        ...gridSteps,
     ],
 };
 

@@ -1094,7 +1094,7 @@ Each starts in a folder of its own (not this one).
 
 ### Configurations, platforms and frameworks (S-configurations)
 
-<a id="s-configurations"></a>Starts from the fixture `fixture:configurations`. Leaves: grid-lists-sln/SolutionLists.sln open.
+<a id="s-configurations"></a>Starts from the fixture `fixture:configurations`. Leaves: platform/Sample.slnx open with one platform, Release.
 
 - **S-configurations.1** Fw.slnx: Select Framework lists Lib's frameworks; on the SDK's framework the #if NET471 region is inactive
   - Do: Open the folder (**Fw.slnx** opens); set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK's framework.
@@ -1120,26 +1120,6 @@ Each starts in a folder of its own (not this one).
   - Do: The toolbar's configuration menu > **Debug**.
   - Expect: DebugOnly.cs and the package are back, appsettings.Release.json is gone, within seconds.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
-- **S-configurations.7** Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar's menu lists the platforms
-  - Do: **Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar's configuration menu.
-  - Expect: The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.
-  - docs: [building.md](../../../docs/building.md)
-- **S-configurations.8** .NET: Select Solution Platform... lists them; x64 makes the title Debug | x64; Release from the toolbar Release | x64
-  - Do: **.NET: Select Solution Platform...** > **x64**; the toolbar's menu > **Release**.
-  - Expect: Any CPU (current) and x64 listed; the title says "Debug | x64", the menu checks x64; then "Release | x64".
-  - docs: [building.md](../../../docs/building.md)
-- **S-configurations.9** Pack under Release|x64: App into bin/x64/Release, Lib in what the solution maps it to (bin/Debug)
-  - Do: Right-click **App** > **Pack**; right-click **Lib** > **Pack**.
-  - Expect: App.1.0.0.nupkg in bin/x64/Release (the message names it), Lib.1.0.0.nupkg in bin/Debug.
-  - docs: [building.md](../../../docs/building.md)
-- **S-configurations.10** F5 runs what the solution maps the configuration and platform to (Release|x64, then Debug|x64)
-  - Do: Make App and Lib console apps; set each as the startup project and press **F5** under Release|x64; the toolbar's menu > **Debug**; F5 on App.
-  - Expect: Release|x64: App runs from bin/x64/Release, Lib (mapped to Debug|Any CPU) from bin/Debug; Debug|x64: App from bin/x64/Debug.
-  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
-- **S-configurations.11** With one platform left in Sample.slnx the title and the menu name no platform
-  - Do: Take x64 out of Sample.slnx (from outside).
-  - Expect: The title says Release without a platform; the menu lists no platform.
-  - docs: [building.md](../../../docs/building.md)
 - **S-configurations.12** The grid's Platform column: App set to x64 under Debug|Any CPU builds into App/bin/x64/Debug
   - Do: Open **GridPlatform.slnx**; in the Configuration Manager set **App**'s Platform to **x64**; `dotnet build` in Debug|Any CPU.
   - Expect: The solution maps App to x64 under Debug|Any CPU; App builds into bin/x64/Debug, Lib stays Any CPU.
@@ -1160,6 +1140,26 @@ Each starts in a folder of its own (not this one).
   - Do: Open **SolutionLists.sln**; add the platform x64; rename the active platform and configuration; try the names "release" and "A;B"; add Staging; App's **<New...>** and **<Edit...>** configuration; Lib's **<New...>** platform.
   - Expect: App gets x64, Lib (its <Platforms> under a condition) is left alone; renamed active ones stay active; the refusals show in the tab's message; a project's configuration without "Create new solution configurations" maps only that row; Lib's platform is refused.
   - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.7** Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar's menu lists the platforms
+  - Do: **Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar's configuration menu.
+  - Expect: The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.8** .NET: Select Solution Platform... lists them; x64 makes the title Debug | x64; Release from the toolbar Release | x64
+  - Do: **.NET: Select Solution Platform...** > **x64**; the toolbar's menu > **Release**.
+  - Expect: Any CPU (current) and x64 listed; the title says "Debug | x64", the menu checks x64; then "Release | x64".
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.9** Pack under Release|x64: App into bin/x64/Release, Lib in what the solution maps it to (bin/Debug)
+  - Do: Right-click **App** > **Pack**; right-click **Lib** > **Pack**.
+  - Expect: App.1.0.0.nupkg in bin/x64/Release (the message names it), Lib.1.0.0.nupkg in bin/Debug.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.10** F5 runs what the solution maps the configuration and platform to (Release|x64, then Debug|x64)
+  - Do: Make App and Lib console apps; set each as the startup project and press **F5** under Release|x64; the toolbar's menu > **Debug**; F5 on App.
+  - Expect: Release|x64: App runs from bin/x64/Release, Lib (mapped to Debug|Any CPU) from bin/Debug; Debug|x64: App from bin/x64/Debug.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-configurations.11** With one platform left in Sample.slnx the title and the menu name no platform
+  - Do: Take x64 out of Sample.slnx (from outside).
+  - Expect: The title says Release without a platform; the menu lists no platform.
+  - docs: [building.md](../../../docs/building.md)
 
 ### Entity Framework 6 (S-ef6)
 
