@@ -88,10 +88,20 @@ const SHOP_CORE = 'src/Shop.Core/Shop.Core.csproj';
 const withSerilog = text => text.replace('<ItemGroup>\r\n', '<ItemGroup>\n').replace('<ItemGroup>\n', '<ItemGroup>\n    <PackageReference Include="Serilog" Version="4.1.0" />\n');
 /** Shop.Core.csproj open, the cursor inside the version of Serilog (line 10), once the version is underlined */
 async function openWithSerilog(ctx) {
-    await quickOpen(ctx, SHOP_CORE);
-    await ctx.win.locator('.editor-group-container.active .view-lines').first().click();
-    await cursorInVersion(ctx);
-    return ctx.waitFor(async () => (await wavy(ctx)).includes('4.1.0'), 120);
+    // nuget.org not answering within 30 s (the solution's manager of 4.5 asks it for hundreds of packages at once) leaves it marked
+    // unreachable for a while, and a file opened then gets no underline until it is opened again (run 5, 2026-12-25): up to three opens
+    for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+            ctx.note(`no underline after ${attempt * 60} s: Shop.Core.csproj opened again`);
+            await ctx.L.runCommand(ctx.win, 'View: Close All Editors');
+            await ctx.waitFor(async () => await ctx.win.locator('.tabs-container .tab').count() === 0, 10, 200);
+        }
+        await quickOpen(ctx, SHOP_CORE);
+        await ctx.win.locator('.editor-group-container.active .view-lines').first().click();
+        await cursorInVersion(ctx);
+        if (await ctx.waitFor(async () => (await wavy(ctx)).includes('4.1.0'), 60)) return true;
+    }
+    return false;
 }
 /** Go to Line 10, column 50 (inside Version=""), until the status bar says so and the editor has the keys again */
 async function cursorInVersion(ctx) {
@@ -409,7 +419,7 @@ export default {
             },
         },
         {
-            id: '4.6', title: 'An old Serilog in Shop.Core.csproj: its version is underlined (not in Problems)', budget: 180,
+            id: '4.6', title: 'An old Serilog in Shop.Core.csproj: its version is underlined (not in Problems)', budget: 300,
             tour: {
                 do: 'Add `<PackageReference Include="Serilog" Version="4.1.0" />` to **Shop.Core.csproj**; open it.',
                 expect: 'Serilog\'s 4.1.0 gets a wavy underline in the warning colour; nothing else is underlined.',
@@ -490,7 +500,7 @@ export default {
             },
         },
         {
-            id: '4.17', title: 'Shop.Core.csproj alone in the editor again, the cursor in Serilog\'s version', budget: 150,
+            id: '4.17', title: 'Shop.Core.csproj alone in the editor again, the cursor in Serilog\'s version', budget: 300,
             tour: { do: 'Close the editors; open **Shop.Core.csproj**.', expect: 'Serilog\'s 4.1.0 underlined.', doc: 'docs/nuget.md#in-project-files' },
             run: async ctx => {
                 await fresh(ctx);
