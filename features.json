@@ -742,6 +742,25 @@
         "8"
       ]
     },
+    "editorconfig": {
+      "files": [
+        "src/services/editorconfig/**",
+        "src/webview/editorconfig-view/**",
+        "src/webview/providers/EditorConfigEditorProvider.ts",
+        "src/types/editorConfig.ts",
+        "src/activation/editorConfigDesigner.ts"
+      ],
+      "unit": [
+        "src/test/unit/services/editorconfig/**",
+        "src/test/unit/webview/editorconfig-view/**",
+        "src/test/unit/webview/providers/EditorConfigEditorProvider.test.ts",
+        "src/test/unit/activation/editorConfigDesigner.test.ts"
+      ],
+      "checks": [],
+      "chain": [
+        "S-editorconfig"
+      ]
+    },
     "entity-framework": {
       "files": [
         "src/services/entityFramework/**",

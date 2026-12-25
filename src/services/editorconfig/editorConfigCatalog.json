@@ -1,0 +1,5623 @@
+{
+  "source": "dotnet/roslyn tag Visual-Studio-2022-Version-17.8 (e091728607ca0fc9efca55ccfb3e59259c6b5a0a): Common/CSharp CodeStyle+Whitespace SettingsProviders, Setting/CodeStyleSetting/EnumFlagsSetting, whitespace enum view models, CodeStyleOptions2/CSharpCodeStyleOptions/FormattingOptions2/CSharpFormattingOptions2 (groups, editorconfig names), IdeCodeStyleOptions/CSharpIdeCodeStyleOptions/SimplifierOptions/CSharpSimplifierOptions/AddImportPlacementOptions (default severities), CSharpEditorConfigGeneratorTests.vb (defaults), NamingStylePreferences.cs, resx + xlf; roslyn main (3d56c95bad984d562e02812340f7f0b9c7d11723) for 8 later code-style options (StyleViewModel.cs, option definitions, ServicesVSResources/CSharpAnalyzersResources/AnalyzersResources resx+xlf); IDE rule IDs and docs links from dotnet/docs docs/fundamentals/code-analysis/style-rules/index.md",
+  "whitespace": [
+    {
+      "key": "indent_style",
+      "language": "any",
+      "group": {
+        "en": "Indentation and spacing",
+        "zh-cn": "缩进和间距",
+        "de": "Einzüge und Abstände",
+        "es": "Sangría y espaciado",
+        "pt-br": "Recuo e espaçamento"
+      },
+      "description": {
+        "en": "Use Tabs",
+        "zh-cn": "使用制表符",
+        "de": "Tabstopps verwenden",
+        "es": "Usar tabulaciones",
+        "pt-br": "Usar Tabulações"
+      },
+      "kind": "bool",
+      "trueValue": "tab",
+      "falseValue": "space",
+      "default": "space",
+      "docs": "https://learn.microsoft.com/visualstudio/ide/create-portable-custom-editor-options#supported-settings"
+    },
+    {
+      "key": "tab_width",
+      "language": "any",
+      "group": {
+        "en": "Indentation and spacing",
+        "zh-cn": "缩进和间距",
+        "de": "Einzüge und Abstände",
+        "es": "Sangría y espaciado",
+        "pt-br": "Recuo e espaçamento"
+      },
+      "description": {
+        "en": "Tab Size",
+        "zh-cn": "制表符大小",
+        "de": "Tabstoppgröße",
+        "es": "Tamaño de tabulación",
+        "pt-br": "Tamanho da Tabulação"
+      },
+      "kind": "number",
+      "values": [
+        {
+          "value": "1",
+          "label": {
+            "en": "1",
+            "zh-cn": "1",
+            "de": "1",
+            "es": "1",
+            "pt-br": "1"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "en": "2",
+            "zh-cn": "2",
+            "de": "2",
+            "es": "2",
+            "pt-br": "2"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "en": "3",
+            "zh-cn": "3",
+            "de": "3",
+            "es": "3",
+            "pt-br": "3"
+          }
+        },
+        {
+          "value": "4",
+          "label": {
+            "en": "4",
+            "zh-cn": "4",
+            "de": "4",
+            "es": "4",
+            "pt-br": "4"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "5",
+            "zh-cn": "5",
+            "de": "5",
+            "es": "5",
+            "pt-br": "5"
+          }
+        },
+        {
+          "value": "6",
+          "label": {
+            "en": "6",
+            "zh-cn": "6",
+            "de": "6",
+            "es": "6",
+            "pt-br": "6"
+          }
+        },
+        {
+          "value": "7",
+          "label": {
+            "en": "7",
+            "zh-cn": "7",
+            "de": "7",
+            "es": "7",
+            "pt-br": "7"
+          }
+        },
+        {
+          "value": "8",
+          "label": {
+            "en": "8",
+            "zh-cn": "8",
+            "de": "8",
+            "es": "8",
+            "pt-br": "8"
+          }
+        }
+      ],
+      "default": "4",
+      "docs": "https://learn.microsoft.com/visualstudio/ide/create-portable-custom-editor-options#supported-settings"
+    },
+    {
+      "key": "indent_size",
+      "language": "any",
+      "group": {
+        "en": "Indentation and spacing",
+        "zh-cn": "缩进和间距",
+        "de": "Einzüge und Abstände",
+        "es": "Sangría y espaciado",
+        "pt-br": "Recuo e espaçamento"
+      },
+      "description": {
+        "en": "Indentation Size",
+        "zh-cn": "缩进大小",
+        "de": "Einzugsgröße",
+        "es": "Tamaño de sangría",
+        "pt-br": "Tamanho do Recuo"
+      },
+      "kind": "number",
+      "values": [
+        {
+          "value": "1",
+          "label": {
+            "en": "1",
+            "zh-cn": "1",
+            "de": "1",
+            "es": "1",
+            "pt-br": "1"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "en": "2",
+            "zh-cn": "2",
+            "de": "2",
+            "es": "2",
+            "pt-br": "2"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "en": "3",
+            "zh-cn": "3",
+            "de": "3",
+            "es": "3",
+            "pt-br": "3"
+          }
+        },
+        {
+          "value": "4",
+          "label": {
+            "en": "4",
+            "zh-cn": "4",
+            "de": "4",
+            "es": "4",
+            "pt-br": "4"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "5",
+            "zh-cn": "5",
+            "de": "5",
+            "es": "5",
+            "pt-br": "5"
+          }
+        },
+        {
+          "value": "6",
+          "label": {
+            "en": "6",
+            "zh-cn": "6",
+            "de": "6",
+            "es": "6",
+            "pt-br": "6"
+          }
+        },
+        {
+          "value": "7",
+          "label": {
+            "en": "7",
+            "zh-cn": "7",
+            "de": "7",
+            "es": "7",
+            "pt-br": "7"
+          }
+        },
+        {
+          "value": "8",
+          "label": {
+            "en": "8",
+            "zh-cn": "8",
+            "de": "8",
+            "es": "8",
+            "pt-br": "8"
+          }
+        }
+      ],
+      "default": "4",
+      "docs": "https://learn.microsoft.com/visualstudio/ide/create-portable-custom-editor-options#supported-settings"
+    },
+    {
+      "key": "end_of_line",
+      "language": "any",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "New Line",
+        "zh-cn": "新行",
+        "de": "Zeilenumbruch",
+        "es": "Nueva línea",
+        "pt-br": "Nova Linha"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "lf",
+          "label": {
+            "en": "Newline (\\\\n)",
+            "zh-cn": "换行(\\\\n)",
+            "de": "Zeilenumbruch (\\\\n)",
+            "es": "Nueva línea (\\\\n)",
+            "pt-br": "Nova linha (\\\\n)"
+          }
+        },
+        {
+          "value": "cr",
+          "label": {
+            "en": "Carriage Return (\\r)",
+            "zh-cn": "回车(\\r)",
+            "de": "Wagenrücklauf (\\r)",
+            "es": "CR (\\r)",
+            "pt-br": "Retorno de carro (\\r)"
+          }
+        },
+        {
+          "value": "crlf",
+          "label": {
+            "en": "Carriage Return + Newline (\\r\\n)",
+            "zh-cn": "回车 + 换行(\\r\\n)",
+            "de": "Wagenrücklauf + Zeilenumbruch (\\r\\n)",
+            "es": "CR + Nueva línea (\\r\\n)",
+            "pt-br": "Retorno de Carro + Nova linha (\\r\\n)"
+          }
+        }
+      ],
+      "default": "crlf",
+      "docs": "https://learn.microsoft.com/visualstudio/ide/create-portable-custom-editor-options#supported-settings"
+    },
+    {
+      "key": "insert_final_newline",
+      "language": "any",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Insert Final Newline",
+        "zh-cn": "在最后插入一个新行",
+        "de": "Abschließenden Zeilenumbruch einfügen",
+        "es": "Insertar nueva línea final",
+        "pt-br": "Inserir Nova Linha Final"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/visualstudio/ide/create-portable-custom-editor-options#supported-settings"
+    },
+    {
+      "key": "dotnet_style_operator_placement_when_wrapping",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Operator placement when wrapping",
+        "zh-cn": "换行时运算符的位置",
+        "de": "Operatorplatzierung beim Umschließen",
+        "es": "Colocación del operador al ajustar",
+        "pt-br": "Posicionamento do operador a quebra de linha"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "beginning_of_line",
+          "label": {
+            "en": "Beginning of line",
+            "zh-cn": "行首",
+            "de": "Zeilenanfang",
+            "es": "Principio de línea",
+            "pt-br": "Início da linha"
+          }
+        },
+        {
+          "value": "end_of_line",
+          "label": {
+            "en": "End of line",
+            "zh-cn": "行尾",
+            "de": "Zeilenende",
+            "es": "Final de línea",
+            "pt-br": "Fim da linha"
+          }
+        }
+      ],
+      "default": "beginning_of_line",
+      "docs": "https://learn.microsoft.com/visualstudio/ide/reference/code-styles-refactoring-options#dotnet_style_operator_placement_when_wrapping"
+    },
+    {
+      "key": "csharp_space_between_method_declaration_name_and_open_parenthesis",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space between method name and its opening parenthesis",
+        "zh-cn": "在方法名称与其左括号之间插入空格",
+        "de": "Leerzeichen zwischen Methodenname und öffnender runder Klammer einfügen",
+        "es": "Insertar espacio entre el nombre del método y el paréntesis de apertura",
+        "pt-br": "Inserir espaço entre o nome do método e o parêntese inicial"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_method_declaration_name_and_open_parenthesis"
+    },
+    {
+      "key": "csharp_space_between_method_declaration_parameter_list_parentheses",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space within parameter list parentheses",
+        "zh-cn": "在参数列表的括号中插入空格",
+        "de": "Leerzeichen zwischen runden Klammern in Parameterliste einfügen",
+        "es": "Insertar espacio entre paréntesis de la lista de parámetros",
+        "pt-br": "Inserir espaço dentro dos parênteses da lista de parâmetros"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_method_declaration_parameter_list_parentheses"
+    },
+    {
+      "key": "csharp_space_between_method_declaration_empty_parameter_list_parentheses",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space within empty parameter list parentheses",
+        "zh-cn": "在空参数列表的括号中插入空格",
+        "de": "Leerzeichen zwischen runden Klammern in leere Parameterliste einfügen",
+        "es": "Insertar espacio entre paréntesis vacíos de la lista de parámetros",
+        "pt-br": "Inserir espaço no parênteses da lista de parâmetros vazia"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_method_declaration_empty_parameter_list_parentheses"
+    },
+    {
+      "key": "csharp_space_between_method_call_name_and_opening_parenthesis",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space between called method name and its opening parenthesis",
+        "zh-cn": "在调用的方法名称与其左括号之间插入空格",
+        "de": "Leerzeichen zwischen aufgerufenem Methodennamen und ihrer runden Klammer links einfügen",
+        "es": "Insertar espacio entre el nombre del método llamado y el paréntesis de apertura",
+        "pt-br": "Inserir espaço entre o nome do método chamado e seu parêntese de abertura"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_method_call_name_and_opening_parenthesis"
+    },
+    {
+      "key": "csharp_space_between_method_call_parameter_list_parentheses",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space within argument list parentheses",
+        "zh-cn": "在参数列表的括号中插入空格",
+        "de": "Leerzeichen zwischen runden Klammern um Argumentliste einfügen",
+        "es": "Insertar espacio entre paréntesis de la lista de argumentos",
+        "pt-br": "Inserir espaço dentro dos parênteses da lista de argumentos"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_method_call_parameter_list_parentheses"
+    },
+    {
+      "key": "csharp_space_between_method_call_empty_parameter_list_parentheses",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space within empty argument list parentheses",
+        "zh-cn": "在空参数列表的括号中插入空格",
+        "de": "Leerzeichen zwischen runden Klammern um leere Argumentliste einfügen",
+        "es": "Insertar espacio entre paréntesis vacíos de la lista de argumentos",
+        "pt-br": "Inserir espaço dentro dos parênteses da lista de argumentos vazia"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_method_call_empty_parameter_list_parentheses"
+    },
+    {
+      "key": "csharp_space_after_keywords_in_control_flow_statements",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space after keywords in control flow statements",
+        "zh-cn": "在控制流语句中的关键字后面插入空格",
+        "de": "Leerzeichen nach Schlüsselwörtern in Anweisungen für die Ablaufsteuerung einfügen",
+        "es": "Insertar espacio después de las palabras clave en instrucciones de flujo de control",
+        "pt-br": "Inserir espaço após palavras-chave em instruções de fluxo de controle"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_after_keywords_in_control_flow_statements"
+    },
+    {
+      "key": "csharp_space_between_parentheses",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space within parentheses of expressions",
+        "zh-cn": "在表达式的括号中插入空格",
+        "de": "Leerzeichen zwischen runden Klammern von Ausdrücken einfügen",
+        "es": "Insertar espacio entre paréntesis de expresiones",
+        "pt-br": "Inserir espaços dentro dos parênteses das expressões"
+      },
+      "kind": "flag",
+      "flag": "expressions",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_parentheses"
+    },
+    {
+      "key": "csharp_space_between_parentheses",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space within parentheses of type casts",
+        "zh-cn": "在类型转换的括号中插入空格",
+        "de": "Leerzeichen zwischen runde Klammern für Typumwandlungen einfügen",
+        "es": "Insertar espacio entre paréntesis de conversiones de tipo",
+        "pt-br": "Inserir espaço dentro dos parênteses das conversões de tipo"
+      },
+      "kind": "flag",
+      "flag": "type_casts",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_parentheses"
+    },
+    {
+      "key": "csharp_space_between_parentheses",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert spaces within parentheses of control flow statements",
+        "zh-cn": "在控制流语句的括号中插入空格",
+        "de": "Leerzeichen zwischen den Klammern von Ablaufsteuerungsanweisungen einfügen",
+        "es": "Insertar espacios entre paréntesis de instrucciones de flujo de control",
+        "pt-br": "Inserir espaços dentro dos parênteses das instruções de fluxo de controle"
+      },
+      "kind": "flag",
+      "flag": "control_flow_statements",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_parentheses"
+    },
+    {
+      "key": "csharp_space_after_cast",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space after cast",
+        "zh-cn": "在强制转换后插入空格",
+        "de": "Leerzeichen nach Umwandlung einfügen",
+        "es": "Insertar espacio tras conversión",
+        "pt-br": "Inserir espaço após conversão"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_after_cast"
+    },
+    {
+      "key": "csharp_space_around_declaration_statements",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Ignore spaces in declaration statements",
+        "zh-cn": "忽略声明语句中的空格",
+        "de": "Leerzeichen um Deklarationsanweisungen ignorieren",
+        "es": "Omitir espacios en instrucciones de declaración",
+        "pt-br": "Ignorar espaços em instruções de declaração"
+      },
+      "kind": "bool",
+      "trueValue": "ignore",
+      "falseValue": "false",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_around_declaration_statements"
+    },
+    {
+      "key": "csharp_space_before_open_square_brackets",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space before open square bracket",
+        "zh-cn": "在左方括号前插入空格",
+        "de": "Leerzeichen vor öffnender eckiger Klammer einfügen",
+        "es": "Insertar espacio delante de corchete de apertura",
+        "pt-br": "Inserir espaço antes do colchete de abertura"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_before_open_square_brackets"
+    },
+    {
+      "key": "csharp_space_between_empty_square_brackets",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space within empty square brackets",
+        "zh-cn": "在空方括号中插入空格",
+        "de": "Leerzeichen zwischen leeren eckigen Klammern einfügen",
+        "es": "Insertar espacio entre corchetes vacíos",
+        "pt-br": "Inserir espaço dentro de colchetes vazios"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_empty_square_brackets"
+    },
+    {
+      "key": "csharp_space_between_square_brackets",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert spaces within square brackets",
+        "zh-cn": "在方括号中插入空格",
+        "de": "Leerzeichen zwischen eckigen Klammern einfügen",
+        "es": "Insertar espacios entre corchetes",
+        "pt-br": "Inserir espaços dentro de colchetes"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_between_square_brackets"
+    },
+    {
+      "key": "csharp_space_after_colon_in_inheritance_clause",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space after colon for base or interface in type declaration",
+        "zh-cn": "在类型声明中的“base”或接口的冒号后插入空格",
+        "de": "In Typdeklarationen Leerzeichen nach Doppelpunkt für Basis oder Schnittstelle einfügen",
+        "es": "Insertar espacio tras dos puntos para base o interfaz en una declaración de tipo",
+        "pt-br": "Inserir espaço após dois-pontos para base ou interface na declaração de tipo"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_after_colon_in_inheritance_clause"
+    },
+    {
+      "key": "csharp_space_after_comma",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space after comma",
+        "zh-cn": "在逗号后插入空格",
+        "de": "Leerzeichen nach Komma einfügen",
+        "es": "Insertar espacio tras coma",
+        "pt-br": "Inserir espaço após vírgula"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_after_comma"
+    },
+    {
+      "key": "csharp_space_after_dot",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space after dot",
+        "zh-cn": "在点后插入空格",
+        "de": "Leerzeichen nach Punkt einfügen",
+        "es": "Insertar espacio tras punto",
+        "pt-br": "Inserir espaço após ponto"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_after_dot"
+    },
+    {
+      "key": "csharp_space_after_semicolon_in_for_statement",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space after semicolon in \"for\" statement",
+        "zh-cn": "在“for”语句中的分号后插入空格",
+        "de": "In for-Anweisung Leerzeichen nach Semikolon einfügen",
+        "es": "Insertar espacio tras punto y coma en instrucción \"for\"",
+        "pt-br": "Inserir espaço após ponto e vírgula em instruções \"for\""
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_after_semicolon_in_for_statement"
+    },
+    {
+      "key": "csharp_space_before_colon_in_inheritance_clause",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space before colon for base or interface in type declaration",
+        "zh-cn": "在类型声明中的“base”或接口的冒号前插入空格",
+        "de": "In Typdeklarationen Leerzeichen vor Doppelpunkt für Basis oder Schnittstelle einfügen",
+        "es": "Insertar espacio delante de dos puntos para base o interfaz en una declaración de tipo",
+        "pt-br": "Inserir espaço antes de dois-pontos para base ou interface na declaração de tipo"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_before_colon_in_inheritance_clause"
+    },
+    {
+      "key": "csharp_space_before_comma",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space before comma",
+        "zh-cn": "在逗号前插入空格",
+        "de": "Leerzeichen vor Komma einfügen",
+        "es": "Insertar espacio delante de coma",
+        "pt-br": "Inserir espaço antes da vírgula"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_before_comma"
+    },
+    {
+      "key": "csharp_space_before_dot",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space before dot",
+        "zh-cn": "在点前插入空格",
+        "de": "Leerzeichen vor Punkt einfügen",
+        "es": "Insertar espacio delante de punto",
+        "pt-br": "Inserir espaço antes do ponto"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_before_dot"
+    },
+    {
+      "key": "csharp_space_before_semicolon_in_for_statement",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Insert space before semicolon in \"for\" statement",
+        "zh-cn": "在“for”语句中的分号前插入空格",
+        "de": "In for-Anweisung Leerzeichen vor Semikolon einfügen",
+        "es": "Insertar espacio delante de punto y coma en instrucciones \"for\"",
+        "pt-br": "Inserir espaço antes de ponto e vírgula em instruções \"for\""
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_before_semicolon_in_for_statement"
+    },
+    {
+      "key": "csharp_space_around_binary_operators",
+      "language": "csharp",
+      "group": {
+        "en": "Space preferences",
+        "zh-cn": "空格键首选项",
+        "de": "Einstellungen für Abstände",
+        "es": "Preferencias de espacio",
+        "pt-br": "Preferências de espaço"
+      },
+      "description": {
+        "en": "Set spacing for operators",
+        "zh-cn": "设置运算符的间距",
+        "de": "Abstände für Operatoren festlegen",
+        "es": "Establecer espaciado para operadores",
+        "pt-br": "Definir espaçamento para operadores"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "ignore",
+          "label": {
+            "en": "Ignore spaces around binary operators",
+            "zh-cn": "忽略二元运算符前后的空格",
+            "de": "Leerzeichen um binäre Operatoren ignorieren",
+            "es": "Omitir espacios alrededor de operadores binarios",
+            "pt-br": "Ignorar espaços em torno de operadores binários"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "en": "Remove spaces before and after binary operators",
+            "zh-cn": "删除二元运算符前后的空格",
+            "de": "Leerzeichen vor und nach binären Operatoren entfernen",
+            "es": "Quitar espacios delante y detrás de operadores binarios",
+            "pt-br": "Remover espaços antes e depois de operadores binários"
+          }
+        },
+        {
+          "value": "before_and_after",
+          "label": {
+            "en": "Insert space before and after binary operators",
+            "zh-cn": "在二元运算符前后插入空格",
+            "de": "Leerzeichen vor und nach binären Operatoren einfügen",
+            "es": "Insertar espacio delante y detrás de operadores binarios",
+            "pt-br": "Inserir espaço antes e depois de operadores binários"
+          }
+        }
+      ],
+      "default": "before_and_after",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_space_around_binary_operators"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for types",
+        "zh-cn": "将类型的左大括号置于新行",
+        "de": "Öffnende geschweifte Klammer für Typen in neuer Zeile platzieren",
+        "es": "Colocar llave de apertura para tipos en nueva línea",
+        "pt-br": "Colocar chave de abertura em nova linha para tipos"
+      },
+      "kind": "flag",
+      "flag": "types",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for methods and local functions",
+        "zh-cn": "将方法和本地函数的左大括号置于新行",
+        "de": "Öffnende geschweifte Klammer in neuer Zeile für Methoden und lokale Funktionen einfügen",
+        "es": "Poner la llave de apertura en una línea nueva para los métodos y las funciones locales",
+        "pt-br": "Colocar chave de abertura na nova linha para métodos e funções locais"
+      },
+      "kind": "flag",
+      "flag": "methods",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for properties, indexers, and events",
+        "zh-cn": "将左大括号放置在新行中，以表示属性、索引器和事件",
+        "de": "Fügt eine öffnende geschweifte Klammer für Eigenschaften, Indexer und Ereignisse in einer neuen Zeile ein.",
+        "es": "Colocar llave de apertura para propiedades, indizadores y eventos en nueva línea",
+        "pt-br": "Colocar chave de abertura em nova linha para propriedades, indexadores e eventos"
+      },
+      "kind": "flag",
+      "flag": "properties",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for property, indexer, and event accessors",
+        "zh-cn": "将左大括号放置在新行中，以表示属性、索引器和事件访问器",
+        "de": "Fügt eine öffnende geschweifte Klammer für eine Eigenschaft, den Indexer und Ereignisaccessor in einer neuen Zeile ein.",
+        "es": "Colocar llave de apertura para descriptores de acceso de eventos, indizadores y propiedades en nueva línea",
+        "pt-br": "Colocar chave de abertura em nova linha para acessadores de eventos, propriedades e indexadores"
+      },
+      "kind": "flag",
+      "flag": "accessors",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for anonymous methods",
+        "zh-cn": "将匿名方法的左大括号置于新行",
+        "de": "Öffnende geschweifte Klammer für anonyme Methoden in neuer Zeile platzieren",
+        "es": "Colocar llave de apertura para métodos anónimos en nueva línea",
+        "pt-br": "Colocar chave de abertura em nova linha para métodos anônimos"
+      },
+      "kind": "flag",
+      "flag": "anonymous_methods",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for control blocks",
+        "zh-cn": "将控制块的左大括号置于新行",
+        "de": "Öffnende geschweifte Klammer für Kontrollblöcke in neuer Zeile platzieren",
+        "es": "Colocar llave de apertura para bloques de control en nueva línea",
+        "pt-br": "Colocar chave de abertura em nova linha para blocos de controle"
+      },
+      "kind": "flag",
+      "flag": "control_blocks",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for anonymous types",
+        "zh-cn": "将匿名类型的左大括号置于新行",
+        "de": "Öffnende geschweifte Klammer für anonyme Typen in neuer Zeile platzieren",
+        "es": "Colocar llave de apertura para tipos anónimos en nueva línea",
+        "pt-br": "Colocar chave de abertura em nova linha para tipos anônimos"
+      },
+      "kind": "flag",
+      "flag": "anonymous_types",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for object, collection, array, and with initializers",
+        "zh-cn": "对于对象、集合、数组和 with 初始值设定项，另起一行放置左花括号",
+        "de": "Öffnende geschweifte Klammer für Objekt-, Sammlungs-, Array- und with-Initialisierer in neue Zeile einfügen",
+        "es": "Colocar llave de apertura en la nueva línea para los inicializadores de objeto, colección, matriz y with",
+        "pt-br": "Colocar uma chave de abertura em uma nova linha para inicializadores de objeto, coleção, matriz e with"
+      },
+      "kind": "flag",
+      "flag": "object_collection_array_initializers",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_open_brace",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place open brace on new line for lambda expression",
+        "zh-cn": "将 lambda 表达式的左大括号置于新行",
+        "de": "Öffnende geschweifte Klammer für Lambdaausdruck in neue Zeile setzen",
+        "es": "Colocar llave de apertura para expresión lambda en nueva línea",
+        "pt-br": "Colocar chave de abertura em nova linha para expressão lambda"
+      },
+      "kind": "flag",
+      "flag": "lambdas",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_open_brace"
+    },
+    {
+      "key": "csharp_new_line_before_else",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place \"else\" on new line",
+        "zh-cn": "将“else”置于新行",
+        "de": "else-Anweisung in neue Zeile setzen",
+        "es": "Colocar \"else\" en nueva línea",
+        "pt-br": "Colocar \"else\" em nova linha"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_else"
+    },
+    {
+      "key": "csharp_new_line_before_catch",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place \"catch\" on new line",
+        "zh-cn": "将“catch”置于新行",
+        "de": "catch-Anweisung in neue Zeile setzen",
+        "es": "Colocar \"catch\" en nueva línea",
+        "pt-br": "Colocar \"catch\" em nova linha"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_catch"
+    },
+    {
+      "key": "csharp_new_line_before_finally",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place \"finally\" on new line",
+        "zh-cn": "将“finally”置于新行",
+        "de": "finally-Anweisung in neue Zeile setzen",
+        "es": "Colocar \"finally\" en nueva línea",
+        "pt-br": "Colocar \"finally\" em nova linha"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_finally"
+    },
+    {
+      "key": "csharp_new_line_before_members_in_object_initializers",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place members in object initializers on new line",
+        "zh-cn": "将对象初始值设定项中的成员置于新行",
+        "de": "Elemente in Objektinitialisierern in neue Zeile setzen",
+        "es": "Colocar miembros de inicializadores de objetos en nueva línea",
+        "pt-br": "Colocar membros em inicializadores de objetos em nova linha"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_members_in_object_initializers"
+    },
+    {
+      "key": "csharp_new_line_before_members_in_anonymous_types",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place members in anonymous types on new line",
+        "zh-cn": "将匿名类型中的成员置于新行",
+        "de": "Member in anonymen Typen in neue Zeile setzen",
+        "es": "Colocar miembros en tipos anónimos en nueva línea",
+        "pt-br": "Colocar membros em tipos anônimos em nova linha"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_before_members_in_anonymous_types"
+    },
+    {
+      "key": "csharp_new_line_between_query_expression_clauses",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Place query expression clauses on new line",
+        "zh-cn": "将查询表达式子句置于新行",
+        "de": "Klauseln von Abfrageausdrücken in neuer Zeile platzieren",
+        "es": "Colocar cláusulas de expresiones de consulta en nueva línea",
+        "pt-br": "Colocar cláusulas de expressão de consulta na nova linha"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_new_line_between_query_expression_clauses"
+    },
+    {
+      "key": "csharp_indent_block_contents",
+      "language": "csharp",
+      "group": {
+        "en": "Indentation preferences",
+        "zh-cn": "缩进首选项",
+        "de": "Einstellungen für Einrückung",
+        "es": "Preferencias de indentación",
+        "pt-br": "Preferências de recuo"
+      },
+      "description": {
+        "en": "Indent block contents",
+        "zh-cn": "缩进块内容",
+        "de": "Blockinhalte einziehen",
+        "es": "Aplicar sangría al contenido del bloque",
+        "pt-br": "Recuar conteúdo do bloco"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_indent_block_contents"
+    },
+    {
+      "key": "csharp_indent_braces",
+      "language": "csharp",
+      "group": {
+        "en": "Indentation preferences",
+        "zh-cn": "缩进首选项",
+        "de": "Einstellungen für Einrückung",
+        "es": "Preferencias de indentación",
+        "pt-br": "Preferências de recuo"
+      },
+      "description": {
+        "en": "Indent open and close braces",
+        "zh-cn": "缩进左大括号和右大括号",
+        "de": "Öffnende und schließende geschweifte Klammern einziehen",
+        "es": "Aplicar sangría a llaves de apertura y cierre",
+        "pt-br": "Recuar chaves de abertura e fechamento"
+      },
+      "kind": "bool",
+      "default": "false",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_indent_braces"
+    },
+    {
+      "key": "csharp_indent_case_contents",
+      "language": "csharp",
+      "group": {
+        "en": "Indentation preferences",
+        "zh-cn": "缩进首选项",
+        "de": "Einstellungen für Einrückung",
+        "es": "Preferencias de indentación",
+        "pt-br": "Preferências de recuo"
+      },
+      "description": {
+        "en": "Indent case contents",
+        "zh-cn": "缩进 case 内容",
+        "de": "case-Inhalte einziehen",
+        "es": "Aplicar sangría al contenido de case",
+        "pt-br": "Recuar conteúdo de case"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_indent_case_contents"
+    },
+    {
+      "key": "csharp_indent_case_contents_when_block",
+      "language": "csharp",
+      "group": {
+        "en": "Indentation preferences",
+        "zh-cn": "缩进首选项",
+        "de": "Einstellungen für Einrückung",
+        "es": "Preferencias de indentación",
+        "pt-br": "Preferências de recuo"
+      },
+      "description": {
+        "en": "Indent case contents (when block)",
+        "zh-cn": "缩进 case 内容(阻止时)",
+        "de": "Case-Inhalte einziehen (bei Block)",
+        "es": "Aplicar sangría al contenido de case (cuando esté bloqueado)",
+        "pt-br": "Recuar conteúdo de caso (quando bloquear)"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_indent_case_contents_when_block"
+    },
+    {
+      "key": "csharp_indent_switch_labels",
+      "language": "csharp",
+      "group": {
+        "en": "Indentation preferences",
+        "zh-cn": "缩进首选项",
+        "de": "Einstellungen für Einrückung",
+        "es": "Preferencias de indentación",
+        "pt-br": "Preferências de recuo"
+      },
+      "description": {
+        "en": "Indent case labels",
+        "zh-cn": "缩进 case 标签",
+        "de": "case-Bezeichnungen einziehen",
+        "es": "Aplicar sangría a etiquetas case",
+        "pt-br": "Recuar rótulos case"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_indent_switch_labels"
+    },
+    {
+      "key": "csharp_indent_labels",
+      "language": "csharp",
+      "group": {
+        "en": "Indentation preferences",
+        "zh-cn": "缩进首选项",
+        "de": "Einstellungen für Einrückung",
+        "es": "Preferencias de indentación",
+        "pt-br": "Preferências de recuo"
+      },
+      "description": {
+        "en": "Label Indentation",
+        "zh-cn": "标签缩进",
+        "de": "Bezeichnungseinzug",
+        "es": "Sangría de etiquetas",
+        "pt-br": "Recuo do Rótulo"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "flush_left",
+          "label": {
+            "en": "Place goto labels in leftmost column",
+            "zh-cn": "将 goto 标签置于最左侧的列中",
+            "de": "goto-Bezeichnungen in Spalte ganz links platzieren",
+            "es": "Colocar etiquetas goto en primera columna de la izquierda",
+            "pt-br": "Posicionar rótulos goto na coluna mais à esquerda"
+          }
+        },
+        {
+          "value": "no_change",
+          "label": {
+            "en": "Indent labels normally",
+            "zh-cn": "正常缩进标签",
+            "de": "Bezeichnungen normal einziehen",
+            "es": "Aplicar sangría normal a etiquetas",
+            "pt-br": "Recuar rótulos normalmente"
+          }
+        },
+        {
+          "value": "one_less_than_current",
+          "label": {
+            "en": "Place goto labels one indent less than current",
+            "zh-cn": "将 goto 标签置于比当前位置缩进一个缩进级别的位置",
+            "de": "goto-Bezeichnungen um eine Einzugsebene weiter links als die aktuelle Position platzieren",
+            "es": "Reducir una sangría para las etiquetas goto",
+            "pt-br": "Colocar rótulos goto um recuo a menos do que o atual"
+          }
+        }
+      ],
+      "default": "one_less_than_current",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_indent_labels"
+    },
+    {
+      "key": "csharp_preserve_single_line_blocks",
+      "language": "csharp",
+      "group": {
+        "en": "Wrapping preferences",
+        "zh-cn": "包装首选项",
+        "de": "Umbrucheinstellungen",
+        "es": "Preferencias de encapsulado",
+        "pt-br": "Preferências de quebra de linha"
+      },
+      "description": {
+        "en": "Leave block on single line",
+        "zh-cn": "将块保留在一行上",
+        "de": "Block auf einzelner Zeile belassen",
+        "es": "Mantener bloque en una sola línea",
+        "pt-br": "Deixar bloco em uma linha única"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_preserve_single_line_blocks"
+    },
+    {
+      "key": "csharp_preserve_single_line_statements",
+      "language": "csharp",
+      "group": {
+        "en": "Wrapping preferences",
+        "zh-cn": "包装首选项",
+        "de": "Umbrucheinstellungen",
+        "es": "Preferencias de encapsulado",
+        "pt-br": "Preferências de quebra de linha"
+      },
+      "description": {
+        "en": "Leave statements and member declarations on the same line",
+        "zh-cn": "将语句和成员声明保留在同一行上",
+        "de": "Anweisungen und Memberdeklarationen auf der gleichen Zeile belassen",
+        "es": "Mantener instrucciones y declaraciones de miembros en la misma línea",
+        "pt-br": "Deixar instruções e declarações de membros na mesma linha"
+      },
+      "kind": "bool",
+      "default": "true",
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/csharp-formatting-options#csharp_preserve_single_line_statements"
+    }
+  ],
+  "codeStyle": [
+    {
+      "key": "dotnet_style_qualification_for_field",
+      "language": "dotnet",
+      "group": {
+        "en": "this. and Me. preferences",
+        "zh-cn": "this. 和 Me. 首选项",
+        "de": "this.- und Me.-Einstellungen",
+        "es": "Preferencias de this. y .me",
+        "pt-br": "Preferências"
+      },
+      "description": {
+        "en": "Qualify field access with 'this' or 'Me'",
+        "zh-cn": "使用 \"this\" 或 \"Me\" 限定字段访问",
+        "de": "Feldzugriff mit \"this\" oder \"Me\" qualifizieren",
+        "es": "Calificar acceso a campo con \"this\" o \"Me\"",
+        "pt-br": "Qualificar o acesso de campo com 'this' ou 'Me'"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer 'this.' or 'Me.'",
+            "zh-cn": "首选 \"this.\" 或 \"Me.\"",
+            "de": "\"this.\" oder \"Me.\" bevorzugen",
+            "es": "Preferir \"this.\" o \"Me.\"",
+            "pt-br": "Preferir 'this.' ou 'Me.'"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Do not prefer 'this.' or 'Me.'",
+            "zh-cn": "不首选 \"this.\" 或 \"Me.\"",
+            "de": "\"this.\" oder \"Me.\" nicht bevorzugen",
+            "es": "No preferir \"this.\" ni \"Me.\"",
+            "pt-br": "Não preferir 'this.' nem 'Me'."
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0003",
+        "IDE0009"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0003-ide0009#dotnet_style_qualification_for_field"
+    },
+    {
+      "key": "dotnet_style_qualification_for_property",
+      "language": "dotnet",
+      "group": {
+        "en": "this. and Me. preferences",
+        "zh-cn": "this. 和 Me. 首选项",
+        "de": "this.- und Me.-Einstellungen",
+        "es": "Preferencias de this. y .me",
+        "pt-br": "Preferências"
+      },
+      "description": {
+        "en": "Qualify property access with 'this' or 'Me'",
+        "zh-cn": "使用 \"this\" 或 \"Me\" 限定属性访问",
+        "de": "Eigenschaftenzugriff mit \"this\" oder \"Me\" qualifizieren",
+        "es": "Calificar acceso a propiedad con \"this\" o \"Me\"",
+        "pt-br": "Qualificar o acesso de propriedade com 'this' ou 'Me'"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer 'this.' or 'Me.'",
+            "zh-cn": "首选 \"this.\" 或 \"Me.\"",
+            "de": "\"this.\" oder \"Me.\" bevorzugen",
+            "es": "Preferir \"this.\" o \"Me.\"",
+            "pt-br": "Preferir 'this.' ou 'Me.'"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Do not prefer 'this.' or 'Me.'",
+            "zh-cn": "不首选 \"this.\" 或 \"Me.\"",
+            "de": "\"this.\" oder \"Me.\" nicht bevorzugen",
+            "es": "No preferir \"this.\" ni \"Me.\"",
+            "pt-br": "Não preferir 'this.' nem 'Me'."
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0003",
+        "IDE0009"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0003-ide0009#dotnet_style_qualification_for_property"
+    },
+    {
+      "key": "dotnet_style_qualification_for_method",
+      "language": "dotnet",
+      "group": {
+        "en": "this. and Me. preferences",
+        "zh-cn": "this. 和 Me. 首选项",
+        "de": "this.- und Me.-Einstellungen",
+        "es": "Preferencias de this. y .me",
+        "pt-br": "Preferências"
+      },
+      "description": {
+        "en": "Qualify method access with 'this' or 'Me'",
+        "zh-cn": "使用 \"this\" 或 \"Me\" 限定方法访问",
+        "de": "Methodenzugriff mit \"this\" oder \"Me\" qualifizieren",
+        "es": "Calificar acceso a método con \"this\" o \"Me\"",
+        "pt-br": "Qualificar o acesso de método com 'this' ou 'Me'"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer 'this.' or 'Me.'",
+            "zh-cn": "首选 \"this.\" 或 \"Me.\"",
+            "de": "\"this.\" oder \"Me.\" bevorzugen",
+            "es": "Preferir \"this.\" o \"Me.\"",
+            "pt-br": "Preferir 'this.' ou 'Me.'"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Do not prefer 'this.' or 'Me.'",
+            "zh-cn": "不首选 \"this.\" 或 \"Me.\"",
+            "de": "\"this.\" oder \"Me.\" nicht bevorzugen",
+            "es": "No preferir \"this.\" ni \"Me.\"",
+            "pt-br": "Não preferir 'this.' nem 'Me'."
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0003",
+        "IDE0009"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0003-ide0009#dotnet_style_qualification_for_method"
+    },
+    {
+      "key": "dotnet_style_qualification_for_event",
+      "language": "dotnet",
+      "group": {
+        "en": "this. and Me. preferences",
+        "zh-cn": "this. 和 Me. 首选项",
+        "de": "this.- und Me.-Einstellungen",
+        "es": "Preferencias de this. y .me",
+        "pt-br": "Preferências"
+      },
+      "description": {
+        "en": "Qualify event access with 'this' or 'Me'",
+        "zh-cn": "使用 \"this\" 限定事件访问",
+        "de": "Ereigniszugriff mit \"this\" oder \"Me\" qualifizieren",
+        "es": "Calificar acceso a evento con \"this\" o \"Me\"",
+        "pt-br": "Qualificar o acesso de evento com 'this' ou 'Me'"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer 'this.' or 'Me.'",
+            "zh-cn": "首选 \"this.\" 或 \"Me.\"",
+            "de": "\"this.\" oder \"Me.\" bevorzugen",
+            "es": "Preferir \"this.\" o \"Me.\"",
+            "pt-br": "Preferir 'this.' ou 'Me.'"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Do not prefer 'this.' or 'Me.'",
+            "zh-cn": "不首选 \"this.\" 或 \"Me.\"",
+            "de": "\"this.\" oder \"Me.\" nicht bevorzugen",
+            "es": "No preferir \"this.\" ni \"Me.\"",
+            "pt-br": "Não preferir 'this.' nem 'Me'."
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0003",
+        "IDE0009"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0003-ide0009#dotnet_style_qualification_for_event"
+    },
+    {
+      "key": "dotnet_style_predefined_type_for_locals_parameters_members",
+      "language": "dotnet",
+      "group": {
+        "en": "Language keywords vs BCL types preferences",
+        "zh-cn": "语言关键字与 bcl 类型首选项",
+        "de": "Einstellungen für Sprachschlüsselwörter und BCL-Typen",
+        "es": "Preferencias de palabras clave frente a tipos de BCL",
+        "pt-br": "Preferências de tipos BCL contra palavras-chave do idioma"
+      },
+      "description": {
+        "en": "For locals, parameters and members",
+        "zh-cn": "针对局部变量、参数和成员",
+        "de": "Für lokale Elemente, Parameter und Member",
+        "es": "Para variables locales, parámetros y miembros",
+        "pt-br": "Para locais, parâmetros e membros"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer predefined type",
+            "zh-cn": "首选预定义类型",
+            "de": "Vordefinierten Typ vorziehen",
+            "es": "Preferir tipo predefinido",
+            "pt-br": "Preferir tipo predefinido"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Prefer framework type",
+            "zh-cn": "首选框架类型",
+            "de": "Frameworktyp vorziehen",
+            "es": "Preferir tipo de marco de trabajo",
+            "pt-br": "Preferir tipo de estrutura"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0049"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0049#dotnet_style_predefined_type_for_locals_parameters_members"
+    },
+    {
+      "key": "dotnet_style_predefined_type_for_member_access",
+      "language": "dotnet",
+      "group": {
+        "en": "Language keywords vs BCL types preferences",
+        "zh-cn": "语言关键字与 bcl 类型首选项",
+        "de": "Einstellungen für Sprachschlüsselwörter und BCL-Typen",
+        "es": "Preferencias de palabras clave frente a tipos de BCL",
+        "pt-br": "Preferências de tipos BCL contra palavras-chave do idioma"
+      },
+      "description": {
+        "en": "For member access expressions",
+        "zh-cn": "针对成员访问表达式",
+        "de": "Für Memberzugriffsausdrücke",
+        "es": "Para expresiones de acceso a miembro",
+        "pt-br": "Para expressões de acesso de membro"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer predefined type",
+            "zh-cn": "首选预定义类型",
+            "de": "Vordefinierten Typ vorziehen",
+            "es": "Preferir tipo predefinido",
+            "pt-br": "Preferir tipo predefinido"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Prefer framework type",
+            "zh-cn": "首选框架类型",
+            "de": "Frameworktyp vorziehen",
+            "es": "Preferir tipo de marco de trabajo",
+            "pt-br": "Preferir tipo de estrutura"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0049"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0049#dotnet_style_predefined_type_for_member_access"
+    },
+    {
+      "key": "dotnet_style_coalesce_expression",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer coalesce expression",
+        "zh-cn": "首选联合表达式",
+        "de": "COALESCE-Ausdruck vorziehen",
+        "es": "Preferir expresión de fusión",
+        "pt-br": "Preferir a expressão de união"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0029",
+        "IDE0030",
+        "IDE0270"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0029-ide0030-ide0270#dotnet_style_coalesce_expression"
+    },
+    {
+      "key": "dotnet_style_null_propagation",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer null propagation",
+        "zh-cn": "首选 null 传播",
+        "de": "NULL-Weitergabe vorziehen",
+        "es": "Preferir propagación nula",
+        "pt-br": "Preferir tratamento simplificado de nulo"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0031"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0031#dotnet_style_null_propagation"
+    },
+    {
+      "key": "dotnet_style_prefer_is_null_check_over_reference_equality_method",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer 'is null' for reference equality checks",
+        "zh-cn": "引用相等检查偏好 “is null”",
+        "de": "\"is null\" für Verweisübereinstimmungsprüfungen vorziehen",
+        "es": "Preferir “is null” para comprobaciones de igualdad de referencias",
+        "pt-br": "Preferir 'is null' para as verificações de igualdade de referência"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0041"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0041#dotnet_style_prefer_is_null_check_over_reference_equality_method"
+    },
+    {
+      "key": "dotnet_style_require_accessibility_modifiers",
+      "language": "dotnet",
+      "group": {
+        "en": "Modifier preferences",
+        "zh-cn": "修饰符首选项",
+        "de": "Einstellungen für Modifizierer",
+        "es": "Preferencias de modificador",
+        "pt-br": "Preferências de modificador"
+      },
+      "description": {
+        "en": "Require accessibility modifiers",
+        "zh-cn": "需要可访问性修饰符",
+        "de": "Zugriffsmodifizierer erforderlich",
+        "es": "Requerir modificadores de accesibilidad",
+        "pt-br": "Exigem modificadores de acessibilidade"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "always",
+          "label": {
+            "en": "Always",
+            "zh-cn": "始终",
+            "de": "Immer",
+            "es": "Siempre",
+            "pt-br": "Sempre"
+          }
+        },
+        {
+          "value": "for_non_interface_members",
+          "label": {
+            "en": "For non interface members",
+            "zh-cn": "对于非接口成员",
+            "de": "Für Nichtschnittstellenmember",
+            "es": "Para miembros que no son de interfaz",
+            "pt-br": "Para membros sem interface"
+          }
+        },
+        {
+          "value": "never",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "omit_if_default",
+          "label": {
+            "en": "Omit if default",
+            "zh-cn": "默认情况下省略",
+            "de": "Bei Standardwert auslassen",
+            "es": "Omitir si es el valor predeterminado",
+            "pt-br": "Omita se for padrão"
+          }
+        }
+      ],
+      "default": "for_non_interface_members",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0040"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0040#dotnet_style_require_accessibility_modifiers"
+    },
+    {
+      "key": "dotnet_style_readonly_field",
+      "language": "dotnet",
+      "group": {
+        "en": "Field preferences",
+        "zh-cn": "字段首选项",
+        "de": "Einstellungen für Felder",
+        "es": "Preferencias de campo",
+        "pt-br": "Preferências de campo"
+      },
+      "description": {
+        "en": "Prefer readonly fields",
+        "zh-cn": "首选只读字段",
+        "de": "readonly-Felder bevorzugen",
+        "es": "Preferir campos de solo lectura",
+        "pt-br": "Preferir campos readonly"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0044"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0044#dotnet_style_readonly_field"
+    },
+    {
+      "key": "dotnet_style_prefer_auto_properties",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer auto properties",
+        "zh-cn": "首选自动属性",
+        "de": "Automatische Eigenschaften bevorzugen",
+        "es": "Preferir propiedades automáticas",
+        "pt-br": "Preferir propriedades automáticas"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0032"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0032#dotnet_style_prefer_auto_properties"
+    },
+    {
+      "key": "dotnet_style_object_initializer",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer object initializer",
+        "zh-cn": "首选对象初始值设定项",
+        "de": "Objektinitialisierer vorziehen",
+        "es": "Preferir inicializador de objeto",
+        "pt-br": "Preferir inicializador de objeto"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0017"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0017#dotnet_style_object_initializer"
+    },
+    {
+      "key": "dotnet_style_prefer_collection_expression",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer collection expression",
+        "zh-cn": "首选集合表达式",
+        "de": "Sammlungsausdruck bevorzugen",
+        "es": "Preferir expresión de colección",
+        "pt-br": "Preferir expressão de coleção"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0028",
+        "IDE0300",
+        "IDE0301",
+        "IDE0302",
+        "IDE0303",
+        "IDE0304",
+        "IDE0305",
+        "IDE0306"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0028#dotnet_style_prefer_collection_expression"
+    },
+    {
+      "key": "dotnet_style_collection_initializer",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer collection initializer",
+        "zh-cn": "首选集合初始值设定项",
+        "de": "Auflistungsinitialisierer vorziehen",
+        "es": "Preferir inicializador de colección",
+        "pt-br": "Preferir o inicializador de coleção"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0028"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0028#dotnet_style_collection_initializer"
+    },
+    {
+      "key": "dotnet_style_prefer_simplified_boolean_expressions",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer simplified boolean expressions",
+        "zh-cn": "首选简化的布尔表达式",
+        "de": "Vereinfachte boolesche Ausdrücke bevorzugen",
+        "es": "Preferir expresiones booleanas simplificadas",
+        "pt-br": "Preferir expressões boolianas simplificadas"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0075"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0075#dotnet_style_prefer_simplified_boolean_expressions"
+    },
+    {
+      "key": "dotnet_style_prefer_conditional_expression_over_assignment",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer conditional expression over 'if' with assignments",
+        "zh-cn": "首选条件表达式而非赋值的“if”",
+        "de": "Bei Zuweisungen bedingten Ausdruck gegenüber \"if\" bevorzugen",
+        "es": "Preferir expresión condicional sobre \"if\" con asignaciones",
+        "pt-br": "Preferir expressão condicional em vez de 'if' com atribuições"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0045"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0045#dotnet_style_prefer_conditional_expression_over_assignment"
+    },
+    {
+      "key": "dotnet_style_prefer_conditional_expression_over_return",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer conditional expression over 'if' with returns",
+        "zh-cn": "首选条件表达式而非带有返回结果的“if”",
+        "de": "Bei Rückgaben bedingten Ausdruck gegenüber \"if\" bevorzugen",
+        "es": "Preferir expresión condicional sobre \"if\" con devoluciones",
+        "pt-br": "Preferir expressão condicional em vez de 'if' com retornos"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0046"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0046#dotnet_style_prefer_conditional_expression_over_return"
+    },
+    {
+      "key": "dotnet_style_explicit_tuple_names",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer explicit tuple name",
+        "zh-cn": "首选显式元组名称",
+        "de": "Expliziten Tupelnamen bevorzugen",
+        "es": "Preferir nombre de tupla explícito",
+        "pt-br": "Preferir nome de tupla explícito"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0033"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0033#dotnet_style_explicit_tuple_names"
+    },
+    {
+      "key": "dotnet_style_prefer_inferred_tuple_names",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer inferred tuple element names",
+        "zh-cn": "首选推断元组元素名称",
+        "de": "Abgeleitete Tupelelementnamen bevorzugen",
+        "es": "Preferir nombres de elementos de tupla inferidos",
+        "pt-br": "Preferir usar nomes de elementos inferidos de tupla"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0037"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0037#dotnet_style_prefer_inferred_tuple_names"
+    },
+    {
+      "key": "dotnet_style_prefer_inferred_anonymous_type_member_names",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer inferred anonymous type member names",
+        "zh-cn": "首选推断匿名类型成员名称",
+        "de": "Abgeleitete Membernamen vom anonymen Typ bevorzugen",
+        "es": "Preferir nombres de miembro de tipo anónimo inferidos",
+        "pt-br": "Prefira usar nomes de membro inferidos do tipo anônimo"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0037"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0037#dotnet_style_prefer_inferred_anonymous_type_member_names"
+    },
+    {
+      "key": "dotnet_style_prefer_compound_assignment",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer compound assignments",
+        "zh-cn": "首选复合赋值",
+        "de": "Zusammengesetzte Zuweisungen bevorzugen",
+        "es": "Preferir asignaciones compuestas",
+        "pt-br": "Preferir atribuições de compostos"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0054",
+        "IDE0074"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0054-ide0074#dotnet_style_prefer_compound_assignment"
+    },
+    {
+      "key": "dotnet_style_prefer_simplified_interpolation",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer simplified interpolation",
+        "zh-cn": "首选简化内插",
+        "de": "Vereinfachte Interpolation bevorzugen",
+        "es": "Preferir interpolación simplificada",
+        "pt-br": "Prefira interpolação simplificada"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0071"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0071#dotnet_style_prefer_simplified_interpolation"
+    },
+    {
+      "key": "dotnet_code_quality_unused_parameters",
+      "language": "dotnet",
+      "group": {
+        "en": "Parameter preferences",
+        "zh-cn": "参数首选项",
+        "de": "Einstellungen für Parameter",
+        "es": "Preferencias de parámetro",
+        "pt-br": "Preferências de parâmetro"
+      },
+      "description": {
+        "en": "Avoid unused parameters",
+        "zh-cn": "避免未使用的参数",
+        "de": "Nicht verwendete Parameter vermeiden",
+        "es": "Evitar parámetros sin usar",
+        "pt-br": "Evitar parâmetros não utilizados"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "non_public",
+          "label": {
+            "en": "Non-public methods",
+            "zh-cn": "非公共成员",
+            "de": "Nicht öffentliche Methoden",
+            "es": "Miembros no públicos",
+            "pt-br": "Métodos não públicos"
+          }
+        },
+        {
+          "value": "all",
+          "label": {
+            "en": "All methods",
+            "zh-cn": "所有方法",
+            "de": "Alle Methoden",
+            "es": "Todos los métodos",
+            "pt-br": "Todos os métodos"
+          }
+        }
+      ],
+      "default": "all",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0060"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0060#dotnet_code_quality_unused_parameters"
+    },
+    {
+      "key": "dotnet_style_parentheses_in_arithmetic_binary_operators",
+      "language": "dotnet",
+      "group": {
+        "en": "Parentheses preferences",
+        "zh-cn": "括号首选项",
+        "de": "Einstellungen für Klammern",
+        "es": "Preferencias de paréntesis",
+        "pt-br": "Preferências de parênteses"
+      },
+      "description": {
+        "en": "In arithmetic operators",
+        "zh-cn": "在算术运算符中",
+        "de": "In arithmetischen Operatoren",
+        "es": "En los operadores aritméticos",
+        "pt-br": "Em operadores aritméticos"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "always_for_clarity",
+          "label": {
+            "en": "Always for clarity",
+            "zh-cn": "为始终保持清楚起见",
+            "de": "Immer zur besseren Unterscheidung",
+            "es": "Siempre por claridad",
+            "pt-br": "Sempre para esclarecimento"
+          }
+        },
+        {
+          "value": "never_if_unnecessary",
+          "label": {
+            "en": "Never if unnecessary",
+            "zh-cn": "从不(若无必要)",
+            "de": "Nie, wenn nicht erforderlich",
+            "es": "Nunca si es innecesario",
+            "pt-br": "Nunca se desnecessário"
+          }
+        }
+      ],
+      "default": "always_for_clarity",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0047",
+        "IDE0048"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0047-ide0048#dotnet_style_parentheses_in_arithmetic_binary_operators"
+    },
+    {
+      "key": "dotnet_style_parentheses_in_other_binary_operators",
+      "language": "dotnet",
+      "group": {
+        "en": "Parentheses preferences",
+        "zh-cn": "括号首选项",
+        "de": "Einstellungen für Klammern",
+        "es": "Preferencias de paréntesis",
+        "pt-br": "Preferências de parênteses"
+      },
+      "description": {
+        "en": "In other binary operators",
+        "zh-cn": "在其他二进制运算符中",
+        "de": "In anderen binären Operatoren",
+        "es": "En otros operadores binarios",
+        "pt-br": "Em outros operadores binários"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "always_for_clarity",
+          "label": {
+            "en": "Always for clarity",
+            "zh-cn": "为始终保持清楚起见",
+            "de": "Immer zur besseren Unterscheidung",
+            "es": "Siempre por claridad",
+            "pt-br": "Sempre para esclarecimento"
+          }
+        },
+        {
+          "value": "never_if_unnecessary",
+          "label": {
+            "en": "Never if unnecessary",
+            "zh-cn": "从不(若无必要)",
+            "de": "Nie, wenn nicht erforderlich",
+            "es": "Nunca si es innecesario",
+            "pt-br": "Nunca se desnecessário"
+          }
+        }
+      ],
+      "default": "always_for_clarity",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0047",
+        "IDE0048"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0047-ide0048#dotnet_style_parentheses_in_other_binary_operators"
+    },
+    {
+      "key": "dotnet_style_parentheses_in_relational_binary_operators",
+      "language": "dotnet",
+      "group": {
+        "en": "Parentheses preferences",
+        "zh-cn": "括号首选项",
+        "de": "Einstellungen für Klammern",
+        "es": "Preferencias de paréntesis",
+        "pt-br": "Preferências de parênteses"
+      },
+      "description": {
+        "en": "In relational operators",
+        "zh-cn": "在关系运算符中",
+        "de": "In relationalen Operatoren",
+        "es": "En los operadores relacionales",
+        "pt-br": "Em operadores relacionais"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "always_for_clarity",
+          "label": {
+            "en": "Always for clarity",
+            "zh-cn": "为始终保持清楚起见",
+            "de": "Immer zur besseren Unterscheidung",
+            "es": "Siempre por claridad",
+            "pt-br": "Sempre para esclarecimento"
+          }
+        },
+        {
+          "value": "never_if_unnecessary",
+          "label": {
+            "en": "Never if unnecessary",
+            "zh-cn": "从不(若无必要)",
+            "de": "Nie, wenn nicht erforderlich",
+            "es": "Nunca si es innecesario",
+            "pt-br": "Nunca se desnecessário"
+          }
+        }
+      ],
+      "default": "always_for_clarity",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0047",
+        "IDE0048"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0047-ide0048#dotnet_style_parentheses_in_relational_binary_operators"
+    },
+    {
+      "key": "dotnet_style_parentheses_in_other_operators",
+      "language": "dotnet",
+      "group": {
+        "en": "Parentheses preferences",
+        "zh-cn": "括号首选项",
+        "de": "Einstellungen für Klammern",
+        "es": "Preferencias de paréntesis",
+        "pt-br": "Preferências de parênteses"
+      },
+      "description": {
+        "en": "In other operators",
+        "zh-cn": "在其他运算符中",
+        "de": "In anderen Operatoren",
+        "es": "En otros operadores",
+        "pt-br": "Em outros operadores"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "always_for_clarity",
+          "label": {
+            "en": "Always for clarity",
+            "zh-cn": "为始终保持清楚起见",
+            "de": "Immer zur besseren Unterscheidung",
+            "es": "Siempre por claridad",
+            "pt-br": "Sempre para esclarecimento"
+          }
+        },
+        {
+          "value": "never_if_unnecessary",
+          "label": {
+            "en": "Never if unnecessary",
+            "zh-cn": "从不(若无必要)",
+            "de": "Nie, wenn nicht erforderlich",
+            "es": "Nunca si es innecesario",
+            "pt-br": "Nunca se desnecessário"
+          }
+        }
+      ],
+      "default": "never_if_unnecessary",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0047",
+        "IDE0048"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0047-ide0048#dotnet_style_parentheses_in_other_operators"
+    },
+    {
+      "key": "dotnet_style_namespace_match_folder",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer namespace and folder match structure",
+        "zh-cn": "首选命名空间和文件夹匹配结构",
+        "de": "Namespace- und Ordnerübereinstimmungsstruktur bevorzugen",
+        "es": "Preferir estructura de coincidencia de espacio de nombres y carpetas",
+        "pt-br": "Prefira espaço de nomes e estrutura de correspondência de pasta"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0130"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0130#dotnet_style_namespace_match_folder"
+    },
+    {
+      "key": "dotnet_style_allow_multiple_blank_lines_experimental",
+      "language": "dotnet",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Allow multiple blank lines",
+        "zh-cn": "允许使用多个空白行",
+        "de": "Mehrere Leerzeilen zulassen",
+        "es": "Permitir varias líneas en blanco",
+        "pt-br": "Permitir várias linhas em branco"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE2000"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide2000#dotnet_style_allow_multiple_blank_lines_experimental"
+    },
+    {
+      "key": "dotnet_style_allow_statement_immediately_after_block_experimental",
+      "language": "dotnet",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Allow statement immediately after block",
+        "zh-cn": "允许块后紧跟语句",
+        "de": "Anweisung direkt nach Block zulassen",
+        "es": "Permitir una instrucción inmediatamente después del bloque",
+        "pt-br": "Permitir uma instrução imediatamente após o bloco"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE2003"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide2003#dotnet_style_allow_statement_immediately_after_block_experimental"
+    },
+    {
+      "key": "csharp_style_var_for_built_in_types",
+      "language": "csharp",
+      "group": {
+        "en": "var preferences",
+        "zh-cn": "var 首选项",
+        "de": "Var-Einstellungen",
+        "es": "Preferencias de var",
+        "pt-br": "preferências de var"
+      },
+      "description": {
+        "en": "For built-in types",
+        "zh-cn": "对于内置类型",
+        "de": "Für integrierte Typen",
+        "es": "Para tipos integrados",
+        "pt-br": "Para tipos internos"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer 'var'",
+            "zh-cn": "首选 \"var\"",
+            "de": "\"var\" bevorzugen",
+            "es": "Preferir 'var'",
+            "pt-br": "Preferir 'var'"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Prefer explicit type",
+            "zh-cn": "首选显式类型",
+            "de": "Expliziten Typ bevorzugen",
+            "es": "Preferir tipo explícito",
+            "pt-br": "Preferir tipo explícito"
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0007",
+        "IDE0008"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0007-ide0008#csharp_style_var_for_built_in_types"
+    },
+    {
+      "key": "csharp_style_var_when_type_is_apparent",
+      "language": "csharp",
+      "group": {
+        "en": "var preferences",
+        "zh-cn": "var 首选项",
+        "de": "Var-Einstellungen",
+        "es": "Preferencias de var",
+        "pt-br": "preferências de var"
+      },
+      "description": {
+        "en": "When variable type is apparent",
+        "zh-cn": "当变量类型明显时",
+        "de": "Wenn der Variablentyp offensichtlich ist",
+        "es": "Cuando el tipo de variable es aparente",
+        "pt-br": "Quando o tipo de variável é aparente"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer 'var'",
+            "zh-cn": "首选 \"var\"",
+            "de": "\"var\" bevorzugen",
+            "es": "Preferir 'var'",
+            "pt-br": "Preferir 'var'"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Prefer explicit type",
+            "zh-cn": "首选显式类型",
+            "de": "Expliziten Typ bevorzugen",
+            "es": "Preferir tipo explícito",
+            "pt-br": "Preferir tipo explícito"
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0007",
+        "IDE0008"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0007-ide0008#csharp_style_var_when_type_is_apparent"
+    },
+    {
+      "key": "csharp_style_var_elsewhere",
+      "language": "csharp",
+      "group": {
+        "en": "var preferences",
+        "zh-cn": "var 首选项",
+        "de": "Var-Einstellungen",
+        "es": "Preferencias de var",
+        "pt-br": "preferências de var"
+      },
+      "description": {
+        "en": "Elsewhere",
+        "zh-cn": "其他位置",
+        "de": "Anderswo",
+        "es": "En otro lugar",
+        "pt-br": "Em outro lugar"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Prefer 'var'",
+            "zh-cn": "首选 \"var\"",
+            "de": "\"var\" bevorzugen",
+            "es": "Preferir 'var'",
+            "pt-br": "Preferir 'var'"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "Prefer explicit type",
+            "zh-cn": "首选显式类型",
+            "de": "Expliziten Typ bevorzugen",
+            "es": "Preferir tipo explícito",
+            "pt-br": "Preferir tipo explícito"
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0007",
+        "IDE0008"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0007-ide0008#csharp_style_var_elsewhere"
+    },
+    {
+      "key": "csharp_using_directive_placement",
+      "language": "csharp",
+      "group": {
+        "en": "'using' directive preferences",
+        "zh-cn": "\"using\" 指令首选项",
+        "de": "Einstellungen für using-Anweisungen",
+        "es": "Preferencias de directiva \"using\"",
+        "pt-br": "Preferências da diretiva 'using'"
+      },
+      "description": {
+        "en": "Preferred 'using' directive placement",
+        "zh-cn": "首选 \"using\" 指令放置",
+        "de": "Bevorzugte Platzierung der using-Anweisung",
+        "es": "Selección de ubicación de directiva \"using\" preferida",
+        "pt-br": "Posicionamento da diretiva 'using' preferencial"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "inside_namespace",
+          "label": {
+            "en": "Inside namespace",
+            "zh-cn": "在命名空间中",
+            "de": "Innerhalb des Namespaces",
+            "es": "namespace interior",
+            "pt-br": "Namespace interno"
+          }
+        },
+        {
+          "value": "outside_namespace",
+          "label": {
+            "en": "Outside namespace",
+            "zh-cn": "命名空间外",
+            "de": "Außerhalb des Namespaces",
+            "es": "namespace exterior",
+            "pt-br": "Namespace externo"
+          }
+        }
+      ],
+      "default": "outside_namespace",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0065"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0065#csharp_using_directive_placement"
+    },
+    {
+      "key": "csharp_prefer_static_local_function",
+      "language": "csharp",
+      "group": {
+        "en": "Modifier preferences",
+        "zh-cn": "修饰符首选项",
+        "de": "Einstellungen für Modifizierer",
+        "es": "Preferencias de modificador",
+        "pt-br": "Preferências de modificador"
+      },
+      "description": {
+        "en": "Prefer static local functions",
+        "zh-cn": "首选静态本地函数",
+        "de": "Statische lokale Funktionen bevorzugen",
+        "es": "Preferir funciones locales estáticas",
+        "pt-br": "Preferir as funções locais estáticas"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0062"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0062#csharp_prefer_static_local_function"
+    },
+    {
+      "key": "csharp_style_prefer_readonly_struct",
+      "language": "csharp",
+      "group": {
+        "en": "Modifier preferences",
+        "zh-cn": "修饰符首选项",
+        "de": "Einstellungen für Modifizierer",
+        "es": "Preferencias de modificador",
+        "pt-br": "Preferências de modificador"
+      },
+      "description": {
+        "en": "Prefer read-only struct",
+        "zh-cn": "首选只读结构",
+        "de": "Schreibgeschützte Struktur bevorzugen",
+        "es": "Preferir la estructura de solo lectura",
+        "pt-br": "Preferir o struct somente leitura"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0250"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0250#csharp_style_prefer_readonly_struct"
+    },
+    {
+      "key": "csharp_style_prefer_readonly_struct_member",
+      "language": "csharp",
+      "group": {
+        "en": "Modifier preferences",
+        "zh-cn": "修饰符首选项",
+        "de": "Einstellungen für Modifizierer",
+        "es": "Preferencias de modificador",
+        "pt-br": "Preferências de modificador"
+      },
+      "description": {
+        "en": "Prefer read-only struct member",
+        "zh-cn": "首选只读结构成员",
+        "de": "Schreibgeschützten Strukturmember bevorzugen",
+        "es": "Preferir miembro de estructura de solo lectura",
+        "pt-br": "Preferir membro de struct somente leitura"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0251"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0251#csharp_style_prefer_readonly_struct_member"
+    },
+    {
+      "key": "csharp_prefer_static_anonymous_function",
+      "language": "csharp",
+      "group": {
+        "en": "Modifier preferences",
+        "zh-cn": "修饰符首选项",
+        "de": "Einstellungen für Modifizierer",
+        "es": "Preferencias de modificador",
+        "pt-br": "Preferências de modificador"
+      },
+      "description": {
+        "en": "Prefer static anonymous functions",
+        "zh-cn": "首选静态匿名函数",
+        "de": "Statische anonyme Funktionen bevorzugen",
+        "es": "Preferir las funciones anónimas estáticas",
+        "pt-br": "Preferir funções anônimas estáticas"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0320"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0320#csharp_prefer_static_anonymous_function"
+    },
+    {
+      "key": "csharp_prefer_simple_using_statement",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Prefer simple 'using' statement",
+        "zh-cn": "首选简单的 \"using\" 语句",
+        "de": "Einfache using-Anweisung bevorzugen",
+        "es": "Preferir la instrucción \"using\" sencilla",
+        "pt-br": "Preferir a instrução 'using' simples"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0063"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0063#csharp_prefer_simple_using_statement"
+    },
+    {
+      "key": "csharp_prefer_braces",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Prefer braces",
+        "zh-cn": "首选大括号",
+        "de": "Geschweifte Klammern bevorzugen",
+        "es": "Preferir llaves",
+        "pt-br": "Preferir chaves"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        },
+        {
+          "value": "when_multiline",
+          "label": {
+            "en": "When on multiple lines",
+            "zh-cn": "在多行上时",
+            "de": "Bei mehreren Zeilen",
+            "es": "Cuando se usan varias líneas",
+            "pt-br": "Quando estiver em várias linhas"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0011"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0011#csharp_prefer_braces"
+    },
+    {
+      "key": "csharp_style_namespace_declarations",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Namespace declarations",
+        "zh-cn": "命名空间声明",
+        "de": "Namespacedeklarationen",
+        "es": "Declaraciones de espacio de nombres",
+        "pt-br": "Declarações do namespace"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "block_scoped",
+          "label": {
+            "en": "Block scoped",
+            "zh-cn": "块范围限定",
+            "de": "Blockbereich",
+            "es": "Bloque con ámbito",
+            "pt-br": "Escopo de bloco"
+          }
+        },
+        {
+          "value": "file_scoped",
+          "label": {
+            "en": "File scoped",
+            "zh-cn": "文件范围限定",
+            "de": "Dateibereich",
+            "es": "Archivo con ámbito",
+            "pt-br": "Escopo do arquivo"
+          }
+        }
+      ],
+      "default": "block_scoped",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0160",
+        "IDE0161"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0160-ide0161#csharp_style_namespace_declarations"
+    },
+    {
+      "key": "csharp_style_prefer_method_group_conversion",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Prefer method group conversion",
+        "zh-cn": "偏好方法组转换",
+        "de": "Methodengruppenkonvertierung bevorzugen",
+        "es": "Preferir la conversión de grupo de métodos",
+        "pt-br": "Preferir conversão de grupo de métodos"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0200"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0200#csharp_style_prefer_method_group_conversion"
+    },
+    {
+      "key": "csharp_style_prefer_top_level_statements",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Prefer top-level statements",
+        "zh-cn": "首选顶级语句",
+        "de": "Anweisungen der obersten Ebene bevorzugen",
+        "es": "Preferir instrucciones de nivel superior",
+        "pt-br": "Preferir instruções de alto-nível"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0210",
+        "IDE0211"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0210#csharp_style_prefer_top_level_statements"
+    },
+    {
+      "key": "csharp_style_prefer_primary_constructors",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Prefer primary constructors",
+        "zh-cn": "首选主构造函数",
+        "de": "Primäre Konstruktoren bevorzugen",
+        "es": "Preferir constructores principales",
+        "pt-br": "Preferir construtores primários"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0290"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0290#csharp_style_prefer_primary_constructors"
+    },
+    {
+      "key": "csharp_prefer_system_threading_lock",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Use 'System.Threading.Lock'",
+        "zh-cn": "使用 'System.Threading.Lock'",
+        "de": "„System.Threading.Lock“ nutzen",
+        "es": "Usar \"System.Threading.Lock\"",
+        "pt-br": "Usar 'System.Threading.Lock'"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0330"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0330#csharp_prefer_system_threading_lock"
+    },
+    {
+      "key": "csharp_style_prefer_labeled_jump_statements",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Use labeled jump statement",
+        "zh-cn": "使用带标签的 jump 语句",
+        "de": "Sprunganweisung mit Bezeichnung verwenden",
+        "es": "Usar instrucción de salto etiquetada",
+        "pt-br": "Usar instrução jump rotulada"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0410"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0410#csharp_style_prefer_labeled_jump_statements"
+    },
+    {
+      "key": "csharp_style_prefer_simple_property_accessors",
+      "language": "csharp",
+      "group": {
+        "en": "Code-block preferences",
+        "zh-cn": "代码块首选项",
+        "de": "Einstellungen für Codeblöcke",
+        "es": "Preferencias de bloque de código",
+        "pt-br": "Preferências do bloco de código"
+      },
+      "description": {
+        "en": "Simplify property accessor",
+        "zh-cn": "简化属性访问器",
+        "de": "Vereinfachen des Eigenschaftenaccessors",
+        "es": "Simplificar el descriptor de acceso a la propiedad",
+        "pt-br": "Simplificar o acessador de propriedade"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0360"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0360#csharp_style_prefer_simple_property_accessors"
+    },
+    {
+      "key": "csharp_style_throw_expression",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer throw-expression",
+        "zh-cn": "更喜欢 throw 表达式",
+        "de": "throw-Ausdruck bevorzugen",
+        "es": "Preferir expresión throw",
+        "pt-br": "Preferir expressão throw"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0016"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0016#csharp_style_throw_expression"
+    },
+    {
+      "key": "csharp_style_conditional_delegate_call",
+      "language": "csharp",
+      "group": {
+        "en": "Null-checking preferences",
+        "zh-cn": "Null 检查首选项",
+        "de": "Einstellungen für NULL-Überprüfung",
+        "es": "Preferencias de comprobación de nulo",
+        "pt-br": "Preferências de verificação nula"
+      },
+      "description": {
+        "en": "Prefer conditional delegate call",
+        "zh-cn": "更喜欢有条件的委托调用",
+        "de": "Bedingten Delegataufruf bevorzugen",
+        "es": "Preferir llamada de delegado condicional",
+        "pt-br": "Preferir chamada de representante condicional"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE1005"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide1005#csharp_style_conditional_delegate_call"
+    },
+    {
+      "key": "csharp_style_prefer_null_check_over_type_check",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer 'null' check over type check",
+        "zh-cn": "与类型检查相比，首选 Null 检查",
+        "de": "\"NULL\"-Überprüfung vor Typüberprüfung bevorzugen",
+        "es": "Preferir comprobación \"null' sobre comprobación de tipo",
+        "pt-br": "Preferir a verificação 'nula' à verificação de tipo"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0150"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0150#csharp_style_prefer_null_check_over_type_check"
+    },
+    {
+      "key": "csharp_style_prefer_switch_expression",
+      "language": "csharp",
+      "group": {
+        "en": "Pattern matching preferences",
+        "zh-cn": "模式匹配首选项",
+        "de": "Einstellungen für den Musterabgleich",
+        "es": "Preferencias de coincidencia de patrón",
+        "pt-br": "Preferências de correspondência de padrões"
+      },
+      "description": {
+        "en": "Prefer switch expression",
+        "zh-cn": "首选 switch 表达式",
+        "de": "Switch-Ausdruck bevorzugen",
+        "es": "Preferir expresión switch",
+        "pt-br": "Preferir a expressão switch"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0066"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0066#csharp_style_prefer_switch_expression"
+    },
+    {
+      "key": "csharp_prefer_simple_default_expression",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer simple 'default' expression",
+        "zh-cn": "偏爱简单的 \"default\" 表达式",
+        "de": "Einfachen \"default\"-Ausdruck bevorzugen",
+        "es": "Preferir la expresión simple \"predeterminada\"",
+        "pt-br": "Preferir a expressão 'default' simples"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0034"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0034#csharp_prefer_simple_default_expression"
+    },
+    {
+      "key": "csharp_style_prefer_local_over_anonymous_function",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer local function over anonymous function",
+        "zh-cn": "首选本地函数而不是匿名函数",
+        "de": "Lokale Funktion gegenüber anonymer Funktion bevorzugen",
+        "es": "Preferir una función local frente a una función anónima",
+        "pt-br": "Preferir usar função anônima em vez de local"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0039"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0039#csharp_style_prefer_local_over_anonymous_function"
+    },
+    {
+      "key": "csharp_style_prefer_index_operator",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer index operator",
+        "zh-cn": "首选索引运算符",
+        "de": "Indexoperator bevorzugen",
+        "es": "Preferir operador de índice",
+        "pt-br": "Preferir operador de índice"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0056"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0056#csharp_style_prefer_index_operator"
+    },
+    {
+      "key": "csharp_style_prefer_range_operator",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer range operator",
+        "zh-cn": "首选范围运算符",
+        "de": "Bereichsoperator bevorzugen",
+        "es": "Preferir operador de intervalo",
+        "pt-br": "Preferir operador de intervalo"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0057"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0057#csharp_style_prefer_range_operator"
+    },
+    {
+      "key": "csharp_style_implicit_object_creation_when_type_is_apparent",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer implicit object creation when type is apparent",
+        "zh-cn": "类型明显时首选隐式对象创建",
+        "de": "Implizite Objekterstellung bevorzugen, wenn der Typ offensichtlich ist",
+        "es": "Preferir la creación implícita de objetos cuando el tipo sea aparente",
+        "pt-br": "Preferir a criação de objeto implícito quando o tipo for aparente"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0090"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0090#csharp_style_implicit_object_creation_when_type_is_apparent"
+    },
+    {
+      "key": "csharp_style_prefer_tuple_swap",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer tuple swap",
+        "zh-cn": "首选元组交换",
+        "de": "Tupeltausch bevorzugen",
+        "es": "Preferir el intercambio de tupla",
+        "pt-br": "Prefiro troca de tupla"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0180"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0180#csharp_style_prefer_tuple_swap"
+    },
+    {
+      "key": "csharp_style_prefer_utf8_string_literals",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer UTF-8 string literals",
+        "zh-cn": "首选 UTF-8 字符串文本",
+        "de": "UTF-8-Zeichenfolgenliterale bevorzugen",
+        "es": "Preferir literales de cadena UTF-8",
+        "pt-br": "Preferir literais de cadeia de caracteres UTF-8"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0230"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0230#csharp_style_prefer_utf8_string_literals"
+    },
+    {
+      "key": "csharp_style_prefer_pattern_matching",
+      "language": "csharp",
+      "group": {
+        "en": "Pattern matching preferences",
+        "zh-cn": "模式匹配首选项",
+        "de": "Einstellungen für den Musterabgleich",
+        "es": "Preferencias de coincidencia de patrón",
+        "pt-br": "Preferências de correspondência de padrões"
+      },
+      "description": {
+        "en": "Prefer pattern matching",
+        "zh-cn": "首选模式匹配",
+        "de": "Musterabgleich bevorzugen",
+        "es": "Preferir coincidencia de patrones",
+        "pt-br": "Preferir a correspondência de padrões"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0078"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0078-ide0260#csharp_style_prefer_pattern_matching-ide0078"
+    },
+    {
+      "key": "csharp_style_pattern_matching_over_is_with_cast_check",
+      "language": "csharp",
+      "group": {
+        "en": "Pattern matching preferences",
+        "zh-cn": "模式匹配首选项",
+        "de": "Einstellungen für den Musterabgleich",
+        "es": "Preferencias de coincidencia de patrón",
+        "pt-br": "Preferências de correspondência de padrões"
+      },
+      "description": {
+        "en": "Prefer pattern matching over 'is' with 'cast' check",
+        "zh-cn": "使用 \"cast\" 检查时首选模式匹配而不是 \"is\"",
+        "de": "Bei der cast-Überprüfung Musterabgleich gegenüber \"is\" bevorzugen",
+        "es": "Preferir coincidencia de patrones en lugar de \"is\" con comprobación de \"cast\"",
+        "pt-br": "Preferir a correspondência de padrões 'is' com a seleção 'cast'"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0020",
+        "IDE0038"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0020-ide0038#csharp_style_pattern_matching_over_is_with_cast_check"
+    },
+    {
+      "key": "csharp_style_pattern_matching_over_as_with_null_check",
+      "language": "csharp",
+      "group": {
+        "en": "Pattern matching preferences",
+        "zh-cn": "模式匹配首选项",
+        "de": "Einstellungen für den Musterabgleich",
+        "es": "Preferencias de coincidencia de patrón",
+        "pt-br": "Preferências de correspondência de padrões"
+      },
+      "description": {
+        "en": "Prefer pattern matching over 'as' with 'null' check",
+        "zh-cn": "使用 \"null\" 检查时首选模式匹配而不是 \"as\"",
+        "de": "Bei der NULL-Überprüfung Musterabgleich gegenüber \"as\" bevorzugen",
+        "es": "Preferir coincidencia de patrones en lugar de \"as\" con comprobación de \"null\"",
+        "pt-br": "Preferir a correspondência de padrões 'as' com a seleção 'null'"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0019",
+        "IDE0260"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0019#csharp_style_pattern_matching_over_as_with_null_check"
+    },
+    {
+      "key": "csharp_style_prefer_not_pattern",
+      "language": "csharp",
+      "group": {
+        "en": "Pattern matching preferences",
+        "zh-cn": "模式匹配首选项",
+        "de": "Einstellungen für den Musterabgleich",
+        "es": "Preferencias de coincidencia de patrón",
+        "pt-br": "Preferências de correspondência de padrões"
+      },
+      "description": {
+        "en": "Prefer pattern matching over mixed type check",
+        "zh-cn": "首选模式匹配而不是混合类型检查",
+        "de": "Musterabgleich gegenüber der Überprüfung gemischter Typen bevorzugen",
+        "es": "Anteponer coincidencia de patrón a la comprobación de tipo mixto",
+        "pt-br": "Preferir a correspondência de padrões em vez da verificação de tipo misto"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0083"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0083#csharp_style_prefer_not_pattern"
+    },
+    {
+      "key": "csharp_style_prefer_extended_property_pattern",
+      "language": "csharp",
+      "group": {
+        "en": "Pattern matching preferences",
+        "zh-cn": "模式匹配首选项",
+        "de": "Einstellungen für den Musterabgleich",
+        "es": "Preferencias de coincidencia de patrón",
+        "pt-br": "Preferências de correspondência de padrões"
+      },
+      "description": {
+        "en": "Prefer extended property pattern",
+        "zh-cn": "首选扩展属性模式",
+        "de": "Muster für erweiterte Eigenschaften bevorzugen",
+        "es": "Preferir patrón de propiedad extendido",
+        "pt-br": "Prefere o padrão de propriedade estendida"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0170"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0170#csharp_style_prefer_extended_property_pattern"
+    },
+    {
+      "key": "csharp_style_inlined_variable_declaration",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer inlined variable declaration",
+        "zh-cn": "首选内联的变量声明",
+        "de": "Inlinevariablendeklaration vorziehen",
+        "es": "Preferir declaración de variable insertada",
+        "pt-br": "Preferir declaração de variável embutida"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0018"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0018#csharp_style_inlined_variable_declaration"
+    },
+    {
+      "key": "csharp_style_deconstructed_variable_declaration",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer deconstructed variable declaration",
+        "zh-cn": "首选析构变量声明",
+        "de": "Dekonstruierte Variablendeklaration vorziehen",
+        "es": "Preferir declaración de variable desconstruida",
+        "pt-br": "Preferir declaração de variável desconstruída"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0042"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0042#csharp_style_deconstructed_variable_declaration"
+    },
+    {
+      "key": "csharp_style_expression_bodied_methods",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-bodied members",
+        "zh-cn": "Expression-bodied 成员",
+        "de": "Ausdruckskörpermember",
+        "es": "Miembros en cuerpo de expresión",
+        "pt-br": "Membros aptos para expressão"
+      },
+      "description": {
+        "en": "Use expression body for methods",
+        "zh-cn": "使用方法的表达式主体",
+        "de": "Ausdruckskörper für Methoden verwenden",
+        "es": "Usar cuerpo de expresiones para los métodos",
+        "pt-br": "Usar o corpo da expressão para métodos"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "false",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "en": "When possible",
+            "zh-cn": "在可能的情况下",
+            "de": "Wenn möglich",
+            "es": "Cuando sea posible",
+            "pt-br": "Quando possível"
+          }
+        },
+        {
+          "value": "when_on_single_line",
+          "label": {
+            "en": "When on single line",
+            "zh-cn": "处于单行上时",
+            "de": "In einzelner Zeile",
+            "es": "Cuando esté en una sola línea",
+            "pt-br": "Quando em linha única"
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0022"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0022#csharp_style_expression_bodied_methods"
+    },
+    {
+      "key": "csharp_style_expression_bodied_constructors",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-bodied members",
+        "zh-cn": "Expression-bodied 成员",
+        "de": "Ausdruckskörpermember",
+        "es": "Miembros en cuerpo de expresión",
+        "pt-br": "Membros aptos para expressão"
+      },
+      "description": {
+        "en": "Use expression body for constructors",
+        "zh-cn": "使用构造函数的表达式主体",
+        "de": "Ausdruckskörper für Konstruktoren verwenden",
+        "es": "Usar cuerpo de expresiones para los constructores",
+        "pt-br": "Usar o corpo da expressão para construtores"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "false",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "en": "When possible",
+            "zh-cn": "在可能的情况下",
+            "de": "Wenn möglich",
+            "es": "Cuando sea posible",
+            "pt-br": "Quando possível"
+          }
+        },
+        {
+          "value": "when_on_single_line",
+          "label": {
+            "en": "When on single line",
+            "zh-cn": "处于单行上时",
+            "de": "In einzelner Zeile",
+            "es": "Cuando esté en una sola línea",
+            "pt-br": "Quando em linha única"
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0021"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0021#csharp_style_expression_bodied_constructors"
+    },
+    {
+      "key": "csharp_style_expression_bodied_operators",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-bodied members",
+        "zh-cn": "Expression-bodied 成员",
+        "de": "Ausdruckskörpermember",
+        "es": "Miembros en cuerpo de expresión",
+        "pt-br": "Membros aptos para expressão"
+      },
+      "description": {
+        "en": "Use expression body for operators",
+        "zh-cn": "使用运算符的表达式主体",
+        "de": "Ausdruckskörper für Operatoren verwenden",
+        "es": "Usar cuerpo de expresiones para los operadores",
+        "pt-br": "Usar o corpo da expressão para operadores"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "false",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "en": "When possible",
+            "zh-cn": "在可能的情况下",
+            "de": "Wenn möglich",
+            "es": "Cuando sea posible",
+            "pt-br": "Quando possível"
+          }
+        },
+        {
+          "value": "when_on_single_line",
+          "label": {
+            "en": "When on single line",
+            "zh-cn": "处于单行上时",
+            "de": "In einzelner Zeile",
+            "es": "Cuando esté en una sola línea",
+            "pt-br": "Quando em linha única"
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0023",
+        "IDE0024"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0023-ide0024#csharp_style_expression_bodied_operators"
+    },
+    {
+      "key": "csharp_style_expression_bodied_properties",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-bodied members",
+        "zh-cn": "Expression-bodied 成员",
+        "de": "Ausdruckskörpermember",
+        "es": "Miembros en cuerpo de expresión",
+        "pt-br": "Membros aptos para expressão"
+      },
+      "description": {
+        "en": "Use expression body for properties",
+        "zh-cn": "使用属性的表达式主体",
+        "de": "Ausdruckskörper für Eigenschaften verwenden",
+        "es": "Usar cuerpo de expresiones para las propiedades",
+        "pt-br": "Usar o corpo da expressão para propriedades"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "false",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "en": "When possible",
+            "zh-cn": "在可能的情况下",
+            "de": "Wenn möglich",
+            "es": "Cuando sea posible",
+            "pt-br": "Quando possível"
+          }
+        },
+        {
+          "value": "when_on_single_line",
+          "label": {
+            "en": "When on single line",
+            "zh-cn": "处于单行上时",
+            "de": "In einzelner Zeile",
+            "es": "Cuando esté en una sola línea",
+            "pt-br": "Quando em linha única"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0025"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0025#csharp_style_expression_bodied_properties"
+    },
+    {
+      "key": "csharp_style_expression_bodied_indexers",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-bodied members",
+        "zh-cn": "Expression-bodied 成员",
+        "de": "Ausdruckskörpermember",
+        "es": "Miembros en cuerpo de expresión",
+        "pt-br": "Membros aptos para expressão"
+      },
+      "description": {
+        "en": "Use expression body for indexers",
+        "zh-cn": "使用索引器的表达式主体",
+        "de": "Ausdruckskörper für Indexer verwenden",
+        "es": "Usar cuerpo de expresiones para los indizadores",
+        "pt-br": "Usar o corpo da expressão para indexadores"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "false",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "en": "When possible",
+            "zh-cn": "在可能的情况下",
+            "de": "Wenn möglich",
+            "es": "Cuando sea posible",
+            "pt-br": "Quando possível"
+          }
+        },
+        {
+          "value": "when_on_single_line",
+          "label": {
+            "en": "When on single line",
+            "zh-cn": "处于单行上时",
+            "de": "In einzelner Zeile",
+            "es": "Cuando esté en una sola línea",
+            "pt-br": "Quando em linha única"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0026"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0026#csharp_style_expression_bodied_indexers"
+    },
+    {
+      "key": "csharp_style_expression_bodied_accessors",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-bodied members",
+        "zh-cn": "Expression-bodied 成员",
+        "de": "Ausdruckskörpermember",
+        "es": "Miembros en cuerpo de expresión",
+        "pt-br": "Membros aptos para expressão"
+      },
+      "description": {
+        "en": "Use expression body for accessors",
+        "zh-cn": "使用访问器的表达式主体",
+        "de": "Ausdruckskörper für Accessoren verwenden",
+        "es": "Usar cuerpo de expresiones para los descriptores de acceso",
+        "pt-br": "Usar o corpo da expressão para acessadores"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "false",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "en": "When possible",
+            "zh-cn": "在可能的情况下",
+            "de": "Wenn möglich",
+            "es": "Cuando sea posible",
+            "pt-br": "Quando possível"
+          }
+        },
+        {
+          "value": "when_on_single_line",
+          "label": {
+            "en": "When on single line",
+            "zh-cn": "处于单行上时",
+            "de": "In einzelner Zeile",
+            "es": "Cuando esté en una sola línea",
+            "pt-br": "Quando em linha única"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0027"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0027#csharp_style_expression_bodied_accessors"
+    },
+    {
+      "key": "csharp_style_expression_bodied_lambdas",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-bodied members",
+        "zh-cn": "Expression-bodied 成员",
+        "de": "Ausdruckskörpermember",
+        "es": "Miembros en cuerpo de expresión",
+        "pt-br": "Membros aptos para expressão"
+      },
+      "description": {
+        "en": "Use expression body for lambdas",
+        "zh-cn": "使用 lambdas 的表达式主体",
+        "de": "Ausdruckskörper für Lambdaausdrücke verwenden",
+        "es": "Usar cuerpo de expresión para lambdas",
+        "pt-br": "Usar o corpo da expressão para lambdas"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "false",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "en": "When possible",
+            "zh-cn": "在可能的情况下",
+            "de": "Wenn möglich",
+            "es": "Cuando sea posible",
+            "pt-br": "Quando possível"
+          }
+        },
+        {
+          "value": "when_on_single_line",
+          "label": {
+            "en": "When on single line",
+            "zh-cn": "处于单行上时",
+            "de": "In einzelner Zeile",
+            "es": "Cuando esté en una sola línea",
+            "pt-br": "Quando em linha única"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0053"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0053#csharp_style_expression_bodied_lambdas"
+    },
+    {
+      "key": "csharp_style_expression_bodied_local_functions",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-bodied members",
+        "zh-cn": "Expression-bodied 成员",
+        "de": "Ausdruckskörpermember",
+        "es": "Miembros en cuerpo de expresión",
+        "pt-br": "Membros aptos para expressão"
+      },
+      "description": {
+        "en": "Use expression body for local functions",
+        "zh-cn": "使用本地函数的表达式主体",
+        "de": "Ausdruckskörper für lokale Funktionen verwenden",
+        "es": "Usar cuerpo de expresión para funciones locales",
+        "pt-br": "Usar o corpo da expressão para funções locais"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "false",
+          "label": {
+            "en": "Never",
+            "zh-cn": "从不",
+            "de": "Nie",
+            "es": "Nunca",
+            "pt-br": "Nunca"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "en": "When possible",
+            "zh-cn": "在可能的情况下",
+            "de": "Wenn möglich",
+            "es": "Cuando sea posible",
+            "pt-br": "Quando possível"
+          }
+        },
+        {
+          "value": "when_on_single_line",
+          "label": {
+            "en": "When on single line",
+            "zh-cn": "处于单行上时",
+            "de": "In einzelner Zeile",
+            "es": "Cuando esté en una sola línea",
+            "pt-br": "Quando em linha única"
+          }
+        }
+      ],
+      "default": "false",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0061"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0061#csharp_style_expression_bodied_local_functions"
+    },
+    {
+      "key": "csharp_style_unused_value_assignment_preference",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Avoid unused value assignments",
+        "zh-cn": "避免未使用的值赋值",
+        "de": "Zuweisungen nicht verwendeter Werte vermeiden",
+        "es": "Evitar asignaciones de valores sin usar",
+        "pt-br": "Evitar atribuições de valor não utilizadas"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "unused_local_variable",
+          "label": {
+            "en": "Unused local",
+            "zh-cn": "未使用的本地",
+            "de": "Nicht verwendete lokale Variable",
+            "es": "Local sin uso",
+            "pt-br": "Local não usado"
+          }
+        },
+        {
+          "value": "discard_variable",
+          "label": {
+            "en": "Discard",
+            "zh-cn": "放弃",
+            "de": "Ausschussvariable",
+            "es": "Descartar",
+            "pt-br": "Descartar"
+          }
+        }
+      ],
+      "default": "discard_variable",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0059"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0059#csharp_style_unused_value_assignment_preference"
+    },
+    {
+      "key": "csharp_style_unused_value_expression_statement_preference",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Avoid expression statements that implicitly ignore value",
+        "zh-cn": "避免会隐式忽略值的表达式语句",
+        "de": "Ausdrucksanweisungen vermeiden, die implizit Werte ignorieren",
+        "es": "Evitar instrucciones de expresión que omiten implícitamente el valor",
+        "pt-br": "Evitar instruções de expressão que implicitamente ignoram valor"
+      },
+      "kind": "enum",
+      "values": [
+        {
+          "value": "unused_local_variable",
+          "label": {
+            "en": "Unused local",
+            "zh-cn": "未使用的本地",
+            "de": "Nicht verwendete lokale Variable",
+            "es": "Local sin uso",
+            "pt-br": "Local não usado"
+          }
+        },
+        {
+          "value": "discard_variable",
+          "label": {
+            "en": "Discard",
+            "zh-cn": "放弃",
+            "de": "Ausschussvariable",
+            "es": "Descartar",
+            "pt-br": "Descartar"
+          }
+        }
+      ],
+      "default": "discard_variable",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE0058"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0058#csharp_style_unused_value_expression_statement_preference"
+    },
+    {
+      "key": "dotnet_style_prefer_non_hidden_explicit_cast_in_source",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Add explicit cast",
+        "zh-cn": "添加显式转换",
+        "de": "Explizite Umwandlung hinzufügen",
+        "es": "Agregar conversión explícita",
+        "pt-br": "Adicionar conversão explícita"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0221"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0221#dotnet_style_prefer_non_hidden_explicit_cast_in_source"
+    },
+    {
+      "key": "dotnet_prefer_system_hash_code",
+      "language": "dotnet",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Prefer 'System.HashCode' in 'GetHashCode'",
+        "zh-cn": "在 \"GetHashCode\" 中首选 \"System.HashCode\"",
+        "de": "\"System.HashCode\" in \"GetHashCode\" bevorzugen",
+        "es": "Preferir \"System.HashCode\" en \"GetHashCode\"",
+        "pt-br": "Prefira 'System.HashCode' em 'GetHashCode'"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0070"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0070#dotnet_prefer_system_hash_code"
+    },
+    {
+      "key": "csharp_style_prefer_unbound_generic_type_in_nameof",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Use unbound generic type",
+        "zh-cn": "使用未绑定的泛型类型",
+        "de": "Ungebundenen generischen Typ verwenden",
+        "es": "Usar tipo genérico no enlazado",
+        "pt-br": "Usar tipo genérico não associado"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0340"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0340#csharp_style_prefer_unbound_generic_type_in_nameof"
+    },
+    {
+      "key": "csharp_style_prefer_implicitly_typed_lambda_expression",
+      "language": "csharp",
+      "group": {
+        "en": "Expression-level preferences",
+        "zh-cn": "表达式级首选项",
+        "de": "Einstellungen für Ausdrucksebene",
+        "es": "Preferencias de nivel de expresión",
+        "pt-br": "Preferências de nível de expressão"
+      },
+      "description": {
+        "en": "Use implicitly typed lambda",
+        "zh-cn": "使用隐式类型化 lambda",
+        "de": "Implizit typisierte Lambda verwenden",
+        "es": "Usar lambda con tipo implícito",
+        "pt-br": "Usar lambda com tipo implícito"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "suggestion",
+      "rules": [
+        "IDE0350"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0350#csharp_style_prefer_implicitly_typed_lambda_expression"
+    },
+    {
+      "key": "csharp_style_allow_embedded_statements_on_same_line_experimental",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Allow embedded statements on same line",
+        "zh-cn": "允许将嵌入的语句放在同一行上",
+        "de": "Eingebettete Anweisungen in derselben Zeile zulassen",
+        "es": "Permitir instrucciones incrustadas en la misma línea",
+        "pt-br": "Permitir instruções inseridas na mesma linha"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE2001"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide2001#csharp_style_allow_embedded_statements_on_same_line_experimental"
+    },
+    {
+      "key": "csharp_style_allow_blank_lines_between_consecutive_braces_experimental",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Allow blank lines between consecutive braces",
+        "zh-cn": "允许在连续大括号之间使用空白行",
+        "de": "Leere Zeilen zwischen aufeinanderfolgenden geschweiften Klammern zulassen",
+        "es": "Permitir líneas en blanco entre llaves consecutivas",
+        "pt-br": "Permitir linhas em branco entre chaves consecutivas"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE2002"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide2002#csharp_style_allow_blank_lines_between_consecutive_braces_experimental"
+    },
+    {
+      "key": "csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Allow blank line after colon in constructor initializer",
+        "zh-cn": "允许在构造函数初始值设定项中的冒号后面使用空白行",
+        "de": "Leere Zeile nach Doppelpunkt in Konstruktorinitialisierer zulassen",
+        "es": "Permitir una línea en blanco después de dos puntos en el inicializador del constructor",
+        "pt-br": "Permitir uma linha em branco após os dois-pontos no inicializador do construtor"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE2004"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide2004#csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental"
+    },
+    {
+      "key": "csharp_style_allow_blank_line_after_token_in_conditional_expression_experimental",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Allow blank line after token in conditional expression",
+        "zh-cn": "在条件表达式中允许标记后的空行",
+        "de": "Leere Zeile nach Token im bedingten Ausdruck zulassen",
+        "es": "Permitir línea en blanco después del token en la expresión condicional",
+        "pt-br": "Permitir linha em branco após o token na expressão condicional"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE2005"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide2005#csharp_style_allow_blank_line_after_token_in_conditional_expression_experimental"
+    },
+    {
+      "key": "csharp_style_allow_blank_line_after_token_in_arrow_expression_clause_experimental",
+      "language": "csharp",
+      "group": {
+        "en": "New line preferences",
+        "zh-cn": "新行首选项",
+        "de": "Einstellungen für neue Zeilen",
+        "es": "Nuevas preferencias de línea",
+        "pt-br": "Preferências de nova linha"
+      },
+      "description": {
+        "en": "Allow blank line after token in arrow expression clause",
+        "zh-cn": "在箭头表达式子句中允许标记后的空行",
+        "de": "Leere Zeile nach Token in Pfeilausdrucksklausel zulassen",
+        "es": "Permitir línea en blanco después del token en la cláusula de expresión de flecha",
+        "pt-br": "Permitir linha em branco após o token na cláusula de expressão de seta"
+      },
+      "kind": "bool",
+      "values": [
+        {
+          "value": "true",
+          "label": {
+            "en": "Yes",
+            "zh-cn": "是",
+            "de": "Ja",
+            "es": "Sí",
+            "pt-br": "Sim"
+          }
+        },
+        {
+          "value": "false",
+          "label": {
+            "en": "No",
+            "zh-cn": "否",
+            "de": "Nein",
+            "es": "No",
+            "pt-br": "Não"
+          }
+        }
+      ],
+      "default": "true",
+      "defaultSeverity": "silent",
+      "rules": [
+        "IDE2006"
+      ],
+      "docs": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide2006#csharp_style_allow_blank_line_after_token_in_arrow_expression_clause_experimental"
+    }
+  ],
+  "namingDefaults": [
+    {
+      "symbols": {
+        "en": "Interface",
+        "zh-cn": "Interface",
+        "de": "Interface",
+        "es": "Interface",
+        "pt-br": "Interface"
+      },
+      "applicableKinds": "interface",
+      "applicableAccessibilities": "public, internal, private, protected, protected_internal, private_protected",
+      "requiredModifiers": "",
+      "style": {
+        "en": "Begins with I",
+        "zh-cn": "以 I 开始",
+        "de": "Beginnt mit I",
+        "es": "Empieza por I",
+        "pt-br": "Começa com I"
+      },
+      "capitalization": "pascal_case",
+      "requiredPrefix": "I",
+      "requiredSuffix": "",
+      "wordSeparator": "",
+      "severity": "suggestion"
+    },
+    {
+      "symbols": {
+        "en": "Types",
+        "zh-cn": "类型",
+        "de": "Typen",
+        "es": "Tipos",
+        "pt-br": "Tipos"
+      },
+      "applicableKinds": "class, struct, interface, enum",
+      "applicableAccessibilities": "public, internal, private, protected, protected_internal, private_protected",
+      "requiredModifiers": "",
+      "style": {
+        "en": "Pascal Case",
+        "zh-cn": "帕斯卡拼写法",
+        "de": "Pascal-Schreibweise",
+        "es": "Pascal Case",
+        "pt-br": "Pascal Case"
+      },
+      "capitalization": "pascal_case",
+      "requiredPrefix": "",
+      "requiredSuffix": "",
+      "wordSeparator": "",
+      "severity": "suggestion"
+    },
+    {
+      "symbols": {
+        "en": "Non-Field Members",
+        "zh-cn": "非字段成员",
+        "de": "Nicht-Feldmember",
+        "es": "Miembros que no son un campo",
+        "pt-br": "Membros Sem Campo"
+      },
+      "applicableKinds": "property, event, method",
+      "applicableAccessibilities": "public, internal, private, protected, protected_internal, private_protected",
+      "requiredModifiers": "",
+      "style": {
+        "en": "Pascal Case",
+        "zh-cn": "帕斯卡拼写法",
+        "de": "Pascal-Schreibweise",
+        "es": "Pascal Case",
+        "pt-br": "Pascal Case"
+      },
+      "capitalization": "pascal_case",
+      "requiredPrefix": "",
+      "requiredSuffix": "",
+      "wordSeparator": "",
+      "severity": "suggestion"
+    }
+  ]
+}

@@ -307,6 +307,11 @@
       {
         "title": "%configuration.4.title%",
         "properties": {
+          "shinobi.editorConfig.openInDesigner": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.editorConfig.openInDesigner.markdownDescription%"
+          },
           "shinobi.codeCleanup.severity": {
             "type": "string",
             "enum": [
@@ -483,6 +488,16 @@
         "selector": [
           {
             "filenamePattern": "*.resx"
+          }
+        ]
+      },
+      {
+        "viewType": "shinobi.editorConfigEditor",
+        "displayName": "%customEditor.shinobi.editorConfigEditor.displayName%",
+        "priority": "option",
+        "selector": [
+          {
+            "filenamePattern": ".editorconfig"
           }
         ]
       }

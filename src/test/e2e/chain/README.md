@@ -533,6 +533,12 @@ it from Open VSX (Linux, `needs: mono, env:CODE_EXECUTABLE`). `side/netfx-mono-h
 every folder with a `mono` swapped for links to the rest of it: both net472 test projects are listed and Run All says Mono is needed (n/a
 on Windows).
 
+## Editors of single files
+
+`side/editorconfig.mjs` (S-editorconfig): the EditorConfig designer (#167) on a copy of `src/__fixtures__/test-solution` with an
+`.editorconfig` of its own: the four tabs, a Whitespace checkbox, a Code Style value and severity, Undo, Visual Studio's naming rules
+written on the first change, an Analyzers severity and Open in Text Editor. A new side tour, so it runs in the lane with `rest: true`.
+
 ## Packages of the migration (1.9): who edits what
 
 The old checks move into the chain in packages P1-P12 (the migration plan, `docs/superpowers/plans/2026-12-25-chain-migration.md`

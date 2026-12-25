@@ -273,7 +273,7 @@ describe('activate', () => {
     // The NuGet wiring (activation/nuget.ts): the NuGet Package Manager opens as a custom editor; its code loads with the first one
     it('registers the NuGet Package Manager\'s editor and the opening of project files (NuGet in project files)', () => {
         activateOnce();
-        expect(registered('customEditor').map(registration => registration.id)).toEqual(expect.arrayContaining(['shinobi.nugetPackageManager', 'shinobi.resxEditor']));
+        expect(registered('customEditor').map(registration => registration.id)).toEqual(expect.arrayContaining(['shinobi.nugetPackageManager', 'shinobi.resxEditor', 'shinobi.editorConfigEditor']));
         expect(registered('workspace.onDidOpenTextDocument').length).toBeGreaterThanOrEqual(1);
     });
 
