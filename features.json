@@ -668,6 +668,7 @@
         "S-advisories",
         "S-cpm",
         "S-proxy",
+        "S-proxy-env",
         "S-offline"
       ]
     },

@@ -308,6 +308,19 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **4.22** Clean-up: no packages folder, nuget.config or Sources setting; restored
   - Do: (the sample as it was: packages/, nuget.config and the setting gone, `dotnet restore`)
   - Expect: The solution restores from nuget.org.
+- **4.200** Convert with Use the Highest Version: the NuGet manager says the version is set centrally; a second run refuses (the solution has a Directory.Packages.props)
+  - Do: Right-click **Contoso** > **Convert to Central Package Management...**, **Use the Highest Version**, **Convert**; open the solution's NuGet manager > **Installed** > **Microsoft.NET.Test.Sdk**; run **Convert to Central Package Management...** again.
+  - Expect: The details say "Version set centrally in Directory.Packages.props"; the second run says the solution already has a Directory.Packages.props.
+  - docs: [nuget.md#convert-to-central-package-management](../../../docs/nuget.md#convert-to-central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **4.201** Convert with Keep Them as VersionOverride: Cancel in the preview writes nothing; Convert keeps 17.14.0 as VersionOverride in the NUnit project, the central version is 17.14.1
+  - Do: Right-click **Contoso** > **Convert to Central Package Management...**, **Keep Them as VersionOverride**, **Cancel**; again, **Convert**.
+  - Expect: The preview lists "Kept as VersionOverride: Shop.Core.NUnitTests.csproj: Microsoft.NET.Test.Sdk 17.14.0"; Cancel writes nothing; then Shop.Core.NUnitTests.csproj has VersionOverride="17.14.0", Directory.Packages.props 17.14.1, and the solution restores.
+  - docs: [nuget.md#convert-to-central-package-management](../../../docs/nuget.md#convert-to-central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **4.202** Clean-up: the sample restored again after the conversions (their edits were undone with the detours)
+  - Do: (`dotnet restore`)
+  - Expect: The solution restores; no Directory.Packages.props.
 
 ### Chapter 5: Project settings
 
@@ -1200,6 +1213,54 @@ Each starts in a folder of its own (not this one).
   - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick **Convert interface to abstract class...**; Cancel.
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+
+### The NuGet manager behind a proxy that wants a password (S-proxy)
+
+<a id="s-proxy"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Proxied (App with Proxy.Lib 1.0.0); the proxy and the feed stopped.
+
+- **S-proxy.1** The feed (feed.test, through the proxy only), the proxy on its port, the certificate authority (Linux); Proxied restored through the proxy; the window reloaded
+  - Do: Pack Proxy.Lib 1.0.0/2.0.0 and Proxy.Other 1.0.0 onto a feed named feed.test; start the proxy (user shinobi, password pr0xy); name the feed in **nuget.config**; `dotnet restore` with HTTP_PROXY; **Developer: Reload Window**.
+  - Expect: The solution restores through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-proxy.2** dotnet: `dotnet restore` without the proxy's credentials fails, with them in HTTP_PROXY it works, through the proxy
+  - Do: `dotnet restore --no-cache` with HTTP_PROXY=http://127.0.0.1:<port>, then with http://shinobi:pr0xy@127.0.0.1:<port>.
+  - Expect: Without the credentials the restore fails (407); with them it restores through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-proxy.3** http.proxy with the credentials, no proxy in the environment: Installed, Updates and Browse list the feed's packages through the proxy; Update's restore gets the proxy from the extension (#186)
+  - Do: With `http.proxy` = http://shinobi:pr0xy@127.0.0.1:<port>: open the solution's NuGet manager: **Installed**, **Updates**, **Browse** "Proxy"; **Updates** > **Proxy.Lib** > **2.0.0** > **Update**.
+  - Expect: Proxy.Lib on Installed, 2.0.0 on Updates, Proxy.Lib and Proxy.Other on Browse; every request of the extension went through the proxy with the credentials; App.csproj gets 2.0.0 and its restore fetches it through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-proxy.4** #188: the NuGet.Config clears nuget.org and lists the feed: the lists, the search and the details ask the feed only; no source left: Browse says so; nothing goes to nuget.org
+  - Do: Open the solution's NuGet manager (Installed, Updates, Browse "Proxy"), select **Proxy.Lib**; write a nuget.config with `<clear />` and no source; search again.
+  - Expect: The details of the internal package show; "No package source to search"; no request of the extension host or the window went to nuget.org.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-proxy.5** http.proxy without credentials, the https feed: VS Code asks for the proxy's credentials after the proxy refused a request; typed in, the lists work and the tunnels carry them
+  - Do: Set `http.proxy` to http://127.0.0.1:<port> (no credentials), name https://feed.test in nuget.config; **Developer: Reload Window**; type **shinobi** / **pr0xy** into VS Code's proxy login; open the NuGet manager.
+  - Expect: "Proxy Authentication Required" names the proxy; then Installed, Updates and Browse list the feed's packages, the tunnels to the feed carry the credentials.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-proxy.6** Clean-up: the proxy and the feed stopped, their folders gone
+  - Do: (the proxy and the feed stopped)
+  - Expect: Nothing is left beside the workspace.
+
+### The NuGet manager behind a proxy named in HTTP(S)_PROXY (S-proxy-env)
+
+<a id="s-proxy-env"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Proxied (App with Proxy.Lib 1.0.0); the proxy and the feed stopped.
+
+- **S-proxy-env.1** The feed (https://feed.test on Linux, http elsewhere) through the proxy only; Proxied restored through HTTP(S)_PROXY; the window reloaded
+  - Do: Pack Proxy.Lib 1.0.0/2.0.0 and Proxy.Other 1.0.0 onto a feed named feed.test (https with a certificate authority of the run on Linux); start the proxy; name the feed in **nuget.config**; `dotnet restore` with HTTP(S)_PROXY; **Developer: Reload Window**.
+  - Expect: The feed restores through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-proxy-env.2** HTTP(S)_PROXY with the credentials: Installed, Updates and Browse list the feed's packages through the proxy; Update's restore fetches 2.0.0 through it
+  - Do: Open the solution's NuGet manager: **Installed**, **Updates**, **Browse** "Proxy"; **Updates** > **Proxy.Lib** > **2.0.0** > **Update**.
+  - Expect: The lists show the feed's packages; the extension's requests went through the proxy; App.csproj gets 2.0.0 and its restore fetches it through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-proxy-env.3** Clean-up: the proxy and the feed stopped, their folders gone
+  - Do: (the proxy and the feed stopped)
+  - Expect: Nothing is left beside the workspace.
 
 ### A folder without a solution (S-temporary-solution)
 
