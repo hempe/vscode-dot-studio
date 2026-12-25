@@ -284,6 +284,19 @@ solution configurations, platforms and a project's frameworks on solutions of it
 runs in its lane `configurations`. A side tour for a project whose evaluation fails (a global.json pinning a missing SDK, two starts with
 `launch.env`) is planned as `side/failed-evaluation.mjs` (S-failed-evaluation), in the project feature's `chain` (where check-failed-evaluation.mjs is).
 
+The run and debug checks (migration package P8) continue chapter 7 in `scenario/07b-status-bar.mjs` (the startup project in the status
+bar, a class library as startup project), `scenario/07c-startup-tab.mjs` (Configure Startup Projects through the tab, shared profiles),
+`scenario/07d-f5-web.mjs` (F5 on a web project with its launch profile) and `scenario/07e-attach.mjs` (Attach to Process). Their side
+tours need other C# extensions or starts of their own, so they run in two lanes: `debug` (Microsoft's C# extension and the Open VSX one,
+`PW_TFM=net10.0`) has `side/debug-console.mjs` (S-debug-console, where the console goes with vsdbg), `side/exceptions-vsdbg.mjs`
+(S-exceptions-vsdbg, Exception Settings with vsdbg), `side/blazor.mjs` (S-blazor, Blazor WebAssembly debugging in the browser),
+`side/startup-profiles.mjs` (S-startup-profiles, several startup projects; Linux only, as the old check), `side/inline-values.mjs`
+(S-inline-values) and `side/dotnet-watch.mjs` (S-dotnet-watch, Hot Reload without the C# extension); vsdbg runs only in Microsoft's VS
+Code (`CODE_EXECUTABLE`), so their Microsoft steps are NOT RUN on a local Code - OSS and get their evidence from CI on Linux and Windows.
+`open-vsx-csharp` (only the Open VSX extension) has `side/debug-console-open-vsx.mjs` (S-debug-console-open-vsx, with #192's netcoredbg
+steps), `side/exceptions-netcoredbg.mjs` (S-exceptions-netcoredbg) and `side/exceptions-chinese.mjs` (S-exceptions-chinese, the tab in
+VS Code in Chinese, `launch.locale`). The steps of these side tours are in `helpers/p8-*.mjs`.
+
 ## Chapters 4 and 8 (CM3)
 
 `scenario/04-nuget.mjs` and `scenario/08-web-and-data.mjs` start from chapter 2's checkpoint with the C# extension and nuget.org, each
@@ -304,6 +317,18 @@ versions nuget.org offers change, so the NuGet images change with them. A releas
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=4,7,8,S-ef6 PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
 ```
 
+The old Publish, scaffolding and Entity Framework checks (migration package P10) are moved in nearly as they were, each `check(...)` a
+`rec` of its label (`helpers/p10.mjs`: the slug is made from the label, so a step declares, records and maps the same text):
+`scenario/08c-publish.mjs` goes on with chapter 8 (8.35-8.45: folder profiles through the form, a profile made in Visual Studio, FTP,
+Delete existing files only inside the solution's folder, Azure App Service against chapter 8's stand-in, which moved into
+`helpers/p10.mjs`). The side tours each have a folder of their own, because the Entity Framework forms remember their choices per
+solution in the workspace state: `side/entity-framework.mjs` (S-entity-framework: every EF Core form, dotnet-ef installed through the
+question), `side/ef-library-startup.mjs` (S-ef-library-startup: a library as the startup project, #135), `side/reverse-engineer.mjs`
+(S-reverse-engineer: Reverse Engineer from a SQLite database, Refresh from Database), `side/scaffolding.mjs` (S-scaffolding: every
+scaffolder, Identity, a new DbContext with PostgreSQL and SQL Server, a net8.0 project, which needs the ASP.NET Core 8 runtime) and
+`side/scaffolding-more.mjs` (S-scaffolding-more: Razor View, the minimal API endpoints, Razor Components); `side/ef6.mjs` goes on
+with S-ef6.3-S-ef6.7 (Enable Migrations' Run, Add Migration, the script, a project with both Entity Frameworks).
+
 ## Chapters 5, 6 and 9 (CM4)
 
 `scenario/05-project-settings.mjs`, `scenario/06-tests.mjs` and `scenario/09-refactorings.mjs` start from chapter 2's checkpoint with the
@@ -322,6 +347,19 @@ here (where it is, the step makes the built project ask for .NET 99.0, and the i
 ```bash
 CAPTURE=1 CHAPTERS=5,6,9,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
 ```
+
+The project settings checks (migration package P6) continue chapter 5 in parts, each moved in nearly as the check was. Chapter 5 runs in
+a lane of its own (`5`).
+
+- `scenario/05b-options.mjs`: the rest of the Options tab.
+- `scenario/05c-project-properties.mjs`: the rest of Project Properties on Shop.Web.
+- `scenario/05d-project-properties-more.mjs`: more projects (multi-target, WPF and others) in Project Properties.
+- `scenario/05e-project-properties-fields.mjs`: every field of every page, on a solution written into the workspace.
+- `scenario/05f-file-properties.mjs` and `scenario/05g-file-properties-more.mjs`: File Properties.
+- `scenario/05h-resx-editor.mjs`: the resource editor, a large file included.
+
+Once a Properties webview has the focus, Ctrl+Shift+P no longer reaches the workbench. `helpers/p6.mjs` (`unstick`, `command`,
+`freshP6`) moves the focus to the side bar's pane header first.
 
 ## capture.sh's last scenes (CM5)
 
@@ -384,6 +422,17 @@ or `~/.vscode/extensions`; debugging with vsdbg needs Microsoft's VS Code and st
 CHAPTERS=10,11,S-chinese,S-open-vsx-csharp PW_DISPLAY=97 PW_BUDGET=60 ./run.sh chain/run.mjs
 PW_MS_EXTENSIONS=<folder> CHAPTERS=S-microsoft-csharp PW_DISPLAY=97 PW_BUDGET=30 ./run.sh chain/run.mjs
 ```
+
+## Web requests and references (P9)
+
+Package P9 moved its checks into side tours, one per fixture or window of the old checks (lift and shift: each part a step, each
+`check()` a `ctx.record`; helpers in `helpers/p9.mjs`, among them the .http test server): `side/endpoints.mjs` (S-endpoints: .http
+files and Endpoints Explorer on `fixture:endpoints`, check-http-client.mjs's first window and check-http-first-lens.mjs's solution round),
+`side/http-no-solution.mjs` (S-http-no-solution: a folder without a solution, with the real REST Client installed for its hint) and
+`side/http-no-dotnet.mjs` (S-http-no-dotnet: a folder without .NET, also the first-lens round there), `side/grpc.mjs` (S-grpc: each of
+check-grpc.mjs's fresh copies is the side tour's start again, `backToStart`), `side/openapi.mjs` (S-openapi),
+`side/service-references.mjs` (S-service-references) and `side/service-reference-config.mjs` (S-service-reference-config). The local
+servers are started by each side tour's first step and stopped by its last.
 
 ## Packages of the migration (1.9): who edits what
 

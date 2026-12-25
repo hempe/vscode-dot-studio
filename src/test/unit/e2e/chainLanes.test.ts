@@ -46,9 +46,9 @@ describe('chain lanes: lanes.json against the scenario', () => {
         expect(r).toEqual({ errors: [], missing: [], twice: [] });
     });
 
-    it('keeps chapter 7 on net10.0 and nothing else', async () => {
+    it('keeps chapter 7 and the side tours of the debug lane on net10.0 and nothing else', async () => {
         const r = await run(`return lanes.matrix(config, ids, ['ubuntu-latest']).lanes.filter(l => Object.keys(l.env).length).map(l => [l.chapters, l.env]);`);
-        expect(r).toEqual([['7', { PW_TFM: 'net10.0' }]]);
+        expect(r).toEqual([['7', { PW_TFM: 'net10.0' }], ['S-debug-console,S-exceptions-vsdbg,S-blazor,S-startup-profiles,S-inline-values,S-dotnet-watch', { PW_TFM: 'net10.0' }]]);
     });
 });
 

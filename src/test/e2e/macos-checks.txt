@@ -1,6 +1,5 @@
 check-activation.mjs
 check-attach.mjs
-check-debug-console.mjs
 check-dev-cert.mjs
 check-dotnet-watch.mjs
 check-drag-drop.mjs
@@ -9,6 +8,5 @@ check-multi-target-tests.mjs
 check-namespace-after-move.mjs
 check-nuget-feeds.mjs
 check-nuget-manager.mjs
-check-solution-file-replaced.mjs
 check-test-explorer.mjs
 check-watchers-paths.mjs

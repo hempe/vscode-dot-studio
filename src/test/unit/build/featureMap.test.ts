@@ -104,7 +104,8 @@ describe('npm run affected', () => {
         expect(result.features).toEqual(['resx']);
         expect(result.jest).toContain('src/test/unit/webview/providers/ResxEditorProvider.test.ts');
         expect(result.jest.filter(test => test.includes('/nuget'))).toEqual([]);
-        expect(result.checks).toEqual(['src/test/e2e/check-resx-editor-large.mjs', 'src/test/e2e/check-resx-editor.mjs']);
+        expect(result.checks).toEqual([]);
+        expect(result.chain).toEqual(['5', '8']);
         expect(result.smoke).toBe(false);
     });
 
@@ -113,9 +114,9 @@ describe('npm run affected', () => {
     });
 
     it('a changed test file or check selects itself', () => {
-        const result = select('src/test/unit/services/resx/resxErrors.test.ts', 'src/test/e2e/check-grpc.mjs');
+        const result = select('src/test/unit/services/resx/resxErrors.test.ts', 'src/test/e2e/check-dotnet-tools.mjs');
         expect(result.jest).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/services/resx/resxErrors.test.ts']);
-        expect(result.checks).toEqual(['src/test/e2e/check-grpc.mjs']);
+        expect(result.checks).toEqual(['src/test/e2e/check-dotnet-tools.mjs']);
     });
 
     it('a helper of the checks selects the checks of its feature', () => {
@@ -130,7 +131,7 @@ describe('npm run affected', () => {
         expect(nuget.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-nuget-manager.mjs', 'src/test/e2e/check-nuget-feeds.mjs']));
         expect(nuget.checks).not.toContain('src/test/e2e/check-drag-drop.mjs');
         // probe-big-solution.mjs uses startFeed but is no helper library (nothing imports it): not the Solution Explorer's checks
-        expect(nuget.checks).not.toContain('src/test/e2e/check-solution-file-replaced.mjs');
+        expect(nuget.checks).not.toContain('src/test/e2e/check-project-rename.mjs');
         expect(nuget.checks.length).toBeLessThan(checks.length / 3);
         expect(nuget.smoke).toBe(false);
         expect(nuget.unmapped).toEqual([]);
