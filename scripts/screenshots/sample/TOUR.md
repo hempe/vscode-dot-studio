@@ -219,6 +219,154 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **3.16** Clean-up: the workspace settings as before, no .vs folder
   - Do: (the sample as it was: the settings the unload changed put back, .vs deleted)
   - Expect: The workspace settings are as before the unload.
+- **3.23** The Error List's column filters (Code, File, Project): a value unticked hides its rows, (Select all) brings them back
+  - Do: In the Error List click the filter icon of **Code**, untick **CS0168**, close it; open it again and tick **(Select all)**; the same for **File** (Orders/Order.cs) and **Project** (Shop.Core).
+  - Expect: Each filter lists (Select all) and its values; unticking hides those rows and fills the icon (only that one); (Select all) brings both rows back and the icon is plain again.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.24** The code CS0168 links to its documentation; a click opens it in the browser
+  - Do: Click the code **CS0168** in the Error List (answer **Open**).
+  - Expect: The code is a link to its page on learn.microsoft.com; the browser opens it.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.25** The Warnings toggle empties the list and takes the markers off the tree; on again, both are back
+  - Do: Click **Warnings** in the Error List's toolbar, then again.
+  - Expect: Off: the list is empty and the tree has no warning markers; on: both are back.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.26** Enter on a selected row opens its file at the line
+  - Do: Click the **CS8602** row, press **Enter**.
+  - Expect: PriceCalculator.cs opens at line 9.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.27** Problems of one node: the hint on Orders narrows the Error List to it; the chip shows the whole solution again
+  - Do: Expand **Shop.Core**, point at **Orders** and click its hint **1 warning**; then click the chip **Orders** in the Error List.
+  - Expect: The list shows only CS0168, the chip names Orders and the toggles count 1 Warning; the chip's click shows both warnings again.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.28** A build with an error and a #warning: the Error List's tab shows 1; the Errors toggle hides the error and the number
+  - Do: Add Broken.cs (a #warning with a URL and a string returned as an int); press **Ctrl+Shift+B**; click **Errors** in the Error List's toolbar, then again.
+  - Expect: The Error List's tab in the panel shows 1; Errors off hides CS0029 (the three warnings stay) and the tab's number; on again, CS0029 is back.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.29** A row's own context menu (Copy, Show Error Help, Go To Location); Copy and Ctrl+C copy the row, Ctrl+C a selected text
+  - Do: Right-click the **CS0168** row; **Copy**; click the **CS8602** row and press **Ctrl+C**; select its description and press **Ctrl+C**.
+  - Expect: The menu: Copy, Show Error Help, Go To Location (no Cut or Paste); Copy and Ctrl+C put the row with the column names on the clipboard; with text selected, Ctrl+C copies the text.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.30** The rows are one Tab stop: the clicked row; End and Home move the focus and the stop
+  - Do: Click the **CS8602** row; press **End**, then **Home**.
+  - Expect: Only the clicked row is a Tab stop; End focuses the last row (and makes it the stop), Home the first.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.31** Show Error Help and the code link (Tab, Enter) open the help pages; a URL in a description is a link
+  - Do: Right-click **CS0168** > **Show Error Help**; click the **CS8602** row, press **Tab** and **Enter**; click the URL in the #warning's description.
+  - Expect: Each opens its page in the browser: CS0168's, CS8602's, https://example.com/help.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.32** Go To Location opens the file at the line
+  - Do: Right-click the **CS0029** row > **Go To Location**.
+  - Expect: Broken.cs opens at line 6.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **3.33** Clean-up: Broken.cs gone, built again (0 errors, 2 warnings)
+  - Do: (the sample as it was: Broken.cs deleted, **Ctrl+Shift+B**)
+  - Expect: The status bar item says 0 errors and 2 warnings.
+- **3.34** Shop.slnf opened again; Ctrl+click two unloaded projects, Reload Project: both load, the .slnf file untouched
+  - Do: Add Shop.slnf again and open it; solution menu > **Show Unloaded Projects**; click **Shop.Generators (unloaded)**, Ctrl+click **Shop.Worker (unloaded)**, right-click > **Reload Project**.
+  - Expect: Both load and can be expanded; the row says "Shop (4 of 9 projects)"; Shop.slnf is unchanged (the session changes, not the file).
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.35** Shop.Core unloaded; Load Direct Dependencies on Shop.Web loads it again
+  - Do: Right-click **Shop.Core** > **Unload Project**; right-click **Shop.Web** > **Load Direct Dependencies**.
+  - Expect: Shop.Core shows "(unloaded)", then loads again.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.36** Save As Solution Filter... writes Web.slnf (paths relative) and the row says "Web (4 of 9 projects)"
+  - Do: Solution menu > **Save As Solution Filter...**, save as Web.slnf.
+  - Expect: Web.slnf lists the four loaded projects relative to the solution, the solution relative to the filter; the row says "Web (4 of 9 projects)".
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.37** Build of the filtered solution builds a .slnf
+  - Do: Solution menu > **Build**.
+  - Expect: The terminal runs dotnet build of a .slnf (the temporary build filter).
+  - docs: [building.md](../../../docs/building.md)
+- **3.38** After Reload Window the filter is open again
+  - Do: Run **Developer: Reload Window**.
+  - Expect: The Solution Explorer opens Web.slnf again: "Web (4 of 9 projects)".
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.39** Unload of Shop.Core with Product.cs changed: Cancel keeps it; Don't Save unloads it, the file unchanged
+  - Do: Open **Product.cs** and type a line (not saved); right-click **Shop.Core** > **Unload Project**, **Cancel**; again, **Don't Save**.
+  - Expect: The question names Shop.Core's unsaved file; Cancel leaves Shop.Core loaded and the editor dirty; Don't Save unloads Shop.Core without a second prompt, closes the tab, the file on disk unchanged.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.40** C#: Shop.slnf opened from a server that has more projects: the server gets the filter; Reload Window is offered (#64)
+  - Do: Add CoreWarning.cs (Shop.Core), WorkerWarning.cs (Shop.Worker), UsesCore.cs (Shop.Web) and full-solution analysis; open **Shop.slnf**; click **Reload Window** in the notification.
+  - Expect: The C# server opens .vs/Contoso/Contoso.slnf with Shop.Web and Shop.Core; a notification offers Reload Window (the running server keeps its projects); after it the new server loads Shop.Web and Shop.Core, not Shop.Worker; the row says "Shop (2 of 9 projects)".
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.41** C#: Ctrl+Shift+B builds a filter of Shop.Core and Shop.Web only
+  - Do: Press **Ctrl+Shift+B**.
+  - Expect: The build task builds a .slnf of Shop.Core and Shop.Web; 0 errors; no project line of Shop.Worker or the tests.
+  - docs: [building.md](../../../docs/building.md)
+- **3.42** C#: F12 on ProductDto in Shop.Web opens Shop.Core's Product.cs
+  - Do: In **UsesCore.cs** put the cursor on **ProductDto**, press **F12**.
+  - Expect: Product.cs of Shop.Core opens.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.43** C#: the Problems panel has Shop.Core's warning from the server and none of Shop.Worker, which the filter leaves out
+  - Do: Open the Problems panel (**Ctrl+Shift+M**), filter by CoreWarning.cs, then WorkerWarning.cs.
+  - Expect: CS0168 of CoreWarning.cs is listed; nothing of WorkerWarning.cs.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.44** C#: Reload Project of the hidden Shop.Worker: "Shop (3 of 9)", no Reload Window offered; it stays after Reload Window
+  - Do: Solution menu > **Show Unloaded Projects**; right-click **Shop.Worker (unloaded)** > **Reload Project**; run **Developer: Reload Window**.
+  - Expect: The row says "Shop (3 of 9 projects)"; the server opens the filter with Shop.Worker, without the Reload Window notification; after the reload still 3 of 9 with Shop.Worker loaded; Shop.slnf unchanged.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.45** Clean-up: Contoso.slnx open again (Reload Window: the server with every project), the filters and the added files gone
+  - Do: (the sample as it was: Contoso.slnx opened, Shop.slnf, Web.slnf, the three .cs files and .vs deleted, the settings put back, the window reloaded)
+  - Expect: The solution row says Contoso with every project.
+- **3.46** The grid's Build checkbox: Shop.Web unticked, dotnet build of the solution skips it
+  - Do: Run **.NET: Configuration Manager...**; untick **Build** of **Shop.Web**; run `dotnet build Contoso.slnx`; tick it again.
+  - Expect: Contoso.slnx says Shop.Web is not built; the build builds Shop.Core and not Shop.Web.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.47** Edit Configurations...: Staging added (the .slnx keeps everything), renamed to Qa, removed
+  - Do: Click **Edit Configurations...**, add **Staging**; rename it to **Qa**; remove it.
+  - Expect: Staging is listed and in Contoso.slnx with every folder, project and file kept; renamed, the solution side says Qa (the projects keep Debug); removed, it is gone from the list and the file.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.48** Edit Platforms...: x64 added, renamed to arm64, removed
+  - Do: Click **Edit Platforms...**, add **x64**; rename it to **arm64**; remove it.
+  - Expect: x64 is listed, in the file and the platform dropdown appears; renamed arm64 in the list and the file; removed, gone from both.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.49** The tab follows an edit of Contoso.slnx on disk
+  - Do: Write a configuration **Disk** into Contoso.slnx from outside.
+  - Expect: The tab lists Disk.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.50** The tab closes; the solution's context menu and the toolbar's configuration menu open it again
+  - Do: Close the tab; right-click **Contoso** > **Configuration Manager...**; close it; the toolbar's **Debug** > **Configuration Manager...**.
+  - Expect: Each opens the Configuration Manager tab.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.51** Clean-up: Contoso.slnx and the project files as in the sample again
+  - Do: (the sample as it was: the tab closed, Contoso.slnx and the project files put back)
+  - Expect: Contoso.slnx and the project files are as in the sample.
+- **3.52** C#: Unload Project on Shop.Core.Tests gives the server a filter without it; Reload Window is offered (#64)
+  - Do: Right-click **Shop.Core.Tests** > **Unload Project**; click **Reload Window** in the notification; open **PriceCalculatorTests.cs**.
+  - Expect: dotnet.defaultSolution names .vs/Contoso/Contoso.slnf (the eight other projects, a .gitignore of * next to it); the running server opens it and Reload Window is offered; the new server loads the filter without Shop.Core.Tests, and PriceCalculatorTests.cs is in no project of it.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.53** C#: Reload Project takes the setting out; the server opens Contoso.slnx again, nothing offered
+  - Do: Right-click **Shop.Core.Tests (unloaded)** > **Reload Project**.
+  - Expect: dotnet.defaultSolution is gone from the settings; the running server opens Contoso.slnx; no Reload Window notification.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **3.54** Clean-up: the settings as before, no .vs folder, every project loaded
+  - Do: (the sample as it was: the settings put back, .vs deleted)
+  - Expect: Every project is loaded.
+- **3.55** emitGeneratedFiles off: after a build the source generator Riok.Mapperly has no files
+  - Do: Set `"shinobi.build.emitGeneratedFiles": false`; press **Ctrl+Shift+B**; expand **Shop.Core** > **Dependencies** > **Analyzers**.
+  - Expect: Riok.Mapperly is listed with nothing to expand (no generator output written).
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **3.56** [slnx] The grid's Configuration, a renamed copy of Release and the active configuration against the builds; the last one stays
+  - Do: In the Configuration Manager set **Shop.Core** to Release and run `dotnet build -c Debug`; add **Staging** copied from Release (no new project configurations), rename it **Qa**, `dotnet build -c Qa`; pick **Release** as the active configuration and press **Ctrl+Shift+B**; remove Qa and Release.
+  - Expect: Shop.Core builds in Release under Debug; under Qa the projects build in their own Release; Ctrl+Shift+B builds Release; with Debug the only one its Remove is disabled and the file has no Release or Qa.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.57** Clean-up: Contoso.slnx and the project files as in the sample, Shop.Core and Shop.Web built again
+  - Do: (the sample as it was: the tab closed, the files put back, built)
+  - Expect: Contoso.slnx is as in the sample; Shop.Web has its Debug output.
+- **3.58** [sln] The same on Contoso.sln (Shop.Core and Shop.Web)
+  - Do: Replace Contoso.slnx with Contoso.sln of Shop.Core and Shop.Web and open it; the same as on the .slnx.
+  - Expect: The same results, written as the .sln's ProjectConfigurationPlatforms lines.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **3.59** Clean-up: Contoso.slnx open again, Contoso.sln gone, built
+  - Do: (the sample as it was: Contoso.sln deleted, Contoso.slnx back and opened, built)
+  - Expect: The solution row says Contoso with every project.
+- **3.60** Build tasks of tasks.json count as builds: "my build" (Ctrl+Shift+B) and "my msbuild" bring a closed file's changed result back
+  - Do: Add the tasks "my build" (the default build task) and "my msbuild" to .vscode/tasks.json; press **Ctrl+Shift+B**; double-click CS0168, delete its line and save; write the line back into the closed file; run **my msbuild**; the same again with Ctrl+Shift+B.
+  - Expect: Each task builds; CS0168 leaves when fixed in the open file, does not come back when written into the closed file, and is back (in Shop.Core) after the task's build; CS8602 stays.
+  - docs: [error-list.md](../../../docs/error-list.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ### Chapter 4: NuGet
 
@@ -758,6 +906,21 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: Its row ends in "..."; the tooltip shows the full name.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **10.8** A burst of changes from outside (files created, deleted, rewritten, a folder renamed, Order.cs edited): the tree shows the disk
+  - Do: Expand **Shop.Core** > **Orders** and **Pricing** > **Discounts**, open **Order.cs**; from outside: 40 files and a folder Batch of 20 created in Orders, 10 deleted, 10 rewritten, Discounts renamed to Rebates, Order.cs edited, Shop.Api's Catalog/Temp.cs deleted.
+  - Expect: Orders, Batch, Pricing, Rebates and Shop.Api > Catalog show exactly the files on disk; the editor shows the new text of Order.cs.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **10.9** The Error List after builds with files written, fixed and deleted from outside
+  - Do: From outside write Orders/Broken.cs and Orders/Doomed.cs with an error each; **Ctrl+Shift+B**; open both, fix Broken.cs and delete Doomed.cs from outside; **Ctrl+Shift+B**.
+  - Expect: The first build lists both errors and the two warnings; the second succeeds and the Error List lists only the two warnings.
+  - docs: [error-list.md](../../../docs/error-list.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **10.10** A Directory.Build.props edited from outside above a project under build/, packages/ and other/: the linked file shows (#75)
+  - Do: Add projects build/_build, packages/Lib and other/Fresh to Contoso.slnx, each with a Directory.Build.props above it; edit each props file from outside to link a file into its project.
+  - Expect: Each linked file shows in its project without a reload (the watchers no longer skip folders named build or packages).
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ### Chapter 11: The UI sweep
 
@@ -928,6 +1091,75 @@ Each starts in a folder of its own (not this one).
   - Do: Click **Run Tests with Coverage**; fold the **Test Explorer** section; click into the editor.
   - Expect: The Test Coverage view lists Calculator.cs with its percentage; Add, Subtract and Multiply covered, Divide missed.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage), image: [coverage.png](../../../site/assets/images/coverage.png)
+
+### Configurations, platforms and frameworks (S-configurations)
+
+<a id="s-configurations"></a>Starts from the fixture `fixture:configurations`. Leaves: platform/Sample.slnx open with one platform, Release.
+
+- **S-configurations.1** Fw.slnx: Select Framework lists Lib's frameworks; on the SDK's framework the #if NET471 region is inactive
+  - Do: Open the folder (**Fw.slnx** opens); set **App** as the startup project; open **Lib/Which.cs**; **.NET: Select Framework** > the SDK's framework.
+  - Expect: Select Framework lists net471 and the SDK's framework; Which.cs is in Lib (the SDK's framework), its #if NET471 region grey; Lib's Dependencies > Frameworks has Microsoft.NETCore.App.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.2** net471 picked: Which.cs is in Lib (net471), the regions swap; Other.cs opens in net471; Dependencies follow (#53)
+  - Do: **.NET: Select Framework** > **net471**; open **Lib/Other.cs**; expand Lib's **Dependencies**.
+  - Expect: The language status says Lib (net471); the #if NET471 region turns active, the #else grey; Other.cs too; Frameworks loses Microsoft.NETCore.App.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.3** App keeps its framework in the Startup configuration; Auto switches nothing back (#51)
+  - Do: Look at .vscode/launch.json; open **Which.cs**; **.NET: Select Framework** > **Auto**.
+  - Expect: App runs from its own framework's output (no net471); Which.cs stays Lib (net471).
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.4** TreeConfiguration.sln in Debug: DebugOnly.cs and the Debug-only package show, appsettings.Release.json does not
+  - Do: **Open Solution...** > **Browse...** > **tree/TreeConfiguration.sln**; expand **ConfigApp** > **Dependencies** > **Packages** and **appsettings.json**.
+  - Expect: DebugOnly.cs and Microsoft.Extensions.Logging.Debug show; appsettings.Release.json does not.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-configurations.5** Release from the toolbar: the Debug-only file and package go, appsettings.Release.json shows nested; the folders stay open
+  - Do: The toolbar's configuration menu > **Release**.
+  - Expect: DebugOnly.cs and the package are gone, appsettings.Release.json shows under appsettings.json, Program.cs and Dependencies stay; the view says Release.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-configurations.6** Debug again: back as before (cached per configuration)
+  - Do: The toolbar's configuration menu > **Debug**.
+  - Expect: DebugOnly.cs and the package are back, appsettings.Release.json is gone, within seconds.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-configurations.12** The grid's Platform column: App set to x64 under Debug|Any CPU builds into App/bin/x64/Debug
+  - Do: Open **GridPlatform.slnx**; in the Configuration Manager set **App**'s Platform to **x64**; `dotnet build` in Debug|Any CPU.
+  - Expect: The solution maps App to x64 under Debug|Any CPU; App builds into bin/x64/Debug, Lib stays Any CPU.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.13** [slnx] A project's own platforms (#143): <New...> x64, a build in Debug|x64, <Edit...> Rename and Remove
+  - Do: Open **ProjectPlatforms.slnx**; App's Platform dropdown > **<New...>** > **OK**; `dotnet build` in Debug|x64; **<Edit...>**: rename x64 to ARM64, remove it, **Close**.
+  - Expect: App.csproj gets <Platforms>AnyCPU;x64</Platforms> and a copy of the Debug|AnyCPU group; the solution maps App to x64 under Debug|x64 and the build writes a 64-bit App; the rename and the removal follow in both files; the last platform cannot be removed.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.14** [sln] A project's own platforms (#143): <New...> x64, a build in Debug|x64, <Edit...> Rename and Remove
+  - Do: Open **ProjectPlatforms.sln**; App's Platform dropdown > **<New...>** > **OK**; `dotnet build` in Debug|x64; **<Edit...>**: rename x64 to ARM64, remove it, **Close**.
+  - Expect: App.csproj gets <Platforms>AnyCPU;x64</Platforms> and a copy of the Debug|AnyCPU group; the solution maps App to x64 under Debug|x64 and the build writes a 64-bit App; the rename and the removal follow in both files; the last platform cannot be removed.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.15** [slnx] The solution lists with project entries (#145, #146): add, rename the active one, refusals, a project's own configuration
+  - Do: Open **SolutionLists.slnx**; add the platform x64; rename the active platform and configuration; try the names "release" and "A;B"; add Staging; App's **<New...>** and **<Edit...>** configuration; Lib's **<New...>** platform.
+  - Expect: App gets x64, Lib (its <Platforms> under a condition) is left alone; renamed active ones stay active; the refusals show in the tab's message; a project's configuration without "Create new solution configurations" maps only that row; Lib's platform is refused.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.16** [sln] The solution lists with project entries (#145, #146): add, rename the active one, refusals, a project's own configuration
+  - Do: Open **SolutionLists.sln**; add the platform x64; rename the active platform and configuration; try the names "release" and "A;B"; add Staging; App's **<New...>** and **<Edit...>** configuration; Lib's **<New...>** platform.
+  - Expect: App gets x64, Lib (its <Platforms> under a condition) is left alone; renamed active ones stay active; the refusals show in the tab's message; a project's configuration without "Create new solution configurations" maps only that row; Lib's platform is refused.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-configurations.7** Sample.slnx (Any CPU and x64): the view title says Debug | Any CPU, the toolbar's menu lists the platforms
+  - Do: **Open Solution...** > **Browse...** > **platform/Sample.slnx**; open the toolbar's configuration menu.
+  - Expect: The title says "Debug | Any CPU"; the menu lists Any CPU (checked) and x64.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.8** .NET: Select Solution Platform... lists them; x64 makes the title Debug | x64; Release from the toolbar Release | x64
+  - Do: **.NET: Select Solution Platform...** > **x64**; the toolbar's menu > **Release**.
+  - Expect: Any CPU (current) and x64 listed; the title says "Debug | x64", the menu checks x64; then "Release | x64".
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.9** Pack under Release|x64: App into bin/x64/Release, Lib in what the solution maps it to (bin/Debug)
+  - Do: Right-click **App** > **Pack**; right-click **Lib** > **Pack**.
+  - Expect: App.1.0.0.nupkg in bin/x64/Release (the message names it), Lib.1.0.0.nupkg in bin/Debug.
+  - docs: [building.md](../../../docs/building.md)
+- **S-configurations.10** F5 runs what the solution maps the configuration and platform to (Release|x64, then Debug|x64)
+  - Do: Make App and Lib console apps; set each as the startup project and press **F5** under Release|x64; the toolbar's menu > **Debug**; F5 on App.
+  - Expect: Release|x64: App runs from bin/x64/Release, Lib (mapped to Debug|Any CPU) from bin/Debug; Debug|x64: App from bin/x64/Debug.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-configurations.11** With one platform left in Sample.slnx the title and the menu name no platform
+  - Do: Take x64 out of Sample.slnx (from outside).
+  - Expect: The title says Release without a platform; the menu lists no platform.
+  - docs: [building.md](../../../docs/building.md)
 
 ### Entity Framework 6 (S-ef6)
 
