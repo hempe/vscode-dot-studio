@@ -332,7 +332,9 @@ async function net472(ctx) {
             await ctx.waitFor(async () => { after = await walkNames(ctx); return hasResult(after.get(name)); }, 60, 1000);
             ctx.record('passed-after-continue', after.get(name)?.state === 'passed', `${name}: ${json(after.get(name))}`);
         } else {
-            // the Test Results panel (the chain's settings never open it by themselves)
+            // the Test Results panel (the chain's settings never open it by themselves); the editor focused first: with the Testing
+            // view's filter focused, the palette's text went into the filter (Microsoft's VS Code 1.151), which then hid every row
+            await win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
             await ctx.L.runCommand(win, 'Test Results: Focus on Test Results View');
             const refused = await ctx.waitFor(async () => /not supported outside Windows/.test(await outputText(ctx)), 120);
             ctx.record('refused', refused, (await outputText(ctx)).slice(-1500));
