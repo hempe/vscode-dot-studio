@@ -151,5 +151,13 @@
   "review-fixes-tree:Directory.Packages.props keeps Serilog": "step:S-cpm.33/directory-packages-props-keeps-serilog",
   "review-fixes-tree:Remove on Serilog in OptOut, its last user: asks whether to remove its version from Directory.Packages.props": "step:S-cpm.33/remove-on-serilog-in-optout-its",
   "review-fixes-tree:Remove takes the PackageVersion out": "step:S-cpm.33/remove-takes-the-packageversion-out",
-  "review-fixes-tree:and the PackageReference out of OptOut": "step:S-cpm.33/and-the-packagereference-out-of-optout"
+  "review-fixes-tree:and the PackageReference out of OptOut": "step:S-cpm.33/and-the-packagereference-out-of-optout",
+  "nuget-feeds:Consolidate lists Newtonsoft.Json and Polly": "step:S-cpm.43/consolidate-lists-newtonsoft-json-and-polly",
+  "nuget-feeds:filtered to Second only Polly is shown": "step:S-cpm.43/filtered-to-second-only-polly-is",
+  "nuget-feeds:Select all ticks the shown package only: Consolidate (1)": "step:S-cpm.43/select-all-ticks-the-shown-package",
+  "nuget-feeds:with All again Newtonsoft.Json is not ticked, Polly is": "step:S-cpm.43/with-all-again-newtonsoft-json-is",
+  "nuget-feeds:Consolidate changes Polly: Legacy gets 8.1.0": "step:S-cpm.43/consolidate-changes-polly-legacy-gets-8",
+  "nuget-feeds:and leaves Newtonsoft.Json as it was": "step:S-cpm.43/and-leaves-newtonsoft-json-as-it",
+  "nuget-feeds:Newtonsoft.Json still needs consolidating": "step:S-cpm.43/newtonsoft-json-still-needs-consolidating",
+  "nuget-feeds:App v13.0.1, Override v13.0.2 (override) still": "step:S-cpm.43/app-v13-0-1-override-v13"
 }

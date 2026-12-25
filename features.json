@@ -669,6 +669,8 @@
         "S-cpm",
         "S-proxy",
         "S-proxy-env",
+        "S-company-feeds",
+        "S-feeds-german",
         "S-offline"
       ]
     },

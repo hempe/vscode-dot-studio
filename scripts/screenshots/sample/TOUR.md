@@ -942,6 +942,68 @@ Each starts in a folder of its own (not this one).
   - Expect: The Test Coverage view lists Calculator.cs with its percentage; Add, Subtract and Multiply covered, Divide missed.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage), image: [coverage.png](../../../site/assets/images/coverage.png)
 
+### Company feeds: tokens, variables, mapping, folders, credential plugins (S-company-feeds)
+
+<a id="s-company-feeds"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Feeds.slnx (App) in place of the sample; the feeds stopped.
+
+- **S-company-feeds.1** readme: a package README with a form, an input and a fixed overlay shows its text without them and posts nothing; a normal README keeps its image, table and code; Unload Project and Build write the solution filter into the private temp folder
+  - Do: Open the solution's NuGet manager, Browse **Newtonsoft.Json**, **README** (its README has a form and a fixed overlay); then **Serilog**'s README; close it, **Unload Project** on Shop.Worker, **Build** the solution.
+  - Expect: The README shows its text, no form, input or Send button, the overlay not fixed, nothing posted; Serilog's README keeps its image, table and code; the build gets a solution filter without Shop.Worker in the private temp folder (mode 700).
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.2** The sample replaced by Feeds.slnx (one project App); the window reloaded
+  - Do: Replace the folder's content with Feeds.slnx and App; **Developer: Reload Window**.
+  - Expect: The Solution Explorer shows Feeds with App.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-company-feeds.3** token: an expired token is explained; Enter New Token... saves the new one escaped (with & and <) and it works for Browse, restore, Installed and Updates; the commented token never goes out; a second visit comes from the cache; the cache and the log hold no token
+  - Do: A NuGet.Config with an expired token for Secret (an older one in an XML comment) and nuget.org by its V2 address; Browse **Secret**: "Secret.Lib"; **Enter New Token...**: me, `a&b<c`, **Save Here Anyway**; search again; `dotnet restore`; Installed, Updates; close and open the manager again.
+  - Expect: "Secret ... rejected its credentials"; the token saved as `a&amp;b&lt;c`; Secret.Lib found and offered in 2.0.0; the second visit asks the feed nothing; the cache files are named by hashes (mode 600 in a 700 folder); no log holds the token; the V2 address finds Newtonsoft.Json.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.4** token-variables (#159): %SHINOBI_TEST_PAT% and NuGetPackageSourceCredentials_EnvFeed (it wins over the file) are sent by dotnet and Browse; once rejected the messages name the variables, offer no Enter New Token... and the NuGet.Config keeps the reference
+  - Do: A NuGet.Config with ClearTextPassword `%SHINOBI_TEST_PAT%` for Secret and the file's own password for EnvFeed; SHINOBI_TEST_PAT and NuGetPackageSourceCredentials_EnvFeed given to VS Code and dotnet; `dotnet restore`; Browse each feed; then the feeds want other tokens: **Refresh**.
+  - Expect: Both feeds list their packages with the variables' values; rejected, the messages name SHINOBI_TEST_PAT and NuGetPackageSourceCredentials_EnvFeed without Enter New Token...; the NuGet.Config is as it was.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.5** mapping (nuget.org `*`, Local `Company.*` and `Newtonsoft.Json`): the details name the mapped source, the local Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0; a package no pattern matches gets the NU1100 note
+  - Do: A nuget.config with nuget.org and Local and a Package Source Mapping; Browse **Company.Core**, **Newtonsoft.Json**, **Serilog** (its versions); then map nuget.org to Serilog and Microsoft.* only: **Installed** > **Humanizer.Core**.
+  - Expect: "Package source mapping: Local" for Company.Core and Newtonsoft.Json (1.0.0, not 13.x), "nuget.org" for Serilog without 99.0.0; Humanizer.Core says no source is mapped (NU1100).
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.6** mapping with shinobi.nuget.packageSources off (#201): Company.Core's details still name its mapped source (Local)
+  - Do: The same mapped nuget.config, `shinobi.nuget.packageSources` off; Browse **Local**: **Company.Core**.
+  - Expect: "Package source mapping: Local".
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.7** folder: local folders as package sources (a relative packages/ in the <id>/<version>/ layout, a flat folder, a disabled one): Browse, details, icon and README from the package, Install and build, a pushed 1.1.0 in Updates; the Sources tab's Browse... and Add
+  - Do: A nuget.config with `packages` (relative), a flat folder and a disabled Archive; App's manager: Browse **Local** "Contoso", **Contoso.Local** (README), **Install**; `dotnet build`; `dotnet nuget push` 1.1.0 into packages; **Refresh**, **Updates**; Browse **All**; **Sources**: **Browse...** a folder, **Add** (the user's NuGet.Config), then to the solution's nuget.config.
+  - Expect: Contoso.Local from packages/ with its description, authors, icon and README; Install writes and restores it, the project builds; Updates offers 1.1.0; All lists Contoso.Flat, not Contoso.Archived; Add saves to the user's NuGet.Config, not the solution's; the second Add shows on the Sources tab.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.8** provider: the credential plugin has a session token: Browse lists the feed's package after the first 401 without a message, Installed and Updates work, dotnet restore gets the same token; no log holds it
+  - Do: No credentials in NuGet.Config; a credential plugin with a token in NUGET_PLUGIN_PATHS; Browse "Secret.Lib"; Installed; Updates; `dotnet restore --force`.
+  - Expect: Secret.Lib listed with the plugin's token, the plugin asked without prompting, no message; 2.0.0 offered; the restore signs in through the same plugin.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.9** sign in: the plugin signs in only when it may ask: the 401 message says to sign in and offers Sign In; Sign In shows the device code message (Copy Code and Open Browser), then Browse lists the package with the token
+  - Do: The plugin without a saved sign-in; Browse "Secret.Lib"; **Sign In** in the message.
+  - Expect: "Secret ... needs you to sign in" with Sign In; then the plugin's FAKE1234 message with Copy Code and Open Browser; "Signed in to 'Secret'"; Secret.Lib listed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.10** http feed: http://feed.test (through VS Code's http.proxy) wants Basic credentials, NuGet.Config has a ClearTextPassword and allowInsecureConnections: the extension sends none, the message says why, no plugin is asked
+  - Do: An http:// feed on another machine (http.proxy) with credentials in NuGet.Config; Browse "Secret.Lib".
+  - Expect: "'Secret' has credentials, but its URL is http://: they are not sent" (allowInsecureConnections, https) with Open NuGet.Config, no Sign In or Enter Token; the feed got no Authorization header from the extension.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.11** dpapi (Windows): `dotnet nuget update source --password` writes an encrypted Password; Browse sends it decrypted and lists the package, without a message; no log holds it
+  - Do: `dotnet nuget update source Secret --username me --password pat-from-dpapi`; Browse "Secret.Lib".
+  - Expect: NuGet.Config has an encrypted Password; Secret.Lib listed with Basic me:pat-from-dpapi; no message.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.12** Clean-up: the feeds stopped, their folders and the plugin gone
+  - Do: (the feeds stopped)
+  - Expect: Nothing is left beside the workspace.
+
 ### Central Package Management against a local feed (S-cpm)
 
 <a id="s-cpm"></a>Starts from the fixture `fixture:central-packages/cpm`. Leaves: Other/Other.slnx open in the Solution Explorer (Central.slnx's files as the check left them); the feed stopped.
@@ -950,6 +1012,11 @@ Each starts in a folder of its own (not this one).
   - Do: Pack a library as Newtonsoft.Json 13.0.1-13.0.3, Serilog 3.1.1/4.0.0, Polly 8.0.0/8.1.0, Microsoft.SourceLink.GitHub 8.0.0, Humanizer.Core 2.14.1 and Serilog.Sinks.Console 3.1.1/4.0.0 onto a local feed; name it in **nuget.config**; `dotnet restore Central.slnx`.
   - Expect: The solution restores from the feed.
   - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.43** Consolidate's Package source filter with two feeds: filtered to Second only Polly shows; Select all ticks the shown package only; Consolidate changes Polly, not Newtonsoft.Json
+  - Do: Add a second feed with Polly 8.0.0/8.1.0; the solution's manager > **Consolidate**, **Package source filter**: **Second**, **Select all**; back to **All**; **Consolidate (1)**.
+  - Expect: Second shows only Polly; with All Newtonsoft.Json is not ticked; Legacy gets Polly 8.1.0, Newtonsoft.Json still needs consolidating (App v13.0.1, Override v13.0.2 (override)).
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-cpm.2** The solution's manager > Consolidate lists Newtonsoft.Json (App v13.0.1, Override v13.0.2 (override)) and Polly (App v8.1.0, Legacy v8.0.0), not Serilog
   - Do: Open the solution's NuGet manager, **Consolidate**; select **Newtonsoft.Json**, then **Polly**.
   - Expect: Newtonsoft.Json: App v13.0.1, Override v13.0.2 (override); Polly: App v8.1.0, Legacy v8.0.0; no Serilog.
@@ -1130,6 +1197,22 @@ Each starts in a folder of its own (not this one).
   - Do: Expand **Shop6**; right-click **Shop.Ef6** > **Entity Framework** > **Enable Migrations...**.
   - Expect: The form finds Shop.Ef6.ShopContext; the command line runs `dotnet exec ... ef6.dll migrations enable` of the EntityFramework package.
   - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6), image: [entity-framework-6-enable-migrations.png](../../../docs/images/entity-framework-6-enable-migrations.png)
+
+### SemVer 2 versions from a nuget.org-like feed, VS Code in German at a repository root (S-feeds-german)
+
+<a id="s-feeds-german"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: repo with src/Feeds.slnx open; the feed stopped.
+
+- **S-feeds-german.1** The feed (as nuget.org: SemVer 2 versions hidden without semVerLevel=2.0.0) with Feed.Metadata, Feed.Prerelease and Feed.FourPart; src/Feeds.slnx restored from it
+  - Do: Pack Feed.Metadata 15.2.0/16.0.0+build.7, Feed.Prerelease 1.0.0-RC1/1.0.0-beta2 and Feed.FourPart 4.5.0/4.6.0.1-ci0042 onto a feed; name it in **src/nuget.config**; `dotnet restore`.
+  - Expect: The solution restores from the local feed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds-german.2** In German, Open Solution... of src/Feeds.slnx: Updates offers Feed.Metadata 16.0.0 (build metadata) and no prerelease; Browse lists the feed; the long description with umlauts and CJK shows whole
+  - Do: Click **Open Solution...** in the empty Solution Explorer, pick **Feeds.slnx**; open the NuGet manager: **Updates**, **Installed**, **Browse** "Feed.", select **Feed.Metadata**.
+  - Expect: Updates offers Feed.Metadata 16.0.0 over 15.2.0, not Feed.Prerelease (1.0.0-RC1 to 1.0.0-beta2) nor Feed.FourPart (4.6.0.1-ci0042); the details show the description whole, without �; the feed was asked with semVerLevel=2.0.0.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds-german.3** Clean-up: the feed stopped, its folder gone
+  - Do: (the feed stopped)
+  - Expect: Nothing is left beside the workspace.
 
 ### F# compile order (S-fsharp-order)
 

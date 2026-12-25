@@ -210,6 +210,49 @@ const CONSOLIDATE = [
     cleanUp('S-cpm.6', 'after Consolidate'),
 ];
 
+// ---- check-nuget-feeds.mjs, its part consolidate: Consolidate's Package source filter with two feeds (Polly on a second feed too) ----
+const CONSOLIDATE_FILTER = {
+    id: 'S-cpm.43', title: 'Consolidate\'s Package source filter with two feeds: filtered to Second only Polly shows; Select all ticks the shown package only; Consolidate changes Polly, not Newtonsoft.Json', budget: 360, detour: true,
+    tour: { do: 'Add a second feed with Polly 8.0.0/8.1.0; the solution\'s manager > **Consolidate**, **Package source filter**: **Second**, **Select all**; back to **All**; **Consolidate (1)**.', expect: 'Second shows only Polly; with All Newtonsoft.Json is not ticked; Legacy gets Polly 8.1.0, Newtonsoft.Json still needs consolidating (App v13.0.1, Override v13.0.2 (override)).', doc: 'docs/nuget.md#consolidate' },
+    run: async ctx => {
+        const work = workDir(ctx);
+        const second = join(work, 'feed2');
+        mkdirSync(second, { recursive: true });
+        const { pack } = await packer(ctx, join(work, 'second'), second);
+        for (const version of ['8.0.0', '8.1.0']) await pack('Polly', version);
+        ctx.state.feed2?.close();
+        const feed2 = ctx.state.feed2 = await ctx.L.startFeed(second);
+        const { win, lib, cpm, L } = await begin(ctx, { 'nuget.config': nugetConfig([['Local', ctx.state.feed.url], ['Second', feed2.url]]) });
+        const { until, openTab, text, button, packageRow, selectPackage, projectVersions } = lib;
+        const manager = await L.openNuGetManager(win);
+        await openTab(win, manager, 'Consolidate');
+        const left = async () => (await text(manager)).split(/Select a package|Package Details/)[0];
+        ctx.record('consolidate-lists-newtonsoft-json-and-polly', await until(win, async () => /Newtonsoft\.Json/.test(await left()) && /Polly/.test(await left()), 60), (await text(manager)).slice(0, 600));
+        const filter = async name => { await manager.getByLabel('Package source filter').click(); await manager.getByRole('option', { name, exact: true }).click(); };
+        await filter('Second');
+        ctx.record('filtered-to-second-only-polly-is', await until(win, async () => /Polly/.test(await left()) && !/Newtonsoft\.Json/.test(await left()), 10), await left());
+        await manager.getByText('Select all', { exact: true }).click();
+        ctx.record('select-all-ticks-the-shown-package', await until(win, async () => await button(manager, 'Consolidate (1)').count() > 0, 10), await left());
+        await filter('All');
+        await until(win, async () => /Newtonsoft\.Json/.test(await left()), 10);
+        const ticked = async id => packageRow(manager, id).getByRole('checkbox').evaluate(e => e.checked);
+        ctx.record('with-all-again-newtonsoft-json-is', !(await ticked('Newtonsoft.Json')) && await ticked('Polly'));
+        const props = cpm.read('Directory.Packages.props');
+        const override = cpm.read('Override/Override.csproj');
+        await button(manager, 'Consolidate (1)').click();
+        const question = await L.modal(win, 10);
+        if (question) await question.press('Consolidate');
+        ctx.record('consolidate-changes-polly-legacy-gets-8', await until(win, async () => /<PackageReference Include="Polly" Version="8\.1\.0" \/>/.test(cpm.read('Legacy/Legacy.csproj')), 120), cpm.read('Legacy/Legacy.csproj'));
+        ctx.record('and-leaves-newtonsoft-json-as-it', cpm.read('Directory.Packages.props') === props && cpm.read('Override/Override.csproj') === override);
+        ctx.record('newtonsoft-json-still-needs-consolidating', await until(win, async () => /Newtonsoft\.Json/.test(await left()) && !/Polly/.test(await left()), 60), await left());
+        await selectPackage(win, manager, 'Newtonsoft.Json');
+        const versions = await projectVersions(manager, ['App', 'Override']);
+        ctx.record('app-v13-0-1-override-v13', versions.App === 'v13.0.1' && versions.Override === 'v13.0.2 (override)', JSON.stringify(versions));
+        feed2.close();
+    },
+    expect: recorded(['consolidate-lists-newtonsoft-json-and-polly', 'filtered-to-second-only-polly-is', 'select-all-ticks-the-shown-package', 'with-all-again-newtonsoft-json-is', 'consolidate-changes-polly-legacy-gets-8', 'and-leaves-newtonsoft-json-as-it', 'newtonsoft-json-still-needs-consolidating', 'app-v13-0-1-override-v13']),
+};
+
 // ---- check-cpm-display.mjs ----
 const DISPLAY = [
     {
@@ -1219,6 +1262,7 @@ export default {
                 }),
             }],
         },
+        CONSOLIDATE_FILTER,
         ...CONSOLIDATE,
         ...DISPLAY,
         ...EVALUATIONS,
