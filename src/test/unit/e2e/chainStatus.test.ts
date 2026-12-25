@@ -90,6 +90,17 @@ describe('chain:status', () => {
         expect(r).toEqual({ ready: false, statuses: ['b:one pass xfail', 'b:two xfail xfail'], neverPassed: ['b:two'] });
     });
 
+    it('a list of targets split by system: the target only the other system runs does not turn a real pass into "only"', async () => {
+        const r = await run(`
+            const coverage = { 'side.json': { 'b:one': ['step:S-x.2/written', 'step:S-x.3/written'], 'b:two': ['step:S-x.2/a', 'step:S-x.3/a'] } };
+            const linux = ${summary([['S-x.2/written', 'pass'], ['S-x.3/written', 'not-run', 'only windows'], ['S-x.2/a', 'fail'], ['S-x.3/a', 'not-run', 'only windows']])};
+            const windows = ${summary([['S-x.2/written', 'not-run', 'only linux'], ['S-x.3/written', 'pass'], ['S-x.2/a', 'not-run', 'only linux'], ['S-x.3/a', 'pass']])};
+            const s = S.computeStatus(${inventory}, coverage, { linux: [linux], windows: [windows] });
+            const b = s.checks.find(c => c.name === 'b');
+            return { statuses: b.detail.map(row => row.id + ' ' + row.linux.status + ' ' + row.windows.status), neverPassed: s.neverPassed };`);
+        expect(r).toEqual({ statuses: ['b:one pass pass', 'b:two fail pass'], neverPassed: [] });
+    });
+
     it('several summaries of one system merge: a pass in any of them counts, otherwise the last result', async () => {
         const r = await run(`
             const m = S.mergeSummaries([${summary([['1.1/a', 'pass'], ['1.1/b', 'fail']])}, ${summary([['1.1/a', 'fail'], ['1.1/b', 'not-run', 'the step failed before'], ['3.1/c', 'pass']])}]);

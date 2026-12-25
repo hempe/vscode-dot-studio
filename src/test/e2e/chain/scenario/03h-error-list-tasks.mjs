@@ -66,22 +66,39 @@ export default {
                     await ctx.L.runCommand(win, 'Tasks: Run Task');
                     await ctx.L.pickQuick(win, /^my msbuild\b/, 30);
                 };
-                // VS Code reads the changed tasks.json a moment later: until Ctrl+Shift+B runs "my build" (it writes my-build-ran.txt at once;
-                // before that the key may offer a pick or run the build task VS Code knew)
-                const firstBuild = async () => {
-                    await ctx.waitFor(async () => {
-                        await ctrlShiftB();
-                        if (await ctx.waitFor(() => existsSync(ctx.at('my-build-ran.txt')), 10, 250)) return true;
-                        await win.keyboard.press('Escape');
-                        return false;
-                    }, 90, 2000);
-                };
                 // Shop.Core compiles again (the chapter built it already: an up-to-date project gives no warnings, the check's copy was not
                 // built yet)
                 // (its intermediate assembly deleted: a touched source alone did not make it compile again, r4/r5)
-                const now = new Date();
-                for (const file of [ORDER, 'src/Shop.Core/Pricing/PriceCalculator.cs']) utimesSync(ctx.at(file), now, now);
-                rmSync(ctx.at('src/Shop.Core/obj/Debug', tfm(), 'Shop.Core.dll'), { force: true });
+                const recompile = () => {
+                    const now = new Date();
+                    for (const file of [ORDER, 'src/Shop.Core/Pricing/PriceCalculator.cs']) utimesSync(ctx.at(file), now, now);
+                    rmSync(ctx.at('src/Shop.Core/obj/Debug', tfm(), 'Shop.Core.dll'), { force: true });
+                };
+                const taskEnded = async () => /Terminal will be reused|press any key to close/i.test((await ctx.L.terminalText(win)).trim().split('\n').pop() ?? '');
+                // VS Code reads the changed tasks.json a moment later: until then Ctrl+Shift+B runs the default build task VS Code knew, the
+                // solution's "build Contoso" (#208: that build compiled Shop.Core and listed the warnings; "my build", started next, found
+                // Shop.Core up to date and its $msCompile took the warnings away, so the Error List had no rows). So: wait until the Run
+                // Task pick lists "my build" (VS Code has read tasks.json), then press; when the key still ran another task, let it end
+                // and make Shop.Core compile again before the next press
+                await ctx.L.runCommand(win, 'Tasks: Run Task');
+                const known = await ctx.waitFor(async () => (await ctx.L.quickItems(win)).some(item => /^my build\b/.test(item)), 60, 500);
+                ctx.note(`the Run Task pick lists "my build": ${known}`);
+                await win.keyboard.press('Escape');
+                const firstBuild = async () => {
+                    let press = 0;
+                    await ctx.waitFor(async () => {
+                        press++;
+                        await ctrlShiftB();
+                        if (await ctx.waitFor(() => existsSync(ctx.at('my-build-ran.txt')), 10, 250)) return true;
+                        await win.keyboard.press('Escape');
+                        const ran = (await ctx.L.terminalText(win)).split('\n').find(line => /Executing task/.test(line)) ?? '(no task)';
+                        ctx.note(`Ctrl+Shift+B #${press} did not run "my build": ${ran.trim().slice(0, 200)}`);
+                        await ctx.waitFor(taskEnded, 120, 1000);
+                        recompile();
+                        return false;
+                    }, 150, 2000);
+                };
+                recompile();
                 ctx.record('ctrl-shift-b-builds', await build(firstBuild), 'Shop.Core.dll not written');
                 // (what the task's terminal showed: the warnings $msCompile should have read)
                 ctx.note(`after "my build": ${(await ctx.L.terminalText(win)).split('\n').filter(line => /warning|error|Build succeeded|Shop\.Core ->/.test(line)).slice(-6).join(' | ').slice(0, 600)}`);

@@ -221,11 +221,17 @@ export default {
                 writeFileSync(ctx.at('Shop.slnf'), SHOP_SLNF_CS);
                 const filter = serverFilter(ctx);
                 const before = logText(ctx, 'C#').split(`Loading ${filter}`).length;
-                // the Reload Window notification may come (and go) while the steps below wait for the log: watched from now on
-                let offered;
+                // the Reload Window notification may come (and go) while the steps below wait for the log: watched from now on. An information
+                // toast hides after about 10 s in a window that has the focus (Windows CI run 51719489300: seen, then gone before the click;
+                // Xvfb's window has no focus, the toast stays): what it showed is kept, the click goes to the notification center if need be
+                const OFFER = /keeps the projects it has loaded until the window reloads/;
+                let offered = '';
                 const watching = ctx.waitFor(async () => {
-                    const toast = ctx.win.locator('.notification-toast, .notifications-center .notification-list-item').filter({ hasText: /keeps the projects it has loaded until the window reloads/ }).first();
-                    if (await toast.count().catch(() => 0) > 0 && await toast.getByRole('button', { name: 'Reload Window' }).count().catch(() => 0) === 1) { offered = toast; return true; }
+                    const toast = ctx.win.locator('.notification-toast, .notifications-center .notification-list-item').filter({ hasText: OFFER }).first();
+                    if (await toast.count().catch(() => 0) > 0 && await toast.getByRole('button', { name: 'Reload Window' }).count().catch(() => 0) === 1) {
+                        offered = (await toast.innerText({ timeout: 1000 }).catch(() => 'Reload Window')).replace(/\s+/g, ' ').trim();
+                        return true;
+                    }
                     return false;
                 }, 120, 250).catch(() => false);
                 await openSolution(ctx, 'Shop.slnf');
@@ -238,10 +244,17 @@ export default {
                 try { serverProjects = JSON.parse(text).solution.projects.map(p => p.replace(/\\/g, '/')).sort(); } catch { /* not written */ }
                 ctx.record('server-filter-projects', json(serverProjects) === json(['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Web/Shop.Web.csproj']), json(serverProjects));
                 // #64: the running server only adds projects: it keeps the others until the window reloads, which a notification offers
-                const toast = await ctx.L.waitForToast(ctx.win, /keeps the projects it has loaded until the window reloads/, 30) ?? (await watching, offered);
-                ctx.record('reload-offered', !!toast && await toast.getByRole('button', { name: 'Reload Window' }).count() === 1, json(await ctx.L.toasts(ctx.win)));
+                await watching;
+                ctx.record('reload-offered', !!offered, offered || json(await ctx.L.toasts(ctx.win)));
                 const loads = logText(ctx, 'C#').split(`Loading ${filter}`).length;
-                if (toast) await toast.getByRole('button', { name: 'Reload Window' }).click();
+                // Reload Window of the notification: its toast, else the notification center's entry (as a user who missed the toast)
+                let reload = ctx.win.locator('.notification-toast').filter({ hasText: OFFER }).getByRole('button', { name: 'Reload Window' }).first();
+                if (offered && !await reload.isVisible().catch(() => false)) {
+                    await ctx.L.runCommand(ctx.win, 'Notifications: Show Notifications');
+                    reload = ctx.win.locator('.notifications-center .notification-list-item').filter({ hasText: OFFER }).getByRole('button', { name: 'Reload Window' }).first();
+                    await reload.waitFor({ timeout: 10000 }).catch(() => {});
+                }
+                if (offered && await reload.isVisible().catch(() => false)) await reload.click();
                 else await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
                 await ctx.win.waitForLoadState('domcontentloaded');
                 await ctx.waitFor(async () => (await ctx.L.rows(await ctx.tree())).length > 0, 60, 1000);

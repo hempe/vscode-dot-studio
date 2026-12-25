@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       checks:
-        description: 'Checks to run, e.g. "check-publish.mjs check-grpc.mjs" (empty: the ones not in the chain yet, kept-checks.json; on macOS those in macos-checks.txt; "all": every check); "chain": the chain in lanes (chain.yml), "chain:3,7": those chapters in one job per system'
+        description: 'Checks to run, e.g. "check-aspire.mjs check-dev-cert.mjs" (empty: the ones not in the chain yet, kept-checks.json; on macOS those in macos-checks.txt; "all": every check); "chain": the chain in lanes (chain.yml), "chain:3,7": those chapters in one job per system'
         required: false
         default: ''
       os:

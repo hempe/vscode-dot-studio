@@ -12,7 +12,15 @@
     "P8's side tours and chapter 7 with its parts b-e: Linux step minutes of P8's run 82f53931 (the vsdbg tours did not run there).",
     "Chapters 3 and 10 with P3's parts and S-configurations: Linux b508c9bd / 5f3807cb, Windows run 51709236308 (P3's own dispatch).",
     "Chapters 3 and 10 with P3's parts and S-configurations: Windows step minutes of run 51719489300 (6837d2ff).",
-    "P9 side tours: Windows step minutes of run 51722674491 (12.8 min in all)."
+    "P9 side tours: Windows step minutes of run 51722674491 (12.8 min in all).",
+    "Chapter 8 and P10's side tours: Linux step minutes of P10's runs c08de566.",
+    "Chapter 5 with P6's parts: Linux 01ac868e (511 s).",
+    "Chapter 8, the ef lane and chapter 5: Windows step minutes of runs 51723732615 (P10) and 51724063820 (P6).",
+    "Chapter 6 and P7's side tours: Linux 218bfe8b (run 4) and db1b3ff9 (netfx).",
+    "Chapter 6, S-test-frameworks, S-code-coverage, S-netfx: Windows step minutes of runs 51730262641 and 51730267132 (P7).",
+    "Chapter 4 with P4's parts, S-feeds and S-advisories: Linux step minutes of P4's run b01ec365.",
+    "P5's side tours: Linux step minutes of p5-all2 and p5-fix4.",
+    "Chapter 4 and P5 side tours: Windows step minutes of run 51730719777."
   ],
   "start": {
     "name": "start",
@@ -45,13 +53,34 @@
       "why": "P3's side tour (framework context, tree configuration, solution platforms on solutions of their own): 10 step minutes on Linux (5f3807cb), 13 on Windows (run 51709236308)"
     },
     {
-      "name": "4-5-6",
-      "chapters": "4,5,6",
+      "name": "4",
+      "chapters": "4",
       "budget": {
         "linux": 35,
-        "windows": 20,
+        "windows": 30,
+        "macos": 50
+      },
+      "why": "chapter 4 with P4's parts 04c-04f: about 7 step minutes on Linux (b01ec365), 8.3 lane minutes on Windows before them"
+    },
+    {
+      "name": "6",
+      "chapters": "6",
+      "budget": {
+        "linux": 40,
+        "windows": 50,
+        "macos": 60
+      },
+      "why": "chapter 6 with P7's parts: about 25 minutes on Linux (218bfe8b)"
+    },
+    {
+      "name": "5",
+      "chapters": "5",
+      "budget": {
+        "linux": 25,
+        "windows": 40,
         "macos": 45
-      }
+      },
+      "why": "chapter 5 with P6's parts 05b-05h: 8.5 minutes on Linux (01ac868e)"
     },
     {
       "name": "7",
@@ -92,7 +121,58 @@
         "windows": 40,
         "macos": 50
       },
-      "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
+      "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
+    },
+    {
+      "name": "nuget",
+      "chapters": "S-feeds,S-advisories",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P4's NuGet side tours: S-feeds 8.7 and S-advisories 2.1 step minutes on Linux (b01ec365); local feeds, a throwaway HOME, Program Files' NuGet config on Windows CI"
+    },
+    {
+      "name": "cpm",
+      "chapters": "S-cpm",
+      "budget": {
+        "linux": 30,
+        "windows": 50,
+        "macos": 55
+      },
+      "why": "P5's central package management side tour: 12.2 step minutes on Linux (p5-all2)"
+    },
+    {
+      "name": "company-networks",
+      "chapters": "S-proxy,S-proxy-env,S-offline,S-company-feeds,S-feeds-german",
+      "budget": {
+        "linux": 30,
+        "windows": 50,
+        "macos": 55
+      },
+      "why": "P5's proxy, offline and company feed side tours: about 14 step minutes on Linux (p5-all2, p5-fix4); proxies on ports 43000+ and 45000+, the https parts Linux only"
+    },
+    {
+      "name": "netfx",
+      "chapters": "S-netfx,S-netfx-no-mono",
+      "csharp": "microsoft,mono-debug",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 45
+      },
+      "why": "P7's .NET Framework side tours: Windows the clr debugger (Microsoft's C# extension), Linux Mono (mono-complete, installed by the lane action) with Microsoft's Mono Debug; S-netfx-no-mono (Linux) downloads Mono Debug from open-vsx.org itself"
+    },
+    {
+      "name": "ef",
+      "chapters": "S-entity-framework,S-ef-library-startup,S-reverse-engineer,S-scaffolding,S-scaffolding-more,S-ef6",
+      "budget": {
+        "linux": 35,
+        "windows": 55,
+        "macos": 60
+      },
+      "why": "P10's Entity Framework and scaffolding side tours and S-ef6: about 14 step minutes on Linux (c08de566); they need .NET 8 with ASP.NET Core 8 (S-scaffolding.18) and nuget.org"
     },
     {
       "name": "web",
@@ -148,18 +228,18 @@
       "1": 0.4,
       "2": 3.2,
       "3": 9.8,
-      "4": 5,
-      "5": 1.3,
+      "4": 7.0,
+      "5": 8.5,
       "6": 1.3,
       "7": 4.7,
-      "8": 6.4,
+      "8": 5.3,
       "9": 2.6,
       "10": 1.2,
       "11": "est 10",
       "S-any-project-types": 0.4,
       "S-temporary-solution": 0.4,
       "S-fsharp-order": 0.4,
-      "S-ef6": 0.4,
+      "S-ef6": 1.2,
       "S-code-coverage": 2.9,
       "S-test-frameworks": 1,
       "S-chinese": "est 6",
@@ -178,26 +258,39 @@
       "S-dotnet-watch": 2.7,
       "S-startup-profiles": 9.0,
       "S-blazor": 5.5,
-      "S-configurations": 10.0
+      "S-configurations": 10.0,
+      "S-entity-framework": 4.9,
+      "S-scaffolding": 4.5,
+      "S-scaffolding-more": 2.2,
+      "S-reverse-engineer": 0.7,
+      "S-ef-library-startup": 0.6,
+      "S-feeds": 8.7,
+      "S-advisories": 2.1,
+      "S-cpm": 12.2,
+      "S-proxy": 1.3,
+      "S-proxy-env": 0.4,
+      "S-offline": 6.4,
+      "S-company-feeds": 5.1,
+      "S-feeds-german": 0.6
     },
     "windows": {
       "1": 0.4,
       "2": 3.6,
       "3": 15.6,
-      "4": 3.8,
-      "5": 1.0,
-      "6": 1.3,
+      "4": 11.1,
+      "5": 8.5,
+      "6": 15.2,
       "7": 11.4,
-      "8": 5.1,
+      "8": 8.1,
       "9": 2.4,
       "10": 6.1,
       "11": 3.9,
       "S-any-project-types": 0.2,
       "S-temporary-solution": 0.3,
       "S-fsharp-order": 0.7,
-      "S-ef6": 0.4,
-      "S-code-coverage": 2.8,
-      "S-test-frameworks": 1.0,
+      "S-ef6": 2.1,
+      "S-code-coverage": 5.9,
+      "S-test-frameworks": 4.2,
       "S-chinese": 7.8,
       "S-microsoft-csharp": 1.9,
       "S-open-vsx-csharp": 1.7,
@@ -223,7 +316,19 @@
       "S-http-no-solution": 0.1,
       "S-openapi": 1.1,
       "S-service-references": 1.3,
-      "S-service-reference-config": 2.6
+      "S-service-reference-config": 2.6,
+      "S-entity-framework": 5.2,
+      "S-ef-library-startup": 0.7,
+      "S-reverse-engineer": 0.7,
+      "S-scaffolding": 6.0,
+      "S-scaffolding-more": 2.5,
+      "S-netfx": 5.7,
+      "S-cpm": 15.3,
+      "S-proxy": 0.8,
+      "S-proxy-env": 0.4,
+      "S-offline": 6.4,
+      "S-company-feeds": 6.1,
+      "S-feeds-german": 0.5
     },
     "windowsLaneWall": {
       "3-10": 6.9,

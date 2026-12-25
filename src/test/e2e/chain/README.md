@@ -317,6 +317,43 @@ versions nuget.org offers change, so the NuGet images change with them. A releas
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=4,7,8,S-ef6 PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
 ```
 
+The old Publish, scaffolding and Entity Framework checks (migration package P10) are moved in nearly as they were, each `check(...)` a
+`rec` of its label (`helpers/p10.mjs`: the slug is made from the label, so a step declares, records and maps the same text):
+`scenario/08c-publish.mjs` goes on with chapter 8 (8.35-8.45: folder profiles through the form, a profile made in Visual Studio, FTP,
+Delete existing files only inside the solution's folder, Azure App Service against chapter 8's stand-in, which moved into
+`helpers/p10.mjs`). The side tours each have a folder of their own, because the Entity Framework forms remember their choices per
+solution in the workspace state: `side/entity-framework.mjs` (S-entity-framework: every EF Core form, dotnet-ef installed through the
+question), `side/ef-library-startup.mjs` (S-ef-library-startup: a library as the startup project, #135), `side/reverse-engineer.mjs`
+(S-reverse-engineer: Reverse Engineer from a SQLite database, Refresh from Database), `side/scaffolding.mjs` (S-scaffolding: every
+scaffolder, Identity, a new DbContext with PostgreSQL and SQL Server, a net8.0 project, which needs the ASP.NET Core 8 runtime) and
+`side/scaffolding-more.mjs` (S-scaffolding-more: Razor View, the minimal API endpoints, Razor Components); `side/ef6.mjs` goes on
+with S-ef6.3-S-ef6.7 (Enable Migrations' Run, Add Migration, the script, a project with both Entity Frameworks).
+
+The NuGet checks (migration package P4) continue chapter 4 in parts, each moved in nearly as the check was:
+
+- `scenario/04c-nuget-more.mjs`: include prerelease, updates from the tree, transitive packages, NuGet in project files.
+- `scenario/04d-nuget-manager.mjs`: the NuGet manager on Contoso with a .NET Framework project, other versions to consolidate and
+  vulnerable packages.
+- `scenario/04e-nuget-sources.mjs`: the Sources tab against local feeds and a machine-wide config (on Windows CI in Program Files).
+- `scenario/04f-dotnet-tools.mjs`: Manage .NET Tools against a local feed that needs credentials.
+
+Two side tours run in their own lane `nuget`:
+
+- `side/feeds.mjs` (S-feeds): local feeds on the central packages fixture: Directory.Packages.props' hints, Block Updates, NuGet config
+  offers, private feed icons.
+- `side/advisories.mjs` (S-advisories): vulnerability data from a local feed on a solution shaped like Acme.
+
+Central package management and company networks (migration package P5): `scenario/04b-cpm.mjs` goes on with chapter 4's conversion to
+central package management. Its side tours run in two lanes:
+
+- `cpm`: `side/cpm.mjs` (S-cpm), central package management on the central packages fixture.
+- `company-networks`:
+  - `side/proxy.mjs` (S-proxy): the NuGet manager behind a proxy that wants credentials.
+  - `side/proxy-env.mjs` (S-proxy-env): the same with the proxy in VS Code's environment.
+  - `side/offline.mjs` (S-offline): the window offline and feeds that hang, answer slowly or refuse.
+  - `side/company-feeds.mjs` (S-company-feeds): company feeds and their credentials against local feeds.
+  - `side/feeds-german.mjs` (S-feeds-german): VS Code and the .NET CLI in German.
+
 ## Chapters 5, 6 and 9 (CM4)
 
 `scenario/05-project-settings.mjs`, `scenario/06-tests.mjs` and `scenario/09-refactorings.mjs` start from chapter 2's checkpoint with the
@@ -335,6 +372,19 @@ here (where it is, the step makes the built project ask for .NET 99.0, and the i
 ```bash
 CAPTURE=1 CHAPTERS=5,6,9,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
 ```
+
+The project settings checks (migration package P6) continue chapter 5 in parts, each moved in nearly as the check was. Chapter 5 runs in
+a lane of its own (`5`).
+
+- `scenario/05b-options.mjs`: the rest of the Options tab.
+- `scenario/05c-project-properties.mjs`: the rest of Project Properties on Shop.Web.
+- `scenario/05d-project-properties-more.mjs`: more projects (multi-target, WPF and others) in Project Properties.
+- `scenario/05e-project-properties-fields.mjs`: every field of every page, on a solution written into the workspace.
+- `scenario/05f-file-properties.mjs` and `scenario/05g-file-properties-more.mjs`: File Properties.
+- `scenario/05h-resx-editor.mjs`: the resource editor, a large file included.
+
+Once a Properties webview has the focus, Ctrl+Shift+P no longer reaches the workbench. `helpers/p6.mjs` (`unstick`, `command`,
+`freshP6`) moves the focus to the side bar's pane header first.
 
 ## capture.sh's last scenes (CM5)
 
@@ -408,6 +458,27 @@ files and Endpoints Explorer on `fixture:endpoints`, check-http-client.mjs's fir
 check-grpc.mjs's fresh copies is the side tour's start again, `backToStart`), `side/openapi.mjs` (S-openapi),
 `side/service-references.mjs` (S-service-references) and `side/service-reference-config.mjs` (S-service-reference-config). The local
 servers are started by each side tour's first step and stopped by its last.
+
+## Tests and .NET Framework (P7)
+
+Chapter 6 has three more parts after 6.1-6.5 (helpers in `helpers/p7.mjs`):
+
+- `scenario/06b-test-explorer.mjs` (6.6-6.16): Run Test on single tests, Run Tests from the Solution Explorer, a double-click on a failed
+  test, a project mapped to Release, xUnit v3 theory rows (Rows.Tests added to Contoso.slnx), a project that does not build, Cancel during
+  a slow build, `shinobi.tests.discoverAfterBuild` on and off, Run All on test projects that are restored only (bin deleted, Reload
+  Window). All detours but the first three.
+- `scenario/06c-debug-tests.mjs` (6.20-6.29): Debug Test from the gutter, the Testing view and the Solution Explorer, Run Tests and
+  Debug Tests on the solution, a folder and a file (6.20 writes Extra/ and More/ into Shop.Core.XUnit2Tests, 6.29 deletes them).
+- `scenario/06d-run-settings.mjs` (6.40-6.44): a run settings file named by RunSettingsFilePath, on RunSettings/ added to Contoso.slnx
+  (6.44 takes it out again).
+
+`side/test-frameworks.mjs` (S-test-frameworks) also carries check-test-frameworks.mjs, check-test-explorer-project-changes.mjs and
+check-test-build-props.mjs (the fixture copied into BuildProps/); `side/code-coverage.mjs` the rest of check-code-coverage.mjs.
+`side/netfx.mjs` (S-netfx, `fixture:net-framework`) is the .NET Framework tour: the tree, Build and the NuGet manager on the .slnx and
+the .sln, F5 under Mono (`only: linux`, `needs: mono`) and with the clr debugger (`only: windows`), net472 test projects and a
+multi-targeted test project (helpers in `helpers/p7-netfx.mjs`). Its launch differs per system: Microsoft's C# extension on Windows
+(`microsoftOnly`), Mono Debug on Linux (`monoDebug`). `side/netfx-no-mono.mjs` (S-netfx-no-mono) starts without Mono Debug and installs
+it from Open VSX (Linux, `needs: mono, env:CODE_EXECUTABLE`).
 
 ## Packages of the migration (1.9): who edits what
 

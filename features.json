@@ -128,16 +128,7 @@
         "src/test/unit/webview/ef-reverse-engineer/**"
       ],
       "checks": [
-        "src/test/e2e/check-options-tab.mjs",
-        "src/test/e2e/check-dotnet-tools.mjs",
-        "src/test/e2e/check-project-properties.mjs",
-        "src/test/e2e/check-file-properties.mjs",
-        "src/test/e2e/check-publish.mjs",
         "src/test/e2e/check-refactor-forms.mjs",
-        "src/test/e2e/check-scaffolding.mjs",
-        "src/test/e2e/check-service-reference-config.mjs",
-        "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef-reverse-engineer.mjs",
         "src/test/e2e/check-template-wizards.mjs"
       ],
       "chain": [
@@ -264,9 +255,7 @@
         "src/test/e2e/probe-big-solution.mjs",
         "src/test/e2e/check-drag-drop*.mjs",
         "src/test/e2e/check-drag-opens-target.mjs",
-        "src/test/e2e/check-tree-icons.mjs",
         "src/test/e2e/check-solution-filter*.mjs",
-        "src/test/e2e/check-review-fixes-tree.mjs",
         "src/test/e2e/check-review-fixes-batch8.mjs",
         "src/test/e2e/check-sln-grammar.mjs",
         "src/test/e2e/check-open-solution-file.mjs",
@@ -368,14 +357,12 @@
         "src/test/unit/webview/providers/FilePropertiesPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-project-properties*.mjs",
         "src/test/e2e/check-failed-evaluation.mjs",
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
         "src/test/e2e/upstream-crashes.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-file-properties.mjs",
         "src/test/e2e/check-file-properties-more.mjs"
       ],
       "chain": [
@@ -405,7 +392,6 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-broken-build.mjs",
         "src/test/e2e/check-global-json.mjs",
         "src/test/e2e/check-sdk8.mjs",
         "src/test/e2e/check-shell-quoting.mjs"
@@ -430,7 +416,6 @@
         "src/test/unit/webview/providers/PublishPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-publish.mjs",
         "src/test/e2e/check-container-publish.mjs"
       ],
       "chain": [
@@ -465,8 +450,6 @@
         "src/test/e2e/check-dev-cert.mjs",
         "src/test/e2e/check-dotnet-watch.mjs",
         "src/test/e2e/check-netcoredbg-exec.mjs",
-        "src/test/e2e/check-f5-web-profile.mjs",
-        "src/test/e2e/check-net-framework*.mjs",
         "src/test/e2e/probe-blazor-wasm.mjs"
       ],
       "chain": [
@@ -647,9 +630,6 @@
         "src/test/e2e/lib-nuget-advisories.mjs",
         "src/test/e2e/check-cpm-*.mjs",
         "src/test/e2e/cpm-lib.mjs",
-        "src/test/e2e/check-convert-cpm.mjs",
-        "src/test/e2e/check-transitive-packages.mjs",
-        "src/test/e2e/check-include-prerelease.mjs",
         "src/test/e2e/check-offline-feeds.mjs",
         "src/test/e2e/check-dependencies*.mjs"
       ],
@@ -659,6 +639,9 @@
         "S-advisories",
         "S-cpm",
         "S-proxy",
+        "S-proxy-env",
+        "S-company-feeds",
+        "S-feeds-german",
         "S-offline"
       ]
     },
@@ -682,7 +665,6 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-dotnet-tools.mjs"
       ],
       "chain": [
         "4"
@@ -699,10 +681,6 @@
       "checks": [
         "src/test/e2e/check-test-*.mjs",
         "src/test/e2e/lib-testing.mjs",
-        "src/test/e2e/check-debug-tests.mjs",
-        "src/test/e2e/check-code-coverage.mjs",
-        "src/test/e2e/check-run-settings.mjs",
-        "src/test/e2e/check-multi-target-tests.mjs",
         "src/test/e2e/check-net472-tests.mjs",
         "src/test/e2e/check-discover-after-build.mjs",
         "src/test/e2e/check-linked-folder.mjs"
@@ -749,11 +727,12 @@
         "src/test/unit/webview/providers/ScaffoldWizardPanel*.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-scaffolding*.mjs"
       ],
       "chain": [
         "8",
-        "S-entity-framework"
+        "S-entity-framework",
+        "S-scaffolding",
+        "S-scaffolding-more"
       ]
     },
     "options": {
@@ -769,7 +748,6 @@
         "src/test/unit/webview/providers/OptionsPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-options-tab.mjs"
       ],
       "chain": [
         "5"
@@ -789,8 +767,6 @@
         "src/test/unit/webview/providers/ResxEditorProvider.messages.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-resx-editor.mjs",
-        "src/test/e2e/check-resx-editor-large.mjs"
       ],
       "chain": [
         "5",
@@ -817,8 +793,6 @@
         "src/test/unit/types/efForm.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef-library-startup.mjs",
         "src/test/e2e/check-ef6*.mjs",
         "src/test/e2e/check-ef-reverse-engineer*.mjs",
         "src/test/e2e/check-ef-servers.mjs",
@@ -828,6 +802,8 @@
       "chain": [
         "8",
         "S-entity-framework",
+        "S-ef-library-startup",
+        "S-reverse-engineer",
         "S-ef6",
         "S-db-servers"
       ]
@@ -841,7 +817,6 @@
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-grpc.mjs"
       ],
       "chain": [
         "8",
@@ -883,8 +858,7 @@
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-service-references.mjs",
-        "src/test/e2e/check-service-reference-config.mjs"
+        "src/test/e2e/check-service-references.mjs"
       ],
       "chain": [
         "8",
@@ -898,7 +872,6 @@
       ],
       "jest": [],
       "checks": [
-        "src/test/e2e/check-http-client.mjs"
       ],
       "chain": [
         "8",

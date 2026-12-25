@@ -18,7 +18,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { recorded } from '../steps-lib.mjs';
-import { dotnet, readIn, startServer, toastText as toasts, waitFile as waitIn } from '../helpers/p9.mjs';
+import { dotnet, menuQuickPick, readIn, startServer, toastText as toasts, waitFile as waitIn } from '../helpers/p9.mjs';
 
 const FIXTURE = join(import.meta.dirname, '../../../../__fixtures__/openapi');
 /** The documents the server answers with: petstore.json as in the fixture until step 4 changes it */
@@ -65,7 +65,7 @@ async function scope(ctx) {
         rowNames: () => tree.locator('.tree-node').allTextContents().then(names => names.map(name => name.trim())),
         openAddForm: async () => {
             await L.clearToasts(win);
-            await L.contextMenu(win, tree, 'Client', ['Add', 'Service Reference...']);
+            await menuQuickPick(L, win, L.rowByName(tree, 'Client'), ['Add', 'Service Reference...'], /^OpenAPI/);
             await L.pickQuick(win, /^OpenAPI/);
             return form('Add OpenAPI Reference: Client');
         },
@@ -122,8 +122,7 @@ export default {
                 const { win, tree, until, toastText, read, file, waitFile, rowNames, form, openAddForm, finish, build, expandPath, settle, rowsNamed, contextMenu, contextMenuOn, menuLabels, pickQuick, quickItems, modal, waitForToast, clearToasts, editorTabs, answerFileDialog, samePath } = await scope(ctx);
                 await expandPath(win, tree, ['Client']);
                 await settle(win, tree);
-                await contextMenu(win, tree, 'Client', ['Add', 'Service Reference...']);
-                const kinds = await quickItems(win);
+                const kinds = await menuQuickPick(ctx.L, win, ctx.L.rowByName(tree, 'Client'), ['Add', 'Service Reference...'], /^OpenAPI/);
                 ctx.record('add-service-reference-offers-wcf-web', ['WCF Web Service', 'gRPC', 'OpenAPI'].every(kind => kinds.some(item => item.startsWith(kind))), JSON.stringify(kinds));
                 await pickQuick(win, /^OpenAPI/);
                 let f = await form('Add OpenAPI Reference: Client');

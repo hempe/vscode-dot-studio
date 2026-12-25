@@ -1,4 +1,4 @@
-// docs/manual-testing.md, "Review fixes, webviews" (the parts (2) to (5); (1), the icons with the network off, is check-tree-icons.mjs):
+// docs/manual-testing.md, "Review fixes, webviews" (the parts (2) to (5); (1), the icons with the network off, is the chain's side tour S-offline):
 // - (2) Alt alone in the Solution Explorer does not open VS Code's menu bar (custom title bar, classic menu bar); Alt in the workbench
 //   does (the control). AltGr typing on a Swiss/German layout stays a manual test (a real keyboard layout).
 // - (5) New Project wizard: Enter twice in the name box, and Enter then Create, run one `dotnet new` each (Linux: a `dotnet` script first
