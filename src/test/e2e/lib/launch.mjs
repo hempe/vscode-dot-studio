@@ -89,6 +89,8 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         'window.menuStyle': 'custom',
         'files.simpleDialog.enable': true,
         'terminal.integrated.gpuAcceleration': 'off',
+        // no sticky scroll bar over the terminal: it repeats the current command line ("Executing task: ...") in the page
+        'terminal.integrated.stickyScroll.enabled': false,
         // Microsoft's VS Code: no Chat beside the editor (it narrows the window and keeps a hidden menu of its own in the page), no Welcome tab
         'chat.disableAIFeatures': true,
         'workbench.secondarySideBar.defaultVisibility': 'hidden',
