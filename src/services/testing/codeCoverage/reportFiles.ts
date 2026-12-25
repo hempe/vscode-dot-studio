@@ -1,4 +1,4 @@
-import { minimatch } from 'minimatch';
+import { matchesMsBuildGlob } from '../../shared/msbuildGlob';
 
 /**
  * Which files of `shinobi.tests.coverageReports` VS Code's file watcher is asked about: the glob's file name anywhere; the
@@ -19,7 +19,7 @@ export function reportFolderName(glob: string): string | undefined {
     return glob.split(/[\\/]/).slice(0, -1).find(segment => segment !== '' && !/[*?[\]{}!]/.test(segment));
 }
 
-/** Whether a file (its path in the workspace folder) is one the setting's glob names */
+/** Whether a file (its path in the workspace folder) is one the setting's glob names (`*`, `**`, `?`; case counts) */
 export function isCoverageReport(relativePath: string, glob: string): boolean {
-    return minimatch(relativePath.replace(/\\/g, '/'), glob.replace(/\\/g, '/'), { dot: true });
+    return matchesMsBuildGlob(relativePath, glob, false);
 }

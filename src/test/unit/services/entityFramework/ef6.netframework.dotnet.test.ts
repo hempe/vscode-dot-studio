@@ -2,22 +2,24 @@
 // and a DbContext. Mono cannot run ef6.exe, so the form runs the package's ef6.dll on .NET against the net48 build (ef6InvocationFor:
 // the host's deps.json with EntityFramework's .NET build, the build copied without its net45 EntityFramework assemblies). Enable
 // Migrations and Add Migration through it; no database server is needed for these (check-ef6-servers.mjs updates a real one).
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { cannotRun } from '../../testSupport/cannotRun';
 
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
-jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
+vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
 
 import { ef6InvocationFor } from '../../../../services/entityFramework/efCommands';
 import { ef6Args } from '../../../../services/entityFramework/efCommandLine';
 import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
-jest.setTimeout(900_000);
+vi.setConfig({ testTimeout: 900_000, hookTimeout: 900_000 });
 
 const PROJECT = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>

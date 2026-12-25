@@ -17,10 +17,13 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText, solutionToolbar } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalBuffer, terminalText, solutionToolbar, appFramework } from './lib.mjs';
 import { treeMatchesDisk, openErrorList, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
 import { knownWatchCrash } from './upstream-crashes.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const FILES = Number(process.env.FILES ?? 300);
 const ROUNDS = Number(process.env.ROUNDS ?? 3);
@@ -236,12 +239,7 @@ try {
             if (!await appStarted([profileUrl], 300)) { await screenshotFailure(win); throw new Error(`the app did not start with dotnet watch: ${(await terminalText(win)).slice(-800)}`); }
         };
         /** dotnet watch's whole terminal buffer (the rows on the screen are only the end of a stack trace) */
-        const buffer = async () => {
-            await win.locator('.terminal-wrapper.active .xterm-screen').first().click().catch(() => {});
-            await runCommand(win, 'Terminal: Select All').catch(() => {});
-            await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
-            return (await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')) || terminalText(win);
-        };
+        const buffer = () => terminalBuffer(app, win);
         /** Our terminal's line once dotnet watch has ended (within `seconds`) */
         const ended = seconds => until(async () => /dotnet watch exited with code/.test(await terminalText(win)), seconds);
         const overflow = text => /Too many changes at once/.test(text.replace(/\s+/g, ' ')) ? 'after the watcher\'s "Too many changes at once"' : 'without "Too many changes at once" before it';
@@ -291,7 +289,7 @@ try {
         const listed = await openErrorList(win, 240);
         await checkEventually('the build lists the error written from outside (Services/Broken.cs)', listed, rows => rows.some(r => /^CS0029 .*Broken\.cs$/.test(r)), { timeout: 240000 });
         writeFileSync(broken, 'namespace Shop.Web.Services;\n\npublic class Broken\n{\n    public int Value = 42;\n}\n');
-        const dll = join(web, 'bin/Debug/net10.0/Shop.Web.dll');
+        const dll = join(web, `bin/Debug/${tfm}/Shop.Web.dll`);
         const before = existsSync(dll) ? statSync(dll).mtimeMs : 0;
         // the first build may still run (it lists its errors before it ends): startBuild presses again until it builds
         if (!await startBuild(win, 240)) throw new Error('the build before did not end within 240 s: Ctrl+Shift+B asks which instance to terminate');

@@ -1,0 +1,190 @@
+vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/shared/csharpExtensionCheck', () => ({ startCSharpExtension: () => Promise.resolve(undefined) }));
+vi.mock('../../../../services/shared/dotnetPresence', () => ({ whenDotnet: () => ({ dispose: () => undefined }) }));
+
+import { describe, expect, test, vi } from "vitest";
+
+import { DEFAULT_WAIT, isRestoreCommand, RestoreWaitDeps, ServerWatch, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
+
+/** A fake server and clock: `timeline(now)` says what runs at a time (ms since the start) */
+function fakeServer(timeline: (now: number) => { loading?: boolean; restoring?: boolean; logAge?: number }, options: { pid?: number; logAge?: number } = {}) {
+    // a key given as undefined stays undefined (no server, no log); by default the log was written 10 s ago (not quiet for long, so the
+    // wait asks for the processes; quiet enough that the reload after a restore counts as done)
+    const pid = 'pid' in options ? options.pid : 42;
+    const logAge = 'logAge' in options ? options.logAge : 10_000;
+    let now = 0;
+    const queries: number[] = [];
+    const deps: RestoreWaitDeps = {
+        serverPid: () => pid,
+        loading: () => !!timeline(now).loading,
+        logAge: async () => timeline(now).logAge ?? logAge,
+        childCommandLines: async parent => {
+            queries.push(now);
+            expect(parent).toBe(pid);
+            return [
+                '/usr/share/dotnet/dotnet --roll-forward LatestMajor /ext/.roslyn/BuildHost-netcore/Microsoft.CodeAnalysis.Workspaces.MSBuild.BuildHost.dll',
+                ...(timeline(now).restoring ? ['/usr/bin/dotnet restore /work/Contoso/Contoso.slnx'] : []),
+            ];
+        },
+        now: () => now,
+        sleep: async ms => { now += ms; },
+    };
+    return { deps, queries, get now() { return now; } };
+}
+
+const phases = () => {
+    const shown: WaitPhase[] = [];
+    return { shown, show: (phase: WaitPhase) => { if (shown[shown.length - 1] !== phase) shown.push(phase); } };
+};
+
+describe('waitForServerRestore', () => {
+    test('no restore running: returns at once, shows nothing', async () => {
+        const server = fakeServer(() => ({}));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('none');
+        expect(shown).toEqual([]);
+        expect(server.now).toBe(0);
+    });
+
+    test('waits while the server\'s dotnet restore runs, saying so', async () => {
+        const server = fakeServer(now => ({ restoring: now < 40_000 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['restoring']);
+        expect(server.now).toBe(40_000);
+    });
+
+    test('after the restore it waits while the server loads the projects again (its log keeps being written), then builds', async () => {
+        // the restore ends at 40 s, the reload logs until 44 s
+        const server = fakeServer(now => ({ restoring: now < 40_000, logAge: now < 44_000 ? 0 : now - 44_000 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['restoring', 'loading']);
+        expect(server.now).toBe(44_000 + DEFAULT_WAIT.settleQuietMs);
+    });
+
+    test('a log that never goes quiet after the restore holds the build only settleMaxMs', async () => {
+        const server = fakeServer(now => ({ restoring: now < 40_000, logAge: 0 }));
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(server.now).toBe(40_000 + DEFAULT_WAIT.settleMaxMs);
+    });
+
+    test('a quiet log: no restore, and no process query (on Windows that is a PowerShell start)', async () => {
+        const server = fakeServer(() => ({ restoring: true }), { logAge: DEFAULT_WAIT.quietLogMs + 1 });
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('none');
+        expect(server.queries).toEqual([]);
+    });
+
+    test('no log to look at: asks the system', async () => {
+        const server = fakeServer(now => ({ restoring: now < 3000 }), { logAge: undefined });
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+    });
+
+    test('no language server (OmniSharp, none started yet): nothing to wait for', async () => {
+        const server = fakeServer(() => ({ restoring: true }), { pid: undefined });
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('none');
+    });
+
+    test('while the server loads the solution it waits, then for the restore that follows the load', async () => {
+        // the restore starts a moment after the load (state 3 comes before it)
+        const server = fakeServer(now => ({ loading: now < 5000, restoring: now >= 6000 && now < 30_000 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading', 'restoring']);
+        expect(server.now).toBe(30_000);
+    });
+
+    test('a load without a restore: waits only the grace time after it', async () => {
+        const server = fakeServer(now => ({ loading: now < 5000 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading']);
+        expect(server.now).toBe(5000 + DEFAULT_WAIT.graceMs);
+    });
+
+    test('gives up at the deadline (a restore that hangs does not block builds)', async () => {
+        const server = fakeServer(() => ({ restoring: true }));
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('deadline');
+        expect(server.now).toBe(DEFAULT_WAIT.deadlineMs);
+    });
+
+    test('a click on the status bar item (or a cancelled F5) builds right away', async () => {
+        const server = fakeServer(() => ({ restoring: true }));
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => server.now >= 3000)).toBe('cancelled');
+        expect(server.now).toBe(3000);
+    });
+
+    test('a process list that fails counts as no restore', async () => {
+        const server = fakeServer(() => ({}));
+        server.deps.childCommandLines = () => Promise.reject(new Error('powershell.exe not found'));
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('none');
+    });
+});
+
+describe('ServerWatch', () => {
+    /** A C# extension API whose server state the test changes */
+    function fakeApi(pid: number | undefined) {
+        const listeners: ((event: { state: number }) => void)[] = [];
+        const api = {
+            languageServerProcessId: () => pid,
+            experimental: { languageServerEvents: { onServerStateChange: (listener: (event: { state: number }) => void) => { listeners.push(listener); return { dispose: () => undefined }; } } },
+        };
+        return { api, fire: (state: number) => listeners.forEach(listener => listener({ state })) };
+    }
+
+    test('Windows: one process query as soon as the server runs (PowerShell\'s first Get-CimInstance is slow; the first build must not pay for it)', () => {
+        const query = vi.fn(() => Promise.resolve<string[]>([]));
+        const { api, fire } = fakeApi(42);
+        new ServerWatch('win32', query).attach(api as never);
+        fire(1);
+        fire(2);
+        fire(3);
+        expect(query.mock.calls).toEqual([[42]]);
+    });
+
+    test('Windows: no query before the server has a process', () => {
+        const query = vi.fn(() => Promise.resolve<string[]>([]));
+        const { api, fire } = fakeApi(undefined);
+        new ServerWatch('win32', query).attach(api as never);
+        fire(0);
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    test('Linux and macOS: no query ahead (ps is quick)', () => {
+        const query = vi.fn(() => Promise.resolve<string[]>([]));
+        const { api, fire } = fakeApi(42);
+        new ServerWatch('linux', query).attach(api as never);
+        fire(1);
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    test('the wait uses the same process query', async () => {
+        const query = vi.fn(() => Promise.resolve(['"C:\\Program Files\\dotnet\\dotnet.exe" restore C:\\work\\Contoso.slnx']));
+        const watch = new ServerWatch('win32', query);
+        watch.attach(fakeApi(42).api as never);
+        expect(await watch.deps().childCommandLines(42)).toHaveLength(1);
+    });
+});
+
+describe('isRestoreCommand', () => {
+    test.each([
+        ['/usr/bin/dotnet restore /work/Contoso/Contoso.slnx', true],
+        ['dotnet restore', true],
+        ['"C:\\Program Files\\dotnet\\dotnet.exe" restore "C:\\src\\My App\\App.sln"', true],
+        ['C:\\dotnet\\DOTNET.EXE Restore C:\\src\\App.sln', true],
+        ['/usr/share/dotnet/dotnet --roll-forward LatestMajor /ext/BuildHost.dll', false],
+        ['/usr/bin/dotnet build /work/App.sln', false],
+        ['/usr/bin/dotnet exec /sdk/dotnet.dll restore', false],
+        ['/usr/bin/restore restore', false],
+        ['', false],
+    ])('%s: %s', (commandLine, expected) => {
+        expect(isRestoreCommand(commandLine)).toBe(expected);
+    });
+});

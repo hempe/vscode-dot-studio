@@ -10,7 +10,7 @@ interface FakePanel {
 }
 const mockPanels: FakePanel[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: () => {
             const received: Listener[] = [];
@@ -36,29 +36,29 @@ jest.mock('vscode', () => ({
             mockPanels.push(panel);
             return panel;
         },
-        createOutputChannel: () => ({ appendLine: jest.fn(), show: jest.fn() }),
+        createOutputChannel: () => ({ appendLine: vi.fn(), show: vi.fn() }),
     },
     Uri: { joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }) },
     ViewColumn: { Active: -1 },
-}), { virtual: true });
+}));
 
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
     PanelWebview: { getHtmlForWebview: () => '<html></html>' },
 }));
-jest.mock('../../../../services/tools/toolInstallOffer', () => ({}));
-jest.mock('../../../../services/tools/dotnetTools', () => ({}));
-jest.mock('../../../../services/solution/solutionService', () => ({}));
-jest.mock('../../../../services/project/items/projectItemsService', () => ({}));
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({}));
-jest.mock('../../../../services/nuget/packageOperationsService', () => ({}));
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({}));
-jest.mock('../../../../services/code/namespaceService', () => ({}));
-jest.mock('../../../../services/debug/debugConfigService', () => ({}));
+vi.mock('../../../../services/tools/toolInstallOffer', () => ({}));
+vi.mock('../../../../services/tools/dotnetTools', () => ({}));
+vi.mock('../../../../services/solution/solutionService', () => ({}));
+vi.mock('../../../../services/project/items/projectItemsService', () => ({}));
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({}));
+vi.mock('../../../../services/nuget/packageOperationsService', () => ({}));
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({}));
+vi.mock('../../../../services/code/namespaceService', () => ({}));
+vi.mock('../../../../services/debug/debugConfigService', () => ({}));
 
 let mockFinish: ((outcome: unknown) => void) | undefined;
-jest.mock('../../../../services/scaffolding/scaffoldService', () => ({
-    ...jest.requireActual('../../../../services/scaffolding/scaffoldService'),
-    runScaffold: () => new Promise(resolve => { mockFinish = resolve; }),
+vi.mock('../../../../services/scaffolding/scaffoldService', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/scaffolding/scaffoldService')>('../../../../services/scaffolding/scaffoldService')),
+    runScaffold: () => new Promise(resolve => { mockFinish = resolve; })
 }));
 
 async function until(condition: () => boolean, ms = 5000): Promise<void> {
@@ -68,6 +68,8 @@ async function until(condition: () => boolean, ms = 5000): Promise<void> {
         }
     }
 }
+
+import { describe, expect, it, vi } from "vitest";
 
 import { openScaffoldWizard } from '../../../../webview/providers/ScaffoldWizardPanel';
 

@@ -1,10 +1,10 @@
 // The activation's NuGet wiring (src/activation/nuget.ts): the newer versions under Dependencies > Packages, NuGet in project files,
 // the central package watchers and the NuGet Package Manager's editor. They were closures in activate(), seen only in the real editor.
 const mockOpenListeners: ((document: unknown) => void)[] = [];
-const mockEditors: { viewType: string; provider: { resolveCustomTextEditor(...args: unknown[]): Promise<unknown> }; dispose: jest.Mock }[] = [];
+const mockEditors: { viewType: string; provider: { resolveCustomTextEditor(...args: unknown[]): Promise<unknown> }; dispose: Mock }[] = [];
 const mockOpenDocuments: unknown[] = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get textDocuments() { return mockOpenDocuments; },
         onDidOpenTextDocument: (listener: (document: unknown) => void) => {
@@ -15,17 +15,19 @@ jest.mock('vscode', () => ({
     },
     window: {
         registerCustomEditorProvider: (viewType: string, provider: never) => {
-            const registration = { viewType, provider, dispose: jest.fn() };
+            const registration = { viewType, provider, dispose: vi.fn() };
             mockEditors.push(registration);
             return registration;
         },
         createOutputChannel: () => ({ appendLine: () => undefined, dispose: () => undefined, onDidChangeLogLevel: () => ({ dispose: () => undefined }) }),
     },
     LogLevel: { Off: 0, Trace: 1, Debug: 2, Info: 3, Warning: 4, Error: 5 },
-}), { virtual: true });
+}));
 
-jest.mock('../../../services/nuget/packageNodes', () => ({ setPackageUpdateNotes: jest.fn() }));
-jest.mock('../../../services/nuget/feedAuth', () => ({ setFeedSources: jest.fn() }));
+vi.mock('../../../services/nuget/packageNodes', () => ({ setPackageUpdateNotes: vi.fn() }));
+vi.mock('../../../services/nuget/feedAuth', () => ({ setFeedSources: vi.fn() }));
+
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { NuGetDeps, projectFileNuGetOnOpen, registerNuGet } from '../../../activation/nuget';
@@ -34,25 +36,25 @@ import { setFeedSources } from '../../../services/nuget/feedAuth';
 import type { PackageUpdateNotes } from '../../../services/nuget/packageUpdateNotes';
 
 /** The notes registerNuGet handed to the package nodes last */
-const notes = () => (setPackageUpdateNotes as jest.Mock).mock.calls.slice(-1)[0][0] as PackageUpdateNotes;
+const notes = () => (setPackageUpdateNotes as Mock).mock.calls.slice(-1)[0][0] as PackageUpdateNotes;
 const packageUpdateNote = (projectPath: string, packageId: string) => notes().noteFor(projectPath, packageId);
 
 const document = (fileName: string, scheme = 'file') => ({ fileName, uri: { scheme } });
 
 function fakeDeps(overrides: Partial<NuGetDeps> = {}) {
     const evaluated: ((projectPath: string) => void)[] = [];
-    const watchers = { recheck: jest.fn(async () => undefined), dispose: jest.fn() };
-    const editorProvider = { resolveCustomTextEditor: jest.fn(async () => undefined), dispose: jest.fn() };
+    const watchers = { recheck: vi.fn(async () => undefined), dispose: vi.fn() };
+    const editorProvider = { resolveCustomTextEditor: vi.fn(async () => undefined), dispose: vi.fn() };
     const base = {
         subscriptions: [] as { dispose(): unknown }[],
-        refreshTree: jest.fn(),
-        checkForUpdates: jest.fn(() => true),
-        projectEvaluated: jest.fn((listener: (projectPath: string) => void) => { evaluated.push(listener); return { dispose: jest.fn() }; }),
-        outdatedForTree: jest.fn(async () => [{ id: 'Serilog', latest: '4.3.0' }]),
-        packageSources: jest.fn(async () => []),
-        loadProjectFileNuGet: jest.fn(async () => [{ dispose: jest.fn() }]),
-        createCentralPackageWatchers: jest.fn(() => watchers),
-        loadEditorProvider: jest.fn(async (_onFocus: () => Promise<void>) => editorProvider),
+        refreshTree: vi.fn(),
+        checkForUpdates: vi.fn(() => true),
+        projectEvaluated: vi.fn((listener: (projectPath: string) => void) => { evaluated.push(listener); return { dispose: vi.fn() }; }),
+        outdatedForTree: vi.fn(async () => [{ id: 'Serilog', latest: '4.3.0' }]),
+        packageSources: vi.fn(async () => []),
+        loadProjectFileNuGet: vi.fn(async () => [{ dispose: vi.fn() }]),
+        createCentralPackageWatchers: vi.fn(() => watchers),
+        loadEditorProvider: vi.fn(async (_onFocus: () => Promise<void>) => editorProvider),
     };
     const deps = { ...base, ...overrides } as typeof base;
     return { deps, evaluated, watchers, editorProvider };
@@ -136,12 +138,12 @@ describe('registerNuGet', () => {
     it('hands the package sources to the expired-token message', async () => {
         const { deps } = fakeDeps();
         registerNuGet(deps);
-        await (setFeedSources as jest.Mock).mock.calls.slice(-1)[0][0]();
+        await (setFeedSources as Mock).mock.calls.slice(-1)[0][0]();
         expect(deps.packageSources).toHaveBeenCalled();
     });
 
     it('asks for no newer versions while shinobi.nuget.checkForUpdates is off', async () => {
-        const { deps } = fakeDeps({ checkForUpdates: jest.fn(() => false) });
+        const { deps } = fakeDeps({ checkForUpdates: vi.fn(() => false) });
         registerNuGet(deps);
         expect(packageUpdateNote('/repo/Web/Web.csproj', 'Serilog')).toBeUndefined();
         expect(deps.outdatedForTree).not.toHaveBeenCalled();

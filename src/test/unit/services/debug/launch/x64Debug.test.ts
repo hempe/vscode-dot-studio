@@ -1,8 +1,10 @@
 // F5 on a .NET Framework app the SDK builds for x86 by itself (#134): built and debugged for x64 in a folder of its own
-const execFileMock = jest.fn();
-jest.mock('child_process', () => ({
+const execFileMock = vi.fn();
+vi.mock('child_process', () => ({
     execFile: (...args: unknown[]) => execFileMock(...args),
 }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import {

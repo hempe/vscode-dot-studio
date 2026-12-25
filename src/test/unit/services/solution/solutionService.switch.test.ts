@@ -1,11 +1,13 @@
 // Open Solution in place of the active solution: the old one is disposed before the new one loads. The listeners hear the
 // moment without a solution with SolutionService.switching set, then the new solution; when it does not load, once more
 // without a solution and no longer switching (so a listener that waited for the new solution can act)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -27,7 +29,7 @@ jest.mock('vscode', () => {
         },
         window: { showErrorMessage: async () => undefined, showWarningMessage: async () => undefined },
     };
-}, { virtual: true });
+});
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 
@@ -54,7 +56,7 @@ describe('SolutionService switching solutions', () => {
     afterEach(() => {
         subscription.dispose();
         SolutionService.dispose();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -73,7 +75,7 @@ describe('SolutionService switching solutions', () => {
     });
 
     it('reports no solution again, no longer switching, when the new solution does not load', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await SolutionService.openSolution(write('A.slnx'));
         heard = [];
         const opened = await SolutionService.openSolution(path.join(dir, 'Missing.slnx'));
@@ -83,14 +85,14 @@ describe('SolutionService switching solutions', () => {
     });
 
     it('two openings at once (the .slnf watcher and Rename Solution): the last one is the solution, every other one built is disposed (review of PR #30)', async () => {
-        const { Solution } = jest.requireActual('../../../../core/Solution') as typeof import('../../../../core/Solution');
+        const { Solution } = await vi.importActual<typeof import('../../../../core/Solution')>('../../../../core/Solution') as typeof import('../../../../core/Solution');
         const built: unknown[] = [];
         const disposed = new Set<unknown>();
         const proto = Solution.prototype as any;
         const initialize = proto.initialize;
-        jest.spyOn(proto, 'initialize').mockImplementation(function (this: unknown) { built.push(this); return initialize.call(this); });
+        vi.spyOn(proto, 'initialize').mockImplementation(function (this: unknown) { built.push(this); return initialize.call(this); });
         const dispose = proto.dispose;
-        jest.spyOn(proto, 'dispose').mockImplementation(function (this: unknown) { disposed.add(this); return dispose.call(this); });
+        vi.spyOn(proto, 'dispose').mockImplementation(function (this: unknown) { disposed.add(this); return dispose.call(this); });
         const a = write('A.slnx');
         const b = write('B.slnx');
 

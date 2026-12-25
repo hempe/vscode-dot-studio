@@ -1,9 +1,11 @@
 // The NuGet manager webview fed the messages the extension sends: every type of NuGetUiCmd shows in the manager
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NuGetUiCmd } from '../../../../types/nugetManager';
 
 // vscrui is ESM only: plain stand-ins
-jest.mock('vscrui', () => {
+vi.mock('vscrui', () => {
     const React = require('react');
     return {
         Checkbox: (p: any) => React.createElement('input', { type: 'checkbox', checked: !!p.checked, disabled: p.disabled, onChange: (e: any) => p.onChange?.(e.target.checked) }),
@@ -19,9 +21,9 @@ jest.mock('vscrui', () => {
 (Element.prototype as any).scrollIntoView = () => { };
 
 const mockSent: { type: string }[] = [];
-jest.mock('../../../../webview/shared/backend', () => ({
-    ...jest.requireActual('../../../../webview/shared/backend'),
-    sendToNuGetBackend: (message: { type: string }) => { mockSent.push(message); },
+vi.mock('../../../../webview/shared/backend', async () => ({
+    ...(await vi.importActual<typeof import('../../../../webview/shared/backend')>('../../../../webview/shared/backend')),
+    sendToNuGetBackend: (message: { type: string }) => { mockSent.push(message); }
 }));
 
 import { App } from '../../../../webview/nuget-view/App';
@@ -133,6 +135,19 @@ const recorded: { [K in NuGetUiCmd['type']]: Recorded<Extract<NuGetUiCmd, { type
         },
         shows: () => expect(screen.getByRole('tooltip').textContent).toContain('Acme.Core 2.0.0'),
     },
+    vulnerabilityFix: {
+        message: { type: 'vulnerabilityFix', payload: { packageId: 'Acme.Crypto', parents: [{ parentId: 'Serilog', fromVersion: '1.0.0', toVersion: '1.2.0', projects: ['P.csproj'] }], directVersion: '1.0.2', projects: ['P.csproj'] } },
+        loaded: true,
+        before: () => {
+            // A vulnerable transitive package (#172): its details ask how to fix it
+            post({ ...data, payload: { ...data.payload, transitivePackages: [{ id: 'Acme.Crypto', currentVersion: '1.0.0', projects: [], transitiveReferencedBy: ['Serilog'] }] } });
+            post({ type: 'packageAdvisories', payload: { advisories: { 'acme.crypto|1.0.0': { vulnerabilities: [{ severity: 'High', url: 'https://github.com/advisories/y' }] } } } });
+            fireEvent.click(screen.getByText(/Transitive packages/));
+            fireEvent.click(screen.getAllByText('Acme.Crypto')[0]);
+            expect(screen.getByText('Looking for a version of the packages that bring it that fixes it...')).toBeTruthy();
+        },
+        shows: () => expect(screen.getByText('Update Serilog to 1.2.0')).toBeTruthy(),
+    },
     packageAdvisories: {
         message: { type: 'packageAdvisories', payload: { advisories: { 'newtonsoft.json|12.0.1': { vulnerabilities: [{ severity: 'High', url: 'https://github.com/advisories/x' }] } } } },
         loaded: true,
@@ -185,7 +200,7 @@ const recorded: { [K in NuGetUiCmd['type']]: Recorded<Extract<NuGetUiCmd, { type
 
 beforeEach(() => {
     mockSent.length = 0;
-    (global as any).fetch = jest.fn(() => new Promise(() => undefined));
+    (global as any).fetch = vi.fn(() => new Promise(() => undefined));
 });
 
 describe('the NuGet manager webview and the messages of the extension', () => {

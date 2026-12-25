@@ -5,7 +5,7 @@ import { sendToSolutionBackend } from '../../shared/backend';
 import { useHostMessages } from '../../shared/useHostMessages';
 import { NodeIdString } from '../../../types/nodeId';
 import { DiagnosticMarkers, NodeType, ProjectNode, SolutionData } from '../../../types';
-import { SolutionUiCmd } from '../../../types/commands/ui';
+import { RecentSolutionItem, SolutionUiCmd } from '../../../types/commands/ui';
 import type { TreeMessage } from '../components/SolutionTree';
 import { IconThemePayload } from '../../../types/iconTheme';
 import { ProjectActionCmd } from '../../../types/commands/project-action';
@@ -184,6 +184,8 @@ export const useVsCodeApi = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [markers, setMarkers] = useState<DiagnosticMarkers>({} as DiagnosticMarkers);
     const [iconTheme, setIconTheme] = useState<IconThemePayload | null>(null);
+    // Recent Projects and Solutions, listed while no solution is open
+    const [recent, setRecent] = useState<readonly RecentSolutionItem[]>([]);
 
     // The extension's messages (startRename and selectNode go to the tree: SolutionTree)
     useHostMessages<SolutionUiCmd, Exclude<SolutionUiCmd['type'], TreeMessage>>({
@@ -233,6 +235,7 @@ export const useVsCodeApi = () => {
         // The markers come with every tree the extension sends: the same ones again keep the object, so no row renders for them
         diagnostics: message => setMarkers(prev => JSON.stringify(prev) === JSON.stringify(message.payload.markers) ? prev : message.payload.markers),
         iconTheme: message => setIconTheme(message.payload.theme),
+        recentSolutions: message => setRecent(message.payload.items),
     });
 
     useEffect(() => {
@@ -272,6 +275,14 @@ export const useVsCodeApi = () => {
         sendToSolutionBackend({ type: 'toolbarAction', payload: { action: choice, value } });
     }, []);
 
+    const openRecent = useCallback((filePath: string, newWindow = false) => {
+        sendToSolutionBackend({ type: 'openRecentSolution', payload: { path: filePath, ...(newWindow ? { newWindow } : {}) } });
+    }, []);
+
+    const pinRecent = useCallback((filePath: string, pinned: boolean) => {
+        sendToSolutionBackend({ type: 'pinRecentSolution', payload: { path: filePath, pinned } });
+    }, []);
+
     const toolbarAction = useCallback((action: ToolbarAction) => {
         sendToSolutionBackend({ type: 'toolbarAction', payload: { action } });
     }, []);
@@ -286,6 +297,9 @@ export const useVsCodeApi = () => {
         refreshing,
         markers,
         iconTheme,
+        recent,
+        openRecent,
+        pinRecent,
         handleProjectAction,
         expandNode,
         collapseNode

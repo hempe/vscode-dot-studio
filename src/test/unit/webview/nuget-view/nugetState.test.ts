@@ -39,6 +39,37 @@ describe('nugetReducer: host messages', () => {
         expect(state.freshData).toBe(false);
     });
 
+    it('nugetData of the project files while the feeds are asked (#199): usable at once, but Updates is not complete yet', () => {
+        const half = run(start(), host({ type: 'nugetData', payload: { installedPackages: [pkg('A')], updatesAvailable: [], feedsPending: 2 } }));
+        expect(half.initializing).toBe(false);
+        expect(half.freshData).toBe(false);
+        expect(half.data.feedsPending).toBe(2);
+        expect(half.selectedPackage?.id).toBe('A');
+
+        const complete = run(half, host({ type: 'nugetData', payload: { installedPackages: [pkg('A')], updatesAvailable: [] } }));
+        expect(complete.freshData).toBe(true);
+        expect(complete.data.feedsPending).toBeUndefined();
+    });
+
+    it('an install, update, uninstall or consolidation runs until its end comes (#198: the manager offers Cancel meanwhile)', () => {
+        for (const [started, end] of [
+            [{ type: 'operationStarted' }, { type: 'installComplete', payload: { success: false, packageId: 'A' } }],
+            [{ type: 'operationStarted' }, { type: 'uninstallComplete', payload: { success: false, packageId: 'A' } }],
+            [{ type: 'operationStarted' }, { type: 'bulkUpdateComplete', payload: { success: false } }],
+            [{ type: 'bulkConsolidateStarted', packageIds: ['A'] }, { type: 'bulkConsolidateComplete', payload: { success: false } }],
+            [{ type: 'operationStarted' }, { type: 'error', payload: { message: 'no' } }],
+        ] as const) {
+            const running = run(start(), started as never);
+            expect(running.operationRunning).toBe(true);
+            expect(run(running, host(end as never)).operationRunning).toBe(false);
+        }
+        // A cancelled one is announced as cancelled, not as failed
+        const cancelled = run(start(), { type: 'operationStarted', announce: '' } as never, host({ type: 'installComplete', payload: { success: false, packageId: 'A', cancelled: true } }));
+        expect(cancelled.announcement).toBe('Installing A was cancelled; the project files are as they were.');
+                // A search is no operation to cancel
+        expect(run(start(), { type: 'searchStarted', requestId: 1 }).operationRunning).toBe(false);
+    });
+
     it('nugetData on another tab selects nothing', () => {
         const state = run(start({ activeTab: 'updates' }), host({ type: 'nugetData', payload: { installedPackages: [pkg('A')] } }));
         expect(state.selectedPackage).toBeNull();
@@ -59,6 +90,40 @@ describe('nugetReducer: host messages', () => {
         expect(state.data.updatesAvailable).toEqual([pkg('U', { selected: true })]);
         expect(state.data.consolidatePackages?.[0].selected).toBe(true);
         expect(state.data.sources).toEqual([{ name: 'feed' }]);
+    });
+
+    it('a tick stays while the package is only missing from an in-between list (the project files\' lists, feeds still asked), as in Visual Studio', () => {
+        const ticked = start({ freshData: true, data: { updatesAvailable: [pkg('A', { selected: true }), pkg('B', { selected: true }), pkg('C')] } });
+        // An unasked refresh: first the lists of the project files (no updates known yet), then the complete ones
+        const between = run(ticked, host({ type: 'nugetData', payload: { updatesAvailable: [], feedsPending: 2 } }));
+        const complete = run(between, host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A'), pkg('B'), pkg('C')] } }));
+        expect(complete.data.updatesAvailable?.filter(p => p.selected).map(p => p.id)).toEqual(['A', 'B']);
+    });
+
+    it('a tick stays while the package is only missing from the lists of the last time (stale), or from an in-between list that has the other', () => {
+        const ticked = start({ freshData: true, data: { updatesAvailable: [pkg('A', { selected: true }), pkg('B', { selected: true })] } });
+        const state = run(ticked,
+            host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A')], stale: true } }),
+            host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A')], feedsPending: 1 } }),
+            host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A'), pkg('B')] } }));
+        expect(state.data.updatesAvailable?.filter(p => p.selected).map(p => p.id)).toEqual(['A', 'B']);
+    });
+
+    it('a tick goes when a complete list no longer has the package (it left for good), and does not come back later', () => {
+        const ticked = start({ freshData: true, data: { updatesAvailable: [pkg('A', { selected: true }), pkg('B', { selected: true })] } });
+        const gone = run(ticked, host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A')] } }));
+        expect(gone.data.updatesAvailable?.filter(p => p.selected).map(p => p.id)).toEqual(['A']);
+        const back = run(gone, host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A'), pkg('B')] } }));
+        expect(back.data.updatesAvailable?.filter(p => p.selected).map(p => p.id)).toEqual(['A']);
+    });
+
+    it('a tick held over an in-between list is not brought back after the update that cleared the ticks', () => {
+        const ticked = start({ freshData: true, data: { updatesAvailable: [pkg('A', { selected: true })] } });
+        const state = run(ticked,
+            host({ type: 'nugetData', payload: { updatesAvailable: [], feedsPending: 1 } }),
+            host({ type: 'bulkUpdateComplete', payload: { success: true } }),
+            host({ type: 'nugetData', payload: { updatesAvailable: [pkg('A')] } }));
+        expect(state.data.updatesAvailable?.[0].selected).toBeFalsy();
     });
 
     it('nugetData joins the feeds that answered late into the new lists', () => {
@@ -162,6 +227,31 @@ describe('nugetReducer: host messages', () => {
         expect(state.data.consolidatePackages?.map(p => [p.id, p.selected])).toEqual([['A', false], ['B', true]]);
         expect(state.consolidateLoaded).toBe(false);
         expect(state.loading).toBe(false);
+    });
+
+    // #216: an edit outside the manager (dotnet add in a terminal) is read again by the host, which sends the lists without the
+    // Consolidate list: the shown one is from before, so the tab asks again (open now, or when it is next opened)
+    it('a refresh from the host marks a loaded Consolidate list stale, and keeps showing it meanwhile (#216)', () => {
+        const state = run(start({ consolidateLoaded: true, data: { consolidatePackages: [pkg('A', { selected: true })] } }),
+            host({ type: 'nugetData', payload: { updatesAvailable: [] } }));
+        expect(state.consolidateLoaded).toBe(false);
+        expect(state.data.consolidatePackages?.map(p => [p.id, p.selected])).toEqual([['A', true]]);
+    });
+
+    it('the last time\'s lists (stale) do not mark the Consolidate list stale (#216)', () => {
+        const state = run(start({ consolidateLoaded: true }), host({ type: 'nugetData', payload: { stale: true, updatesAvailable: [] } as never }));
+        expect(state.consolidateLoaded).toBe(true);
+    });
+
+    it('a refresh while the Consolidate list is being read: its answer may be from before, so it is asked once more, not in a loop (#216)', () => {
+        let state = run(start({ consolidateLoading: true }), host({ type: 'nugetData', payload: { updatesAvailable: [] } }));
+        expect(state.consolidateLoading).toBe(true);
+        state = run(state, host({ type: 'consolidatePackages', payload: { consolidatePackages: [pkg('A')] } }));
+        expect(state).toMatchObject({ consolidateLoading: false, consolidateLoaded: false });
+        expect(state.data.consolidatePackages?.map(p => p.id)).toEqual(['A']);
+        // the second answer, with no refresh between: loaded
+        state = run(state, { type: 'consolidateRequested' }, host({ type: 'consolidatePackages', payload: { consolidatePackages: [pkg('A'), pkg('B')] } }));
+        expect(state).toMatchObject({ consolidateLoading: false, consolidateLoaded: true });
     });
 
     it('consolidatePackages: the list with the ticks kept, loaded', () => {

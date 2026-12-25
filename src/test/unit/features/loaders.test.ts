@@ -1,4 +1,5 @@
-jest.mock('vscode', () => ({ env: { language: 'en' } }), { virtual: true });
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock('vscode', () => ({ env: { language: 'en' } }));
 
 /** A panel's entry points, recording the context and arguments they are called with */
 const mockCalls: { panel: string; method: string; args: unknown[] }[] = [];
@@ -8,20 +9,20 @@ const panel = (name: string, methods = ['show']) => ({
         ['loadNls', () => ({ nls: true })],
     ]),
 });
-const mockPick = jest.fn();
-jest.mock('../../../webview/providers/RefactoringPanel', () => ({ RefactoringPanel: { pick: (...args: unknown[]) => mockPick(...args) } }));
-jest.mock('../../../services/refactoring/refactorings', () => ({ Refactorings: class { constructor(public uri: unknown, public pick: (...args: unknown[]) => unknown) { } } }));
-jest.mock('../../../webview/providers/PublishPanel', () => panel('PublishPanel'));
-jest.mock('../../../webview/providers/ProjectPropertiesPanel', () => panel('ProjectPropertiesPanel', ['show', 'showForActiveEditorOrPick']));
-jest.mock('../../../webview/providers/FilePropertiesPanel', () => panel('FilePropertiesPanel'));
-jest.mock('../../../webview/providers/ConfigurationManagerPanel', () => panel('ConfigurationManagerPanel'));
-jest.mock('../../../webview/providers/StartupProjectsPanel', () => panel('StartupProjectsPanel'));
-jest.mock('../../../webview/providers/OptionsPanel', () => panel('OptionsPanel'));
-jest.mock('../../../webview/providers/DotnetToolsPanel', () => panel('DotnetToolsPanel'));
-jest.mock('../../../webview/providers/ExceptionSettingsPanel', () => panel('ExceptionSettingsPanel', ['show', 'continueWhenUnhandled', 'deleteTypes']));
-jest.mock('../../../services/debug/exceptionSettings/exceptionSettingsCommands', () => ({ breakWhenThrown: () => 'breaks' }));
+const mockPick = vi.fn();
+vi.mock('../../../webview/providers/RefactoringPanel', () => ({ RefactoringPanel: { pick: (...args: unknown[]) => mockPick(...args) } }));
+vi.mock('../../../services/refactoring/refactorings', () => ({ Refactorings: class { constructor(public uri: unknown, public pick: (...args: unknown[]) => unknown) { } } }));
+vi.mock('../../../webview/providers/PublishPanel', () => panel('PublishPanel'));
+vi.mock('../../../webview/providers/ProjectPropertiesPanel', () => panel('ProjectPropertiesPanel', ['show', 'showForActiveEditorOrPick']));
+vi.mock('../../../webview/providers/FilePropertiesPanel', () => panel('FilePropertiesPanel'));
+vi.mock('../../../webview/providers/ConfigurationManagerPanel', () => panel('ConfigurationManagerPanel'));
+vi.mock('../../../webview/providers/StartupProjectsPanel', () => panel('StartupProjectsPanel'));
+vi.mock('../../../webview/providers/OptionsPanel', () => panel('OptionsPanel'));
+vi.mock('../../../webview/providers/DotnetToolsPanel', () => panel('DotnetToolsPanel'));
+vi.mock('../../../webview/providers/ExceptionSettingsPanel', () => panel('ExceptionSettingsPanel', ['show', 'continueWhenUnhandled', 'deleteTypes']));
+vi.mock('../../../services/debug/exceptionSettings/exceptionSettingsCommands', () => ({ breakWhenThrown: () => 'breaks' }));
 const mockWizard = (name: string) => (...args: unknown[]) => { mockCalls.push({ panel: 'TemplateWizard', method: name, args }); };
-jest.mock('../../../webview/providers/TemplateWizardPanel', () => ({
+vi.mock('../../../webview/providers/TemplateWizardPanel', () => ({
     openNewProjectWizard: mockWizard('openNewProjectWizard'),
     openNewItemWizard: mockWizard('openNewItemWizard'),
     openNewSolutionItemWizard: mockWizard('openNewSolutionItemWizard'),
@@ -36,19 +37,17 @@ const context = { extensionUri, workspaceState, extension: { packageJSON: { name
 // left them unset and the tab failed later. Now the loader hands them the context as an argument, bound into what it returns.
 describe('features loaded before the activation', () => {
     it('fail at the load, not later with an extension folder that is not set', async () => {
-        let load: Promise<unknown> | undefined;
-        jest.isolateModules(() => {
-            const fresh = require('../../../features/loaders') as typeof import('../../../features/loaders');
-            load = fresh.publishPanel();
-        });
+        vi.resetModules();
+        const fresh = (await import('../../../features/loaders'));
+        const load = fresh.publishPanel();
         await expect(load).rejects.toThrow(/before the activation/);
     });
 });
 
 describe('features loaded when first used', () => {
     let features: typeof import('../../../features/loaders');
-    beforeAll(() => {
-        features = require('../../../features/loaders');
+    beforeAll(async () => {
+        features = (await import('../../../features/loaders'));
         features.initFeatures(context as never);
     });
     beforeEach(() => { mockCalls.length = 0; });
@@ -115,10 +114,11 @@ describe('features loaded when first used', () => {
 
 // 1.5 review nit 15: the NuGet editor's and the Test Explorer's loaders in extension.ts kept a failed load for the session (`??=`)
 describe('lazy', () => {
-    const { lazy } = require('../../../features/loaders') as typeof import('../../../features/loaders');
+    let lazy: typeof import('../../../features/loaders').lazy;
+    beforeAll(async () => { ({ lazy } = await import('../../../features/loaders')); });
 
     it('loads once', async () => {
-        const load = jest.fn(async () => 1);
+        const load = vi.fn(async () => 1);
         const get = lazy(load);
         expect(await get()).toBe(1);
         expect(await get()).toBe(1);
@@ -126,7 +126,7 @@ describe('lazy', () => {
     });
 
     it('a failed load is tried again on the next call', async () => {
-        const load = jest.fn<Promise<number>, []>().mockRejectedValueOnce(new Error('load failed')).mockResolvedValueOnce(2);
+        const load = vi.fn<() => Promise<number>>().mockRejectedValueOnce(new Error('load failed')).mockResolvedValueOnce(2);
         const get = lazy(load);
         await expect(get()).rejects.toThrow('load failed');
         expect(await get()).toBe(2);

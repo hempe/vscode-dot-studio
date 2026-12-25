@@ -1,10 +1,11 @@
+import { describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
 
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const context = () => {
     let saved: NodeIdString[] = [];

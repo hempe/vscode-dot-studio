@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { t } from './i18n';
+import { trackScrolling } from './scrollbarFade';
 
 const ISSUES = 'https://github.com/hempe/vscode-dot-studio/issues';
 
@@ -51,5 +52,6 @@ export function mount(app: React.ReactElement): void {
     };
     window.addEventListener('error', event => showIfEmpty(event.message));
     window.addEventListener('unhandledrejection', event => showIfEmpty(String(event.reason?.message ?? event.reason)));
+    trackScrolling();
     root.render(<ErrorBoundary>{app}</ErrorBoundary>);
 }

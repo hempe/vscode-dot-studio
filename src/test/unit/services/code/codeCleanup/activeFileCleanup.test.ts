@@ -1,16 +1,18 @@
-const showInformationMessage = jest.fn();
-const runCodeCleanup = jest.fn().mockResolvedValue(undefined);
-const projectForPath = jest.fn();
+const showInformationMessage = vi.fn();
+const runCodeCleanup = vi.fn().mockResolvedValue(undefined);
+const projectForPath = vi.fn();
 let activeEditor: { document: { uri: { scheme: string }; fileName: string } } | undefined;
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showInformationMessage: (...a: unknown[]) => showInformationMessage(...a),
         get activeTextEditor() { return activeEditor; },
     },
-}), { virtual: true });
-jest.mock('../../../../../services/templates/templateService', () => ({ projectForPath: (...a: unknown[]) => projectForPath(...a) }));
-jest.mock('../../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: (...a: unknown[]) => runCodeCleanup(...a) }));
+}));
+vi.mock('../../../../../services/templates/templateService', () => ({ projectForPath: (...a: unknown[]) => projectForPath(...a) }));
+vi.mock('../../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: (...a: unknown[]) => runCodeCleanup(...a) }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runCodeCleanupOnActiveFile } from '../../../../../services/code/codeCleanup/activeFileCleanup';
 
@@ -18,7 +20,7 @@ const editorOf = (fileName: string, scheme = 'file') => ({ document: { uri: { sc
 
 describe('runCodeCleanupOnActiveFile', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         projectForPath.mockReturnValue('/repo/App/App.csproj');
     });
 

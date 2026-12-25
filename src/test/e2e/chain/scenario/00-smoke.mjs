@@ -5,10 +5,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processTable } from '../runner/processes.mjs';
+import { debugOutput, names } from '../steps-lib.mjs';
 
 const selftest = process.env.CHAIN_SELFTEST === '1';
 const SLEEPER = 'chain-selftest-sleeper';
-const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
 const readme = ctx => ctx.at('README.md');
 
 const failOnPurpose = {
@@ -91,7 +91,7 @@ export default {
             expect: [{
                 id: '0.3/outputs',
                 check: async ctx => {
-                    const outputs = ['src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll', 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll'];
+                    const outputs = [debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Core', 'Shop.Core'), debugOutput('tests/Shop.Core.Tests', 'Shop.Core.Tests')];
                     const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 540, 2000);
                     return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                 },

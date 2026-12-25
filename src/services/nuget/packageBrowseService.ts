@@ -3,6 +3,7 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { NuGetPackage, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from '../../types/nuget';
 import { NuGetV3Service, PackageDetailsLookup } from './nugetV3Service';
+import type { CatalogVersion } from './vulnerabilityFix';
 import { LookupCache } from './lookupCache';
 import { errorReason } from '../../core/errorReason';
 import { describeSourceFailure } from './sourceHealth';
@@ -11,7 +12,7 @@ import { NuGetCredentialManager } from './nugetCredentialManager';
 import { Mutable } from '../../types';
 import { cliFailureReason, execDotnet } from './dotnetCli';
 import { findConfig, machineWideConfigFiles, nugetConfigFiles, userConfigDir } from './nugetCredentials';
-import { xmlAttribute } from './configXml';
+import { DEFAULT_USER_CONFIG, mergeConfigSources } from './configSources';
 import { t } from '../../core/i18n';
 import { applyLegacyConfig } from './legacyNugetConfig';
 import { configStartDir } from './feedAuth';
@@ -20,6 +21,8 @@ import { readSourceMapping } from './packageSourceMappingFiles';
 import { Settings } from '../shared/settings';
 import { SolutionService } from '../solution/solutionService';
 import { localSourcePath, searchFolder } from './localFolderSource';
+
+export { mergeConfigSources } from './configSources';
 
 const log = logger('PackageBrowseService');
 /** How long the list of sources is shared between callers */
@@ -85,55 +88,6 @@ export function sourcesProviding(mapping: SourceMapping, packageId: string, have
     return allowed ? haveIt.filter(name => allowed.includes(name.toLowerCase())) : [...haveIt];
 }
 
-/** The user config NuGet writes when there is none: nuget.org as the only source */
-const DEFAULT_USER_CONFIG = '<configuration><packageSources><add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" /></packageSources></configuration>';
-
-/**
- * The package sources of NuGet.Config files merged as NuGet merges them (`layers`: their contents, the farthest first: machine-wide,
- * user, then the folders down to the solution's): a later file's `<clear/>` drops every source before it, a source of the same name
- * takes the later address, `<disabledPackageSources>` (with its own `<clear/>`) turns sources off. A layer with `dir` (the folder of its
- * file) has a folder source's relative path resolved against it, as NuGet does.
- */
-export function mergeConfigSources(layers: readonly (string | { readonly content: string; readonly dir: string })[]): PackageSource[] {
-    let sources: { name: string; url: string }[] = [];
-    const disabled = new Map<string, boolean>();
-    const elements = (content: string, section: string) =>
-        [...(new RegExp(`<${section}\\b[^>]*>([\\s\\S]*?)</${section}>`, 'i').exec(content)?.[1] ?? '').matchAll(/<(clear|add)\b[^>]*>/gi)];
-    for (const layer of layers) {
-        const { content: text, dir } = typeof layer === 'string' ? { content: layer, dir: undefined } : layer;
-        const content = text.replace(/<!--[\s\S]*?-->/g, '');
-        for (const element of elements(content, 'packageSources')) {
-            if (element[1].toLowerCase() === 'clear') {
-                sources = [];
-                continue;
-            }
-            const name = xmlAttribute(element[0], 'key');
-            const value = xmlAttribute(element[0], 'value');
-            if (!name || !value) {
-                continue;
-            }
-            const url = (dir === undefined ? undefined : localSourcePath(value, dir)) ?? value;
-            const known = sources.findIndex(source => source.name.toLowerCase() === name.toLowerCase());
-            if (known >= 0) {
-                sources[known] = { name, url };
-            } else {
-                sources.push({ name, url });
-            }
-        }
-        for (const element of elements(content, 'disabledPackageSources')) {
-            if (element[1].toLowerCase() === 'clear') {
-                disabled.clear();
-                continue;
-            }
-            const name = xmlAttribute(element[0], 'key');
-            if (name) {
-                disabled.set(name.toLowerCase(), (xmlAttribute(element[0], 'value') ?? '').toLowerCase() === 'true');
-            }
-        }
-    }
-    return sources.map(({ name, url }) => ({ name, url, enabled: !disabled.get(name.toLowerCase()), isLocal: !/^https?:\/\//i.test(url) }));
-}
-
 /**
  * The sources a search under All uses: the first three enabled feeds (to keep a search quick) and every enabled folder (read from disk,
  * as Visual Studio searches a local folder source)
@@ -166,14 +120,25 @@ export class PackageBrowseService {
         return (await this.lookupPackageDetails(packageId, source)).package;
     }
 
-    /** The package details from one source or all configured ones (Package Source Mapping applied), with each source that gave none and why */
+    /**
+     * The package details from one source or all configured ones, with each source that gave none and why. With Package Source Mapping
+     * only the sources the mapping lets provide the package are asked, as restore and Visual Studio do (#201): a private package's id never
+     * reaches nuget.org. A package no pattern matches is asked from no source (restore fails with NU1100; the manager's note says why).
+     * The mapping is followed whether or not the manager manages the sources (the setting): it is NuGet's own rule, not a view of it.
+     */
     static async lookupPackageDetails(packageId: string, source?: PackageSource): Promise<PackageDetailsLookup> {
         try {
-            const targetSources: PackageSource[] = source ? [source] : await this.getPackageSources();
+            const mapping = readSourceMapping(configStartDir());
+            const candidates: PackageSource[] = source ? [source] : await this.getPackageSources();
+            const allowed = new Set(sourcesProviding(mapping, packageId, candidates.map(candidate => candidate.name)));
+            const targetSources = candidates.filter(candidate => allowed.has(candidate.name));
+            if (targetSources.length === 0 && candidates.length > 0) {
+                log.debug(`Package Source Mapping lets no configured source provide ${packageId}: no source asked`);
+                return { package: null, failures: [] };
+            }
             const result = await NuGetV3Service.lookupPackageDetails(packageId, targetSources);
             const packageDetails = result.package;
             if (packageDetails?.sourceNames) {
-                const mapping = Settings.nugetPackageSources() ? readSourceMapping(configStartDir()) : {};
                 const sourceNames = sourcesProviding(mapping, packageId, packageDetails.sourceNames);
                 const sourceVersions = packageDetails.sourceVersions
                     && Object.fromEntries(Object.entries(packageDetails.sourceVersions).filter(([name]) => sourceNames.includes(name)));
@@ -183,6 +148,19 @@ export class PackageBrowseService {
         } catch (error) {
             log.warn(`Failed to get package details for ${packageId} (network issues during VS Code initialization are common):`, error);
             return { package: null, failures: [], error: errorReason(error) };
+        }
+    }
+
+    /** A package's versions with their dependencies and vulnerabilities (#172), from the sources Package Source Mapping lets provide it */
+    static async catalogVersions(packageId: string): Promise<CatalogVersion[] | undefined> {
+        try {
+            const mapping = readSourceMapping(configStartDir());
+            const candidates = await this.getPackageSources();
+            const allowed = new Set(sourcesProviding(mapping, packageId, candidates.map(candidate => candidate.name)));
+            return await NuGetV3Service.getCatalogVersions(packageId, candidates.filter(candidate => allowed.has(candidate.name)));
+        } catch (error) {
+            log.warn(`Failed to read the versions of ${packageId}:`, error);
+            return undefined;
         }
     }
 

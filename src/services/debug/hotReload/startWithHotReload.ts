@@ -32,7 +32,7 @@ const END_EXTRA_LOOKS = 2;
  * "Start with dotnet watch (Hot Reload)": runs the project with `dotnet watch run` in a terminal named "<project> (watch)", without
  * the debugger. Edits are applied to the running app; edits it cannot apply restart it. Starting it again for the same
  * project restarts it; closing the terminal (or Ctrl+C in it) stops it. When dotnet watch fails, its terminal stays with the output (#66);
- * when it crashed on a file added under wwwroot, a notification says so and offers to start it again (#152).
+ * when it crashed on a new static file (wwwroot, scoped CSS), a notification says so and offers to start it again (#152).
  *
  * No debugger, on purpose: with netcoredbg (the debugger of the open-source C# extension) attached to the app
  * dotnet watch starts, the runtime refuses the update ("Assembly updates cannot be applied while a debugger is
@@ -54,14 +54,37 @@ export async function startWithHotReload(projectPath?: string): Promise<void> {
             t('{0} targets .NET Framework ({1}), which dotnet watch cannot hot reload. Use Start Without Debugging instead.', projectName, framework));
         return;
     }
+    await startUnderWatch(target, framework);
+}
 
+/**
+ * Start Without Debugging (Ctrl+F5, the toolbar, a project's Debug menu) with `shinobi.debug.hotReloadOnStartWithoutDebugging` on
+ * (#98): Visual Studio's Hot Reload for runs without the debugger. The project runs under `dotnet watch` as Start with dotnet watch
+ * runs it. False when dotnet watch cannot run it (.NET Framework): the caller then starts it as usual, as Visual Studio runs such an
+ * app without Hot Reload. A class library gets Visual Studio's message (true: nothing more to start).
+ */
+export async function startWithoutDebuggingUnderWatch(projectPath: string): Promise<boolean> {
+    if (refuseToStart(projectPath)) {
+        return true;
+    }
+    const framework = await DebugConfigService.startFramework(projectPath);
+    if (isNetFrameworkTarget(framework)) {
+        log.info(`${projectPath} targets .NET Framework (${framework}): started without dotnet watch`);
+        return false;
+    }
+    await startUnderWatch(projectPath, framework);
+    return true;
+}
+
+async function startUnderWatch(target: string, framework: string | null): Promise<void> {
     const profile = DebugConfigService.startLaunchProfile(target);
     checkDevCertificateBeforeStart([profile]);
 
     const { configuration, platform } = activeProjectBuild(target);
     const args = hotReloadArgs({
         projectPath: target,
-        launchProfile: profile?.name,
+        // dotnet watch runs the project (`dotnet run`), which has no Executable profiles: its own default profile then
+        launchProfile: profile?.executable ? undefined : profile?.name,
         configuration,
         framework,
         properties: platformProperty(platform),
@@ -72,7 +95,7 @@ export async function startWithHotReload(projectPath?: string): Promise<void> {
 
 /**
  * Runs `dotnet <args>` in the project's "(watch)" terminal (a previous one is closed first) and looks out for how it ends: when dotnet
- * watch crashed on a file added under wwwroot (a known bug of the .NET SDK, #152) a notification says so and offers to start the same
+ * watch crashed on a new static file (a known bug of the .NET SDK, #152) a notification says so and offers to start the same
  * run again. Any other end says nothing more than the terminal does; a stop (Ctrl+C, the terminal closed) leaves no end to read.
  */
 async function runWatch(target: string, args: string[]): Promise<void> {
@@ -109,7 +132,7 @@ function watchForEnd(terminal: vscode.Terminal, runFolder: string, projectName: 
             return;
         }
         stopLooking();
-        log.info(`dotnet watch of ${projectName} ended with code ${end.code}${crashed ? ': its crash on a file added under wwwroot (dotnet/sdk#55335)' : ''}`);
+        log.info(`dotnet watch of ${projectName} ended with code ${end.code}${crashed ? ': its crash on a new static file (dotnet/sdk#55335)' : ''}`);
         if (crashed) {
             void offerStartAgain(projectName, startAgain);
         }
@@ -134,11 +157,11 @@ function watchForEnd(terminal: vscode.Terminal, runFolder: string, projectName: 
     });
 }
 
-/** The notification of dotnet watch's crash on a file added under wwwroot, with Start Again (#152) */
+/** The notification of dotnet watch's crash on a new static file (wwwroot, scoped CSS), with Start Again (#152) */
 async function offerStartAgain(projectName: string, startAgain: () => Promise<void>): Promise<void> {
     const again = t('Start Again');
     const choice = await vscode.window.showWarningMessage(
-        t('dotnet watch of {0} ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.', projectName),
+        t('dotnet watch of {0} ended: a new static file (in wwwroot, or a new .css next to a page or component) made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.', projectName),
         again);
     if (choice === again) {
         await startAgain();

@@ -1,11 +1,12 @@
+import { beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 import { SolutionXFileHandler } from '../../../handlers/SolutionXFileHandler';
 import * as fs from 'fs';
 
 // Mock fs
-jest.mock('fs', () => ({
+vi.mock('fs', () => ({
     promises: {
-        readFile: jest.fn(),
-        writeFile: jest.fn(),
+        readFile: vi.fn(),
+        writeFile: vi.fn(),
     },
 }));
 
@@ -15,7 +16,7 @@ describe('SolutionXFileHandler', () => {
 
     beforeEach(() => {
         handler = new SolutionXFileHandler(mockFilePath);
-        jest.clearAllMocks();
+        vi.clearAllMocks();
     });
 
     describe('constructor', () => {
@@ -34,7 +35,7 @@ describe('SolutionXFileHandler', () => {
     describe('read', () => {
         test('should read file content', async () => {
             const mockContent = '<Solution></Solution>';
-            (fs.promises.readFile as jest.Mock).mockResolvedValue(mockContent);
+            (fs.promises.readFile as Mock).mockResolvedValue(mockContent);
 
             const result = await handler.read();
 
@@ -44,7 +45,7 @@ describe('SolutionXFileHandler', () => {
 
         test('should throw error on read failure', async () => {
             const error = new Error('Read failed');
-            (fs.promises.readFile as jest.Mock).mockRejectedValue(error);
+            (fs.promises.readFile as Mock).mockRejectedValue(error);
 
             await expect(handler.read()).rejects.toThrow('Read failed');
         });
@@ -53,7 +54,7 @@ describe('SolutionXFileHandler', () => {
     describe('write', () => {
         test('should write file content', async () => {
             const content = '<Solution></Solution>';
-            (fs.promises.writeFile as jest.Mock).mockResolvedValue(undefined);
+            (fs.promises.writeFile as Mock).mockResolvedValue(undefined);
 
             await handler.write(content);
 
@@ -62,7 +63,7 @@ describe('SolutionXFileHandler', () => {
 
         test('should throw error on write failure', async () => {
             const error = new Error('Write failed');
-            (fs.promises.writeFile as jest.Mock).mockRejectedValue(error);
+            (fs.promises.writeFile as Mock).mockRejectedValue(error);
 
             await expect(handler.write('<Solution></Solution>')).rejects.toThrow('Write failed');
         });

@@ -12,6 +12,7 @@ import {
     UpdateablePackage,
     PackageAdvisories,
     LocalNuGetPackage,
+    NuGetPackage,
     upgradeNuGetOrgUrl
 } from '../../types/nuget';
 import { sourceHealth, sourceProblemsFor } from './sourceHealth';
@@ -33,6 +34,23 @@ export interface NuGetDataOptions {
      * afterwards), so the lists do not wait for them. Default true.
      */
     readonly transitiveDetails?: boolean;
+    /**
+     * Called with the lists as the project files and the last restore give them, before any feed is asked (#199): the installed
+     * packages with their versions, the transitive ones, no updates yet (those need the feeds). The manager shows them at once, as
+     * Visual Studio lists the installed packages, and the feeds' details follow with the complete lists.
+     */
+    readonly onLocalLists?: (lists: NuGetLists) => void;
+}
+
+type GroupedPackage = InstalledPackage & { projects: ProjectInfo[]; versionsInUse: string[] };
+
+/** The lists of the manager (what getSolutionNuGetData and getProjectNuGetData answer, the parts the manager shows) */
+export interface NuGetLists {
+    readonly projects: ProjectInfo[];
+    readonly installedPackages: GroupedPackage[];
+    readonly transitivePackages: LocalNuGetPackage[];
+    readonly outdatedPackages: (UpdateablePackage & { projects: ProjectInfo[] })[];
+    readonly projectPath?: string;
 }
 
 /**
@@ -56,6 +74,10 @@ export class NuGetManagerService {
             const packageGroups = new Map<string, (BasicInstalledPackage & { projectInfo: ProjectInfo })[]>();
 
             for (const pkg of flatPackages) {
+                // Versions a project writes per framework differ on purpose (#116): Consolidate leaves that project's references as they are
+                if (pkg.frameworkRows) {
+                    continue;
+                }
                 const existingGroup = packageGroups.get(pkg.id) || [];
                 existingGroup.push(pkg);
                 packageGroups.set(pkg.id, existingGroup);
@@ -145,6 +167,12 @@ export class NuGetManagerService {
                 };
             }
 
+            if (options.onLocalLists) {
+                const local = foldTransitiveIntoInstalled(
+                    await this.getGroupedInstalledPackages(solutionPath, false, allProjects, false), await this.getTransitivePackages(allProjects, false));
+                options.onLocalLists({ projects: allProjects, installedPackages: local.installed, transitivePackages: local.transitive, outdatedPackages: [] });
+            }
+
             const groupedInstalled = await this.getGroupedInstalledPackages(solutionPath, false, allProjects);
             // A package some project references itself is listed once, as top-level, with what the others get through packages folded in
             const { installed: installedPackages, transitive: transitivePackages } =
@@ -187,13 +215,17 @@ export class NuGetManagerService {
      * Get installed packages grouped by package ID with project info and rich metadata
      * Returns the final UI structure directly
      */
-    static async getGroupedInstalledPackages(targetPath?: string, isProject: boolean = false, allProjects?: ProjectInfo[])
+    static async getGroupedInstalledPackages(targetPath?: string, isProject: boolean = false, allProjects?: ProjectInfo[], feedDetails = true)
         : Promise<(InstalledPackage & { projects: ProjectInfo[]; versionsInUse: string[] })[]> {
         try {
-            // Get enriched installed packages (individual entries per project)
-            const installedPackages = isProject
-                ? await PackageInstalledService.getProjectPackagesWithMetadata(targetPath!)
-                : await PackageInstalledService.getInstalledPackagesWithMetadata();
+            // The installed packages (an entry per project), with the feeds' details (`feedDetails`), else as the projects give them
+            const installedPackages: (InstalledPackage & Partial<NuGetPackage>)[] = feedDetails
+                ? (isProject
+                    ? await PackageInstalledService.getProjectPackagesWithMetadata(targetPath!)
+                    : await PackageInstalledService.getInstalledPackagesWithMetadata())
+                : (isProject
+                    ? await PackageInstalledService.getProjectPackagesListed(targetPath!)
+                    : (allProjects ?? await PackageInstalledService.getAllProjectsInfoFromActiveSolution()).flatMap(project => project.packages));
 
             // Group by package ID and create projects array
             const packageMap = new Map<string, (InstalledPackage & { projects: ProjectInfo[]; versionsInUse: string[] })>();
@@ -219,10 +251,12 @@ export class NuGetManagerService {
 
                 const existing = packageMap.get(pkg.id);
                 const versionInUse = (pkg as { version?: string }).version ?? pkg.currentVersion;
+                // A package referenced per framework (#116): each framework's version is in use (Updates looks at every one)
+                const inUse = pkg.frameworkRows ? pkg.frameworkRows.flatMap(row => row.version ? [row.version] : []) : versionInUse ? [versionInUse] : [];
 
                 if (existing) {
-                    if (versionInUse && !existing.versionsInUse.includes(versionInUse)) {
-                        existing.versionsInUse.push(versionInUse);
+                    for (const version of inUse.filter(version => !existing.versionsInUse.includes(version))) {
+                        existing.versionsInUse.push(version);
                     }
                     // Add project info to existing package
                     if (pkg.projectName) {
@@ -238,7 +272,7 @@ export class NuGetManagerService {
                     packageMap.set(pkg.id, {
                         ...pkg,
                         // currentVersion is already correct from pkg.currentVersion
-                        versionsInUse: versionInUse ? [versionInUse] : [],
+                        versionsInUse: [...new Set(inUse)],
                         projects: fullProjectInfo ? [fullProjectInfo] : []
                     });
                 }
@@ -449,6 +483,14 @@ export class NuGetManagerService {
             // First get project info
             const projectInfo = await PackageInstalledService.getProjectInfo(projectPath);
             const allProjects = projectInfo ? [projectInfo] : []; // Handle potential null
+
+            if (options.onLocalLists) {
+                const [installed, transitive] = await Promise.all([
+                    this.getGroupedInstalledPackages(projectPath, true, allProjects, false),
+                    this.getTransitivePackages(allProjects, false).then(packages => packages.filter(pkg => pkg.projects.length > 0)),
+                ]);
+                options.onLocalLists({ projects: allProjects, installedPackages: installed, transitivePackages: transitive, outdatedPackages: [], projectPath });
+            }
 
             const [
                 installedPackages,

@@ -1,9 +1,11 @@
 // Loaded projects that need an unloaded project (directly or through others) offer Load Direct Dependencies / Load Entire Dependency Tree
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -19,12 +21,12 @@ jest.mock('vscode', () => {
         window: { showErrorMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -50,7 +52,7 @@ describe('hasUnloadedDependencies on project nodes', () => {
     const references: Record<string, string[]> = { Web: ['Core'], Core: ['Data'], Data: ['Core'], Tools: [] };
 
     beforeEach(async () => {
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'tree-deps-')));
         for (const [name, refs] of Object.entries(references)) {
             fs.mkdirSync(path.join(dir, name));
@@ -68,7 +70,7 @@ describe('hasUnloadedDependencies on project nodes', () => {
     afterEach(() => {
         solution.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     const flags = async () => Object.fromEntries(((await SolutionTreeService.buildSolutionTree(solution))[0].children ?? [])
@@ -90,7 +92,7 @@ describe('hasUnloadedDependencies on project nodes', () => {
 
     it('from the references the projects have read, not the project files again', async () => {
         await UnloadedProjects.setUnloadedMany(solutionPath, [project('Data')], true);
-        const parse = jest.spyOn(ProjectFileParser.prototype, 'parseDependencies');
+        const parse = vi.spyOn(ProjectFileParser.prototype, 'parseDependencies');
         await flags();
         expect(parse).not.toHaveBeenCalled();
     });

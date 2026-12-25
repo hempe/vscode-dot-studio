@@ -52,6 +52,12 @@ describe('EF Core command lines (dotnet ef)', () => {
         expect(efCoreArgs('dropDatabase', core({}), {})).toEqual(['ef', 'database', 'drop', '--force', ...target]);
     });
 
+    it('Check Pending Model Changes and DbContext Info (#175): no connection string, the context when picked', () => {
+        expect(efCoreArgs('checkPendingModelChanges', core({ connection: 'Data Source=x.db' }), {})).toEqual(['ef', 'migrations', 'has-pending-model-changes', ...target]);
+        expect(efCoreArgs('dbContextInfo', core({ context: 'ShopContext' }), { framework: 'net10.0' }))
+            .toEqual(['ef', 'dbcontext', 'info', ...target, '--context', 'ShopContext', '--framework', 'net10.0']);
+    });
+
     it('a Windows drive letter is upper case (dotnet ef compares paths)', () => {
         expect(efCoreArgs('listMigrations', core({ project: 'c:\\w\\Data\\Data.csproj', startupProject: '' }), {})).toEqual(['ef', 'migrations', 'list', '--project', 'C:\\w\\Data\\Data.csproj']);
     });

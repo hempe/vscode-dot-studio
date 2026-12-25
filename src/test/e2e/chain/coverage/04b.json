@@ -1,0 +1,10 @@
+{
+  "convert-cpm:the NuGet manager says the version is set centrally": "step:4.200/the-nuget-manager-says-the-version",
+  "convert-cpm:a second run refuses: the solution has a Directory.Packages.props": "step:4.200/a-second-run-refuses-the-solution",
+  "convert-cpm:the preview lists the kept version": "step:4.201/the-preview-lists-the-kept-version",
+  "convert-cpm:Cancel in the preview writes nothing": "step:4.201/cancel-in-the-preview-writes-nothing",
+  "convert-cpm:Directory.Packages.props is written": "step:4.201/directory-packages-props-is-written",
+  "convert-cpm:the NUnit project keeps 17.14.0 as VersionOverride": "step:4.201/the-nunit-project-keeps-17-14",
+  "convert-cpm:the central version is 17.14.1": "step:4.201/the-central-version-is-17-14",
+  "convert-cpm:the restore is reported as done#2": "step:4.201/the-restore-is-reported-as-done"
+}

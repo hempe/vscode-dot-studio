@@ -187,6 +187,12 @@ export function spelledProjects(files: SolutionFiles | undefined, spell: (fsPath
     return files && { filesNamed: (name, project) => files.filesNamed(name, project === undefined ? undefined : spell(project)) };
 }
 
+/** Calls `deleted` for each code file of a language server (LIVE_EXTENSIONS) deleted in the workspace, also from outside */
+function watchDeletedOpenFiles(deleted: (uri: vscode.Uri) => void): vscode.Disposable {
+    const watcher = vscode.workspace.createFileSystemWatcher('**/*.{cs,fs,fsi}', true, true, false);
+    return vscode.Disposable.from(watcher, watcher.onDidDelete(deleted));
+}
+
 /** Keeps per-file diagnostics and counts up to date and fires `onDidChange` after each recompute */
 export class DiagnosticsService implements vscode.Disposable {
     private _files: CollectedDiagnostics = new Map();
@@ -198,7 +204,7 @@ export class DiagnosticsService implements vscode.Disposable {
     readonly onDidChange = this._onDidChange.event;
 
     /** Live results of open files replace the build's (Visual Studio's "Build + IntelliSense") */
-    private readonly _live = new LiveDiagnostics(hasLanguageServer);
+    private readonly _live = new LiveDiagnostics(hasLanguageServer, fsPath => fs.existsSync(fsPath));
     /** Files whose diagnostics changed since the last recompute */
     private _changed = new Set<string>();
     /** Files open in an editor tab */
@@ -235,6 +241,19 @@ export class DiagnosticsService implements vscode.Disposable {
                 }
                 this._open = open;
                 this._debouncer.trigger();
+            }),
+            // An edited file: the build's entries may no longer describe it, the server's next result for it counts (#204)
+            vscode.workspace.onDidChangeTextDocument(event => {
+                if (event.document.uri.scheme === 'file' && event.contentChanges.length) {
+                    this._live.edited(normalizePath(event.document.uri.fsPath));
+                }
+            }),
+            // An open file deleted from outside lists no live results (#210): its editor stays, the server may not report again
+            watchDeletedOpenFiles(uri => {
+                if (this._open.has(normalizePath(uri.fsPath))) {
+                    log.debug(`deleted while open: ${uri.fsPath}`);
+                    this._debouncer.trigger();
+                }
             }),
             vscode.tasks.onDidStartTask(event => {
                 if (isBuildTask(event.execution.task)) {

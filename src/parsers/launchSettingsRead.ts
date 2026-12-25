@@ -128,6 +128,11 @@ export function isRunnableProfile(profile: LaunchProfile): boolean {
     return profile.commandName.toLowerCase() === 'project';
 }
 
+/** An `Executable` profile (any case) that names its program: F5 starts that program, as Visual Studio does */
+export function isExecutableProfile(profile: LaunchProfile): boolean {
+    return profile.commandName.toLowerCase() === 'executable' && !!profile.executablePath;
+}
+
 /** The first runnable profile — the same choice the `dotnet` CLI makes when none is named. */
 export function getDefaultProfile(settings: ParsedLaunchSettings): LaunchProfile | undefined {
     return settings.profiles.find(isRunnableProfile);

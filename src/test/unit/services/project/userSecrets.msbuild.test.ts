@@ -1,17 +1,19 @@
 // When MSBuild cannot evaluate the UserSecretsId, no new id is written (review A6-5)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 
 const ui = { errors: [] as string[], shown: [] as string[] };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showErrorMessage: (message: string) => { ui.errors.push(message); },
         showTextDocument: async (uri: { fsPath: string }) => { ui.shown.push(uri.fsPath); },
     },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 
 import { manageUserSecrets } from '../../../../services/project/userSecrets';
 
@@ -24,7 +26,7 @@ describe('manageUserSecrets when the id cannot be evaluated', () => {
         ui.shown = [];
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-secrets-')));
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     withDotnet('leaves the project file alone, so the id of a Directory.Build.props is not shadowed', async () => {
         // An SDK that is not installed: MSBuild cannot evaluate the project

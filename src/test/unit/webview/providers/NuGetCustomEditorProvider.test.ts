@@ -1,27 +1,29 @@
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
-        withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-        showInformationMessage: jest.fn(),
-        showWarningMessage: jest.fn(),
-        showErrorMessage: jest.fn(),
+        withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+        showInformationMessage: vi.fn(),
+        showWarningMessage: vi.fn(),
+        showErrorMessage: vi.fn(),
     },
     ProgressLocation: { Notification: 15 },
-    Uri: { joinPath: jest.fn(() => ({})) },
-}), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
-jest.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
-jest.mock('../../../../services/nuget/nugetManagerService', () => ({
-    NuGetManagerService: { getSolutionNuGetData: jest.fn(), getProjectNuGetData: jest.fn() },
+    Uri: { joinPath: vi.fn(() => ({})) },
 }));
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
-    changePackageVersions: jest.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
-    consolidatePackages: jest.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
-    uninstallPackages: jest.fn(),
-    setUpdatesBlocked: jest.fn().mockResolvedValue({ cancelled: false, results: [] }),
-    solutionProjectStates: jest.fn().mockResolvedValue([{ name: 'A', path: '/repo/A/A.csproj' }, { name: 'B', path: '/repo/B/B.csproj' }]),
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
+vi.mock('../../../../services/nuget/nugetManagerService', () => ({
+    NuGetManagerService: { getSolutionNuGetData: vi.fn(), getProjectNuGetData: vi.fn() },
 }));
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
+    changePackageVersions: vi.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
+    consolidatePackages: vi.fn().mockResolvedValue({ cancelled: false, results: [{ success: true, message: 'ok' }] }),
+    uninstallPackages: vi.fn(),
+    setUpdatesBlocked: vi.fn().mockResolvedValue({ cancelled: false, results: [] }),
+    solutionProjectStates: vi.fn().mockResolvedValue([{ name: 'A', path: '/repo/A/A.csproj' }, { name: 'B', path: '/repo/B/B.csproj' }]),
+}));
+
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
@@ -45,34 +47,34 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         const webview = {
             options: {},
             html: '',
-            postMessage: jest.fn(),
-            onDidReceiveMessage: jest.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }),
+            postMessage: vi.fn(),
+            onDidReceiveMessage: vi.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }),
         };
         const panel = {
             webview,
             active: true,
-            onDidDispose: jest.fn(),
-            onDidChangeViewState: jest.fn((listener: (event: unknown) => void) => { viewState = listener; }),
+            onDidDispose: vi.fn(),
+            onDidChangeViewState: vi.fn((listener: (event: unknown) => void) => { viewState = listener; }),
         };
         const document = { uri: { toString: () => 'untitled:NuGet.nuget', query: 'context=solution&target=%2Frepo%2FApp.sln' } };
         await provider.resolveCustomTextEditor(document as any, panel as any, {} as any);
         await flush();
         return { webview, panel, receive: (message: unknown) => receive(message), viewState: (event: unknown) => viewState(event) };
     };
-    const installedVersions = (webview: { postMessage: jest.Mock }) => webview.postMessage.mock.calls
+    const installedVersions = (webview: { postMessage: Mock }) => webview.postMessage.mock.calls
         .map(([message]) => message)
         .filter(message => message.type === 'nugetData')
         .map(message => message.payload.installedPackages[0].version);
 
-    let subscription: { dispose: jest.Mock };
+    let subscription: { dispose: Mock };
     beforeEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         packagesVersion = 1;
         installedVersion = '1.0.0';
-        subscription = { dispose: jest.fn() };
-        jest.spyOn(ProjectItemsService.instance, 'onDidEvaluate').mockImplementation(listener => { evaluated = listener; return subscription; });
-        jest.spyOn(ProjectItemsService.instance, 'packagesVersion').mockImplementation(() => packagesVersion);
-        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementation(async () => ({
+        subscription = { dispose: vi.fn() };
+        vi.spyOn(ProjectItemsService.instance, 'onDidEvaluate').mockImplementation(listener => { evaluated = listener; return subscription; });
+        vi.spyOn(ProjectItemsService.instance, 'packagesVersion').mockImplementation(() => packagesVersion);
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementation(async () => ({
             installedPackages: [{ id: 'Serilog', currentVersion: installedVersion }],
             outdatedPackages: [],
             transitivePackages: [],
@@ -80,7 +82,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
             projects: [],
         }));
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     test('after Consolidate the Installed data is sent again, with the new versions', async () => {
         const { webview, receive } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
@@ -102,7 +104,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('Block Updates (right-click a package row) blocks it in the solution\'s projects of the manager in front, then shows the new data', async () => {
-        const { setUpdatesBlocked } = jest.requireMock('../../../../services/nuget/centralPackageOperations');
+        const { setUpdatesBlocked } = await vi.importMock<typeof import('../../../../services/nuget/centralPackageOperations')>('../../../../services/nuget/centralPackageOperations');
         const provider = new NuGetCustomEditorProvider({} as any, {} as any);
         const { webview } = await openEditor(provider);
         installedVersion = '[1.0.0]';
@@ -114,8 +116,8 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('a failed Block Updates says why', async () => {
-        const { setUpdatesBlocked } = jest.requireMock('../../../../services/nuget/centralPackageOperations');
-        const { window } = jest.requireMock('vscode');
+        const { setUpdatesBlocked } = await vi.importMock<typeof import('../../../../services/nuget/centralPackageOperations')>('../../../../services/nuget/centralPackageOperations');
+        const { window } = await vi.importMock<any>('vscode');
         setUpdatesBlocked.mockResolvedValueOnce({ cancelled: false, results: [{ success: false, message: 'Error installing Serilog: offline' }] });
         await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
 
@@ -125,17 +127,17 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('an evaluation with new package versions refreshes the open editors once, with their prerelease choice', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const provider = new NuGetCustomEditorProvider({} as any, {} as any);
         evaluated('/repo/App/App.csproj');
         const { webview, receive } = await openEditor(provider);
         await receive({ type: 'getNuGetData', payload: { includePrerelease: true } });
-        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockClear();
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockClear();
         webview.postMessage.mockClear();
 
         // Same packages: nothing to show
         evaluated('/repo/App/App.csproj');
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(NuGetManagerService.getSolutionNuGetData).not.toHaveBeenCalled();
 
         // Directory.Packages.props changed: two projects evaluated, one refresh
@@ -143,10 +145,10 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         installedVersion = '2.0.0';
         evaluated('/repo/App/App.csproj');
         evaluated('/repo/Lib/Lib.csproj');
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         await flush();
         expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledTimes(1);
-        expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true, { transitiveDetails: false });
+        expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledWith('/repo/App.sln', true, expect.objectContaining({ transitiveDetails: false }));
         expect(installedVersions(webview)).toEqual(['2.0.0']);
     });
 
@@ -160,7 +162,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         installedVersion = '2.0.0';
         let finish: () => void = () => { };
         const slow = new Promise<unknown>(resolve => { finish = () => resolve({ installedPackages: [{ id: 'Serilog', currentVersion: '2.0.0' }], outdatedPackages: [], transitivePackages: [], consolidatePackages: [], projects: [] }); });
-        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementationOnce(() => slow);
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementationOnce(() => slow);
         const second = await openEditor(provider);
         // Its script runs and asks for the data
         const asked = second.receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
@@ -185,7 +187,7 @@ describe('NuGetCustomEditorProvider refreshes', () => {
 
         let finish: () => void = () => { };
         const slow = new Promise<unknown>(resolve => { finish = () => resolve({ installedPackages: [{ id: 'Serilog', currentVersion: '2.0.0' }], outdatedPackages: [], transitivePackages: [], consolidatePackages: [], projects: [] }); });
-        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementation(() => slow);
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementation(() => slow);
         const second = await openEditor(provider);
         // What was posted before the webview's script ran is gone: only what comes after its first request counts
         second.webview.postMessage.mockClear();
@@ -213,8 +215,8 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         const data = { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0' }], outdatedPackages: [], transitivePackages: [], consolidatePackages: [], projects: [] };
         let finish: () => void = () => { };
         const slow = new Promise<typeof data>(resolve => { finish = () => resolve(data); });
-        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockClear();
-        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockImplementationOnce(() => slow).mockResolvedValue(data);
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockClear();
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementationOnce(() => slow).mockResolvedValue(data);
         webview.postMessage.mockClear();
 
         const first = receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
@@ -226,12 +228,12 @@ describe('NuGetCustomEditorProvider refreshes', () => {
         await Promise.all([first, ...others]);
         // The running refresh and one more for the four that came meanwhile, with the last one's choice
         expect(NuGetManagerService.getSolutionNuGetData).toHaveBeenCalledTimes(2);
-        expect((NuGetManagerService.getSolutionNuGetData as jest.Mock).mock.calls[1]).toEqual(['/repo/App.sln', true, { transitiveDetails: false }]);
+        expect((NuGetManagerService.getSolutionNuGetData as Mock).mock.calls[1]).toEqual(['/repo/App.sln', true, expect.objectContaining({ transitiveDetails: false })]);
         expect(webview.postMessage.mock.calls.filter(([message]) => message.type === 'nugetData')).toHaveLength(2);
     });
 
     test('coming to the front re-checks the props files no watcher sees', async () => {
-        const onFocus = jest.fn().mockResolvedValue(undefined);
+        const onFocus = vi.fn().mockResolvedValue(undefined);
         const { viewState } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any, onFocus));
         viewState({ webviewPanel: { active: false } });
         expect(onFocus).not.toHaveBeenCalled();
@@ -240,16 +242,107 @@ describe('NuGetCustomEditorProvider refreshes', () => {
     });
 
     test('dispose ends the evaluation subscription and a pending refresh', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const provider = new NuGetCustomEditorProvider({} as any, {} as any);
         await openEditor(provider);
-        (NuGetManagerService.getSolutionNuGetData as jest.Mock).mockClear();
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockClear();
         packagesVersion = 2;
         evaluated('/repo/App/App.csproj');
         provider.dispose();
         expect(subscription.dispose).toHaveBeenCalled();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         await flush();
         expect(NuGetManagerService.getSolutionNuGetData).not.toHaveBeenCalled();
+    });
+});
+
+// #199: the installed packages are listed from the project files at once; the feeds' details and the updates follow
+describe('NuGetCustomEditorProvider: the lists before the feeds answer', () => {
+    const waitFor = async (condition: () => boolean, ms = 3000) => {
+        const deadline = Date.now() + ms;
+        while (!condition() && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        return condition();
+    };
+    const lists = (description?: string) => ({
+        installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', ...(description ? { description, versions: ['1.0.0', '2.0.0'] } : {}) }],
+        outdatedPackages: description ? [{ id: 'Serilog', currentVersion: '1.0.0', versions: ['1.0.0', '2.0.0'] }] : [],
+        transitivePackages: [],
+        projects: [],
+    });
+    let editors = 0;
+    const open = async (provider = new NuGetCustomEditorProvider({} as any, {} as any)) => {
+        let receive: (message: unknown) => Promise<void> = async () => { };
+        const webview = { options: {}, html: '', postMessage: vi.fn(), onDidReceiveMessage: vi.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }) };
+        const panel = { webview, active: true, onDidDispose: vi.fn(), onDidChangeViewState: vi.fn() };
+        const document = { uri: { toString: () => `untitled:NuGet${++editors}.nuget`, query: 'context=solution&target=%2Frepo%2FApp.sln' } };
+        await provider.resolveCustomTextEditor(document as any, panel as any, {} as any);
+        return { provider, webview, receive: (message: unknown) => receive(message) };
+    };
+    const sentLists = (webview: { postMessage: Mock }) => webview.postMessage.mock.calls.map(([message]) => message)
+        .filter(message => message.type === 'nugetData').map(message => message.payload);
+
+    beforeEach(() => {
+        vi.useRealTimers();
+        vi.spyOn(ProjectItemsService.instance, 'onDidEvaluate').mockImplementation(() => ({ dispose: vi.fn() }));
+        vi.spyOn(ProjectItemsService.instance, 'packagesVersion').mockImplementation(() => 1);
+    });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    test('a feed that does not answer: Installed lists the packages of the project files, marked as waiting for the feeds, then the complete lists', async () => {
+        let finish: () => void = () => { };
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementation(async (_target: string, _pre: boolean, options: any) => {
+            options.onLocalLists?.(lists());
+            await new Promise<void>(resolve => { finish = resolve; });
+            return lists('from the feed');
+        });
+        const { webview } = await open();
+
+        expect(await waitFor(() => sentLists(webview).length === 1)).toBe(true);
+        const first = sentLists(webview)[0];
+        expect(first.installedPackages.map((pkg: { id: string }) => pkg.id)).toEqual(['Serilog']);
+        expect(first.feedsPending).toBeGreaterThan(0);
+        expect(first.updatesAvailable).toEqual([]);
+
+        finish();
+        expect(await waitFor(() => sentLists(webview).length === 2)).toBe(true);
+        const complete = sentLists(webview)[1];
+        expect(complete.feedsPending).toBeUndefined();
+        expect(complete.installedPackages[0].description).toBe('from the feed');
+        expect(complete.updatesAvailable.map((pkg: { id: string }) => pkg.id)).toEqual(['Serilog']);
+    });
+
+    test('feeds that answer at once (their details cached): only the complete lists go out, no half ones before them', async () => {
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementation(async (_target: string, _pre: boolean, options: any) => {
+            options.onLocalLists?.(lists());
+            return lists('from the feed');
+        });
+        vi.useFakeTimers();
+        const { webview } = await open();
+
+        // Past the grace the half lists wait for the complete ones (300 ms)
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(sentLists(webview)).toHaveLength(1);
+        expect(sentLists(webview)[0].feedsPending).toBeUndefined();
+    });
+
+    test('the half lists keep the feed details the manager had already (no flicker on Refresh)', async () => {
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockResolvedValueOnce(lists('from the feed'));
+        const { webview, receive } = await open();
+        expect(await waitFor(() => sentLists(webview).length === 1)).toBe(true);
+
+        let finish: () => void = () => { };
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementation(async (_target: string, _pre: boolean, options: any) => {
+            options.onLocalLists?.(lists());
+            await new Promise<void>(resolve => { finish = resolve; });
+            return lists('from the feed');
+        });
+        const asked = receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
+        expect(await waitFor(() => sentLists(webview).some(payload => payload.feedsPending))).toBe(true);
+        const half = sentLists(webview).find(payload => payload.feedsPending);
+        expect(half.installedPackages[0]).toMatchObject({ id: 'Serilog', description: 'from the feed', versions: ['1.0.0', '2.0.0'] });
+        finish();
+        await asked;
     });
 });

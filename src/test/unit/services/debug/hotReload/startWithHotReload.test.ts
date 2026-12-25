@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -12,7 +13,7 @@ const env = {
     quickPickItems: undefined as any[] | undefined,
     quickPickAnswer: undefined as ((items: any[]) => any) | undefined,
     framework: 'net10.0' as string | null,
-    profile: { name: 'https', applicationUrl: 'https://localhost:7237' } as { name: string; applicationUrl?: string } | undefined,
+    profile: { name: 'https', applicationUrl: 'https://localhost:7237' } as { name: string; applicationUrl?: string; executable?: { path: string } } | undefined,
     startupProject: null as string | null,
     projects: [] as Array<{ name: string; projectPath: string; isExecutable: boolean; kind?: string; hasExecutableOutput?: boolean }>,
     errors: [] as string[],
@@ -20,7 +21,7 @@ const env = {
     platform: 'Any CPU',
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         get terminals() { return env.terminals; },
         createTerminal: (options: any) => {
@@ -45,32 +46,32 @@ jest.mock('vscode', () => ({
         showQuickPick: async (items: any[]) => { env.quickPickItems = items; return env.quickPickAnswer?.(items); },
     },
     ThemeIcon: class { constructor(public id: string) { } },
-}), { virtual: true });
+}));
 
-jest.mock('../../../../../services/debug/debugConfigService', () => ({
+vi.mock('../../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: {
         startFramework: async () => env.framework,
         startLaunchProfile: () => env.profile,
     },
 }));
-jest.mock('../../../../../services/debug/startupState', () => ({ startupState: { project: () => env.startupProject } }));
+vi.mock('../../../../../services/debug/startupState', () => ({ startupState: { project: () => env.startupProject } }));
 
 // The shell that runs dotnet watch (its own tests: watchShell.spec.ts; sh on Linux and macOS, PowerShell on Windows; #66)
-jest.mock('../../../../../services/debug/hotReload/watchShell', () => ({
+vi.mock('../../../../../services/debug/hotReload/watchShell', () => ({
     watchShell: (platform: string, command: string, args: string[], message: string, runFolder: string) =>
         ({ shellPath: `shell of ${platform}`, shellArgs: [command, message, runFolder, '--', ...args] }),
 }));
 
-jest.mock('../../../../../services/build/activeBuild', () => ({
+vi.mock('../../../../../services/build/activeBuild', () => ({
     activeProjectBuild: () => ({ configuration: 'Debug', platform: env.platform }),
 }));
 
 const devCertChecks: any[][] = [];
-jest.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
+vi.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
     checkDevCertificateBeforeStart: (profiles: any[]) => { devCertChecks.push(profiles); },
 }));
 
-jest.mock('../../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => ({
             solutionPath: path.resolve('Contoso.slnx'),
@@ -80,11 +81,11 @@ jest.mock('../../../../../services/solution/solutionService', () => ({
     },
 }));
 
-jest.mock('../../../../../services/solution/unloadedProjects', () => ({
+vi.mock('../../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { isUnloaded: (_solution: string, projectPath: string) => env.unloaded.includes(projectPath) },
 }));
 
-import { startWithHotReload } from '../../../../../services/debug/hotReload/startWithHotReload';
+import { startWithHotReload, startWithoutDebuggingUnderWatch } from '../../../../../services/debug/hotReload/startWithHotReload';
 
 /** dotnet's arguments in the terminal's shell (the stand-in above) */
 const dotnetArgs = (options: any): string[] => options.shellArgs.slice(4);
@@ -152,6 +153,16 @@ describe('startWithHotReload', () => {
         expect(args[args.length - 1]).toBe('-property:Platform=x64');
     });
 
+    it('an Executable launch profile is not given to dotnet watch, which runs the project itself', async () => {
+        env.profile = { name: 'Tool', executable: { path: '/opt/tool' } };
+
+        await startWithHotReload(web);
+
+        const args = dotnetArgs(env.created[0].options);
+        expect(args).not.toContain('Tool');
+        expect(args).toContain('--no-launch-profile');
+    });
+
     it('restarts: starting again closes the terminal of the previous run first', async () => {
         await startWithHotReload(web);
         const first = env.created[0];
@@ -177,6 +188,28 @@ describe('startWithHotReload', () => {
         expect(env.created).toHaveLength(0);
         expect(env.warnings).toEqual([expect.stringContaining('targets .NET Framework (net48)')]);
         expect(devCertChecks).toHaveLength(0);
+    });
+
+    describe('Start Without Debugging with Hot Reload (#98)', () => {
+        it('runs the project under dotnet watch, in its "(watch)" terminal', async () => {
+            expect(await startWithoutDebuggingUnderWatch(web)).toBe(true);
+            expect(env.created.map(terminal => terminal.options.name)).toEqual(['Shop.Web (watch)']);
+            expect(dotnetArgs(env.created[0].options)).toEqual(expect.arrayContaining(['watch', 'run']));
+        });
+
+        it('leaves a .NET Framework project to the usual start, without a message', async () => {
+            env.framework = 'net48';
+            expect(await startWithoutDebuggingUnderWatch(web)).toBe(false);
+            expect(env.created).toHaveLength(0);
+            expect(env.warnings).toEqual([]);
+        });
+
+        it('a class library: Visual Studio\'s message, and nothing else starts', async () => {
+            env.projects = [{ name: 'Shop.Core', projectPath: library, isExecutable: false, kind: 'dotnet', hasExecutableOutput: false }];
+            expect(await startWithoutDebuggingUnderWatch(library)).toBe(true);
+            expect(env.created).toHaveLength(0);
+            expect(env.errors).toEqual(['A project with an Output Type of Class Library cannot be started directly.']);
+        });
     });
 
     it('from the command palette runs the startup project', async () => {
@@ -236,21 +269,21 @@ describe('startWithHotReload', () => {
         };
         const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
-        beforeEach(() => { jest.useFakeTimers(); });
-        afterEach(() => { jest.useRealTimers(); });
+        beforeEach(() => { vi.useFakeTimers(); });
+        afterEach(() => { vi.useRealTimers(); });
 
         it('its crash on a file added under wwwroot: a notification names it, with Start Again', async () => {
             await startWithHotReload(web);
             ended(env.created[0], 1, ADDED_FILE_CRASH);
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
 
             expect(env.warnings).toEqual([
-                'dotnet watch of Shop.Web ended: a file added under wwwroot made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.',
+                'dotnet watch of Shop.Web ended: a new static file (in wwwroot, or a new .css next to a page or component) made it crash. This is a known bug of the .NET SDK (dotnet/sdk#55335); starting it again picks up the new file.',
             ]);
             expect(env.warningItems).toEqual([['Start Again']]);
             // Once
-            jest.advanceTimersByTime(5000);
+            vi.advanceTimersByTime(5000);
             await flush();
             expect(env.warnings).toHaveLength(1);
         });
@@ -263,7 +296,7 @@ describe('startWithHotReload', () => {
             env.platform = 'Any CPU';
             env.warningAnswer = 'Start Again';
             ended(first, 1, ADDED_FILE_CRASH);
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
 
             expect(env.created).toHaveLength(2);
@@ -278,7 +311,7 @@ describe('startWithHotReload', () => {
         it('other ends stay silent: the terminal says the exit code', async () => {
             await startWithHotReload(web);
             ended(env.created[0], 155, 'A compatible .NET SDK was not found.\nRequested SDK version: 99.0.100\n');
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             await flush();
 
             expect(env.warnings).toEqual([]);
@@ -288,10 +321,10 @@ describe('startWithHotReload', () => {
         it('the copy of stderr may come a moment after the exit code: looked at again before deciding', async () => {
             await startWithHotReload(web);
             ended(env.created[0], 1, '');
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
             fs.writeFileSync(path.join(runFolderOf(env.created[0]), 'stderr.txt'), ADDED_FILE_CRASH);
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
 
             expect(env.warnings).toHaveLength(1);
@@ -301,7 +334,7 @@ describe('startWithHotReload', () => {
             await startWithHotReload(web);
             const folder = runFolderOf(env.created[0]);
             env.created[0].dispose();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             await flush();
 
             expect(env.warnings).toEqual([]);
@@ -322,7 +355,7 @@ describe('startWithHotReload', () => {
             const first = env.created[0];
             await startWithHotReload(web);
             ended(env.created[1], 0, '');
-            jest.advanceTimersByTime(5000);
+            vi.advanceTimersByTime(5000);
             await flush();
 
             expect(fs.existsSync(runFolderOf(first))).toBe(false);

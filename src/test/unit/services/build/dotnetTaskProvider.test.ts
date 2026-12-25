@@ -5,7 +5,7 @@ const env = {
     settings: {} as Record<string, unknown>,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Task {
         group: unknown;
         constructor(
@@ -27,15 +27,17 @@ jest.mock('vscode', () => {
         TaskScope: { Workspace: 2 },
         workspace: { workspaceFolders: [{ name: 'repo', uri: { fsPath: '/repo' } }], getConfiguration: (section: string) => ({ get: (key: string, fallback: unknown) => env.settings[`${section}.${key}`] ?? fallback }) },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => env.solution },
 }));
 
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; }, get activePlatform() { return env.platform; } },
 }));
+
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -101,7 +103,8 @@ describe('createDotnetTask mapping', () => {
     });
 
     test('a solution opened through a linked folder builds by its real path (#190: MSBuild would restore projects under both spellings)', () => {
-        const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-link-')));
+        // native: on Windows the long name of a short (8.3) temp folder such as RUNNER~1, as the product resolves it
+        const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-link-')));
         try {
             fs.mkdirSync(path.join(root, 'real'));
             fs.writeFileSync(path.join(root, 'real', 'All.sln'), '');

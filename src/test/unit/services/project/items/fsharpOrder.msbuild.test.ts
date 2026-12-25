@@ -14,7 +14,7 @@ describe('F# compile order, with dotnet build', () => {
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'fsharp-order-')));
         fs.cpSync(path.join(__dirname, '../../../../../__fixtures__/fsharp-order'), root, { recursive: true, filter: src => !/[\\/](bin|obj)$/.test(src) });
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const projectDir = () => path.join(root, 'FsOrder');
     const projectPath = () => path.join(projectDir(), 'FsOrder.fsproj');

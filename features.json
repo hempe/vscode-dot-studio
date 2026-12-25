@@ -1,5 +1,5 @@
 {
-  "$comment": "Which files belong to which feature, and the jest tests and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, jest test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `jest`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features; a glob that starts with `!` takes files out of the feature's other globs. A webview's message contract (`src/types/<feature>.ts`) belongs to its feature, not to core: a change there is that feature's (the compiler checks every user of its types). `hubs`: files nearly everything depends on; a change there adds `smoke`.",
+  "$comment": "Which files belong to which feature, and the unit tests (Vitest) and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, unit test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `unit`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features; a glob that starts with `!` takes files out of the feature's other globs. A webview's message contract (`src/types/<feature>.ts`) belongs to its feature, not to core: a change there is that feature's (the compiler checks every user of its types). `hubs`: files nearly everything depends on; a change there adds `smoke`. `chain`: the chain's chapters (numbers) and side tours (S-<name>) that test the feature, planned ones included: a chapter's files are scenario/NN*-*.mjs (parts such as 04b-cpm.mjs too), a side tour's side/<name>.mjs; `npm run affected` prints them as CHAPTERS=, and a changed chapter or side tour file selects itself. Every chapter and side tour file must be in some feature's `chain`.",
   "hubs": {
     "files": [
       "src/core/Solution.ts",
@@ -14,7 +14,7 @@
       "package.json",
       "webpack.config.js",
       "tsconfig.json",
-      "jest.config.js",
+      "vitest.config.mts",
       "src/test/e2e/lib.mjs",
       "src/test/e2e/run-check.mjs",
       "src/test/e2e/run.sh",
@@ -26,7 +26,7 @@
       "src/test/e2e/expect.mjs"
     ],
     "smoke": {
-      "jest": [
+      "unit": [
         "src/test/unit/core/Solution.*.test.ts",
         "src/test/unit/core/Project.*.test.ts",
         "src/test/unit/build/webviewBundle.test.ts",
@@ -36,9 +36,11 @@
         "src/test/unit/webview/providers/SolutionWebviewProvider.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-activation.mjs",
-        "src/test/e2e/check-port-tree-basics.mjs",
-        "src/test/e2e/check-vs-basics.mjs"
+        "src/test/e2e/check-activation.mjs"
+      ],
+      "chain": [
+        "0",
+        "2"
       ]
     }
   },
@@ -76,7 +78,7 @@
         "!src/parsers/solutionFileEditor.spec.ts",
         "!src/parsers/solutionXFileEditor.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/core/**",
         "src/test/unit/handlers/**",
         "src/test/unit/parsers/**",
@@ -89,17 +91,23 @@
         "src/test/unit/activation/**"
       ],
       "checks": [
+        "src/test/e2e/check-long-day.mjs",
         "src/test/e2e/check-activation.mjs",
         "src/test/e2e/check-restricted-mode.mjs",
         "src/test/e2e/check-vscodium.mjs",
         "src/test/e2e/ci-download-positron.mjs",
         "src/test/e2e/check-update-path.mjs",
-        "src/test/e2e/check-ui-polish.mjs",
         "src/test/e2e/lib-ui-polish.mjs",
-        "src/test/e2e/check-accessibility.mjs",
-        "src/test/e2e/check-review-fixes-webviews.mjs",
         "src/test/e2e/probe-activation.mjs",
-        "src/test/e2e/spike.mjs"
+        "src/test/e2e/spike.mjs",
+        "src/test/e2e/check-first-run.mjs"
+      ],
+      "chain": [
+        "11",
+        "S-vscodium",
+        "S-restricted",
+        "S-fresh-profile",
+        "S-broken-extension"
       ]
     },
     "panels": {
@@ -109,7 +117,7 @@
         "src/types/messageSchema.ts",
         "src/test/unit/helpers/contractTest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/webview/providers/panelHost.test.ts",
         "src/test/unit/webview/providers/*Panel.test.ts",
         "src/test/unit/webview/providers/*Panel.*.test.ts",
@@ -117,22 +125,11 @@
         "src/test/unit/webview/nuget-view/ToolsApp.test.tsx",
         "src/test/unit/webview/ef-reverse-engineer/**"
       ],
-      "checks": [
-        "src/test/e2e/check-configuration-manager.mjs",
-        "src/test/e2e/check-startup-projects-tab.mjs",
-        "src/test/e2e/check-options-tab.mjs",
-        "src/test/e2e/check-dotnet-tools.mjs",
-        "src/test/e2e/check-exception-settings.mjs",
-        "src/test/e2e/check-project-properties.mjs",
-        "src/test/e2e/check-file-properties.mjs",
-        "src/test/e2e/check-publish.mjs",
-        "src/test/e2e/check-refactor-forms.mjs",
-        "src/test/e2e/check-scaffolding.mjs",
-        "src/test/e2e/check-service-reference-config.mjs",
-        "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef-reverse-engineer.mjs",
-        "src/test/e2e/check-tabs-follow-solution.mjs",
-        "src/test/e2e/check-template-wizards.mjs"
+      "checks": [],
+      "chain": [
+        "5",
+        "11",
+        "S-tree-solutions"
       ]
     },
     "build-and-tests-infrastructure": {
@@ -142,9 +139,10 @@
         "webpack.config.js",
         "webpack.config.notices.js",
         "tsconfig.json",
-        "jest.config.js",
-        "jest.fast.config.js",
-        "jest.setup.js",
+        "vitest.config.mts",
+        "vitest.fast.config.mts",
+        "vitest.setup.ts",
+        "vitest-jest-dom.d.ts",
         "eslint.config.mjs",
         ".vscodeignore",
         ".gitattributes",
@@ -154,6 +152,7 @@
         "src/test/e2e/*.sh",
         "src/test/e2e/run-check.mjs",
         "src/test/e2e/budgets.json",
+        "src/test/e2e/kept-checks.json",
         "src/test/e2e/README.md",
         "src/test/e2e/package*.json",
         "src/test/e2e/ci-*.mjs",
@@ -164,12 +163,13 @@
         "src/test/e2e/frameworks.mjs",
         "src/test/e2e/expect.mjs"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/build/**",
         "src/test/unit/e2e/**"
       ],
       "checks": [
-        "src/test/e2e/lib/*.mjs"
+        "src/test/e2e/lib/*.mjs",
+        "src/test/e2e/check-profile-isolation.mjs"
       ]
     },
     "translations-and-docs": {
@@ -182,17 +182,20 @@
         "DEVELOPER.md",
         "CLAUDE.md",
         "src/core/i18n.ts",
-        "src/webview/shared/i18n.ts"
+        "src/webview/shared/i18n.ts",
+        "scripts/languages.js"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/core/**",
         "src/test/unit/webview/i18n.test.ts",
         "src/test/unit/build/releaseNotes.test.ts",
         "src/test/unit/build/thirdPartyNotices.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-language.mjs",
-        "src/test/e2e/check-refactorings-chinese.mjs"
+      "checks": [],
+      "chain": [
+        "S-chinese",
+        "S-german",
+        "S-portuguese"
       ]
     },
     "solution-explorer": {
@@ -227,7 +230,7 @@
         "!src/parsers/solutionFileEditor.spec.ts",
         "!src/parsers/solutionXFileEditor.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/solution/**",
         "src/test/unit/webview/solution-view/**",
         "src/test/unit/webview/providers/SolutionWebviewProvider.test.ts",
@@ -243,42 +246,32 @@
         "src/test/unit/handlers/**",
         "src/test/unit/parsers/solution*.test.ts",
         "src/test/unit/activation/contributions.test.ts",
-        "src/test/unit/activation/commandManifest.test.ts"
+        "src/test/unit/activation/commandManifest.test.ts",
+        "src/test/unit/core/walkthrough.test.ts"
       ],
       "checks": [
         "src/test/e2e/probe-big-solution.mjs",
-        "src/test/e2e/check-port-tree-basics.mjs",
-        "src/test/e2e/check-vs-basics.mjs",
-        "src/test/e2e/check-drag-drop*.mjs",
-        "src/test/e2e/check-drag-opens-target.mjs",
-        "src/test/e2e/check-tree-icons.mjs",
-        "src/test/e2e/check-file-nesting.mjs",
-        "src/test/e2e/check-nested-projects.mjs",
-        "src/test/e2e/check-solution-filter*.mjs",
-        "src/test/e2e/check-solution-file-replaced.mjs",
-        "src/test/e2e/check-project-menus.mjs",
-        "src/test/e2e/check-review-fixes-tree.mjs",
-        "src/test/e2e/check-tree-menus-audit.mjs",
-        "src/test/e2e/check-review-fixes-batch8.mjs",
-        "src/test/e2e/check-long-name.mjs",
-        "src/test/e2e/check-explorer-location.mjs",
-        "src/test/e2e/check-sln-grammar.mjs",
-        "src/test/e2e/check-open-solution-file.mjs",
-        "src/test/e2e/check-open-without-solution.mjs",
-        "src/test/e2e/check-finding-solutions.mjs",
-        "src/test/e2e/check-tabs-follow-solution.mjs",
-        "src/test/e2e/check-watchers-paths.mjs",
-        "src/test/e2e/check-unload-language-server.mjs",
-        "src/test/e2e/check-language-server-follows.mjs",
-        "src/test/e2e/check-show-all-files.mjs",
-        "src/test/e2e/check-tracking.mjs",
-        "src/test/e2e/check-add-new-item-solution.mjs",
-        "src/test/e2e/check-any-project-types.mjs",
-        "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-hover.mjs",
-        "src/test/e2e/check-hover-real-mouse.mjs",
-        "src/test/e2e/check-dependencies.mjs",
-        "src/test/e2e/check-dependencies-fresh.mjs"
+        "src/test/e2e/check-scrollbar-fade.mjs",
+        "src/test/e2e/check-recent-solutions.mjs",
+        "src/test/e2e/check-walkthrough.mjs"
+      ],
+      "chain": [
+        "1",
+        "2",
+        "10",
+        "S-any-project-types",
+        "S-temporary-solution",
+        "S-two-solutions",
+        "S-find",
+        "S-odd-paths",
+        "S-tree-review",
+        "S-tree-basics",
+        "S-tree-port",
+        "S-tree-menus",
+        "S-tree-items",
+        "S-tree-solutions",
+        "S-drag-drop",
+        "S-templates"
       ]
     },
     "solution-file-edits": {
@@ -292,7 +285,7 @@
         "src/parsers/solutionFileEditor.spec.ts",
         "src/parsers/solutionXFileEditor.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/handlers/solutionEditor.contract.test.ts",
         "src/test/unit/parsers/projectRename.test.ts",
         "src/test/unit/parsers/solutionXFileEditor.test.ts",
@@ -306,14 +299,16 @@
         "src/test/unit/core/Solution.temporary.test.ts",
         "src/test/unit/core/addOtherProjectTypes.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-tree-menus-audit.mjs",
-        "src/test/e2e/check-project-menus.mjs",
-        "src/test/e2e/check-open-without-solution.mjs",
-        "src/test/e2e/check-drag-drop-solution-nodes.mjs",
-        "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-add-new-item-solution.mjs",
-        "src/test/e2e/check-vs-basics.mjs"
+      "checks": [],
+      "chain": [
+        "2",
+        "3",
+        "10",
+        "S-any-project-types",
+        "S-tree-menus",
+        "S-tree-port",
+        "S-tree-basics",
+        "S-drag-drop"
       ]
     },
     "project": {
@@ -334,7 +329,7 @@
         "src/types/fileProperties.ts",
         "src/types/fileMetadataCatalog.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/project/**",
         "src/test/unit/webview/properties-view/**",
         "src/test/unit/webview/providers/ProjectPropertiesPanel.test.ts",
@@ -347,19 +342,18 @@
         "src/test/unit/webview/providers/FilePropertiesPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-project-properties*.mjs",
-        "src/test/e2e/check-linked-files.mjs",
-        "src/test/e2e/check-exclude-include.mjs",
-        "src/test/e2e/check-fsharp-order.mjs",
         "src/test/e2e/check-failed-evaluation.mjs",
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
         "src/test/e2e/upstream-crashes.mjs",
-        "src/test/e2e/check-framework-context.mjs",
-        "src/test/e2e/check-any-project-types.mjs",
-        "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-file-properties.mjs",
-        "src/test/e2e/check-file-properties-more.mjs"
+        "src/test/e2e/check-windows-targeting.mjs"
+      ],
+      "chain": [
+        "5",
+        "S-fsharp-order",
+        "S-tree-menus",
+        "S-tree-items",
+        "S-failed-evaluation"
       ]
     },
     "build": {
@@ -371,7 +365,7 @@
         "src/activation/contributions/build.ts",
         "src/activation/contributions/build.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/build/**",
         "src/test/unit/webview/configuration-view/**",
         "src/test/unit/webview/providers/ConfigurationManagerPanel.test.ts",
@@ -381,14 +375,15 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-configuration-*.mjs",
-        "src/test/e2e/check-broken-build.mjs",
-        "src/test/e2e/check-solution-platform.mjs",
-        "src/test/e2e/check-tree-configuration.mjs",
-        "src/test/e2e/check-global-json.mjs",
-        "src/test/e2e/check-sdk8.mjs",
-        "src/test/e2e/check-watch-build-folder.mjs",
-        "src/test/e2e/check-shell-quoting.mjs"
+        "src/test/e2e/check-build-waits-restore.mjs",
+        "src/test/e2e/check-fast-up-to-date.mjs",
+        "src/test/e2e/check-select-sdk.mjs"
+      ],
+      "chain": [
+        "3",
+        "S-configurations",
+        "S-global-json",
+        "S-sdk8"
       ]
     },
     "publish": {
@@ -398,21 +393,24 @@
         "src/webview/providers/PublishPanel.ts",
         "src/types/publish.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/build/publish/**",
         "src/test/unit/webview/publish-view/**",
         "src/test/unit/webview/providers/PublishPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-publish.mjs",
         "src/test/e2e/check-container-publish.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-docker"
       ]
     },
     "debug": {
       "$comment": "Startup project, launch configurations and starting (F5, Ctrl+F5, Start New Instance, dotnet watch); the debugger's own tools (attach, exception settings, inline values) are debug-tools",
       "files": [
         "src/services/debug/*.ts",
-        "src/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
+        "src/services/debug/{aspire,blazor,devCert,fileBasedApp,hotReload,launch,run,startupProfiles}/**",
         "src/webview/startup-view/**",
         "src/webview/providers/StartupProjectsPanel.ts",
         "src/types/startupProjects.ts",
@@ -420,9 +418,9 @@
         "src/activation/startup.ts",
         "src/activation/contributions/debug.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/debug/*.test.ts",
-        "src/test/unit/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
+        "src/test/unit/services/debug/{aspire,blazor,devCert,fileBasedApp,hotReload,launch,run,startupProfiles}/**",
         "src/test/unit/webview/startup-view/**",
         "src/test/unit/webview/providers/StartupProjectsPanel.test.ts",
         "src/test/unit/activation/contributions.test.ts",
@@ -432,18 +430,23 @@
       ],
       "checks": [
         "src/test/e2e/check-blazor-wasm-debug.mjs",
-        "src/test/e2e/check-debug-console*.mjs",
-        "src/test/e2e/lib-debug-console.mjs",
         "src/test/e2e/check-dev-cert.mjs",
         "src/test/e2e/check-dotnet-watch.mjs",
         "src/test/e2e/check-netcoredbg-exec.mjs",
-        "src/test/e2e/check-f5-web-profile.mjs",
-        "src/test/e2e/check-startup-profiles.mjs",
-        "src/test/e2e/check-startup-projects-tab.mjs",
-        "src/test/e2e/check-status-bar-startup.mjs",
-        "src/test/e2e/check-net-framework*.mjs",
-        "src/test/e2e/check-framework-context.mjs",
-        "src/test/e2e/probe-blazor-wasm.mjs"
+        "src/test/e2e/probe-blazor-wasm.mjs",
+        "src/test/e2e/check-file-based-app.mjs",
+        "src/test/e2e/check-windows-targeting.mjs"
+      ],
+      "chain": [
+        "7",
+        "S-blazor",
+        "S-netfx",
+        "S-dev-cert-trust",
+        "S-open-vsx-csharp",
+        "S-debug-console",
+        "S-debug-console-open-vsx",
+        "S-startup-profiles",
+        "S-dotnet-watch"
       ]
     },
     "debug-tools": {
@@ -457,7 +460,7 @@
         "src/activation/contributions/debug.ts",
         "src/activation/contributions/debug.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/debug/{attach,exceptionSettings,inlineValues}/**",
         "src/test/unit/webview/exception-settings/**",
         "src/test/unit/webview/providers/ExceptionSettingsPanel.test.ts",
@@ -466,9 +469,14 @@
       ],
       "checks": [
         "src/test/e2e/check-attach*.mjs",
-        "src/test/e2e/check-inline-values.mjs",
-        "src/test/e2e/probe-severity-inline-values.mjs",
-        "src/test/e2e/check-exception-settings.mjs"
+        "src/test/e2e/probe-severity-inline-values.mjs"
+      ],
+      "chain": [
+        "7",
+        "S-exceptions-netcoredbg",
+        "S-exceptions-vsdbg",
+        "S-exceptions-chinese",
+        "S-inline-values"
       ]
     },
     "aspire": {
@@ -476,13 +484,16 @@
         "src/services/aspire/**",
         "src/services/debug/aspire/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/aspire/**",
         "src/test/unit/services/debug/aspire/**",
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
       "checks": [
         "src/test/e2e/check-aspire*.mjs"
+      ],
+      "chain": [
+        "S-aspire"
       ]
     },
     "diagnostics": {
@@ -493,7 +504,7 @@
         "src/webview/providers/views/ErrorListWebview.ts",
         "src/types/errorList.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/diagnostics/**",
         "src/test/unit/webview/error-list/**",
         "src/test/unit/webview/providers/ErrorListViewProvider.test.ts",
@@ -501,28 +512,34 @@
       ],
       "checks": [
         "src/test/e2e/check-error-list*.mjs",
-        "src/test/e2e/check-linked-folder.mjs",
-        "src/test/e2e/lib-error-list-live.mjs",
         "src/test/e2e/check-emit-generated.mjs",
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
         "src/test/e2e/upstream-crashes.mjs"
+      ],
+      "chain": [
+        "3",
+        "10",
+        "S-microsoft-csharp",
+        "S-open-vsx-csharp",
+        "S-microsoft-csharp-prerelease"
       ]
     },
     "code": {
       "files": [
         "src/services/code/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/code/**",
         "src/test/fixtures/namespace/**"
       ],
       "checks": [
-        "src/test/e2e/check-code-cleanup.mjs",
-        "src/test/e2e/check-sync-namespaces.mjs",
-        "src/test/e2e/check-namespace-after-move.mjs",
-        "src/test/e2e/check-drag-drop-namespaces.mjs",
-        "src/test/e2e/check-rename-symbol-file.mjs"
+        "src/test/e2e/check-paste-as-classes.mjs"
+      ],
+      "chain": [
+        "2",
+        "9",
+        "S-namespaces"
       ]
     },
     "refactoring": {
@@ -533,7 +550,7 @@
         "src/types/refactoring.ts",
         "server-extension/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/refactoring/**",
         "src/test/unit/webview/refactor-view/**",
         "src/test/unit/webview/providers/RefactoringPanel.test.ts"
@@ -543,6 +560,17 @@
         "src/test/e2e/lib-refactor.mjs",
         "src/test/e2e/check-resharper.mjs",
         "src/test/e2e/probe-codeactions-exclude.mjs"
+      ],
+      "chain": [
+        "9",
+        "S-refactorings",
+        "S-refactorings-unavailable",
+        "S-chinese-unavailable",
+        "S-microsoft-csharp",
+        "S-open-vsx-csharp",
+        "S-microsoft-csharp-prerelease",
+        "S-resharper",
+        "S-broken-extension"
       ]
     },
     "nuget": {
@@ -559,12 +587,13 @@
         "src/test/unit/helpers/contractTest.ts",
         "src/types/nuget.ts",
         "src/types/nugetManager.ts",
+        "src/types/updateSize.ts",
         "src/core/dependencyNodes.ts",
         "src/activation/contributions/nuget.ts",
         "src/activation/nuget.ts",
         "src/activation/contributions/nuget.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/nuget/**",
         "src/test/unit/webview/nuget-view/**",
         "src/test/unit/webview/providers/NuGet*.test.ts",
@@ -580,13 +609,20 @@
       "checks": [
         "src/test/e2e/check-nuget-*.mjs",
         "src/test/e2e/lib-nuget-advisories.mjs",
-        "src/test/e2e/check-cpm-*.mjs",
         "src/test/e2e/cpm-lib.mjs",
-        "src/test/e2e/check-convert-cpm.mjs",
-        "src/test/e2e/check-transitive-packages.mjs",
-        "src/test/e2e/check-include-prerelease.mjs",
         "src/test/e2e/check-offline-feeds.mjs",
-        "src/test/e2e/check-dependencies*.mjs"
+        "src/test/e2e/check-shared-packages.mjs"
+      ],
+      "chain": [
+        "4",
+        "S-feeds",
+        "S-advisories",
+        "S-cpm",
+        "S-proxy",
+        "S-proxy-env",
+        "S-company-feeds",
+        "S-feeds-german",
+        "S-offline"
       ]
     },
     "dotnet-tools": {
@@ -600,7 +636,7 @@
         "src/activation/contributions/tools.ts",
         "src/activation/contributions/tools.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/tools/**",
         "src/test/unit/webview/nuget-view/Tools*.test.tsx",
         "src/test/unit/webview/nuget-view/toolsView.test.ts",
@@ -608,28 +644,30 @@
         "src/test/unit/activation/contributions.test.ts",
         "src/test/unit/activation/commandManifest.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-dotnet-tools.mjs"
+      "checks": [],
+      "chain": [
+        "4"
       ]
     },
     "testing": {
       "files": [
         "src/services/testing/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/testing/**",
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-test-*.mjs",
         "src/test/e2e/lib-testing.mjs",
-        "src/test/e2e/check-debug-tests.mjs",
-        "src/test/e2e/check-code-coverage.mjs",
-        "src/test/e2e/check-run-settings.mjs",
-        "src/test/e2e/check-multi-target-tests.mjs",
-        "src/test/e2e/check-net472-tests.mjs",
-        "src/test/e2e/check-discover-after-build.mjs",
-        "src/test/e2e/check-linked-folder.mjs"
+        "src/test/e2e/check-net472-tests.mjs"
+      ],
+      "chain": [
+        "6",
+        "S-test-frameworks",
+        "S-code-coverage",
+        "S-netfx",
+        "S-netfx-no-mono",
+        "S-netfx-mono-hidden"
       ]
     },
     "templates": {
@@ -640,14 +678,15 @@
         "src/webview/providers/views/PanelWebview.ts",
         "src/types/templateWizard.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/templates/**",
         "src/test/unit/webview/template-wizard/**",
         "src/test/unit/webview/providers/TemplateWizardPanel.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-template-wizards.mjs",
-        "src/test/e2e/check-add-new-item-solution.mjs"
+      "checks": [],
+      "chain": [
+        "1",
+        "S-templates"
       ]
     },
     "scaffolding": {
@@ -657,13 +696,17 @@
         "src/webview/providers/ScaffoldWizardPanel.ts",
         "src/types/scaffolding.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/scaffolding/**",
         "src/test/unit/webview/scaffold-wizard/**",
         "src/test/unit/webview/providers/ScaffoldWizardPanel*.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-scaffolding*.mjs"
+      "checks": [],
+      "chain": [
+        "8",
+        "S-entity-framework",
+        "S-scaffolding",
+        "S-scaffolding-more"
       ]
     },
     "options": {
@@ -673,13 +716,14 @@
         "src/webview/providers/OptionsPanel.ts",
         "src/types/options.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/options/**",
         "src/test/unit/webview/options-view/**",
         "src/test/unit/webview/providers/OptionsPanel.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-options-tab.mjs"
+      "checks": [],
+      "chain": [
+        "5"
       ]
     },
     "resx": {
@@ -689,15 +733,16 @@
         "src/webview/providers/ResxEditorProvider.ts",
         "src/types/resx.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/resx/**",
         "src/test/unit/webview/resx-view/**",
         "src/test/unit/webview/providers/ResxEditorProvider.test.ts",
         "src/test/unit/webview/providers/ResxEditorProvider.messages.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-resx-editor.mjs",
-        "src/test/e2e/check-resx-editor-large.mjs"
+      "checks": [],
+      "chain": [
+        "5",
+        "8"
       ]
     },
     "entity-framework": {
@@ -711,7 +756,7 @@
         "src/types/efForm.ts",
         "src/types/efptConfig*.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/entityFramework/**",
         "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts",
         "src/test/unit/webview/providers/EfFormPanel.test.ts",
@@ -720,24 +765,33 @@
         "src/test/unit/types/efForm.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef-library-startup.mjs",
         "src/test/e2e/check-ef6*.mjs",
         "src/test/e2e/check-ef-reverse-engineer*.mjs",
         "src/test/e2e/check-ef-servers.mjs",
+        "src/test/e2e/check-ef-transitive.mjs",
         "src/test/e2e/lib-db-servers.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-entity-framework",
+        "S-ef-library-startup",
+        "S-reverse-engineer",
+        "S-ef6",
+        "S-db-servers"
       ]
     },
     "grpc": {
       "files": [
         "src/services/grpc/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/grpc/**",
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-grpc.mjs"
+      "checks": [],
+      "chain": [
+        "8",
+        "S-grpc"
       ]
     },
     "openapi": {
@@ -747,13 +801,15 @@
         "src/webview/providers/OpenApiReferencePanel.ts",
         "src/types/openApiReference.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/openapi/**",
         "src/test/unit/webview/openapi-view/**",
         "src/test/unit/webview/providers/OpenApiReferencePanel.test.ts"
       ],
-      "checks": [
-        "src/test/e2e/check-openapi.mjs"
+      "checks": [],
+      "chain": [
+        "8",
+        "S-openapi"
       ]
     },
     "service-references": {
@@ -764,7 +820,7 @@
         "src/types/serviceReferenceConfig.ts",
         "src/types/serviceReferenceOptions.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/serviceReferences/**",
         "src/test/unit/parsers/projectFileEditor.wcf.test.ts",
         "src/test/unit/webview/service-reference-view/**",
@@ -772,41 +828,88 @@
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-service-references.mjs",
-        "src/test/e2e/check-service-reference-config.mjs"
+        "src/test/e2e/check-service-references.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-service-references",
+        "S-service-reference-config"
       ]
     },
     "http-client": {
       "files": [
         "src/features/httpClient/**"
       ],
-      "jest": [],
-      "checks": [
-        "src/test/e2e/check-http-client.mjs",
-        "src/test/e2e/check-http-first-lens.mjs"
+      "unit": [],
+      "checks": [],
+      "chain": [
+        "8",
+        "S-endpoints",
+        "S-http-no-solution",
+        "S-http-no-dotnet"
       ]
     },
     "endpoints": {
       "files": [
         "src/features/endpoints/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/features/featureEntries.test.ts"
       ],
-      "checks": []
+      "checks": [],
+      "chain": [
+        "8",
+        "S-endpoints"
+      ]
     },
     "chain-runner": {
       "files": [
-        "src/test/e2e/chain/**"
+        "src/test/e2e/chain/**",
+        "scripts/screenshots/sample/TOUR.md"
       ],
-      "jest": [
+      "unit": [
+        "src/test/unit/build/chainTour.test.ts",
         "src/test/unit/build/docsImagesCaptured.test.ts",
         "src/test/unit/build/e2eAssertionCoverage.test.ts",
-        "src/test/unit/e2e/chainCapture.test.ts",
-        "src/test/unit/e2e/chainRunner.test.ts"
+        "src/test/unit/e2e/chain*.test.ts",
+        "src/test/unit/e2e/chainVideo.test.ts"
       ],
       "checks": [
         "src/test/e2e/chain/run.mjs"
+      ],
+      "chain": [
+        "0",
+        "2"
+      ]
+    },
+    "unusedReferences": {
+      "$comment": "Remove Unused References; the analysis is in our server extension (server-extension/**, the refactoring feature's, with its xunit tests)",
+      "files": [
+        "src/services/references/**",
+        "src/webview/unused-references/**",
+        "src/webview/providers/UnusedReferencesPanel.ts",
+        "src/types/unusedReferences.ts",
+        "src/__fixtures__/unused-references/**"
+      ],
+      "unit": [
+        "src/test/unit/services/references/**",
+        "src/test/unit/webview/unused-references/**",
+        "src/test/unit/webview/providers/UnusedReferencesPanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-remove-unused-references.mjs"
+      ]
+    },
+    "support": {
+      "files": [
+        "src/services/support/**",
+        "src/core/recentLog.ts"
+      ],
+      "unit": [
+        "src/test/unit/services/support/**"
+      ],
+      "checks": [
+        "src/test/e2e/check-report-issue.mjs"
       ]
     }
   }

@@ -9,7 +9,7 @@ describe('refreshProjectForNewFile', () => {
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'newfile-'));
         fs.mkdirSync(path.join(dir, 'Orders'));
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     const project = (xml: string) => {
         const file = path.join(dir, 'Shop.csproj');

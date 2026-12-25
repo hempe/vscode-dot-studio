@@ -6,5 +6,14 @@
   "code-coverage:Excluded.cs is left out (the .runsettings excludes Calc.Excluded)": "step:S-code-coverage.3/coverage-view",
   "code-coverage:no test files (coverlet leaves the test assembly out)": "step:S-code-coverage.3/coverage-view",
   "code-coverage:a build clears the coverage": "step:S-code-coverage.3/build-clears",
-  "code-coverage:coverage is shown again": "step:S-code-coverage.5/covered"
+  "code-coverage:coverage is shown again": "step:S-code-coverage.5/covered",
+  "code-coverage:Run All Tests with Coverage ends": "step:S-code-coverage.6/with-coverage-ends",
+  "code-coverage:Run All Tests ends": "step:S-code-coverage.6/run-all-ends",
+  "code-coverage:a normal run shows no coverage": "step:S-code-coverage.6/normal-run-no-coverage",
+  "code-coverage:the editor shows the script's coverage": "step:S-code-coverage.7/script-coverage",
+  "code-coverage:its 2 covered and 1 missed line": "step:S-code-coverage.7/two-and-one",
+  "code-coverage:the Test Coverage view lists Calculator.cs at 2 of 3 lines": "step:S-code-coverage.7/view-percentage",
+  "code-coverage:Run All Tests with Coverage ends#2": "step:S-code-coverage.8/with-coverage-ends",
+  "code-coverage:editing and saving keep the coverage": "step:S-code-coverage.8/save-keeps",
+  "code-coverage:a file changed on disk clears the coverage": "step:S-code-coverage.8/disk-change-clears"
 }

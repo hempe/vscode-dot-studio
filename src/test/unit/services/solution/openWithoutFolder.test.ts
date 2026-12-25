@@ -1,5 +1,8 @@
 // #103: a solution file opened in a window without a folder opens the solution, like Visual Studio: the window reopens on its folder
 // (vscode.openFolder, same window) and that solution is the one the Solution Explorer opens there
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -18,7 +21,7 @@ const vs = {
     closed: [] as string[],
     activeSolution: undefined as { solutionPath: string; projects: Map<string, unknown> } | undefined,
 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return vs.folders; },
         get textDocuments() { return vs.documents; },
@@ -43,9 +46,9 @@ jest.mock('vscode', () => ({
     },
     commands: { executeCommand: async (command: string, ...args: unknown[]) => { vs.executed.push({ command, args }); } },
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
-}), { virtual: true });
+}));
 
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => vs.activeSolution } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => vs.activeSolution } }));
 
 import { waitFor } from '@testing-library/react';
 import { explainNoDotnetFiles, explainNoFolder, openFileWithoutFolder, placeToOpen, registerOpenWithoutFolder } from '../../../../services/solution/openWithoutFolder';
@@ -75,7 +78,7 @@ describe('a solution file opened without a folder', () => {
         state = new Memento();
         Object.assign(vs, { folders: [], documents: [], active: undefined, setting: true, executed: [], warnings: [], infos: [], answer: undefined, editorListener: undefined, closed: [], activeSolution: undefined });
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it.each(['App.sln', 'App.slnx', 'App.SLN'])('%s: the window reopens on its folder (same window) and that solution opens there', async name => {
         const file = write(name);
@@ -102,7 +105,7 @@ describe('a solution file opened without a folder', () => {
             vs.folders = [{ uri: { fsPath: other } }];
             vs.activeSolution = { solutionPath: path.join(other, 'Shop.sln'), projects: new Map([[path.join(other, 'Web', 'Web.csproj'), {}]]) };
         });
-        afterEach(() => fs.rmSync(other, { recursive: true, force: true }));
+        afterEach(() => { fs.rmSync(other, { recursive: true, force: true }); });
 
         it('opens a new window on the file\'s folder with that solution; this window keeps its folder, the file\'s tab goes', async () => {
             const file = write('App.sln');

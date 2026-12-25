@@ -617,6 +617,11 @@ export class TestExplorer implements vscode.Disposable {
             kept.add(key);
             let state = this.states.get(key);
             if (!state || state.project.targetPath !== project.targetPath) {
+                // The item it replaces (another configuration's build: Release and back) takes its tests' nodes with it, or they stay
+                // in the map for good, one tree per switch
+                if (state) {
+                    this.forgetChildren(state.item);
+                }
                 const name = path.parse(projectPath).name;
                 const item = this.controller.createTestItem(key, project.targetFramework ? `${name} (${project.targetFramework})` : name, vscode.Uri.file(projectPath));
                 this.controller.items.add(item);
@@ -810,6 +815,22 @@ export class TestExplorer implements vscode.Disposable {
         return this.states.get(root.id);
     }
 
+    /** The items of the tree below `root` for `items`: each itself while it is still in the tree, else the item that took its id */
+    private currentItems(root: vscode.TestItem, items: readonly vscode.TestItem[]): vscode.TestItem[] {
+        if (items.every(item => this.nodes.has(item))) {
+            return [...items];
+        }
+        const byId = new Map<string, vscode.TestItem>();
+        const collect = (item: vscode.TestItem) => {
+            if (this.nodes.has(item)) {
+                byId.set(item.id, item);
+            }
+            item.children.forEach(collect);
+        };
+        collect(root);
+        return items.flatMap(item => this.nodes.has(item) ? [item] : byId.has(item.id) ? [byId.get(item.id)!] : []);
+    }
+
     private leaves(item: vscode.TestItem, exclude: readonly vscode.TestItem[]): vscode.TestItem[] {
         if (exclude.includes(item)) {
             return [];
@@ -906,7 +927,10 @@ export class TestExplorer implements vscode.Disposable {
                     leaves.forEach(item => run.enqueued(item));
                     status?.expect(leaves.map(item => item.id));
                 }
-                const projectRun: ProjectRun = { state, items: all ? undefined : [...items] };
+                // Discovered again (the build changed the test app): the tree's items are new ones, the tests asked for are those of the same id
+                const asked = all ? undefined : this.currentItems(state.item, [...items]);
+                asked?.filter(item => !items.has(item)).forEach(item => run.enqueued(item));
+                const projectRun: ProjectRun = { state, items: asked };
                 if (coverage) {
                     await this.runWithCoverage(projectRun, run, token, status, coverage, cancelled.signal);
                 } else if (state.project.testingPlatform) {

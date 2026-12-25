@@ -95,9 +95,10 @@ describe('e2e lib.mjs', () => {
         const lib = readFileSync(join(e2e, 'lib.mjs'), 'utf8');
         const reexported = new Map<string, string[]>();
         for (const m of lib.matchAll(/export\s*\{([^}]*)\}\s*from\s*'\.\/lib\/([^']+)'/g)) reexported.set(m[2], m[1].split(',').map(n => n.trim()).filter(Boolean));
-        // internals of the modules: the watchdog's state and call site, the profile template, an error's first line, the real home
-        // (home.mjs; a check takes only extensionsHome from it)
-        const internal = new Set(['state', 'callSite', 'template', 'firstLine', 'realHome', 'keychainPlan', 'provideKeychain']);
+        // internals of the modules: the watchdog's state and call site, the profile template (launch.mjs, profileTemplate.mjs), an
+        // error's first line, the real home (home.mjs; a check takes only extensionsHome from it)
+        const internal = new Set(['state', 'callSite', 'template', 'firstLine', 'realHome', 'keychainPlan', 'provideKeychain',
+            'CLEAN_MARKER', 'templateReady', 'stripState', 'saveTemplate']);
         const missing = readdirSync(join(e2e, 'lib')).filter(name => name.endsWith('.mjs')).flatMap(name =>
             exportsOf(readFileSync(join(e2e, 'lib', name), 'utf8')).filter(n => !internal.has(n) && !(reexported.get(name) ?? []).includes(n)).map(n => `${name}: ${n}`));
         expect(missing).toEqual([]);

@@ -27,10 +27,10 @@ on:
         required: false
         default: ''
       tfm:
-        description: 'Target framework of the apps (PW_TFM, src/test/e2e/frameworks.mjs): e.g. net11.0, sdk (the SDK''s own); empty: as written'
+        description: 'Target framework of the apps (PW_TFM, src/test/e2e/frameworks.mjs): e.g. net11.0; empty: the SDK''s own version'
         type: string
         required: false
-        default: ''
+        default: 'net11.0'
       parallel:
         description: 'How many jobs run at once (macOS: 2; GitHub cancels a queued macOS job no runner takes within 15 minutes)'
         type: number
@@ -65,8 +65,9 @@ jobs:
           node-version: 22
           cache: npm
 
-      # The fixtures and the sample target .NET 8 and 10; SDK 11 is the one dotnet picks (the newest). The tfm input (PW_TFM, frameworks.mjs)
-      # moves the sample, the fixtures and the apps the checks write onto another framework
+      # .NET 11 is what the checks' apps target (the tfm input, PW_TFM: frameworks.mjs moves the sample and the fixtures, written for
+      # net10.0, onto it); 8 and 10 for the checks that test those on purpose (net8.0 apps, multi-targets, global.json pinning 8.0).
+      # SDK 11 is the one dotnet picks (the newest)
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
@@ -103,11 +104,6 @@ jobs:
           if [ "${{ matrix.check }}" = check-vscodium.mjs ]; then echo "VSCODIUM_EXECUTABLE=$(node ci-download-vscodium.mjs | tail -1)" >> "$GITHUB_ENV"; fi
           (cd ../../.. && npx vsce package --no-dependencies --out "$RUNNER_TEMP/shinobi-dotnet.vsix")
           echo "VSIX=$RUNNER_TEMP/shinobi-dotnet.vsix" >> "$GITHUB_ENV"
-
-      # check-hover-real-mouse.mjs moves the X server's pointer with xdotool
-      - name: Install xdotool
-        if: matrix.check == 'check-hover-real-mouse.mjs' && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xdotool
 
       # check-net-framework-mono.mjs and check-net-framework-mono-install.mjs only, Linux (they skip elsewhere): Mono runs the .NET
       # Framework program, Microsoft's Mono Debug extension (ms-vscode.mono-debug, linked by launch's { monoDebug: true }) debugs it; the

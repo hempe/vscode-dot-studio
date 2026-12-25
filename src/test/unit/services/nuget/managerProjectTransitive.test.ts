@@ -1,11 +1,13 @@
 // The project's NuGet manager lists as transitive only what the project gets through others in a version it does not reference
 // itself: a package it references for one framework and gets in that version through others for another is top-level only
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
-const mockGraphs = jest.fn();
-jest.mock('../../../../services/nuget/packageGraph', () => ({
-    ...jest.requireActual('../../../../services/nuget/packageGraph'),
-    readPackageGraphs: (...args: unknown[]) => mockGraphs(...args),
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
+const mockGraphs = vi.fn();
+vi.mock('../../../../services/nuget/packageGraph', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/nuget/packageGraph')>('../../../../services/nuget/packageGraph')),
+    readPackageGraphs: (...args: unknown[]) => mockGraphs(...args)
 }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { PackageInstalledService } from '../../../../services/nuget/packageInstalledService';
@@ -16,13 +18,13 @@ describe('NuGetManagerService.getProjectNuGetData transitive packages', () => {
     const project = { name: 'Lib', path: '/w/Lib/Lib.csproj', framework: 'net8.0;net10.0', packages: [] };
 
     beforeEach(() => {
-        jest.spyOn(PackageInstalledService, 'getProjectInfo').mockResolvedValue(project as never);
-        jest.spyOn(NuGetManagerService as any, 'getGroupedInstalledPackages').mockResolvedValue([]);
-        jest.spyOn(NuGetManagerService as any, 'getGroupedOutdatedPackages').mockResolvedValue([]);
-        jest.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => packages);
+        vi.spyOn(PackageInstalledService, 'getProjectInfo').mockResolvedValue(project as never);
+        vi.spyOn(NuGetManagerService as any, 'getGroupedInstalledPackages').mockResolvedValue([]);
+        vi.spyOn(NuGetManagerService as any, 'getGroupedOutdatedPackages').mockResolvedValue([]);
+        vi.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => packages);
     });
 
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('leaves out a package the project references itself (for net8.0) in the version it gets through others (for net10.0)', async () => {
         mockGraphs.mockReturnValue(parsePackageGraphs(JSON.stringify({
@@ -61,17 +63,17 @@ describe('NuGetManagerService: the transitive packages without their feed detail
     beforeEach(() => {
         enriched = [];
         mockGraphs.mockReturnValue(parsePackageGraphs(graph));
-        jest.spyOn(PackageInstalledService, 'getProjectInfo').mockResolvedValue(lib as never);
-        jest.spyOn(PackageInstalledService, 'getAllProjectsInfoFromActiveSolution').mockResolvedValue([lib] as never);
-        jest.spyOn(NuGetManagerService as any, 'getGroupedInstalledPackages').mockResolvedValue([]);
-        jest.spyOn(NuGetManagerService as any, 'getGroupedOutdatedPackages').mockResolvedValue([]);
-        jest.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => {
+        vi.spyOn(PackageInstalledService, 'getProjectInfo').mockResolvedValue(lib as never);
+        vi.spyOn(PackageInstalledService, 'getAllProjectsInfoFromActiveSolution').mockResolvedValue([lib] as never);
+        vi.spyOn(NuGetManagerService as any, 'getGroupedInstalledPackages').mockResolvedValue([]);
+        vi.spyOn(NuGetManagerService as any, 'getGroupedOutdatedPackages').mockResolvedValue([]);
+        vi.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => {
             enriched.push(packages.map((pkg: { id: string }) => pkg.id));
             return packages.map((pkg: object) => ({ ...pkg, description: 'from the feed' }));
         });
     });
 
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('the solution: listed, not looked up', async () => {
         const data = await NuGetManagerService.getSolutionNuGetData('/w/App.sln', false, { transitiveDetails: false });

@@ -6,7 +6,7 @@ import { logger } from '../../core/logger';
 import { parseJsonc, removeArrayItems, upsertArrayItem } from '../../core/jsonc';
 import { activeProjectBuild } from '../build/activeBuild';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../build/dotnetTaskProvider';
-import { runTask } from '../build/runTask';
+import { runBuildTask } from '../build/upToDate/fastUpToDate';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { BuildConfiguration } from '../build/buildConfiguration';
 import { checkDevCertificateBeforeStart } from './devCert/devCertCheck';
@@ -16,7 +16,7 @@ import { determineTargetFramework, extractTargetFrameworks, resolveTargetPath } 
 import { X64_DEBUG_PROPERTIES, isX64DebugProgram, x64DebugTargetPath } from './launch/x64Debug';
 import { windowsArchitecture } from './clrArchitecture';
 import { Settings } from '../shared/settings';
-import { LaunchProfile, readLaunchProfiles } from './launch/launchProfiles';
+import { LaunchProfile, profileDescription, readLaunchProfiles } from './launch/launchProfiles';
 import { t } from '../../core/i18n';
 import { blazorWebAssemblyKind } from '../../parsers/projectKind';
 import { BLAZOR_DEBUG_TYPE, BlazorKind, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, hostedClientProject } from './blazor/blazorLaunch';
@@ -209,7 +209,7 @@ export class DebugConfigService {
                 (config: any) => config?.name === 'Startup',
                 startupConfig,
                 'first',
-                launchConfigurationKeys(startupConfig.type)
+                launchConfigurationKeys(startupConfig)
             );
 
             log.info(`Updated "Startup" configuration: project=${relativeProjectPath}, configuration=${configuration}, framework=${selectedFramework || 'auto'}`);
@@ -294,7 +294,7 @@ export class DebugConfigService {
             // Inserted from the last, so new entries end up first and in the profile's order; a user's own properties stay
             for (const config of [...configs].reverse()) {
                 text = upsertArrayItem(text, 'configurations', (item: any) => item?.name === config.name, config, 'first',
-                    launchConfigurationKeys((config as { type?: unknown }).type, true));
+                    launchConfigurationKeys(config as Record<string, unknown>, true));
             }
             text = upsertArrayItem(text, 'compounds', (item: any) => item?.name === 'Startup',
                 { name: 'Startup', configurations: names, preLaunchTask: 'StartupPreBuild', stopAll: true, presentation: { order: 1 } }, 'first',
@@ -437,7 +437,7 @@ export class DebugConfigService {
         const framework = startupState.project() === projectPath ? startupState.framework() ?? undefined : undefined;
         const { config, buildProperties } = await this.launchConfiguration(projectPath, workspaceFolder.uri.fsPath, framework, profile, undefined, undefined, noDebug ? 'run' : 'debug', true);
 
-        const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: projectPath, ...(buildProperties.length > 0 && { properties: buildProperties }) }));
+        const exitCode = await runBuildTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'build', target: projectPath, ...(buildProperties.length > 0 && { properties: buildProperties }) }));
         if (exitCode !== 0) {
             vscode.window.showErrorMessage(t('{0} was not started, its build failed. See the Problems panel.', projectName));
             return;
@@ -468,15 +468,20 @@ export class DebugConfigService {
 
     /**
      * Starts the startup project through its "Startup" configuration (F5 / Ctrl+F5), which builds it first,
-     * or the startup profile through the "Startup" compound (see updateStartupProfileConfiguration)
+     * or the startup profile through the "Startup" compound (see updateStartupProfileConfiguration).
+     * `underWatch`: Ctrl+F5 with Hot Reload (`shinobi.debug.hotReloadOnStartWithoutDebugging`, #98) hands the startup project to it
+     * (not a startup profile's projects); false when dotnet watch cannot run it (.NET Framework), which then starts as usual.
      */
-    static async startStartupProject(noDebug: boolean): Promise<void> {
+    static async startStartupProject(noDebug: boolean, underWatch?: (projectPath: string) => Promise<boolean>): Promise<void> {
         const workspaceFolder = solutionWorkspaceFolder();
         if (workspaceFolder && await this.startStartupProfile(workspaceFolder, noDebug)) {
             return;
         }
         if (!workspaceFolder || !startupState.project()) {
             vscode.window.showInformationMessage(t('There is no startup project. Right-click a project in the Solution Explorer and choose "Set as Startup Project".'));
+            return;
+        }
+        if (noDebug && underWatch && await underWatch(startupState.project()!)) {
             return;
         }
         const startupConfig = readStartupConfig(path.join(workspaceFolder.uri.fsPath, '.vscode', 'launch.json'));
@@ -621,7 +626,8 @@ export class DebugConfigService {
             const picked = await vscode.window.showQuickPick(
                 profiles.map(profile => ({
                     label: profile.name,
-                    description: profile.name === current ? t('{0} (current)', profile.applicationUrl ?? '').trim() : profile.applicationUrl,
+                    // A web profile's URL; an Executable profile's program
+                    description: profile.name === current ? t('{0} (current)', profileDescription(profile)).trim() : profileDescription(profile) || undefined,
                     profile,
                 })),
                 { placeHolder: t('Launch profile for {0}', path.basename(projectDir)), ignoreFocusOut: true }

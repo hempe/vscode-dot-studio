@@ -1,10 +1,12 @@
 // The solution reads the startup project and the Startup configuration's framework through the reader SolutionService
 // hands it (wired in extension.ts to debug's startupState, which caches it): the model does not import debug (architecture findings #1)
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -24,15 +26,15 @@ jest.mock('vscode', () => {
         window: { showWarningMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 // Neither the model nor its projects may reach debug or the global solution for the startup state
-jest.mock('../../../services/debug/debugConfigService', () => ({
+vi.mock('../../../services/debug/debugConfigService', () => ({
     DebugConfigService: new Proxy({}, { get: (_target, name) => { throw new Error(`Solution used DebugConfigService.${String(name)}`); } }),
 }));
 
@@ -44,13 +46,13 @@ import { registerTreeNodeContributors } from '../../../activation/contributions/
 // The features' nodes and marks (test projects, Aspire, gRPC, packages), as the activation registers them
 let unregisterTreeNodes: () => void;
 beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
-afterAll(() => unregisterTreeNodes());
+afterAll(() => { unregisterTreeNodes(); });
 
 beforeEach(() => {
-    jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
-    jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(undefined);
+    vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+    vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('Solution with an injected startup reader', () => {
     let dir: string;

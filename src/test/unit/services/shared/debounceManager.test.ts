@@ -1,13 +1,15 @@
 // A trigger during a running callback is not lost (review A2-4)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { DebounceManager, SimpleDebounceManager } from '../../../../services/shared/debounceManager';
 
 // Fake timers: the debounce and the callbacks' work are timers, so the test moves the clock instead of waiting for it
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms)); // deliberate: the callbacks' work, on the fake clock
-const advance = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 describe('debounce managers', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     it('runs once more after the callback when a trigger came in while it ran', async () => {
         let runs = 0;

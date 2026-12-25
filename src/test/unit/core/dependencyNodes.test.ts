@@ -1,6 +1,8 @@
 /** Translations vscode.l10n.t hands back in a test (English when empty) */
-const mockTranslations = new Map<string, string>();
-jest.mock('vscode', () => ({ l10n: { t: (message: string) => mockTranslations.get(message) ?? message } }), { virtual: true });
+const { mockTranslations } = vi.hoisted(() => ({ mockTranslations: new Map<string, string>() }));
+vi.mock('vscode', () => ({ l10n: { t: (message: string) => mockTranslations.get(message) ?? message } }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import { dependencyCategories, dependencyNodes, dependencyLabel, ProjectDependency } from '../../../core/dependencyNodes';
 import { NodeIdService } from '../../../services/solution/nodeIdService';

@@ -1,21 +1,23 @@
 // The extension's `dotnet` gets the extension host's HOME (and USERPROFILE) unchanged: NuGet finds the user's NuGet.Config, package
 // cache and its own state below it, and with no home folder it writes .local/share/NuGet/Migrations into the working folder instead
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 
-jest.mock('child_process', () => ({
-    execFile: jest.fn((_file: string, _args: string[], _options: unknown, callback: (error: Error | null, result: { stdout: string; stderr: string }) => void) => {
+vi.mock('child_process', () => ({
+    execFile: vi.fn((_file: string, _args: string[], _options: unknown, callback: (error: Error | null, result: { stdout: string; stderr: string }) => void) => {
         callback(null, { stdout: '', stderr: '' });
     }),
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { execFile } = require('child_process') as { execFile: jest.Mock };
+import * as childProcess from 'child_process';
+const execFile = childProcess.execFile as unknown as Mock;
 
 /** The environment the child gets: the options' env, or (none given) the extension host's own */
 const childEnv = (): NodeJS.ProcessEnv => (execFile.mock.calls[execFile.mock.calls.length - 1][2] as { env?: NodeJS.ProcessEnv }).env ?? process.env;
 
 describe('execDotnet keeps the home folder', () => {
-    beforeEach(() => execFile.mockClear());
+    beforeEach(() => { execFile.mockClear(); });
 
     it('without an env of its own the child gets the extension host\'s HOME', async () => {
         await execDotnet(['--version']);
@@ -37,11 +39,9 @@ describe('execDotnet keeps the home folder', () => {
     });
 });
 
-describe('the extension\'s processes keep the home folder', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const fs = jest.requireActual('fs') as typeof import('fs');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const path = jest.requireActual('path') as typeof import('path');
+describe('the extension\'s processes keep the home folder', async () => {
+    const fs = await vi.importActual<typeof import('fs')>('fs') as typeof import('fs');
+    const path = await vi.importActual<typeof import('path')>('path') as typeof import('path');
     const src = path.resolve(__dirname, '../../../..');
 
     /** Calls that start a process with an `env: {...}` that does not start from process.env (so HOME and USERPROFILE would be gone) */

@@ -85,8 +85,36 @@ export async function observePose(win, capture, ctx) {
     return { size, overlays, panel, missing };
 }
 
+/** The overlays a pose leaves alone: with one of them allowed the pointer stays where the step put it (a menu's entry, a hover's target) */
+const POINTER_POSED = ['hover', 'menu', 'quickinput', 'dialog'];
+
+/**
+ * The pointer off everything before the pose is judged and the image taken, unless the capture allows an overlay the pointer or a key
+ * arranged (POINTER_POSED): a step that never moved the pointer away leaves whatever it last touched hovered, and that differs per system
+ * (Windows CI runs 51773253691, 51773258933: 2.10 kept the Solution Explorer title's hover, 7.21 the problems hint of the Contoso row,
+ * where the pointer was; 7.21's own move went to 1000,990, outside CI's 1440x900 window). The tree's problems hint first (the pointer
+ * leaving the webview sends it no mouseleave: closeHint), then the pointer to the neutral spot (mouseAway, which also closes a workbench
+ * hover that stays).
+ */
+export async function pointerAway(win, capture, ctx) {
+    if ((capture.allow ?? []).some(overlay => POINTER_POSED.includes(overlay))) return;
+    for (const frame of win.frames().filter(f => f.url().includes('fake.html'))) {
+        if (!await frame.locator('.solution-tree').first().isVisible().catch(() => false)) continue;
+        await ctx.L.closeHint(win, frame, { always: true });
+    }
+    await mouseAway(win);
+}
+
 /** <step>/pose: { ok, detail } */
 export async function checkPose(win, capture, ctx, mode) {
+    await pointerAway(win, capture, ctx);
+    // a quick pick or a hover the step closed (Escape, a pick, the mouse moved away) can still be on its way out on a slow machine:
+    // wait for it (at most 5 s) before the pose is judged (CI runs 51665817193, 51673752992: 4.11, 7.7, 7.10, 9.5, 9.25 saw the
+    // quick input, which Linux here never did)
+    for (const overlay of ['quickinput', 'hover']) {
+        if ((capture.allow ?? []).includes(overlay)) continue;
+        await win.locator(OVERLAY_SELECTORS[overlay]).first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    }
     const observed = await observePose(win, capture, ctx);
     const problems = poseProblems(observed, capture, mode);
     return { ok: problems.length === 0, detail: problems.join('; ') };
@@ -161,8 +189,20 @@ export async function takePng(win, capture, ctx, file) {
 
 // --- the side bar and the window of a capture run -------------------------------------------------------------------------------
 
-/** The window at 0,0 and the capture size (no window manager in Xvfb: Electron's own bounds) */
+/** The window at 0,0 and the capture size (no window manager in Xvfb: Electron's own bounds); throws when it does not get there */
 export async function sizeWindow(app, win) {
+    const fit = await fitWindow(app, win);
+    if (fit.ok) return fit.size;
+    throw new Error(`the window is not ${CAPTURE_SIZE.width}x${CAPTURE_SIZE.height}: ${fit.said.join('; ')}`);
+}
+
+/**
+ * Tries to bring the window to 0,0 and the capture size; returns { ok, size (the page's), screen (the display's work area), said }.
+ * The chain on macOS (not a capture run) asks for it too: macOS CI's window was 1024x674, where a toast lay over the Add New Item
+ * wizard's Add button (run 51836327039); Linux's Xvfb screen is 1600x1000. macOS keeps a window within its screen (Electron's
+ * enableLargerThanScreen is off in VS Code), so on a smaller screen the window gets what fits
+ */
+export async function fitWindow(app, win, { modes = ['bounds', 'content', 'maximize'] } = {}) {
     const bounds = how => app.evaluate(({ BrowserWindow }, { size, how }) => {
         const [window] = BrowserWindow.getAllWindows();
         if (!window) return 'no window';
@@ -171,20 +211,43 @@ export async function sizeWindow(app, win) {
         if (how === 'maximize') window.maximize();
         return JSON.stringify({ bounds: window.getBounds(), content: window.getContentBounds() });
     }, { size: CAPTURE_SIZE, how });
+    const screen = await app.evaluate(({ screen }) => screen.getDisplayNearestPoint({ x: 0, y: 0 }).workAreaSize).catch(() => undefined);
     const said = [];
+    let size;
     // setBounds first; Electron on X11 without a window manager may keep a pixel of frame: then the content size, then maximized
     // (the Xvfb screen is the capture size, as capture.sh's xdotool windowsize)
-    for (const how of ['bounds', 'content', 'maximize']) {
+    for (const how of modes) {
         said.push(`${how}: ${await bounds(how)}`);
         const deadline = Date.now() + 5000;
         for (;;) {
-            const size = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
-            if (size.width === CAPTURE_SIZE.width && size.height === CAPTURE_SIZE.height) return size;
+            size = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+            if (size.width === CAPTURE_SIZE.width && size.height === CAPTURE_SIZE.height) return { ok: true, size, screen, said };
             if (Date.now() > deadline) { said.push(`page ${size.width}x${size.height}`); break; }
             await sleep(0.2);
         }
     }
-    throw new Error(`the window is not ${CAPTURE_SIZE.width}x${CAPTURE_SIZE.height}: ${said.join('; ')}`);
+    return { ok: false, size, screen, said };
+}
+
+/**
+ * Moves the mouse where nothing shows a hover: capture.sh's 1000,900 (the editor area of a capture run's 1600x1000 window), or, in a
+ * smaller window, the middle of the status bar (between its items). 1000,900 is outside a 1440x900 window (a normal run, CI): the move
+ * never reached VS Code, and the hover the pointer had left (the view's title) stayed for the pose (CI runs 51665817193, 51673752992)
+ */
+export async function mouseAway(win) {
+    const [width, height] = await win.evaluate(() => [window.innerWidth, window.innerHeight]).catch(() => [0, 0]);
+    if (width > 1000 && height > 900) { await win.mouse.move(1000, 900); return; }
+    const bar = await win.locator('.part.statusbar').boundingBox().catch(() => null);
+    await win.mouse.move(bar ? bar.x + bar.width / 2 : width / 2, bar ? bar.y + bar.height / 2 : height - 10);
+    // the hover the pointer left goes (VS Code hides it when the mouse leaves)
+    const hover = win.locator(OVERLAY_SELECTORS.hover).first();
+    if (await hover.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false)) return;
+    // Windows CI (runs 51695117754, 51773253691: 2.10, 7.21, 8.12): the view title's tooltip ("Solution Explorer"), passed on the way
+    // out of the webview, stayed after the pointer left. Escape did not close it: with the focus in a webview the key never reaches the
+    // workbench, and a key bound to a command leaves a hover open. VS Code's hover service closes its hover on any mousedown in the
+    // window outside the hover: one on the document itself (no element under it: no click, no focus change, nothing else reacts)
+    await win.evaluate(() => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).catch(() => {});
+    await hover.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
 }
 
 /** The side bar `width` px wide, by dragging its sash (as a person does; the layout keeps it in the profile) */
@@ -200,7 +263,7 @@ export async function sidebarWidth(win, width = SIDEBAR_WIDTH) {
         await win.mouse.move(edge + (width - box.width) / 2, box.y + box.height / 2, { steps: 4 });
         await win.mouse.move(box.x + width, box.y + box.height / 2, { steps: 4 });
         await win.mouse.up();
-        await win.mouse.move(1000, 900);
+        await mouseAway(win);
         await sleep(0.3);
     }
     const box = await sidebar.boundingBox();
@@ -240,11 +303,9 @@ export async function pose(ctx, options = {}) {
         // Playwright's mouse leaving a webview never reaches the webview's process (no mouseleave: a row's hint stays): first onto the
         // view's own top edge, inside it (lib.mjs mouseOffTree), then away
         const tree = await ctx.tree().catch(() => undefined);
-        if (tree) {
-            await L.mouseOffTree(win, tree);
-            await tree.locator('.diagnostics-hint').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
-        }
-        await win.mouse.move(1000, 900);
+        // (closeHint: and when the hint still stays, the tree's scroll closes it)
+        if (tree) await L.closeHint(win, tree, { always: true });
+        await mouseAway(win);
     }
     if (options.menu) {
         const tree = await ctx.tree();
@@ -276,7 +337,7 @@ export async function pose(ctx, options = {}) {
                 }
                 await item.hover();
                 if (attempt > 0) await win.keyboard.press('ArrowRight');
-                opened = await ctx.waitFor(async () => await menus.count() > before && await item.getAttribute("aria-expanded").catch(() => null) !== "false", 2, 150);
+                opened = await ctx.waitFor(async () => await menus.count() > before && await item.getAttribute("aria-expanded", { timeout: 1000 }).catch(() => null) !== "false", 2, 150);
             }
             if (!opened) throw new Error(`the submenu ${label} did not open`);
         }
@@ -293,6 +354,8 @@ const PACED = {
     Mouse: ['click', 'dblclick', 'up', 'wheel'],
 };
 const patched = new WeakSet();
+/** Who may be recording now (the GIF of a capture run, the clip of the tour video): each a function that returns a recorder or nothing */
+const recorders = new Set();
 
 /** A fingerprint of the screen: a small grab of the X display (pacing.sh's screen_hash) */
 async function screenHash() {
@@ -305,17 +368,19 @@ async function screenHash() {
  * (settle, then 0.2 s), keyboard.type gets 30 ms per key, and the long waits noted with wait() are cut out at the stop.
  */
 export class Recorder {
-    constructor({ display = process.env.DISPLAY, work }) {
+    constructor({ display = process.env.DISPLAY, work, fps = GIF.recordFps }) {
         this.display = display;
         this.work = work;
+        this.fps = fps;
         this.active = false;
         this.depth = 0;
         this.waits = [];
         this.paced = 0;
     }
 
-    /** Patches the input calls of the window's Playwright classes once (they check `recorder.active` on each call) */
+    /** Patches the input calls of the window's Playwright classes once (they check the active recorder of `current` on each call) */
     static pace(win, current) {
+        recorders.add(current);
         const protos = { Frame: Object.getPrototypeOf(win.mainFrame()), Keyboard: Object.getPrototypeOf(win.keyboard), Mouse: Object.getPrototypeOf(win.mouse) };
         for (const [kind, names] of Object.entries(PACED)) {
             const proto = protos[kind];
@@ -325,7 +390,7 @@ export class Recorder {
                 const original = proto[name];
                 if (typeof original !== 'function') continue;
                 proto[name] = async function (...args) {
-                    const recorder = current();
+                    const recorder = [...recorders].map(get => get()).find(r => r?.active);
                     if (!recorder?.active || recorder.depth > 0) return original.apply(this, args);
                     if (name === 'type') {
                         const at = kind === 'Frame' ? 2 : 1;
@@ -349,7 +414,7 @@ export class Recorder {
         mkdirSync(this.work, { recursive: true });
         this.mp4 = file;
         const started = Date.now();
-        this.ffmpeg = spawn('ffmpeg', ['-loglevel', 'error', '-nostats', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(GIF.recordFps),
+        this.ffmpeg = spawn('ffmpeg', ['-loglevel', 'error', '-nostats', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(this.fps),
             '-video_size', `${CAPTURE_SIZE.width}x${CAPTURE_SIZE.height}`, '-i', `${this.display}+0,0`,
             '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-pix_fmt', 'yuv420p', '-progress', 'pipe:1', '-stats_period', '0.1', file],
         { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -360,7 +425,7 @@ export class Recorder {
             this.ffmpeg.stdout.on('data', d => {
                 text += d;
                 const frames = [...text.matchAll(/frame=(\d+)/g)].map(m => Number(m[1])).at(-1);
-                if (frames > 0) resolve(Date.now() - (frames / GIF.recordFps) * 1000);
+                if (frames > 0) resolve(Date.now() - (frames / this.fps) * 1000);
             });
             this.ffmpeg.once('exit', code => reject(new Error(`ffmpeg ended (${code}) before the first frame: ${errors.trim().slice(0, 300)}`)));
             setTimeout(() => reject(new Error(`ffmpeg recorded no frame in 15 s: ${errors.trim().slice(0, 300)}`)), 15000);
@@ -385,6 +450,15 @@ export class Recorder {
     /** Notes a wait of the step ({ start, end } now-relative) for the dead-time cut */
     wait(start, end) {
         if (this.active) this.waits.push({ start, end });
+    }
+
+    /** Stops the recording and keeps it as it is (the tour video encodes it itself): { seconds, cuts, paced } */
+    async finish() {
+        const seconds = this.now();
+        this.active = false;
+        await this.#end();
+        if (!existsSync(this.mp4) || statSync(this.mp4).size === 0) throw new Error('ffmpeg wrote no recording');
+        return { seconds: Math.round(seconds * 1000) / 1000, cuts: deadIntervals(this.waits), paced: this.paced };
     }
 
     /** Stops the recording (without a GIF: a failed step) */

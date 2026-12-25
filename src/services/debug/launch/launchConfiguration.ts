@@ -98,6 +98,83 @@ export function workspacePathVariable(file: string, workspacePath: string): stri
 }
 
 /**
+ * The MSBuild properties Visual Studio replaces in an Executable profile's path, arguments and working directory (`$(TargetDir)`), as
+ * far as the launch knows them; any other `$(...)` stays as written
+ */
+export function launchTokens(inputs: Pick<LaunchInputs, 'projectPath' | 'targetPath' | 'configuration' | 'platform' | 'framework'>): Record<string, string> {
+    const projectDir = path.dirname(inputs.projectPath) + path.sep;
+    const target = inputs.targetPath;
+    return {
+        projectdir: projectDir,
+        projectpath: inputs.projectPath,
+        projectname: path.basename(inputs.projectPath, path.extname(inputs.projectPath)),
+        projectfilename: path.basename(inputs.projectPath),
+        configuration: inputs.configuration,
+        platform: inputs.platform,
+        ...(inputs.framework && { targetframework: inputs.framework }),
+        ...(target && {
+            targetdir: path.dirname(target) + path.sep,
+            targetpath: target,
+            targetfilename: path.basename(target),
+            targetname: path.basename(target, path.extname(target)),
+        }),
+    };
+}
+
+/**
+ * A launch profile value with Visual Studio's replacements: `$(Property)` from `tokens` (keys lower case), `%NAME%` from the environment.
+ * Unknown ones stay as written. A `$(TargetDir)` ends with a separator, so `$(TargetDir)app` and `$(TargetDir)\\app` both work.
+ */
+export function expandLaunchValue(value: string, tokens: Record<string, string>, env: Record<string, string | undefined>): string {
+    return value
+        .replace(/\$\(([A-Za-z_][\w.]*)\)([\\/]?)/g, (whole, name: string, separator: string) => {
+            const replacement = tokens[name.toLowerCase()];
+            if (replacement === undefined) {
+                return whole;
+            }
+            return /[\\/]$/.test(replacement) && separator ? replacement : replacement + separator;
+        })
+        .replace(/%([A-Za-z_][\w()]*)%/g, (whole, name: string) => {
+            const key = Object.keys(env).find(candidate => candidate.toLowerCase() === name.toLowerCase());
+            return key !== undefined && env[key] !== undefined ? env[key]! : whole;
+        });
+}
+
+/**
+ * An `Executable` launch profile, as Visual Studio starts it: its `executablePath` instead of the project's output (a relative path from
+ * the project folder; a bare name such as `dotnet` is looked up on PATH by the debugger), its `commandLineArgs`, its `workingDirectory`
+ * (else the executable's folder; the project folder for a name on PATH) and `environmentVariables`, under the framework's debugger. The
+ * project is built first as for any start. `launchSettingsProfile` names the profile, as for the others: the debugger reads only
+ * `Project` profiles, and the startup project's picker and status bar show the name.
+ */
+export function executableLaunch(inputs: LaunchInputs, profile: LaunchProfile & { executable: NonNullable<LaunchProfile['executable']> }, env: Record<string, string | undefined> = process.env): LaunchConfiguration {
+    const { projectPath, name, preLaunchTask } = inputs;
+    const tokens = launchTokens(inputs);
+    const expand = (value: string) => expandLaunchValue(value, tokens, env);
+    const projectDir = path.dirname(projectPath);
+    const written = expand(profile.executable.path).trim();
+    const onPath = !/[\\/]/.test(written);
+    const program = onPath ? written : path.resolve(projectDir, written);
+    const cwd = profile.executable.workingDirectory
+        ? path.resolve(projectDir, expand(profile.executable.workingDirectory))
+        : onPath ? projectDir : path.dirname(program);
+    const debugType = debugTypeFor(inputs.framework, inputs.os);
+    return {
+        name,
+        type: debugType,
+        request: 'launch',
+        program,
+        args: splitArguments(profile.commandLineArgs && expand(profile.commandLineArgs)),
+        launchSettingsProfile: profile.name,
+        cwd,
+        ...(profile.environmentVariables && { env: Object.fromEntries(Object.entries(profile.environmentVariables).map(([key, value]) => [key, expand(value)])) }),
+        console: inputs.console,
+        ...(debugType !== 'mono' && { stopAtEntry: false }),
+        ...(preLaunchTask && { preLaunchTask }),
+    };
+}
+
+/**
  * The launch configuration of a project, from what was gathered: the Aspire extension's launch for an AppHost when it is
  * installed; the C# extension's `blazorwasm` for a Blazor WebAssembly app with a browser to debug its code in; else a launch of
  * the output by the framework's debugger (clr, mono, coreclr; a standalone WebAssembly app's development server through our
@@ -109,6 +186,10 @@ export function launchConfigurationFor(inputs: LaunchInputs): LaunchDecision {
     const { projectPath, workspacePath, name, preLaunchTask, profile, framework, configuration, platform, blazor } = inputs;
     const chosen = { framework, configuration, platform, buildProperties: inputs.buildProperties ?? [] };
 
+    if (profile?.executable) {
+        return { config: executableLaunch(inputs, { ...profile, executable: profile.executable }), ...chosen, wasmWithoutVsdbg: false };
+    }
+
     if (inputs.isAppHost && inputs.aspireLauncher) {
         const config = aspireLaunchConfiguration({ name, program: workspacePathVariable(projectPath, workspacePath), profile, preLaunchTask });
         return { config, ...chosen, wasmWithoutVsdbg: false };
@@ -117,7 +198,8 @@ export function launchConfigurationFor(inputs: LaunchInputs): LaunchDecision {
     const program = workspacePathVariable(inputs.targetPath ?? projectPath, workspacePath);
     const debugType = debugTypeFor(framework, inputs.os);
     const projectDir = path.dirname(projectPath);
-    const cwd = `\${workspaceFolder}/${path.relative(workspacePath, projectDir)}`;
+    // "/" also on Windows, like program: a launch.json in the repository reads the same on every system
+    const cwd = `\${workspaceFolder}/${path.relative(workspacePath, projectDir).split(path.sep).join('/')}`;
     const kind = debugType === 'coreclr' ? blazor?.kind : undefined;
 
     if (kind && blazor && debugsBrowser(blazor)) {

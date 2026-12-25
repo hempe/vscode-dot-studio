@@ -36,13 +36,13 @@ export class PanelWebview {
         h2 { font-size: 1.1em; font-weight: 600; margin: 4px 0 8px; }
         .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
         .toolbar input { flex: 1; }
-        input[type=text], select {
+        input[type=text], input[type=number], select {
             background: var(--vscode-input-background); color: var(--vscode-input-foreground);
             border: 1px solid var(--vscode-input-border, var(--vscode-dropdown-border, transparent));
             padding: 4px 6px; font: inherit; border-radius: 2px; box-sizing: border-box;
         }
         select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); }
-        input[type=text]:focus, select:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+        input[type=text]:focus, input[type=number]:focus, select:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
         .layout { display: flex; gap: 16px; min-height: 0; }
         .templates { flex: 1 1 60%; max-height: 55vh; overflow-y: auto; border: 1px solid var(--vscode-panel-border); }
         .details { flex: 1 1 40%; }

@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 import { buildErrorRows, MISCELLANEOUS_FILES, summarizeErrorList } from '../../../../services/diagnostics/errorList';
 import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
@@ -7,7 +8,12 @@ const root = path.resolve('/repo');
 const p = (...parts: string[]) => path.join(root, ...parts);
 
 const diag = (severity: ListedSeverity, line: number, character = 0, code = 'X1'): ListedDiagnostic =>
-    ({ severity, message: `${severity} at ${line}`, code, range: { start: { line, character } } }) as ListedDiagnostic;
+    (({
+        severity,
+        message: `${severity} at ${line}`,
+        code,
+        range: { start: { line, character } }
+    }) as ListedDiagnostic);
 
 const files = (entries: Record<string, ListedDiagnostic[]>) =>
     new Map<string, FileDiagnostics>(Object.entries(entries).map(([file, diagnostics]) =>
@@ -61,22 +67,22 @@ describe('buildErrorRows on Windows (path.win32, process.platform win32)', () =>
         rollup: typeof import('../../../../services/diagnostics/diagnosticsRollup');
     };
     /** errorList.ts and diagnosticsRollup.ts loaded with Windows' path module, as the extension runs there */
-    const onWindows = <T>(fn: (modules: Modules) => T): T => {
+    const onWindows = async <T>(fn: (modules: Modules) => T): Promise<T> => {
         const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
         Object.defineProperty(process, 'platform', { value: 'win32' });
         try {
-            let result: T | undefined;
-            jest.isolateModules(() => {
-                jest.doMock('path', () => jest.requireActual<typeof import('path')>('path').win32);
-                result = fn({
-                    errorList: jest.requireActual('../../../../services/diagnostics/errorList'),
-                    rollup: jest.requireActual('../../../../services/diagnostics/diagnosticsRollup'),
-                });
+            vi.resetModules();
+            vi.doMock('path', async () => {
+                const { win32 } = await vi.importActual<typeof import('path')>('path');
+                return { ...win32, default: win32 };
             });
-            return result as T;
+            return fn({
+                errorList: await import('../../../../services/diagnostics/errorList'),
+                rollup: await import('../../../../services/diagnostics/diagnosticsRollup'),
+            });
         } finally {
             Object.defineProperty(process, 'platform', platform);
-            jest.dontMock('path');
+            vi.doUnmock('path');
         }
     };
     const project = { name: 'Shop.Core', path: 'C:\\Users\\runneradmin\\AppData\\Local\\Temp\\ws\\Contoso\\src\\Shop.Core\\Shop.Core.csproj' };
@@ -87,12 +93,12 @@ describe('buildErrorRows on Windows (path.win32, process.platform win32)', () =>
         ['the drive letter in lower case, as VS Code writes fsPath', 'c:\\Users\\runneradmin\\AppData\\Local\\Temp\\ws\\Contoso\\src\\Shop.Core\\Orders\\Order.cs'],
         ['other casing of the folders', 'C:\\USERS\\RunnerAdmin\\AppData\\Local\\Temp\\ws\\Contoso\\src\\shop.core\\Orders\\Order.cs'],
         ['forward slashes', 'C:/Users/runneradmin/AppData/Local/Temp/ws/Contoso/src/Shop.Core/Orders/Order.cs'],
-    ])('a build message in the project is listed under it whatever the spelling of its path: %s', (_, fsPath) => {
-        const [row] = rowsFor(fsPath);
+    ])('a build message in the project is listed under it whatever the spelling of its path: %s', async (_, fsPath) => {
+        const [row] = await rowsFor(fsPath);
         expect([row.project, row.file.toLowerCase()]).toEqual(['Shop.Core', 'orders\\order.cs']);
     });
 
-    test('a path cut by a line break (only its end arrives) is Miscellaneous Files, as the Windows check showed', () => {
-        expect(rowsFor('\\Order.cs')[0].project).toBe(MISCELLANEOUS_FILES);
+    test('a path cut by a line break (only its end arrives) is Miscellaneous Files, as the Windows check showed', async () => {
+        expect((await rowsFor('\\Order.cs'))[0].project).toBe(MISCELLANEOUS_FILES);
     });
 });

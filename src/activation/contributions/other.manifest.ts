@@ -16,6 +16,8 @@ export const otherManifests = {
     },
     code: {
         'shinobi.codeCleanup.file': { title: 'Code Cleanup', category: '.NET' },
+        'shinobi.editor.pasteJsonAsClasses': { title: 'Paste JSON As Classes', category: '.NET' },
+        'shinobi.editor.pasteXmlAsClasses': { title: 'Paste XML As Classes', category: '.NET' },
         'shinobi.renameSymbol': { title: 'Rename Symbol (and Offer to Rename the File)', category: '.NET', registeredIn: 'src/services/code/renameSync.ts' },
     },
     templates: {
@@ -34,6 +36,10 @@ export const otherManifests = {
         'shinobi.refactor.moveTypeNamespace': { title: 'Move Type to Namespace...', category: '.NET' },
         'shinobi.refactor.changeSignature': { title: 'Change Signature...', category: '.NET' },
         'shinobi.refactor.extractSuperclass': { title: 'Extract Superclass...', category: '.NET' },
+        'shinobi.generateTypeScriptInterface': { title: 'Generate TypeScript Interface', category: '.NET' },
+    },
+    support: {
+        'shinobi.reportIssue': { title: 'Report Issue...', category: '.NET' },
     },
     diagnostics: {
         'shinobi.errorList.show': { title: 'Show Error List', category: '.NET' },

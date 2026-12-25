@@ -1,4 +1,6 @@
 // The Configuration Manager tab on the host: what its messages change in the solution file, and the grid it sends back
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,12 +10,12 @@ type Listener = (value: any) => any;
 interface FakePanel {
     title: string;
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
-const mockShowInformationMessage = jest.fn();
+const mockShowInformationMessage = vi.fn();
 const mockListeners: Record<string, Listener[]> = {};
 const mockOn = (name: string) => (listener: Listener) => {
     (mockListeners[name] ??= []).push(listener);
@@ -24,7 +26,7 @@ const listening = (name: string) => (mockListeners[name] ?? []).length;
 /** The types of the messages the panel sent */
 const types = () => panel().posted.map(message => message.type);
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -32,7 +34,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -49,10 +51,12 @@ jest.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
-}), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
-const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn(), renamed: jest.fn(), renamedPlatform: jest.fn() };
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+    // no open documents (the code reads `vscode.workspace?.textDocuments`)
+    workspace: undefined,
+}));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: vi.fn(), setPlatform: vi.fn(), renamed: vi.fn(), renamedPlatform: vi.fn() };
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
         get active() { return mockBuild.active; },
         get activePlatform() { return mockBuild.activePlatform; },
@@ -64,7 +68,7 @@ jest.mock('../../../../services/build/buildConfiguration', () => ({
     },
 }));
 let mockSolution: any;
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         onDidChangeActiveSolution: (listener: Listener) => mockOn('activeSolution')(listener),
@@ -100,7 +104,7 @@ function fakeSolution(name: string, text = SLNX) {
         text,
         configurationProjects: refs,
         get configurationModel() { return readConfigurationModel('slnx', solution.text, refs); },
-        editSolutionText: jest.fn(async (edit: (content: string, type: 'sln' | 'slnx') => string) => {
+        editSolutionText: vi.fn(async (edit: (content: string, type: 'sln' | 'slnx') => string) => {
             solution.text = edit(solution.text, 'slnx');
         }),
         onDidChange: (listener: Listener) => mockOn(`solution:${name}`)(listener),
@@ -111,7 +115,7 @@ function fakeSolution(name: string, text = SLNX) {
 const panel = () => mockPanels[mockPanels.length - 1];
 const lastState = () => [...panel().posted].reverse().find(message => message.type === 'state')?.state;
 
-beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'configuration-manager-'));
     fs.mkdirSync(path.join(root, 'App'));
@@ -120,7 +124,7 @@ beforeEach(() => {
     mockSolution = fakeSolution('Shop');
     mockBuild.active = 'Debug';
     mockBuild.activePlatform = 'Any CPU';
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 afterEach(() => {
     mockPanels.forEach(open => open.dispose());
@@ -238,7 +242,7 @@ describe('Configuration Manager tab', () => {
     });
 
     it('shows the unchanged grid without an error when saving a temporary solution is cancelled', async () => {
-        mockSolution.editSolutionText = jest.fn(async () => { throw new SaveCancelledError(); });
+        mockSolution.editSolutionText = vi.fn(async () => { throw new SaveCancelledError(); });
         ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addConfiguration', name: 'Staging' });
         await waitFor(() => expect(types()).toEqual(['state']));

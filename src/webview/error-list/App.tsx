@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ERROR_LIST_ROW_SECTION, ErrorListFilter, ErrorListMessage, ErrorListRequest, ErrorListRow, ErrorListRowContext, ErrorListSummary } from '../../types/errorList';
 import { t } from '../shared/i18n';
 import { useHostMessages } from '../shared/useHostMessages';
+import { useRovingTabIndex } from '../shared/rovingFocus';
 import { messageParts, rowsAsText } from './errorListText';
 
 export interface ErrorListApi {
@@ -134,8 +135,15 @@ const Link: React.FC<{ url: string; api: ErrorListApi; children: React.ReactNode
     </a>
 );
 
+/** The chip and the empty list's text when the list is narrowed to one severity of a node (the Solution Explorer hint's count link, #93) */
+const SCOPED: Record<ErrorListRow['severity'], { chip(scope: string): string; none(scope: string): string }> = {
+    error: { chip: scope => t('Errors in {0}', scope), none: scope => t('No errors in {0}.', scope) },
+    warning: { chip: scope => t('Warnings in {0}', scope), none: scope => t('No warnings in {0}.', scope) },
+    info: { chip: scope => t('Messages in {0}', scope), none: scope => t('No messages in {0}.', scope) },
+};
+
 export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
-    const [data, setData] = useState<{ rows: ErrorListRow[]; filter: ErrorListFilter; summary: ErrorListSummary; hasSolution: boolean; scope?: string }>();
+    const [data, setData] = useState<{ rows: ErrorListRow[]; filter: ErrorListFilter; summary: ErrorListSummary; hasSolution: boolean; scope?: string; scopeSeverity?: ErrorListRow['severity'] }>();
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState<{ column: Column; descending: boolean }>();
     /** Widths the user dragged the column borders to, in px; the others keep their default */
@@ -143,9 +151,13 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     const [excluded, setExcluded] = useState<Partial<Record<FilterColumn, Set<string>>>>({});
     /** The rows shown, for Copy (read by the listeners, which are added once) */
     const rowsRef = useRef<ErrorListRow[]>([]);
+    /** The rows are one Tab stop (the current row; its links after it), Up/Down/Home/End/Page Up/Page Down move between them (#202) */
+    const body = useRef<HTMLTableSectionElement>(null);
+    const rowKeys = useRovingTabIndex(body, { items: 'tr.row', innerControls: true });
 
     useHostMessages<ErrorListMessage>({
-        rows: ({ rows, filter, summary, hasSolution, scope }) => setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) }),
+        rows: ({ rows, filter, summary, hasSolution, scope, scopeSeverity }) =>
+            setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}), ...(scopeSeverity ? { scopeSeverity } : {}) }),
         copy: ({ rowId }) => {
             // Copy of the context menu: the selected text, or else the row it was opened on (from a key: the focused row)
             const text = selectedText();
@@ -218,24 +230,19 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
         const { [column]: _removed, ...rest } = current;
         return rest;
     });
-    /** Enter opens the row's place; Up and Down move to the row before or after (Home and End: the first and last), as in a list */
+    /** Enter opens the row's place (the list's keys move between the rows: `rowKeys`) */
     const rowKey = (e: React.KeyboardEvent<HTMLTableRowElement>, row: ErrorListRow) => {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && e.target === e.currentTarget) {
             open(row);
-            return;
-        }
-        const target = e.key === 'ArrowDown' ? e.currentTarget.nextElementSibling : e.key === 'ArrowUp' ? e.currentTarget.previousElementSibling
-            : e.key === 'Home' ? e.currentTarget.parentElement?.firstElementChild : e.key === 'End' ? e.currentTarget.parentElement?.lastElementChild : undefined;
-        if (target instanceof HTMLElement && e.target === e.currentTarget) {
-            e.preventDefault();
-            target.focus();
         }
     };
     const sortBy = (column: Column) => setSort(current => current?.column === column ? { column, descending: !current.descending } : { column, descending: false });
 
     const hiddenBySeverity = data.rows.filter(row => !filter[SHOWN[row.severity]]).length;
     const empty = data.rows.length === 0
-        ? data.scope !== undefined ? t('No errors, warnings or messages in {0}.', data.scope) : t('No errors, warnings or messages. Build the solution to check every file.')
+        ? data.scope !== undefined
+            ? data.scopeSeverity ? SCOPED[data.scopeSeverity].none(data.scope) : t('No errors, warnings or messages in {0}.', data.scope)
+            : t('No errors, warnings or messages. Build the solution to check every file.')
         : rows.length === 0
             ? hiddenBySeverity === data.rows.length
                 ? (hiddenBySeverity === 1 ? t('{0} entry hidden by the toggles.', hiddenBySeverity) : t('{0} entries hidden by the toggles.', hiddenBySeverity))
@@ -250,7 +257,7 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
                 {toggle('infos', 'info', t(summary.infos === 1 ? '{0} Message' : '{0} Messages', summary.infos), 'Message')}
                 {data.scope !== undefined && (
                     <button className="toggle scope" onClick={() => api.postMessage({ type: 'clearScope' })} title={t('Show the whole solution again')}>
-                        {data.scope}<span className="codicon codicon-close" />
+                        {data.scopeSeverity ? SCOPED[data.scopeSeverity].chip(data.scope) : data.scope}<span className="codicon codicon-close" />
                     </button>
                 )}
                 <span className="search">
@@ -278,9 +285,9 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
                         ))}
                     </tr>
                 </thead>
-                <tbody>
+                <tbody ref={body} onKeyDown={rowKeys}>
                     {rows.map(row => (
-                        <tr key={row.id} className="row" tabIndex={0} data-row-id={row.id} data-vscode-context={rowContext(row)}
+                        <tr key={row.id} className="row" data-row-id={row.id} data-vscode-context={rowContext(row)}
                             onDoubleClick={() => open(row)} onKeyDown={e => rowKey(e, row)} onContextMenu={contextMenu}>
                             <td><span className={`codicon codicon-${ICONS[row.severity]} ${row.severity}`} role="img" aria-label={SEVERITY_NAMES[row.severity]()} /></td>
                             <td>{row.code && row.codeUrl ? <Link url={row.codeUrl} api={api}>{row.code}</Link> : row.code}</td>

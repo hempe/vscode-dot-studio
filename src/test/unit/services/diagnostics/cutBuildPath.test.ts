@@ -1,4 +1,5 @@
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
+import { describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 import { remapCutPaths, resolveCutPath, solutionFileIndex } from '../../../../services/diagnostics/cutBuildPath';
 

@@ -8,6 +8,7 @@ import { Checkbox } from './Checkbox';
 import { logger } from "../../shared/logger";
 import { versionLabel } from "../versionLabels";
 import { t } from '../../shared/i18n';
+import { isSelected, projectSelected, rowsOf, targetsOf, toggleTarget } from "../frameworkTargets";
 
 const log = logger('ProjectList');
 
@@ -75,14 +76,14 @@ export default function ProjectList({
     useEffect(() => {
         if (projects && projects.length > 0) {
             // If there's only one project, always auto-select it
-            if (projects.length === 1 && !selectedProjects.has(projects[0].path)) {
+            if (projects.length === 1 && !projectSelected(selectedProjects, projects[0].path)) {
                 log.debug('Auto-selecting single project:', projects[0].name);
                 setSelectedProjects(new Set([projects[0].path]));
             }
             // If opening from project context, auto-select the current project
             else if (projectPath) {
                 const currentProject = projects.find(p => p.path === projectPath);
-                if (currentProject && !selectedProjects.has(currentProject.path)) {
+                if (currentProject && !projectSelected(selectedProjects, currentProject.path)) {
                     log.debug('Auto-selecting current project:', currentProject.name);
                     setSelectedProjects(new Set([currentProject.path]));
                 }
@@ -103,29 +104,53 @@ export default function ProjectList({
                 // Use projects directly - no need to transform since they already have all needed info
                 const projectList = ensureArray(projects);
 
-                return projectList.map((project, idx) => (
+                return projectList.map((project, idx) => {
+                    const rows = rowsOf(selectedPackage, project);
+                    const separator = idx < projectList.length - 1 ? '1px solid var(--vscode-panel-border)' : 'none';
+                    if (rows) {
+                        // A multi-targeted project that references the package per framework: a line per framework row (#116)
+                        const targets = targetsOf(selectedPackage, [project]);
+                        return (
+                            <div key={idx} style={{ padding: '8px 0', borderBottom: separator }}>
+                                <div style={{ fontSize: '13px' }}>{project.name}</div>
+                                {targets.map(target => (
+                                    <div key={target.key} style={{ display: 'flex', alignItems: 'center', padding: '4px 0 0 16px' }}>
+                                        <Checkbox
+                                            checked={isSelected(target, selectedProjects)}
+                                            aria-label={`${project.name}, ${target.frameworks!.join(', ')}`}
+                                            disabled={initializing}
+                                            onChange={() => {
+                                                if (!initializing) {
+                                                    setSelectedProjects(toggleTarget(selectedPackage, projects, selectedProjects, target));
+                                                }
+                                            }}
+                                        />
+                                        <div style={{ marginLeft: '8px', flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <div style={{ fontSize: '12px' }}>{target.frameworks!.join(', ')}</div>
+                                            <div style={{ fontSize: '11px', color: 'var(--vscode-descriptionForeground)', marginLeft: '8px', flexShrink: 0 }}>
+                                                {target.version ? versionText(target.version, versionLabel({ currentVersion: target.version })) : t('Not installed')}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        );
+                    }
+                    return (
                     <div key={idx} style={{
                         display: 'flex',
                         alignItems: 'center',
                         padding: '8px 0',
-                        borderBottom: idx < projectList.length - 1
-                            ? '1px solid var(--vscode-panel-border)'
-                            : 'none'
+                        borderBottom: separator
                     }}>
                         {projectList.length > 1 && (
                             <Checkbox
-                                checked={selectedProjects.has(project.path)}
+                                checked={projectSelected(selectedProjects, project.path)}
                                 aria-label={project.name}
                                 disabled={initializing || (projectPath === project.path)}
                                 onChange={() => {
                                     if (!initializing && projectPath !== project.path) {
-                                        const newSelected = new Set(selectedProjects);
-                                        if (newSelected.has(project.path)) {
-                                            newSelected.delete(project.path);
-                                        } else {
-                                            newSelected.add(project.path);
-                                        }
-                                        setSelectedProjects(newSelected);
+                                        setSelectedProjects(toggleTarget(selectedPackage, projects, selectedProjects, targetsOf(selectedPackage, [project])[0]));
                                     }
                                 }}
                             />
@@ -165,7 +190,8 @@ export default function ProjectList({
                             </div>
                         </div>
                     </div>
-                ));
+                    );
+                });
             })()}
         </div>
     );

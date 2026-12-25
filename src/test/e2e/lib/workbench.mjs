@@ -33,10 +33,78 @@ export async function closeActiveEditor(win) {
     await win.waitForTimeout(300);
 }
 
+/** Whether a webview (a Properties tab, the NuGet manager, the Solution Explorer: an iframe) holds the focus */
+export const focusInWebview = win => win.evaluate(() => {
+    const active = document.activeElement;
+    return active?.tagName === 'IFRAME' || !!active?.closest('.webview');
+}).catch(() => false);
+
+/**
+ * The keyboard focus out of a webview, back to the workbench, with a real click on an empty spot of the status bar (else of the side
+ * bar's title, else of the title bar's menu row). Not element.focus(): on Windows the webview's frame (a frame of its own process) keeps
+ * the keyboard after a focus() in the workbench, so Ctrl+Shift+P and Ctrl+P went to the Properties page and never opened the palette
+ * (CI 51767174280, chain 5.6-5.10 and 5.22). True when it clicked.
+ */
+export async function freeFocus(win) {
+    const spot = await win.evaluate(() => {
+        const free = (part, avoid) => {
+            const box = part?.getBoundingClientRect();
+            if (!box || box.width < 20 || box.height < 4) return undefined;
+            const taken = [...part.querySelectorAll(avoid)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+            const y = box.top + box.height / 2;
+            const middle = box.left + box.width / 2;
+            for (let d = 0; d < box.width / 2 - 4; d += 8) {
+                for (const x of [middle - d, middle + d]) if (!taken.some(r => x >= r.left - 2 && x <= r.right + 2)) return { x, y };
+            }
+            return undefined;
+        };
+        return free(document.querySelector('.part.statusbar'), '.statusbar-item')
+            ?? free(document.querySelector('.part.sidebar .composite.title'), '.title-actions, .action-item')
+            ?? free(document.querySelector('.part.titlebar'), '.menubar, .command-center, .action-item, .window-controls-container, .titlebar-left > *');
+    }).catch(() => undefined);
+    if (!spot) return false;
+    await win.mouse.click(spot.x, spot.y);
+    return true;
+}
+
+/**
+ * Opens the command palette (`Control+Shift+p`) or Quick Open (`Control+p`) and returns its widget, with the focus in its input. A
+ * webview's focus freed first (freeFocus); when the key still opens nothing, once more after freeFocus, then the title bar's command
+ * center (a click opens Quick Open; '>' makes it the palette). No extra work when the workbench has the focus and the key opens it.
+ */
+export async function openQuickInput(win, key = 'Control+Shift+p') {
+    const widget = win.locator('.quick-input-widget');
+    const input = widget.locator('.quick-input-box input').first();
+    const shown = seconds => widget.waitFor({ state: 'visible', timeout: seconds * 1000 }).then(() => true, () => false);
+    const trapped = await focusInWebview(win);
+    if (trapped) await freeFocus(win);
+    let how = 'key';
+    await win.keyboard.press(key);
+    if (!await shown(trapped ? 3 : 5)) {
+        how = 'key after freeing the focus';
+        await win.keyboard.press('Escape');
+        await freeFocus(win);
+        await win.keyboard.press(key);
+        if (!await shown(3)) {
+            how = 'the command center';
+            const center = win.locator('.part.titlebar .command-center .action-item, .part.titlebar .command-center').first();
+            await center.click({ timeout: 5000 });
+            if (!await shown(4)) throw new Error(`${key} opened no quick input (the focus in ${await win.evaluate(() => document.activeElement?.className || document.activeElement?.tagName).catch(() => '?')})`);
+            // the command center opens Quick Open: '>' makes it the palette
+            if (/shift/i.test(key)) await input.fill('>');
+        }
+    }
+    // the input really has the keyboard (on Windows the workbench focusing it did not take the keys from a webview's frame): a click into it
+    if (trapped || how !== 'key') {
+        await input.click({ timeout: 5000 }).catch(() => {});
+        console.log(`      ${key}: the focus was in a webview; opened by ${how}`);
+    }
+    return widget;
+}
+
 /** Runs a command from the palette by its title (typed, then the first match) */
 export async function runCommand(win, title) {
-    await win.keyboard.press('Control+Shift+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+    await openQuickInput(win, 'Control+Shift+p');
     // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
     await win.mouse.move(1, 1);
     await win.keyboard.type(title);
@@ -51,6 +119,35 @@ export async function runCommand(win, title) {
         await win.waitForTimeout(250);
     }
     await win.keyboard.press('Enter');
+}
+
+/** Opens a file of the workspace by its name with Quick Open (Ctrl+P) and waits until its tab is the active one; true when it did.
+ *  Tried again up to three times: right after the start the file search can have no row yet and Enter opened nothing (Linux 2026-12-25),
+ *  and Ctrl+P pressed while a webview had the focus could get lost (Windows CI run 51772376010, check-nuget-in-project-files: no editor). */
+export async function openFileByName(win, name, attempts = 3) {
+    const until = async (fn, seconds) => {
+        for (let i = 0; i < seconds * 4; i++) {
+            if (await Promise.resolve().then(fn).catch(() => false)) return true;
+            await win.waitForTimeout(250);
+        }
+        return false;
+    };
+    const active = async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }))?.trim() === name;
+    const widget = win.locator('.quick-input-widget');
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        // Again: the focus out of a webview first (the Solution Explorer's took it after a settings change, and Ctrl+P never opened
+        // Quick Open, Linux 2026-12-25): a click on the editor area
+        if (attempt > 0) await win.locator('.part.editor').first().click({ position: { x: 5, y: 5 }, timeout: 3000 }).catch(() => {});
+        await win.keyboard.press('Escape');
+        await win.keyboard.press('Control+p');
+        if (!await widget.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) continue;
+        await win.mouse.move(1, 1);
+        await win.keyboard.type(name);
+        await until(async () => (await widget.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
+        await win.keyboard.press('Enter');
+        if (await until(active, 15)) return true;
+    }
+    return false;
 }
 
 /** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait */
@@ -137,6 +234,29 @@ export async function waitForToast(win, pattern, seconds = 30) {
         await win.waitForTimeout(500);
     }
     return undefined;
+}
+
+/** Waits for a notification whose text matches: its toast, or its row in the notification center, where a toast goes when it hides
+ *  (an information toast after some seconds) or when more than three come at once (a cold start: the C# extension's own messages).
+ *  The center is looked at every 10 s and at the end, and closed again when the notification is not there. Returns the toast or row (its
+ *  buttons are `.monaco-button` in both), or undefined. */
+export async function waitForNotification(win, pattern, seconds = 60) {
+    const deadline = Date.now() + seconds * 1000;
+    let nextCenter = Date.now() + 10000;
+    for (;;) {
+        const toast = win.locator('.notification-toast').filter({ hasText: pattern }).first();
+        if (await toast.count()) return toast;
+        const last = Date.now() >= deadline;
+        if (last || Date.now() >= nextCenter) {
+            nextCenter = Date.now() + 10000;
+            await runCommand(win, 'Notifications: Show Notifications');
+            const item = win.locator('.notifications-center .notification-list-item').filter({ hasText: pattern }).first();
+            if (await item.waitFor({ timeout: 2000 }).then(() => true, () => false)) return item;
+            await runCommand(win, 'Notifications: Hide Notifications').catch(() => win.keyboard.press('Escape'));
+        }
+        if (last) return undefined;
+        await win.waitForTimeout(500);
+    }
 }
 
 /** Closes every notification toast */

@@ -1,4 +1,6 @@
 // form-action and base-uri do not fall back to default-src: every HTML shell has to name them (review A3-7)
+import { describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -31,8 +33,8 @@ describe('Content-Security-Policy of the NuGet manager', () => {
 });
 
 describe('nonce of the webview shells', () => {
-    it('is random per page and long enough to be unguessable', () => {
-        const { getNonce } = require('../../../webview/providers/views/nonce');
+    it('is random per page and long enough to be unguessable', async () => {
+        const { getNonce } = (await import('../../../webview/providers/views/nonce'));
         const nonces = new Set(Array.from({ length: 50 }, () => getNonce()));
         expect(nonces.size).toBe(50);
         for (const nonce of nonces) {
@@ -42,61 +44,57 @@ describe('nonce of the webview shells', () => {
 });
 
 describe('layout of the Solution Explorer shell', () => {
-    it('gives the React root the height of the view, so the explorer fills it and a toolbar menu is not cut off', () => {
-        jest.isolateModules(() => {
-            jest.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) } }), { virtual: true });
-            const { SolutionWebView } = require('../../../webview/providers/views/SolutionWebview');
-            const html = SolutionWebView.getHtmlForWebview({}, { asWebviewUri: () => 'x', cspSource: 'c' }) as string;
-            expect(html).toMatch(/#root\s*\{[^}]*height:\s*100%/);
-        });
+    it('gives the React root the height of the view, so the explorer fills it and a toolbar menu is not cut off', async () => {
+        vi.resetModules();
+        vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) } }));
+        const { SolutionWebView } = (await import('../../../webview/providers/views/SolutionWebview'));
+        const html = SolutionWebView.getHtmlForWebview({} as never, { asWebviewUri: () => 'x', cspSource: 'c' } as never) as string;
+        expect(html).toMatch(/#root\s*\{[^}]*height:\s*100%/);
     });
 });
 
 describe('colours of the NuGet manager and .NET Tools shell', () => {
-    it.each(['packages', 'tools'])('the %s page takes text, background and font from the theme, not the browser defaults', view => {
-        jest.isolateModules(() => {
-            jest.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
-            const { NuGetWebview } = require('../../../webview/providers/views/NuGetWebview');
-            const html = NuGetWebview.getHtmlForWebview({}, { asWebviewUri: () => 'x', cspSource: 'c' }, false, view) as string;
-            const body = /\bbody\s*\{([^}]*)\}/.exec(html)?.[1] ?? '';
-            expect(body).toMatch(/(^|[;\s])color:\s*var\(--vscode-foreground, var\(--vscode-editor-foreground\)\)/);
-            expect(body).toMatch(/background-color:\s*var\(--vscode-editor-background\)/);
-            expect(body).toMatch(/font-family:\s*var\(--vscode-font-family\)/);
-            // vscrui's tabs and the plain buttons and inputs take the page's colour
-            expect(html).toMatch(/button,\s*input,\s*select,\s*textarea\s*\{[^}]*color:\s*inherit/);
-            // vscrui's Panels colours everything in it with the badge's text colour (black in themes with a light badge, such as
-            // Fili.VSCode2026 Dark): the page's colour instead, with a rule that wins over the class styled-components adds later
-            expect(html).toMatch(/body \.vscrui-panels\s*\{[^}]*color:\s*var\(--vscode-foreground, var\(--vscode-editor-foreground\)\)/);
-        });
+    it.each(['packages', 'tools'])('the %s page takes text, background and font from the theme, not the browser defaults', async view => {
+        vi.resetModules();
+        vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) }, l10n: { t: (m: string) => m }, env: { language: 'en' } }));
+        const { NuGetWebview } = (await import('../../../webview/providers/views/NuGetWebview'));
+        const html = NuGetWebview.getHtmlForWebview({} as never, { asWebviewUri: () => 'x', cspSource: 'c' } as never, false, view as 'packages' | 'tools') as string;
+        const body = /\bbody\s*\{([^}]*)\}/.exec(html)?.[1] ?? '';
+        expect(body).toMatch(/(^|[;\s])color:\s*var\(--vscode-foreground, var\(--vscode-editor-foreground\)\)/);
+        expect(body).toMatch(/background-color:\s*var\(--vscode-editor-background\)/);
+        expect(body).toMatch(/font-family:\s*var\(--vscode-font-family\)/);
+        // vscrui's tabs and the plain buttons and inputs take the page's colour
+        expect(html).toMatch(/button,\s*input,\s*select,\s*textarea\s*\{[^}]*color:\s*inherit/);
+        // vscrui's Panels colours everything in it with the badge's text colour (black in themes with a light badge, such as
+        // Fili.VSCode2026 Dark): the page's colour instead, with a rule that wins over the class styled-components adds later
+        expect(html).toMatch(/body \.vscrui-panels\s*\{[^}]*color:\s*var\(--vscode-foreground, var\(--vscode-editor-foreground\)\)/);
     });
 });
 
 describe('hover of the Solution Explorer toolbar', () => {
-    it('has hover rules for its buttons in the shell and for the menu items in the menu component', () => {
-        jest.isolateModules(() => {
-            jest.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) } }), { virtual: true });
-            const { SolutionWebView } = require('../../../webview/providers/views/SolutionWebview');
-            const html = SolutionWebView.getHtmlForWebview({}, { asWebviewUri: () => 'x', cspSource: 'c' }) as string;
-            expect(html).toMatch(/\.toolbar-button:hover\s*\{[^}]*toolbar-hoverBackground/);
-        });
+    it('has hover rules for its buttons in the shell and for the menu items in the menu component', async () => {
+        vi.resetModules();
+        vi.doMock('vscode', () => ({ Uri: { joinPath: () => ({}) } }));
+        const { SolutionWebView } = (await import('../../../webview/providers/views/SolutionWebview'));
+        const html = SolutionWebView.getHtmlForWebview({} as never, { asWebviewUri: () => 'x', cspSource: 'c' } as never) as string;
+        expect(html).toMatch(/\.toolbar-button:hover\s*\{[^}]*toolbar-hoverBackground/);
         const source = fs.readFileSync(path.join(root, 'webview/shared/MenuButton.tsx'), 'utf8');
         expect(source).toMatch(/\.shinobi-menu-item:hover[^{]*\{[^}]*list-hoverBackground/);
     });
 });
 
 describe('the form shell (template wizards, scaffolding, Publish)', () => {
-    const html = (bundle?: string, codicons?: boolean) => {
+    const html = async (bundle?: string, codicons?: boolean) => {
         let result = '';
-        jest.isolateModules(() => {
-            jest.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }), { virtual: true });
-            const { PanelWebview } = require('../../../webview/providers/views/PanelWebview');
-            result = PanelWebview.getHtmlForWebview({}, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' }, 'T', bundle, codicons) as string;
-        });
+        vi.resetModules();
+        vi.doMock('vscode', () => ({ Uri: { joinPath: (_base: unknown, ...parts: string[]) => parts.join('/') }, l10n: { t: (m: string) => m }, env: { language: 'en' } }));
+        const { PanelWebview } = (await import('../../../webview/providers/views/PanelWebview'));
+        result = PanelWebview.getHtmlForWebview({} as never, { asWebviewUri: (uri: string) => `res:${uri}`, cspSource: 'c' } as never, 'T', bundle, codicons) as string;
         return result;
     };
 
-    it('takes text, background and font from the theme, not the browser defaults', () => {
-        const page = html();
+    it('takes text, background and font from the theme, not the browser defaults', async () => {
+        const page = await html();
         const body = /\bbody\s*\{([^}]*)\}/.exec(page)?.[1] ?? '';
         expect(body).toMatch(/(^|[;\s])color:\s*var\(--vscode-foreground\)/);
         expect(body).toMatch(/background-color:\s*var\(--vscode-editor-background\)/);
@@ -104,8 +102,8 @@ describe('the form shell (template wizards, scaffolding, Publish)', () => {
         expect(page).toMatch(/button,\s*input,\s*select,\s*textarea\s*\{[^}]*color:\s*inherit/);
     });
 
-    it('loads the codicons only for a view that asks (the scaffolding wizard\'s icons)', () => {
-        expect(html('scaffold-wizard', true)).toContain('res:out/webview/codicons/codicon.css');
-        expect(html()).not.toContain('codicon.css');
+    it('loads the codicons only for a view that asks (the scaffolding wizard\'s icons)', async () => {
+        expect(await html('scaffold-wizard', true)).toContain('res:out/webview/codicons/codicon.css');
+        expect(await html()).not.toContain('codicon.css');
     });
 });

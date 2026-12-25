@@ -94,6 +94,24 @@ export declare type ToolbarStateCmd = {
 }
 
 /** What the Solution Explorer's webview is sent */
+/** Recent Projects and Solutions, pinned ones first, then newest first: the Solution Explorer lists them while no solution is open */
+export declare type RecentSolutionsCmd = {
+    readonly type: 'recentSolutions',
+    readonly payload: {
+        readonly items: readonly RecentSolutionItem[]
+    }
+}
+
+export interface RecentSolutionItem {
+    /** The file: what `openRecentSolution` sends back */
+    readonly path: string
+    /** Its name and the folder it is in, as shown */
+    readonly name: string
+    readonly folder: string
+    /** Pinned to the top (Visual Studio's start window): listed first */
+    readonly pinned: boolean
+}
+
 export declare type SolutionUiCmd =
     ErrorCmd |
     HideLoadingCmd |
@@ -106,4 +124,5 @@ export declare type SolutionUiCmd =
     SelectNodeCmd |
     DiagnosticsCmd |
     IconThemeCmd |
-    ToolbarStateCmd;
+    ToolbarStateCmd |
+    RecentSolutionsCmd;

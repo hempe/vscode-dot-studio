@@ -1,5 +1,7 @@
 // The solution whose file was deleted and stayed gone closes; when the file comes back (a checkout of a branch that has it),
 // it opens again through SolutionService, once, also when several watcher events report it
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +10,7 @@ import { setImmediate as realImmediate } from 'timers';
 type Handler = () => unknown;
 const watchers: Array<{ pattern: unknown; remove: Handler[] }> = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -36,7 +38,7 @@ jest.mock('vscode', () => {
         },
         window: { showErrorMessage: async () => undefined, showWarningMessage: async () => undefined },
     };
-}, { virtual: true });
+});
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { FILE_GONE_MS } from '../../../../core/fileGone';
@@ -60,7 +62,7 @@ describe('SolutionService and a deleted solution file', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         SolutionService.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
     });
@@ -68,12 +70,12 @@ describe('SolutionService and a deleted solution file', () => {
     const openThenLose = async () => {
         const first = await SolutionService.openSolution(file);
         expect(first).not.toBeNull();
-        jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
         fs.rmSync(file);
         solutionWatchers()[0].remove.forEach(handler => handler());
-        jest.advanceTimersByTime(FILE_GONE_MS);
+        vi.advanceTimersByTime(FILE_GONE_MS);
         await settle();
-        jest.useRealTimers();
+        vi.useRealTimers();
         return first!;
     };
 

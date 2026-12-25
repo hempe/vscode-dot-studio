@@ -1,13 +1,19 @@
 // Helpers the chapters and side tours share: the Solution Explorer's rows, capture.sh's start of a scene (the tree collapsed, no editor,
 // no question left open), Quick Open, the wizards' template search. Everything through `ctx` (no lib.mjs or Playwright import: list-ids.mjs
-// imports the chapters under jest).
+// imports the chapters under Vitest).
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { appFramework, writtenFramework } from '../frameworks.mjs';
 import { ownHomeEnv } from './runner/fixtures.mjs';
 
-/** The names of the rows with a context (the tree's own element first, then the rows) */
-export const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
+/** The names of the rows with a context (the tree's own element first, then the rows); without the text only a screen reader gets (a
+ *  row's problems, ", 2 warnings", in a visually hidden span since the accessibility pass, #94) */
+export const names = tree => tree.locator('[data-vscode-context]').evaluateAll(list => list.map(e => {
+    let text = e.textContent ?? '';
+    for (const hidden of e.querySelectorAll('.visually-hidden')) text = text.replace(hidden.textContent ?? '', '');
+    return text.trim();
+}));
 /** The rows' names only (a row's text also has its icon: a C# file's is a glyph of the theme's icon font) */
 export const rowNames = async tree => (await tree.locator('.tree-node .node-name').allTextContents()).map(t => t.trim());
 export const focusedRow = async tree => (await tree.locator('.tree-node.focused .node-name').first().textContent({ timeout: 2000 }).catch(() => ''))?.trim();
@@ -48,6 +54,16 @@ export async function openToSrc(ctx, tree, root = 'Contoso') {
 }
 
 /**
+ * The focus back in the workbench when a webview tab holds it (found by P6: once a Properties webview has the focus, Ctrl+Shift+P no
+ * longer reaches the workbench, so every palette command after it timed out, CI 51715702485 5.3-5.10): a click on an empty spot of the
+ * status bar takes it (L.freeFocus). Does nothing while the workbench has the focus. L.runCommand and L.openQuickInput do this too.
+ */
+export async function unstick(ctx) {
+    // a real click (lib/workbench.mjs freeFocus): on Windows a focus() in the workbench left the keyboard in the webview (CI 51767174280)
+    if (await ctx.L.focusInWebview(ctx.win)) await ctx.L.freeFocus(ctx.win);
+}
+
+/**
  * capture.sh's scene_start and reset: a menu or question left open closed (Escape), every editor closed without saving, the
  * notifications cleared
  */
@@ -56,6 +72,8 @@ export async function fresh(ctx) {
     await win.keyboard.press('Escape');
     await win.keyboard.press('Escape');
     if (await win.locator('.tabs-container .tab').count() > 0) {
+        // a palette command: the focus out of a webview first (unstick)
+        await unstick(ctx);
         await L.runCommand(win, 'View: Close All Editors');
         const save = await L.modal(win, 2);
         if (save) await save.press(save.buttons.find(b => /Don't Save/i.test(b)) ?? save.buttons.at(-1));
@@ -68,8 +86,7 @@ export async function fresh(ctx) {
 export async function quickOpen(ctx, path) {
     const { win, L } = ctx;
     const name = path.split('/').pop();
-    await win.keyboard.press('Control+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+    await L.openQuickInput(win, 'Control+p');
     await win.keyboard.type(path);
     await L.pickQuick(win, new RegExp(`^${escapeRegExp(name)}\\b`), 15);
     const active = () => win.locator('.tabs-container .tab.active .label-name').first().textContent().then(t => t.trim(), () => '');
@@ -135,11 +152,38 @@ export async function csharpSettled(ctx, seconds = 240) {
  *  of the workspace does not turn it off */
 export const doNotDisturb = async ctx => await ctx.win.locator('.part.statusbar [class*="codicon-bell-slash"]').count() > 0;
 
+/** The framework the copies target (frameworks.mjs: net10.0 as the sample is written, or PW_TFM / the SDK's own; asked when a step runs) */
+export const tfm = () => appFramework();
+/** A project's Debug output: `src/Shop.Web/bin/Debug/<tfm>/Shop.Web.dll` */
+export const debugOutput = (folder, name) => `${folder}/bin/Debug/${tfm()}/${name}.dll`;
+
+/**
+ * A file of the sample (scripts/screenshots/sample) as the workspace copy has it: project, MSBuild and JSON files retargeted to tfm(), as
+ * prepareWorkspace's retarget() wrote them (frameworks.mjs); the text a step writes back or compares with ("as in the sample")
+ */
+export function sampleText(ctx, path) {
+    const text = readFileSync(join(ctx.L.repo, 'scripts/screenshots/sample', path), 'utf8');
+    return /\.(csproj|fsproj|vbproj|props|targets|json|slnx|sln)$/i.test(path) ? text.replaceAll(writtenFramework, tfm()) : text;
+}
+
 /** Contoso's outputs of a Debug build, one per project */
-export const CONTOSO_OUTPUTS = [
-    'src/Shop.Api/bin/Debug/net10.0/Shop.Api.dll', 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll', 'src/Shop.Generators/bin/Debug/netstandard2.0/Shop.Generators.dll',
-    'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll', 'src/Shop.Worker/bin/Debug/net10.0/Shop.Worker.dll', 'tests/Shop.Core.Tests/bin/Debug/net10.0/Shop.Core.Tests.dll',
+export const contosoOutputs = () => [
+    debugOutput('src/Shop.Api', 'Shop.Api'), debugOutput('src/Shop.Core', 'Shop.Core'), 'src/Shop.Generators/bin/Debug/netstandard2.0/Shop.Generators.dll',
+    debugOutput('src/Shop.Web', 'Shop.Web'), debugOutput('src/Shop.Worker', 'Shop.Worker'), debugOutput('tests/Shop.Core.Tests', 'Shop.Core.Tests'),
 ];
+
+/**
+ * Deletes a file or folder (absolute path), again while Windows says it is busy: EBUSY/EPERM, or ENOTEMPTY when a file in it is
+ * deleted but still held open (a test host, the C# server or a build node that has not let go yet: Windows CI 51822019723, 6.15, bin/Debug
+ * of an NUnit project after rmSync's own 10 retries). Waits up to `seconds` for the path to be gone, then throws with the last error.
+ */
+export async function removeWhenFree(ctx, path, seconds = 60) {
+    let error;
+    const ok = await ctx.waitFor(() => {
+        try { rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 200 }); return !existsSync(path); } catch (e) { error = e; return false; }
+    }, seconds, 500);
+    if (!ok) throw new Error(`${path} could not be deleted in ${seconds} s: ${error?.message}`);
+}
 
 /**
  * Build Solution (Ctrl+Shift+B, the default build task) of Contoso with the projects' bin folders deleted first: a chapter that goes on
@@ -147,13 +191,13 @@ export const CONTOSO_OUTPUTS = [
  */
 export async function buildContoso(ctx, seconds = 780) {
     for (const dir of ['src', 'tests']) {
-        for (const project of existsSync(ctx.at(dir)) ? readdirSync(ctx.at(dir)) : []) rmSync(ctx.at(dir, project, 'bin'), { recursive: true, force: true });
+        for (const project of existsSync(ctx.at(dir)) ? readdirSync(ctx.at(dir)) : []) await removeWhenFree(ctx, ctx.at(dir, project, 'bin'));
     }
     // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)
     if (!await csharpSettled(ctx, 480)) ctx.note('the C# server did not finish loading and restoring the solution');
     await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
     await ctx.win.keyboard.press('Control+Shift+b');
-    return ctx.waitFor(() => CONTOSO_OUTPUTS.every(p => existsSync(ctx.at(p))), seconds, 1000);
+    return ctx.waitFor(() => contosoOutputs().every(p => existsSync(ctx.at(p))), seconds, 1000);
 }
 
 /** A row's name without the file icon theme's glyphs (private use characters) */
@@ -282,7 +326,17 @@ export async function expandTests(ctx, names) {
         if (!await ctx.waitFor(async () => !!(row = await testRow(ctx, name)), 30, 300)) throw new Error(`no row ${name} in the Testing view: ${json(await testRowNames(ctx))}`);
         if (await row.getAttribute('aria-expanded') === 'false') {
             await row.click();
-            await ctx.waitFor(async () => await (await testRow(ctx, name))?.getAttribute('aria-expanded') === 'true', 10, 200);
+            await ctx.waitFor(async () => await (await testRow(ctx, name))?.getAttribute('aria-expanded', { timeout: 1000 }) === 'true', 10, 200);
         }
     }
 }
+
+/**
+ * The assertions a step records from inside its `run` (a check moved in nearly as it was: its `check(label, ok, detail)` calls become
+ * `ctx.record('<slug>', ok, detail)`), declared as the step's `expect` so that list-ids.mjs sees their IDs without VS Code:
+ * `expect: recorded(['tab-opens', 'saved'])` gives `<step>/tab-opens` and `<step>/saved`. A slug recorded more than once (a loop over
+ * .sln and .slnx) passes only when every record passed; one `run` did not reach fails ("not recorded"), or is NOT RUN when the step
+ * failed before it. Plain `expect` entries can stand beside them. An assertion the old check made only under a condition that does not
+ * hold in this run is `ctx.notApplicable('<slug>', '<why>')` (NOT RUN, "n/a: <why>"), never a `ctx.record(slug, true)`.
+ */
+export const recorded = slugs => slugs.map(slug => ({ id: slug, recorded: true, check: async ctx => ctx.recorded(slug) }));
