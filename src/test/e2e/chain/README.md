@@ -336,6 +336,19 @@ here (where it is, the step makes the built project ask for .NET 99.0, and the i
 CAPTURE=1 CHAPTERS=5,6,9,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=120 ./run.sh chain/run.mjs
 ```
 
+The project settings checks (migration package P6) continue chapter 5 in parts, each moved in nearly as the check was. Chapter 5 runs in
+a lane of its own (`5`).
+
+- `scenario/05b-options.mjs`: the rest of the Options tab.
+- `scenario/05c-project-properties.mjs`: the rest of Project Properties on Shop.Web.
+- `scenario/05d-project-properties-more.mjs`: more projects (multi-target, WPF and others) in Project Properties.
+- `scenario/05e-project-properties-fields.mjs`: every field of every page, on a solution written into the workspace.
+- `scenario/05f-file-properties.mjs` and `scenario/05g-file-properties-more.mjs`: File Properties.
+- `scenario/05h-resx-editor.mjs`: the resource editor, a large file included.
+
+Once a Properties webview has the focus, Ctrl+Shift+P no longer reaches the workbench. `helpers/p6.mjs` (`unstick`, `command`,
+`freshP6`) moves the focus to the side bar's pane header first.
+
 ## capture.sh's last scenes (CM5)
 
 The scenes 1.7 and 1.8 added to capture.sh became steps of the chapters that reach their state, and capture.sh went (with its
