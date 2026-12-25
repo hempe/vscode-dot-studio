@@ -205,11 +205,15 @@ export async function expandAll(win, frame, steps = 120) {
 export const rowByName = (frame, name) => frame.locator('.tree-node').filter({ has: frame.locator(name.endsWith('*') ? `xpath=.//*[starts-with(normalize-space(.), "${name.slice(0, -1)}")]` : `xpath=.//*[normalize-space(.)="${name}"]`) }).first();
 
 /** The problems hint (DiagnosticsHint) covers the row below its row and stays while the mouse is on it: the mouse goes away until it closes */
-export async function closeHint(win, frame) {
-    const hint = frame.locator('.diagnostics-hint');
-    if (!await hint.isVisible().catch(() => false)) return;
+export async function closeHint(win, frame, { always = false } = {}) {
+    const hint = frame.locator('.diagnostics-hint').first();
+    if (!always && !await hint.isVisible().catch(() => false)) return;
     await mouseOffTree(win, frame);
-    await hint.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    if (await hint.waitFor({ state: 'hidden', timeout: 5000 }).then(() => true, () => false)) return;
+    // Still open (CI, run 51688738663: Playwright's mouse leaving the webview sent no mouseleave, the hint stayed over 2.10's and 2.13's
+    // images): the tree's scroll closes it, as a person scrolling would (SolutionTree's onScroll)
+    await frame.locator('.solution-tree').first().evaluate(tree => tree.dispatchEvent(new Event('scroll'))).catch(() => {});
+    await hint.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
 }
 
 /** Moves the mouse onto the view's top edge (its toolbar), inside the webview: Playwright's mouse jumping out of the webview never reaches the

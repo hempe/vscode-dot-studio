@@ -261,10 +261,8 @@ export async function pose(ctx, options = {}) {
         // Playwright's mouse leaving a webview never reaches the webview's process (no mouseleave: a row's hint stays): first onto the
         // view's own top edge, inside it (lib.mjs mouseOffTree), then away
         const tree = await ctx.tree().catch(() => undefined);
-        if (tree) {
-            await L.mouseOffTree(win, tree);
-            await tree.locator('.diagnostics-hint').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
-        }
+        // (closeHint: and when the hint still stays, the tree's scroll closes it)
+        if (tree) await L.closeHint(win, tree, { always: true });
         await mouseAway(win);
     }
     if (options.menu) {
