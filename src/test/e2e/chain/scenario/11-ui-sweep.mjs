@@ -258,6 +258,9 @@ async function polish(ctx, view, target, { pages = [['main', async () => {}]], b
                 await enter(target);
                 // the page lays out after the theme's colours and the page's change (no event to wait for: two animation frames)
                 if (!target.main) await target.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => {});
+                // VS Code's own parts (the Endpoints Explorer's tree) take the theme's colours with a moment's delay: the old check's 400 ms
+                // (11.23 saw Light Modern's rows at #858585 right after the switch, 2026-12-25)
+                else await ctx.win.waitForTimeout(400); // deliberate: no event says the workbench has repainted its lists in the new theme
                 const frame = target.main ? ctx.win : target;
                 const { violations, layout, buttons, audited } = await frame.evaluate(auditPage, { base, scope: target.main, contrastOnly: !!target.main });
                 const key = page === 'main' ? view : `${view} / ${page}`;
