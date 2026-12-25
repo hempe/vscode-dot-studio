@@ -139,8 +139,9 @@ async function turnOffCSharp(workspace) {
 
 /** Clicks the warning's Show button (in the notification centre) and checks that the C# extension's page opens with Enable */
 async function showOpensPageWithEnable(win, warning, id, shot) {
-    // The newest one: Windows CI once had the warning twice (run 51772376010, #218: suspected a second start of the extension host, whose
-    // first notification's buttons then go nowhere)
+    // The last row: on Windows the notification centre at times lists the one warning twice (#218, runs 51772376010 and 51802824345: one
+    // extension host, one activation, one warning logged; VS Code's model drops a second identical notification, so both rows are the
+    // same notification drawn twice by its list, and either row's buttons work)
     const items = win.locator('.notifications-center .notification-list-item').filter({ hasText: warning });
     const count = await items.count();
     if (count > 1) console.log(`      NOTE: the warning shows ${count} times (#218)`);
