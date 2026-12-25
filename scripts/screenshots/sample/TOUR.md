@@ -3440,6 +3440,23 @@ Each starts in a folder of its own (not this one).
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 
+### .NET Framework test projects in a VS Code without Mono on its PATH (S-netfx-mono-hidden)
+
+<a id="s-netfx-mono-hidden"></a>Starts from the fixture `fixture:net-framework`. Leaves: Fx restored and built, its tests not run (Mono missing); the stand-in folders are deleted when the run ends.
+
+- **S-netfx-mono-hidden.1** Mono hidden from this VS Code's PATH; Fx restored; the window reloaded
+  - Do: Start VS Code with a PATH without Mono (each folder with a `mono` swapped for links to the rest of it); `dotnet restore Fx.slnx`; **Developer: Reload Window**.
+  - Expect: No folder of that PATH holds a mono; dotnet is still found.
+  - docs: [tests.md](../../../docs/tests.md)
+- **S-netfx-mono-hidden.2** Without Mono the Testing view lists both net472 projects
+  - Do: Open the **Testing** view; **Refresh Tests**.
+  - Expect: Fx.XUnit2 and Fx.XUnit3 are listed (their tests may be missing: reading them needs Mono).
+  - docs: [tests.md](../../../docs/tests.md)
+- **S-netfx-mono-hidden.3** Without Mono Run All Tests says .NET Framework test projects need Mono
+  - Do: **Run All Tests**; open the **Test Results** view.
+  - Expect: ".NET Framework test projects need Mono outside Windows, and `mono` is not on the PATH ..."
+  - docs: [tests.md](../../../docs/tests.md)
+
 ### .NET Framework without Mono Debug (S-netfx-no-mono)
 
 <a id="s-netfx-no-mono"></a>Starts from the fixture `fixture:net-framework`. Leaves: NetFramework with Mono Debug installed into the run's extensions folder.

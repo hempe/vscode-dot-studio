@@ -652,7 +652,8 @@
         "S-test-frameworks",
         "S-code-coverage",
         "S-netfx",
-        "S-netfx-no-mono"
+        "S-netfx-no-mono",
+        "S-netfx-mono-hidden"
       ]
     },
     "templates": {

@@ -490,7 +490,9 @@ check-test-build-props.mjs (the fixture copied into BuildProps/); `side/code-cov
 the .sln, F5 under Mono (`only: linux`, `needs: mono`) and with the clr debugger (`only: windows`), net472 test projects and a
 multi-targeted test project (helpers in `helpers/p7-netfx.mjs`). Its launch differs per system: Microsoft's C# extension on Windows
 (`microsoftOnly`), Mono Debug on Linux (`monoDebug`). `side/netfx-no-mono.mjs` (S-netfx-no-mono) starts without Mono Debug and installs
-it from Open VSX (Linux, `needs: mono, env:CODE_EXECUTABLE`).
+it from Open VSX (Linux, `needs: mono, env:CODE_EXECUTABLE`). `side/netfx-mono-hidden.mjs` (S-netfx-mono-hidden) starts a VS Code whose PATH has
+every folder with a `mono` swapped for links to the rest of it: both net472 test projects are listed and Run All says Mono is needed (n/a
+on Windows).
 
 ## Packages of the migration (1.9): who edits what
 

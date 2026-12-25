@@ -80,7 +80,8 @@ runs:
         Set-DisplayResolution -Width 1920 -Height 1080 -Force
         Get-CimInstance -ClassName Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
 
-    # S-netfx and S-netfx-no-mono run the .NET Framework apps and tests with Mono on Linux (needs: ['mono'])
+    # S-netfx and S-netfx-no-mono run the .NET Framework apps and tests with Mono on Linux (needs: ['mono']); S-netfx-mono-hidden hides
+    # it again from its VS Code's PATH (the tests without Mono)
     - name: Install Mono
       if: runner.os == 'Linux' && contains(inputs.chapters, 'S-netfx')
       shell: bash

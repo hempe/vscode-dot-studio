@@ -95,7 +95,6 @@
     "step:S-netfx.5/failed",
     "step:S-netfx.6/failed"
   ],
-  "net472-tests:without Mono: the run says Mono is needed": "jest:src/test/unit/services/testing/monoVsTest.test.ts::say why they cannot run when Mono is missing",
   "net472-tests:the runner copy is in the extension's global storage (vstest-mono-18.0.1/vstest.console.exe)": "step:S-netfx.6/runner-copy",
   "net472-tests:its TestHostNetFramework links back to the folder": "step:S-netfx.6/testhost-link",
   "net472-tests:no other user can change it": "step:S-netfx.6/no-other-user",

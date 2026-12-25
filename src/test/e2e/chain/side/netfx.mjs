@@ -9,7 +9,7 @@
 //   Framework > net48 (.4, Linux only, needs mono)
 // - check-net472-tests.mjs: two net472 test projects (xUnit v2 on VSTest, xUnit v3 on Microsoft.Testing.Platform) in Fx/, added to the
 //   solution: discovered, run, Debug Test (Windows: the clr debugger stops; elsewhere refused) and the Mono runner copy (.5 Windows, .6 Linux
-//   and macOS with mono). The "without Mono" half of the old check has no step: the chain cannot start VS Code without the installed mono
+//   and macOS with mono). The "without Mono" half of the old check is the side tour S-netfx-mono-hidden (Mono hidden from its PATH)
 // - check-multi-target-tests.mjs: an xUnit v2 project on net8.0;net9.0;net472 in Multi/ (.7, needs the .NET 8 runtime)
 // Launch: Windows with Microsoft's C# extension only (the clr debugger is in it), Linux with Mono Debug (ms-vscode.mono-debug installed
 // where launch() finds it; CI: ci-install-csharp.mjs mono-debug), macOS the C# extension. A HOME of its own (`ownHome`).
@@ -20,7 +20,8 @@ import { fileURLToPath } from 'node:url';
 import { json, recorded, runIn, tfm } from '../steps-lib.mjs';
 import { brief, hasResult, testing, writeFiles } from '../helpers/p7.mjs';
 import {
-    breakpointHere, continueUntilGone, cursorLine, endDebugging, focusFile, hasMono, jsonFile, messages, pausedAt, startupLegacyApp, startupOf, windows,
+    breakpointHere, continueUntilGone, cursorLine, endDebugging, focusFile, FX_FILES, FX_LINE, FX_TESTS, hasMono, jsonFile, messages, outputText, pausedAt,
+    startupLegacyApp, startupOf, walkNames, windows,
 } from '../helpers/p7-netfx.mjs';
 
 const FIXTURE = fileURLToPath(new URL('../../../../__fixtures__/net-framework/', import.meta.url));
@@ -195,91 +196,6 @@ class Program
     }
 }
 `;
-
-// check-net472-tests.mjs: two net472 test projects that build anywhere
-const FX2 = `using Xunit;
-
-namespace Fx.XUnit2
-{
-    public class CalculatorTests
-    {
-        [Fact]
-        public void Fx2Adds()
-        {
-            var sum = 2 + 3;
-            Assert.Equal(5, sum);
-        }
-
-        [Fact]
-        public void Fx2Subtracts() => Assert.Equal(1, 3 - 2);
-
-        [Fact]
-        public void Fx2FailsOnPurpose() => Assert.Equal(4, 2 + 3);
-
-        [Theory]
-        [InlineData(1)]
-        [InlineData(2)]
-        public void Fx2Theory(int value) => Assert.True(value > 0);
-    }
-}
-`;
-const FX3 = `using Xunit;
-
-namespace Fx.XUnit3
-{
-    public class CalculatorTests
-    {
-        [Fact]
-        public void Fx3Adds()
-        {
-            var sum = 2 + 3;
-            Assert.Equal(5, sum);
-        }
-
-        [Fact]
-        public void Fx3Multiplies() => Assert.Equal(6, 2 * 3);
-
-        [Fact]
-        public void Fx3FailsOnPurpose() => Assert.Equal(4, 2 + 3);
-    }
-}
-`;
-const FX_LINE = FX2.split('\n').findIndex(line => line.includes('Assert.Equal(5, sum)')) + 1;
-const REFERENCE_ASSEMBLIES = '    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />\n';
-const FX_FILES = {
-    'Fx/Fx.XUnit2/Fx.XUnit2.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net472</TargetFramework>\n    <LangVersion>latest</LangVersion>\n    <IsPackable>false</IsPackable>\n  </PropertyGroup>\n  <ItemGroup>\n'
-        + REFERENCE_ASSEMBLIES
-        + '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />\n    <PackageReference Include="xunit" Version="2.9.3" />\n    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />\n  </ItemGroup>\n</Project>\n',
-    'Fx/Fx.XUnit2/CalculatorTests.cs': FX2,
-    'Fx/Fx.XUnit3/Fx.XUnit3.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net472</TargetFramework>\n    <OutputType>Exe</OutputType>\n    <LangVersion>latest</LangVersion>\n  </PropertyGroup>\n  <ItemGroup>\n'
-        + REFERENCE_ASSEMBLIES
-        + '    <PackageReference Include="xunit.v3" Version="3.2.2" />\n  </ItemGroup>\n</Project>\n',
-    'Fx/Fx.XUnit3/CalculatorTests.cs': FX3,
-};
-const FX_TESTS = ['Fx2Adds', 'Fx2Subtracts', 'Fx2FailsOnPurpose', 'Fx2Theory', 'Fx3Adds', 'Fx3Multiplies', 'Fx3FailsOnPurpose'];
-
-/** The Testing view's rows by name without a run's duration (a virtual list: collected while opening and walking down) */
-async function walkNames(ctx) {
-    const { win } = ctx;
-    const rows = win.locator('.part.sidebar .pane-body .monaco-list-row');
-    const read = () => rows.evaluateAll(l => l.map(e => ({
-        text: e.innerText.replace(/\s+/g, ' ').trim(),
-        state: [...e.querySelectorAll('.codicon')].map(c => c.className).join(' ').match(/testing-(passed|failed|error|queued|running|skipped|unset)-icon/)?.[1] ?? '',
-    })));
-    await (await testing(ctx)).show();
-    const seen = new Map();
-    await win.locator('.part.sidebar .pane-body .monaco-list').first().focus();
-    await win.keyboard.press('Home');
-    for (let i = 0; i < 30; i++) {
-        await win.keyboard.press('ArrowRight');
-        await win.waitForTimeout(120); // the pause of the walk: a busy machine draws the opened row's children late
-        await win.keyboard.press('ArrowDown');
-        await win.waitForTimeout(40);
-        for (const row of await read()) seen.set(row.text.replace(/\s*\d+(\.\d+)?\s*(ms|s|min)$/, ''), row);
-    }
-    return seen;
-}
-const outputText = async ctx => (await ctx.win.locator('.xterm-rows').allInnerTexts().catch(() => [])).join('\n').replace(/\s+/g, ' ');
 
 /** check-net472-tests.mjs where the tests can run (Windows: .NET Framework; Linux and macOS: Mono): discovery, Run All, Debug Test */
 async function net472(ctx) {

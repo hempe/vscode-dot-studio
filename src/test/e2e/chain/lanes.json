@@ -178,14 +178,14 @@
     },
     {
       "name": "netfx",
-      "chapters": "S-netfx,S-netfx-no-mono",
+      "chapters": "S-netfx,S-netfx-no-mono,S-netfx-mono-hidden",
       "csharp": "microsoft,mono-debug",
       "budget": {
         "linux": 30,
         "windows": 45,
         "macos": 45
       },
-      "why": "P7's .NET Framework side tours: Windows the clr debugger (Microsoft's C# extension), Linux Mono (mono-complete, installed by the lane action) with Microsoft's Mono Debug; S-netfx-no-mono (Linux) downloads Mono Debug from open-vsx.org itself"
+      "why": "P7's .NET Framework side tours: Windows the clr debugger (Microsoft's C# extension), Linux Mono (mono-complete, installed by the lane action) with Microsoft's Mono Debug; S-netfx-no-mono (Linux) downloads Mono Debug from open-vsx.org itself; S-netfx-mono-hidden starts a VS Code with Mono hidden from its PATH (n/a on Windows)"
     },
     {
       "name": "ef",
