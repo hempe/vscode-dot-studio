@@ -36,9 +36,7 @@
         "src/test/unit/webview/providers/SolutionWebviewProvider.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-activation.mjs",
-        "src/test/e2e/check-port-tree-basics.mjs",
-        "src/test/e2e/check-vs-basics.mjs"
+        "src/test/e2e/check-activation.mjs"
       ],
       "chain": [
         "0",
@@ -143,12 +141,12 @@
         "src/test/e2e/check-service-reference-config.mjs",
         "src/test/e2e/check-entity-framework.mjs",
         "src/test/e2e/check-ef-reverse-engineer.mjs",
-        "src/test/e2e/check-tabs-follow-solution.mjs",
         "src/test/e2e/check-template-wizards.mjs"
       ],
       "chain": [
         "5",
-        "11"
+        "11",
+        "S-tree-solutions"
       ]
     },
     "build-and-tests-infrastructure": {
@@ -267,37 +265,24 @@
       ],
       "checks": [
         "src/test/e2e/probe-big-solution.mjs",
-        "src/test/e2e/check-port-tree-basics.mjs",
-        "src/test/e2e/check-vs-basics.mjs",
         "src/test/e2e/check-drag-drop*.mjs",
         "src/test/e2e/check-drag-opens-target.mjs",
         "src/test/e2e/check-tree-icons.mjs",
-        "src/test/e2e/check-file-nesting.mjs",
-        "src/test/e2e/check-nested-projects.mjs",
         "src/test/e2e/check-solution-filter*.mjs",
         "src/test/e2e/check-solution-file-replaced.mjs",
-        "src/test/e2e/check-project-menus.mjs",
         "src/test/e2e/check-review-fixes-tree.mjs",
-        "src/test/e2e/check-tree-menus-audit.mjs",
         "src/test/e2e/check-review-fixes-batch8.mjs",
         "src/test/e2e/check-long-name.mjs",
-        "src/test/e2e/check-explorer-location.mjs",
         "src/test/e2e/check-sln-grammar.mjs",
         "src/test/e2e/check-open-solution-file.mjs",
         "src/test/e2e/check-open-without-solution.mjs",
         "src/test/e2e/check-finding-solutions.mjs",
-        "src/test/e2e/check-tabs-follow-solution.mjs",
         "src/test/e2e/check-watchers-paths.mjs",
         "src/test/e2e/check-unload-language-server.mjs",
         "src/test/e2e/check-language-server-follows.mjs",
-        "src/test/e2e/check-show-all-files.mjs",
-        "src/test/e2e/check-tracking.mjs",
         "src/test/e2e/check-add-new-item-solution.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-hover.mjs",
-        "src/test/e2e/check-hover-real-mouse.mjs",
-        "src/test/e2e/check-dependencies.mjs",
         "src/test/e2e/check-dependencies-fresh.mjs"
       ],
       "chain": [
@@ -343,19 +328,19 @@
         "src/test/unit/core/addOtherProjectTypes.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-tree-menus-audit.mjs",
-        "src/test/e2e/check-project-menus.mjs",
         "src/test/e2e/check-open-without-solution.mjs",
         "src/test/e2e/check-drag-drop-solution-nodes.mjs",
         "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-add-new-item-solution.mjs",
-        "src/test/e2e/check-vs-basics.mjs"
+        "src/test/e2e/check-add-new-item-solution.mjs"
       ],
       "chain": [
         "2",
         "3",
         "10",
-        "S-any-project-types"
+        "S-any-project-types",
+        "S-tree-menus",
+        "S-tree-port",
+        "S-tree-basics"
       ]
     },
     "project": {
@@ -390,9 +375,6 @@
       ],
       "checks": [
         "src/test/e2e/check-project-properties*.mjs",
-        "src/test/e2e/check-linked-files.mjs",
-        "src/test/e2e/check-exclude-include.mjs",
-        "src/test/e2e/check-fsharp-order.mjs",
         "src/test/e2e/check-failed-evaluation.mjs",
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
@@ -405,7 +387,9 @@
       ],
       "chain": [
         "5",
-        "S-fsharp-order"
+        "S-fsharp-order",
+        "S-tree-menus",
+        "S-tree-items"
       ]
     },
     "build": {
