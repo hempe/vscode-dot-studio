@@ -1,0 +1,120 @@
+{
+  "net-framework:[${format}] Legacy.App shows Program.cs": [
+    "step:S-netfx.1/program-cs",
+    "step:S-netfx.8/program-cs"
+  ],
+  "net-framework:[${format}] Legacy.App > Dependencies > Packages shows Newtonsoft.Json (13.0.3)": [
+    "step:S-netfx.1/newtonsoft",
+    "step:S-netfx.8/newtonsoft"
+  ],
+  "net-framework:[${format}] Multi.Lib shows Greeter.cs": [
+    "step:S-netfx.1/greeter-cs",
+    "step:S-netfx.8/greeter-cs"
+  ],
+  "net-framework:[${format}] Build on the solution writes ${outputs.join(', ')}": [
+    "step:S-netfx.1/build-writes",
+    "step:S-netfx.8/build-writes"
+  ],
+  "net-framework:[${format}] the build reports no error": [
+    "step:S-netfx.1/build-no-error",
+    "step:S-netfx.8/build-no-error"
+  ],
+  "net-framework:[${format}] Select Framework lists net48 and ${tfm} (Multi.Lib's)": [
+    "step:S-netfx.1/select-framework",
+    "step:S-netfx.8/select-framework"
+  ],
+  "net-framework:[${format}] the NuGet manager opens for Legacy.App": [
+    "step:S-netfx.1/manager-opens",
+    "step:S-netfx.8/manager-opens"
+  ],
+  "net-framework:[${format}] Install: \"Successfully installed Fx.Pkg\"": [
+    "step:S-netfx.1/installed",
+    "step:S-netfx.8/installed"
+  ],
+  "net-framework:[${format}] Legacy.App.csproj has the PackageReference": [
+    "step:S-netfx.1/package-reference",
+    "step:S-netfx.8/package-reference"
+  ],
+  "net-framework:[${format}] Uninstall: \"Successfully uninstalled\"": [
+    "step:S-netfx.1/uninstalled",
+    "step:S-netfx.8/uninstalled"
+  ],
+  "net-framework:[${format}] the PackageReference is gone, Newtonsoft.Json stays": [
+    "step:S-netfx.1/reference-gone",
+    "step:S-netfx.8/reference-gone"
+  ],
+  "net-framework:[${format}] the manager shows no error": [
+    "step:S-netfx.1/manager-no-error",
+    "step:S-netfx.8/manager-no-error"
+  ],
+  "net-framework-clr:(Set as Startup Project writes launch.json's Startup)": [
+    "step:S-netfx.2/startup-written",
+    "step:S-netfx.3/startup-written"
+  ],
+  "net-framework-clr:Set as Startup Project on net48: launch.json's Startup has the type mono, not clr": "step:S-netfx.2/type-mono",
+  "net-framework-clr:its program is Legacy.App.exe": "step:S-netfx.2/program-exe",
+  "net-framework-clr:a breakpoint on line ${BREAKPOINT_LINE} of Program.cs": "step:S-netfx.3/breakpoint",
+  "net-framework-clr:launch.json's Startup has the type clr": "step:S-netfx.3/type-clr",
+  "net-framework-clr:${label}: launch.json's Startup points at the normal build again": "step:S-netfx.3/normal-startup",
+  "net-framework-clr:${label}: F5 stops at the breakpoint (line ${BREAKPOINT_LINE})": "step:S-netfx.3/stops",
+  "net-framework-clr:${label}: in a 64-bit process (IntPtr.Size 8)": "step:S-netfx.3/64-bit",
+  "net-framework-clr:${label}: F5 says ${expect.message}": "step:S-netfx.3/says",
+  "net-framework-clr:${label}: no debug session is left": "step:S-netfx.3/no-session",
+  "net-framework-clr:${label}: not the debugger's own \"can only debug x64 processes\"": "step:S-netfx.3/not-debuggers-own",
+  "net-framework-clr:native packages: launch.json's Startup points at the x64 build (bin/Debug/net48/win-x64)": "step:S-netfx.3/native-startup-x64",
+  "net-framework-clr:native packages: the x64 build is there": "step:S-netfx.3/native-x64-build",
+  "net-framework-clr:native packages: the project file is as the check wrote it": "step:S-netfx.3/native-project-kept",
+  "net-framework-clr:Ctrl+F5: the normal build runs, a 32-bit process as the SDK built it (IntPtr.Size 4)": "step:S-netfx.3/ctrl-f5-32-bit",
+  "net-framework-clr:Ctrl+F5: launch.json's Startup still points at the x64 build for F5": "step:S-netfx.3/ctrl-f5-startup-x64",
+  "net-framework-mono:(Set as Startup Project writes launch.json's Startup)": "step:S-netfx.4/startup-written",
+  "net-framework-mono:F5 on net48: launch.json's Startup has the type mono": "step:S-netfx.4/f5-type-mono",
+  "net-framework-mono:F5 on net48: the program runs under Mono": "step:S-netfx.4/f5-under-mono",
+  "net-framework-mono:F5 on net48: in the debugger (Mono Debug)": "step:S-netfx.4/f5-debugger",
+  "net-framework-mono:F5 on net48: the profile's environmentVariables reach the program (MARKER)": "step:S-netfx.4/f5-marker",
+  "net-framework-mono:F5 on net48: and its commandLineArgs": "step:S-netfx.4/f5-args",
+  "net-framework-mono:Ctrl+F5 on net48: the program runs under Mono": "step:S-netfx.4/ctrl-f5-mono",
+  "net-framework-mono:Ctrl+F5 on net48: without a debugger": "step:S-netfx.4/ctrl-f5-no-debugger",
+  "net-framework-mono:Ctrl+F5 on net48: MARKER and the arguments reach it": "step:S-netfx.4/ctrl-f5-marker-args",
+  "net-framework-mono:the edit alone writes Startup again, for ${tfm} (no reload)": "step:S-netfx.4/rewritten",
+  "net-framework-mono:F5 on net48;${tfm}: launch.json's Startup has the type coreclr and the ${tfm} program": "step:S-netfx.4/multi-coreclr",
+  "net-framework-mono:F5 on net48;${tfm}: the program runs on .NET ${appFrameworkMajor()}, not Mono": "step:S-netfx.4/multi-dotnet",
+  "net-framework-mono:F5 on net48;${tfm}: in the debugger": "step:S-netfx.4/multi-debugger",
+  "net-framework-mono:(Select Framework > net48 writes the net48 program into Startup)": "step:S-netfx.4/net48-written",
+  "net-framework-mono:Select Framework > net48: launch.json's Startup has the type mono and the net48 program": "step:S-netfx.4/select-type-mono",
+  "net-framework-mono:Select Framework > net48: F5 runs the program under Mono in the debugger": "step:S-netfx.4/select-mono-debugger",
+  "net-framework-mono:Select Framework > net48: MARKER reaches it": "step:S-netfx.4/select-marker",
+  "net472-tests:every test of both net472 projects is discovered": [
+    "step:S-netfx.5/discovered",
+    "step:S-netfx.6/discovered"
+  ],
+  "net472-tests:${name} passed": [
+    "step:S-netfx.5/passed",
+    "step:S-netfx.6/passed"
+  ],
+  "net472-tests:${name} failed": [
+    "step:S-netfx.5/failed",
+    "step:S-netfx.6/failed"
+  ],
+  "net472-tests:without Mono: the run says Mono is needed": "jest:src/test/unit/services/testing/monoVsTest.test.ts::say why they cannot run when Mono is missing",
+  "net472-tests:the runner copy is in the extension's global storage (vstest-mono-18.0.1/vstest.console.exe)": "step:S-netfx.6/runner-copy",
+  "net472-tests:its TestHostNetFramework links back to the folder": "step:S-netfx.6/testhost-link",
+  "net472-tests:no other user can change it": "step:S-netfx.6/no-other-user",
+  "net472-tests:no half-done copy and no download project left next to it": "step:S-netfx.6/no-half-copy",
+  "net472-tests:no runner copy in the shared temp folder": "step:S-netfx.6/no-shared-copy",
+  "net472-tests:${label}: the breakpoint is set": [
+    "step:S-netfx.5/breakpoint-set",
+    "step:S-netfx.6/breakpoint-set"
+  ],
+  "net472-tests:${label}: the debugger stops at the breakpoint (line ${BREAKPOINT_LINE})": "step:S-netfx.5/debugger-stops",
+  "net472-tests:${label}: ${name} passed after Continue": "step:S-netfx.5/passed-after-continue",
+  "net472-tests:${label}: refused with \"Debugging .NET Framework tests is not supported outside Windows\"": "step:S-netfx.6/refused",
+  "net472-tests:${label}: no debug session started": "step:S-netfx.6/no-session",
+  "multi-target-tests:the Testing view lists UnitTests (net8.0), (net9.0) and (net472)": "step:S-netfx.7/three-items",
+  "multi-target-tests:${item(framework)}: its tests are listed (Adds, Subtracts and the two cases of Positive)": "step:S-netfx.7/tests-listed",
+  "multi-target-tests:${item(framework)} without its runtime: no tests, the item says why": "step:S-netfx.7/says-why",
+  "multi-target-tests:Adds (net8.0) passed": "step:S-netfx.7/adds-passed",
+  "multi-target-tests:the other tests (of net8.0 and of the other frameworks) stay \"not run\"": "step:S-netfx.7/others-not-run",
+  "multi-target-tests:the breakpoint is set": "step:S-netfx.7/breakpoint-set",
+  "multi-target-tests:Debug Test on Adds (net8.0) stops at the breakpoint (line ${BREAKPOINT_LINE})": "step:S-netfx.7/debug-stops",
+  "multi-target-tests:after Continue Adds (net8.0) passed": "step:S-netfx.7/passed-after-continue"
+}

@@ -423,6 +423,27 @@ check-grpc.mjs's fresh copies is the side tour's start again, `backToStart`), `s
 `side/service-references.mjs` (S-service-references) and `side/service-reference-config.mjs` (S-service-reference-config). The local
 servers are started by each side tour's first step and stopped by its last.
 
+## Tests and .NET Framework (P7)
+
+Chapter 6 has three more parts after 6.1-6.5 (helpers in `helpers/p7.mjs`):
+
+- `scenario/06b-test-explorer.mjs` (6.6-6.16): Run Test on single tests, Run Tests from the Solution Explorer, a double-click on a failed
+  test, a project mapped to Release, xUnit v3 theory rows (Rows.Tests added to Contoso.slnx), a project that does not build, Cancel during
+  a slow build, `shinobi.tests.discoverAfterBuild` on and off, Run All on test projects that are restored only (bin deleted, Reload
+  Window). All detours but the first three.
+- `scenario/06c-debug-tests.mjs` (6.20-6.29): Debug Test from the gutter, the Testing view and the Solution Explorer, Run Tests and
+  Debug Tests on the solution, a folder and a file (6.20 writes Extra/ and More/ into Shop.Core.XUnit2Tests, 6.29 deletes them).
+- `scenario/06d-run-settings.mjs` (6.40-6.44): a run settings file named by RunSettingsFilePath, on RunSettings/ added to Contoso.slnx
+  (6.44 takes it out again).
+
+`side/test-frameworks.mjs` (S-test-frameworks) also carries check-test-frameworks.mjs, check-test-explorer-project-changes.mjs and
+check-test-build-props.mjs (the fixture copied into BuildProps/); `side/code-coverage.mjs` the rest of check-code-coverage.mjs.
+`side/netfx.mjs` (S-netfx, `fixture:net-framework`) is the .NET Framework tour: the tree, Build and the NuGet manager on the .slnx and
+the .sln, F5 under Mono (`only: linux`, `needs: mono`) and with the clr debugger (`only: windows`), net472 test projects and a
+multi-targeted test project (helpers in `helpers/p7-netfx.mjs`). Its launch differs per system: Microsoft's C# extension on Windows
+(`microsoftOnly`), Mono Debug on Linux (`monoDebug`). `side/netfx-no-mono.mjs` (S-netfx-no-mono) starts without Mono Debug and installs
+it from Open VSX (Linux, `needs: mono, env:CODE_EXECUTABLE`).
+
 ## Packages of the migration (1.9): who edits what
 
 The old checks move into the chain in packages P1-P12 (the migration plan, `docs/superpowers/plans/2026-12-25-chain-migration.md`
