@@ -10,14 +10,16 @@
 // The steps of check-chinese.mjs and the first part of check-refactorings-chinese.mjs (on Contoso's IDiscount instead of the refactorings
 // fixture). The expected texts are read from the two Chinese files by their keys, so the tour follows a changed wording; code words
 // (project and file names, setting keys) stay English. No image: the docs have no Chinese screenshot.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, buildContoso } from '../steps-lib.mjs';
+import { fresh, json, buildContoso, recorded } from '../steps-lib.mjs';
 
 /** lib-refactor.mjs (Ctrl+. and the forms), loaded when a step runs: a chapter imports no lib at the top level (list-ids.mjs) */
 const R = () => import('../../lib-refactor.mjs');
 
 const IDISCOUNT = 'src/Shop.Core/Pricing/Discounts/IDiscount.cs';
+/** S-chinese.13's abstract class (written by the step, a detour) */
+const SHAPE = 'src/Shop.Core/Pricing/Shape.cs';
 const files = {};
 const load = (ctx, file) => (files[file] ??= JSON.parse(readFileSync(join(ctx.L.repo, file), 'utf8')));
 /** A manifest text in Chinese, by its key in package.nls.zh-cn.json (throws when it is not translated: never English against English) */
@@ -358,6 +360,52 @@ export default {
                 { id: 'S-chinese.12/form-buttons', check: async ctx => ({ ok: ctx.state.buttons.includes(zh(ctx, 'Cancel')) && !ctx.state.buttons.includes('Cancel'), detail: json(ctx.state.buttons) }) },
                 { id: 'S-chinese.12/cancel-changes-nothing', check: async ctx => ({ ok: ctx.state.closed && readFileSync(ctx.at(IDISCOUNT), 'utf8') === ctx.state.before, detail: `closed ${ctx.state.closed}` }) },
             ],
+        },
+        {
+            id: 'S-chinese.13', title: 'Ctrl+. on an abstract class offers Convert abstract class to interface... in Chinese; its form\'s heading, subtitle, buttons and hint are Chinese; Cancel changes nothing', budget: 420, detour: true,
+            tour: {
+                do: 'Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the Chinese "Convert abstract class to interface..."; click Cancel (its Chinese label).',
+                expect: 'Only the Chinese entry (not the English one); the form says "Shape" and "becomes an interface" in Chinese, with Chinese buttons and hint and no English; the files are unchanged.',
+                doc: 'docs/enhanced-refactorings.md#convert-abstract-class--interface',
+            },
+            // check-refactorings-chinese.mjs's first part (on the refactorings fixture's Shape there; here a file of the same shape in
+            // Contoso, gone again after the step: a detour)
+            run: async ctx => {
+                const r = await R();
+                const { win, ws } = ctx;
+                await fresh(ctx);
+                ctx.record('server-loaded', await r.waitForCSharp(ws, win));
+                writeFileSync(ctx.at(SHAPE), 'namespace Shop.Core.Pricing;\n\npublic abstract class Shape\n{\n    public abstract decimal Area();\n}\n');
+                const english = 'Convert abstract class to interface...';
+                const entry = new RegExp(`^${escapeRegExp(zh(ctx, english))}`);
+                await r.cursorOnName(win, ws, SHAPE, 'public abstract class Shape', 'Shape');
+                // the C# server reads the new file a moment after it is written: codeActions asks again until the entry is there
+                const items = await r.codeActions(win, entry, 15);
+                await win.keyboard.press('Escape');
+                ctx.record('entry-chinese', items.some(item => entry.test(item)), json(items));
+                ctx.record('not-english', !items.some(item => /^Convert abstract class to interface/.test(item)), json(items));
+                const before = r.snapshot(ws);
+                await r.runCodeAction(win, entry, 10);
+                const heading = new RegExp(escapeRegExp(zh(ctx, 'Convert to Interface')));
+                const frame = await r.refactorForm(win, heading);
+                const h1 = await text(frame.locator('h1'));
+                ctx.record('form-heading', h1 === zh(ctx, 'Convert to Interface'), h1);
+                const subtitle = await text(frame.locator('.subtitle'));
+                ctx.record('form-subtitle', subtitle === `Shape ${zh(ctx, 'becomes an interface')}`, subtitle);
+                const buttons = (await frame.locator('.footer button').allInnerTexts()).map(label => label.trim());
+                ctx.record('form-buttons', json(buttons) === json([zh(ctx, 'Cancel'), zh(ctx, 'Convert')]), json(buttons));
+                const hint = await text(frame.locator('.hint'));
+                ctx.record('form-hint', hint === zh(ctx, 'Enter converts, Esc cancels'), hint);
+                const form = await text(frame.locator('form.rf'));
+                ctx.record('no-english', !/Convert to Interface|\bCancel\b/.test(form), form);
+                await r.clickClosing(frame.getByRole('button', { name: zh(ctx, 'Cancel'), exact: true }));
+                ctx.record('cancel-closes', await r.formClosed(win, heading));
+                await win.waitForTimeout(1000); // deliberate: Cancel writes nothing, so there is no state to wait for; no file may change within it
+                const changed = r.changedSince(ws, before);
+                ctx.record('cancel-changes-nothing', changed.length === 0, json(changed));
+                await fresh(ctx);
+            },
+            expect: recorded(['server-loaded', 'entry-chinese', 'not-english', 'form-heading', 'form-subtitle', 'form-buttons', 'form-hint', 'no-english', 'cancel-closes', 'cancel-changes-nothing']),
         },
     ],
 };
