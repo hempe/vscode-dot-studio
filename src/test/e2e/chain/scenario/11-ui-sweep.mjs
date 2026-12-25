@@ -455,7 +455,7 @@ export default {
                 out.click = await ctx.waitFor(async () => await activeName() === 'tests', 5, 200);
                 out.attributes = await ctx.waitFor(async () => {
                     const id = await active();
-                    const a = id ? await tree.locator(`[id="${id}"]`).evaluate(e => Object.fromEntries([...e.attributes].filter(x => /^(role|aria-)/.test(x.name)).map(x => [x.name, x.value]))) : {};
+                    const a = id ? await tree.locator(`[id="${id}"]`).evaluate(e => Object.fromEntries([...e.attributes].filter(x => /^(role|aria-)/.test(x.name)).map(x => [x.name, x.value])), undefined, { timeout: 1000 }) : {};
                     out.attributeValues = a;
                     return a.role === 'treeitem' && a['aria-level'] === '2' && a['aria-expanded'] === 'true' && a['aria-selected'] === 'true' && a['aria-posinset'] === '3' && a['aria-setsize'] === '3';
                 }, 5, 200);

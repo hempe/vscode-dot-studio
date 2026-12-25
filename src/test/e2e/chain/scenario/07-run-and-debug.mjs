@@ -726,7 +726,7 @@ export default {
                 await ctx.waitFor(async () => await frame.locator('tbody tr').filter({ hasText: 'System.NullReferenceException' }).count() === 0, 15, 250);
                 const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
                 if (!await box.isChecked()) await box.click();
-                await ctx.waitFor(() => box.isChecked(), 10, 200);
+                await ctx.waitFor(() => box.isChecked({ timeout: 1000 }), 10, 200);
                 await ctx.win.mouse.move(1000, 990);
             },
             expect: [
@@ -762,7 +762,7 @@ export default {
                 const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
                 if (await box.count() === 0) await frame.getByLabel('Search', { exact: true }).fill('Argument');
                 if (await box.isChecked()) await box.click();
-                ctx.state.unticked = await ctx.waitFor(async () => !await box.isChecked(), 10, 200);
+                ctx.state.unticked = await ctx.waitFor(async () => !await box.isChecked({ timeout: 1000 }), 10, 200);
                 await frame.getByLabel('Search', { exact: true }).fill('');
                 ctx.state.dash = await frame.getByLabel('Common Language Runtime Exceptions: Break When Thrown', { exact: true }).evaluate(e => e.indeterminate || e.checked).catch(() => true);
                 await fresh(ctx);

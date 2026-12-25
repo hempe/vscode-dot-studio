@@ -293,7 +293,7 @@ export async function expandTests(ctx, names) {
         if (!await ctx.waitFor(async () => !!(row = await testRow(ctx, name)), 30, 300)) throw new Error(`no row ${name} in the Testing view: ${json(await testRowNames(ctx))}`);
         if (await row.getAttribute('aria-expanded') === 'false') {
             await row.click();
-            await ctx.waitFor(async () => await (await testRow(ctx, name))?.getAttribute('aria-expanded') === 'true', 10, 200);
+            await ctx.waitFor(async () => await (await testRow(ctx, name))?.getAttribute('aria-expanded', { timeout: 1000 }) === 'true', 10, 200);
         }
     }
 }

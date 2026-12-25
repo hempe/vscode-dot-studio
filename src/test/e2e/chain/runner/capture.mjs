@@ -297,7 +297,7 @@ export async function pose(ctx, options = {}) {
                 }
                 await item.hover();
                 if (attempt > 0) await win.keyboard.press('ArrowRight');
-                opened = await ctx.waitFor(async () => await menus.count() > before && await item.getAttribute("aria-expanded").catch(() => null) !== "false", 2, 150);
+                opened = await ctx.waitFor(async () => await menus.count() > before && await item.getAttribute("aria-expanded", { timeout: 1000 }).catch(() => null) !== "false", 2, 150);
             }
             if (!opened) throw new Error(`the submenu ${label} did not open`);
         }

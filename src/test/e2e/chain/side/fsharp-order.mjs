@@ -65,7 +65,7 @@ export default {
                 await wizard.locator('[role=listbox] [role=option]').filter({ hasText: /^Source File/ }).first().click();
                 const name = wizard.locator('#name');
                 // the template fills in its default name a moment after the click: typed over only once it is there
-                await ctx.waitFor(async () => (await name.inputValue().catch(() => '')) !== '', 10, 200);
+                await ctx.waitFor(async () => (await name.inputValue({ timeout: 1000 }).catch(() => '')) !== '', 10, 200);
                 await name.click();
                 await name.press(ctx.L.key('Control+a'));
                 await name.pressSequentially('Shapes.fs', { delay: 30 });

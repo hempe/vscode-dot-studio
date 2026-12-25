@@ -165,7 +165,7 @@ export default {
                     id: '6.2/message-on-line',
                     check: async ctx => {
                         const message = failureMessage(ctx);
-                        const ok = await ctx.waitFor(async () => /Values differ/.test(await message.innerText().catch(() => '')), 30);
+                        const ok = await ctx.waitFor(async () => /Values differ/.test(await message.innerText({ timeout: 1000 }).catch(() => '')), 30);
                         return { ok, detail: await message.innerText().catch(() => '(no message)') };
                     },
                 },
@@ -233,7 +233,7 @@ export default {
                 }
                 ctx.state.peek = ctx.win.locator('.editor-group-container.active .peekview-widget').first();
                 await ctx.state.peek.waitFor({ timeout: 15000 });
-                await ctx.waitFor(async () => /Expected:\s*2/.test(await ctx.state.peek.innerText().catch(() => '')), 15);
+                await ctx.waitFor(async () => /Expected:\s*2/.test(await ctx.state.peek.innerText({ timeout: 1000 }).catch(() => '')), 15);
                 await ctx.hold(3);
             },
             expect: [
