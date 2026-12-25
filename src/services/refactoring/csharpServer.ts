@@ -202,7 +202,18 @@ export class CSharpServer {
             return await this.send<ActivateReply>(ACTIVATE, request);
         } catch (error) {
             if (!ALREADY_REGISTERED.test(messageOf(error))) {
-                throw error;
+                // In another language the server's text differs ("扩展 '<path>' 已被注册。" in a Chinese VS Code) but names the
+                // assembly: it is registered again. When it was not registered (an error that names the file for another reason) the
+                // deactivation fails and the first error stands
+                if (!messageOf(error).includes(assemblyFilePath)) {
+                    throw error;
+                }
+                try {
+                    await this.send(DEACTIVATE, request);
+                } catch {
+                    throw error;
+                }
+                return this.send<ActivateReply>(ACTIVATE, request);
             }
             if (force) {
                 await this.send(DEACTIVATE, request);
