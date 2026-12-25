@@ -56,7 +56,13 @@ runs:
     - name: Download VS Code
       shell: bash
       working-directory: src/test/e2e
-      run: echo "CODE_EXECUTABLE=$(node ci-download-vscode.mjs | tail -1)" >> "$GITHUB_ENV"
+      run: |
+        # the last line of its output is the executable's path; the step fails when the download fails or prints no path (a pipe into
+        # tail inside $(...) would hide the exit code and leave CODE_EXECUTABLE empty)
+        out=$(node ci-download-vscode.mjs) || { echo '::error::ci-download-vscode.mjs failed'; exit 1; }
+        exe=$(printf '%s\n' "$out" | tail -1)
+        if [ -z "$exe" ]; then echo '::error::ci-download-vscode.mjs printed no executable path'; exit 1; fi
+        echo "CODE_EXECUTABLE=$exe" >> "$GITHUB_ENV"
 
     # Every chapter with the C# server launches with { csharp: true }: Microsoft's C# extension in ~/.vscode/extensions; a lane with
     # csharp: open-vsx (S-open-vsx-csharp) gets only the Open VSX one, which beside Microsoft's would be linked into every chapter
