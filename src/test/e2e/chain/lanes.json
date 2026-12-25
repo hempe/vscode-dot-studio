@@ -19,7 +19,8 @@
     "Chapter 6 and P7's side tours: Linux 218bfe8b (run 4) and db1b3ff9 (netfx).",
     "Chapter 6, S-test-frameworks, S-code-coverage, S-netfx: Windows step minutes of runs 51730262641 and 51730267132 (P7).",
     "Chapter 4 with P4's parts, S-feeds and S-advisories: Linux step minutes of P4's run b01ec365.",
-    "P5's side tours: Linux step minutes of p5-all2 and p5-fix4."
+    "P5's side tours: Linux step minutes of p5-all2 and p5-fix4.",
+    "Chapter 4 and P5 side tours: Windows step minutes of run 51730719777."
   ],
   "start": {
     "name": "start",
@@ -276,7 +277,7 @@
       "1": 0.4,
       "2": 3.6,
       "3": 15.6,
-      "4": 3.8,
+      "4": 11.1,
       "5": 8.5,
       "6": 15.2,
       "7": 11.4,
@@ -321,7 +322,13 @@
       "S-reverse-engineer": 0.7,
       "S-scaffolding": 6.0,
       "S-scaffolding-more": 2.5,
-      "S-netfx": 5.7
+      "S-netfx": 5.7,
+      "S-cpm": 15.3,
+      "S-proxy": 0.8,
+      "S-proxy-env": 0.4,
+      "S-offline": 6.4,
+      "S-company-feeds": 6.1,
+      "S-feeds-german": 0.5
     },
     "windowsLaneWall": {
       "3-10": 6.9,

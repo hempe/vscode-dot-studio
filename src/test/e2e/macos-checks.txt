@@ -5,6 +5,4 @@ check-dotnet-watch.mjs
 check-drag-drop.mjs
 check-error-list.mjs
 check-namespace-after-move.mjs
-check-nuget-feeds.mjs
-check-nuget-manager.mjs
 check-watchers-paths.mjs

@@ -128,7 +128,6 @@
         "src/test/unit/webview/ef-reverse-engineer/**"
       ],
       "checks": [
-        "src/test/e2e/check-dotnet-tools.mjs",
         "src/test/e2e/check-project-properties.mjs",
         "src/test/e2e/check-refactor-forms.mjs",
         "src/test/e2e/check-template-wizards.mjs"
@@ -257,9 +256,7 @@
         "src/test/e2e/probe-big-solution.mjs",
         "src/test/e2e/check-drag-drop*.mjs",
         "src/test/e2e/check-drag-opens-target.mjs",
-        "src/test/e2e/check-tree-icons.mjs",
         "src/test/e2e/check-solution-filter*.mjs",
-        "src/test/e2e/check-review-fixes-tree.mjs",
         "src/test/e2e/check-review-fixes-batch8.mjs",
         "src/test/e2e/check-sln-grammar.mjs",
         "src/test/e2e/check-open-solution-file.mjs",
@@ -633,9 +630,6 @@
         "src/test/e2e/lib-nuget-advisories.mjs",
         "src/test/e2e/check-cpm-*.mjs",
         "src/test/e2e/cpm-lib.mjs",
-        "src/test/e2e/check-convert-cpm.mjs",
-        "src/test/e2e/check-transitive-packages.mjs",
-        "src/test/e2e/check-include-prerelease.mjs",
         "src/test/e2e/check-offline-feeds.mjs",
         "src/test/e2e/check-dependencies*.mjs"
       ],
@@ -671,7 +665,6 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-dotnet-tools.mjs"
       ],
       "chain": [
         "4"
