@@ -267,8 +267,9 @@ audit, Dependencies, linked files), `side/tree-items.mjs` (Exclude/Include, Show
 `side/tree-solutions.mjs` (the Configuration Manager and startup tabs follow Open Solution... to a second solution). A second VS Code
 start of an old check is a **Developer: Reload Window** there (the state it checks is kept in the workspace's storage either way).
 
-The start, odd paths and drag and drop checks (migration package P1) are side tours in the lane `start-and-paths`, with
-`side/any-project-types.mjs` and `side/temporary-solution.mjs`:
+The start, odd paths and drag and drop checks (migration package P1) are side tours in two lanes: `start-and-paths` (with
+`side/any-project-types.mjs` and `side/temporary-solution.mjs`, up to S-find) and `paths` (S-odd-paths, S-two-solutions,
+S-global-json, S-sdk8; split off when the one lane ran past its 40 minutes on Linux):
 
 - `side/templates.mjs` (S-templates): the template wizards on a fresh Contoso.
 - `side/namespaces.mjs` (S-namespaces): namespaces that follow a move, with the C# extension.
