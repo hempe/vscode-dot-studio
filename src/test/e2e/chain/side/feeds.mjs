@@ -15,7 +15,7 @@
 //   room for a small one in the same folder, "the next start" of the checks is a window reload (below).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, recorded, tfm } from '../steps-lib.mjs';
+import { fresh, quickOpen, recorded, tfm } from '../steps-lib.mjs';
 import { runWith, writeWhenFree } from '../helpers/p4.mjs';
 import { chainNuGetPackages } from '../runner/fixtures.mjs';
 
@@ -51,16 +51,11 @@ async function cursorAt(ctx, text) {
     await win.keyboard.press('Escape');
     await win.keyboard.press('ArrowLeft');
 }
-/** Opens a file of the workspace with Ctrl+P */
+/** Opens a file of the workspace with Ctrl+P: its row picked by name (Enter took the row on top of the recent files before the filter
+ *  had run: on Windows Legacy.csproj stayed the active editor, S-feeds.4), then waits until its tab is the active one (else throws) */
 async function open(ctx, name) {
-    const { win } = ctx;
-    await win.keyboard.press('Control+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-    await win.keyboard.type(name);
-    await ctx.waitFor(async () => await win.locator('.quick-input-widget .monaco-list-row').filter({ hasText: name }).count() > 0, 10, 200);
-    await win.keyboard.press('Enter');
-    await win.locator('.editor-group-container.active .editor-instance .view-lines').first().waitFor({ timeout: 20000 });
-    await ctx.waitFor(async () => (await ctx.L.editorTabs(win)).some(t => t.includes(name)), 10, 200);
+    await quickOpen(ctx, name);
+    await ctx.win.locator('.editor-group-container.active .editor-instance .view-lines').first().waitFor({ timeout: 20000 });
 }
 /** The wavy spans, once all of `expected` are underlined (or after `seconds`) */
 async function underlined(ctx, expected, seconds = 90) {

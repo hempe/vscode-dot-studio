@@ -103,9 +103,37 @@ export default {
                 // (what the task's terminal showed: the warnings $msCompile should have read)
                 ctx.note(`after "my build": ${(await ctx.L.terminalText(win)).split('\n').filter(line => /warning|error|Build succeeded|Shop\.Core ->/.test(line)).slice(-6).join(' | ').slice(0, 600)}`);
                 ctx.record('default-task-my-build', existsSync(ctx.at('my-build-ran.txt')), 'my-build-ran.txt missing');
-                await ctx.L.runCommand(win, 'Show Error List');
                 let el;
-                await ctx.waitFor(async () => { for (const f of win.frames()) if (await f.locator('table tbody tr.row').count().catch(() => 0) > 0) { el = f; return true; } return false; }, 30, 500);
+                const findRows = async () => {
+                    await ctx.L.runCommand(win, 'Show Error List');
+                    await ctx.waitFor(async () => { for (const f of win.frames()) if (await f.locator('table tbody tr.row').count().catch(() => 0) > 0) { el = f; return true; } return false; }, 30, 500);
+                };
+                /** What VS Code itself knew when the Error List stayed empty (Windows, 51737138163): its Problems count, the task terminals and
+                 *  the warning lines of the whole terminal (Select All, Copy: the rows on the screen are empty on Windows by then) */
+                const whyEmpty = async () => {
+                    const problems = await win.locator('[id="status.problems"]').first().getAttribute('aria-label').catch(() => '?');
+                    const terminals = await win.locator('.terminal-tabs-entry, .single-terminal-tab').allInnerTexts().catch(() => []);
+                    await ctx.L.runCommand(win, 'Terminal: Focus Terminal').catch(() => {});
+                    await ctx.app.evaluate(({ clipboard }) => clipboard.writeText('')).catch(() => {});
+                    await ctx.L.runCommand(win, 'Terminal: Select All').catch(() => {});
+                    await ctx.L.runCommand(win, 'Terminal: Copy Selection').catch(() => {});
+                    const lines = (await ctx.app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')).replace(/\r\n/g, '\n').split('\n');
+                    const warnings = lines.flatMap((line, i) => /CS0168|CS8602|Executing task|my-build-ran/.test(line) ? [...(i > 0 ? [`(before) ${lines[i - 1]}`] : []), line] : []);
+                    return `Problems: ${problems}; terminals ${json(terminals)}; ${lines.length} terminal lines; ${json(warnings.slice(-12))}`;
+                };
+                await findRows();
+                if (!el) {
+                    // VS Code's own count tells whether $msCompile read nothing (Problems 0) or the Error List lost what it read; then
+                    // "my build" once more, from Run Task, Shop.Core compiling again
+                    ctx.note(`no rows after Ctrl+Shift+B: ${await whyEmpty()}`);
+                    recompile();
+                    const again = await build(async () => {
+                        await ctx.L.runCommand(win, 'Tasks: Run Task');
+                        await ctx.L.pickQuick(win, /^my build\b/, 30);
+                    });
+                    await findRows();
+                    ctx.note(`"my build" again from Run Task: built ${again}, rows ${!!el}${el ? '' : `: ${await whyEmpty()}`}`);
+                }
                 if (!el) throw new Error('the Error List shows no rows');
                 const codes = async () => (await el.locator('tbody tr.row td:nth-child(2)').allInnerTexts().catch(() => [])).sort();
                 const until = async (expected, seconds = 60) => { await ctx.waitFor(async () => json(await codes()) === json(expected), seconds, 500); return codes(); };
