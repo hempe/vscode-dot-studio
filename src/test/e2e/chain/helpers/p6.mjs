@@ -51,7 +51,7 @@ export async function frameWhere(ctx, has, seconds = 30) {
 export function scene(key) {
     return {
         write(ctx, files) {
-            const kept = ctx.state[key] ??= {};
+            const kept = ctx.state[`scene:${key}`] ??= {};
             for (const [path, content] of Object.entries(files)) {
                 const full = ctx.at(...path.split('/'));
                 if (!(path in kept)) kept[path] = existsSync(full) ? readFileSync(full, 'utf8') : null;
@@ -60,13 +60,13 @@ export function scene(key) {
             }
         },
         restore(ctx, extra = []) {
-            for (const [path, old] of Object.entries(ctx.state[key] ?? {})) {
+            for (const [path, old] of Object.entries(ctx.state[`scene:${key}`] ?? {})) {
                 const full = ctx.at(...path.split('/'));
                 if (old === null) rmSync(full, { force: true });
                 else writeFileSync(full, old);
             }
             for (const path of extra) rmSync(ctx.at(...path.split('/')), { recursive: true, force: true });
-            ctx.state[key] = {};
+            ctx.state[`scene:${key}`] = {};
         },
     };
 }
