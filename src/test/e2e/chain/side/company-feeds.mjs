@@ -115,6 +115,8 @@ const README = {
         const lib = await cpmLib();
         const { search, selectPackage, text, until, closeEditors } = lib;
         await fresh(ctx);
+        // the plugin NUGET_PLUGIN_PATHS names, answering NotFound until the credential plugin's parts
+        setPlugin(ctx, { FAKE_PLUGIN_MODE: 'none' });
         const posts = [];
         const trap = keep(ctx, await L.startServer((req, res) => { posts.push(`${req.method} ${req.url}`); res.end('got it'); }));
         const evil = `# Evil package\n\nText before the form.\n\n<form action="${trap.url}/steal" method="post"><input name="q" value="secret"><button type="submit">Send</button></form>\n\n<div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9999; background: red">Overlay text</div>\n\nText after the overlay.\n`;

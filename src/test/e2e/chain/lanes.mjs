@@ -110,8 +110,9 @@ export function report(summaries) {
         if (!s) { lines.push(`- **${title}**: no summary.json (the run did not get that far)`); failed++; continue; }
         const fails = (s.results ?? []).filter(r => r.result === 'fail');
         const c = s.counts ?? {};
-        lines.push(`- **${title}**: ${c.pass ?? 0} passed, ${c.fail ?? 0} failed, ${c['not-run'] ?? 0} not run, ${Math.round((s.seconds ?? 0) / 60)} min`);
+        lines.push(`- **${title}**: ${c.pass ?? 0} passed, ${c.fail ?? 0} failed, ${c['not-run'] ?? 0} not run, ${c.xfail ?? 0} known issues (XFAIL), ${Math.round((s.seconds ?? 0) / 60)} min`);
         for (const r of fails) lines.push(`  - \`${r.assertion}\` ${String(r.title ?? '').replace(/\s+/g, ' ')}: ${String(r.detail ?? 'failed').replace(/\s+/g, ' ').slice(0, 200)}`);
+        for (const r of (s.results ?? []).filter(x => x.result === 'xfail')) lines.push(`  - XFAIL \`${r.assertion}\`: ${String(r.detail ?? '').replace(/\s+/g, ' ').slice(0, 200)}`);
         if (fails.length) failed++;
     }
     return `### The chain: ${names.length} lane(s), ${failed} with failures\n\n${lines.join('\n')}\n`;

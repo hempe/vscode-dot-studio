@@ -227,7 +227,7 @@ writeFileSync(join(out, 'summary.json'), JSON.stringify({
     ...summary.json, plan: { restore: plan.restore, chapters: sequence.map(s => s.chapter.id) }, workspace: ws?.folder,
     ...(captures.on ? { capture: { mode, images: captures.report, changed: changed.map(c => c.file) } } : {}),
 }, null, 2));
-console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
+console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${summary.counts.xfail} known issues (XFAIL), ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
 for (const line of summary.lines.filter(l => !l.startsWith('PASS'))) console.log(line);
 if (captures.on) {
     console.log(`\nCAPTURES ${captures.report.length} image(s), ${changed.length} to look at (CHANGED, NEW, FAILED)`);
