@@ -723,6 +723,66 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **9.26** Clean-up: the sample's C# files as in the repository, no editor
   - Do: (the sample as it was)
   - Expect: Every C# file of src and tests as in the repository.
+- **9.27** Code Cleanup's messy files, a project on the 8.0 SDK and one that cannot restore are written; Contoso > src > Shop.Core > Catalog open
+  - Do: Add messy C# files (bad indentation, an unused `using System.Text;`) to Shop.Core, Shop.Worker and Shop.Core.Tests, a Severity folder with an .editorconfig, src/Legacy8 (global.json pinning the 8.0 SDK) and src/Broken (a package that does not exist); expand **Contoso** > **src** > **Shop.Core** > **Catalog**.
+  - Expect: Messy.cs and Messy2.cs under Catalog.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.28** Code Cleanup on a C# file in the tree cleans only that file, in three steps
+  - Do: Right-click **Messy.cs** > **Code Cleanup**.
+  - Expect: The progress names Formatting, Removing unused usings and Applying code style fixes; "Code Cleanup finished: 1 file changed"; Messy.cs is clean on disk, Messy2.cs and MessyOrder.cs stay messy.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.29** Code Cleanup on a file that is not C# says it works on C# files
+  - Do: Expand **Shop.Worker**; right-click **appsettings.json** > **Code Cleanup**.
+  - Expect: "Code Cleanup works on C# files".
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.30** Code Cleanup on a folder cleans the folder's files only
+  - Do: Right-click the folder **Orders** > **Code Cleanup**.
+  - Expect: "Code Cleanup finished" counts the files; MessyOrder.cs is clean, Messy2.cs (outside the folder) stays messy.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.31** Code Cleanup on a project cleans its files, not another project's
+  - Do: Right-click **Shop.Worker** > **Code Cleanup**.
+  - Expect: MessyWorker.cs is clean; MessyTest.cs in Shop.Core.Tests stays messy.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.32** With IDE0130 at warning and a namespace that does not match its folder, Code Cleanup of the project finishes and leaves the namespace alone
+  - Do: Add src/Shop.Worker/.editorconfig (IDE0130 = warning) and Jobs/Wrong.cs in namespace Elsewhere.Somewhere; right-click **Shop.Worker** > **Code Cleanup**.
+  - Expect: "Code Cleanup finished" (not "failed at Applying code style fixes"); Wrong.cs clean, its namespace as it was.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.33** Cancel during the second step of a solution run: the message says it was cancelled
+  - Do: Right-click **Contoso** > **Code Cleanup**; press **Cancel** on the progress once it says "Removing unused usings (2 of 3)".
+  - Expect: "Code Cleanup of Contoso.slnx was cancelled", earlier steps stay changed; no third step.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.34** Code Cleanup on the solution cleans the messy files of every project
+  - Do: Write the messy files again; right-click **Contoso** > **Code Cleanup**.
+  - Expect: "Code Cleanup finished" counts the files; MessyTest.cs (a test project) and Messy2.cs are clean.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.35** In the editor: Ctrl+K, Ctrl+E saves a dirty C# file and cleans it; .NET: Code Cleanup from the palette too; not offered in a JSON file
+  - Do: Open the messy **Messy2.cs**, type at its end, press **Ctrl+K**, **Ctrl+E**; write it messy again and run **.NET: Code Cleanup** from the palette; open **Shop.Worker/appsettings.json** and type the same in the palette.
+  - Expect: The typed change is saved first and the editor shows the cleaned text, not dirty; the palette cleans it again; in the JSON file the palette has no .NET: Code Cleanup.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.36** shinobi.codeCleanup.severity: a rule set to suggestion is left alone with error and fixed with info
+  - Do: Set **shinobi.codeCleanup.severity** to error, Code Cleanup on **Severity/Var.cs**; then to info and again.
+  - Expect: With error: "nothing to change in Var.cs", `int count` stays; with info: `var count = 1;`.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.37** A project on the 8.0 SDK (global.json): the unused using stays, and goes once the .editorconfig raises IDE0005 to warning
+  - Do: Add **src/Legacy8** to the solution; Code Cleanup on its **Program.cs**; add an .editorconfig with IDE0005 = warning and run it again.
+  - Expect: First `using System.Text;` stays; then it goes, Console.WriteLine stays.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.38** A project that cannot restore: the error names the step; Show Output opens the Code Cleanup output with dotnet format's message
+  - Do: Add **src/Broken** (a package that does not exist) to the solution; Code Cleanup on **Broken**; press **Show Output**.
+  - Expect: "Code Cleanup failed at "Removing unused usings"": Restore operation failed; the output starts with `> dotnet format whitespace`.
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **9.39** Clean-up: Code Cleanup's files and projects gone, the solution and the sample's files as before 9.27
+  - Do: (the sample as it was)
+  - Expect: No messy files, no Legacy8 or Broken in Contoso.slnx, every C# file as in the repository.
+- **9.40** Ctrl+. on a class lists our refactorings, no "cannot run in the language server" warning; the server took the build for its Roslyn
+  - Do: Open **src/Shop.Core/Catalog/Product.cs**, put the cursor on **Product**, press **Ctrl+.**.
+  - Expect: Extract superclass, Extract class and Extract members to partial class are listed; no warning that they cannot run in the language server.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **9.41** Rename Symbol from the palette on a class named like its file offers to rename the file; Yes renames it; typing asks nothing
+  - Do: Add **src/Shop.Core/Gadget.cs** (class Gadget) and open it; type a letter into the name and undo; then **Rename Symbol** from the palette to Widget and answer **Yes**.
+  - Expect: Typing asks nothing; the rename asks to rename Gadget.cs to Widget.cs; the file and its tab become Widget.cs.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ### Chapter 10: Incidents and clean-up
 
@@ -773,15 +833,15 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [accessibility.md](../../../docs/accessibility.md)
 - **11.3** Error List: accessibility and polish in four themes
   - Do: Run **Show Error List**. Switch through the four colour themes.
-  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; its list is one Tab stop and its arrow keys move inside it; no contrast, overflow, alignment or font problem in any of the four themes.
   - docs: [accessibility.md](../../../docs/accessibility.md)
 - **11.4** NuGet Package Manager: accessibility and polish in four themes
   - Do: Run **.NET: Open NuGet Package Manager for Solution**; go through its tabs. Switch through the four colour themes.
-  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; its list is one Tab stop and its arrow keys move inside it; no contrast, overflow, alignment or font problem in any of the four themes.
   - docs: [accessibility.md](../../../docs/accessibility.md)
 - **11.5** Add New Item: accessibility and polish in four themes
   - Do: Right-click **Shop.Core** > **Add** > **New Item...**. Switch through the four colour themes.
-  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; its list is one Tab stop and its arrow keys move inside it; no contrast, overflow, alignment or font problem in any of the four themes.
   - docs: [accessibility.md](../../../docs/accessibility.md)
 - **11.6** Add New Project: accessibility and polish in four themes
   - Do: Right-click **Contoso** > **Add** > **New Project...**. Switch through the four colour themes.
@@ -809,7 +869,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [accessibility.md](../../../docs/accessibility.md)
 - **11.12** Exception Settings: accessibility and polish in four themes
   - Do: Run **.NET: Exception Settings**; select a row; click **Add**. Switch through the four colour themes.
-  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; no contrast, overflow, alignment or font problem in any of the four themes.
+  - Expect: Axe finds nothing outside the accepted findings, Tab goes through it showing the focus; its list is one Tab stop and its arrow keys move inside it; no contrast, overflow, alignment or font problem in any of the four themes.
   - docs: [accessibility.md](../../../docs/accessibility.md)
 - **11.13** Publish: accessibility and polish in four themes
   - Do: Right-click **Shop.Web** > **Publish...**. Switch through the four colour themes.
@@ -839,6 +899,105 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Do: (compare the views of this chapter in Default Dark Modern)
   - Expect: The primary button is the right-most of its row, the buttons of a view have one height.
   - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.20** .NET Tools: polish in four themes
+  - Do: With a tool manifest (dotnet-ef) in the solution: right-click **Contoso** > **Manage .NET Tools...**; go through its tabs in the four colour themes.
+  - Expect: No contrast, overflow, alignment or font problem.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.21** Configure Service Reference: polish in four themes
+  - Do: With a WCF reference in Shop.Web: expand **Connected Services**; right-click **CardOperations** > **Configure Service Reference...**; type an ftp address and tick the reuse options.
+  - Expect: No contrast, overflow, alignment or font problem, also with the address's problem and the reuse list shown.
+  - docs: [service-references.md](../../../docs/service-references.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.22** Reverse Engineer: polish in four themes
+  - Do: With a SQLite database (two tables and a view) and the tool manifest: right-click **Shop.Web** > **Entity Framework** > **Reverse Engineer...**; SQLite, the connection string; Next to the database objects and the options.
+  - Expect: No contrast, overflow, alignment or font problem on the connection, objects and options pages.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.23** Endpoints Explorer: polish in four themes
+  - Do: Open the **Endpoints Explorer** pane under the Solution Explorer (the Solution Explorer collapsed for room); switch through the four colour themes.
+  - Expect: Shop.Api's endpoints with no contrast problem; afterwards the Solution Explorer is open again.
+  - docs: [http-files.md](../../../docs/http-files.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.24** .http response: polish in four themes
+  - Do: Open a .http file with a GET to a local server; click **Send request**; switch through the four colour themes.
+  - Expect: The .http file's and the response's colours keep their contrast.
+  - docs: [http-files.md](../../../docs/http-files.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.25** The refactoring forms: polish in four themes
+  - Do: Add **Shop.Core/Pricing/PolishShapes.cs** (Shape, Circle, Square); open each refactoring form by **Ctrl+.** (Pull Members Up, Push Members Down, Extract Interface, Superclass, Class, Partial, Use Base Type, Convert to Interface, Change Signature, Move Type to Namespace) and switch through the four colour themes.
+  - Expect: No contrast, overflow, alignment or font problem in any form; Esc closes each.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.26** The views agree, with 11.20-11.25's too: the primary button is right-most, and a view's buttons have one height
+  - Do: (compare every view of this chapter in Default Dark Modern)
+  - Expect: The primary button is the right-most of its row, the buttons of a view have one height.
+  - docs: [accessibility.md](../../../docs/accessibility.md)
+- **11.100** Alt alone in the Solution Explorer does not open the menu bar; Alt in the workbench does
+  - Do: Press **Alt** in the empty editor area, then Escape; click a row of the Solution Explorer and press **Alt**.
+  - Expect: The first Alt focuses the menu bar; in the Solution Explorer Alt does nothing and the focus stays in the tree.
+  - docs: [keyboard-shortcuts.md](../../../docs/keyboard-shortcuts.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.101** New Project wizard: Enter twice, and Enter plus Create, run one dotnet new each
+  - Do: Right-click **Contoso** > Add > New Project...; Class Library, Next, a name, then Enter twice. Again with Enter and Create at once.
+  - Expect: Each time one project is created by one `dotnet new`.
+  - docs: [templates.md](../../../docs/templates.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.102** NuGet Browse: Down/Up move the selection with the details, the README follows the last of five fast clicks, Install keeps the list
+  - Do: Open the NuGet manager for the solution; search Serilog.Sinks; Down and Up; README; click five rows fast; install the first in Shop.Core.
+  - Expect: The details follow the selected row; the README is the last clicked package's and stays; after the install Browse lists the same results.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.103** NuGet Browse on an unreachable feed: "Search failed: ..." above the tabs, the loading bar stops, Dismiss closes it
+  - Do: Write a nuget.config with a source on 127.0.0.1:9; open the NuGet manager, Browse, pick that source and search Serilog.
+  - Expect: "Search failed: ..." above the tabs, no loading bar; Dismiss closes the message.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.104** A solution that fails to load: the notification names the reason; switching editors does not load the Solution Explorer again
+  - Do: Break Contoso.slnx (an unclosed Project element) while it is open; open Program.cs and appsettings.json and switch between them with Ctrl+PageDown.
+  - Expect: "Could not load Contoso.slnx: ..." with the reason; the Solution Explorer shows its state for no loaded solution and its frame is not loaded again.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.105** Set as Startup Project replaces the user's Startup compound and keeps their configurations; a launch.json with a missing comma is left alone with a warning
+  - Do: Write a launch.json with configurations Mine A, Mine B and a compound Startup; Set as Startup Project on Shop.Worker. Then a launch.json with a missing comma; Set as Startup Project on Shop.Web.
+  - Expect: Startup runs Shop.Worker, Mine A and B and the comment stay; with the missing comma a warning, launch.json and tasks.json unchanged.
+  - docs: [running-and-debugging.md](../../../docs/running-and-debugging.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.106** A publish profile cannot be renamed to a;b or a,b
+  - Do: Right-click **Shop.Worker** > Publish..., Finish; Rename the profile to `a;b`, then to `a,b`.
+  - Expect: The input says the name can't contain ; or ,; FolderProfile.pubxml keeps its name.
+  - docs: [publishing.md](../../../docs/publishing.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.107** Manage User Secrets: an error when MSBuild fails (global.json pins a missing SDK), an id like ../x refused
+  - Do: Write src/Shop.Web/global.json pinning SDK 99.0.100; Manage User Secrets on Shop.Web. Then set Shop.Worker's UserSecretsId to ../x and Manage User Secrets on it.
+  - Expect: An error, no UserSecretsId written; then "The UserSecretsId "../x" is not a valid folder name", no secrets.json outside the secrets folder.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.108** Files written and deleted during a build: afterwards the tree shows the files on disk and none of the deleted
+  - Do: Expand Shop.Core > Orders; Build Shop.Core and meanwhile write Note1.cs to Note10.cs, deleting Note2.cs and Note6.cs.
+  - Expect: After the build Orders shows exactly the files on disk.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.109** The NuGet manager opens for projects under folders named R&D, C++Interop and 100%
+  - Do: Add the projects R&D/Amp, C++Interop/Plus and 100%/Pct in a solution folder odd; Manage NuGet Packages... on each.
+  - Expect: The manager opens for each, its Installed tab lists no packages, its tab names the project.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.110** A test project with 3000 build warnings: the Testing view builds it, discovers and runs its tests
+  - Do: Add 3000 #warning lines to Shop.Core.XUnit2Tests; Refresh Tests in the Testing view; Run All Tests.
+  - Expect: The project is built and its tests listed; they run (passed or failed, the sample fails one on purpose).
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.111** The extension host's memory grows by less than 150 MB over 20 refreshes of the Testing view (3000 build warnings)
+  - Do: With the 3000 #warning lines in Shop.Core.XUnit2Tests, Refresh Tests 21 times.
+  - Expect: The extension host's memory stays below 150 MB more than after the first refresh; the projects are still listed.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.112** Create New Project with an option the template refuses: the error, the new solution folder removed, Create works again
+  - Do: .NET: Create New Project..., ASP.NET Core Empty named Tld with --localhost-tld; write a global.json pinning the 8.0 SDK, Create; delete global.json, Create again.
+  - Expect: "Creating Tld failed" in the wizard and nothing new in the folder; without global.json Tld is created.
+  - docs: [templates.md](../../../docs/templates.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ## Side tours
 
@@ -904,6 +1063,11 @@ Each starts in a folder of its own (not this one).
   - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the Chinese "Convert interface to abstract class..."; click Cancel (its Chinese label).
   - Expect: The entry and the form's heading and buttons are Chinese (the extension's own, not the server's English); the file is unchanged.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+- **S-chinese.13** Ctrl+. on an abstract class offers Convert abstract class to interface... in Chinese; its form's heading, subtitle, buttons and hint are Chinese; Cancel changes nothing
+  - Do: Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the Chinese "Convert abstract class to interface..."; click Cancel (its Chinese label).
+  - Expect: Only the Chinese entry (not the English one); the form says "Shape" and "becomes an interface" in Chinese, with Chinese buttons and hint and no English; the files are unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ### Code coverage (S-code-coverage)
 
@@ -1012,6 +1176,183 @@ Each starts in a folder of its own (not this one).
   - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick **Convert interface to abstract class...**; Cancel.
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+
+### Refactorings on the Zoo fixture (S-refactorings)
+
+<a id="s-refactorings"></a>Starts from the fixture `fixture:refactorings`. Leaves: the Zoo fixture after the last check (Newtonsoft.Json in Zoo.Core).
+
+- **S-refactorings.1** The C# language server loads Refactor.slnx
+  - Do: Open the Zoo folder (Refactor.slnx) with the C# extension.
+  - Expect: The C# server loads Zoo.Core and Zoo.App and restores them.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.2** Pull Members Up: the fixture as at the start
+  - Do: Close every editor; put the Zoo files back as they were.
+  - Expect: The fixture as at the start.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.3** Pull Members Up: offered on a member and a class name; not on a class without a base type in the source
+  - Do: Ctrl+. on Dog.Bark, on Dog, on Loner and on ZooError (: Exception).
+  - Expect: "Pull members up..." on Dog.Bark and Dog; not on Loner nor ZooError.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.4** Pull Members Up: the targets nearest first; Esc and Cancel change nothing
+  - Do: Ctrl+. on Puppy > Pull members up...; look at Target; Esc; open it again and Cancel.
+  - Expect: Dog, Animal, then IPet, each with its file and project; Esc and Cancel close the form and change nothing.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.5** Pull Members Up: a member the target already has is greyed out with the reason
+  - Do: Ctrl+. on Puppy.Fetch (it hides Dog.Fetch) > Pull members up...; Cancel.
+  - Expect: Fetch cannot be picked: "Dog already has 'void Fetch()'"; nothing changes.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.6** Pull Members Up: refused when applied (the target got the member meanwhile): a dialog with the reason
+  - Do: Ctrl+. on Puppy.Wag > Pull members up...; meanwhile Dog.cs gets a Wag of its own; Pull up.
+  - Expect: A dialog "Pull members up was not applied ... Dog already has 'void Wag()'"; nothing changes.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.7** Pull Members Up: a member that uses a private field warns; "Pull it up too" takes the field; Bark lands in Animal.cs
+  - Do: Ctrl+. on Dog.Bark > Pull members up...; click **Pull it up too**; Pull up.
+  - Expect: The warning names _barks and Pull up is off until the field is checked; Animal.cs gets Bark and a protected _barks; Dog keeps Barks.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.8** Pull Members Up to an interface: the interface gets the signature, the class keeps its code
+  - Do: Ctrl+. on Dog.Fetch > Pull members up...; Target IPet; Pull up.
+  - Expect: IPet.cs gets `void Fetch();`, Dog keeps `public void Fetch() { }`.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.9** Pull Members Up as abstract while another derived class lacks the member: a dialog with CS0534, nothing changes
+  - Do: Ctrl+. on Cat.Sound > Pull members up...; tick abstract; Pull up.
+  - Expect: "Animal becomes abstract"; a dialog with CS0534 (Dog has no Sound); no file changes.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.10** Pull Members Up as abstract: the base class becomes abstract, the class keeps an override
+  - Do: Ctrl+. on Tree.Height > Pull members up...; tick abstract; Pull up.
+  - Expect: Plant is abstract with `public abstract int Height();`, Tree has `public override int Height() => 10;`.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.11** Pull Members Up: the solution builds afterwards
+  - Do: Run `dotnet build Refactor.slnx`.
+  - Expect: It builds: every refactoring left code that compiles.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.12** Push Members Down: the fixture as at the start
+  - Do: Close every editor; put the Zoo files back as they were.
+  - Expect: The fixture as at the start.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.13** Push Members Down: offered on the class name and a member; not on a class without derived classes
+  - Do: Ctrl+. on Vehicle, on Vehicle.Honk and on Car.
+  - Expect: "Push members down..." on Vehicle and Honk; not on Car.
+  - docs: [enhanced-refactorings.md#push-members-down](../../../docs/enhanced-refactorings.md#push-members-down)
+- **S-refactorings.14** Push Members Down: the form lists the derived classes, the member, the abstract option and a preview; Esc and Cancel change nothing
+  - Do: Ctrl+. on Vehicle.Honk > Push members down...; Cancel; open it again, Esc; again, Cancel.
+  - Expect: Car and Truck (Truck.cs, Zoo.App) both checked, Honk checked, "Leave an abstract declaration", a preview; nothing changes.
+  - docs: [enhanced-refactorings.md#push-members-down](../../../docs/enhanced-refactorings.md#push-members-down)
+- **S-refactorings.15** Push Members Down of a member called through the base type: a dialog with CS1061, nothing changes
+  - Do: Ctrl+. on Vehicle.Wash > Push members down...; Push down.
+  - Expect: A dialog with CS1061 (Garage calls vehicle.Wash()); no file changes.
+  - docs: [enhanced-refactorings.md#push-members-down](../../../docs/enhanced-refactorings.md#push-members-down)
+- **S-refactorings.16** Push Members Down: a member used by one that stays warns; "Push it down too"; only Car gets them, the field becomes protected
+  - Do: Ctrl+. on Vehicle.Refuel > Push members down...; **Push it down too**; untick Truck; Push down.
+  - Expect: The warning names Drive; Car gets Refuel and Drive, Truck nothing; Vehicle keeps a protected _fuel.
+  - docs: [enhanced-refactorings.md#push-members-down](../../../docs/enhanced-refactorings.md#push-members-down)
+- **S-refactorings.17** Push Members Down as abstract with Truck (another project) left out: a dialog with CS0534, nothing changes
+  - Do: Ctrl+. on Vehicle.Honk > Push members down...; tick the abstract option; untick Truck; Push down.
+  - Expect: A dialog with CS0534; no file changes.
+  - docs: [enhanced-refactorings.md#push-members-down](../../../docs/enhanced-refactorings.md#push-members-down)
+- **S-refactorings.18** Push Members Down as abstract: Vehicle becomes abstract, Car and Truck (another project) get overrides
+  - Do: Ctrl+. on Vehicle.Honk > Push members down...; tick the abstract option; Push down.
+  - Expect: The preview shows abstract and override; Vehicle has `public abstract void Honk();`, Car and Truck `override void Honk()`.
+  - docs: [enhanced-refactorings.md#push-members-down](../../../docs/enhanced-refactorings.md#push-members-down)
+- **S-refactorings.19** Push Members Down: the solution builds afterwards
+  - Do: Run `dotnet build Refactor.slnx`.
+  - Expect: It builds: every refactoring left code that compiles.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.20** Convert Abstract Class ↔ Interface: the fixture as at the start
+  - Do: Close every editor; put the Zoo files back as they were.
+  - Expect: The fixture as at the start.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.21** Convert abstract class to interface: Esc and Cancel change nothing; Convert makes Shape an interface, the implementers lose override
+  - Do: Ctrl+. on Shape > Convert abstract class to interface...; Esc; again, Cancel; again, Convert.
+  - Expect: The form lists Square and Circle; Shape is an interface with `double Area();`; Square and Circle lose override.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.22** Convert interface to abstract class: Shape is abstract again, the implementers get override
+  - Do: Ctrl+. on the interface Shape > Convert interface to abstract class...; Convert.
+  - Expect: Shape is an abstract class; Square and Circle get override and name Shape first.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.23** Convert abstract class to interface refused for a class with a field (the reason, no form, nothing changes)
+  - Do: Ctrl+. on Counter > Convert abstract class to interface....
+  - Expect: A warning: "Counter: '_count' is a field; an interface has no state"; no form; nothing changes.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.24** Convert abstract class to interface with members that have a body: default interface members by a checkbox
+  - Do: Ctrl+. on Greeter > Convert abstract class to interface...; tick **Keep them as default interface members**; Convert.
+  - Expect: Convert is off until the box is ticked; Greeter becomes an interface with a default Hello; EnglishGreeter loses override.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.25** Convert Abstract Class ↔ Interface: the solution builds afterwards
+  - Do: Run `dotnet build Refactor.slnx`.
+  - Expect: It builds: every refactoring left code that compiles.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.26** Use Base Type Where Possible: the fixture as at the start
+  - Do: Close every editor; put the Zoo files back as they were.
+  - Expect: The fixture as at the start.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.27** Use base type where possible: each target with its count; Esc and Cancel change nothing; Use writes Animal where only its members are used
+  - Do: Ctrl+. on Dog > Use base type where possible...; Cancel; Esc; Cancel; open it again, pick Animal, Use.
+  - Expect: Animal "1 place, 1 in the parameters of public methods", IPet 1 place, ITagged off; the summary "Animal is used instead of Dog in 1 place"; Greet(Animal), Train, Pick and Hand keep Dog.
+  - docs: [enhanced-refactorings.md#use-base-type-where-possible](../../../docs/enhanced-refactorings.md#use-base-type-where-possible)
+- **S-refactorings.28** Extract interface (choose members) with "Use ICat instead of Cat where possible": the uses follow; the log names our assembly
+  - Do: Ctrl+. on Cat > Extract interface (choose members)...; tick **Use ICat instead of Cat where possible**; Extract.
+  - Expect: ICat.cs with `string Sound();`, Cat : Animal, ICat; Keeper.Listen(ICat cat); a summary.
+  - docs: [enhanced-refactorings.md#extract-interface](../../../docs/enhanced-refactorings.md#extract-interface)
+- **S-refactorings.29** Extract superclass (choose members) with "Use ... instead of Dog where possible": Train uses it, Pick keeps Dog
+  - Do: Ctrl+. on Dog > Extract superclass (choose members)...; tick the "Use ... instead of Dog" box; Select all; Extract.
+  - Expect: The superclass file with Bark; Keeper.Train takes the superclass; Pick keeps Dog.
+  - docs: [enhanced-refactorings.md#extract-superclass](../../../docs/enhanced-refactorings.md#extract-superclass)
+- **S-refactorings.30** Use Base Type Where Possible: the solution builds afterwards
+  - Do: Run `dotnet build Refactor.slnx`.
+  - Expect: It builds: every refactoring left code that compiles.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.31** Change Signature, Move Type, Extract Class, Partial, Extract Method: the fixture as at the start, with the check's own files
+  - Do: Close every editor; put the Zoo files back as they were.
+  - Expect: The fixture as at the start.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.32** Change Signature on Keeper.Train: rename a parameter, add one the calls pass; Ctrl+Z and Ctrl+S take it back
+  - Do: Ctrl+. on Train > Change signature...; dog → pet; Add parameter `int times`, the calls pass 2; Change Signature; then Ctrl+Z, Ctrl+S.
+  - Expect: Train(Dog pet, int times) { pet.Bark(); }, Hand calls Train(dog, 2); after Ctrl+Z Keeper.cs is as it was.
+  - docs: [enhanced-refactorings.md#change-signature](../../../docs/enhanced-refactorings.md#change-signature)
+- **S-refactorings.33** Move Type to Namespace: Vehicle to Zoo.Transport, the usings follow into Zoo.App; refused for a type that shares a file-scoped namespace
+  - Do: Ctrl+. on Vehicle > Move type to namespace...; type Zoo..Transport, then Zoo.Transport; Move. Then Ctrl+. on ZooError > Move type to namespace....
+  - Expect: Move is off for the current and an invalid namespace; Vehicle.cs in Zoo.Transport, Car.cs, Garage.cs and Truck.cs get the using; ZooError: "move ZooError to its own file first", no form.
+  - docs: [enhanced-refactorings.md#move-type-to-namespace](../../../docs/enhanced-refactorings.md#move-type-to-namespace)
+- **S-refactorings.34** Extract Class on Dog with Bark and _barks: DogHelper.cs holds them, Dog forwards
+  - Do: Ctrl+. on Dog > Extract class (choose members)...; tick Bark() and _barks; Extract.
+  - Expect: The name DogHelper is proposed; DogHelper.cs in Zoo.Animals; Dog forwards Bark; Keeper's dog.Bark() unchanged.
+  - docs: [enhanced-refactorings.md#extract-class](../../../docs/enhanced-refactorings.md#extract-class)
+- **S-refactorings.35** Extract Members to Partial Class on Tree with Height: Tree.Part.cs holds it
+  - Do: Ctrl+. on Tree > Extract members to partial class...; tick Height(); Move.
+  - Expect: The part is called Part; Tree.Part.cs (partial class Tree, Zoo.Plants) has Height; Tree.cs is partial without it.
+  - docs: [enhanced-refactorings.md#extract-members-to-partial-class](../../../docs/enhanced-refactorings.md#extract-members-to-partial-class)
+- **S-refactorings.36** Extract method (checked) on a condition with out var behind &&: the result assigns item = default; and compiles
+  - Do: In Lookup.cs select the if's three-line condition; Ctrl+. > Extract method (checked)...; Enter; Ctrl+S.
+  - Expect: NewMethod(...) with `item = default;` (the server's own result would not compile, CS0177).
+  - docs: [enhanced-refactorings.md#extract-method-checked](../../../docs/enhanced-refactorings.md#extract-method-checked)
+- **S-refactorings.37** The forms: the solution builds afterwards
+  - Do: Run `dotnet build Refactor.slnx`.
+  - Expect: It builds: every refactoring left code that compiles.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.38** Fix all occurrences and Sort usings: the fixture as at the start, with the check's own files
+  - Do: Close every editor; put the Zoo files back as they were.
+  - Expect: The fixture as at the start.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings.39** Fix All (IDE0090): Document changes the three in Lists.cs only; Project from More.cs changes More.cs and Other.cs (not open)
+  - Do: Ctrl+. on `new List<int>()` in Lists.cs > Fix All: Use 'new(...)' > Document; then in More.cs > Project.
+  - Expect: The scopes Document, Project, Solution; Lists.cs gets new() three times, More.cs stays; then More.cs and Other.cs get new().
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **S-refactorings.40** Sort usings (the C# server's quick action): System first
+  - Do: Ctrl+. on the first using of Usings.cs > Sort usings.
+  - Expect: using System; using System.Collections.Concurrent; using System.Text; using Zoo.Animals;
+  - docs: [code-cleanup.md](../../../docs/code-cleanup.md)
+- **S-refactorings.41** Real solution: Newtonsoft.Json in Zoo.Core and two converters; restored, the C# server loads it again
+  - Do: Add Newtonsoft.Json 13.0.3 to Zoo.Core and Json/Converters.cs; `dotnet restore`.
+  - Expect: The C# server reloads the projects with the package.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.42** Pull Members Up adds the using the member needs (Parrot.Speak uses StringBuilder); it builds
+  - Do: Ctrl+. on Parrot.Speak > Pull members up...; Pull up.
+  - Expect: Speak lands in Bird.cs with `using System.Text;`; Parrot no longer has it; it builds.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+- **S-refactorings.43** Pull Members Up and a base class from a NuGet package: not offered for it alone; with ITagged only ITagged is a target
+  - Do: Ctrl+. on PlainConverter (: JsonConverter), then on TaggedConverter (: JsonConverter, ITagged) > Pull members up...; Cancel.
+  - Expect: No "Pull members up..." on PlainConverter; TaggedConverter's targets list ITagged and not JsonConverter.
+  - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
 
 ### A folder without a solution (S-temporary-solution)
 
