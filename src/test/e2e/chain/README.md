@@ -578,7 +578,7 @@ npm run chain:port -- check-x.mjs --chapter S-x --first 1 --out chain/side/x.mjs
 ```
 
 `chain:status` (`status.mjs`) reads `summary.json` files (a local `CHAIN_OUT`, or the CI artifacts `chain-<os>`); `--linux` and
-`--windows` may repeat (the lanes of one run): an assertion counts as passed on a system when any of its files passed it. `jest:` and
+`--windows` may repeat (the lanes of one run): an assertion counts as passed on a system when any of its files passed it. `unit:` and
 `dropped:` targets count as passed, `dup:` follows its ID, `step:<step>` needs every result of that step. A `not-run` of a step marked
 `only: [os]` (detail `only linux`) counts as passed, and the ID is listed under "Relies on only": it counts only where the old check
 skipped on that system too, which the integrator checks; a `needs` that was missing does not count.

@@ -1,5 +1,5 @@
 // Helpers of package P8 (chapter 7, run and debug, and its side tours): the browser stand-in, the startup project's status bar item,
-// ports, the Debug Console. Through ctx only (no lib.mjs, no Playwright at the top level: list-ids.mjs imports the chapters under jest).
+// ports, the Debug Console. Through ctx only (no lib.mjs, no Playwright at the top level: list-ids.mjs imports the chapters under Vitest).
 import { execSync, spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';

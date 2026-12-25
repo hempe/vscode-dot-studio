@@ -1,6 +1,6 @@
 // P7's helpers (chapter 6 and the side tours S-test-frameworks, S-code-coverage, S-netfx): the Testing view (lib-testing.mjs, loaded when
 // a step runs), the run's time estimate in the status bar, the debugger's paused state, the Solution Explorer's menu items of tests and the
-// process list. Everything through `ctx`: a chapter imports no lib at the top level (list-ids.mjs imports the chapters under jest).
+// process list. Everything through `ctx`: a chapter imports no lib at the top level (list-ids.mjs imports the chapters under Vitest).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';

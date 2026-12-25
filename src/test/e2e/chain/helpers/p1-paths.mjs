@@ -1,5 +1,5 @@
 // Helpers of P1's side tours on paths and SDKs (S-odd-paths, S-two-solutions, S-global-json, S-sdk8). Through `ctx` only: no lib.mjs or
-// Playwright at the top level (list-ids.mjs imports the side tours under jest).
+// Playwright at the top level (list-ids.mjs imports the side tours under Vitest).
 import { spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { homeEnv } from '../steps-lib.mjs';

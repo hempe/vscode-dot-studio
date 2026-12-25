@@ -1,7 +1,7 @@
 // P1's helpers for finding and opening solutions (side/find.mjs, side/temporary-solution.mjs): layouts written into a folder, Developer:
 // Reload Window as "the next start", the tree's solution row, the Create a New Project wizard, and a short VS Code of a step's own for
 // the parts that need another process start (a file passed on the command line, an empty window, a multi-root workspace). Everything
-// through `ctx` (no lib.mjs or Playwright import: list-ids.mjs imports the side tours under jest).
+// through `ctx` (no lib.mjs or Playwright import: list-ids.mjs imports the side tours under Vitest).
 import { mkdirSync, mkdtempSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appFramework } from '../../frameworks.mjs';

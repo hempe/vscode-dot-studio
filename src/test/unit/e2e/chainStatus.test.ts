@@ -30,7 +30,7 @@ const inventory = JSON.stringify({ checks: {
 describe('chain:status', () => {
     it('counts mapped and passed IDs per system; a check is ready only when every ID passed on both', async () => {
         const r = await run(`
-            const coverage = { '02.json': { 'a:one': 'step:2.1/shown', 'a:two': ['step:2.1/shown', 'step:2.2'], 'a:three': 'jest:x.test.ts::y', 'b:one': 'step:2.3/gone' } };
+            const coverage = { '02.json': { 'a:one': 'step:2.1/shown', 'a:two': ['step:2.1/shown', 'step:2.2'], 'a:three': 'unit:x.test.ts::y', 'b:one': 'step:2.3/gone' } };
             const linux = ${summary([['2.1/shown', 'pass'], ['2.2/run', 'pass'], ['2.2/rows', 'pass'], ['2.3/gone', 'pass']])};
             const windows = ${summary([['2.1/shown', 'pass'], ['2.2/run', 'pass'], ['2.2/rows', 'fail', 'no row'], ['2.3/gone', 'pass']])};
             const s = S.computeStatus(${inventory}, coverage, { linux: [linux], windows: [windows] }, { exists: f => !f.endsWith('check-b.mjs') });
@@ -41,7 +41,7 @@ describe('chain:status', () => {
         ]);
     });
 
-    it('is ready when every target passed on both systems; jest:, dropped: and dup: count as their target', async () => {
+    it('is ready when every target passed on both systems; unit:, dropped: and dup: count as their target', async () => {
         const r = await run(`
             const coverage = { 'side-x.json': { 'b:one': 'dropped:asked 12-27', 'b:two': 'dup:a:one', 'a:one': 'step:2.1/shown' } };
             const both = ${summary([['2.1/shown', 'pass']])};

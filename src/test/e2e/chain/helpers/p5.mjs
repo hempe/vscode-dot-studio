@@ -1,5 +1,5 @@
 // P5's helpers (the side tours S-cpm, S-proxy, S-offline and the part 04b): what the steps need beside steps-lib.mjs (frozen since P0).
-// No Playwright and no lib.mjs at the top level (list-ids.mjs imports the chapters under jest): reach them through ctx, and cpm-lib.mjs
+// No Playwright and no lib.mjs at the top level (list-ids.mjs imports the chapters under Vitest): reach them through ctx, and cpm-lib.mjs
 // (the old CPM checks' helpers, which import lib.mjs) through cpmLib().
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -1,6 +1,6 @@
 // Helpers of package P12 (refactorings, the Chinese UI, the UI sweep): what the checks it moves into the chain shared through lib-refactor.mjs
 // and lib.mjs's part(), made to record into the step (ctx.record) instead of printing PASS/FAIL. No lib.mjs or Playwright at the top level
-// (list-ids.mjs imports the chapters under jest).
+// (list-ids.mjs imports the chapters under Vitest).
 import { git } from '../runner/checkpoints.mjs';
 
 /** lib-refactor.mjs (Ctrl+. and the forms), loaded when a step runs */

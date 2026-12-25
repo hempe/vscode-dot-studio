@@ -1,6 +1,6 @@
 // Helpers of package P3 (chapters 3 and 10, side tour S-configurations): the Error List, its status bar item, the build key, the
 // Configuration Manager's frame and the websites VS Code opens. Through ctx only (no lib.mjs or Playwright at the top: list-ids.mjs imports
-// the chapters under jest).
+// the chapters under Vitest).
 
 /** The Error List's frame (its table) */
 export async function errorList(ctx, seconds = 30) {

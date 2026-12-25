@@ -1,6 +1,6 @@
 // Helpers of package P9 (web requests and references: .http files and Endpoints Explorer, gRPC, OpenAPI, WCF service references): what
 // the checks it moves into the chain set up around their parts (a local HTTP server, files read until written, `dotnet build`), made for
-// steps. No lib.mjs or Playwright at the top level (list-ids.mjs imports the side tours under jest): lib.mjs is ctx.L.
+// steps. No lib.mjs or Playwright at the top level (list-ids.mjs imports the side tours under Vitest): lib.mjs is ctx.L.
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';

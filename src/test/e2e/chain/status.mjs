@@ -11,7 +11,7 @@
 // pass is the flakiness report's business, not a reason to keep a check that the chain has shown to work.
 //
 // Targets (coverage/README.md): `step:<step>/<slug>` that assertion's result; `step:<step>` every result of that step (at least one);
-// a list: all of them; `jest:` and `dropped:` count as passed on both (jest runs on CI on every system; a dropped ID has the user's OK);
+// a list: all of them; `unit:` and `dropped:` count as passed on both (the unit tests run on CI on every system; a dropped ID has the user's OK);
 // `dup:<id>` follows that ID. A `not-run` whose detail starts with `only ` (a step marked `only: [os]`) counts as passed, but the ID is
 // listed under "relies on only": it counts only where the old check skipped on that system too, which the integrator judges.
 // Pure functions (computeStatus, mergeSummaries) for src/test/unit/e2e/chainStatus.test.ts; no Playwright, no VS Code.
@@ -61,7 +61,7 @@ function targetStatus(target, merged, resolveId, seen) {
     const colon = target.indexOf(':');
     const kind = colon < 0 ? '' : target.slice(0, colon);
     const value = target.slice(colon + 1);
-    if (kind === 'jest' || kind === 'dropped') return { status: 'pass', detail: kind };
+    if (kind === 'unit' || kind === 'dropped') return { status: 'pass', detail: kind };
     if (kind === 'dup') return resolveId(value, seen);
     if (kind !== 'step') return { status: 'fail', detail: `not a target: ${target}` };
     if (value.includes('/')) {

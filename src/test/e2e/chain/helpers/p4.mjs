@@ -1,5 +1,5 @@
 // P4's helpers (chapter 4 NuGet, the side tours S-feeds and S-advisories): what the steps need beside steps-lib.mjs (frozen since P0).
-// No Playwright and no lib.mjs at the top level (list-ids.mjs imports the chapters under jest): reach them through ctx.
+// No Playwright and no lib.mjs at the top level (list-ids.mjs imports the chapters under Vitest): reach them through ctx.
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';

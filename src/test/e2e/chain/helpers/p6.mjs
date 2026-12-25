@@ -1,5 +1,5 @@
 // Helpers of package P6 (chapter 5: Project Properties, the Options tab, File Properties, the resource editor). Through ctx only (no
-// lib.mjs or Playwright at the top: list-ids.mjs imports the chapters under jest).
+// lib.mjs or Playwright at the top: list-ids.mjs imports the chapters under Vitest).
 import { existsSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 

@@ -1,7 +1,7 @@
 // Helpers of migration package P10 (Publish, scaffolding, Entity Framework): the old checks' own helpers (check-entity-framework.mjs,
 // check-scaffolding*.mjs, check-ef-*.mjs, check-publish.mjs) bound to a step's ctx, and `rec`/`labels`, which record an old check's
 // assertion under a slug made from its label (the label exactly as assertions.json has it, `#2` included), so that the step declares,
-// records and maps the same text. Through `ctx` only (no lib.mjs or Playwright import: list-ids.mjs imports the chapters under jest).
+// records and maps the same text. Through `ctx` only (no lib.mjs or Playwright import: list-ids.mjs imports the chapters under Vitest).
 import { exec } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
