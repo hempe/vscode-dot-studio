@@ -92,13 +92,22 @@ export async function unavailableWarning(ctx, { warning, report, full, serverOwn
     if (warnings.length > 0) {
         await centre.first().hover();
         await centre.first().getByRole('button', { name: report }).click();
+        // Report Issue... (shinobi.reportIssue): the home folder question (when the report names it), then the report to review in an
+        // editor; its Open Issue on GitHub opens the address (lib-refactor's sendReviewedReport, recorded: without it nothing opens)
+        const home = await L.modal(win, 30);
+        if (home) await home.press(home.buttons.find(label => label.includes('~')) ?? 'Replace with ~');
+        const review = await L.waitForToast(win, /Review the report in the editor|请在编辑器中检查报告/, 30);
+        if (review) {
+            await review.hover();
+            await review.getByRole('button', { name: /^(Open Issue on GitHub|在 GitHub 上打开问题)$/ }).click();
+        } else ctx.note('Report Issue: no message to review the report in the editor');
         // VS Code asks before it opens a website that is not a trusted domain: the question names the address
         const ask = await L.modal(win, 10);
         const asked = ask ? decodeURIComponent(ask.text) : '';
         if (ask) await ask.press(ask.buttons.find(label => /^(Open|打开)$/.test(label)) ?? 'Open');
         let url = '';
         await ctx.waitFor(async () => { url = (await r.openedUrls(app)).map(u => decodeURIComponent(u)).at(-1) ?? ''; return !!url; }, 10, 500);
-        ctx.record('report-opens-issue', /github\.com\/hempe\/vscode-dot-studio\/issues\/new/.test(url) && /csharp \d+\.\d+/.test(url), url || asked);
+        ctx.record('report-opens-issue', /github\.com\/hempe\/vscode-dot-studio\/issues\/new/.test(url) && /csharp \d+\.\d+/.test(url), url || asked || (review ? 'nothing opened' : 'no report to review'));
         if (ask) ctx.record('question-names-issue', /issues\/new/.test(asked), asked);
         else ctx.notApplicable('question-names-issue', 'VS Code opened the address without asking (the old check asserted it only when it asked)');
     } else {
