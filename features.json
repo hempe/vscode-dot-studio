@@ -128,11 +128,8 @@
         "src/test/unit/webview/ef-reverse-engineer/**"
       ],
       "checks": [
-        "src/test/e2e/check-configuration-manager.mjs",
-        "src/test/e2e/check-startup-projects-tab.mjs",
         "src/test/e2e/check-options-tab.mjs",
         "src/test/e2e/check-dotnet-tools.mjs",
-        "src/test/e2e/check-exception-settings.mjs",
         "src/test/e2e/check-project-properties.mjs",
         "src/test/e2e/check-file-properties.mjs",
         "src/test/e2e/check-publish.mjs",
@@ -269,16 +266,13 @@
         "src/test/e2e/check-drag-opens-target.mjs",
         "src/test/e2e/check-tree-icons.mjs",
         "src/test/e2e/check-solution-filter*.mjs",
-        "src/test/e2e/check-solution-file-replaced.mjs",
         "src/test/e2e/check-review-fixes-tree.mjs",
         "src/test/e2e/check-review-fixes-batch8.mjs",
-        "src/test/e2e/check-long-name.mjs",
         "src/test/e2e/check-sln-grammar.mjs",
         "src/test/e2e/check-open-solution-file.mjs",
         "src/test/e2e/check-open-without-solution.mjs",
         "src/test/e2e/check-finding-solutions.mjs",
         "src/test/e2e/check-watchers-paths.mjs",
-        "src/test/e2e/check-unload-language-server.mjs",
         "src/test/e2e/check-language-server-follows.mjs",
         "src/test/e2e/check-add-new-item-solution.mjs",
         "src/test/e2e/check-any-project-types.mjs",
@@ -382,7 +376,6 @@
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
         "src/test/e2e/upstream-crashes.mjs",
-        "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
         "src/test/e2e/check-file-properties.mjs",
@@ -415,13 +408,9 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-configuration-*.mjs",
         "src/test/e2e/check-broken-build.mjs",
-        "src/test/e2e/check-solution-platform.mjs",
-        "src/test/e2e/check-tree-configuration.mjs",
         "src/test/e2e/check-global-json.mjs",
         "src/test/e2e/check-sdk8.mjs",
-        "src/test/e2e/check-watch-build-folder.mjs",
         "src/test/e2e/check-shell-quoting.mjs"
       ],
       "chain": [
@@ -476,17 +465,11 @@
       ],
       "checks": [
         "src/test/e2e/check-blazor-wasm-debug.mjs",
-        "src/test/e2e/check-debug-console*.mjs",
-        "src/test/e2e/lib-debug-console.mjs",
         "src/test/e2e/check-dev-cert.mjs",
         "src/test/e2e/check-dotnet-watch.mjs",
         "src/test/e2e/check-netcoredbg-exec.mjs",
         "src/test/e2e/check-f5-web-profile.mjs",
-        "src/test/e2e/check-startup-profiles.mjs",
-        "src/test/e2e/check-startup-projects-tab.mjs",
-        "src/test/e2e/check-status-bar-startup.mjs",
         "src/test/e2e/check-net-framework*.mjs",
-        "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/probe-blazor-wasm.mjs"
       ],
       "chain": [
@@ -494,7 +477,11 @@
         "S-blazor",
         "S-netfx",
         "S-dev-cert-trust",
-        "S-open-vsx-csharp"
+        "S-open-vsx-csharp",
+        "S-debug-console",
+        "S-debug-console-open-vsx",
+        "S-startup-profiles",
+        "S-dotnet-watch"
       ]
     },
     "debug-tools": {
@@ -517,12 +504,14 @@
       ],
       "checks": [
         "src/test/e2e/check-attach*.mjs",
-        "src/test/e2e/check-inline-values.mjs",
-        "src/test/e2e/probe-severity-inline-values.mjs",
-        "src/test/e2e/check-exception-settings.mjs"
+        "src/test/e2e/probe-severity-inline-values.mjs"
       ],
       "chain": [
-        "7"
+        "7",
+        "S-exceptions-netcoredbg",
+        "S-exceptions-vsdbg",
+        "S-exceptions-chinese",
+        "S-inline-values"
       ]
     },
     "aspire": {
@@ -875,10 +864,10 @@
         "src/test/unit/webview/providers/OpenApiReferencePanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-openapi.mjs"
       ],
       "chain": [
-        "8"
+        "8",
+        "S-openapi"
       ]
     },
     "service-references": {
@@ -902,7 +891,8 @@
       ],
       "chain": [
         "8",
-        "S-service-references"
+        "S-service-references",
+        "S-service-reference-config"
       ]
     },
     "http-client": {
@@ -911,12 +901,13 @@
       ],
       "jest": [],
       "checks": [
-        "src/test/e2e/check-http-client.mjs",
-        "src/test/e2e/check-http-first-lens.mjs"
+        "src/test/e2e/check-http-client.mjs"
       ],
       "chain": [
         "8",
-        "S-endpoints"
+        "S-endpoints",
+        "S-http-no-solution",
+        "S-http-no-dotnet"
       ]
     },
     "endpoints": {
