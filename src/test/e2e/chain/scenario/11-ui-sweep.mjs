@@ -246,8 +246,13 @@ async function polish(ctx, view, target, { pages = [['main', async () => {}]], b
     const pageList = typeof pages === 'function' ? await pages(target) : pages;
     const found = [];
     try {
+        // a refactoring form's C# colours come from the extension (a palette message after the theme changed, later than the page's
+        // own colours): until its keyword's colour has changed (11.25's High Contrast audit saw Light Modern's #0000ff, 2026-12-25)
+        const keywordColor = () => target.main ? Promise.resolve('') : target.evaluate(() => { const e = document.querySelector('[data-kind=keyword]'); return e ? getComputedStyle(e).color : ''; }).catch(() => '');
         for (const theme of THEMES) {
+            const keyword = await keywordColor();
             await setTheme(ctx, theme.name, theme.cls);
+            if (keyword) await ctx.waitFor(async () => await keywordColor() !== keyword, 5, 200);
             if (!target.main && !await frameHasTheme(ctx, target, theme)) ctx.note(`${view}: the page did not report ${theme.name}; audited anyway`);
             for (const [page, enter] of pageList) {
                 await enter(target);
@@ -421,6 +426,21 @@ const VIEWS = [
     },
 ];
 
+/**
+ * The layout every view step starts from, as the old checks' fresh windows had it: no panel (the Error List of an earlier step takes the
+ * editor's height, and a page's tab or button below it could not be clicked: 11.7 on 2026-12-25), the Endpoints Explorer pane closed (it
+ * opens by itself once Shop.Api's endpoints are found, and takes the Solution Explorer's room)
+ */
+async function tidy(ctx) {
+    const { win, L } = ctx;
+    if (await win.locator('.part.panel').isVisible().catch(() => false)) {
+        await L.runCommand(win, 'View: Close Panel');
+        await ctx.waitFor(async () => !await win.locator('.part.panel').isVisible().catch(() => false), 10, 200);
+    }
+    const endpoints = win.locator('.pane-header', { hasText: 'Endpoints Explorer' }).first();
+    if (await endpoints.getAttribute('aria-expanded', { timeout: 2000 }).catch(() => 'false') === 'true') await endpoints.click();
+}
+
 /** One view's step: opened, axe, Tab, a dropdown (keys), polish in the four themes; its editors closed */
 function viewStep({ n, view, a11y = true, ready: selector, open, keys, polish: polishing, tour }) {
     const id = `11.${n}`;
@@ -442,6 +462,7 @@ function viewStep({ n, view, a11y = true, ready: selector, open, keys, polish: p
         tour: { do: `${tour}${polishing ? ' Switch through the four colour themes.' : ''}`, expect: `${what[0].toUpperCase()}${what.slice(1)}.`, doc: 'docs/accessibility.md' },
         run: async ctx => {
             await fresh(ctx);
+            await tidy(ctx);
             const frame = await open(ctx);
             if (!frame) throw new Error(`${view} did not open`);
             await ready(frame, selector);
@@ -610,6 +631,7 @@ function polishStep({ n, view, title, tour, prepare = async () => {}, open, page
         run: async ctx => {
             const out = ctx.state[id] = { polish: [] };
             await fresh(ctx);
+            await tidy(ctx);
             await prepare(ctx);
             try {
                 const target = await open(ctx);
