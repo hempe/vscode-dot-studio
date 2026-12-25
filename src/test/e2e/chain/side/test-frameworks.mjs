@@ -272,7 +272,8 @@ export default {
                 const removed = await ctx.waitFor(async () => !await projectRow(ctx, 'MSTestMtp (net8.0)') && !await projectRow(ctx, `MSTestMtp (${tfm()})`) && !!await projectRow(ctx, 'MSTestMtp'), 60);
                 ctx.record('taken-out', removed, json(await rowTexts(ctx)));
                 const net8 = ctx.at('MSTestMtp', 'bin', 'Debug', 'net8.0');
-                ctx.record('nothing-built', !existsSync(net8), existsSync(net8) ? json(readdirSync(net8).slice(0, 20)) : '');
+                // nothing built: no output in bin/Debug/net8.0 (with the C# extension the folder itself may be there, empty)
+                ctx.record('nothing-built', !existsSync(net8) || readdirSync(net8).length === 0, existsSync(net8) ? json(readdirSync(net8).slice(0, 20)) : '');
             },
             expect: recorded(['net8-not-built', 'built-framework', 'no-plain-item', 'tests-kept', 'taken-out', 'nothing-built']),
         },
