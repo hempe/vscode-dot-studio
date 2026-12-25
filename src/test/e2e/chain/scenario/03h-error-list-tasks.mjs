@@ -4,9 +4,9 @@
 // matcher written as `{ "base": "$msCompile" }`). Each time: CS0168 is fixed live in the open Order.cs, saved and closed (it leaves the
 // Error List), then written back into the closed file on disk (no build: it stays away); the task's build brings the closed file's changed
 // result back. CS8602 (PriceCalculator.cs, never opened) stays. A detour: tasks.json and Order.cs go back afterwards.
-import { existsSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { debugOutput, fresh, json, recorded } from '../steps-lib.mjs';
+import { debugOutput, fresh, json, recorded, tfm } from '../steps-lib.mjs';
 
 const ORDER = 'src/Shop.Core/Orders/Order.cs';
 const TASKS = [
@@ -78,8 +78,10 @@ export default {
                 };
                 // Shop.Core compiles again (the chapter built it already: an up-to-date project gives no warnings, the check's copy was not
                 // built yet)
+                // (its intermediate assembly deleted: a touched source alone did not make it compile again, r4/r5)
                 const now = new Date();
                 for (const file of [ORDER, 'src/Shop.Core/Pricing/PriceCalculator.cs']) utimesSync(ctx.at(file), now, now);
+                rmSync(ctx.at('src/Shop.Core/obj/Debug', tfm(), 'Shop.Core.dll'), { force: true });
                 ctx.record('ctrl-shift-b-builds', await build(firstBuild), 'Shop.Core.dll not written');
                 // (what the task's terminal showed: the warnings $msCompile should have read)
                 ctx.note(`after "my build": ${(await ctx.L.terminalText(win)).split('\n').filter(line => /warning|error|Build succeeded|Shop\.Core ->/.test(line)).slice(-6).join(' | ').slice(0, 600)}`);
