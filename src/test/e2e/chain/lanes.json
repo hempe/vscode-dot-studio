@@ -8,33 +8,145 @@
     "`measured`: the step minutes (the sum of each step's /run seconds) of runs 51665817193 (Linux 34.9 min, Windows 41.0 min in all)",
     "and estimates (est) from the step budgets for chapters not in that run; the integrator rewrites budgets after each Windows run."
   ],
-  "start": { "name": "start", "chapters": "1,2", "budget": { "linux": 25, "windows": 35, "macos": 40 } },
+  "start": {
+    "name": "start",
+    "chapters": "1,2",
+    "budget": {
+      "linux": 25,
+      "windows": 25,
+      "macos": 40
+    }
+  },
   "lanes": [
-    { "name": "3-10", "chapters": "3,10", "budget": { "linux": 30, "windows": 30, "macos": 40 } },
-    { "name": "4-5-6", "chapters": "4,5,6", "budget": { "linux": 35, "windows": 35, "macos": 45 } },
     {
-      "name": "7", "chapters": "7", "budget": { "linux": 35, "windows": 45, "macos": 50 },
-      "env": { "PW_TFM": "net10.0" },
+      "name": "3-10",
+      "chapters": "3,10",
+      "budget": {
+        "linux": 30,
+        "windows": 20,
+        "macos": 40
+      }
+    },
+    {
+      "name": "4-5-6",
+      "chapters": "4,5,6",
+      "budget": {
+        "linux": 35,
+        "windows": 20,
+        "macos": 45
+      }
+    },
+    {
+      "name": "7",
+      "chapters": "7",
+      "budget": {
+        "linux": 35,
+        "windows": 35,
+        "macos": 50
+      },
+      "env": {
+        "PW_TFM": "net10.0"
+      },
       "why": "netcoredbg/vsdbg and the apps of chapter 7 stay on net10.0 (#132). Another framework is another checkpoint key, so the lane runs chapter 2 itself first (its prefix, 3-10 min) instead of the start job's checkpoint: cheaper than a second net10.0 pass in the start job, which every other lane waits for"
     },
-    { "name": "8", "chapters": "8", "budget": { "linux": 40, "windows": 40, "macos": 50 } },
-    { "name": "9-11", "chapters": "9,11", "budget": { "linux": 40, "windows": 40, "macos": 50 } },
     {
-      "name": "side", "rest": true, "budget": { "linux": 40, "windows": 40, "macos": 50 },
+      "name": "8",
+      "chapters": "8",
+      "budget": {
+        "linux": 40,
+        "windows": 20,
+        "macos": 50
+      }
+    },
+    {
+      "name": "9-11",
+      "chapters": "9,11",
+      "budget": {
+        "linux": 40,
+        "windows": 25,
+        "macos": 50
+      }
+    },
+    {
+      "name": "side",
+      "rest": true,
+      "budget": {
+        "linux": 40,
+        "windows": 40,
+        "macos": 50
+      },
       "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
     },
     {
-      "name": "open-vsx-csharp", "chapters": "S-open-vsx-csharp", "csharp": "open-vsx", "budget": { "linux": 20, "windows": 20, "macos": 25 },
+      "name": "open-vsx-csharp",
+      "chapters": "S-open-vsx-csharp",
+      "csharp": "open-vsx",
+      "budget": {
+        "linux": 20,
+        "windows": 15,
+        "macos": 25
+      },
       "why": "the Open VSX C# extension installed beside Microsoft's would be linked into every chapter with { csharp: true }: a job of its own installs only it"
     }
   ],
-  "skip": { "0": "the smoke chapter: the runner's own test (CHAIN_SELFTEST), run by hand" },
+  "skip": {
+    "0": "the smoke chapter: the runner's own test (CHAIN_SELFTEST), run by hand"
+  },
   "measured": {
-    "linux": { "1": 0.4, "2": 3.2, "3": 1.8, "4": 5.0, "5": 1.3, "6": 1.3, "7": 3.7, "8": 6.4, "9": 2.6, "10": "est 4", "11": "est 10",
-      "S-any-project-types": 0.4, "S-temporary-solution": 0.4, "S-fsharp-order": 0.4, "S-ef6": 0.4, "S-code-coverage": 2.9, "S-test-frameworks": 1.0,
-      "S-chinese": "est 6", "S-microsoft-csharp": "est 4", "S-open-vsx-csharp": "est 4" },
-    "windows": { "1": 0.4, "2": 9.9, "3": 1.7, "4": 3.3, "5": 1.1, "6": 1.9, "7": 3.8, "8": 5.4, "9": 2.4, "10": "est 4", "11": "est 10",
-      "S-any-project-types": 0.4, "S-temporary-solution": 0.3, "S-fsharp-order": 0.4, "S-ef6": 0.3, "S-code-coverage": 2.9, "S-test-frameworks": 1.0,
-      "S-chinese": "est 6", "S-microsoft-csharp": "est 4", "S-open-vsx-csharp": "est 4" }
+    "linux": {
+      "1": 0.4,
+      "2": 3.2,
+      "3": 1.8,
+      "4": 5,
+      "5": 1.3,
+      "6": 1.3,
+      "7": 3.7,
+      "8": 6.4,
+      "9": 2.6,
+      "10": "est 4",
+      "11": "est 10",
+      "S-any-project-types": 0.4,
+      "S-temporary-solution": 0.4,
+      "S-fsharp-order": 0.4,
+      "S-ef6": 0.4,
+      "S-code-coverage": 2.9,
+      "S-test-frameworks": 1,
+      "S-chinese": "est 6",
+      "S-microsoft-csharp": "est 4",
+      "S-open-vsx-csharp": "est 4"
+    },
+    "windows": {
+      "1": 0.4,
+      "2": 8.3,
+      "3": 2.4,
+      "4": 3,
+      "5": 0.8,
+      "6": 1.1,
+      "7": 4.1,
+      "8": 5.3,
+      "9": 2.4,
+      "10": 2.9,
+      "11": 4.3,
+      "S-any-project-types": 0.2,
+      "S-temporary-solution": 0.3,
+      "S-fsharp-order": 0.5,
+      "S-ef6": 0.5,
+      "S-code-coverage": 3.2,
+      "S-test-frameworks": 1.2,
+      "S-chinese": 7.9,
+      "S-microsoft-csharp": 2,
+      "S-open-vsx-csharp": 1.5
+    },
+    "windowsLaneWall": {
+      "7": 13.8,
+      "8": 6.7,
+      "start": 10.3,
+      "3-10": 7.1,
+      "4-5-6": 6.8,
+      "9-11": 9.2,
+      "side": 17.9,
+      "open-vsx-csharp": 2.4,
+      "run": "51695117754 (lanes): job minutes of the run step; Windows budgets about 2-2.5x these"
+    }
   }
 }
