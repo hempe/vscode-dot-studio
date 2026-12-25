@@ -122,17 +122,20 @@ export default {
                     return `Problems: ${problems}; terminals ${json(terminals)}; ${lines.length} terminal lines; ${json(warnings.slice(-12))}`;
                 };
                 await findRows();
-                if (!el) {
-                    // VS Code's own count tells whether $msCompile read nothing (Problems 0) or the Error List lost what it read; then
-                    // "my build" once more, from Run Task, Shop.Core compiling again
-                    ctx.note(`no rows after Ctrl+Shift+B: ${await whyEmpty()}`);
+                let narrow = false;
+                if (!el && process.platform === 'win32') {
+                    // #214: ConPTY breaks a long line at the terminal's width (120 columns here) with a real line break; inside
+                    // "warning CS8602" $msCompile matches neither half and VS Code has no problem at all (Problems: "No Problems",
+                    // 51750970685). The first build's result is XFAIL; the rest runs with a wider terminal (the side bar closed)
+                    const why = await whyEmpty();
+                    ctx.knownIssue('after-my-build', 214, 'the terminal breaks the warning line inside "warning CSxxxx" on Windows: $msCompile reads nothing');
+                    ctx.record('after-my-build', false, `no rows after Ctrl+Shift+B: ${why}`);
+                    narrow = true;
+                    await ctx.L.runCommand(win, 'View: Close Primary Side Bar');
                     recompile();
-                    const again = await build(async () => {
-                        await ctx.L.runCommand(win, 'Tasks: Run Task');
-                        await ctx.L.pickQuick(win, /^my build\b/, 30);
-                    });
+                    const again = await build(ctrlShiftB);
                     await findRows();
-                    ctx.note(`"my build" again from Run Task: built ${again}, rows ${!!el}${el ? '' : `: ${await whyEmpty()}`}`);
+                    ctx.note(`side bar closed, Ctrl+Shift+B again: built ${again}, rows ${!!el}${el ? '' : `: ${await whyEmpty()}`}`);
                 }
                 if (!el) throw new Error('the Error List shows no rows');
                 const codes = async () => (await el.locator('tbody tr.row td:nth-child(2)').allInnerTexts().catch(() => [])).sort();
@@ -152,33 +155,42 @@ export default {
                 };
                 let listed = await until(['CS0168', 'CS8602'], 90);
                 ctx.record('after-my-build', json(listed) === '["CS0168","CS8602"]', json(listed));
-                for (const [name, start] of [['the task "my msbuild"', runTask], ['Ctrl+Shift+B ("my build")', ctrlShiftB]]) {
-                    await ctx.L.runCommand(win, 'Show Error List');
-                    await expectInProject();
-                    await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
-                    const opened = await win.locator('.tab.active', { hasText: 'Order.cs' }).waitFor({ timeout: 15000 }).then(() => true, () => false);
-                    ctx.record('double-click-opens', opened, `${name}: ${json(await win.locator('.tab').allInnerTexts())}`);
-                    if (opened) {
-                        await ctx.waitFor(async () => await win.locator('.statusbar').getByText(/Ln 15,/).count() > 0, 10, 250);
-                        await win.keyboard.press('Control+g');
-                        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-                        await win.keyboard.type('15');
-                        await win.keyboard.press('Enter');
-                        await win.keyboard.press('Control+Shift+k');
-                        await win.keyboard.press('Control+s');
-                        listed = await until(['CS8602']);
-                        ctx.record('fixed-leaves', json(listed) === '["CS8602"]', `${name}: ${json(listed)}`);
-                    } else ctx.record('fixed-leaves', false, `${name}: not opened`);
-                    await writeBack();
-                    if (opened) {
-                        // no build: CS0168 must not come back (6 s, as the check waited)
-                        const back = await ctx.waitFor(async () => (await codes()).includes('CS0168'), 6, 500);
-                        ctx.record('written-back-stays-away', !back && json(await codes()) === '["CS8602"]', `${name}: ${json(await codes())}`);
-                    } else ctx.record('written-back-stays-away', false, `${name}: not opened`);
-                    ctx.record('task-builds', await build(start), `${name}: Shop.Core.dll not written`);
-                    listed = await until(['CS0168', 'CS8602'], 90);
-                    ctx.record('counts-as-build', json(listed) === '["CS0168","CS8602"]', `${name}: ${json(listed)}; rows ${json(await rows())}`);
-                    await expectInProject();
+                // each task: fixed live, written back into the closed file, built by the task (in a function: the side bar comes back after)
+                const taskRounds = async () => {
+                    for (const [name, start] of [['the task "my msbuild"', runTask], ['Ctrl+Shift+B ("my build")', ctrlShiftB]]) {
+                        await ctx.L.runCommand(win, 'Show Error List');
+                        await expectInProject();
+                        await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
+                        const opened = await win.locator('.tab.active', { hasText: 'Order.cs' }).waitFor({ timeout: 15000 }).then(() => true, () => false);
+                        ctx.record('double-click-opens', opened, `${name}: ${json(await win.locator('.tab').allInnerTexts())}`);
+                        if (opened) {
+                            await ctx.waitFor(async () => await win.locator('.statusbar').getByText(/Ln 15,/).count() > 0, 10, 250);
+                            await win.keyboard.press('Control+g');
+                            await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+                            await win.keyboard.type('15');
+                            await win.keyboard.press('Enter');
+                            await win.keyboard.press('Control+Shift+k');
+                            await win.keyboard.press('Control+s');
+                            listed = await until(['CS8602']);
+                            ctx.record('fixed-leaves', json(listed) === '["CS8602"]', `${name}: ${json(listed)}`);
+                        } else ctx.record('fixed-leaves', false, `${name}: not opened`);
+                        await writeBack();
+                        if (opened) {
+                            // no build: CS0168 must not come back (6 s, as the check waited)
+                            const back = await ctx.waitFor(async () => (await codes()).includes('CS0168'), 6, 500);
+                            ctx.record('written-back-stays-away', !back && json(await codes()) === '["CS8602"]', `${name}: ${json(await codes())}`);
+                        } else ctx.record('written-back-stays-away', false, `${name}: not opened`);
+                        ctx.record('task-builds', await build(start), `${name}: Shop.Core.dll not written`);
+                        listed = await until(['CS0168', 'CS8602'], 90);
+                        ctx.record('counts-as-build', json(listed) === '["CS0168","CS8602"]', `${name}: ${json(listed)}; rows ${json(await rows())}`);
+                        await expectInProject();
+                    }
+                };
+                try {
+                    await taskRounds();
+                } finally {
+                    // the side bar back (closed for #214 on Windows)
+                    if (narrow) await ctx.L.runCommand(win, 'View: Toggle Primary Side Bar Visibility').catch(() => {});
                 }
             },
             expect: recorded(['server-loaded', 'ctrl-shift-b-builds', 'default-task-my-build', 'after-my-build', 'cs0168-in-shop-core', 'double-click-opens', 'fixed-leaves', 'written-back-stays-away', 'task-builds', 'counts-as-build']),
