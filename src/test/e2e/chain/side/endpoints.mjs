@@ -186,6 +186,8 @@ async function scope(ctx) {
     };
     /** The editor of `name` (not its response tab) gets the focus */
     const focusTab = async name => {
+        // opened again when it is not (a reset after a failed step closes every editor)
+        if (!await win.locator('.tab', { hasText: name }).filter({ hasNotText: 'Response' }).count()) await openFile(name);
         await win.locator('.tab', { hasText: name }).filter({ hasNotText: 'Response' }).first().click();
         await win.waitForTimeout(300); // deliberate: lets the clicked tab take the focus (input)
     };
@@ -291,7 +293,8 @@ export default {
             tour: { do: "Open TodoApi/Requests/requests.http.", expect: "The status bar says HTTP and the environment dev; each request has a \"Send request\" lens; GET, HostAddress and ### are coloured.", doc: 'docs/http-files.md' },
             run: async ctx => {
                 const { win, app, ws, until, activeLenses, responseText, responseShows, envStatus, envStatusText, openFile, focusTab, goToLine, sendAt, paletteItems, cursorLine, header, pane, rows, row, generate, fileText, lineOf, appPort, closedPort, myApiHttp, received, last, quickItems, pickQuick, runCommand, waitForToast, clearToasts } = await scope(ctx);
-                await focusTab('requests.http');
+                // the check's first part (REST Client's hint, S-http-no-solution here) had opened it
+                await openFile('requests.http');
                 const language = win.locator('#status\\.editor\\.mode');
                 ctx.record('the-status-bar-s-language-is', await until(async () => (await language.innerText({ timeout: 1000 }).catch(() => '')).trim() === 'HTTP'), await language.innerText().catch(() => ''));
                 ctx.record('a-send-request-lens-above-the', await until(async () => await activeLenses().count() > 0), String(await activeLenses().count()));
