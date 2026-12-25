@@ -405,7 +405,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                         const node = SolutionTreeService.findNodeById(message.payload.nodeId, this._cachedSolutionData ?? []);
                         if (node) {
                             const scope = scopeOf(node, projectPath => ProjectItemsService.instance.get(projectPath)?.linkedEntries() ?? []);
-                            await vscode.commands.executeCommand('shinobi.internal.errorList.showScope', node.name, scope);
+                            await vscode.commands.executeCommand('shinobi.internal.errorList.showScope', node.name, scope, message.payload.data?.severity);
                         }
                     } else if (message.payload.action === 'addNewItem') {
                         await handleAddNewItemAction(message.payload.nodeId, undefined, file => this._revealCreated(file));

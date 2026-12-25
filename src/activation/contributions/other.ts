@@ -4,6 +4,7 @@ import { explainNoDotnetFiles, explainNoFolder } from '../../services/solution/o
 import { ERROR_LIST_VIEW } from '../../webview/providers/ErrorListViewProvider';
 import { REFACTORING_COMMANDS } from '../../services/refactoring/refactoringCommands';
 import type { DiagnosticScope } from '../../services/diagnostics/diagnosticsRollup';
+import type { ListedSeverity } from '../../services/diagnostics/diagnosticsService';
 import type { CommandContributions, RegistryIds } from './types';
 import type { otherManifests } from './other.manifest';
 
@@ -41,7 +42,7 @@ export const supportCommands: CommandContributions<Declared<'support'>> = {
 
 /** View > Error List */
 export const errorListCommands: CommandContributions<Declared<'diagnostics'>> = {
-    'shinobi.internal.errorList.showScope': deps => (name: string, scope: DiagnosticScope) => deps.errorList.showScope(name, scope),
+    'shinobi.internal.errorList.showScope': deps => (name: string, scope: DiagnosticScope, severity?: ListedSeverity) => deps.errorList.showScope(name, scope, severity),
     // Without a folder (#103) or in one without .NET files the view is hidden and focusing it does nothing: say why instead
     'shinobi.errorList.show': deps => async () => await explainNoFolder('errorList', deps.context.globalState)
         || await explainNoDotnetFiles()

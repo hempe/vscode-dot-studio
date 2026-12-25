@@ -309,6 +309,17 @@ describe('visibleRows', () => {
         expect(screen.getByTitle('Show the whole solution again')).toHaveTextContent('Api');
     });
 
+    it('names the severity on the chip when the list is narrowed to one severity of the node (#93)', () => {
+        const { receive } = renderList();
+        receive({ type: 'rows', rows: [rows[1]], filter: allShown, summary: { errors: 0, warnings: 1, infos: 0 }, hasSolution: true, scope: 'Api', scopeSeverity: 'warning' });
+        expect(screen.getByTitle('Show the whole solution again')).toHaveTextContent('Warnings in Api');
+        receive({ type: 'rows', rows: [], filter: allShown, summary: { errors: 0, warnings: 0, infos: 0 }, hasSolution: true, scope: 'Api', scopeSeverity: 'error' });
+        expect(screen.getByTitle('Show the whole solution again')).toHaveTextContent('Errors in Api');
+        expect(screen.getByText('No errors in Api.')).toBeInTheDocument();
+        receive({ type: 'rows', rows: [], filter: allShown, summary: { errors: 0, warnings: 0, infos: 0 }, hasSolution: true, scope: 'Api', scopeSeverity: 'info' });
+        expect(screen.getByTitle('Show the whole solution again')).toHaveTextContent('Messages in Api');
+    });
+
     it('says so when nothing is listed for the node', () => {
         const { receive } = renderList();
         receive({ type: 'rows', rows: [], filter: allShown, summary: { errors: 0, warnings: 0, infos: 0 }, hasSolution: true, scope: 'Api' });

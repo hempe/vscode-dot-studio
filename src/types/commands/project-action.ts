@@ -7,10 +7,11 @@ export declare type OpenFileActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
-/** Marker click: the Error List narrowed to the files the node's marker counts */
+/** Marker click: the Error List narrowed to the files the node's marker counts, and to one severity from its count's link (#93) */
 export declare type ShowDiagnosticsActionCmd = {
     readonly action: 'showDiagnostics';
     readonly nodeId: NodeIdString;
+    readonly data?: { readonly severity: 'error' | 'warning' | 'info' };
 }
 
 export declare type RevealInExplorerActionCmd = {
@@ -590,7 +591,7 @@ const named = { nodeId: is.string, data: is.optional(is.object<AddFileActionCmd[
 /** What the Solution Explorer's page may send as a projectAction (checked where it arrives, see types/messageSchema.ts) */
 export const isProjectAction: Check<ProjectActionCmd> = is.variants<ProjectActionCmd, 'action'>('action', {
     openFile: onNode,
-    showDiagnostics: onNode,
+    showDiagnostics: { nodeId: is.string, data: is.optional(is.object<NonNullable<ShowDiagnosticsActionCmd['data']>>({ severity: is.literal('error', 'warning', 'info') })) },
     revealInExplorer: onNode,
     build: onNode,
     rebuild: onNode,

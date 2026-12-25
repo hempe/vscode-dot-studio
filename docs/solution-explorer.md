@@ -262,7 +262,12 @@ Every project has a Dependencies node, also one without packages or references (
 
 ## Errors in the tree
 
-Files, folders, projects, solution folders and the solution with errors or warnings below them get a squiggly underline in the colour of the most severe one (red, yellow, blue for messages). Hold the mouse over the name of such a node: a small box shows the name and what is below it ("1 error, 3 infos"). The box stays while the mouse is on it, and clicking its text lists those problems in the [Error List](error-list.md#problems-of-one-node), narrowed to that node.
+Files, folders, projects, solution folders and the solution with errors or warnings below them get a squiggly underline in the colour of the most severe one (red, yellow, blue for messages).
+
+Hold the mouse over the name of such a node: a small box shows the name and what is below it ("1 error, 3 infos"). The box stays while the mouse is on it.
+
+- Click a count ("1 error") to list those problems in the [Error List](error-list.md#problems-of-one-node), narrowed to that node and that severity.
+- With more than one severity, click the name in the box to list all of the node's problems.
 
 The markers come from the same place as the Error List's entries: the last build, as in Visual Studio, and for open files the C# language server's live results, which replace the build's (a fixed error loses its marker at once). Which severities are marked follows the Error List's Errors / Warnings / Messages toggles. See [Error List](error-list.md).
 

@@ -326,9 +326,22 @@ export class SolutionWebView {
                             max-width: calc(100vw - 16px);
                         }
                         .diagnostics-hint-name { padding: 3px 10px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-                        .diagnostics-hint-link {
+                        /* With more than one severity the name shows all of them (#93) */
+                        button.diagnostics-hint-all {
                             display: block;
-                            padding: 1px 10px 3px;
+                            max-width: 100%;
+                            border: none;
+                            background: none;
+                            color: inherit;
+                            font: inherit;
+                            cursor: pointer;
+                            text-align: left;
+                        }
+                        button.diagnostics-hint-all:hover { text-decoration: underline; }
+                        /* Each count ("1 error", "3 infos") is its own link: the Error List narrowed to that severity (#93) */
+                        .diagnostics-hint-links { padding: 1px 10px 3px; }
+                        .diagnostics-hint-link {
+                            padding: 0;
                             border: none;
                             background: none;
                             color: var(--vscode-textLink-foreground);

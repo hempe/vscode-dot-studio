@@ -4,16 +4,18 @@
 // icon, (Select all) brings them back. A click on a code opens its documentation in the browser: the URL is recorded in VS Code's main process
 // (Electron's shell.openExternal replaced) instead of a browser starting, on every system.
 // Test audit 1.6: the Project column; Enter on a selected row opens the file at the line; Problems of one node (docs/error-list.md): the hint on
-// Orders' name says "1 warning", a click on it narrows the list to CS0168 with the chip Orders and the toggles' count 1 Warning, the chip
+// Orders' name says "1 warning", a click on it narrows the list to CS0168 with the chip Warnings in Orders (1.9, #93) and the toggles' count 1 Warning, the chip
 // shows the whole solution again; an error from a build (CS0029): the toolbar's 1 Error, the panel tab's badge 1, the Errors toggle hides it
 // and the badge, and brings it back.
 // Issues #137 and #138 (1.8): the code is a link with its help page as href, reachable with Tab, Enter on it opens the page; a URL in a
 // description (a #warning in Broken.cs) is a link; a right-click on a row shows the Error List's own menu (Copy, Show Error Help, Go To
 // Location; no Cut or Paste), Copy and Ctrl+C put the row with the column names on the clipboard, Ctrl+C with selected text the text;
 // Show Error Help opens the help page, Go To Location the file at the line.
+// Issue #93 (1.9): the hint on Shop.Core (1 error, 3 warnings) has a link per severity; "3 warnings" narrows the list to its warnings with the
+// chip "Warnings in Shop.Core" and leaves the toggles and the tree's markers alone; the name in the hint lists all four.
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal, contextMenuOn, appFramework } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, runCommand, check, modal, contextMenuOn, appFramework, mouseOffTree, closeHint } from './lib.mjs';
 import { recordOpenedUrls, openedUrls } from './lib-refactor.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -150,7 +152,7 @@ try {
     await tree.addStyleTag({ content: PASS_THROUGH });
     const chip = el.locator('.toolbar .toggle.scope');
     check('a click on it narrows the Error List to Orders: CS0168 only', await waitFor(async () => JSON.stringify(await codes()) === '["CS0168"]', 15), JSON.stringify(await codes()));
-    check('the chip names Orders', (await chip.innerText({ timeout: 2000 }).catch(() => '')).trim() === 'Orders', await chip.innerText({ timeout: 2000 }).catch(() => '(no chip)'));
+    check('the chip names Orders and its warnings (the link was "1 warning", #93)', (await chip.innerText({ timeout: 2000 }).catch(() => '')).trim() === 'Warnings in Orders', await chip.innerText({ timeout: 2000 }).catch(() => '(no chip)'));
     check('the toggles count the node: 1 Warning', (await toggles()).some(text => /^1 Warning$/.test(text)), JSON.stringify(await toggles()));
     await chip.click();
     check('a click on the chip shows the whole solution again', await waitFor(async () => (await codes()).length === 2 && await chip.count() === 0, 15), JSON.stringify(await codes()));
@@ -179,6 +181,40 @@ try {
     check('and the tab shows no number', await waitFor(async () => await tab.count() === 1 && !await badgeText(), 10), await panelTabs());
     await el.locator('.toolbar .toggle', { hasText: 'Error' }).click();
     check('Errors on again: CS0029 is back', await waitFor(async () => (await codes()).includes('CS0029'), 10), JSON.stringify(await codes()));
+
+    // #93: Shop.Core has 1 error and 3 warnings: its hint has a link per severity, "3 warnings" narrows the list to its warnings
+    // (chip "Warnings in Shop.Core"), the name in the hint to all four; the toggles stay as they are
+    await tree.evaluate(css => { for (const style of document.querySelectorAll('style')) if (style.textContent === css) style.remove(); }, PASS_THROUGH);
+    const shopCore = rowByName(tree, 'Shop.Core').locator('.node-name').first();
+    const links = async () => (await tree.locator('.diagnostics-hint-link').allInnerTexts().catch(() => [])).map(text => text.trim());
+    check('the hint on Shop.Core has a link per severity: "1 error", "3 warnings"', await waitFor(async () => {
+        await shopCore.hover();
+        return JSON.stringify(await links()) === '["1 error","3 warnings"]';
+    }, 20), JSON.stringify(await links()));
+    await tree.locator('.diagnostics-hint-link', { hasText: '3 warnings' }).click();
+    const severities = async () => el.locator('tbody tr.row td:first-child .codicon').evaluateAll(icons => icons.map(icon => icon.getAttribute('aria-label')));
+    check('"3 warnings" narrows the Error List to Shop.Core\'s three warnings, without CS0029',
+        await waitFor(async () => { const listed = await codes(); return listed.length === 3 && !listed.includes('CS0029'); }, 15), JSON.stringify(await codes()));
+    check('the chip says "Warnings in Shop.Core"', await waitFor(async () => (await chip.innerText({ timeout: 2000 }).catch(() => '')).trim() === 'Warnings in Shop.Core', 10),
+        await chip.innerText({ timeout: 2000 }).catch(() => '(no chip)'));
+    check('the toggles count the narrowed list: 0 Errors, 3 Warnings, and stay on', await waitFor(async () => {
+        const counted = await toggles();
+        return counted.includes('0 Errors') && counted.includes('3 Warnings');
+    }, 10) && await el.locator('.toolbar .toggle', { hasText: 'Errors' }).getAttribute('aria-pressed') === 'true', `${JSON.stringify(await toggles())} ${JSON.stringify(await severities())}`);
+    check('the tree keeps its markers (the toggles did not change)', await tree.locator('.node-name.diagnostic-error').count() > 0, String(await tree.locator('.node-name.diagnostic-error').count()));
+    await mouseOffTree(win, tree);
+    await closeHint(win, tree);
+    const hintName = tree.locator('.diagnostics-hint-all');
+    check('the hint names Shop.Core as a link to all of its problems', await waitFor(async () => {
+        await shopCore.hover();
+        return (await hintName.innerText({ timeout: 1000 }).catch(() => '')).trim() === 'Shop.Core';
+    }, 20), await tree.locator('.diagnostics-hint').innerText({ timeout: 1000 }).catch(() => '(no hint)'));
+    await hintName.click();
+    check('the name lists all four of Shop.Core\'s problems, chip "Shop.Core"', await waitFor(async () => (await codes()).length === 4
+        && (await chip.innerText({ timeout: 1000 }).catch(() => '')).trim() === 'Shop.Core', 15), JSON.stringify(await codes()));
+    await tree.addStyleTag({ content: PASS_THROUGH });
+    await chip.click();
+    check('the chip shows the whole solution again', await waitFor(async () => await chip.count() === 0, 15), JSON.stringify(await codes()));
 
     // #137: the rows' own context menu (in the page: window.menuStyle custom)
     const rowOf = code => el.locator('tbody tr.row', { hasText: code });

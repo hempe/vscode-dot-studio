@@ -177,11 +177,14 @@ try {
             return label === expected;
         }, 90);
         check(`the row of Shop.Core says "${zh('{0} warnings', 2)}" (its name stays English)`, label === expected, label);
-        await row.hover();
+        // The hint opens over the name (not the whole row): hovered until it shows
         const hint = tree.locator('.diagnostics-hint');
-        await hint.waitFor({ timeout: 5000 }).catch(() => {});
+        await until(async () => {
+            await row.locator('.node-name').first().hover({ timeout: 2000 }).catch(() => {});
+            return hint.isVisible().catch(() => false);
+        }, 20);
         check(`its hint says "${zh('{0} warnings', 2)}" and links to the Error List in Chinese`, (await text(hint)).includes(zh('{0} warnings', 2))
-            && await tree.locator('.diagnostics-hint-link').getAttribute('title').catch(() => '') === zh('Show them in the Error List'), await text(hint));
+            && await tree.locator('.diagnostics-hint-link').getAttribute('title').catch(() => '') === zh('Show the warnings in the Error List'), await text(hint));
         await mouseOffTree(win, tree);
         await closeHint(win, tree);
         await runPalette(nls('command.shinobi.errorList.show.title'));

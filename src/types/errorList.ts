@@ -45,7 +45,7 @@ export interface ErrorListRowContext {
 
 /** Extension → webview */
 export type ErrorListMessage =
-    | { readonly type: 'rows'; readonly rows: ErrorListRow[]; readonly filter: ErrorListFilter; readonly summary: ErrorListSummary; readonly hasSolution: boolean; /** Name of the node the list is narrowed to */ readonly scope?: string }
+    | { readonly type: 'rows'; readonly rows: ErrorListRow[]; readonly filter: ErrorListFilter; readonly summary: ErrorListSummary; readonly hasSolution: boolean; /** Name of the node the list is narrowed to */ readonly scope?: string; /** The severity of the node's problems it is narrowed to (the hint's count link, #93) */ readonly scopeSeverity?: ErrorListRow['severity'] }
     /** Copy of the context menu: the webview answers with `copyText` (its selected text, or the row) */
     | { readonly type: 'copy'; readonly rowId?: string };
 

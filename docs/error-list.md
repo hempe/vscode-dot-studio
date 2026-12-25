@@ -50,14 +50,14 @@ The entry shows where the Error List does (a folder with a solution or project).
 
 ## Problems of one node
 
-The Error List can show only the problems of one file, folder or project:
+Rest the mouse on the name of a node with a squiggle in the Solution Explorer. A box opens with the node's name and its counts, for example "1 error, 3 infos". Each count is its own link:
 
-1. Rest the mouse on the name of a node with a squiggle in the Solution Explorer.
-2. Click the text of the box that opens ("1 error, 3 infos").
+- **A count** ("1 error") opens the Error List with only that severity of the node's problems. The chip in the toolbar says so: *Errors in Shop.Core*.
+- **The name** (shown as a link when the node has more than one severity) opens the Error List with all of the node's problems. The chip shows the node's name.
 
-The Error List opens with only the problems of the files that node's marker adds up (a file, a folder, a project, a solution folder). The toggles' counts and the tab badge then are the node's.
+The node's problems are those of the files its marker adds up: a file, a folder, a project, a solution folder. The toggles' counts and the tab badge then are the node's.
 
-A chip with the node's name appears in the toolbar; click it to show the whole solution again.
+Click the chip to show the whole solution again. Narrowing to a severity does not change the Errors / Warnings / Messages toggles, so the Solution Explorer keeps its markers.
 
 ## Where the entries come from
 

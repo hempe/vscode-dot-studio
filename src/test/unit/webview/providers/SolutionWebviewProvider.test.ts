@@ -667,7 +667,15 @@ describe('project actions', () => {
         await action(view, { action: 'showDiagnostics', nodeId: projectId });
         await action(view, { action: 'showDiagnostics', nodeId: fileB });
         expect(mockExecuted.filter(call => call[0] === 'shinobi.internal.errorList.showScope')).toEqual([
-            ['shinobi.internal.errorList.showScope', 'App', { files: ['App'] }],
+            ['shinobi.internal.errorList.showScope', 'App', { files: ['App'] }, undefined],
+        ]);
+    });
+
+    it('shows the Error List for the node narrowed to the severity of the count clicked in the hint (#93)', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'showDiagnostics', nodeId: projectId, data: { severity: 'warning' } });
+        expect(mockExecuted.filter(call => call[0] === 'shinobi.internal.errorList.showScope')).toEqual([
+            ['shinobi.internal.errorList.showScope', 'App', { files: ['App'] }, 'warning'],
         ]);
     });
 

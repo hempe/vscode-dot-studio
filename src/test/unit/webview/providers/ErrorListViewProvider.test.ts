@@ -54,6 +54,13 @@ describe('Error List badge', () => {
         expect(view.badge?.value).toBe(0);
     });
 
+    test('narrowed to the warnings of a node (the hint\'s "2 warnings" link, #93) the list counts no errors', async () => {
+        await provider.showScope('b', { prefixes: ['/repo/b/'], files: [] }, 'warning');
+        expect(view.badge?.value).toBe(0);
+        await provider.showScope('b', { prefixes: ['/repo/b/'], files: [] }, 'error');
+        expect(view.badge?.value).toBe(3);
+    });
+
     test('shows no count while the errors are toggled off (the list hides them)', () => {
         settings['shinobi.diagnostics.showErrors'] = false;
         provider.refresh();
@@ -130,5 +137,37 @@ describe('Error List context menu and links (issues #137, #138)', () => {
         await handle({ type: 'openUrl', url: 'file:///etc/passwd' });
         await handle({ type: 'openUrl', url: 'command:shinobi.errorList.show' });
         expect(opened).toEqual(['https://example.com/help', 'HTTP://example.com/upper']);
+    });
+});
+
+describe('Error List narrowed to a node and a severity (#93)', () => {
+    const file = '/repo/a/x.cs';
+    const at = (severity: string, line: number) => ({ severity, message: severity, range: { start: { line, character: 0 } } });
+    const files = new Map([[file, { uri: { fsPath: file }, diagnostics: [at('error', 1), at('warning', 2), at('warning', 3), at('info', 4)] }]]);
+
+    test('lists only that severity of the node, counts it in the toolbar, and says which severity the chip narrows to; clearing the chip shows all', async () => {
+        const posted: any[] = [];
+        let handle: (request: unknown) => Promise<void> = async () => undefined;
+        const view = {
+            badge: undefined, webview: {
+                options: {}, html: '',
+                onDidReceiveMessage: (listener: (request: unknown) => Promise<void>) => { handle = listener; return { dispose: () => undefined }; },
+                postMessage: async (message: unknown) => { posted.push(message); return true; },
+            },
+        };
+        const provider = new ErrorListViewProvider({} as never, { files, onDidChange: () => ({ dispose: () => undefined }) } as never);
+        provider.resolveWebviewView(view as never);
+        await provider.showScope('a', { prefixes: ['/repo/a/'], files: [] }, 'warning');
+        const narrowed = posted[posted.length - 1];
+        expect(narrowed.rows.map((row: { line: number }) => row.line)).toEqual([3, 4]);
+        expect(narrowed.summary).toEqual({ errors: 0, warnings: 2, infos: 0 });
+        expect(narrowed).toMatchObject({ scope: 'a', scopeSeverity: 'warning' });
+        await provider.showScope('a', { prefixes: ['/repo/a/'], files: [] });
+        expect(posted[posted.length - 1].rows).toHaveLength(4);
+        expect(posted[posted.length - 1].scopeSeverity).toBeUndefined();
+        await provider.showScope('a', { prefixes: ['/repo/a/'], files: [] }, 'info');
+        await handle({ type: 'clearScope' });
+        expect(posted[posted.length - 1].rows).toHaveLength(4);
+        expect(posted[posted.length - 1].scope).toBeUndefined();
     });
 });

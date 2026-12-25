@@ -135,8 +135,15 @@ const Link: React.FC<{ url: string; api: ErrorListApi; children: React.ReactNode
     </a>
 );
 
+/** The chip and the empty list's text when the list is narrowed to one severity of a node (the Solution Explorer hint's count link, #93) */
+const SCOPED: Record<ErrorListRow['severity'], { chip(scope: string): string; none(scope: string): string }> = {
+    error: { chip: scope => t('Errors in {0}', scope), none: scope => t('No errors in {0}.', scope) },
+    warning: { chip: scope => t('Warnings in {0}', scope), none: scope => t('No warnings in {0}.', scope) },
+    info: { chip: scope => t('Messages in {0}', scope), none: scope => t('No messages in {0}.', scope) },
+};
+
 export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
-    const [data, setData] = useState<{ rows: ErrorListRow[]; filter: ErrorListFilter; summary: ErrorListSummary; hasSolution: boolean; scope?: string }>();
+    const [data, setData] = useState<{ rows: ErrorListRow[]; filter: ErrorListFilter; summary: ErrorListSummary; hasSolution: boolean; scope?: string; scopeSeverity?: ErrorListRow['severity'] }>();
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState<{ column: Column; descending: boolean }>();
     /** Widths the user dragged the column borders to, in px; the others keep their default */
@@ -149,7 +156,8 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
     const rowKeys = useRovingTabIndex(body, { items: 'tr.row', innerControls: true });
 
     useHostMessages<ErrorListMessage>({
-        rows: ({ rows, filter, summary, hasSolution, scope }) => setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}) }),
+        rows: ({ rows, filter, summary, hasSolution, scope, scopeSeverity }) =>
+            setData({ rows, filter, summary, hasSolution, ...(scope !== undefined ? { scope } : {}), ...(scopeSeverity ? { scopeSeverity } : {}) }),
         copy: ({ rowId }) => {
             // Copy of the context menu: the selected text, or else the row it was opened on (from a key: the focused row)
             const text = selectedText();
@@ -232,7 +240,9 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
 
     const hiddenBySeverity = data.rows.filter(row => !filter[SHOWN[row.severity]]).length;
     const empty = data.rows.length === 0
-        ? data.scope !== undefined ? t('No errors, warnings or messages in {0}.', data.scope) : t('No errors, warnings or messages. Build the solution to check every file.')
+        ? data.scope !== undefined
+            ? data.scopeSeverity ? SCOPED[data.scopeSeverity].none(data.scope) : t('No errors, warnings or messages in {0}.', data.scope)
+            : t('No errors, warnings or messages. Build the solution to check every file.')
         : rows.length === 0
             ? hiddenBySeverity === data.rows.length
                 ? (hiddenBySeverity === 1 ? t('{0} entry hidden by the toggles.', hiddenBySeverity) : t('{0} entries hidden by the toggles.', hiddenBySeverity))
@@ -247,7 +257,7 @@ export const App: React.FC<{ api: ErrorListApi }> = ({ api }) => {
                 {toggle('infos', 'info', t(summary.infos === 1 ? '{0} Message' : '{0} Messages', summary.infos), 'Message')}
                 {data.scope !== undefined && (
                     <button className="toggle scope" onClick={() => api.postMessage({ type: 'clearScope' })} title={t('Show the whole solution again')}>
-                        {data.scope}<span className="codicon codicon-close" />
+                        {data.scopeSeverity ? SCOPED[data.scopeSeverity].chip(data.scope) : data.scope}<span className="codicon codicon-close" />
                     </button>
                 )}
                 <span className="search">
