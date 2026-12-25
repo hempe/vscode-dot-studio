@@ -236,6 +236,12 @@ export class DiagnosticsService implements vscode.Disposable {
                 this._open = open;
                 this._debouncer.trigger();
             }),
+            // An edited file: the build's entries may no longer describe it, the server's next result for it counts (#204)
+            vscode.workspace.onDidChangeTextDocument(event => {
+                if (event.document.uri.scheme === 'file' && event.contentChanges.length) {
+                    this._live.edited(normalizePath(event.document.uri.fsPath));
+                }
+            }),
             vscode.tasks.onDidStartTask(event => {
                 if (isBuildTask(event.execution.task)) {
                     log.debug(`build started: ${event.execution.task.name}`);

@@ -38,8 +38,10 @@ const key = (d: vscode.Diagnostic) =>
  * Visual Studio's "Build + IntelliSense": for an open file the language server's live results replace the
  * last build's entries, so a fixed error leaves at once; files that are not open keep the build's result.
  *
- * - A file is live once the language server reported on it while it is open (a change of its diagnostics
- *   that is not the build's); until then, right after opening, the build's entries stay.
+ * - A file is live once the language server reported an error or warning on it while it is open, or its diagnostics changed after
+ *   it was edited; until then, right after opening, the build's entries stay (#204). Roslyn reports a file in parts (syntax, compiler,
+ *   analyzers), and VS Code fires a change for a part that is still empty: that first change is not the server's result for the file.
+ *   An unedited file the server reports no error or warning on keeps the build's, which still describe it (as Visual Studio does).
  * - A live file that is closed keeps the errors and warnings the language server last reported, not the
  *   build's: a fixed error does not come back. The next build (`buildStarted`, or the build's entries of the file changing)
  *   lists the build's again.
@@ -56,6 +58,8 @@ export class LiveDiagnostics {
     /** Closed live files the language server reported other errors for after closing: its results count, not the saved ones */
     private readonly _reported = new Set<string>();
     private readonly _buildSignatures = new Map<string, string>();
+    /** Open files edited since they were opened: the build's entries may no longer describe them, any report of the server counts */
+    private readonly _edited = new Set<string>();
 
     /** `liveFile`: whether a language server reports on an open file (by default every file of LIVE_EXTENSIONS) */
     constructor(private readonly _liveFile: (file: string) => boolean = file => LIVE_EXTENSIONS.test(file)) {}
@@ -91,7 +95,8 @@ export class LiveDiagnostics {
             }
 
             const isOpen = open.has(file) && this._liveFile(file);
-            if (isOpen && !this._live.has(file) && changed.has(file) && !buildChanged) {
+            const serverReported = this._edited.has(file) || live.some(isErrorOrWarning);
+            if (isOpen && !this._live.has(file) && changed.has(file) && !buildChanged && serverReported) {
                 this._live.set(file, [uri, live]);
             }
             if (isOpen && this._live.has(file)) {
@@ -130,12 +135,18 @@ export class LiveDiagnostics {
 
     /** The last tab of a file was closed: a live file keeps its last live errors and warnings until the next build */
     closed(file: string): void {
+        this._edited.delete(file);
         const live = this._live.get(file);
         if (live) {
             this._live.delete(file);
             this._reported.delete(file);
             this._closed.set(file, [live[0], live[1].filter(isErrorOrWarning)]);
         }
+    }
+
+    /** The text of an open file changed (typed, not saved yet): its next diagnostics change is the server's result for it */
+    edited(file: string): void {
+        this._edited.add(file);
     }
 
     /** A build started: closed files list the build's result again */

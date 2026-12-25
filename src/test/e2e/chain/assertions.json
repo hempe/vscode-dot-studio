@@ -2164,7 +2164,7 @@
         "lib-error-list-live:the C# language server loaded the solution",
         "lib-error-list-live:after the build: CS0168 and CS8602",
         "lib-error-list-live:the tree marks Order.cs",
-        "lib-error-list-live:opened: CS0168 is still listed (the language server reports it too)",
+        "lib-error-list-live:opened: CS0168 stays listed throughout, also while the language server reports on the file (#204)",
         "lib-error-list-live:fixed in the open file: CS0168 leaves at once, CS8602 (file not open) stays",
         "lib-error-list-live:the tree no longer marks Order.cs",
         "lib-error-list-live:saved and closed: CS0168 does not come back",

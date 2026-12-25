@@ -66,14 +66,14 @@ Live for open files, like Visual Studio's default ("Build + IntelliSense"):
 1. **The last build.** Build, Rebuild and F5's pre-build run with VS Code's `$msCompile` problem matcher; their errors and warnings are reliable for the whole solution, as in Visual Studio after a build. Files that are not open keep the build's entries until the next build.
 2. **The C# language server**, live, for open files. Once it has reported on an open file, its results replace the build's entries for that file: an error you fix leaves the Error List (and its marker the Solution Explorer) at once, without a build, and a new one shows as you type.
 
-   Right after opening a file the build's entries stay until the server's first report.
-
 The same problem from both sources shows once.
 
 ### Open, closed and other files
 
 Which files stay live, and what a closed file keeps:
 
+- **Right after opening a file** the build's entries stay until the server's result for it is there: an error or warning it reports, or any report after you change the file. The server reports a file in parts (syntax first, the compiler's warnings later), so its first, empty part does not take the build's warning away for a moment ([#204](https://github.com/hempe/vscode-dot-studio/issues/204)).
+- **A file you open and don't change** keeps the build's entries while the server reports no error or warning for it: they still describe the file as it was built.
 - **A file you close** keeps the errors and warnings the language server last reported for it, not the build's: a fixed error does not come back, one still there stays. The next build lists the build's result again (also a build task of your own in `tasks.json`).
 - **A file open in two editors** stays live until its last editor closes: closing one of them changes nothing.
 - **Only code files with a language server are live:** `.cs` with either C# extension (Microsoft's or the Open VSX one, `muhammad-sammy.csharp`, which VSCodium uses), `.fs` / `.fsi` with [Ionide](https://ionide.io). Without Ionide an F# file keeps the build's entries while it is open, as do `.vb` files (VS Code has no Visual Basic language server), project files and the rest.

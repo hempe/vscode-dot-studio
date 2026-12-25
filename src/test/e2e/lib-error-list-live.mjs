@@ -56,10 +56,17 @@ export async function errorListLive(csharp) {
         check('the tree marks Order.cs', await orderMarked() > 0);
 
         // Open Order.cs at the warning (double-click on the row) and give the language server time to report on it
+        // #204: sampled every 100 ms for 5 s, not only at the end: the build's entry must not leave for a moment while the language
+        // server's first report parts for the file (an empty one before its compiler warnings) arrive
         await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
-        await win.waitForTimeout(5000); // deliberate: the list must stay as it was while the language server reports on the opened file (nothing changes to wait for)
-        listed = await codes();
-        check('opened: CS0168 is still listed (the language server reports it too)', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
+        const seen = [JSON.stringify(await codes())];
+        for (const until = Date.now() + 5000; Date.now() < until;) {
+            await win.waitForTimeout(100); // deliberate: the list must stay as it was while the language server reports on the opened file
+            const now = JSON.stringify(await codes());
+            if (now !== seen.at(-1)) seen.push(now);
+        }
+        check('opened: CS0168 stays listed throughout, also while the language server reports on the file (#204)',
+            seen.length === 1 && seen[0] === '["CS0168","CS8602"]', seen.join(' -> '));
 
         // Fix it: delete the line `int unused;` (the cursor is on it), not saved, no build
         await goToLine(15);
