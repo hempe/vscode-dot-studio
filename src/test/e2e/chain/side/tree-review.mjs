@@ -127,8 +127,9 @@ export default {
             id: 'S-tree-review.1', title: 'trackActiveItem off (the default): opening a file leaves the tree alone', budget: 120,
             tour: { do: 'Open **src/Shop.Web/Program.cs** with Quick Open.', expect: 'No row of the Solution Explorer is selected.', doc: 'docs/settings.md' },
             run: async ctx => {
+                // the tree as VS Code starts it (no row clicked: a click selects it)
                 const tree = await ctx.tree();
-                await ctx.L.expandPath(ctx.win, tree, ['Contoso']);
+                await ctx.waitFor(async () => await tree.locator('.tree-node').count() > 0, 30);
                 await quickOpen(ctx, 'src/Shop.Web/Program.cs');
                 // the tree must NOT select a row: watched for 3 s
                 const selected = await ctx.waitFor(async () => await tree.locator('.tree-node.selected').count() > 0, 3, 250);
@@ -341,11 +342,15 @@ export default {
                     'src/Shop.Generators/packages/PackageInfo.cs': 'namespace Shop.Generators;\n\ninternal static class PackageInfo { }\n',
                     'src/Shop.Generators/coverage/CoverageInfo.cs': 'namespace Shop.Generators;\n\ninternal static class CoverageInfo { }\n',
                 });
+                // Shop.Generators.csproj written again (the same text): the project is evaluated again with the new folders' files (the old
+                // check had them before VS Code started; a project read before only learns of compiled files by a change of its file)
+                writeFileSync(ctx.at('src/Shop.Generators/Shop.Generators.csproj'), read(ctx, 'src/Shop.Generators/Shop.Generators.csproj'));
                 // written in place: a replaced file reads as deleted to the solution's watcher
                 writeFileSync(ctx.at('Contoso.slnx'), read(ctx, 'Contoso.slnx').replace('  <Folder Name="/tests/">',
                     '  <Folder Name="/refs/">\n    <Project Path="src/App/App.csproj" />\n    <Project Path="src/Core/Core.csproj" />\n    <Project Path="src/MyCore/MyCore.csproj" />\n  </Folder>\n  <Folder Name="/tests/">'));
                 const tree = await ctx.tree();
                 await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso']);
                 if (!await ctx.waitFor(async () => !!await ctx.L.rowInfo(tree, 'refs'), 30)) throw new Error(`no refs row: ${json(await tree.locator('.tree-node').allTextContents())}`);
             },
         },
@@ -488,6 +493,7 @@ export default {
                 await L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Generators']);
                 await L.settle(win, tree);
                 for (const [folder, file] of [['build', 'BuildStep.cs'], ['packages', 'PackageInfo.cs'], ['coverage', 'CoverageInfo.cs']]) {
+                    await ctx.waitFor(async () => !!await L.rowInfo(tree, folder), 20);
                     const row = await L.rowInfo(tree, folder);
                     ctx.record('folder-shows', !!row && row.expandable, `${folder}: ${json(row)}`);
                     if (!row) { ctx.record('folder-holds-file', false, `${folder} not shown`); continue; }
