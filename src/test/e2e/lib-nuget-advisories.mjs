@@ -30,7 +30,12 @@ export async function startAdvisoryFeed(dir, advisories) {
     let off = false;
     const requests = { index: 0, vulnerability: 0, registration: 0, search: 0, flat: 0 };
     let base = '';
-    const server = await startServer(async (req, res) => {
+    const server = await startServer((req, res) => handle(req, res).catch(error => {
+        // The feed's own failure (#207: a "socket hang up" on Windows CI): printed, answered with 502 instead of a dropped connection
+        console.log(`NOTE  the advisories feed failed on ${req.url}: ${error?.stack ?? error}`);
+        if (!res.headersSent) { res.statusCode = 502; res.end(); }
+    }));
+    async function handle(req, res) {
         if (off) { req.socket.destroy(); return; }
         if (process.env.FEED_DEBUG) console.log(`feed: ${req.url} ${req.headers['user-agent']}`);
         const path = new URL(req.url, 'http://x').pathname;
@@ -72,7 +77,7 @@ export async function startAdvisoryFeed(dir, advisories) {
             }
         }
         res.end(JSON.stringify(registration));
-    });
+    }
     base = server.url;
     return {
         url: `${base}/v3/index.json`,
