@@ -438,7 +438,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: A terminal "Shop.Web (watch)" with the flame icon; the app answers on its http profile's port 5184; after the save the terminal says the change was applied and the page shows the new line, without a restart.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md), image: [hot-reload.gif](../../../docs/images/hot-reload.gif)
 - **7.14** Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample
-  - Do: Run **Terminal: Kill the Active Terminal Instance**.
+  - Do: Run **Terminal: Kill All Terminals**.
   - Expect: dotnet watch and the app end; port 5184 is free.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 - **7.18** Shop.Web with dotnet watch again, its page in VS Code's browser beside Index.cshtml (the site's hotreload image)
@@ -471,6 +471,78 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **7.22** Clean-up: System.ArgumentNullException unticked again (the choice is kept for the workspace), the search empty
   - Do: (untick **System.ArgumentNullException**, empty **Search**, close the tab)
   - Expect: No exception type is checked.
+- **7.30** The status bar picker: Shop.Web with its https launch profile
+  - Do: Click **Shop.Web: http** in the status bar, pick **Shop.Worker**; click it again, pick **Shop.Web**, then **https**.
+  - Expect: The item says Shop.Web: https.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.31** A class library as startup project (#135): Set as Startup Project on Shop.Core and Shop.Core.Tests; the picker marks Shop.Core
+  - Do: Right-click **Shop.Core.Tests**, then **Shop.Core**; on Shop.Core click **Set as Startup Project**; right-click it again; click the status bar item; **Escape**.
+  - Expect: Both menus offer Set as Startup Project (the library keeps Pack, has no Debug and no launch settings); the item says Shop.Core; its menu no longer offers it; the picker marks Shop.Core current.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.32** F5 and Ctrl+F5 on the class library: Visual Studio's "cannot be started directly", nothing built or started
+  - Do: Press **F5**, **OK**; press **Ctrl+F5**, **OK**.
+  - Expect: Each time a dialog: "A project with an Output Type of Class Library cannot be started directly ..."; no build, no debug session.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.33** Clean-up: Shop.Web: http the startup project again, Shop.Core's build output back, launch.json and tasks.json as in the sample
+  - Do: (Shop.Web with its http profile picked in the status bar; the sample's launch.json and tasks.json)
+  - Expect: The status bar says Shop.Web: http.
+- **7.40** Configure Startup Projects: Single startup project set to Shop.Worker in the tab's dropdown
+  - Do: Right-click **Contoso** > **Configure Startup Projects...**; pick **Shop.Worker** under **Single startup project**.
+  - Expect: launch.json gets the Startup configuration for Shop.Worker; the status bar says Shop.Worker.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.41** A shared profile: Shop.Web Start (https), Shop.Worker Start without debugging moved up, Share profile, Apply
+  - Do: Click **Multiple startup projects**, **New profile**; Shop.Web **Start** with **https**, Shop.Worker **Start without debugging**, **Move up** until it is above Shop.Web; tick **Share profile**; **Apply**.
+  - Expect: Contoso.slnLaunch has the profile Startup in Visual Studio's format (Shop.Worker first, paths with backslashes); launch.json gets the Startup compound; "Unsaved changes" goes away.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.42** A second profile: a name taken (in another case) or empty is refused; "Mine", unshared, goes to Contoso.slnLaunch.user
+  - Do: **New profile**, name it **startup**, then nothing, then **Mine**; Shop.Api **Start**; **Apply**.
+  - Expect: "A profile with this name exists." and "Give the profile a name." with Apply disabled; Mine goes to Contoso.slnLaunch.user, the list says "user file".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.43** The shared profile renamed keeps its projects; Delete removes Mine from its file
+  - Do: Select **Startup**, rename it **Web and Worker**, **Apply**; select **Mine**, **Delete**.
+  - Expect: Contoso.slnLaunch has Web and Worker with its two projects; Mine is gone from Contoso.slnLaunch.user.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.44** The Single radio goes back to the single startup project
+  - Do: Click **Single startup project**.
+  - Expect: launch.json has the single Startup configuration (Shop.Worker) again, no compound.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.45** Clean-up: no startup profile; Shop.Web: http the startup project; launch.json and tasks.json as in the sample
+  - Do: (the profile files deleted; Shop.Web with http picked in the status bar; the sample's launch.json and tasks.json)
+  - Expect: The status bar says Shop.Web: http.
+- **7.60** F5 starts Shop.Web with its launch profile http: port 5184, Development (its output in the Debug Console)
+  - Do: Set **shinobi.debug.console** to **internalConsole**; press **F5**.
+  - Expect: Shop.Web answers on http://localhost:5184 (not on 5000); the Debug Console says "Hosting environment: Development" and "Now listening on: http://localhost:5184".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.61** Stop (the debug toolbar's button) ends Shop.Web; clean-up: the sample's settings, launch.json and tasks.json
+  - Do: Click **Stop** in the debug toolbar; set **shinobi.debug.console** back.
+  - Expect: Port 5184 is free again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.70** Attach to Process with nothing of the solution running: "Start the app first, then attach"
+  - Do: Build Shop.Web (`dotnet build`); run **.NET: Attach to Process...**.
+  - Expect: A message says to start the app first (no build server, compiler or language server is offered).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.71** Shop.Web runs as its apphost and as dotnet Shop.Web.dll, Aaa.Other (no project of the solution) beside them; a breakpoint in IndexModel.OnGet
+  - Do: Start Shop.Web's output twice outside VS Code (`Shop.Web` and `dotnet Shop.Web.dll`, each on its own port) and a renamed copy Aaa.Other; open **Index.cshtml.cs**, **F9** on line 11.
+  - Expect: The three programs answer; a breakpoint on OnGet's closing brace.
+- **7.72** .NET: Attach to Process... lists both Shop.Web processes with port, project and command line, the solution's first, no tooling
+  - Do: Run **.NET: Attach to Process...**.
+  - Expect: Shop.Web (pid N) :port twice, with Shop.Web as description and the command line below; Aaa.Other after them without a project; no build server, MSBuild, compiler or language server.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.73** Typing the pid of a process leaves it (and only rows whose command line holds the number)
+  - Do: Type the apphost's pid into the picker.
+  - Expect: Its row stays; every row left has the number.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.74** Picking the apphost attaches; the breakpoint stops a request, Continue answers it, Disconnect leaves the app running
+  - Do: Type the apphost's port, **Enter**; request its page; **F5**; click **Disconnect**.
+  - Expect: A debug session with Disconnect (not Stop); the request waits at the breakpoint in IndexModel.OnGet, then answers 200; after Disconnect the app still answers.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.75** The Solution Explorer toolbar's Start arrow > Attach to Process... opens the same picker
+  - Do: Click the arrow next to the Solution Explorer toolbar's **Start** > **Attach to Process...**; **Escape**.
+  - Expect: The picker lists both Shop.Web processes.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **7.76** Clean-up: the three programs stopped, no breakpoint
+  - Do: (the programs stopped; **Debug: Remove All Breakpoints**)
+  - Expect: Nothing answers on their ports; no breakpoint.
 
 ### Chapter 8: Web and data
 
@@ -896,6 +968,42 @@ Each starts in a folder of its own (not this one).
   - Expect: Db has the database icon, web.client the braces, docker-compose and Shared the plain project icon; Db shows Tables/Customer.sql, web.client src/main.js and package.json, no Dependencies.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md), image: [any-project-types.png](../../../docs/images/any-project-types.png)
 
+### Blazor WebAssembly: F5 debugs the browser's code (both C# extensions) (S-blazor)
+
+<a id="s-blazor"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: nothing: the steps' own VS Codes are closed.
+
+- **S-blazor.1** The apps from dotnet new: WasmApp (standalone) and WebApp with WebApp.Client, a counter that ticks, profiles on 5297-5299
+  - Do: `dotnet new blazorwasm` and `dotnet new blazor -int WebAssembly` in one Blazor.slnx; Counter.razor ticks by Greeter.Next.
+  - Expect: The solution restores.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.2** CI on Linux: the browser starts and opens its DevTools port (Edge's sandbox helper set up as its package does)
+  - Do: (the runner's Edge started as the JavaScript debugger starts it)
+  - Expect: Its DevTools port answers.
+- **S-blazor.3** Microsoft's C# extension: Set as Startup Project on WasmApp with its profile "other" writes a blazorwasm entry
+  - Do: Open Blazor with Microsoft's C# extension; right-click **WasmApp** > **Set as Startup Project**, pick **other**.
+  - Expect: launch.json's Startup: type blazorwasm, the profile other with http://localhost:5299/counter, a Chromium browser, WasmApp's project.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.4** F5 on WasmApp stops in the browser's Counter.razor and Greeter.cs; Stop ends the app
+  - Do: Breakpoints in Counter.razor (Greeter.Next) and Greeter.cs; **F5**; **F5** at the first stop; **Debug: Stop**.
+  - Expect: The debugger stops in both, in the browser's code; Stop frees port 5299.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.5** Ctrl+F5 starts WasmApp without the debugger: port 5299, the page in the default browser, no stop
+  - Do: Press **Ctrl+F5**; **Debug: Stop**.
+  - Expect: The app answers on 5299; the default browser gets http://localhost:5299/counter; the breakpoints do not stop it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.6** The Blazor Web App: a hosted blazorwasm entry; F5 stops in the server's Program.cs, then in the client's Counter.razor
+  - Do: Right-click **WebApp** > **Set as Startup Project**; breakpoints in WebApp/Program.cs and WebApp.Client's Counter.razor; **F5**, **F5**.
+  - Expect: A hosted blazorwasm entry with the server's URL and the client project; the stops in the server, then in the browser.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.7** The Open VSX C# extension with .NET 11's template (no debugging proxy): a message says why; F5 runs the app without the browser debugger
+  - Do: Open Blazor with the Open VSX C# extension; **Set as Startup Project** on WasmApp, **http**; a breakpoint in Counter.razor; **F5**; **Debug: Stop**.
+  - Expect: "... has no debugging proxy"; launch.json's Startup is dotnet-run; the app answers on 5298 and does not stop.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.8** The Open VSX C# extension with the DevServer: F5 turns csharp.wasm.debug.useVSDbg off and stops in Counter.razor
+  - Do: (WasmApp with the DevServer package) **Set Launch Profile...** / **Set as Startup Project** on WasmApp, **http**; **F5**; **Debug: Stop**.
+  - Expect: The workspace gets "csharp.wasm.debug.useVSDbg": false; the debugger stops in Counter.razor in the browser's code.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
 ### VS Code in Chinese (S-chinese)
 
 <a id="s-chinese"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
@@ -971,6 +1079,160 @@ Each starts in a folder of its own (not this one).
   - Do: Click **Run Tests with Coverage**; fold the **Test Explorer** section; click into the editor.
   - Expect: The Test Coverage view lists Calculator.cs with its percentage; Add, Subtract and Multiply covered, Divide missed.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage), image: [coverage.png](../../../site/assets/images/coverage.png)
+
+### Where the console goes, with Microsoft's debugger (vsdbg) (S-debug-console)
+
+<a id="s-debug-console"></a>Starts from the fixture `fixture:debug-console`. Leaves: Hello, nothing running, shinobi.debug.console internalConsole.
+
+- **S-debug-console.1** Hello the startup project: launch.json's Startup configuration has "console": "integratedTerminal"; a breakpoint in its loop
+  - Do: Right-click **Hello** > **Set as Startup Project**; open **Program.cs**, **F9** on the `// breakpoint` line.
+  - Expect: launch.json's Startup configuration has "console": "integratedTerminal"; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.2** integratedTerminal (the default): F5 stops at the breakpoint; the output is in a VS Code terminal; Stop ends it
+  - Do: Press **F5**; look at the Variables view and the terminal (or the Debug Console); **Debug: Stop**.
+  - Expect: The debugger stops at the breakpoint (counter in Variables); HELLO-CONSOLE-MARKER in a VS Code terminal; Stop ends the app.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.3** externalTerminal: the setting rewrites launch.json; F5: the output is in no VS Code terminal
+  - Do: Set **shinobi.debug.console** to **externalTerminal**; **Terminal: Kill All Terminals**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "externalTerminal"; the marker is in no VS Code terminal (an external one has the app).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.4** externalTerminal on Linux: VS Code started terminal.external.linuxExec
+  - Do: (the external terminal stand-in's log)
+  - Expect: It was called with bash -c and vsdbg's launcher.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.5** externalTerminal on Windows: the app has a console window of its own, no shell on it, input not redirected
+  - Do: (started.json of the externalTerminal run, the process table)
+  - Expect: GetConsoleWindow is not 0; no pwsh, cmd or bash on the app's console; input and output not redirected.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.6** externalTerminal with Ctrl+F5, Debug > Start New Instance and a startup profile: Hello starts each way, the output in no VS Code terminal
+  - Do: Press **Ctrl+F5**, then **Debug** > **Start New Instance** on Hello, then select the startup profile "Hello only" and **F5**; stop each.
+  - Expect: Each start runs Hello (the debugged ones stop at the breakpoint, Ctrl+F5 does not); the marker is in no VS Code terminal.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.7** The three ways on Linux: the external terminal is started each time
+  - Do: (the external terminal stand-in's log)
+  - Expect: One call per start.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.8** The three ways on Windows: the app has a console window of its own each time
+  - Do: (started.json of each start)
+  - Expect: GetConsoleWindow is not 0.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.9** internalConsole: the output in the Debug Console, the input redirected, Console.ReadLine gets nothing
+  - Do: Set **shinobi.debug.console** to **internalConsole**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "internalConsole"; HELLO-CONSOLE-MARKER in the Debug Console; ReadLine returns null or keeps waiting.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
+### Where the console goes, with the Open VSX debugger (netcoredbg) (S-debug-console-open-vsx)
+
+<a id="s-debug-console-open-vsx"></a>Starts from the fixture `fixture:debug-console`. Leaves: Hello, nothing running, shinobi.debug.console internalConsole.
+
+- **S-debug-console-open-vsx.1** Hello the startup project: launch.json's Startup configuration has "console": "integratedTerminal"; a breakpoint in its loop
+  - Do: Right-click **Hello** > **Set as Startup Project**; open **Program.cs**, **F9** on the `// breakpoint` line.
+  - Expect: launch.json's Startup configuration has "console": "integratedTerminal"; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.2** integratedTerminal (the default): F5 stops at the breakpoint; netcoredbg puts the output in the Debug Console; Stop ends it
+  - Do: Press **F5**; look at the Variables view and the terminal (or the Debug Console); **Debug: Stop**.
+  - Expect: The debugger stops at the breakpoint; HELLO-CONSOLE-MARKER in the Debug Console (netcoredbg ignores "console"), input and output redirected; Stop ends the app.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.3** externalTerminal: the setting rewrites launch.json; F5: the output is in no VS Code terminal
+  - Do: Set **shinobi.debug.console** to **externalTerminal**; **Terminal: Kill All Terminals**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "externalTerminal"; the marker is in no VS Code terminal but in the Debug Console (netcoredbg).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.4** externalTerminal on Linux: netcoredbg starts no external terminal
+  - Do: (the external terminal stand-in's log)
+  - Expect: It was never called.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.6** externalTerminal with Ctrl+F5, Debug > Start New Instance and a startup profile: Hello starts each way, the output in no VS Code terminal
+  - Do: Press **Ctrl+F5**, then **Debug** > **Start New Instance** on Hello, then select the startup profile "Hello only" and **F5**; stop each.
+  - Expect: Each start runs Hello (the debugged ones stop at the breakpoint, Ctrl+F5 does not); the marker is in no VS Code terminal.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.7** The three ways on Linux: netcoredbg starts no external terminal
+  - Do: (the external terminal stand-in's log)
+  - Expect: No call.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.9** internalConsole: the output in the Debug Console, the input redirected, Console.ReadLine gets nothing
+  - Do: Set **shinobi.debug.console** to **internalConsole**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "internalConsole"; HELLO-CONSOLE-MARKER in the Debug Console; ReadLine returns null or keeps waiting.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.10** #192: netcoredbg without the execute permission (a copy of the extension, in a VS Code of its own): the message, Fix It, F5 starts the app
+  - Do: Start VS Code with a copy of the Open VSX C# extension whose netcoredbg is not executable; click **Fix It**; press **F5**.
+  - Expect: At the activation: "... (netcoredbg) is not executable", naming the file, with Fix It and Learn More; Fix It makes only that file executable and says so; F5 starts the app.
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+- **S-debug-console-open-vsx.11** #192 on macOS: the installed netcoredbg lacks the execute permission; after Fix It the message says F5 may still start nothing
+  - Do: (the step before, on macOS)
+  - Expect: The message names Microsoft's C# extension and does not say "Start debugging again".
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+
+### Start with dotnet watch (Hot Reload) (S-dotnet-watch)
+
+<a id="s-dotnet-watch"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with the edited page, nothing running.
+
+- **S-dotnet-watch.1** The page shows a Razor string, a C# string and its process id; the profiles on free ports; Shop.Web: http the startup project
+  - Do: (Index.cshtml and IndexModel get the three values; launchSettings.json the ports of the run, launchBrowser on)
+  - Expect: The status bar says Shop.Web: http.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.2** Debug > Start with dotnet watch (Hot Reload): the watch process with its command line, the terminal with the flame, the page
+  - Do: Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)**.
+  - Expect: A terminal "Shop.Web (watch)" with the flame icon runs `dotnet watch run --project ...Shop.Web.csproj --launch-profile http --non-interactive --configuration Debug --framework ...`; the page shows Razor one and Code one.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.3** The profile's launchBrowser opened the browser on its URL (Linux: the stand-in xdg-open)
+  - Do: (the stand-in browser's log)
+  - Expect: It was asked to open the http profile's URL.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.4** A Razor edit and a C# edit saved: applied while it runs, the same process
+  - Do: Change "Razor one" to "Razor two" in Index.cshtml, then "Code one" to "Code two" in Index.cshtml.cs, saving each.
+  - Expect: The terminal says each was applied; the page shows both; the same process serves it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.5** A rude edit (a parameter type changed) restarts the app; the same dotnet watch runs on
+  - Do: Change `Greeting(int n)` to `Greeting(long n)` and save.
+  - Expect: A new process serves the page with the edits; the same dotnet watch.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.6** Keys reach dotnet watch in its terminal: typed text changes nothing, Ctrl+R restarts the app
+  - Do: Click into the terminal; type `abc`, **Backspace**, **Enter**; press **Ctrl+R**.
+  - Expect: The same app answers after the typing; Ctrl+R starts a new process; dotnet watch runs on.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.7** Started again: the previous dotnet watch ends, a new app, one terminal
+  - Do: Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)** again.
+  - Expect: A new dotnet watch and app; one terminal "Shop.Web (watch)".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.8** Release in the configuration dropdown: dotnet watch runs the Release build
+  - Do: Pick **Release** in the Solution Explorer's configuration dropdown; start with dotnet watch again; then **Debug** again.
+  - Expect: `--configuration Release` and `-property:EnableHotReloadInRuntimeConfigDevFile=true` (#72); the app from bin/Release.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.9** Closing the terminal ends dotnet watch and the app, the port is free
+  - Do: Run **Terminal: Kill the Active Terminal Instance** on "Shop.Web (watch)".
+  - Expect: No "(watch)" terminal, no dotnet watch or Shop.Web process of this copy; the port is free.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.10** Ctrl+C in the terminal ends dotnet watch and the app and closes the terminal, without a failure message (#66, #152)
+  - Do: Start with dotnet watch; press **Ctrl+C** in its terminal.
+  - Expect: The terminal closes without "dotnet watch exited with code" or a crash notification; nothing is left; the port is free.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.11** A failed start (a global.json asking for a missing SDK) keeps its terminal with the reason; a key closes it (#66)
+  - Do: Put a global.json asking for SDK 99.0.100 into Shop.Worker; start Shop.Worker with dotnet watch; press **Enter** in its terminal.
+  - Expect: The terminal "Shop.Worker (watch)" stays with dotnet's reason and "dotnet watch exited with code N. Press any key to close the terminal."; no notification; the key closes it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.12** A file added to wwwroot: dotnet watch's crash is named, Start Again starts it again (#152)
+  - Do: Start with dotnet watch; change wwwroot/css/site.css, then add a new .css next to it; click **Start Again** in the notification.
+  - Expect: When dotnet watch crashes on the added file (dotnet/sdk#55335) a notification names the cause with Start Again, which starts the same run again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.13** .NET: Start with dotnet watch (Hot Reload) from the palette runs the startup project
+  - Do: Run **.NET: Start with dotnet watch (Hot Reload)**; close its terminal.
+  - Expect: dotnet watch runs Shop.Web with --launch-profile http in "Shop.Web (watch)".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.14** From the palette with the https profile: the HTTPS development certificate is checked
+  - Do: Make **https** the startup profile; run **.NET: Start with dotnet watch (Hot Reload)**.
+  - Expect: dotnet watch runs with --launch-profile https; the log says the certificate was checked (a missing or untrusted one brings Trust Certificate).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.15** From the palette without a startup project: a pick of the startable projects
+  - Do: Empty launch.json's configurations; run **.NET: Start with dotnet watch (Hot Reload)**, pick **Shop.Web**.
+  - Expect: No startup project in the status bar; the pick lists Shop.Web and Shop.Worker, not Shop.Core; Shop.Web runs with its first profile.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.16** A .NET Framework project (net48, in a VS Code of its own): dotnet watch cannot hot reload it
+  - Do: Open the net-framework fixture; right-click **Legacy.App** > **Debug** > **Start with dotnet watch (Hot Reload)**.
+  - Expect: "Legacy.App targets .NET Framework (net48), which dotnet watch cannot hot reload"; no watch terminal or process.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.17** Clean-up: nothing of this copy runs
+  - Do: (every terminal killed)
+  - Expect: No dotnet watch or Shop.Web process of this copy.
 
 ### Entity Framework: a library as the startup project (S-ef-library-startup)
 
@@ -1103,6 +1365,91 @@ Each starts in a folder of its own (not this one).
   - Expect: Reload Project, no Entity Framework.
   - docs: [entity-framework.md](../../../docs/entity-framework.md)
 
+### Exception Settings in Chinese (S-exceptions-chinese)
+
+<a id="s-exceptions-chinese"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app in Chinese, the tab closed.
+
+- **S-exceptions-chinese.1** Ctrl+Alt+E opens the tab with its Chinese texts; the row's context menu in Chinese
+  - Do: In VS Code in Chinese press **Ctrl+Alt+E**; right-click **System.InvalidOperationException**.
+  - Expect: The tab, its columns and buttons in Chinese; the row's menu in Chinese.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
+### Exception Settings with the Open VSX debugger (netcoredbg) (S-exceptions-netcoredbg)
+
+<a id="s-exceptions-netcoredbg"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app, nothing running, the exception settings as they came.
+
+- **S-exceptions-netcoredbg.1** Demo built; Ctrl+Alt+E and .NET: Exception Settings open the tab, a second call the same tab; Visual Studio's columns, the note names the debugger
+  - Do: Build **Demo.slnx**; press **Ctrl+Alt+E**, close the tab; run **.NET: Exception Settings** twice more.
+  - Expect: One tab Exception Settings: Break When Thrown, Exception, Additional Actions; the note names netcoredbg.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.2** Every type continuing when user-unhandled: F5 runs without a stop; Break When Thrown set while it runs stops from the next throw
+  - Do: Right-click **Common Language Runtime Exceptions** > **Continue When Unhandled in User Code**; **F5**; tick **System.InvalidOperationException**.
+  - Expect: The app runs without a stop; from the next throw it stops on InvalidOperationException only; the root row shows a dash.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.3** User-unhandled per type: every type breaking, all but Demo.OrderException ("!" condition), only Demo.OrderException (a list)
+  - Do: Stop; untick InvalidOperationException; **Add** Demo.OrderException and untick it; set the category back to breaking; F5 each time after switching **Continue When Unhandled in User Code** on Demo.OrderException, then on the others.
+  - Expect: Both swallowed exceptions stop, the caught one not; then only NotSupportedException; then only Demo.OrderException.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.4** The next F5 applies the window from the first throw; All Exceptions in the Breakpoints section during the session
+  - Do: Tick InvalidOperationException; **F5**; while stopped tick **All Exceptions** in the Breakpoints section, continue; then clear it again.
+  - Expect: The first stop is InvalidOperationException, Demo.OrderException stops as user-unhandled; with All Exceptions every type stops; cleared, the window's choices again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.5** From an exception stop: the Call Stack's Don't Break on This Exception Type and Break When This Exception Type Is Thrown
+  - Do: Stopped on InvalidOperationException: right-click the top frame in **Call Stack** > **Don't Break on This Exception Type**; stopped on Demo.OrderException: **Break When This Exception Type Is Thrown**, later **Don't Break** again.
+  - Expect: The window follows each choice (and selects the stopped type's row); the next stops follow the window.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.6** Reload Window keeps the settings
+  - Do: Tick InvalidOperationException; run **Developer: Reload Window**; open the tab again.
+  - Expect: InvalidOperationException still checked, Demo.OrderException still listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.7** Add (a name with a space refused, a nested type added checked), Delete in the row's menu, Restore to Default (Cancel keeps, Restore clears)
+  - Do: **Add** `not a type`, then `My.Other+Nested`; right-click it > **Delete**; right-click NotSupportedException; **Restore to Default**, **Cancel**; again, **Restore**.
+  - Expect: The name with a space is refused; the nested type comes checked and goes with Delete; a type of the list has no Delete; Restore clears the choices and the added types.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.9** Clean-up: no debug session, the tab closed
+  - Do: (debugging stopped, the editors closed)
+  - Expect: Nothing runs.
+
+### Exception Settings with Microsoft's debugger (vsdbg) (S-exceptions-vsdbg)
+
+<a id="s-exceptions-vsdbg"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app, nothing running, the exception settings as they came.
+
+- **S-exceptions-vsdbg.1** Demo built; Ctrl+Alt+E and .NET: Exception Settings open the tab, a second call the same tab; Visual Studio's columns, the note names the debugger
+  - Do: Build **Demo.slnx**; press **Ctrl+Alt+E**, close the tab; run **.NET: Exception Settings** twice more.
+  - Expect: One tab Exception Settings: Break When Thrown, Exception, Additional Actions; the note names vsdbg.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.2** Every type continuing when user-unhandled: F5 runs without a stop; Break When Thrown set while it runs stops from the next throw
+  - Do: Right-click **Common Language Runtime Exceptions** > **Continue When Unhandled in User Code**; **F5**; tick **System.InvalidOperationException**.
+  - Expect: The app runs without a stop; from the next throw it stops on InvalidOperationException only; the root row shows a dash.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.3** User-unhandled per type: every type breaking, all but Demo.OrderException ("!" condition), only Demo.OrderException (a list)
+  - Do: Stop; untick InvalidOperationException; **Add** Demo.OrderException and untick it; set the category back to breaking; F5 each time after switching **Continue When Unhandled in User Code** on Demo.OrderException, then on the others.
+  - Expect: Both swallowed exceptions stop, the caught one not; then only NotSupportedException; then only Demo.OrderException.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.4** The next F5 applies the window from the first throw; All Exceptions in the Breakpoints section during the session
+  - Do: Tick InvalidOperationException; **F5**; while stopped tick **All Exceptions** in the Breakpoints section, continue; then clear it again.
+  - Expect: The first stop is InvalidOperationException, Demo.OrderException stops as user-unhandled; with All Exceptions every type stops; cleared, the window's choices again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.5** From an exception stop: the Call Stack's Don't Break on This Exception Type and Break When This Exception Type Is Thrown
+  - Do: Stopped on InvalidOperationException: right-click the top frame in **Call Stack** > **Don't Break on This Exception Type**; stopped on Demo.OrderException: **Break When This Exception Type Is Thrown**, later **Don't Break** again.
+  - Expect: The window follows each choice (and selects the stopped type's row); the next stops follow the window.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.6** Reload Window keeps the settings
+  - Do: Tick InvalidOperationException; run **Developer: Reload Window**; open the tab again.
+  - Expect: InvalidOperationException still checked, Demo.OrderException still listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.7** Add (a name with a space refused, a nested type added checked), Delete in the row's menu, Restore to Default (Cancel keeps, Restore clears)
+  - Do: **Add** `not a type`, then `My.Other+Nested`; right-click it > **Delete**; right-click NotSupportedException; **Restore to Default**, **Cancel**; again, **Restore**.
+  - Expect: The name with a space is refused; the nested type comes checked and goes with Delete; a type of the list has no Delete; Restore clears the choices and the added types.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.8** Ctrl+Alt+E in VS Code's own key bindings (Microsoft's VS Code)
+  - Do: Run **Preferences: Open Keyboard Shortcuts**, search `"ctrl+alt+e"`.
+  - Expect: Only .NET: Exception Settings is bound to it.
+  - docs: [keyboard-shortcuts.md](../../../docs/keyboard-shortcuts.md)
+- **S-exceptions-vsdbg.9** Clean-up: no debug session, the tab closed
+  - Do: (debugging stopped, the editors closed)
+  - Expect: Nothing runs.
+
 ### F# compile order (S-fsharp-order)
 
 <a id="s-fsharp-order"></a>Starts from a copy of `src/__fixtures__/fsharp-order` in a folder named `FsOrder`. Leaves: FsOrder with Types.fs and README.md only (Report.fs and Geometry deleted).
@@ -1127,6 +1474,23 @@ Each starts in a folder of its own (not this one).
   - Do: Click **Report.fs**, Ctrl+click **Geometry**, press **Delete**, answer **Delete**.
   - Expect: One question for the 2 items; Report.fs and Geometry are gone from disk, the .fsproj and the tree.
   - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order)
+
+### Inline values while debugging (the Open VSX C# extension) (S-inline-values)
+
+<a id="s-inline-values"></a>Starts from the fixture `fixture:refactorings`. Leaves: the refactorings fixture with Zoo.App a console app, an .editorconfig at the top and in Zoo.App.
+
+- **S-inline-values.1** Zoo.App built; the C# language server loaded the solution; a breakpoint on count++
+  - Do: Build **Zoo.App**; open **Program.cs**, **F9** on `count++;`.
+  - Expect: The C# server loaded the solution; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-inline-values.2** The values in the editor: by default, with debug.inlineValues on and off, and with shinobi.debug.inlineValues off
+  - Do: **Debug: Select and Start Debugging** > **Inline**, four times: with the default settings, `debug.inlineValues` on, off, and `shinobi.debug.inlineValues` off; **F10** at the stop.
+  - Expect: By default count = 41, name = "zebra" and args at the stop, count = 42 after F10, each once; on: once, not twice; off: nothing; ours off: nothing.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-inline-values.3** A new .editorconfig brings the hint once per window; Restart Language Server restarts the C# server
+  - Do: Write an **.editorconfig** next to the solution; click **Restart Language Server**; write another in Zoo.App.
+  - Expect: "Configure severity in Ctrl+. works again after the C# language server restarts." with Restart Language Server, which loads the solution again; the second file brings no hint.
+  - docs: [code-analysis.md](../../../docs/code-analysis.md)
 
 ### Microsoft's C# extension (S-microsoft-csharp)
 
@@ -1328,6 +1692,55 @@ Each starts in a folder of its own (not this one).
   - Do: Look for MyApp.Namespace; build Shop.Web and Shop.Blazor.
   - Expect: None; both build.
   - docs: [scaffolding.md](../../../docs/scaffolding.md)
+
+### Startup profiles: several startup projects, F5 and Ctrl+F5, switching, without .vscode (S-startup-profiles)
+
+<a id="s-startup-profiles"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: nothing: the steps' own VS Codes are closed.
+
+- **S-startup-profiles.1** Contoso with Shop.Cli (Shop.Web on a free port, a build log, the browser stand-in) in a VS Code of its own; the startup project is Shop.Web
+  - Do: (the sample with Shop.Cli, without Shop.Api and Shop.Storefront; VS Code started on it)
+  - Expect: The status bar says Shop.Web.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.2** Select Startup Profile... is offered once Contoso.slnLaunch exists; picked from the toolbar's Debug dropdown, the profile shows everywhere
+  - Do: Click the status bar item; write **Contoso.slnLaunch** (the profile Web and Cli); click it again; pick **Startup Profile...** in the toolbar's Debug dropdown > **Web and Cli**.
+  - Expect: The picker offers Startup Profile... only with the file; the view title says Debug · Web and Cli, the framework dropdown the profile; launch.json the Startup compound; Run and Debug shows Startup.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.3** F5 on the profile: one build, two sessions, Shop.Web stops at its breakpoint, Shop.Cli runs without a debugger; Shift+F5 ends both
+  - Do: Set breakpoints in Shop.Web's Program.cs and Shop.Cli's loop; **F5**; **F5** again; **Shift+F5**.
+  - Expect: Each project built once; Shop.Web stops at its breakpoint, Shop.Cli runs without a debugger; after Continue Shop.Web answers; Shift+F5 ends both apps.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.4** Ctrl+F5 on the profile: both without a debugger, the browser gets Shop.Web's URL; Shop.Cli killed, Shop.Web runs on
+  - Do: Press **Ctrl+F5**; end Shop.Cli's process; **Stop**.
+  - Expect: Shop.Web answers without stopping, Shop.Cli runs without a debugger, the browser is asked for Shop.Web's URL; after Shop.Cli ends Shop.Web still runs.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.5** Switching between Single and the profile; Set as Startup Project on Shop.Cli; the .slnLaunch deleted
+  - Do: **Select Startup Profile...** > Single: Shop.Web, then the profile; F5 twice; **Set as Startup Project** on Shop.Cli; the profile again; delete Contoso.slnLaunch.
+  - Expect: The title and launch.json follow each choice; F5 on the profile starts both, Run and Debug stays on Startup; with the file deleted Shop.Cli is the startup project again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.6** Ctrl+F5, the toolbar's Start Without Debugging and the project menu's Debug > Start New Instance / Start Without Debugging
+  - Do: **Ctrl+F5**; the Start arrow > **Start Without Debugging**; on Shop.Web **Debug** > **Start New Instance**, then **Start Without Debugging**.
+  - Expect: Shop.Cli runs without a debugger twice; Start New Instance starts Shop.Web in the debugger (its breakpoint stops), Start Without Debugging without.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.7** Launch profile fields typed in the Properties tab's Debug page reach the program
+  - Do: On Shop.Cli **Properties** > **Debug**: **New profile** Run, arguments `--alpha beta`, `MARKER=from-the-tab`; on Shop.Web the App URL; **F5** on each.
+  - Expect: Shop.Cli gets the arguments and MARKER; Shop.Web answers on the new App URL, not on the old one.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.8** Without .vscode: Select Startup Profile... lists only the profile; F5 builds once and starts both
+  - Do: Open Contoso without .vscode and with Contoso.slnLaunch; **.NET: Select Startup Profile...** > Web and Cli; **F5**; **Shift+F5**.
+  - Expect: launch.json is written with the compound; Run and Debug shows Startup only; both projects start after one build.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.9** Without .vscode: a launch.json as 0.1.1 wrote it; picking the profile selects Startup in Run and Debug
+  - Do: Write a launch.json with the 0.1.1 entries, select **Web and Cli: Shop.Web** in Run and Debug; pick the profile again.
+  - Expect: Run and Debug switches to Startup and hides the project entries.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.10** Without .vscode: Single in Configure Startup Projects names Shop.Web; F5 starts it without asking for a debugger
+  - Do: **.NET: Configure Startup Projects** > **Single startup project**; **F5**.
+  - Expect: "F5 starts Shop.Web, the first project of the solution that can be started ..."; F5 starts Shop.Web, not Shop.Cli, without "Select a debugger".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.11** Without .vscode: the profile picked, then its file deleted: Shop.Web as the fallback
+  - Do: Open Contoso without .vscode and with Contoso.slnLaunch; pick the profile; delete Contoso.slnLaunch; **F5**.
+  - Expect: "F5 starts Shop.Web, the first project ..."; launch.json starts Shop.Web; F5 starts it without "Select a debugger".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 
 ### A folder without a solution (S-temporary-solution)
 

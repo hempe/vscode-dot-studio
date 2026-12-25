@@ -134,8 +134,8 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             // The shells agents run checks from suppress dotnet watch's browser (DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER=1, so a `dotnet watch`
             // on the command line cannot reach the desktop's browser); in the check the stand-ins below take the URL, and check-dotnet-watch
             // expects it ("the browser was opened" failed on SDK 11 for that alone, 2026-12-23; #183)
-            // A check with a stand-in of its own keeps it (check-startup-profiles and check-aspire record the URL the browser gets: their
-            // xdg-open is in the first PATH folder, check-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
+            // A check with a stand-in of its own keeps it (S-startup-profiles and check-aspire record the URL the browser gets: their
+            // xdg-open is in the first PATH folder, S-startup-profiles also sets BROWSER); ours only comes after it (2026-12-21: ours
             // first took their URLs, "the browser gets ..." failed on Linux)
             // (env.PATH: a launch's own PATH, such as the chain's chapter 7 with another .NET SDK first; the stand-ins still come first)
             ...env,

@@ -63,7 +63,12 @@ runs:
     - name: Install the C# extension
       shell: bash
       working-directory: src/test/e2e
-      run: node ci-install-csharp.mjs ${{ inputs.csharp }}
+      # a list (`microsoft,open-vsx`: the debug lane's tours pick one each with launch's csharp: true / 'open-vsx') installs each
+      env:
+        CSHARP: ${{ inputs.csharp }}
+      run: |
+        for c in ${CSHARP//,/ }; do [ "$c" = microsoft ] && c=; node ci-install-csharp.mjs $c || exit 1; done
+        [ -n "$CSHARP" ] || node ci-install-csharp.mjs
 
     # The Windows runner's screen is 1024x768: VS Code's window was 1024x720, the Solution Explorer's toolbar put Show All Files into
     # its ... menu and steps 2.15/2.16 found no button (run 51665817193). The chain's steps are written for the 1440x900 window a
