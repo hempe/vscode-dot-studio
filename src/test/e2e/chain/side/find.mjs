@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { appFramework } from '../../frameworks.mjs';
 import { json, recorded, runIn } from '../steps-lib.mjs';
+import { removeWhenFree } from '../helpers/p1-paths.mjs';
 import {
     createNewProject, emptySolutionExplorer, ownWindow, project, reloadWindow, rootName, slnx, solutionFileIn, titles, waitForRoot, windowOn,
     windowTitle } from '../helpers/p1-find.mjs';
@@ -131,7 +132,16 @@ export default {
                     await L.answerFileDialog(win, join(outside, 'Gamma.slnx'));
                     ctx.record('browse-opens-gamma', await waitForRoot(ctx, win, 'Gamma'));
                 } finally {
-                    try { rmSync(outside, { recursive: true, force: true, maxRetries: 5 }); } catch { /* held open (Windows): the next run deletes it first */ }
+                    // Gamma is the remembered solution now and opens again at every start while it exists: back to Alpha (deleted with the
+                    // detour, so the next steps discover their own), then Gamma's folder, which Windows keeps busy while it is open (Windows
+                    // CI 51734078654: Gamma stayed and S-find.4 and .5 opened it instead of App.SLN and Big.sln)
+                    if (await waitForRoot(ctx, win, 'Gamma', 3)) {
+                        await win.keyboard.press('Escape');
+                        await L.runCommand(win, '.NET: Open Solution...');
+                        await L.pickQuick(win, /^Alpha\.slnx/);
+                        if (!await waitForRoot(ctx, win, 'Alpha')) ctx.note('could not switch back from Gamma to Alpha');
+                    }
+                    await removeWhenFree(ctx, outside).catch(error => ctx.note(error.message));
                 }
             },
             expect: recorded(['pick-lists-both', 'titled-multiple-solution-files-found', 'picking-beta-opens-it', 'next-start-beta-again', 'open-solution-lists-both-and-browse', 'picking-alpha-switches', 'browse-opens-gamma']),

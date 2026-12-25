@@ -22,7 +22,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { csharpSettled, fresh, homeEnv, json, recorded } from '../steps-lib.mjs';
-import { firstRow, openFolderInWindow, reloadWindow, runAt } from '../helpers/p1-paths.mjs';
+import { firstRow, openFolderInWindow, reloadWindow, removeWhenFree, runAt } from '../helpers/p1-paths.mjs';
 
 const ID = 'S-odd-paths';
 const FOLDER = "R&D/John's Projects/Prüfung-测试 [v2] {copy}";
@@ -393,7 +393,8 @@ export default {
                 await fresh(ctx);
                 ctx.state.feed?.close();
                 ctx.state.feed = undefined;
-                for (const name of QUOTING) rmSync(ctx.at(name), { recursive: true, force: true });
+                // the solution file first (nothing to refresh then); a folder the extension's `dotnet list` still has open is busy on Windows
+                for (const name of [...QUOTING].reverse()) await removeWhenFree(ctx, ctx.at(name));
                 cpSync(join(ctx.L.repo, 'scripts/screenshots/sample'), ctx.ws.folder, { recursive: true, filter: src => !/[\\/](bin|obj)$/.test(src) && !/[\\/]\.vscode([\\/]settings\.json)?$/.test(src) });
                 ctx.L.retarget(ctx.ws.folder);
                 const tree = await reloadWindow(ctx, 'Contoso');
