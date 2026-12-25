@@ -81,7 +81,7 @@ On the left, two dropdowns for what is built and run, like Visual Studio's: the 
 | Show All Files | Shows the files the project does not contain, greyed out, like Visual Studio's button; see [Show All Files and linked files](#show-all-files-and-linked-files) |
 | Preview Selected Items | Shows the focused file in the preview tab (see below) |
 | Collapse All | Collapses everything; the solution keeps showing its top level |
-| ... More | **Open Solution...** and **Create New Project...** |
+| ... More | **Open Solution...**, **Recent Projects and Solutions...** and **Create New Project...** |
 
 ### Preview Selected Items
 
@@ -318,9 +318,34 @@ Nothing is written into your folder until you change the solution itself (add or
 
 **Save Solution As...** on the solution's context menu saves it without a change.
 
-A folder without any project or solution shows no notification; the Solution Explorer's empty state offers **Open Solution...** and **Create New Project...**, with a **Getting started** link to the extension's walkthrough. A solution made with the wizard opens at once, one made directly in the folder with `dotnet new sln` opens by itself. Only then do the Error List and the extension's Ctrl+F5 come on (before, Ctrl+F5 and F5 stay VS Code's).
+A folder without any project or solution shows no notification; the Solution Explorer's empty state offers **Open Solution...**, **Create New Project...** and your [recent projects and solutions](#recent-projects-and-solutions), with a **Getting started** link to the extension's walkthrough. A solution made with the wizard opens at once, one made directly in the folder with `dotnet new sln` opens by itself. Only then do the Error List and the extension's Ctrl+F5 come on (before, Ctrl+F5 and F5 stay VS Code's).
 
 ![A folder of projects as a temporary solution, "Shop (not saved)", with Save Solution As... on its menu](images/temporary-solution.png)
+
+### Recent Projects and Solutions
+
+Visual Studio's File > Recent Projects and Solutions: the solutions, solution filters and projects you opened last, newest first, with the folder each one is in. The list is the same in every window.
+
+**Where you find it:**
+
+- **Recent Projects and Solutions...** in the toolbar's `...` menu, or **.NET: Recent Projects and Solutions...** in the command palette;
+- under **Open recent** in the Solution Explorer while no solution is open (a folder without one), like Visual Studio's start window.
+
+**Opening one** works as **Open Solution...** does:
+
+- in a folder of this window, it opens in the Solution Explorer;
+- in another folder, the window reopens on that folder (as VS Code's File > Open Recent does), and the Solution Explorer opens it there;
+- a project opens with the solution next to it that lists it, else on its own as a temporary solution.
+
+**In a new window:** the window button on an entry of the list, or Ctrl+click (Cmd+click on macOS) under **Open recent**. This window stays as it is. One in a folder this window has open opens here: VS Code opens a folder in one window only.
+
+**Pin to Top**, as in Visual Studio's start window: the pin button on an entry. Pinned entries are listed first (under **Pinned**), are not pushed off by newer ones, and do not count against the setting below. The same button unpins.
+
+**Taking one off:** the **×** button. An entry whose file is gone asks whether to take it off.
+
+How many recent entries the list keeps is the setting `shinobi.solution.recentCount` (10, Visual Studio's "Items shown in recently used lists"; `0` keeps no list).
+
+VS Code's own File > Open Recent lists folders, workspaces and files, not solutions: it reopens a folder, and the solution it then opens is the one remembered for that folder. With several solutions or filters in one repository (`App.sln`, `App.Web.slnf`), or a project opened on its own, only this list opens the one you had.
 
 ### Opening a solution or project file
 

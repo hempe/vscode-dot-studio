@@ -3424,6 +3424,38 @@
         "publish:the tab says Azure refused it and which role deploying needs"
       ]
     },
+    "recent-solutions": {
+      "file": "src/test/e2e/check-recent-solutions.mjs",
+      "ids": [
+        "recent-solutions:${solution} opens in the Solution Explorer",
+        "recent-solutions:the list: Beta (opened last) first, then Alpha, each with its folder",
+        "recent-solutions:picking Alpha reopens the window on its folder",
+        "recent-solutions:in the same window",
+        "recent-solutions:with Alpha in the Solution Explorer",
+        "recent-solutions:the toolbar's ... menu has Recent Projects and Solutions...",
+        "recent-solutions:it opens the list: Alpha (open now, opened last) first",
+        "recent-solutions:the x button takes Beta off the open list",
+        "recent-solutions:and it stays off",
+        "recent-solutions:Beta (opened last) is first before pinning",
+        "recent-solutions:pinned, Alpha comes first",
+        "recent-solutions:and its button says Unpin",
+        "recent-solutions:the next time Alpha is still first",
+        "recent-solutions:Open in New Window: a second window on Alpha",
+        "recent-solutions:this window stays on Beta",
+        "recent-solutions:the new window has Alpha in the Solution Explorer",
+        "recent-solutions:the empty state lists the recent solutions under \"Open recent\"",
+        "recent-solutions:the pinned Alpha first, with its pin pressed",
+        "recent-solutions:Ctrl+click on Beta.slnx opens a new window on Beta",
+        "recent-solutions:and this window stays on its folder",
+        "recent-solutions:a click on Alpha.slnx reopens the window on its folder",
+        "recent-solutions:with Alpha in the Solution Explorer#2",
+        "recent-solutions:the list still has Alpha",
+        "recent-solutions:opening it says the file no longer exists and offers to remove it",
+        "recent-solutions:Alpha is off the list, Beta is left",
+        "recent-solutions:the list is empty now and says how it fills",
+        "recent-solutions:the window stays on its folder"
+      ]
+    },
     "refactor-convert-type": {
       "file": "src/test/e2e/check-refactor-convert-type.mjs",
       "ids": [

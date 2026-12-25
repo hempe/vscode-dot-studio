@@ -43,6 +43,7 @@ const TITLES: Readonly<Record<string, string>> = {
     'shinobi.solutionExplorer.trackActiveItem': 'Track Active Item in Solution Explorer',
     'shinobi.solutionExplorer.previewSelectedItems': 'Preview Selected Items',
     'shinobi.solution.openFolderOfFile': 'Open the solution of a solution or project file opened in VS Code',
+    'shinobi.solution.recentCount': 'Items shown in recently used lists',
     'shinobi.solution.offerSlnxConversion': 'Offer to convert a .sln to .slnx',
     'shinobi.solution.offerNugetConfigMove': 'Offer to move .nuget/NuGet.Config',
     'shinobi.nuget.offerV3Migration': 'Offer to update nuget.org to its V3 address',

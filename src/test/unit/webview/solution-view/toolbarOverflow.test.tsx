@@ -100,7 +100,7 @@ describe('Toolbar overflow in the page', () => {
         for (const label of ['Start Debugging', 'More ways to start', 'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items', 'Collapse All']) {
             expect(inRow(label)).toBe(true);
         }
-        expect(moreMenu()).toEqual(['Open Solution...', 'Create New Project...', '---', 'Options...']);
+        expect(moreMenu()).toEqual(['Open Solution...', 'Recent Projects and Solutions...', 'Create New Project...', '---', 'Options...']);
     });
 
     it('narrower, Preview Selected Items and then Sync move into the ... menu with their labels, in the row order, before its own entries', () => {
@@ -108,12 +108,12 @@ describe('Toolbar overflow in the page', () => {
         resize(fullWidth - 1);
         expect(inRow('Preview Selected Items')).toBe(false);
         expect(inRow('Sync with Active Document')).toBe(true);
-        expect(moreMenu()).toEqual(['Preview Selected Items', '---', 'Open Solution...', 'Create New Project...', '---', 'Options...']);
+        expect(moreMenu()).toEqual(['Preview Selected Items', '---', 'Open Solution...', 'Recent Projects and Solutions...', 'Create New Project...', '---', 'Options...']);
         closeMenu();
 
         resize(widthWithout(['previewSelectedItems']) - 1);
         expect(inRow('Sync with Active Document')).toBe(false);
-        expect(moreMenu()).toEqual(['Sync with Active Document', 'Preview Selected Items', '---', 'Open Solution...', 'Create New Project...', '---', 'Options...']);
+        expect(moreMenu()).toEqual(['Sync with Active Document', 'Preview Selected Items', '---', 'Open Solution...', 'Recent Projects and Solutions...', 'Create New Project...', '---', 'Options...']);
     });
 
     it('the switches keep their state in the menu (Show All Files on, a check box)', () => {
@@ -138,7 +138,7 @@ describe('Toolbar overflow in the page', () => {
         const entries = ['Start Debugging', 'Start Without Debugging', 'Start with dotnet watch (Hot Reload)', 'Attach to Process...',
             'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items', 'Collapse All'];
         expect(moreMenu()).toEqual([...entries.slice(0, 3), '---', entries[3], '---', ...entries.slice(4).map(entry => entry === 'Show All Files' ? '✓ Show All Files' : entry),
-            '---', 'Open Solution...', 'Create New Project...', '---', 'Options...']);
+            '---', 'Open Solution...', 'Recent Projects and Solutions...', 'Create New Project...', '---', 'Options...']);
         closeMenu();
         for (const entry of entries) {
             fireEvent.click(screen.getByLabelText('More'));
@@ -167,7 +167,7 @@ describe('Toolbar overflow in the page', () => {
         for (const label of ['Start Debugging', 'Sync with Active Document', 'Refresh', 'Show All Files', 'Preview Selected Items', 'Collapse All']) {
             expect(inRow(label)).toBe(true);
         }
-        expect(moreMenu()).toEqual(['Open Solution...', 'Create New Project...', '---', 'Options...']);
+        expect(moreMenu()).toEqual(['Open Solution...', 'Recent Projects and Solutions...', 'Create New Project...', '---', 'Options...']);
     });
 
     it('the dropdowns show their whole value in the tooltip (the text may be cut)', () => {

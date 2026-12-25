@@ -268,6 +268,7 @@
         "src/test/e2e/check-sln-grammar.mjs",
         "src/test/e2e/check-open-solution-file.mjs",
         "src/test/e2e/check-open-without-solution.mjs",
+        "src/test/e2e/check-recent-solutions.mjs",
         "src/test/e2e/check-finding-solutions.mjs",
         "src/test/e2e/check-tabs-follow-solution.mjs",
         "src/test/e2e/check-watchers-paths.mjs",

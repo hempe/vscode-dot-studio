@@ -22,6 +22,8 @@ export const Settings = {
     previewSelectedItems: () => vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<boolean>('previewSelectedItems', true),
     /** A solution or project file opened in a window without a folder reopens the window on its folder (#103) */
     openFolderOfFile: () => vscode.workspace.getConfiguration('shinobi.solution').get<boolean>('openFolderOfFile', true),
+    /** How many solutions and projects File > Recent Projects and Solutions lists (Visual Studio's "Items shown in recently used lists"); 0: none */
+    recentCount: () => Math.max(0, Math.floor(vscode.workspace.getConfiguration('shinobi.solution').get<number>('recentCount', 10))),
     /** Offer to convert a .sln to .slnx when it opens */
     offerSlnxConversion: () => vscode.workspace.getConfiguration('shinobi.solution').get<boolean>('offerSlnxConversion', true),
     /** Offer to move a solution-level .nuget/NuGet.Config to nuget.config, where dotnet reads it, when the solution opens */

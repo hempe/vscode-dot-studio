@@ -72,6 +72,25 @@ export declare type ToolbarActionCmd = {
     }
 }
 
+/** An entry of the recent projects and solutions shown when no solution is open: open it (the host opens only files of its list) */
+export declare type OpenRecentSolutionCmd = {
+    readonly type: 'openRecentSolution',
+    readonly payload: {
+        readonly path: string
+        /** Ctrl+click (Cmd+click on macOS): in a new window */
+        readonly newWindow?: boolean
+    }
+}
+
+/** Pin to Top / Unpin on an entry of the recent projects and solutions (the host changes only files of its list) */
+export declare type PinRecentSolutionCmd = {
+    readonly type: 'pinRecentSolution',
+    readonly payload: {
+        readonly path: string
+        readonly pinned: boolean
+    }
+}
+
 /** What the Solution Explorer's webview sends (`SolutionWebviewProvider` handles every type) */
 export declare type SolutionBackendCmd =
     GetSolutionDataCmd |
@@ -82,7 +101,9 @@ export declare type SolutionBackendCmd =
     TreeSelectionChangedCmd |
     MoveNodesCmd |
     ToolbarActionCmd |
-    OpenGettingStartedCmd;
+    OpenGettingStartedCmd |
+    OpenRecentSolutionCmd |
+    PinRecentSolutionCmd;
 
 /** The Solution Explorer's messages as `SolutionWebviewProvider` checks them where they arrive (see types/messageSchema.ts) */
 export const solutionBackendSchema: MessageSchema<SolutionBackendCmd> = {
@@ -94,6 +115,8 @@ export const solutionBackendSchema: MessageSchema<SolutionBackendCmd> = {
     treeFocusChanged: { payload: is.object<TreeFocusChangedCmd['payload']>({ nodeId: is.optional(is.string), nodeType: is.optional(is.string) }) },
     treeSelectionChanged: { payload: is.object<TreeSelectionChangedCmd['payload']>({ nodeIds: is.array(is.string) }) },
     moveNodes: { payload: is.object<MoveNodesCmd['payload']>({ nodeIds: is.array(is.string), targetNodeId: is.string, copy: is.optional(is.boolean) }) },
+    openRecentSolution: { payload: is.object<OpenRecentSolutionCmd['payload']>({ path: is.string, newWindow: is.optional(is.boolean) }) },
+    pinRecentSolution: { payload: is.object<PinRecentSolutionCmd['payload']>({ path: is.string, pinned: is.boolean }) },
     toolbarAction: {
         payload: is.either(
             is.object<{ readonly action: ToolbarAction }>({ action: is.literal(...TOOLBAR_ACTIONS) }),

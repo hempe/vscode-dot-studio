@@ -29,6 +29,18 @@ jest.mock('vscode', () => {
 }, { virtual: true });
 
 import { SolutionService, SolutionSession } from '../../../../services/solution/solutionService';
+import { RecentSolutions } from '../../../../services/solution/recentSolutions';
+
+/** Waits for a condition with a deadline */
+async function waitUntil(condition: () => boolean): Promise<void> {
+    const deadline = Date.now() + 5000;
+    while (!condition()) {
+        if (Date.now() > deadline) {
+            throw new Error('timed out');
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+}
 
 describe('SolutionSession', () => {
     let dir: string;
@@ -72,6 +84,31 @@ describe('SolutionSession', () => {
         } finally {
             first.dispose();
             second.dispose();
+        }
+    });
+
+    it('a solution opened, and a project opened on its own, go first on Recent Projects and Solutions', async () => {
+        const values = new Map<string, unknown>();
+        RecentSolutions.initialize({ get: <T>(key: string) => values.get(key) as T, update: async (key, value) => { values.set(key, value); } }, () => 10);
+        const session = new SolutionSession();
+        try {
+            const solution = write('A.slnx');
+            await session.openSolution(solution);
+            await waitUntil(() => RecentSolutions.list().length === 1);
+            expect(RecentSolutions.list()).toEqual([solution]);
+
+            // Not written: a project file on disk would be evaluated with dotnet, which this test does not need
+            const project = path.join(dir, 'Api', 'Api.csproj');
+            session.setTemporaryRoot(path.join(dir, 'temp'));
+            await session.openTemporary(project, 'Api', [project]);
+            await waitUntil(() => RecentSolutions.list().length === 2);
+            expect(RecentSolutions.list()).toEqual([project, solution]);
+
+            // The temporary solution of a folder's projects is not a recent entry
+            await session.openTemporary(dir, 'folder', [project]);
+            expect(RecentSolutions.list()).toEqual([project, solution]);
+        } finally {
+            session.dispose();
         }
     });
 

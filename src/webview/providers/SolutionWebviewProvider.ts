@@ -40,6 +40,8 @@ import { solutionClipboard } from '../../services/solution/actions/fileActions';
 import { notInTreeReason } from '../../services/solution/actions/loadActions';
 import { PreviewSelectedItems } from '../../services/solution/previewSelectedItems';
 import { solutionWorkspaceFolder } from '../../services/solution/workspaceFolders';
+import { RecentSolutions } from '../../services/solution/recentSolutions';
+import { openRecent } from '../../services/solution/recentSolutionsCommand';
 
 import { handleAddNewItemAction, handleAddFileAction, handleAddFolderAction, handleCreateFileAction, handleCreateFolderAction, NewItemHost } from './solution/newItemHandlers';
 import { isMsbuildProjectFile } from '../../parsers/projectKind';
@@ -74,6 +76,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
     private _listenedSolution?: Solution;
     private _activeEditorListener?: vscode.Disposable;
     private readonly _diagnosticsListener: vscode.Disposable;
+    private readonly _recentListener: { dispose(): void };
     private readonly _iconThemeListener: vscode.Disposable;
     /** The webview has the current icon theme; reset when the webview (re)loads or the theme changes */
     private _iconThemeSent = false;
@@ -144,6 +147,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
             }
         }, 100);
         this._diagnosticsListener = _diagnostics.onDidChange(() => this._sendDiagnostics());
+        this._recentListener = RecentSolutions.onDidChange(() => this._sendRecentSolutions());
         this._iconThemeListener = _iconTheme.onDidChange(() => {
             this._iconThemeSent = false;
             this._sendIconTheme();
@@ -383,6 +387,19 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 await vscode.commands.executeCommand('shinobi.gettingStarted');
                 break;
 
+            case 'openRecentSolution':
+                // Only a file of the list, whatever the webview sends
+                if (RecentSolutions.has(message.payload.path)) {
+                    await openRecent(message.payload.path, this._context.globalState, { newWindow: message.payload.newWindow === true });
+                }
+                break;
+
+            case 'pinRecentSolution':
+                if (RecentSolutions.has(message.payload.path)) {
+                    await RecentSolutions.setPinned(message.payload.path, message.payload.pinned);
+                }
+                break;
+
             case 'getSolutionData':
                 log.debug('Handling getSolutionData request');
                 // The page asks when it (re)loads (shown again, or reloaded for a new icon theme's folder): it starts without the icon theme (#55)
@@ -617,6 +634,14 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         return { webview: this.webview, context: this._context, refreshTree: reason => this._triggerImmediateTreeRefresh(reason) };
     }
 
+    /** Recent Projects and Solutions, which the view lists while no solution is open (VS's start window) */
+    private _sendRecentSolutions(): void {
+        if (this._view) {
+            const items = RecentSolutions.entries().map(({ file, pinned }) => ({ path: file, name: path.basename(file), folder: path.dirname(file), pinned }));
+            sendToSolutionUi(this.webview, { type: 'recentSolutions', payload: { items } });
+        }
+    }
+
     private _toolbarState: ToolbarState | undefined;
 
     /** The state of the toolbar above the tree (configuration, framework or startup profile, Show All Files) */
@@ -731,6 +756,10 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         });
         this._sendDiagnostics(projects);
         this._sendToolbarState();
+        // Shown only without a solution (an empty tree)
+        if (projects.length === 0) {
+            this._sendRecentSolutions();
+        }
         if (!this._iconThemeSent) {
             this._sendIconTheme();
         }
@@ -849,6 +878,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
     dispose(): void {
         this._preview.dispose();
         this._diagnosticsListener.dispose();
+        this._recentListener.dispose();
         this._iconThemeListener.dispose();
         if (this._solutionChangeListener) {
             this._solutionChangeListener.dispose();

@@ -146,6 +146,13 @@
             "default": true,
             "markdownDescription": "%config.shinobi.solution.openFolderOfFile.markdownDescription%"
           },
+          "shinobi.solution.recentCount": {
+            "type": "integer",
+            "default": 10,
+            "minimum": 0,
+            "maximum": 50,
+            "markdownDescription": "%config.shinobi.solution.recentCount.markdownDescription%"
+          },
           "shinobi.solution.offerSlnxConversion": {
             "type": "boolean",
             "default": true,
@@ -515,6 +522,12 @@
         "title": "%command.shinobi.solution.open.title%",
         "category": ".NET",
         "icon": "$(folder-opened)"
+      },
+      {
+        "command": "shinobi.solution.openRecent",
+        "title": "%command.shinobi.solution.openRecent.title%",
+        "category": ".NET",
+        "icon": "$(history)"
       },
       {
         "command": "shinobi.solution.openInSolutionExplorer",

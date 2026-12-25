@@ -11,9 +11,10 @@ import { offerLegacyConfigMove } from '../nuget/legacyConfigOffer';
 import { offerNuGetV3Migration } from '../nuget/nugetV3Offer';
 import { setActiveSolutionPath } from './workspaceFolders';
 import { ShowAllFiles } from './showAllFiles';
-import { tempSolutionPath, tempSolutionXml } from './tempSolution';
+import { PROJECT_FILE, tempSolutionPath, tempSolutionXml } from './tempSolution';
 import { createSolutionFileWithProjects } from './saveSolution';
 import { UnloadedProjects } from './unloadedProjects';
+import { RecentSolutions } from './recentSolutions';
 import { UnloadedVisibility } from './unloadedVisibility';
 import { filterHash as hashOf, isSolutionFilter, readSolutionFilter, SolutionFilter } from './solutionFilter';
 import { FrameworkChoice } from '../project/frameworkChoice';
@@ -85,7 +86,12 @@ export class SolutionSession {
         const now = new Date();
         await fs.promises.utimes(dir, now, now).catch(() => undefined);
         this.temporaryHome = path.dirname(projects[0] ?? key);
-        return this.openSolution(file, { temporary: true });
+        const opened = await this.openSolution(file, { temporary: true });
+        // A project opened on its own is on File > Recent Projects and Solutions (not the folder of a folder's projects)
+        if (opened && PROJECT_FILE.test(key)) {
+            void RecentSolutions.add(key);
+        }
+        return opened;
     }
 
     /** Save Solution As... on a temporary solution (without a change): writes it, then the Solution moves there */
@@ -294,6 +300,8 @@ export class SolutionSession {
             }
             // The filter, when one was opened: VS Code reopens it
             await SolutionDiscovery.remember(requested);
+            // File > Recent Projects and Solutions (the filter, when one was opened)
+            void RecentSolutions.add(requested);
             checkOmniSharpForSlnx(solutionPath).catch(error => log.error('Error checking the C# language server:', error));
             // Not for a filter: converting its solution (the .sln goes) would break the filter
             if (!filter) {

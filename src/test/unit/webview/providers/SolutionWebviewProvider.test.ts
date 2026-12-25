@@ -150,6 +150,19 @@ jest.mock('../../../../services/debug/startupState', () => ({
     startupState: { invalidate: (reason: string) => mockInvalidateStartup(reason), snapshot: { projectPath: null, framework: null, profileCompound: false } },
 }));
 
+// Recent Projects and Solutions: one entry on the list, opening it is recorded
+const mockOpenRecent = jest.fn(async (_file: string, _state: unknown, _options?: { newWindow?: boolean }) => undefined);
+const mockSetPinned = jest.fn(async (_file: string, _pinned: boolean) => undefined);
+jest.mock('../../../../services/solution/recentSolutionsCommand', () => ({ openRecent: (file: string, state: unknown, options?: { newWindow?: boolean }) => mockOpenRecent(file, state, options) }));
+jest.mock('../../../../services/solution/recentSolutions', () => ({
+    RecentSolutions: {
+        list: () => ['/old/Legacy.sln'],
+        entries: () => [{ file: '/old/Legacy.sln', pinned: false }],
+        setPinned: (file: string, pinned: boolean) => mockSetPinned(file, pinned),
+        has: (file: string) => file === '/old/Legacy.sln',
+        onDidChange: () => ({ dispose() {} }),
+    },
+}));
 import { SolutionWebviewProvider } from '../../../../webview/providers/SolutionWebviewProvider';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { FOCUSED_NODE_TYPE_CONTEXT } from '../../../../core/contextMenus';
@@ -910,6 +923,8 @@ describe('the contract with the tree (every message of SolutionBackendCmd has a 
         },
         moveNodes: { message: { type: 'moveNodes', payload: { nodeIds: [fileA], targetNodeId: projectId, copy: false } }, reached: () => mockActions.moveNodes.mock.calls.length === 1 },
         toolbarAction: { message: { type: 'toolbarAction', payload: { action: 'refresh' } }, reached: () => mockExecuted.some(args => args[0] === 'shinobi.solution.refresh') },
+        openRecentSolution: { message: { type: 'openRecentSolution', payload: { path: '/old/Legacy.sln' } }, reached: () => mockOpenRecent.mock.calls.length === 1 },
+        pinRecentSolution: { message: { type: 'pinRecentSolution', payload: { path: '/old/Legacy.sln', pinned: true } }, reached: () => mockSetPinned.mock.calls.length === 1 },
     };
 
     contractTest({
@@ -941,6 +956,28 @@ describe('the contract with the tree (every message of SolutionBackendCmd has a 
             expect(mockExecuted.filter(args => String(args[0]).startsWith('shinobi.solution.'))).toEqual([]);
             expect(view.posted.slice(before)).toEqual([]);
         });
+    });
+});
+
+describe('Recent Projects and Solutions in the view', () => {
+    it('opens only a file of the recent list, whatever the webview sends', async () => {
+        const { view } = await loaded();
+        mockOpenRecent.mockClear();
+        await view.send({ type: 'openRecentSolution', payload: { path: '/etc/Other.sln' } });
+        expect(mockOpenRecent).not.toHaveBeenCalled();
+        await view.send({ type: 'openRecentSolution', payload: { path: '/old/Legacy.sln' } });
+        expect(mockOpenRecent.mock.calls.map(call => call[0])).toEqual(['/old/Legacy.sln']);
+    });
+
+    it('Ctrl+click opens it in a new window; Pin to Top pins only a file of the list', async () => {
+        const { view } = await loaded();
+        mockOpenRecent.mockClear();
+        mockSetPinned.mockClear();
+        await view.send({ type: 'openRecentSolution', payload: { path: '/old/Legacy.sln', newWindow: true } });
+        expect(mockOpenRecent.mock.calls.map(call => call[2])).toEqual([{ newWindow: true }]);
+        await view.send({ type: 'pinRecentSolution', payload: { path: '/etc/Other.sln', pinned: true } });
+        await view.send({ type: 'pinRecentSolution', payload: { path: '/old/Legacy.sln', pinned: true } });
+        expect(mockSetPinned.mock.calls).toEqual([['/old/Legacy.sln', true]]);
     });
 });
 

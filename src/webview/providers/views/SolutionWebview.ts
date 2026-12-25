@@ -158,6 +158,77 @@ export class SolutionWebView {
                             color: var(--vscode-textLink-foreground);
                         }
 
+                        /* Visual Studio's start window: the recent solutions and projects, one click opens one */
+                        .recent-solutions {
+                            margin-top: 20px;
+                            text-align: left;
+                        }
+
+                        .recent-solutions h2 {
+                            font-size: 11px;
+                            font-weight: 600;
+                            text-transform: uppercase;
+                            margin: 0 0 4px;
+                            opacity: 0.8;
+                        }
+
+                        .recent-solutions ul {
+                            list-style: none;
+                            margin: 0;
+                            padding: 0;
+                        }
+
+                        .recent-solutions li {
+                            display: flex;
+                            align-items: center;
+                        }
+
+                        .recent-solutions .recent-pin {
+                            flex: 0 0 auto;
+                            width: auto;
+                            padding: 3px;
+                            visibility: hidden;
+                        }
+
+                        .recent-solutions li:hover .recent-pin,
+                        .recent-solutions li.pinned .recent-pin,
+                        .recent-solutions .recent-pin:focus-visible {
+                            visibility: visible;
+                        }
+
+                        .recent-solutions button {
+                            display: block;
+                            flex: 1 1 auto;
+                            min-width: 0;
+                            width: 100%;
+                            padding: 3px 4px;
+                            border: none;
+                            border-radius: 2px;
+                            background: transparent;
+                            color: var(--vscode-foreground);
+                            font: inherit;
+                            text-align: left;
+                            cursor: pointer;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                            white-space: nowrap;
+                        }
+
+                        .recent-solutions button:hover,
+                        .recent-solutions button:focus-visible {
+                            background: var(--vscode-list-hoverBackground);
+                        }
+
+                        .recent-solutions .recent-name {
+                            color: var(--vscode-textLink-foreground);
+                        }
+
+                        .recent-solutions .recent-folder {
+                            margin-left: 6px;
+                            color: var(--vscode-descriptionForeground);
+                            font-size: 0.9em;
+                        }
+
                         .tree-node {
                             display: flex;
                             align-items: center;

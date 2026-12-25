@@ -7,6 +7,7 @@ import { SolutionDiscovery } from '../../services/solution/solutionDiscovery';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { whatToOpen } from '../../services/solution/openInSolutionExplorer';
 import { explainNoFolder } from '../../services/solution/openWithoutFolder';
+import { pickRecentSolution } from '../../services/solution/recentSolutionsCommand';
 import { offerLanguageServerSolution } from '../../services/shared/languageServerSolutionVsCode';
 import { SolutionWebviewProvider } from '../../webview/providers/SolutionWebviewProvider';
 import type { CommandContributions, RegistryIds } from './types';
@@ -74,6 +75,8 @@ export const solutionCommands: CommandContributions<RegistryIds<typeof solutionM
             offerLanguageServer(opened);
         }
     },
+    // Visual Studio's File > Recent Projects and Solutions
+    'shinobi.solution.openRecent': deps => () => pickRecentSolution(deps.context.globalState),
     // A solution or project file in VS Code's Explorer: right-click > Open in Solution Explorer
     'shinobi.solution.openInSolutionExplorer': () => async (uri?: vscode.Uri) => {
         const target = uri?.scheme === 'file' ? await whatToOpen(uri.fsPath) : undefined;
