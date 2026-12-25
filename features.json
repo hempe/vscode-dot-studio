@@ -308,7 +308,13 @@
         "S-temporary-solution",
         "S-two-solutions",
         "S-find",
-        "S-odd-paths"
+        "S-odd-paths",
+        "S-tree-review",
+        "S-tree-basics",
+        "S-tree-port",
+        "S-tree-menus",
+        "S-tree-items",
+        "S-tree-solutions"
       ]
     },
     "solution-file-edits": {
