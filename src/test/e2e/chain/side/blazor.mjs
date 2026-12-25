@@ -71,7 +71,8 @@ const profile = (port, launchUrl) => ({ commandName: 'Project', launchBrowser: t
 /** A copy of the apps with a stand-in xdg-open that writes down the URL; the VS Code started on it (its env set for the launch only) */
 async function startOn(ctx, options) {
     const { L } = ctx;
-    const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-blazor-'));
+    // a short name: macOS puts VS Code's IPC socket into the profile folder (lib/ipcHandle.mjs; 'shinobi-pw-blazor-' is one too many)
+    const work = mkdtempSync(join(L.tempRoot, 'shinobi-pwb-'));
     const folder = join(work, 'Blazor');
     cpSync(SRC, folder, { recursive: true });
     mkdirSync(join(folder, '.vscode'), { recursive: true });

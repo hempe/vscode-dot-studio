@@ -8,6 +8,7 @@ import { checkStandInFolder } from '../browserStandIn.mjs';
 import { firstLine, repo, shotsDir, tempRoot } from './env.mjs';
 import { realHome } from './home.mjs';
 import { provideKeychain } from './home.mjs';
+import { checkIpcHandleLength } from './ipcHandle.mjs';
 import { CLEAN_MARKER, saveTemplate, templateReady } from './profileTemplate.mjs';
 import { mac, spellKeys } from '../keys.mjs';
 import { startWatchdog, state } from './watchdog.mjs';
@@ -30,7 +31,8 @@ export const template = join(tempRoot, 'shinobi-pw-profile-template');
  *  the template (profileTemplate.mjs strips it). The template used to be the profile of a run's first start (the first check's): its
  *  Secret Storage, our extension's globalState and globalStorage and its recent folders showed up in every later check of the run */
 async function makeTemplate() {
-    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-template-'));
+    // a short name: macOS puts VS Code's IPC socket into the profile folder, and 'shinobi-pw-template-' made it too long (ipcHandle.mjs)
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pwt-'));
     try {
         const { app } = await launch({ work, folder: null }, { extensionPath: null, makingTemplate: true });
         await app.close();
@@ -142,6 +144,7 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
     // macOS: the login keychain for a HOME the launch gives VS Code (home.mjs)
     if (env.HOME) provideKeychain(env.HOME);
     const code = executable ?? process.env.CODE_EXECUTABLE;
+    checkIpcHandleLength(join(work, 'profile'));
     const app = await electron.launch({
         executablePath: code ?? process.env.ELECTRON_BIN ?? '/usr/lib/electron42/electron',
         args: [
@@ -181,7 +184,18 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         cwd: work,
         timeout: 60000,
     });
-    const win = await app.firstWindow();
+    // What VS Code's process prints (its main process' errors), said when it ends before its first window: Playwright only reports
+    // "Target page, context or browser has been closed" (run 51822024436, macOS). The last 200 chunks are kept
+    const output = [];
+    const proc = app.process();
+    for (const stream of [proc.stdout, proc.stderr]) stream?.on('data', chunk => { output.push(String(chunk)); if (output.length > 200) output.shift(); });
+    let win;
+    try {
+        win = await app.firstWindow();
+    } catch (error) {
+        console.log(`VS Code's process (exit code ${proc.exitCode}, signal ${proc.signalCode}) printed before it had a window:\n${output.join('').trimEnd() || '(nothing)'}`);
+        throw error;
+    }
     // macOS: the checks' Ctrl shortcuts as VS Code has them there (keys.mjs), in this window and in those opened later
     spellKeys(app, win);
     state.lastWindow = win;

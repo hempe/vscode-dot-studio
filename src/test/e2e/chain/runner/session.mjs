@@ -5,7 +5,7 @@ import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { extensionWithoutRefactorings } from '../../lib-refactor.mjs';
-import { sidebarWidth, sizeWindow } from './capture.mjs';
+import { fitWindow, sidebarWidth, sizeWindow } from './capture.mjs';
 import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
 import { ownHomeEnv } from './fixtures.mjs';
 
@@ -120,6 +120,12 @@ export class Session {
         this.pid = app.process()?.pid;
         app.once('close', () => { this.closed = true; });
         win.once('crash', () => { this.closed = true; });
+        if (!this.capture && process.platform === 'darwin') {
+            // the same layout as Linux's 1600x1000 Xvfb screen (fitWindow); what macOS allows is said, it does not fail the start
+            // (no maximize: on a small screen that only gives the size the window already has)
+            const fit = await fitWindow(app, win, { modes: ['bounds', 'content'] }).catch(error => ({ ok: false, said: [String(error)] }));
+            if (!fit.ok) console.log(`NOTE  the window is ${fit.size?.width}x${fit.size?.height}, not 1600x1000 (screen ${fit.screen?.width}x${fit.screen?.height}): ${fit.said.join('; ')}`);
+        }
         if (this.capture) {
             await sizeWindow(app, win);
             await L.openSolutionExplorer(win);
