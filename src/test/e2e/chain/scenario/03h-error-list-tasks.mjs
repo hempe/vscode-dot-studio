@@ -4,7 +4,7 @@
 // matcher written as `{ "base": "$msCompile" }`). Each time: CS0168 is fixed live in the open Order.cs, saved and closed (it leaves the
 // Error List), then written back into the closed file on disk (no build: it stays away); the task's build brings the closed file's changed
 // result back. CS8602 (PriceCalculator.cs, never opened) stays. A detour: tasks.json and Order.cs go back afterwards.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { debugOutput, fresh, json, recorded } from '../steps-lib.mjs';
 
@@ -76,6 +76,10 @@ export default {
                         return false;
                     }, 90, 2000);
                 };
+                // Shop.Core compiles again (the chapter built it already: an up-to-date project gives no warnings, the check's copy was not
+                // built yet)
+                const now = new Date();
+                for (const file of [ORDER, 'src/Shop.Core/Pricing/PriceCalculator.cs']) utimesSync(ctx.at(file), now, now);
                 ctx.record('ctrl-shift-b-builds', await build(firstBuild), 'Shop.Core.dll not written');
                 ctx.record('default-task-my-build', existsSync(ctx.at('my-build-ran.txt')), 'my-build-ran.txt missing');
                 await ctx.L.runCommand(win, 'Show Error List');
