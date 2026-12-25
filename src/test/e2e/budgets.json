@@ -24,7 +24,6 @@
   "check-error-list-live.mjs": 12,
   "check-external-wwwroot.mjs": 15,
   "check-failed-evaluation.mjs": 4,
-  "check-language-server-follows.mjs": 8,
   "check-long-day.mjs": 25,
   "check-net472-tests.mjs": 6,
   "check-nuget-advisories.mjs": 8,

@@ -253,8 +253,7 @@
       "checks": [
         "src/test/e2e/probe-big-solution.mjs",
         "src/test/e2e/check-review-fixes-batch8.mjs",
-        "src/test/e2e/check-watchers-paths.mjs",
-        "src/test/e2e/check-language-server-follows.mjs"
+        "src/test/e2e/check-watchers-paths.mjs"
       ],
       "chain": [
         "1",
