@@ -74,6 +74,37 @@ Debugging and navigation keys are mostly the same as Visual Studio's (F5, F9, F1
 - **Databases.** Visual Studio's SQL Server Object Explorer isn't part of this extension. In VS Code, Microsoft's SQL Server (mssql) extension (`ms-mssql.mssql`) connects to SQL Server and Azure SQL and runs queries; in VSCodium, look for a database client on Open VSX. Entity Framework's commands are in the project's Entity Framework submenu (above).
 - **Searching the Solution Explorer** (Visual Studio's Ctrl+;) is VS Code's Ctrl+P (files by name) together with Sync with Active Document; typing in the tree jumps to the next node whose name starts with what you type.
 
+## The debugger: which C# extension
+
+The debugger comes from the C# extension, and the two have different ones:
+
+- **Microsoft's** `ms-dotnettools.csharp` brings vsdbg, Visual Studio's debugger engine. Its licence allows it only in Microsoft's VS Code.
+- **The Open VSX one** `muhammad-sammy.csharp` brings Samsung's open-source netcoredbg. It is the one in VSCodium, Cursor, Windsurf and other Open VSX editors.
+
+What each does with Visual Studio's debugging features:
+
+| Visual Studio feature | Microsoft's (vsdbg) | Open VSX (netcoredbg) |
+|---|---|---|
+| Conditional breakpoints | Yes | Yes |
+| Function breakpoints (Breakpoints > **+** > Function Breakpoint) | Yes | Yes |
+| Hit counts | Yes | No: it stops at every hit |
+| Tracepoints (VS Code's logpoints) | Yes | No: it stops like a breakpoint and logs nothing |
+| Data breakpoints (Break When Value Changes) | No | No |
+| Set Next Statement (VS Code's **Jump to Cursor**) | Yes | No ("gotoTargets is not supported") |
+| Run to Cursor | Yes | Yes |
+| Exception breakpoints: all exceptions, user-unhandled | Yes | Yes |
+| Exception Settings by type (this extension's [Exception Settings](run-and-debug.md#exception-settings) window) | Yes | Yes |
+| Edit and Continue, Hot Reload under F5 | No: a change saved while debugging is not applied | No |
+| Attach to Process | Yes | Yes |
+| Values in the editor while stopped (inline values, this extension's provider) | Yes | Yes |
+| Step Into Specific | No | No |
+
+The gaps of netcoredbg are listed in [#165](https://github.com/hempe/vscode-dot-studio/issues/165) (hit counts, logpoints and more), with a plan to fill them in this extension. #165 also lists Run to Cursor; in this check it stopped at the line with both debuggers.
+
+Hot Reload without the debugger works with both: **Start with dotnet watch (Hot Reload)**, see [Run & Debug](run-and-debug.md#hot-reload).
+
+Checked on 2026-12-25 on Linux x64, with a .NET 10 console app, each feature set through VS Code's debugging API and the debugger's answer read: Microsoft's VS Code 1.151.1 with `ms-dotnettools.csharp` 11.10.7 (vsdbg 18.14.11104.3), and Code - OSS 1.138.0 with `muhammad-sammy.csharp` 11.10.5 (netcoredbg 3.2.0-1). The probe is on the branch `probe/2.0-debugger-table`.
+
 ## What is missing
 
 Not here, with the reason and what to use instead in the [Visual Studio comparison](visual-studio-comparison.md):
