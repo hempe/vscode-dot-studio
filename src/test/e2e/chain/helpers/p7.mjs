@@ -58,7 +58,7 @@ export async function openAt(ctx, path, line) {
         await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
         await win.keyboard.type(String(line));
         await win.keyboard.press('Enter');
-        await ctx.waitFor(async () => Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0) === line, 10, 200);
+        await ctx.waitFor(async () => Number((await win.locator('.statusbar').innerText({ timeout: 1000 }).catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0) === line, 10, 200);
     }
 }
 
@@ -85,7 +85,7 @@ export function debuggerOf(ctx) {
         callStack: await texts(win.locator('.debug-call-stack .monaco-list-row')),
         selectedFrame: await texts(win.locator('.debug-call-stack .monaco-list-row.selected, .debug-call-stack .monaco-list-row.focused')),
         pausedLine: await win.locator('.monaco-editor .debug-top-stack-frame-line').count() + await win.locator('.monaco-editor .codicon-debug-stackframe').count(),
-        cursorLine: Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0),
+        cursorLine: Number((await win.locator('.statusbar').innerText({ timeout: 1000 }).catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0),
         variables: await texts(win.locator('.debug-variables .monaco-list-row')),
     });
     const openLocals = async () => {

@@ -316,8 +316,7 @@ export default {
                 ctx.record('build-gone', after.builds.length === 0, json(after.builds));
                 ctx.record('sleep-gone', gone, json(after.sleeps));
                 ctx.record('run-ended', await ctx.waitFor(async () => !await t.running(), 20));
-                // deliberate: no test may get a result after Cancel; a late one would come within this
-                await win.waitForTimeout(3000);
+                await win.waitForTimeout(3000); // deliberate: no test may get a result after Cancel; a late one would come within this
                 const leaves = t.leaves(await t.walk(300));
                 const results = leaves.filter(e => !['unset', '', 'skipped'].includes(e.state) && resultsBefore.get(e.key) !== e.state);
                 ctx.record('no-result-after-cancel', leaves.length >= 9 && results.length === 0, brief(results.length ? results : leaves));
@@ -349,8 +348,7 @@ export default {
                 let after = {};
                 const gone = await ctx.waitFor(async () => { after = { builds: builds(ctx), sleeps: sleeps() }; return after.builds.length === 0 && after.sleeps.length === 0; }, 10, 250);
                 ctx.record('gone', gone, json(after));
-                // deliberate: no test may get a result after Cancel; a late one would come within this
-                await win.waitForTimeout(3000);
+                await win.waitForTimeout(3000); // deliberate: no test may get a result after Cancel; a late one would come within this
                 const leaves = t.leaves(await t.walk(300), 'Shop.Core.XUnit2Tests >');
                 const results = leaves.filter(e => !['unset', '', 'skipped'].includes(e.state));
                 ctx.record('no-result-after-cancel', leaves.length >= 4 && results.length === 0, brief(results.length ? results : leaves));
@@ -395,8 +393,7 @@ export default {
                 await ctx.win.keyboard.press('Control+Shift+b');
                 const dll = ctx.at(`tests/Shop.Core.Tests/bin/Debug/${tfm()}/Shop.Core.Tests.dll`);
                 await ctx.waitFor(() => existsSync(dll), 300, 1000);
-                // deliberate: with discovery off nothing may be discovered after the build; it would come within this
-                await ctx.win.waitForTimeout(15000);
+                await ctx.win.waitForTimeout(15000); // deliberate: with discovery off nothing may be discovered after the build; it would come within this
                 ctx.record('nothing-discovered', await t.notBuilt() === 3, json(await t.rowTexts()));
                 await ctx.win.getByRole('button', { name: /Refresh Tests/i }).first().click();
                 ctx.record('refresh-discovers', await ctx.waitFor(async () => await t.notBuilt() === 0, 180, 1000), json(await t.rowTexts()));
