@@ -1341,6 +1341,55 @@ Each starts in a folder of its own (not this one).
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
 
+### Startup profiles: several startup projects, F5 and Ctrl+F5, switching, without .vscode (S-startup-profiles)
+
+<a id="s-startup-profiles"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: nothing: the steps' own VS Codes are closed.
+
+- **S-startup-profiles.1** Contoso with Shop.Cli (Shop.Web on a free port, a build log, the browser stand-in) in a VS Code of its own; the startup project is Shop.Web
+  - Do: (the sample with Shop.Cli, without Shop.Api and Shop.Storefront; VS Code started on it)
+  - Expect: The status bar says Shop.Web.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.2** Select Startup Profile... is offered once Contoso.slnLaunch exists; picked from the toolbar's Debug dropdown, the profile shows everywhere
+  - Do: Click the status bar item; write **Contoso.slnLaunch** (the profile Web and Cli); click it again; pick **Startup Profile...** in the toolbar's Debug dropdown > **Web and Cli**.
+  - Expect: The picker offers Startup Profile... only with the file; the view title says Debug · Web and Cli, the framework dropdown the profile; launch.json the Startup compound; Run and Debug shows Startup.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.3** F5 on the profile: one build, two sessions, Shop.Web stops at its breakpoint, Shop.Cli runs without a debugger; Shift+F5 ends both
+  - Do: Set breakpoints in Shop.Web's Program.cs and Shop.Cli's loop; **F5**; **F5** again; **Shift+F5**.
+  - Expect: Each project built once; Shop.Web stops at its breakpoint, Shop.Cli runs without a debugger; after Continue Shop.Web answers; Shift+F5 ends both apps.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.4** Ctrl+F5 on the profile: both without a debugger, the browser gets Shop.Web's URL; Shop.Cli killed, Shop.Web runs on
+  - Do: Press **Ctrl+F5**; end Shop.Cli's process; **Stop**.
+  - Expect: Shop.Web answers without stopping, Shop.Cli runs without a debugger, the browser is asked for Shop.Web's URL; after Shop.Cli ends Shop.Web still runs.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.5** Switching between Single and the profile; Set as Startup Project on Shop.Cli; the .slnLaunch deleted
+  - Do: **Select Startup Profile...** > Single: Shop.Web, then the profile; F5 twice; **Set as Startup Project** on Shop.Cli; the profile again; delete Contoso.slnLaunch.
+  - Expect: The title and launch.json follow each choice; F5 on the profile starts both, Run and Debug stays on Startup; with the file deleted Shop.Cli is the startup project again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.6** Ctrl+F5, the toolbar's Start Without Debugging and the project menu's Debug > Start New Instance / Start Without Debugging
+  - Do: **Ctrl+F5**; the Start arrow > **Start Without Debugging**; on Shop.Web **Debug** > **Start New Instance**, then **Start Without Debugging**.
+  - Expect: Shop.Cli runs without a debugger twice; Start New Instance starts Shop.Web in the debugger (its breakpoint stops), Start Without Debugging without.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.7** Launch profile fields typed in the Properties tab's Debug page reach the program
+  - Do: On Shop.Cli **Properties** > **Debug**: **New profile** Run, arguments `--alpha beta`, `MARKER=from-the-tab`; on Shop.Web the App URL; **F5** on each.
+  - Expect: Shop.Cli gets the arguments and MARKER; Shop.Web answers on the new App URL, not on the old one.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.8** Without .vscode: Select Startup Profile... lists only the profile; F5 builds once and starts both
+  - Do: Open Contoso without .vscode and with Contoso.slnLaunch; **.NET: Select Startup Profile...** > Web and Cli; **F5**; **Shift+F5**.
+  - Expect: launch.json is written with the compound; Run and Debug shows Startup only; both projects start after one build.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.9** Without .vscode: a launch.json as 0.1.1 wrote it; picking the profile selects Startup in Run and Debug
+  - Do: Write a launch.json with the 0.1.1 entries, select **Web and Cli: Shop.Web** in Run and Debug; pick the profile again.
+  - Expect: Run and Debug switches to Startup and hides the project entries.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.10** Without .vscode: Single in Configure Startup Projects names Shop.Web; F5 starts it without asking for a debugger
+  - Do: **.NET: Configure Startup Projects** > **Single startup project**; **F5**.
+  - Expect: "F5 starts Shop.Web, the first project of the solution that can be started ..."; F5 starts Shop.Web, not Shop.Cli, without "Select a debugger".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-startup-profiles.11** Without .vscode: the profile picked, then its file deleted: Shop.Web as the fallback
+  - Do: Open Contoso without .vscode and with Contoso.slnLaunch; pick the profile; delete Contoso.slnLaunch; **F5**.
+  - Expect: "F5 starts Shop.Web, the first project ..."; launch.json starts Shop.Web; F5 starts it without "Select a debugger".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
 ### A folder without a solution (S-temporary-solution)
 
 <a id="s-temporary-solution"></a>Starts from a folder named `Shop` with copies of `src/Shop.Core` and `src/Shop.Web` of this folder, and no solution. Leaves: Shop with the saved Shop.slnx.
