@@ -8,7 +8,7 @@ namespace Shinobi.Refactorings.Tests;
 
 /// <summary>
 /// Generate TypeScript Interface. The fixtures in TypeScript/&lt;scenario&gt;/ are C# types with the TypeScript they must give (expected.ts)
-/// and the JSON System.Text.Json really writes for samples of them (samples.json, from the fixture compiled and run here); the jest test
+/// and the JSON System.Text.Json really writes for samples of them (samples.json, from the fixture compiled and run here); the unit test (Vitest)
 /// typeScriptInterfaces.tsc.test.ts compiles expected.ts with tsc and checks each sample against its type. UPDATE_TYPESCRIPT=1 rewrites both
 /// files from the code (look at the diff before committing it).
 /// </summary>
