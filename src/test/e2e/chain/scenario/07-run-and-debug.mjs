@@ -751,7 +751,8 @@ export default {
                 const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
                 if (!await box.isChecked()) await box.click();
                 await ctx.waitFor(() => box.isChecked({ timeout: 1000 }), 10, 200);
-                await ctx.win.mouse.move(1000, 990);
+                // (not mouse.move(1000, 990): outside CI's 1440x900 window, the pointer stayed where it was)
+                await ctx.pose({ pointer: 'away' });
             },
             expect: [
                 {

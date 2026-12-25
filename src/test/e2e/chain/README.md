@@ -201,6 +201,12 @@ capture: {
 
 A failed pose fails the step in every run, CI too: a change that would spoil an image shows when it is made.
 
+Before the pose is judged the runner moves the pointer off everything (`pointerAway` in `runner/capture.mjs`, as `pointer: 'away'`),
+unless `allow` names a hover, a menu, the quick input or a dialog (the step put the pointer there on purpose). A hover the pointer left
+behind is no longer a matter of where the step's last click was: on Windows CI one stayed even after the pointer moved, and Escape did
+not close it (the focus was in a webview). `mouseAway` then closes it with a mousedown on the window's document, which VS Code's hover
+service takes as a click outside the hover.
+
 **A capture run** (both modes, Linux in Xvfb, as `capture.sh`): the window at 0,0 and 1600x1000 (`run.sh`'s screen), the extension
 installed from a `.vsix` (no "Extension Development Host" in the title), the C# extension loaded, the side bar 423 px wide. Every chain
 run uses `capture.sh`'s profile (`chainProfile` in `runner/session.mjs`: no minimap, a solid cursor, no git, `window.title`

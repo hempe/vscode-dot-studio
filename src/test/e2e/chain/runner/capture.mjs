@@ -85,8 +85,29 @@ export async function observePose(win, capture, ctx) {
     return { size, overlays, panel, missing };
 }
 
+/** The overlays a pose leaves alone: with one of them allowed the pointer stays where the step put it (a menu's entry, a hover's target) */
+const POINTER_POSED = ['hover', 'menu', 'quickinput', 'dialog'];
+
+/**
+ * The pointer off everything before the pose is judged and the image taken, unless the capture allows an overlay the pointer or a key
+ * arranged (POINTER_POSED): a step that never moved the pointer away leaves whatever it last touched hovered, and that differs per system
+ * (Windows CI runs 51773253691, 51773258933: 2.10 kept the Solution Explorer title's hover, 7.21 the problems hint of the Contoso row,
+ * where the pointer was; 7.21's own move went to 1000,990, outside CI's 1440x900 window). The tree's problems hint first (the pointer
+ * leaving the webview sends it no mouseleave: closeHint), then the pointer to the neutral spot (mouseAway, which also closes a workbench
+ * hover that stays).
+ */
+export async function pointerAway(win, capture, ctx) {
+    if ((capture.allow ?? []).some(overlay => POINTER_POSED.includes(overlay))) return;
+    for (const frame of win.frames().filter(f => f.url().includes('fake.html'))) {
+        if (!await frame.locator('.solution-tree').first().isVisible().catch(() => false)) continue;
+        await ctx.L.closeHint(win, frame, { always: true });
+    }
+    await mouseAway(win);
+}
+
 /** <step>/pose: { ok, detail } */
 export async function checkPose(win, capture, ctx, mode) {
+    await pointerAway(win, capture, ctx);
     // a quick pick or a hover the step closed (Escape, a pick, the mouse moved away) can still be on its way out on a slow machine:
     // wait for it (at most 5 s) before the pose is judged (CI runs 51665817193, 51673752992: 4.11, 7.7, 7.10, 9.5, 9.25 saw the
     // quick input, which Linux here never did)
@@ -207,9 +228,11 @@ export async function mouseAway(win) {
     // the hover the pointer left goes (VS Code hides it when the mouse leaves)
     const hover = win.locator(OVERLAY_SELECTORS.hover).first();
     if (await hover.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false)) return;
-    // Windows CI (run 51695117754: 2.10, 7.21, 8.12): the view title's tooltip ("Solution Explorer"), passed on the way out of the
-    // webview, stayed after the pointer left; Escape closes a workbench hover (the pose moves the pointer before it opens a menu)
-    await win.keyboard.press('Escape');
+    // Windows CI (runs 51695117754, 51773253691: 2.10, 7.21, 8.12): the view title's tooltip ("Solution Explorer"), passed on the way
+    // out of the webview, stayed after the pointer left. Escape did not close it: with the focus in a webview the key never reaches the
+    // workbench, and a key bound to a command leaves a hover open. VS Code's hover service closes its hover on any mousedown in the
+    // window outside the hover: one on the document itself (no element under it: no click, no focus change, nothing else reacts)
+    await win.evaluate(() => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).catch(() => {});
     await hover.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
 }
 
