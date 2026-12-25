@@ -9,7 +9,8 @@
     "and estimates (est) from the step budgets for chapters not in that run; the integrator rewrites budgets after each Windows run.",
     "S-tree-* and S-fsharp-order (P2): step minutes of the package's Linux runs and of Windows run 51699360391 (commit 8b0cf7d2).",
     "windowsLaneWall and the Windows step minutes of the main chapters and side tours: run 51705131348 (commit 85b1fc48).",
-    "P8's side tours and chapter 7 with its parts b-e: Linux step minutes of P8's run 82f53931 (the vsdbg tours did not run there)."
+    "P8's side tours and chapter 7 with its parts b-e: Linux step minutes of P8's run 82f53931 (the vsdbg tours did not run there).",
+    "Chapter 4 with P4's parts, S-feeds and S-advisories: Linux step minutes of P4's run b01ec365."
   ],
   "start": {
     "name": "start",
@@ -35,9 +36,10 @@
       "chapters": "4,5,6",
       "budget": {
         "linux": 35,
-        "windows": 20,
-        "macos": 45
-      }
+        "windows": 30,
+        "macos": 50
+      },
+      "why": "chapter 4 with P4's parts 04c-04f: about 7 step minutes on Linux (b01ec365), 8.3 lane minutes on Windows before them"
     },
     {
       "name": "7",
@@ -79,6 +81,16 @@
         "macos": 50
       },
       "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
+    },
+    {
+      "name": "nuget",
+      "chapters": "S-feeds,S-advisories",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P4's NuGet side tours: S-feeds 8.7 and S-advisories 2.1 step minutes on Linux (b01ec365); local feeds, a throwaway HOME, Program Files' NuGet config on Windows CI"
     },
     {
       "name": "tree",
@@ -124,7 +136,7 @@
       "1": 0.4,
       "2": 3.2,
       "3": 1.8,
-      "4": 5,
+      "4": 7.0,
       "5": 1.3,
       "6": 1.3,
       "7": 4.7,
@@ -153,7 +165,9 @@
       "S-inline-values": 1.2,
       "S-dotnet-watch": 2.7,
       "S-startup-profiles": 9.0,
-      "S-blazor": 5.5
+      "S-blazor": 5.5,
+      "S-feeds": 8.7,
+      "S-advisories": 2.1
     },
     "windows": {
       "1": 0.4,
