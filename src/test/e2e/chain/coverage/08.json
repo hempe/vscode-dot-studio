@@ -23,7 +23,6 @@
   "grpc:Remove on remote.proto asks": "step:8.8/removed",
   "grpc:and remote.proto stays on disk": "step:8.8/removed",
   "service-reference-config:the address and the namespace (`*, X`)": "step:8.26/stored-values",
-  "entity-framework:lists the last migration, the migrations applied / not applied and (initial)": "step:8.13/applied-or-not",
   "ef-reverse-engineer:SQLite has Browse... for the database file": "step:8.28/sqlite-connection",
   "ef-reverse-engineer:the DbContext is named after shop.db, the namespace is the project's": "step:8.30/options"
 }
