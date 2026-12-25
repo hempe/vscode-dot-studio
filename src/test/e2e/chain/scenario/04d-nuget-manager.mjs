@@ -186,7 +186,7 @@ export default {
             expect: recorded(['transitive-labelled-vulnerable-high']),
         },
         {
-            id: '4.31', title: 'A long unbreakable description (Microsoft.AspNetCore.TestHost) keeps its row within the list, cut at two lines; also in a narrow window', budget: 300,
+            id: '4.31', title: 'A long unbreakable description (Microsoft.AspNetCore.TestHost) keeps its row within the list, cut at two lines; also in a narrow window', budget: 480,
             tour: {
                 do: 'On **Installed** and **Updates**, look at **Microsoft.AspNetCore.TestHost**; make the window 760 px wide and look again.',
                 expect: 'Its row is not wider than the list (but for the id), the description at most two lines; in the narrow window the id and the description wrap within the row.',
@@ -226,8 +226,17 @@ export default {
                     // the row's content may go past the list only by what the package id goes past its column (a one-word id is not wrapped, as in
                     // Visual Studio; with the Updates tab's checkbox and Windows' wider font it does not fit a list of 252 px: run 50408482202)
                     const fits = m => descriptionFits(m) && m.rowBox <= m.list + 1 && m.row <= m.list + 1 + m.idOverflow;
-                    for (const tab of ['Installed', 'Updates']) {
+                    // a tab whose list lacks the package (its update check got no answer from nuget.org in time): Refresh, up to twice
+                    const withTestHost = async tab => {
                         await openTab(win, manager, tab);
+                        for (let attempt = 0; attempt < 2; attempt++) {
+                            if (await ctx.waitFor(async () => await packageRow(manager, 'Microsoft.AspNetCore.TestHost').count() > 0, 45)) return;
+                            ctx.note(`${tab} lists no Microsoft.AspNetCore.TestHost: Refresh (${attempt + 1})`);
+                            await manager.locator('span[title="Refresh"] button').click();
+                        }
+                    };
+                    for (const tab of ['Installed', 'Updates']) {
+                        await withTestHost(tab);
                         const m = await measure();
                         ctx.record('row-not-wider-than-the-list', fits(m), `${tab}: ${JSON.stringify(m)}`);
                         if (m.idOverflow > 0) ctx.note(`${tab} at ${m.list} px: the package id goes ${Math.round(m.idOverflow)} px past its column`);

@@ -7,7 +7,6 @@
 // (and what it depends on) from nuget.org into it, so a restore from the feed finds it there and never extracts the fake. NuGet's HTTP
 // cache is the tour's own (below its HOME, launch.ownHome): "the network off" empties it, else `dotnet list package` would answer from it.
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fresh, recorded, tfm } from '../steps-lib.mjs';
 import { removeWhenFree, runWith, writeWhenFree } from '../helpers/p4.mjs';
@@ -102,8 +101,8 @@ async function versionStyle(manager, project) {
 /** NuGet's HTTP cache of the tour's HOME (where `dotnet nuget locals` says it is), emptied */
 async function dropHttpCache(ctx) {
     ctx.state.httpCache ??= (await runWith(ctx, 'dotnet', ['nuget', 'locals', 'http-cache', '--list'])).out.replace(/^[^:]*:\s*/, '').trim();
-    // the run's (lib/home.mjs isolates the runner's environment) or the tour's HOME's: never one in the user's own home folder
-    const own = ctx.state.httpCache.startsWith(ctx.ws.work) || !ctx.state.httpCache.startsWith(userInfo().homedir);
+    // the run's (lib/home.mjs gives the runner's environment one of its own) or the tour's HOME's: never another
+    const own = ctx.state.httpCache.startsWith(ctx.ws.work) || ctx.state.httpCache === process.env.NUGET_HTTP_CACHE_PATH;
     if (!ctx.state.httpCache || !own) throw new Error(`NuGet's HTTP cache is not the run's: ${ctx.state.httpCache}`);
     await removeWhenFree(ctx, ctx.state.httpCache);
 }
