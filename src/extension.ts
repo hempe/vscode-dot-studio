@@ -68,6 +68,7 @@ import { registerFeatureCommands } from './activation/contributions';
 import { registerTreeNodeContributors } from './activation/contributions/treeNodes';
 import { registerWatchers } from './activation/watchers';
 import { registerSolutionExplorerLocation } from './activation/solutionExplorerLocation';
+import { EDITORCONFIG_EDITOR_VIEW_TYPE, registerEditorConfigDesigner } from './activation/editorConfigDesigner';
 import { registerStartup } from './activation/startup';
 import { registerFeedSecrets, registerNuGet } from './activation/nuget';
 import { BuildConfiguration } from './services/build/buildConfiguration';
@@ -268,6 +269,7 @@ export function activate(context: vscode.ExtensionContext) {
         )
     );
     registerSolutionExplorerLocation(context);
+    registerEditorConfigDesigner(context);
 
     // The custom editors (the NuGet manager's: registerNuGet): their code loads with the first editor of their kind
     context.subscriptions.push(
@@ -276,6 +278,13 @@ export function activate(context: vscode.ExtensionContext) {
             resolveCustomTextEditor: async (document, panel) => {
                 const { ResxEditorProvider } = await features.resxEditor();
                 return new ResxEditorProvider(context.extensionUri).resolveCustomTextEditor(document, panel);
+            },
+        }),
+        // .editorconfig files open in the EditorConfig designer, as in Visual Studio (registerEditorConfigDesigner; Reopen Editor With... > Text Editor for the text)
+        vscode.window.registerCustomEditorProvider(EDITORCONFIG_EDITOR_VIEW_TYPE, {
+            resolveCustomTextEditor: async (document, panel) => {
+                const { EditorConfigEditorProvider } = await features.editorConfigEditor();
+                return new EditorConfigEditorProvider(context.extensionUri).resolveCustomTextEditor(document, panel);
             },
         })
     );

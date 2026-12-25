@@ -2,7 +2,7 @@
 // Reload Window as "the next start", the tree's solution row, the Create a New Project wizard, and a short VS Code of a step's own for
 // the parts that need another process start (a file passed on the command line, an empty window, a multi-root workspace). Everything
 // through `ctx` (no lib.mjs or Playwright import: list-ids.mjs imports the side tours under Vitest).
-import { mkdirSync, mkdtempSync, readdirSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appFramework } from '../../frameworks.mjs';
 import { ownHomeEnv } from '../runner/fixtures.mjs';
@@ -102,6 +102,24 @@ export async function createNewProject(ctx, win, name, { sameDirectory = false }
     return location;
 }
 
+/** The screenshot (every window) and the newest logs of a VS Code of the step's own, as `fail-<step>-own-<name>` in the run's output */
+async function keepOwnWindow(ctx, current, work, name) {
+    const base = join(ctx.out, `fail-${ctx.step.id.replace(/[^\w.-]+/g, '-')}-own-${name}`);
+    const shots = [];
+    for (const [i, page] of current.app.windows().entries()) {
+        const path = `${base}-${i + 1}.png`;
+        if (await page.screenshot({ path, timeout: 10000 }).then(() => true, () => false)) shots.push(path);
+    }
+    const toasts = await Promise.all(current.app.windows().map(page => ctx.L.toasts(page).catch(() => [])));
+    let logs;
+    try {
+        const dir = join(work, 'profile', 'logs');
+        const newest = readdirSync(dir).map(entry => join(dir, entry)).filter(p => statSync(p).isDirectory()).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+        if (newest) { cpSync(newest, `${base}-logs`, { recursive: true }); logs = `${base}-logs`; }
+    } catch { /* no logs */ }
+    console.log(`      own VS Code ${name}: screenshot ${shots.join(', ') || '(none)'}${logs ? `, logs ${logs}` : ''}; toasts ${JSON.stringify(toasts)}`);
+}
+
 // A window of an earlier start (the profile template's) must not come back: each own start begins in its own window
 export const noRestore = { 'window.restoreWindows': 'none' };
 
@@ -123,6 +141,7 @@ export async function ownWindow(ctx, name, fn, { prepare, open = ws => ws.folder
         return ctx.L.launch({ work, folder: target(ws) }, { ...extra, env: { ...env, ...(extra.env ?? {}) }, userSettings: { ...noRestore, ...(extra.userSettings ?? {}) } });
     };
     let current = await start(open, options);
+    let threw = false;
     try {
         return await fn({
             app: current.app, win: current.win, ws, home: env.HOME,
@@ -132,7 +151,12 @@ export async function ownWindow(ctx, name, fn, { prepare, open = ws => ws.folder
                 return current;
             },
         });
+    } catch (error) {
+        threw = true;
+        throw error;
     } finally {
+        // a failure: this VS Code's screenshot and logs too (the runner's are of the chain's window, which shows nothing of this one)
+        if ((threw || ctx.failing?.()) && ctx.out) await keepOwnWindow(ctx, current, work, name);
         await current.app.close().catch(() => {});
         try { rmSync(work, { recursive: true, force: true, maxRetries: 5 }); } catch { /* a file still held (Windows): the temp folder keeps it */ }
     }

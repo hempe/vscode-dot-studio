@@ -191,6 +191,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     // and the lists of the last time shown while the new ones are read (#40)
                     this._listening.add(webviewPanel.webview);
                     this._showLastData(webviewPanel.webview, context, message.payload.includePrerelease);
+                    this._showLocalLists(webviewPanel.webview);
                     this.deliverOpenAt(document.uri.toString());
                 }
                 return this._handleMessage(message, context, webviewPanel.webview);
@@ -384,6 +385,18 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         }
     }
 
+    /** The lists of the project files (#199) posted to a webview before its script listened, until the complete lists are read */
+    private readonly _localLists = new WeakMap<vscode.Webview, NuGetViewData>();
+
+    /** Posts the lists of the project files again to a webview that listens now: the first post was lost, and the complete lists wait for the feeds */
+    private _showLocalLists(webview: vscode.Webview) {
+        const local = this._localLists.get(webview);
+        if (local) {
+            this._localLists.delete(webview);
+            sendToNuGetUi(webview, { type: 'nugetData', payload: local });
+        }
+    }
+
     /** How many times each webview was sent new lists: the transitive packages' details of older lists are not sent after newer ones */
     private readonly _listsSent = new WeakMap<vscode.Webview, number>();
 
@@ -455,17 +468,22 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     if (complete) {
                         return;
                     }
-                    sendToNuGetUi(webview, {
-                        type: 'nugetData',
-                        payload: { ...withKnownDetails(local, known), sources, manageSources, sourceMapping, sourceProblems, feedsPending: Math.max(sources.length, 1) },
-                    });
+                    const payload = { ...withKnownDetails(local, known), sources, manageSources, sourceMapping, sourceProblems, feedsPending: Math.max(sources.length, 1) };
+                    sendToNuGetUi(webview, { type: 'nugetData', payload });
                     this._showedData.add(webview);
+                    // Posted before the script listened, they are lost: its first request shows them (not the complete lists after a feed's timeout)
+                    if (!this._listening.has(webview)) {
+                        this._localLists.set(webview, payload);
+                    }
                     log.debug('the lists of the project files went out, the feeds are still asked');
                 });
             };
             // Get NuGet data based on context (project vs solution); the feeds' details of the transitive packages (one lookup per
             // package, ~100 on a restored solution: 16-20 s with an empty cache) are not waited for, they follow (transitiveDetails)
-            const nugetData = await getNuGetData(context, includePrerelease, { transitiveDetails: false, onLocalLists }).finally(() => { complete = true; });
+            const nugetData = await getNuGetData(context, includePrerelease, { transitiveDetails: false, onLocalLists }).finally(() => {
+                complete = true;
+                this._localLists.delete(webview);
+            });
             const sources = await enabledSources;
             // The feeds that failed while the lists were read: said above the lists, or an empty Updates looks like "all up to date"
             const sourceProblems = await Promise.resolve().then(() => NuGetManagerService.sourceProblems()).catch(() => []);

@@ -31,7 +31,7 @@ import { addKnownIssue, addNotApplicable, addRecord, earlyRecord, recordOf, unde
  *   recorded(slug)  what was recorded for the slug: { ok, detail } (recorded()'s checks read it)
  * While a GIF or a clip of the tour video is recorded, a waitFor or file wait longer than 4 s is cut out of it (but its last 0.2 s).
  */
-export function makeContext(session, guardState, state, { step, chapter, captures, video, records = new Map() }) {
+export function makeContext(session, guardState, state, { step, chapter, captures, video, records = new Map(), out }) {
     const recorder = () => captures?.recorder ?? video?.recorder;
     const win = guard(session.win, guardState);
     const at = (...parts) => join(session.ws.folder, ...parts);
@@ -69,6 +69,10 @@ export function makeContext(session, guardState, state, { step, chapter, capture
         notApplicable: (slug, reason) => { addNotApplicable(records, slug, reason); },
         knownIssue: (slug, issue, why) => { addKnownIssue(records, slug, issue, why); },
         recorded: slug => recordOf(records, slug),
+        /** where failure screenshots and logs go (undefined in a context without one) */
+        out,
+        /** whether an assertion recorded so far failed (a VS Code of the step's own keeps its screenshot and logs then) */
+        failing: () => [...records.values()].some(r => r.ok === false),
     };
     return ctx;
 }
@@ -82,7 +86,7 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
     const started = Date.now();
     const guardState = { revoked: false, step: step.id };
     const records = new Map();
-    const ctx = makeContext(session, guardState, state, { step, chapter, captures, video, records });
+    const ctx = makeContext(session, guardState, state, { step, chapter, captures, video, records, out });
     let recordingError;
     if (step.capture) await captures?.beforeStep(session, step).catch(error => { recordingError = error; });
     // the tour video's clip of this step (VIDEO=1, runner/video.mjs): started before the step's budget runs
@@ -127,6 +131,11 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
     } else if (outcome.error) {
         failed = true;
         runDetail = firstLine(outcome.error);
+        // where it threw: Playwright's call log (what it waited for) and the step code's own frames; the summary keeps the first line
+        const where = String(outcome.error?.stack ?? '').split('\n').slice(1)
+            .concat(String(outcome.error?.message ?? '').split('\n').slice(1))
+            .map(line => line.trim()).filter(line => /waiting for|locator resolved|intercepts pointer|not visible|not stable|[/\\](chain|lib)[/\\]/.test(line) && !/node_modules/.test(line));
+        for (const line of [...new Set(where)].slice(0, 6)) console.log(`      ${line}`);
     }
     results.push({ step: step.id, assertion: `${step.id}/run`, title, result: runDetail ? 'fail' : 'pass', seconds, ...(runDetail ? { detail: runDetail } : {}) });
     const done = new Map(checks.map(c => [c.assertion, c]));

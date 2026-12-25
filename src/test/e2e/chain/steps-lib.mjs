@@ -82,15 +82,29 @@ export async function fresh(ctx) {
     await L.clearToasts(win);
 }
 
-/** Quick Open (Ctrl+P) of a file by its path in the workspace; waits until its tab is the active one */
+/** Quick Open (Ctrl+P) of a file by its path in the workspace; waits until its tab is the active one. Up to three tries: a webview that
+ *  takes the focus right after Quick Open opened (the Error List shown just before) closes it (Linux CI 51841314562, S-microsoft-csharp.4) */
 export async function quickOpen(ctx, path) {
     const { win, L } = ctx;
     const name = path.split('/').pop();
-    await L.openQuickInput(win, 'Control+p');
-    await win.keyboard.type(path);
-    await L.pickQuick(win, new RegExp(`^${escapeRegExp(name)}\\b`), 15);
-    const active = () => win.locator('.tabs-container .tab.active .label-name').first().textContent().then(t => t.trim(), () => '');
-    if (!await ctx.waitFor(async () => await active() === name, 20, 200)) throw new Error(`${path} did not open: the active tab is ${await active()}`);
+    const active = () => win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).then(t => t.trim(), () => '');
+    let problem;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        if (attempt > 1) await win.keyboard.press('Escape');
+        try {
+            await L.openQuickInput(win, 'Control+p');
+            // the mouse off the list: a row's hover covers the row below and takes the click
+            await win.mouse.move(1, 1);
+            await win.keyboard.type(path);
+            await L.pickQuick(win, new RegExp(`^${escapeRegExp(name)}\\b`), 15);
+        } catch (error) {
+            problem = String(error?.message ?? error).split('\n')[0];
+            continue;
+        }
+        if (await ctx.waitFor(async () => await active() === name, 20, 200)) return;
+        problem = `the active tab is ${await active()}`;
+    }
+    throw new Error(`${path} did not open: ${problem}`);
 }
 
 /** The text of the active editor (Monaco's lines as shown) */

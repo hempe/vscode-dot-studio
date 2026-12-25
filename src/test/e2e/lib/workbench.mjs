@@ -170,7 +170,10 @@ export async function quickItems(win) {
         .map(selector => row.querySelector(selector)?.textContent?.trim() ?? '').filter(Boolean).join(' ') || row.textContent.trim()));
 }
 
-/** Picks the quick pick row whose text ("label description detail", as quickItems gives it) matches, waiting for it; clicked */
+/** Picks the quick pick row whose text ("label description detail", as quickItems gives it) matches, waiting for it; clicked.
+ *  A click that does not land within 5 s (the list re-rendered, a hover over the row) is tried again with the rows as they are then; a
+ *  quick pick that closed meanwhile (a webview took the focus: Linux CI 51841314562, S-microsoft-csharp.4 waited 30 s on a hidden row)
+ *  throws at once */
 export async function pickQuick(win, pattern, seconds = 15) {
     const widget = await quickInput(win, seconds);
     if (!widget) throw new Error(`no quick pick to pick ${pattern}`);
@@ -178,8 +181,11 @@ export async function pickQuick(win, pattern, seconds = 15) {
         const items = await quickItems(win);
         const index = items.findIndex(item => pattern.test(item));
         if (index >= 0) {
-            await widget.locator('.quick-input-list .monaco-list-row').nth(index).click();
-            return;
+            const clicked = await widget.locator('.quick-input-list .monaco-list-row').nth(index).click({ timeout: 5000 }).then(() => true, () => false);
+            if (clicked) return;
+            if (!await widget.isVisible().catch(() => false)) throw new Error(`the quick pick closed before ${pattern} was picked`);
+            await win.mouse.move(1, 1);
+            continue;
         }
         await win.waitForTimeout(250);
     }

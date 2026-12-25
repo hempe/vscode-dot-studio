@@ -15,6 +15,7 @@ export const OPTION_PAGES: readonly (readonly string[])[] = [
     ['NuGet Package Manager', 'Package Sources'],
     ['Test', 'General'],
     ['Text Editor', 'Code Cleanup'],
+    ['Text Editor', 'C#', 'Code Style'],
     ['Text Editor', 'C#', 'Refactorings'],
 ];
 
@@ -34,6 +35,7 @@ const PAGE_BY_PREFIX: Readonly<Record<string, readonly string[]>> = {
     'nuget.': ['NuGet Package Manager', 'General'],
     'tests.': ['Test', 'General'],
     'codeCleanup.': ['Text Editor', 'Code Cleanup'],
+    'editorConfig.': ['Text Editor', 'C#', 'Code Style'],
     'refactorings.': ['Text Editor', 'C#', 'Refactorings'],
 };
 
@@ -58,6 +60,7 @@ const TITLES: Readonly<Record<string, string>> = {
     'shinobi.build.maxCpuCount': 'Maximum number of parallel project builds',
     'shinobi.build.reuseNodes': 'Reuse MSBuild nodes',
     'shinobi.codeCleanup.severity': 'Style fixes to apply',
+    'shinobi.editorConfig.openInDesigner': 'Open .editorconfig files in the EditorConfig designer',
     'shinobi.tests.discoverAfterBuild': 'Discover tests after a build',
     'shinobi.tests.verbosity': 'Logging verbosity',
     'shinobi.tests.coverageReports': 'Code coverage reports',

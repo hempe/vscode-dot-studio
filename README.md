@@ -283,6 +283,12 @@ Add, rename (in every culture file), remove and edit in place; missing translati
 
 [Resource editor](docs/resx-editor.md)
 
+### EditorConfig designer
+
+An `.editorconfig` opens in Visual Studio's designer: the tabs Whitespace, Code Style, Naming Style and Analyzers, each option with a drop-down for its value and severity and the file it comes from. Changes go into the file where Visual Studio writes them; comments and everything else stay.
+
+[EditorConfig designer](docs/editorconfig-designer.md)
+
 ### .http files and Endpoints Explorer
 
 Send the requests of a `.http` file with the **Send request** link above each one; the response (status, headers, body, time) opens beside the editor. No other extension needed.

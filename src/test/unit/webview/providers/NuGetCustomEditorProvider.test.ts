@@ -313,6 +313,38 @@ describe('NuGetCustomEditorProvider: the lists before the feeds answer', () => {
         expect(complete.updatesAvailable.map((pkg: { id: string }) => pkg.id)).toEqual(['Serilog']);
     });
 
+    test('half lists posted before the script listened reach it with its first request, not only the complete ones 30 s later', async () => {
+        let finish: () => void = () => { };
+        let calls = 0;
+        (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementation(async (_target: string, _pre: boolean, options: any) => {
+            // the first read waits for the feed; the request queued behind it reads at once (the feed answered meanwhile)
+            if (calls++ === 0) {
+                options.onLocalLists?.(lists());
+                await new Promise<void>(resolve => { finish = resolve; });
+            }
+            return lists('from the feed');
+        });
+        const { webview, receive } = await open();
+        expect(await waitFor(() => sentLists(webview).length === 1)).toBe(true);
+        // posted before the webview's script ran: lost (CI 51841314562, S-offline.9: the manager showed nothing until the feed's timeout)
+        webview.postMessage.mockClear();
+
+        const asked = receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
+        expect(await waitFor(() => sentLists(webview).length === 1)).toBe(true);
+        expect(sentLists(webview)[0].feedsPending).toBeGreaterThan(0);
+        expect(sentLists(webview)[0].installedPackages.map((pkg: { id: string }) => pkg.id)).toEqual(['Serilog']);
+
+        finish();
+        await asked;
+        const all = sentLists(webview);
+        expect(all[all.length - 1].feedsPending).toBeUndefined();
+        // once the complete lists went out, a later request does not bring the half ones back
+        const count = all.length;
+        await receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
+        await flush();
+        expect(sentLists(webview).slice(count).some(payload => payload.feedsPending)).toBe(false);
+    });
+
     test('feeds that answer at once (their details cached): only the complete lists go out, no half ones before them', async () => {
         (NuGetManagerService.getSolutionNuGetData as Mock).mockImplementation(async (_target: string, _pre: boolean, options: any) => {
             options.onLocalLists?.(lists());

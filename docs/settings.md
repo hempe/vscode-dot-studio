@@ -88,6 +88,7 @@ Which `.editorconfig` rules Code Cleanup fixes.
 | Setting | Default | |
 |---|---|---|
 | `shinobi.codeCleanup.severity` | `warn` | Which code style rules of the `.editorconfig` Code Cleanup fixes, by the severity the rule has there: `info` (suggestions, warnings and errors), `warn` (warnings and errors) or `error` (errors only) |
+| `shinobi.editorConfig.openInDesigner` | `true` | Open an `.editorconfig` of a .NET workspace in the [EditorConfig designer](editorconfig-designer.md), as Visual Studio does. Off: it opens as text; the designer stays in Reopen Editor With... |
 
 ### Tests
 

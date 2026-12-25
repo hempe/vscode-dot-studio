@@ -12,6 +12,7 @@
         "strict": true,
         "jsx": "react-jsx",
         "esModuleInterop": true,
+        "resolveJsonModule": true,
         "allowSyntheticDefaultImports": true,
         "skipLibCheck": true,
         "moduleResolution": "bundler",
