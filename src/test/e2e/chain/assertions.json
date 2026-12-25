@@ -2148,6 +2148,7 @@
         "lib-refactor:${label}: Esc closes the form",
         "lib-refactor:${label}: Cancel closes the form",
         "lib-refactor:${label}: Esc and Cancel change nothing",
+        "lib-refactor:Report Issue shows the report to review before it is sent",
         "lib-refactor:Ctrl+. still lists the server's own refactorings",
         "lib-refactor:and none of ours",
         "lib-refactor:the warning ${warning} shows",
@@ -3550,6 +3551,21 @@
         "rename-symbol-file:the question to rename Gadget.cs to Widget.cs shows",
         "rename-symbol-file:the file is now Widget.cs",
         "rename-symbol-file:the editor tab follows the file"
+      ]
+    },
+    "report-issue": {
+      "file": "src/test/e2e/check-report-issue.mjs",
+      "ids": [
+        "report-issue:it asks whether to replace the home folder with ~",
+        "report-issue:the review message says nothing is sent before \"Open Issue on GitHub\"",
+        "report-issue:the report opens in an editor, in the bug template's layout",
+        "report-issue:nothing was opened yet",
+        "report-issue:the edit is in the editor",
+        "report-issue:Open Issue on GitHub opens one link",
+        "report-issue:a new issue of the repository, labelled bug",
+        "report-issue:the body starts with the user's edit, C#, & and # intact",
+        "report-issue:the body has ${name}",
+        "report-issue:the home folder is replaced by ~"
       ]
     },
     "resharper": {

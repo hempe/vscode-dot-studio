@@ -3,6 +3,8 @@
 ## 1.9.0
 Unreleased.
 ### Added
+- **.NET: Report Issue...** (Command Palette), like Visual Studio's Report a Problem: collects the versions (editor, extension, C# extension, .NET SDKs), the solution's format and the extension's recent log, with passwords and tokens hidden and, if you want, your home folder replaced by `~`; you review the text in an editor, and **Open Issue on GitHub** opens a new issue with it in your browser. The extension sends nothing itself. The refactorings' **Report Issue** button goes through the same review ([Troubleshooting](docs/troubleshooting.md#report-issue)).
+- **Issue templates on GitHub** for bugs and feature requests (what you do in Visual Studio, what happens here).
 - **Docs: Coming from Visual Studio** ([docs/coming-from-visual-studio.md](docs/coming-from-visual-studio.md)): where Visual Studio's menus, windows and keys are here, what works differently and what is missing; the comparison page links it.
 - **Docs: Privacy and licences** ([docs/privacy.md](docs/privacy.md)): every request the extension makes and where it goes (nothing to us, no telemetry), what the tools it runs may send and how to turn their telemetry off, and the licences of the third-party code in the package.
 ### Changed

@@ -4,7 +4,7 @@ import { debugCommands } from './debug';
 import { nugetCommands } from './nuget';
 import { solutionCommands } from './solution';
 import { toolsCommands } from './tools';
-import { codeCommands, errorListCommands, optionsCommands, projectCommands, refactoringCommands, templateCommands, testingCommands } from './other';
+import { codeCommands, errorListCommands, optionsCommands, projectCommands, refactoringCommands, supportCommands, templateCommands, testingCommands } from './other';
 import type { CommandContributions, CommandDeps } from './types';
 
 /**
@@ -27,6 +27,7 @@ export const featureCommands: Record<string, CommandContributions> = {
     refactoring: refactoringCommands,
     diagnostics: errorListCommands,
     testing: testingCommands,
+    support: supportCommands,
 };
 
 /** Registers the features' commands; the disposables go to the caller (context.subscriptions) */

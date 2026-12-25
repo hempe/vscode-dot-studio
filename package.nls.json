@@ -40,6 +40,7 @@
   "command.shinobi.refactor.pushDown.title": "Push Members Down...",
   "command.shinobi.refactor.useBaseType.title": "Use Base Type Where Possible...",
   "command.shinobi.renameSymbol.title": "Rename Symbol (and Offer to Rename the File)",
+  "command.shinobi.reportIssue.title": "Report Issue...",
   "command.shinobi.showLog.title": "Show Log",
   "command.shinobi.solution.collapseAll.title": "Collapse All",
   "command.shinobi.solution.configuration.debug.active.title": "✓ Debug",

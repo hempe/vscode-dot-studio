@@ -40,6 +40,7 @@
   "command.shinobi.refactor.pushDown.title": "将成员下移...",
   "command.shinobi.refactor.useBaseType.title": "尽可能使用基类型...",
   "command.shinobi.renameSymbol.title": "重命名符号（并提示重命名文件）",
+  "command.shinobi.reportIssue.title": "报告问题...",
   "command.shinobi.showLog.title": "显示日志",
   "command.shinobi.solution.collapseAll.title": "全部折叠",
   "command.shinobi.solution.configuration.debug.active.title": "✓ 调试",

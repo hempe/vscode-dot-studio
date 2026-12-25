@@ -91,8 +91,6 @@ interface ActivateReply { documentMessageHandlers?: string[]; workspaceMessageHa
 /** What the server answers a dispatch: the handler's answer as JSON ("" when the handler threw), and on newer servers the exception */
 interface DispatchReply { response?: string; extensionException?: { message?: string; Message?: string } }
 
-const ISSUES = 'https://github.com/hempe/vscode-dot-studio/issues/new';
-
 /** Messages to the handlers of our assembly in the Roslyn language server of the C# extension */
 export class CSharpServer {
     private activated: Promise<unknown> | undefined;
@@ -289,7 +287,8 @@ export class CSharpServer {
                 if (answer === report) {
                     const title = `Refactorings do not load with ${version}`;
                     const body = `The language server of ${version} cannot use the refactorings:\n\n\`\`\`\n${detail}\n\`\`\``;
-                    void vscode.env.openExternal(vscode.Uri.parse(`${ISSUES}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`));
+                    // Report Issue... adds the versions and the log, and shows the text before anything is sent
+                    void vscode.commands.executeCommand('shinobi.reportIssue', { title, description: body });
                 }
             });
         }

@@ -36,7 +36,7 @@ The C# extension logs to its own channels (**C#**, **C# LSP Trace Logs**), and b
 
 **"... (netcoredbg) is built for Apple silicon and can't run on this Mac's Intel processor."** The same extension's build for Intel Macs (darwin-x64, 11.10.5) carries the Apple silicon debugger, which an Intel Mac can't run, with or without the execute permission. There is no fix on this side; Microsoft's C# extension (`ms-dotnettools.csharp`) has a debugger for Intel Macs, where its licence allows it (Microsoft's VS Code).
 
-**"The refactorings of Shinobi .NET Studio cannot run in the language server of ..."** The C# extension was updated to a version whose language server changed the interface the refactorings use (Extract Interface, Pull Members Up and the others of [Refactorings](enhanced-refactorings.md)), or the language server could not load them (`Shinobi.Refactorings.dll` missing or damaged in the extension's `out/server-extension` folder, for example removed by an antivirus; reinstalling the extension restores it). Ctrl+. still offers the server's own refactorings and the rest of the extension works; the message says it once per window. Update Shinobi .NET Studio, or go back to the previous C# extension version (Extensions view > the C# extension > Install Specific Version); **Report Issue** opens a GitHub issue with the version filled in.
+**"The refactorings of Shinobi .NET Studio cannot run in the language server of ..."** The C# extension was updated to a version whose language server changed the interface the refactorings use (Extract Interface, Pull Members Up and the others of [Refactorings](enhanced-refactorings.md)), or the language server could not load them (`Shinobi.Refactorings.dll` missing or damaged in the extension's `out/server-extension` folder, for example removed by an antivirus; reinstalling the extension restores it). Ctrl+. still offers the server's own refactorings and the rest of the extension works; the message says it once per window. Update Shinobi .NET Studio, or go back to the previous C# extension version (Extensions view > the C# extension > Install Specific Version); **Report Issue** writes a GitHub issue with the versions and the reason filled in, which you review first ([Report Issue...](#report-issue)).
 
 **F5 starts the wrong thing.** F5 runs the configuration selected in VS Code's Run and Debug view; select `Startup` there, or set the startup project again.
 
@@ -92,12 +92,22 @@ For these, open the real folder instead: **File > Open Folder...** and pick the 
 
 ## Reporting a problem
 
-Questions go to [Discussions](https://github.com/hempe/vscode-dot-studio/discussions), bugs to [issues](https://github.com/hempe/vscode-dot-studio/issues/new?template=bug.md).
+Questions ("how do I...?", "would it make sense to...?") go to [Discussions](https://github.com/hempe/vscode-dot-studio/discussions), bugs to [issues](https://github.com/hempe/vscode-dot-studio/issues/new?template=bug.md), and something you use in Visual Studio that is missing here to a [feature request](https://github.com/hempe/vscode-dot-studio/issues/new?template=feature_request.md), which asks what Visual Studio does.
 
-Open an issue at [github.com/hempe/vscode-dot-studio/issues](https://github.com/hempe/vscode-dot-studio/issues) with:
-- what you did and what happened,
-- the **Shinobi .NET Studio** log at **Debug** level,
-- `dotnet --info`, your editor (VS Code, VSCodium, Cursor...) and its version, and the C# extension you use.
+### Report Issue...
+
+**.NET: Report Issue...** (Command Palette) writes a bug report for you, like Visual Studio's Help > Send Feedback > Report a Problem:
+
+1. It collects what a report needs: the versions of your editor (VS Code, VSCodium, Cursor...) and of Shinobi .NET Studio, the C# extension you have (and whether it is active) and the C# Dev Kit, the .NET SDKs (`dotnet --list-sdks`) and the one your workspace uses (`dotnet --version`, which follows `global.json`), the operating system, whether the solution is `.sln` or `.slnx` and how many projects it has, and the newest 50 lines of the **Shinobi .NET Studio** log.
+2. When that text names your home folder (in paths such as `/home/<you>/...` or `C:\Users\<you>\...`), it asks whether to replace it with `~`, so your user name is not in the issue. **Keep** leaves the paths as they are.
+3. The report opens in an editor tab. Read it and change or delete what you don't want to share; fill in what happened and the steps.
+4. **Open Issue on GitHub** opens a new issue in your browser with the text as you left it. You submit it there (or not); the extension itself sends nothing. A report too long for a link goes to the clipboard and the issue says to paste it.
+
+What it never collects: environment variables, settings, `NuGet.Config` or its credentials. Passwords, tokens, keys and the credentials in URLs that appear in log lines are replaced by `***` (also connection strings' passwords, Azure storage keys and shared access signatures, bearer tokens, JWTs and Azure DevOps personal access tokens). For more of the log, set the log level to **Debug** first (**Developer: Set Log Level...** > Shinobi .NET Studio), repeat what went wrong, then run Report Issue.
+
+When a message of the extension has a **Report Issue** button (the refactorings that cannot load in the C# extension's language server), it runs the same command with what went wrong already filled in.
+
+Without the command, open an issue at [github.com/hempe/vscode-dot-studio/issues](https://github.com/hempe/vscode-dot-studio/issues) with what you did and what happened, the **Shinobi .NET Studio** log at **Debug** level, `dotnet --info`, your editor and its version, and the C# extension you use.
 
 ## Known limitations
 

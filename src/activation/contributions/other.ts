@@ -34,6 +34,11 @@ export const templateCommands: CommandContributions<Declared<'templates'>> = {
 export const refactoringCommands = Object.fromEntries(REFACTORING_COMMANDS.map(command =>
     [command, () => async (...args: unknown[]) => (await features.refactorings()).run(command, args)])) as unknown as CommandContributions<Declared<'refactoring'>>;
 
+/** Report Issue...: the versions and the log, reviewed by the user, into a new GitHub issue (a caller can add a title and what went wrong) */
+export const supportCommands: CommandContributions<Declared<'support'>> = {
+    'shinobi.reportIssue': () => async (options?: { title?: string; description?: string }) => (await features.issueReporter()).report(options),
+};
+
 /** View > Error List */
 export const errorListCommands: CommandContributions<Declared<'diagnostics'>> = {
     'shinobi.internal.errorList.showScope': deps => (name: string, scope: DiagnosticScope) => deps.errorList.showScope(name, scope),

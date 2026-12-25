@@ -159,8 +159,8 @@ Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and it
 
 **Feedback and support**
 
-- [ ] **Issue templates** for a feature request (with "what does Visual Studio do") next to the bug template, and GitHub Discussions (already on) linked from the README for questions
-- [ ] **Bug reports with what's needed**: a command that collects the versions (VS Code, the extension, the C# extension, the .NET SDKs) and the log into a new issue's text, so a report doesn't need three rounds of questions
+- [x] **Issue templates** for a feature request (with "what does Visual Studio do") next to the bug template, and GitHub Discussions (already on) linked from the README for questions (branch `feature/2.0-issue-reporting`: `.github/ISSUE_TEMPLATE/feature_request.md`; README's "Issues and development" and Troubleshooting link Discussions, the feature request and Report Issue)
+- [x] **Bug reports with what's needed**: a command that collects the versions (VS Code, the extension, the C# extension, the .NET SDKs) and the log into a new issue's text, so a report doesn't need three rounds of questions (branch `feature/2.0-issue-reporting`: **.NET: Report Issue...**, reviewed in an editor before the browser opens the issue; `check-report-issue.mjs` 3× on Linux; Windows in docs/manual-testing.md)
 - [ ] **The On request issues** (#88 to #99 and newer) triaged by their votes before 2.0: the most asked-for go into 2.0 or the version after
 
 **Release**

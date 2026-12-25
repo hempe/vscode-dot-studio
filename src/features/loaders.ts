@@ -139,6 +139,11 @@ export const exceptionSettings = feature(async ctx => {
         deleteTypes: (row: Parameters<typeof ExceptionSettingsPanel.deleteTypes>[0]) => ExceptionSettingsPanel.deleteTypes(row),
     };
 });
+/** Report Issue...: collects the versions and the log for a new GitHub issue */
+export const issueReporter = feature(async ctx => {
+    const { reportIssue } = await import(/* webpackChunkName: "report-issue" */ '../services/support/reportIssueCommand');
+    return { report: (options?: { title?: string; description?: string }) => reportIssue(ctx.extension, options ?? {}) };
+});
 export const hotReload = () => import(/* webpackChunkName: "hot-reload" */ '../services/debug/hotReload/startWithHotReload');
 
 /** The NuGet services behind the manager (also the tree's "newer version" notes) */

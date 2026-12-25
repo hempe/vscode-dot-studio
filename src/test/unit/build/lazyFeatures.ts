@@ -50,4 +50,6 @@ export const lazyFeatures: string[] = [
     'webview/providers/ExceptionSettingsPanel.ts',
     'services/debug/exceptionSettings/exceptionSettingsCommands.ts',
     'services/debug/exceptionSettings/exceptionCatalog.ts',
+    'services/support/reportIssueCommand.ts',
+    'services/support/issueReport.ts',
 ];

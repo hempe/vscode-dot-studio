@@ -747,6 +747,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.reportIssue",
+        "title": "%command.shinobi.reportIssue.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.errorList.show",
         "title": "%command.shinobi.errorList.show.title%",
         "category": ".NET"

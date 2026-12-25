@@ -1,13 +1,13 @@
 const exportsOf = { experimental: { sendServerRequest: jest.fn() } };
 const showWarningMessage = jest.fn(async (..._args: unknown[]) => undefined as string | undefined);
-const openExternal = jest.fn();
+const executeCommand = jest.fn();
 jest.mock('vscode', () => ({
     extensions: {
         getExtension: (id: string) => id === 'muhammad-sammy.csharp'
             ? { id, packageJSON: { version: '2.200.0' }, isActive: true, exports: exportsOf } : undefined,
     },
     window: { showWarningMessage: (...args: unknown[]) => showWarningMessage(...args) },
-    env: { openExternal: (...args: unknown[]) => openExternal(...args) },
+    commands: { executeCommand: (...args: unknown[]) => executeCommand(...args) },
     Uri: { parse: (value: string) => ({ value }) },
     CancellationTokenSource: class { token = {}; },
 }), { virtual: true });
@@ -20,7 +20,7 @@ const send = exportsOf.experimental.sendServerRequest;
 const uri = { toString: () => 'file:///a/Order.cs' } as never;
 
 describe('CSharpServer', () => {
-    beforeEach(() => { send.mockReset(); showWarningMessage.mockClear(); openExternal.mockClear(); });
+    beforeEach(() => { send.mockReset(); showWarningMessage.mockClear(); executeCommand.mockClear(); });
 
     it('activates the assembly once, then runs the handler on the document', async () => {
         send.mockImplementation(async (type: { method: string }) => type.method.includes('activate') ? {} : { response: '{"value":{"ok":1}}' });
@@ -221,8 +221,10 @@ describe('CSharpServer', () => {
         expect(showWarningMessage).toHaveBeenCalledTimes(1);
         expect(showWarningMessage.mock.calls[0][0]).toContain('cannot run in the language server of muhammad-sammy.csharp 2.200.0');
         expect(showWarningMessage.mock.calls[0][1]).toBe('Report Issue');
-        await waitFor(() => expect(openExternal).toHaveBeenCalled());
-        expect(decodeURIComponent(String((openExternal.mock.calls[0][0] as { value: string }).value))).toContain("Could not find file '/x/Shinobi.Refactorings.dll'.");
+        // Report Issue: the command that collects the versions and the log, with what went wrong
+        await waitFor(() => expect(executeCommand).toHaveBeenCalled());
+        expect(executeCommand.mock.calls[0][0]).toBe('shinobi.reportIssue');
+        expect(executeCommand.mock.calls[0][1].description).toContain("Could not find file '/x/Shinobi.Refactorings.dll'.");
         // not given up: a later request asks the server again
         expect(send.mock.calls.filter(call => call[0].method.includes('activate')).length).toBe(4);
     });
@@ -280,8 +282,8 @@ describe('CSharpServer', () => {
         expect(send.mock.calls.length).toBe(asked);
         expect(showWarningMessage).toHaveBeenCalledTimes(1);
         expect(showWarningMessage.mock.calls[0][0]).toContain('muhammad-sammy.csharp 2.200.0');
-        await waitFor(() => expect(openExternal).toHaveBeenCalled());
-        expect(String((openExternal.mock.calls[0][0] as { value: string }).value)).toContain('issues/new?title=Refactorings%20do%20not%20load');
+        await waitFor(() => expect(executeCommand).toHaveBeenCalled());
+        expect(executeCommand.mock.calls[0]).toEqual(['shinobi.reportIssue', expect.objectContaining({ title: 'Refactorings do not load with muhammad-sammy.csharp 2.200.0' })]);
     });
 
     it('a document the server has not put into a project yet (Ctrl+. or the lightbulb while it loads the solution) is no reason to give up for the window (#71)', async () => {

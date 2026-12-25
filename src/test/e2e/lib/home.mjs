@@ -148,9 +148,9 @@ export function seedRefPacks(packages) {
 }
 
 /** Gives the run its own HOME (the user's NuGet.Config, the package cache) so nothing of the real one is read or written; call before launch().
- *  The package cache starts with the framework packs the SDKs lack (seedRefPacks), so a check with only a local feed restores offline. */
-export function isolateHome(ws) {
-    const home = join(ws.work, 'home');
+ *  The package cache starts with the framework packs the SDKs lack (seedRefPacks), so a check with only a local feed restores offline.
+ *  `home` is the folder to use (by default `<work>/home`; check-report-issue.mjs takes the one above the workspace). */
+export function isolateHome(ws, home = join(ws.work, 'home')) {
     // The package cache named on every system: an NUGET_PACKAGES of the environment would be the user's own, and on Windows NuGet finds the
     // profile folder through Windows (the known folder), not USERPROFILE: a package a check deleted from home\.nuget\packages stayed in the
     // runner's own cache (check-nuget-config-offers.mjs, run 50408482202)

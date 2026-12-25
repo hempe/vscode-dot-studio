@@ -35,6 +35,9 @@ export const otherManifests = {
         'shinobi.refactor.changeSignature': { title: 'Change Signature...', category: '.NET' },
         'shinobi.refactor.extractSuperclass': { title: 'Extract Superclass...', category: '.NET' },
     },
+    support: {
+        'shinobi.reportIssue': { title: 'Report Issue...', category: '.NET' },
+    },
     diagnostics: {
         'shinobi.errorList.show': { title: 'Show Error List', category: '.NET' },
     },

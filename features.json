@@ -810,6 +810,18 @@
       "checks": [
         "src/test/e2e/chain/run.mjs"
       ]
+    },
+    "support": {
+      "files": [
+        "src/services/support/**",
+        "src/core/recentLog.ts"
+      ],
+      "jest": [
+        "src/test/unit/services/support/**"
+      ],
+      "checks": [
+        "src/test/e2e/check-report-issue.mjs"
+      ]
     }
   }
 }
