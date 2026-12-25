@@ -809,6 +809,19 @@ describe('title bar commands and file changes', () => {
         expect(view.posted).toEqual([]);
     });
 
+    it('keeps the tree when the open solution file is deleted and the watcher spells its path in another case (Windows)', async () => {
+        const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        try {
+            const { provider, view } = await loaded();
+            provider.handleFileChange('/REPO/shop.sln', 'deleted');
+            await rebuild();
+            expect(view.posted).toEqual([]);
+        } finally {
+            Object.defineProperty(process, 'platform', platform);
+        }
+    });
+
     it('empties the tree, without discovering another solution, when the solution closes because its file stayed gone', async () => {
         const { view } = await loaded();
         mockSolution = undefined;
