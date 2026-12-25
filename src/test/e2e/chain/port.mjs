@@ -25,7 +25,7 @@ const RESERVED = new Set(['run', 'pose', 'capture']);
 
 /** A slug of a label: lower case, a-z0-9 and dashes, at most six words; `${...}` left out */
 export function slugOf(label) {
-    const words = String(label).replace(/\$\{[^}]*\}/g, ' ').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+    const words = String(label).replace(/\$\{[^}]*\}/g, ' ').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
     let slug = words.slice(0, 6).join('-') || 'assertion';
     if (RESERVED.has(slug)) slug = `${slug}-check`;
     return slug;
