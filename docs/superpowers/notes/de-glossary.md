@@ -113,3 +113,17 @@ Sources:
 - Credential provider stays "Credential Provider" (a product name: Azure Artifacts Credential Provider); Sign In "Anmelden".
 - "Fix It" (button that makes netcoredbg executable) "Beheben"; "Start Again" (dotnet watch) "Erneut starten"; Learn More "Weitere Informationen".
 - "{0} operation added" with a count: "1 Operation hinzugefügt" / "3 Operationen hinzugefügt" (one key each, as in English).
+
+## Added with 2.0's texts (2026-12-25), doubts for the review
+
+- VS Code's Secret Storage stays "Secret Storage" ("im Secret Storage von VS Code"): VS Code's German UI has no name for it that I know; "geheimer Speicher" would be the plain German.
+- NuGet update kinds: Major / Minor / Patch "Hauptversion" / "Nebenversion" / "Patch"; Update Minor / Update Patch "Nebenversion aktualisieren" / "Patch aktualisieren"; "Major update: may have breaking changes" "Hauptversionsupdate: kann Breaking Changes enthalten".
+- Fast up-to-date check "Schnelle Aktualitätsprüfung" (VS's German name from memory, not looked up).
+- Recent Projects and Solutions "Zuletzt verwendete Projekte und Projektmappen" (VS's File menu); "Items shown in recently used lists" "In zuletzt verwendeten Listen angezeigte Elemente" (VS's Options > Environment > General, from memory); Pin to Top / Unpin "Oben anheften" / "Lösen"; Open recent "Zuletzt verwendete öffnen".
+- Paste Special "Inhalte einfügen", Paste JSON/XML As Classes "JSON/XML als Klassen einfügen" (VS's Edit menu, from memory).
+- global.json: pin "festlegen", No pin "Keine Festlegung", feature band "Featureband", Roll forward from {0} "Roll-Forward ab {0}".
+- EF: Check Pending Model Changes "Ausstehende Modelländerungen prüfen", DbContext Info "DbContext-Informationen" (EF Core Power Tools have no German UI).
+- Remove Unused References "Nicht verwendete Verweise entfernen" (VS's project menu), Keep "Beibehalten".
+- Enable Windows Targeting "Windows-Targeting aktivieren" (EnableWindowsTargeting has no German name).
+- Report Issue's "issue" on GitHub stays "Issue" ("Issue auf GitHub öffnen"), the menu entry is "Problem melden..."; home folder "Basisordner".
+- Walkthrough: Getting Started "Erste Schritte" (VS Code's own), the Testing view "Ansicht „Testen“", the Delete key "Entf", Enter "Eingabe".
