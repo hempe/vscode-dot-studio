@@ -31,7 +31,7 @@ What the first probe (`spike.mjs`) found (2026-11-05, Code - OSS 1.136.1 with El
 - Everything stops cleanly on `app.close()`; no process is left behind.
 - Context menus, quick picks, input boxes, modal dialogs and notifications are in the page: `launch` writes `window.menuStyle: custom`,
   `window.dialogStyle: custom`, `files.simpleDialog.enable` (the open and save dialogs become quick inputs) and
-  `terminal.integrated.gpuAcceleration: off` (the terminal's text is in the DOM) into the profile. lib.mjs has helpers for them
+  `terminal.integrated.gpuAcceleration: off` (the terminal's text is in the DOM) and `terminal.integrated.stickyScroll.enabled: false` (the pinned command line was read as output) into the profile. lib.mjs has helpers for them
   (`contextMenu`, `menuLabels`, `openContextMenu` (right-clicks again when no menu shows), `pickQuick`, `answerInput`, `modal`, `waitForToast`, `terminalText`, `editorTabs`). A menu ignores a
   click that comes right after it opened (the mouse-up of the right-click): `pickMenu` waits 0.6 s and hovers first.
 - The Solution Explorer's toolbar stays one line (#141): on a narrow side bar its buttons move into its `...` menu (Windows' wider font
