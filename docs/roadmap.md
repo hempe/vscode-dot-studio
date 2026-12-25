@@ -23,6 +23,7 @@ Release rhythm (decided 2026-12-20): a pre-release goes out, then at least one o
 
 ## 2.3 and later: features on the cleaner base
 
+- [ ] **Features in less time** (decided 2026-12-25; plan: [2026-12-25-2.3-faster-features.md](superpowers/plans/2026-12-25-2.3-faster-features.md)): measure where agent time goes, then a shared checkpoint cache and a one-step dev loop for the chain, the central files (`Project.ts`, `Solution.ts`, the Solution Explorer provider, the NuGet manager) split into parts with one job, other languages translated in one batch at release, one Windows run a day. Done when waiting is under a third of agent time
 - [ ] **Docker launch profiles** (moved from 1.7 on 2026-12-22, "we don't ship half features"): started on branch `feature/1.7-docker-profiles` (F5/Ctrl+F5 in the container like Visual Studio's fast mode with netcoredbg, ports, environment, HTTPS, browser; Docker tested). Still to do before it ships: Podman actually run (the team uses it), `.dcproj` docker-compose projects, Stop keeping the container like Visual Studio. Was: **Docker launch profiles** (M): the `Docker` profile of `launchSettings.json` and `.dcproj` docker-compose projects: F5 builds the image and runs and debugs the app in the container like Visual Studio (asked for in vscode-solution-explorer's #85 and #76); Podman as the engine where Docker is not installed (the team runs Podman)
 
 The features planned for 1.9 until 2026-12-20, built after the public release and 2.1 (2.3 and later; moved one step back on 2026-12-22), faster on the new architecture:
