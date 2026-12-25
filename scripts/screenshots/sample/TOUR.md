@@ -14,7 +14,7 @@ The sample is in git: whatever a step changes, `git status` shows it and `git re
 | `src/Shop.Api` | Minimal API (`/api/products`, `/api/prices/{name}`), `Shop.Api.http`, `http-client.env.json` | `.http` files, Endpoints Explorer, Aspire, container publish, inline values |
 | `src/Shop.Web` | Razor Pages with Entity Framework Core (SQLite, `Customer`, one migration), `Resources/Labels.resx` + `Labels.de.resx`, a Products page that reads Shop.Api over HTTP | Entity Framework, Scaffolding, the `.resx` editor, Aspire service discovery, F5 |
 | `src/Shop.Storefront` | Standalone Blazor WebAssembly app | Blazor debugging in the browser |
-| `src/Shop.Worker` | Worker service that would log a price every 5 s: `PriceCalculator.Total` throws on purpose (see "Break on specific exceptions"), so it stops at the first one | Start New Instance, Attach, exceptions |
+| `src/Shop.Worker` | Worker service that would log a price every 5 s: `PriceCalculator.Total` throws on purpose (see [Run & Debug: Break on specific exceptions](../../../docs/run-and-debug.md#break-on-specific-exceptions)), so it stops at the first one | Start New Instance, Attach, exceptions |
 | `tests/*` | xUnit v3 (Microsoft.Testing.Platform), xUnit 2 and NUnit (VSTest); `FailsOnPurpose` fails, `PriceCalculatorTests` errors (the same on-purpose exception) | Test Explorer |
 | `.config/dotnet-tools.json` | Tool manifest with `dotnet-ef` 10.0.13 | Manage .NET Tools, Entity Framework |
 
@@ -2930,6 +2930,10 @@ Each starts in a folder of its own (not this one).
   - Do: **Add** `not a type`, then `My.Other+Nested`; right-click it > **Delete**; right-click NotSupportedException; **Restore to Default**, **Cancel**; again, **Restore**.
   - Expect: The name with a space is refused; the nested type comes checked and goes with Delete; a type of the list has no Delete; Restore clears the choices and the added types.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.10** Break on specific exceptions with netcoredbg: the filters all and user-unhandled, Edit Condition... greyed out, all stops at every type
+  - Do: In the Breakpoints section right-click **all**; tick it; **F5**.
+  - Expect: Neither all nor user-unhandled is ticked; Edit Condition... is greyed out; with all ticked every type stops (also the one caught in user code).
+  - docs: [run-and-debug.md#break-on-specific-exceptions](../../../docs/run-and-debug.md#break-on-specific-exceptions)
 - **S-exceptions-netcoredbg.9** Clean-up: no debug session, the tab closed
   - Do: (debugging stopped, the editors closed)
   - Expect: Nothing runs.
@@ -2966,6 +2970,10 @@ Each starts in a folder of its own (not this one).
   - Do: **Add** `not a type`, then `My.Other+Nested`; right-click it > **Delete**; right-click NotSupportedException; **Restore to Default**, **Cancel**; again, **Restore**.
   - Expect: The name with a space is refused; the nested type comes checked and goes with Delete; a type of the list has no Delete; Restore clears the choices and the added types.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.10** Break on specific exceptions: a condition on All Exceptions (Edit Condition...): a type, a list, "!", a list without commas refused
+  - Do: In the Breakpoints section untick **User-Unhandled Exceptions**; right-click **All Exceptions** > **Edit Condition...**, type the condition, Enter, tick All Exceptions; **F5** for each: `System.InvalidOperationException`; `System.InvalidOperationException, Demo.OrderException`; `!Demo.OrderException`; `System.InvalidOperationException Demo.OrderException`.
+  - Expect: User-Unhandled Exceptions was ticked and All Exceptions not; each run stops at the listed types only (with `!` at the others); the list without commas is refused and every type stops.
+  - docs: [run-and-debug.md#break-on-specific-exceptions](../../../docs/run-and-debug.md#break-on-specific-exceptions)
 - **S-exceptions-vsdbg.8** Ctrl+Alt+E in VS Code's own key bindings (Microsoft's VS Code)
   - Do: Run **Preferences: Open Keyboard Shortcuts**, search `"ctrl+alt+e"`.
   - Expect: Only .NET: Exception Settings is bound to it.
@@ -4803,7 +4811,7 @@ The walks below are from the hand-written tour (last walked on 1.7) and are no s
 
 [Tests: When a test project changes](../../../docs/tests.md#when-a-test-project-changes)
 
-1. Testing view > refresh: the three test projects build and their tests appear. When you run them, the three `FailsOnPurpose` fail and Shop.Core.Tests' `PriceCalculatorTests` end in an error: `PriceCalculator.Total` throws its `NullReferenceException` on purpose (see "Break on specific exceptions"); the other tests pass.
+1. Testing view > refresh: the three test projects build and their tests appear. When you run them, the three `FailsOnPurpose` fail and Shop.Core.Tests' `PriceCalculatorTests` end in an error: `PriceCalculator.Total` throws its `NullReferenceException` on purpose (see [Run & Debug: Break on specific exceptions](../../../docs/run-and-debug.md#break-on-specific-exceptions)); the other tests pass.
 2. Open `tests/Shop.Core.Tests/Shop.Core.Tests.csproj` and change `<TargetFramework>net10.0</TargetFramework>` to `<TargetFrameworks>net10.0;net8.0</TargetFrameworks>`. Save.
    - About a second later, without a build: Shop.Core.Tests gets a `net8.0` item that says *not built yet*; the `net10.0` tests stay.
    - Put it back (`<TargetFramework>net10.0</TargetFramework>`), save: the `net8.0` item goes at once.
@@ -4954,20 +4962,6 @@ Undo: delete `Properties/PublishProfiles/` in Shop.Api.
 4. Stop: the app and the browser end. Ctrl+F5 runs it without the debugger in your default browser.
 
 With the Open VSX C# extension the workspace settings get `"csharp.wasm.debug.useVSDbg": false` (needed for its debugger). Without a Chromium-based browser: a message, and the app starts without the browser debugger.
-
-### Break on specific exceptions
-
-*The chain has the Exception Settings tab (7.17, 7.21), not a stop in the debugger.*
-
-[Run & Debug: Break on specific exceptions](../../../docs/run-and-debug.md#break-on-specific-exceptions)
-
-Shop.Worker throws a `NullReferenceException` on purpose in `PriceCalculator.Total` (`note.Length`, the warning CS8602).
-
-Needs Microsoft's C# extension (its debugger runs in Microsoft's VS Code): the Open VSX one names the filters **all** and **user-unhandled** and greys out Edit Condition... (see the table in the docs).
-
-1. Run and Debug view > **Breakpoints** > right-click **All Exceptions** > **Edit Condition...** > `System.NullReferenceException`, and tick it.
-2. Right-click Shop.Worker > **Debug > Start New Instance**: it stops in `PriceCalculator.cs` at `_ = note.Length;`.
-3. Change the condition to `!System.NullReferenceException`: it no longer stops there (it still stops on an unhandled exception).
 
 ### The .editorconfig hint
 

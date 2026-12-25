@@ -10,7 +10,7 @@ The walks below are from the hand-written tour (last walked on 1.7) and are no s
 
 [Tests: When a test project changes](../../../docs/tests.md#when-a-test-project-changes)
 
-1. Testing view > refresh: the three test projects build and their tests appear. When you run them, the three `FailsOnPurpose` fail and Shop.Core.Tests' `PriceCalculatorTests` end in an error: `PriceCalculator.Total` throws its `NullReferenceException` on purpose (see "Break on specific exceptions"); the other tests pass.
+1. Testing view > refresh: the three test projects build and their tests appear. When you run them, the three `FailsOnPurpose` fail and Shop.Core.Tests' `PriceCalculatorTests` end in an error: `PriceCalculator.Total` throws its `NullReferenceException` on purpose (see [Run & Debug: Break on specific exceptions](../../../docs/run-and-debug.md#break-on-specific-exceptions)); the other tests pass.
 2. Open `tests/Shop.Core.Tests/Shop.Core.Tests.csproj` and change `<TargetFramework>net10.0</TargetFramework>` to `<TargetFrameworks>net10.0;net8.0</TargetFrameworks>`. Save.
    - About a second later, without a build: Shop.Core.Tests gets a `net8.0` item that says *not built yet*; the `net10.0` tests stay.
    - Put it back (`<TargetFramework>net10.0</TargetFramework>`), save: the `net8.0` item goes at once.
@@ -161,20 +161,6 @@ Undo: delete `Properties/PublishProfiles/` in Shop.Api.
 4. Stop: the app and the browser end. Ctrl+F5 runs it without the debugger in your default browser.
 
 With the Open VSX C# extension the workspace settings get `"csharp.wasm.debug.useVSDbg": false` (needed for its debugger). Without a Chromium-based browser: a message, and the app starts without the browser debugger.
-
-### Break on specific exceptions
-
-*The chain has the Exception Settings tab (7.17, 7.21), not a stop in the debugger.*
-
-[Run & Debug: Break on specific exceptions](../../../docs/run-and-debug.md#break-on-specific-exceptions)
-
-Shop.Worker throws a `NullReferenceException` on purpose in `PriceCalculator.Total` (`note.Length`, the warning CS8602).
-
-Needs Microsoft's C# extension (its debugger runs in Microsoft's VS Code): the Open VSX one names the filters **all** and **user-unhandled** and greys out Edit Condition... (see the table in the docs).
-
-1. Run and Debug view > **Breakpoints** > right-click **All Exceptions** > **Edit Condition...** > `System.NullReferenceException`, and tick it.
-2. Right-click Shop.Worker > **Debug > Start New Instance**: it stops in `PriceCalculator.cs` at `_ = note.Length;`.
-3. Change the condition to `!System.NullReferenceException`: it no longer stops there (it still stops on an unhandled exception).
 
 ### The .editorconfig hint
 
