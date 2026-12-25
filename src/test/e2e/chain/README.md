@@ -343,6 +343,17 @@ Two side tours run in their own lane `nuget`:
   offers, private feed icons.
 - `side/advisories.mjs` (S-advisories): vulnerability data from a local feed on a solution shaped like Acme.
 
+Central package management and company networks (migration package P5): `scenario/04b-cpm.mjs` goes on with chapter 4's conversion to
+central package management. Its side tours run in two lanes:
+
+- `cpm`: `side/cpm.mjs` (S-cpm), central package management on the central packages fixture.
+- `company-networks`:
+  - `side/proxy.mjs` (S-proxy): the NuGet manager behind a proxy that wants credentials.
+  - `side/proxy-env.mjs` (S-proxy-env): the same with the proxy in VS Code's environment.
+  - `side/offline.mjs` (S-offline): the window offline and feeds that hang, answer slowly or refuse.
+  - `side/company-feeds.mjs` (S-company-feeds): company feeds and their credentials against local feeds.
+  - `side/feeds-german.mjs` (S-feeds-german): VS Code and the .NET CLI in German.
+
 ## Chapters 5, 6 and 9 (CM4)
 
 `scenario/05-project-settings.mjs`, `scenario/06-tests.mjs` and `scenario/09-refactorings.mjs` start from chapter 2's checkpoint with the
