@@ -44,18 +44,27 @@ const DOWN: readonly SourceFailureKind[] = ['timeout', 'unreachable', 'tls'];
  * The sources that failed lately, by service index URL. One that is down (no answer, unreachable, TLS) is not asked again for
  * `downMs`: the manager's lookups (one per package, three tries each) would otherwise each wait for their own timeout. A success
  * forgets the failure; Refresh clears everything (`invalidateNuGetCaches`). The failures are what the manager shows above its lists.
+ * A timeout of a source that answered another request within `answeredMs` (a request's longest wait) is one slow request, not the source
+ * down: nuget.org with hundreds of lookups at once leaves one of them unanswered now and then, and counting that put all of nuget.org
+ * down for a minute (empty Updates).
  */
 export class SourceHealth {
     private readonly failures = new Map<string, { reason: string; at: number }>();
+    private readonly answered = new Map<string, number>();
 
-    constructor(private readonly now: () => number = () => Date.now(), private readonly downMs = 60_000) { }
+    constructor(private readonly now: () => number = () => Date.now(), private readonly downMs = 60_000, private readonly answeredMs = 35_000) { }
 
     failed(url: string, reason: string): void {
+        const answered = this.answered.get(url);
+        if (failureKind(reason) === 'timeout' && answered !== undefined && this.now() - answered <= this.answeredMs) {
+            return;
+        }
         this.failures.set(url, { reason, at: this.now() });
     }
 
     succeeded(url: string): void {
         this.failures.delete(url);
+        this.answered.set(url, this.now());
     }
 
     /** The reason the source is down, while it counts as down */
@@ -71,6 +80,7 @@ export class SourceHealth {
 
     clear(): void {
         this.failures.clear();
+        this.answered.clear();
     }
 }
 

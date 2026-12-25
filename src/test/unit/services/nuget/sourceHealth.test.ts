@@ -20,6 +20,20 @@ describe('SourceHealth', () => {
         expect(health.down(feed)).toBeUndefined();
     });
 
+    it('one timeout among requests the source answered meanwhile does not put it down (nuget.org with 273 lookups at once, check-nuget-manager)', () => {
+        let now = 0;
+        const health = new SourceHealth(() => now, 60_000);
+        health.succeeded(feed);
+        now = 30_000;
+        health.failed(feed, 'No answer within 30 s');
+        expect(health.down(feed)).toBeUndefined();
+        expect(health.problems()).toEqual([]);
+        // no answer for longer than a request waits: down
+        now = 70_000;
+        health.failed(feed, 'No answer within 30 s');
+        expect(health.down(feed)).toBe('No answer within 30 s');
+    });
+
     it('does not mark a source down for answers about the package or the credentials, or a quick 5xx', () => {
         const health = new SourceHealth(() => 0, 60_000);
         health.failed(feed, 'not found');
