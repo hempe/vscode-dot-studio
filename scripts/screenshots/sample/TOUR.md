@@ -953,11 +953,6 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: "Search failed: ..." above the tabs, no loading bar; Dismiss closes the message.
   - docs: [nuget.md](../../../docs/nuget.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
-- **11.104** A solution that fails to load: the notification names the reason; switching editors does not load the Solution Explorer again
-  - Do: Break Contoso.slnx (an unclosed Project element) while it is open; open Program.cs and appsettings.json and switch between them with Ctrl+PageDown.
-  - Expect: "Could not load Contoso.slnx: ..." with the reason; the Solution Explorer shows its state for no loaded solution and its frame is not loaded again.
-  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
-  - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **11.105** Set as Startup Project replaces the user's Startup compound and keeps their configurations; a launch.json with a missing comma is left alone with a warning
   - Do: Write a launch.json with configurations Mine A, Mine B and a compound Startup; Set as Startup Project on Shop.Worker. Then a launch.json with a missing comma; Set as Startup Project on Shop.Web.
   - Expect: Startup runs Shop.Worker, Mine A and B and the comment stay; with the missing comma a warning, launch.json and tasks.json unchanged.
@@ -997,6 +992,11 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Do: .NET: Create New Project..., ASP.NET Core Empty named Tld with --localhost-tld; write a global.json pinning the 8.0 SDK, Create; delete global.json, Create again.
   - Expect: "Creating Tld failed" in the wizard and nothing new in the folder; without global.json Tld is created.
   - docs: [templates.md](../../../docs/templates.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **11.104** A solution that fails to load: the notification names the reason; switching editors does not load the Solution Explorer again
+  - Do: Break Contoso.slnx (an unclosed Project element) while it is open; open Program.cs and appsettings.json and switch between them with Ctrl+PageDown.
+  - Expect: "Could not load Contoso.slnx: ..." with the reason; the Solution Explorer shows its state for no loaded solution and its frame is not loaded again.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ## Side tours

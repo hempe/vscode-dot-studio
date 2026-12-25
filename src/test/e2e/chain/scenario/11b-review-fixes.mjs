@@ -252,52 +252,6 @@ export default {
             expect: recorded(['search-failed-shows', 'above-the-tabs', 'loading-bar-stops', 'dismiss-closes']),
         },
         {
-            id: '11.104', title: 'A solution that fails to load: the notification names the reason; switching editors does not load the Solution Explorer again', budget: 300, detour: true,
-            tour: { do: 'Break Contoso.slnx (an unclosed Project element) while it is open; open Program.cs and appsettings.json and switch between them with Ctrl+PageDown.', expect: '"Could not load Contoso.slnx: ..." with the reason; the Solution Explorer shows its state for no loaded solution and its frame is not loaded again.', doc: 'docs/solution-explorer.md' },
-            run: async ctx => {
-                const { win, L } = ctx;
-                await ctx.tree();
-                await fresh(ctx);
-                // the old check started VS Code on the broken file: here the window is reloaded on it (Developer: Reload Window), since
-                // a file broken while it is open keeps the solution loaded ("Could not reload ...", run on 2026-12-25)
-                const good = readFileSync(ctx.at('Contoso.slnx'), 'utf8');
-                ctx.state.goodSlnx = good;
-                writeFileSync(ctx.at('Contoso.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj"\n</Solution>\n');
-                await L.clearToasts(win);
-                await reloadWindow(ctx);
-                const toast = await L.waitForToast(win, /Could not load Contoso\.slnx: /, 60);
-                ctx.record('could-not-load-names-reason', !!toast, json(await L.toasts(win)));
-                if (toast) ctx.note(`it says: ${(await toast.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`);
-                const frame = await L.findFrame(win, /No solution|Could not load/, 60);
-                ctx.record('no-solution-state', !!frame);
-                if (!frame) return;
-                let loads = 0;
-                const counter = f => { if (f.url().includes('fake.html')) loads++; };
-                win.on('framenavigated', counter);
-                try {
-                    // Switching editors: two files opened, then Ctrl+PageDown back and forth
-                    for (const file of ['Program.cs', 'appsettings.json']) {
-                        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
-                        await win.keyboard.press('Control+p');
-                        if (!await L.quickInput(win)) throw new Error('Quick Open did not open');
-                        await win.keyboard.type(file);
-                        await L.pickQuick(win, new RegExp(`^${file.replace('.', '\\.')}`));
-                        await win.waitForTimeout(1500);
-                    }
-                    for (let i = 0; i < 6; i++) { await win.keyboard.press('Control+PageDown'); await win.waitForTimeout(700); }
-                    await win.waitForTimeout(2000); // deliberate: the frame must NOT load again, nothing to wait for
-                } finally { win.off('framenavigated', counter); }
-                ctx.record('switching-editors-no-reload', loads === 0, `${loads} loads`);
-                ctx.record('frame-stays', !frame.isDetached());
-                await fresh(ctx);
-                // the solution back and loaded, as a start on it: the steps after this one work on it
-                writeFileSync(ctx.at('Contoso.slnx'), good);
-                await reloadWindow(ctx);
-                await ctx.tree();
-            },
-            expect: recorded(['could-not-load-names-reason', 'no-solution-state', 'switching-editors-no-reload', 'frame-stays']),
-        },
-        {
             id: '11.105', title: 'Set as Startup Project replaces the user\'s Startup compound and keeps their configurations; a launch.json with a missing comma is left alone with a warning', budget: 180, detour: true,
             tour: { do: 'Write a launch.json with configurations Mine A, Mine B and a compound Startup; Set as Startup Project on Shop.Worker. Then a launch.json with a missing comma; Set as Startup Project on Shop.Web.', expect: 'Startup runs Shop.Worker, Mine A and B and the comment stay; with the missing comma a warning, launch.json and tasks.json unchanged.', doc: 'docs/running-and-debugging.md' },
             run: async ctx => {
@@ -489,7 +443,8 @@ export default {
                 await fresh(ctx);
                 const noise = ['namespace Shop.Core.XUnit2Tests;', '', 'internal static class Noise', '{', ...Array.from({ length: 3000 }, (_, i) => `#warning noise ${i}`), '}', ''].join('\n');
                 write(ctx, 'tests/Shop.Core.XUnit2Tests/Noise.cs', noise);
-                await win.locator('.activitybar [role=tab]:has(a[aria-label="Testing"])').click();
+                // the Testing view shown (a click on its tab while it is open would close the side bar: 11.111 after 11.110)
+                await (await import('../../lib-testing.mjs')).testingView(win).show();
                 const rows = win.locator('.pane-body .monaco-list-row');
                 const texts = () => rows.allInnerTexts();
                 const refresh = async () => {
@@ -525,7 +480,8 @@ export default {
                 await fresh(ctx);
                 const noise = ['namespace Shop.Core.XUnit2Tests;', '', 'internal static class Noise', '{', ...Array.from({ length: 3000 }, (_, i) => `#warning noise ${i}`), '}', ''].join('\n');
                 write(ctx, 'tests/Shop.Core.XUnit2Tests/Noise.cs', noise);
-                await win.locator('.activitybar [role=tab]:has(a[aria-label="Testing"])').click();
+                // the Testing view shown (a click on its tab while it is open would close the side bar: 11.111 after 11.110)
+                await (await import('../../lib-testing.mjs')).testingView(win).show();
                 const rows = win.locator('.pane-body .monaco-list-row');
                 const texts = () => rows.allInnerTexts();
                 const refresh = async () => {
@@ -603,6 +559,54 @@ export default {
                 }
             },
             expect: recorded(['wizard-opens', 'template-offers-localhost-tld', 'create-fails-error-in-wizard', 'solution-folder-removed', 'create-works-again']),
+        },
+        {
+            // last of the part: it reloads the window twice (after the reloads the tree missed files written meanwhile, 11.108 on
+            // 2026-12-25), and a failure in it leaves the least behind
+            id: '11.104', title: 'A solution that fails to load: the notification names the reason; switching editors does not load the Solution Explorer again', budget: 300, detour: true,
+            tour: { do: 'Break Contoso.slnx (an unclosed Project element) while it is open; open Program.cs and appsettings.json and switch between them with Ctrl+PageDown.', expect: '"Could not load Contoso.slnx: ..." with the reason; the Solution Explorer shows its state for no loaded solution and its frame is not loaded again.', doc: 'docs/solution-explorer.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                await ctx.tree();
+                await fresh(ctx);
+                // the old check started VS Code on the broken file: here the window is reloaded on it (Developer: Reload Window), since
+                // a file broken while it is open keeps the solution loaded ("Could not reload ...", run on 2026-12-25)
+                const good = readFileSync(ctx.at('Contoso.slnx'), 'utf8');
+                ctx.state.goodSlnx = good;
+                writeFileSync(ctx.at('Contoso.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj"\n</Solution>\n');
+                await L.clearToasts(win);
+                await reloadWindow(ctx);
+                const toast = await L.waitForToast(win, /Could not load Contoso\.slnx: /, 60);
+                ctx.record('could-not-load-names-reason', !!toast, json(await L.toasts(win)));
+                if (toast) ctx.note(`it says: ${(await toast.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`);
+                const frame = await L.findFrame(win, /No solution|Could not load/, 60);
+                ctx.record('no-solution-state', !!frame);
+                if (!frame) return;
+                let loads = 0;
+                const counter = f => { if (f.url().includes('fake.html')) loads++; };
+                win.on('framenavigated', counter);
+                try {
+                    // Switching editors: two files opened, then Ctrl+PageDown back and forth
+                    for (const file of ['Program.cs', 'appsettings.json']) {
+                        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
+                        await win.keyboard.press('Control+p');
+                        if (!await L.quickInput(win)) throw new Error('Quick Open did not open');
+                        await win.keyboard.type(file);
+                        await L.pickQuick(win, new RegExp(`^${file.replace('.', '\\.')}`));
+                        await win.waitForTimeout(1500);
+                    }
+                    for (let i = 0; i < 6; i++) { await win.keyboard.press('Control+PageDown'); await win.waitForTimeout(700); }
+                    await win.waitForTimeout(2000); // deliberate: the frame must NOT load again, nothing to wait for
+                } finally { win.off('framenavigated', counter); }
+                ctx.record('switching-editors-no-reload', loads === 0, `${loads} loads`);
+                ctx.record('frame-stays', !frame.isDetached());
+                await fresh(ctx);
+                // the solution back and loaded, as a start on it: the steps after this one work on it
+                writeFileSync(ctx.at('Contoso.slnx'), good);
+                await reloadWindow(ctx);
+                await ctx.tree();
+            },
+            expect: recorded(['could-not-load-names-reason', 'no-solution-state', 'switching-editors-no-reload', 'frame-stays']),
         },
     ],
 };
