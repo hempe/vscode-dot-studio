@@ -336,7 +336,7 @@ export default {
         },
         {
             id: '3.6', title: '.NET: Configuration Manager... opens the tab; with only Any CPU there is no platform dropdown', budget: 90,
-            tour: { do: 'Run **.NET: Configuration Manager...**.', expect: 'The Configuration Manager tab: the active configuration Debug, no solution platform dropdown, a row per project.', doc: 'docs/building.md' },
+            tour: { do: 'Run **.NET: Configuration Manager...**.', expect: 'The Configuration Manager tab: the active configuration Debug, no solution platform dropdown, a row per project.', doc: 'docs/configuration-manager.md#opening-it' },
             run: async ctx => {
                 await fresh(ctx);
                 await ctx.pose({ panel: 'closed' });
@@ -356,7 +356,7 @@ export default {
             tour: {
                 do: 'Click **Edit Platforms...**, type **x64** (**Create new project platforms** stays ticked, as in Visual Studio), click **Add**; untick **Build** of **Shop.Worker**.',
                 expect: 'x64 is in the list and in Contoso.slnx, the platform dropdown appears; the project files get the x64 platform; Contoso.slnx says Shop.Worker is not built.',
-                doc: 'docs/building.md',
+                doc: 'docs/configuration-manager.md#editing-the-lists',
             },
             run: async ctx => {
                 const cm = ctx.state.cm ?? await configurationManager(ctx);

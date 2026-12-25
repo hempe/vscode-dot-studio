@@ -13,7 +13,7 @@ The keys this extension adds:
 | Ctrl+F5 | Start Without Debugging: runs the startup project without the debugger (under `dotnet watch` with [Hot Reload on Ctrl+F5](run-and-debug.md#hot-reload-on-ctrlf5)) | Anywhere, while not debugging (but see the next rows) |
 | F5 | Debug C# File: builds the [single .cs file](run-and-debug.md#a-single-cs-file-file-based-apps) and starts it in the debugger | The editor of a .cs file of no project (a file-based app), while not debugging |
 | Ctrl+F5 | Run C# File: `dotnet run` on that file, without the debugger | The same |
-| Ctrl+[, S | Sync with Active Document: selects the active editor's file in the Solution Explorer (macOS: Cmd+[, S) | Not in a text editor or the terminal (Ctrl+[ is VS Code's Outdent Line there; use the ⇄ button or the command palette) |
+| Ctrl+[, S | Sync with Active Document: selects the active editor's file in the Solution Explorer (macOS: Cmd+[, S) | Not in a text editor or the terminal (Ctrl+[ is VS Code's Outdent Line there; use the ◎ button or the command palette) |
 | Ctrl+K, Ctrl+E | Code Cleanup of the open C# file (macOS: Cmd+K, Cmd+E) | C# editor |
 | Ctrl+Alt+E | Exception Settings: the exception types the debugger breaks on ([Exception Settings](run-and-debug.md#exception-settings)) | In a .NET workspace |
 | Ctrl+Alt+L | Focus Solution Explorer. Some Linux desktops (XFCE, KDE) lock the screen with it; rebind one or the other | Anywhere |

@@ -4,7 +4,7 @@
 
 The startup project is the project F5 and Ctrl+F5 start by default. Right-click a project > **Set as Startup Project**. The startup project is shown in **bold**.
 
-As in Visual Studio, any loaded project can be the startup project, class libraries and test projects too. Before version 1.7.0 only projects that can be started were offered. A data-access library is the startup project the [Entity Framework commands](entity-framework.md#startup-project-frameworks-and-the-dotnet-ef-tool) use.
+As in Visual Studio, any loaded project can be the startup project, class libraries and test projects too. Before version 1.7.0 only projects that can be started were offered. A data-access library is the startup project the [Entity Framework commands](entity-framework.md#startup-project) use.
 
 ### A class library as startup project
 
@@ -131,9 +131,9 @@ These are the ways to start a project, with or without the debugger.
 
 Start New Instance uses the project's first launch profile and newest framework; on the startup project, its chosen profile and framework. If the build fails, nothing starts.
 
-### Start without debugging with the Open VSX C# extension
+### Start Without Debugging with the Open VSX C# extension
 
-The Open VSX C# extension (`muhammad-sammy.csharp`, VSCodium, Cursor, Windsurf) has the debugger netcoredbg, which ignores "without debugging" and would attach anyway. So Ctrl+F5, Start Without Debugging and the projects of a startup profile set to Start without debugging are started by the extension itself:
+The debugger of the Open VSX C# extension (`muhammad-sammy.csharp`, used in VSCodium, Cursor and Windsurf), netcoredbg, ignores "without debugging" and would attach anyway. So Ctrl+F5, Start Without Debugging and the projects of a startup profile set to Start without debugging are started by the extension itself:
 
 - the program runs without a debugger, with its launch profile's arguments, environment and URLs;
 - its output goes to the Debug Console (the browser still opens when the app reports its URL);
@@ -523,13 +523,17 @@ The known problems of `dotnet watch` itself, and what the extension does about t
 
 #### Configurations other than Debug (KeyNotFoundException)
 
-**In a configuration other than Debug** the command line also has `-property:EnableHotReloadInRuntimeConfigDevFile=true` ([#72](https://github.com/hempe/vscode-dot-studio/issues/72)). Without it `dotnet watch` of SDK 11.0.101 ends at once with "An unexpected error occurred: System.Collections.Generic.KeyNotFoundException: The given key '1021' was not present in the dictionary" (a bug in `dotnet watch`, [dotnet/sdk#57358](https://github.com/dotnet/sdk/issues/57358)). VS Code then closes the terminal with only "terminated with exit code: 1".
+**In a configuration other than Debug** the command line also has `-property:EnableHotReloadInRuntimeConfigDevFile=true` ([#72](https://github.com/hempe/vscode-dot-studio/issues/72)).
+
+Without it `dotnet watch` of SDK 11.0.101 ends at once with "An unexpected error occurred: System.Collections.Generic.KeyNotFoundException: The given key '1021' was not present in the dictionary" (a bug in `dotnet watch`, [dotnet/sdk#57358](https://github.com/dotnet/sdk/issues/57358)). VS Code then closes the terminal with only "terminated with exit code: 1".
 
 The property is what Debug builds get by default. It leaves `<App>.runtimeconfig.dev.json` in `bin/<Configuration>`, which the next normal build removes and `dotnet publish` never takes. SDK 10 does not know it. Pinning an SDK 10 with a `global.json` avoids the bug as well.
 
 #### A net10.0 app that cannot load System.Runtime 11
 
-**A `net10.0` app that ends at once with "Could not load file or assembly 'System.Runtime, Version=11.0.0.0'"** and "Exited with error code 134", while `dotnet watch` waits for a file to change ([#132](https://github.com/hempe/vscode-dot-studio/issues/132)): the .NET SDK 11.0.101 of a Linux distribution (built from source, e.g. Arch's `dotnet-sdk` package) has a Hot Reload agent for .NET 10 apps that needs .NET 11. Microsoft's own SDK 11.0.101 does not have the bug, and `net11.0` apps and SDK 10 are not affected.
+**A `net10.0` app that ends at once with "Could not load file or assembly 'System.Runtime, Version=11.0.0.0'"** and "Exited with error code 134", while `dotnet watch` waits for a file to change ([#132](https://github.com/hempe/vscode-dot-studio/issues/132)).
+
+The .NET SDK 11.0.101 of a Linux distribution (built from source, e.g. Arch's `dotnet-sdk` package) has a Hot Reload agent for .NET 10 apps that needs .NET 11. Microsoft's own SDK 11.0.101 does not have the bug, and `net11.0` apps and SDK 10 are not affected.
 
 Any one of these avoids it:
 
@@ -615,7 +619,10 @@ The first time, when the solution has no AppHost or no ServiceDefaults, it asks 
    - Aspire 17 (the `Aspire.Hosting.Dotnet` package): by path, `builder.AddDotnetProject("shop-web", "../Shop.Web/Shop.Web.csproj");`
    - Aspire 8 to 13 (the `Aspire.AppHost.Sdk` SDK): a project reference from the AppHost and `builder.AddProject<Projects.Shop_Web>("shop-web");`
 3. adds a reference from the project to ServiceDefaults;
-4. adds `builder.AddServiceDefaults();` after `WebApplication.CreateBuilder(...)` and, in a web project, `app.MapDefaultEndpoints();` before `app.Run();` in the project's `Program.cs`. A worker gets `AddServiceDefaults()` after `Host.CreateApplicationBuilder(...)` only. This works for the top-level `Program.cs` the templates write; anything else (a `Startup` class, `Host.CreateDefaultBuilder`) keeps its code, and a message names the lines to add by hand. The same message names the lines for an `AppHost.cs` or `Program.cs` that can't be written (read-only: a lock, file permissions);
+4. adds `builder.AddServiceDefaults();` after `WebApplication.CreateBuilder(...)` and, in a web project, `app.MapDefaultEndpoints();` before `app.Run();` in the project's `Program.cs`:
+   - a worker gets `AddServiceDefaults()` after `Host.CreateApplicationBuilder(...)` only;
+   - this works for the top-level `Program.cs` the templates write; anything else (a `Startup` class, `Host.CreateDefaultBuilder`) keeps its code, and a message names the lines to add by hand;
+   - the same message names the lines for an `AppHost.cs` or `Program.cs` that can't be written (read-only: a lock, file permissions);
 5. makes the new AppHost the startup project, with its first launch profile (`https` in the templates), and shows the Aspire hints of Set as Startup Project (the missing Aspire CLI, the Aspire extension).
 
 Run on a second project, it only registers it in the AppHost and does steps 3 and 4: no second AppHost, and the startup project stays. A project already registered is not added again. With several AppHosts or ServiceDefaults in the solution it asks which one.
@@ -663,7 +670,9 @@ Visual Studio's Exception Settings window, in an editor tab: **Ctrl+Alt+E**, **.
 ![The Exception Settings tab with Argument typed into Search: Common Language Runtime Exceptions shows a dash (some types checked), System.ArgumentException, System.ArgumentNullException (checked), System.ArgumentOutOfRangeException and System.ComponentModel.InvalidEnumArgumentException, each with Continue when unhandled in user code under Additional Actions; above them Show only checked, Add, Remove and Restore to Default](images/exception-settings.png)
 
 - **Common Language Runtime Exceptions**: the .NET exception types Visual Studio lists (and some of ASP.NET Core and Entity Framework), each with a **Break When Thrown** checkbox: the debugger stops where the exception is thrown, even if it is caught. The first row sets every type at once; it shows a dash when only some types are checked.
-- **Continue When Unhandled in User Code** (right-click a type, as in Visual Studio): the debugger does not stop when your code lets an exception of that type through to code that is not yours (for example a library or ASP.NET Core that catches it); without it, it stops there (user-unhandled). The **Additional Actions** column shows *Continue when unhandled in user code* for those types; the menu item is checked for them, and choosing it again makes the type stop again. Right-click the Common Language Runtime Exceptions row to set it for every type.
+- **Continue When Unhandled in User Code** (right-click a type, as in Visual Studio): the debugger does not stop when your code lets an exception of that type through to code that is not yours (for example a library or ASP.NET Core that catches it); without it, it stops there (user-unhandled).
+  - The **Additional Actions** column shows *Continue when unhandled in user code* for those types, and the menu item is checked for them; choosing it again makes the type stop again.
+  - Right-click the Common Language Runtime Exceptions row to set it for every type.
 - **Search** filters the list by name; **Show only checked** leaves the types that stop the debugger.
 - **Add** adds a type of your own (its full name, such as `MyApp.OrderNotFoundException`; nested types as `Outer+Inner`); as in Visual Studio it is checked for Break When Thrown. **Remove** (or the Delete key, or **Delete** in a row's context menu) removes the types you added.
 - **Several rows at once:** clicking a checkbox of a selected row sets every selected row (Ctrl+click, Shift+click select several), and the context menu acts on every selected row too; Space toggles Break When Thrown of the focused row.
@@ -721,7 +730,9 @@ What the filters do depends on the C# extension's debugger:
 
 So to stop on a `FormatException` thrown inside a library (for example inside `int.Parse` called by a NuGet package), Microsoft's debugger needs `"justMyCode": false` as well as the condition.
 
-**netcoredbg:** the debugger applies a condition it is sent (types or `!` types, separated by commas or spaces), but its filters don't tell VS Code that they take one, so VS Code greys out **Edit Condition...** and there is no way to type it. Until netcoredbg announces it (listed under the roadmap's [upstream fixes](roadmap.md#upstream-fixes-we-can-contribute)), ticking **all** stops on every exception, including the ones thrown inside the runtime at start; tick **user-unhandled** for Visual Studio's default behaviour.
+**netcoredbg:** the debugger applies a condition it is sent (types or `!` types, separated by commas or spaces), but its filters don't tell VS Code that they take one, so VS Code greys out **Edit Condition...** and there is no way to type it.
+
+Until netcoredbg announces it (listed under the roadmap's [upstream fixes](roadmap.md#upstream-fixes-we-can-contribute)), ticking **all** stops on every exception, including the ones thrown inside the runtime at start; tick **user-unhandled** for Visual Studio's default behaviour.
 
 **Setting `justMyCode`:** the extension has no setting for it and does not write it. Add `"justMyCode": false` to the `Startup` configuration in `.vscode/launch.json` (or to any other configuration):
 
@@ -735,7 +746,9 @@ So to stop on a `FormatException` thrown inside a library (for example inside `i
 }
 ```
 
-It stays when the extension writes `Startup` again: when you set the startup project, pick a launch profile or a framework, rename the startup project, or change `shinobi.debug.console`, `shinobi.build.maxCpuCount` or `shinobi.build.reuseNodes` (since version 1.4.0, see [Startup project](#startup-project)). It is gone after a [startup profile](#startup-profiles-several-startup-projects) was active, which replaces `Startup`; in a startup profile, add it to the project entries (`<profile>: <project>`) instead, where it stays too.
+It stays when the extension writes `Startup` again: when you set the startup project, pick a launch profile or a framework, rename the startup project, or change `shinobi.debug.console`, `shinobi.build.maxCpuCount` or `shinobi.build.reuseNodes` (since version 1.4.0, see [Startup project](#startup-project)).
+
+It is gone after a [startup profile](#startup-profiles-several-startup-projects) was active, which replaces `Startup`; in a startup profile, add it to the project entries (`<profile>: <project>`) instead, where it stays too.
 
 Checked on 2026-12-17 with VS Code 1.145.2 and `ms-dotnettools.csharp` 11.15.9, and with Code - OSS 1.138.0 and `muhammad-sammy.csharp` 11.10.5, on a .NET 10 console app.
 

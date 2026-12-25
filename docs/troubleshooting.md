@@ -35,7 +35,7 @@ Problems with opening a solution and with what the tree shows.
 - `.slnx` files need the .NET SDK 9.0.200 or later; check with `dotnet --version`.
 - The `.slnx` has a folder name without `/` around it, the same folder twice, or a project path that doesn't exist. `dotnet sln list` shows what the SDK thinks of the file.
 
-**Files are missing or extra.** The tree shows the files the project contains (what MSBuild evaluates, including linked files from other folders); `bin`, `obj` and similar folders are left out. A file the project excludes is hidden; turn on Show All Files in the toolbar row above the tree to see it greyed out, and use Include In Project to put it back. The item list is read through MSBuild, so until it is known (or when it fails) the tree shows everything on disk.
+**Files are missing or extra.** The tree shows the files the project contains (what MSBuild evaluates, including linked files from other folders); `bin`, `obj` and similar folders are left out. A file the project excludes is hidden; turn on Show All Files (in the toolbar above the tree) to see it greyed out, and use Include In Project to put it back. The item list is read through MSBuild, so until it is known (or when it fails) the tree shows everything on disk.
 
 **Packages under Dependencies don't expand.** They expand from the last restore (`obj/project.assets.json`); build or restore the project.
 
@@ -60,7 +60,9 @@ With several VS Code profiles of which only some have it installed, the extensio
 
 The message shows only in a folder with a solution or project file (or once a C# file is opened). An `.xml` or `.http` file also starts this extension, and in a folder without .NET files it neither shows the message nor starts the C# extension.
 
-**"F5 can't start: the debugger of the C# extension muhammad-sammy.csharp (netcoredbg) is not executable" (macOS).** The Open VSX C# extension's macOS builds (11.10.5, Apple silicon and Intel) install their debugger without the execute permission, so F5 starts nothing and says nothing ([#192](https://github.com/hempe/vscode-dot-studio/issues/192)). The debugger is `.debugger/netcoredbg/netcoredbg` in the extension's folder (`~/.vscode-oss/extensions/muhammad-sammy.csharp-<version>-darwin-arm64` in VSCodium).
+**"F5 can't start: the debugger of the C# extension muhammad-sammy.csharp (netcoredbg) is not executable" (macOS).** The Open VSX C# extension's macOS builds (11.10.5, Apple silicon and Intel) install their debugger without the execute permission, so F5 starts nothing and says nothing ([#192](https://github.com/hempe/vscode-dot-studio/issues/192)).
+
+The debugger is `.debugger/netcoredbg/netcoredbg` in the extension's folder (`~/.vscode-oss/extensions/muhammad-sammy.csharp-<version>-darwin-arm64` in VSCodium).
 
 This extension checks the file when it starts and before every F5 with that C# extension. To fix it:
 
@@ -105,7 +107,11 @@ JetBrains' [ReSharper for VS Code](https://marketplace.visualstudio.com/items?it
 
 JetBrains recommend turning Microsoft's C# extension off while you use it. This extension needs a C# extension (`ms-dotnettools.csharp` or `muhammad-sammy.csharp`) for parts of what it does, so the two ways behave differently:
 
-**Both on (the C# extension and ReSharper).** Everything of this extension keeps working. F5 uses the C# extension's debugger (vsdbg). VS Code lets only one extension provide the `coreclr` debugger; once ReSharper is set up it reports that its own debugger is "blocked by another extension's active debugger". ReSharper also suggests turning the C# extension off; with this extension, leave it on. JetBrains point out that completion lists can then show items twice, and the editor's problems (and so the Error List for open files) can list one problem once from each language server.
+**Both on (the C# extension and ReSharper).** Everything of this extension keeps working.
+
+- **F5** uses the C# extension's debugger (vsdbg). VS Code lets only one extension provide the `coreclr` debugger; once ReSharper is set up it reports that its own debugger is "blocked by another extension's active debugger".
+- **ReSharper suggests turning the C# extension off;** with this extension, leave it on.
+- **Doubles:** JetBrains point out that completion lists can then show items twice, and the editor's problems (and so the Error List for open files) can list one problem once from each language server.
 
 **The C# extension turned off.** This extension says it once ("ReSharper for VS Code is installed without a C# extension..."; **Show ms-dotnettools.csharp** opens the extension's page, where **Enable** turns it back on). What stops working:
 

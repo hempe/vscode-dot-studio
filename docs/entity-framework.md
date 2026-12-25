@@ -154,7 +154,7 @@ What can make it fail:
 
 The generated migrations are the same as `ef6.exe`'s (same EF6 code; see [Tested with EF6](#tested-with-ef6)).
 
-### SDK-style .NET Framework projects and EmbeddedResourceUseDependentUponConvention
+### SDK-style .NET Framework projects and their migration resources
 
 SDK-style .NET Framework projects need `EmbeddedResourceUseDependentUponConvention`. The .NET SDK sets it only for .NET (Core) 3.0+ and .NET Standard 2.1+. Without it a .NET Framework project embeds `202612241825424_Initial.resx` under the file's name, while the migration's `Designer.cs` asks for the class's (`Shop.Net48.Migrations.Initial`). Update Database (also the app's own `MigrateDatabaseToLatestVersion`) then fails with a `MissingManifestResourceException`, on Windows too.
 
@@ -166,7 +166,7 @@ Before an EF6 command builds such a project, the extension adds `<EmbeddedResour
 
 ### Tested with EF6
 
-The EF6 commands are tested end to end through the forms in VS Code against SQL Server 2022: on Linux in a Docker container, on Windows with SQL Server LocalDB.
+Tested end to end through the forms in VS Code against SQL Server 2022: on Linux in a Docker container, on Windows with SQL Server LocalDB.
 
 - **A `net10.0` project:** Enable Migrations, Add Migration, then Update Database with the form's connection string (provider `System.Data.SqlClient`), and the database has the tables and `__MigrationHistory` with the migration.
 - **A `net48` project** (SDK-style, the connection string and the provider in its `App.config`): the same, with `ef6.exe` on Windows and `ef6.dll` on .NET on Linux. The generated migration (its code and the model in its `.resx`) is the same on both.
@@ -175,7 +175,8 @@ The EF6 commands are tested end to end through the forms in VS Code against SQL 
 
 A project counts as using Entity Framework in these cases:
 
-- **A reference of the project's own, or one through a NuGet package.** A data-access project that gets `EntityFramework` (or EF Core) through a company package counts once it is restored: there is no need to add `EntityFramework` to the project file. The extension reads the packages from the restore's `obj/project.assets.json` (the packages the project references and those they depend on; EF Core by `Microsoft.EntityFrameworkCore` itself, which every provider brings) and reads them again after each restore.
+- **A reference of the project's own, or one through a NuGet package.** A data-access project that gets `EntityFramework` (or EF Core) through a company package counts once it is restored: there is no need to add `EntityFramework` to the project file.
+  The extension reads the packages from the restore's `obj/project.assets.json` (the packages the project references and those they depend on; EF Core by `Microsoft.EntityFrameworkCore` itself, which every provider brings) and reads them again after each restore.
 - **Before the first restore** only the project file (with the props files it imports) decides.
 - **A project that only references the data project** (`ProjectReference`) does not get the menu: run the commands on the data project and pick the app as the **Startup project** in the form, as in Visual Studio's Package Manager Console (Default project plus the startup project).
 - **The restore output must be in the project's own `obj` folder** (`obj/project.assets.json` next to the project file). With the restore output moved elsewhere (`UseArtifactsOutput`, another `BaseIntermediateOutputPath`), only the project file decides.
@@ -184,7 +185,9 @@ A project counts as using Entity Framework in these cases:
 
 **Entity Framework > Reverse Engineer...** generates a DbContext and entity types from an existing database, in a wizard in a tab.
 
-Visual Studio itself has only `Scaffold-DbContext` in the Package Manager Console for this; most teams use ErikEJ's free [EF Core Power Tools](https://github.com/ErikEJ/EFCorePowerTools) extension, which gives it a dialog and keeps the choices in an `efpt.config.json` in the project. **Entity Framework > Reverse Engineer...** is the same wizard in a tab, with Power Tools' own engine and the same file. So a team where some use Visual Studio with Power Tools and some VS Code shares one configuration and gets the same code.
+Visual Studio itself has only `Scaffold-DbContext` in the Package Manager Console for this; most teams use ErikEJ's free [EF Core Power Tools](https://github.com/ErikEJ/EFCorePowerTools) extension, which gives it a dialog and keeps the choices in an `efpt.config.json` in the project.
+
+**Entity Framework > Reverse Engineer...** is the same wizard in a tab, with Power Tools' own engine and the same file. So a team where some use Visual Studio with Power Tools and some VS Code shares one configuration and gets the same code.
 
 1. **Connection:** the provider (**SQL Server**, **SQLite** or **PostgreSQL**) and the connection string; for SQLite, **Browse...** picks the database file. **Next** reads the database.
 2. **Choose Database Objects:** the tables, views, stored procedures and functions of the database, grouped, with a filter and **Select all**. A new configuration starts with all tables and views; an existing one with the objects it lists.

@@ -141,7 +141,9 @@ Right-click a file or folder the project contains to take it out of the project,
   When the .NET SDK cannot evaluate the project: `Compile` for `.cs`, `EmbeddedResource` for `.resx`, `None` for the rest.
 - **Skipped by Include In Project:** `bin`, `obj`, `node_modules`, folders starting with a dot like `.git` and `.vs`, and `.user`/`.suo` files. When an Include would add more than 200 items it asks first.
 - Files a package adds as hidden links (`<Visible>false</Visible>`, e.g. `xunit.abstractions.dll` from `xunit.runner.visualstudio`) are not listed, as in Visual Studio.
-- A linked file has no Exclude entry; it has **Remove Link** instead, which deletes the item that links it (`<Compile Include="..\Shared\x.cs" Link="x.cs" />`) from the project file and leaves the file where it is. It also works in old-style projects. A link added by a wildcard (`LinkBase`) or by another file (`Directory.Build.props`, an import) is not an item of its own in the project file: Remove Link says so, and you remove it there. When several projects link the file, Remove Link asks which one.
+- A linked file has no Exclude entry; it has **Remove Link** instead, which deletes the item that links it (`<Compile Include="..\Shared\x.cs" Link="x.cs" />`) from the project file and leaves the file where it is. It also works in old-style projects.
+  - A link added by a wildcard (`LinkBase`) or by another file (`Directory.Build.props`, an import) is not an item of its own in the project file: Remove Link says so, and you remove it there.
+  - When several projects link the file, Remove Link asks which one.
 - **Delete** on a linked file deletes the real file, outside the project, which every project that links it then misses. The question says so, shows the file's path and offers Remove Link instead. Deleting several nodes at once names the linked files among them.
 - **Delete** moves files, folders and projects to the trash, after asking. Where there is no trash (WSL, Remote-SSH, a container), it asks again, as VS Code's Explorer does: "'Program.cs' cannot be moved to the trash. Delete it permanently?" with **Delete Permanently**; for several nodes it asks once.
 - An empty folder, a folder holding only linked files, and a folder that is a project of the solution itself (a nested project) have no Exclude entry either. For a nested project, use Remove or Delete on the project.
@@ -275,7 +277,9 @@ The markers come from the same place as the Error List's entries: the last build
 
 The extension opens the solution of the folder you opened: a `.sln` or `.slnx` directly in it. With several there, you pick one, and the choice is remembered for the workspace.
 
-A folder whose solutions are all in its subfolders (a repository root with `src/App.sln`, or several solutions side by side) opens as a plain folder: no solution opens, nothing is asked, and the Solution Explorer shows **Open Solution...** and **Create New Project...**. The solution you open from there is the one that opens next time. Such a folder still counts as a .NET folder: the Error List, the Endpoints Explorer and the extension's Ctrl+F5 are on (in a folder with neither solutions nor projects they are not).
+A folder whose solutions are all in its subfolders (a repository root with `src/App.sln`, or several solutions side by side) opens as a plain folder: no solution opens, nothing is asked, and the Solution Explorer shows **Open Solution...** and **Create New Project...**. The solution you open from there is the one that opens next time.
+
+Such a folder still counts as a .NET folder: the Error List, the Endpoints Explorer and the extension's Ctrl+F5 are on (in a folder with neither solutions nor projects they are not).
 
 | The folder you open has | What opens |
 |---|---|
@@ -405,7 +409,13 @@ For the double-click, tell your system to open these files with VS Code (or VSCo
 
 ## Other project types
 
-Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the solution lists (a file ending in `proj`): a SQL database project (`.sqlproj`), the JavaScript project of Visual Studio's "ASP.NET Core with React" (Angular, Vue) templates (`.esproj`), shared projects (`.shproj`), Docker Compose (`.dcproj`), WiX installers (`.wixproj`), C++ (`.vcxproj`), Python (`.pyproj`) and others (asked for in vscode-solution-explorer's #327). They show with their files and can be built, and that is all: no Dependencies, NuGet, references, Properties or run.
+Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the solution lists (a file ending in `proj`; asked for in vscode-solution-explorer's #327), for example:
+
+- a SQL database project (`.sqlproj`);
+- the JavaScript project of Visual Studio's "ASP.NET Core with React" (Angular, Vue) templates (`.esproj`);
+- shared projects (`.shproj`), Docker Compose (`.dcproj`), WiX installers (`.wixproj`), C++ (`.vcxproj`), Python (`.pyproj`).
+
+They show with their files and can be built, and that is all: no Dependencies, NuGet, references, Properties or run.
 
 ![Other project types: a SQL database project (Db, database icon) and a JavaScript project (web.client, braces) open with their files, Docker Compose and a shared project with the plain project icon](images/any-project-types.png)
 
@@ -417,7 +427,10 @@ Besides C#, Visual Basic and F# projects, the tree shows any MSBuild project the
 - **Menu:** Edit Project File, Unload Project, Add > Existing Item..., New Folder and New File, Cut and Paste, Rename (F2: the project file and its solution entry), Remove and Delete, Build, Rebuild, Clean, Copy Full Path, Reveal in File Explorer, Open in Terminal ([Context menus](context-menus.md)).
 - **Build** runs `dotnet build` on the project, as for any project. An SDK-style `.sqlproj` (Microsoft.Build.Sql) builds its `.dacpac`. An `.esproj` (Microsoft.VisualStudio.JavaScript.Sdk) runs `npm install` and the `build` script of its `package.json`, and npm's output is in the build's terminal, so node and npm must be installed. Both SDKs come from NuGet on the first build.
 - **Solution builds and failures:** a project whose SDK needs Visual Studio fails with MSBuild's message saying so. Building the solution builds them with the rest, as `dotnet build` of the solution does (a shared project is never built by itself: its files are built with the projects that import it).
-- **Add** > **Existing Project...** offers these project files too. `dotnet sln add` adds the SQL, JavaScript, Docker Compose and WiX projects; the types it cannot read without Visual Studio (`.shproj`, `.vcxproj`, `.pyproj`, `.njsproj`, `.wapproj`) and a plain `.proj` get the solution entry Visual Studio writes (its project type and the project's own GUID), in the .sln or the .slnx. Such a project gets no configuration mappings: a shared project needs none, for the others tick Build in the [Configuration Manager](configuration-manager.md).
+- **Add** > **Existing Project...** offers these project files too.
+  - `dotnet sln add` adds the SQL, JavaScript, Docker Compose and WiX projects.
+  - The types it cannot read without Visual Studio (`.shproj`, `.vcxproj`, `.pyproj`, `.njsproj`, `.wapproj`) and a plain `.proj` get the solution entry Visual Studio writes (its project type and the project's own GUID), in the .sln or the .slnx.
+  - Such a project gets no configuration mappings: a shared project needs none, for the others tick Build in the [Configuration Manager](configuration-manager.md).
 
 ## .sln and .slnx
 

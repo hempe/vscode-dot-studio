@@ -127,7 +127,9 @@ How coverage runs treat run settings, selections, several frameworks, clearing a
 - **A selection** (a test, a class) runs with `--filter "FullyQualifiedName=..."` on VSTest projects; the results come from the run's TRX file and show per test, as in a normal run.
 - **Several target frameworks and projects:** the reports of all of them are merged as a union, as ReportGenerator does: a line run on any framework is covered (code tested only under `net10.0` shows covered).
 - **Clearing:** coverage that no longer fits the code goes away (VS Code's **Test: Clear Coverage**). This happens on every build, rebuild and clean (the Solution Explorer, Ctrl+Shift+B), when debugging or running starts (F5, Ctrl+F5, Start with dotnet watch (Hot Reload), Debug Tests), at a normal test run, and when source files change on disk (a pull, a branch switch). Editing and saving in the editor does not clear it.
-- **Coverage from a script:** Cobertura files a coverage script writes (for example `dotnet test --collect "XPlat Code Coverage" --results-directory ./TestResults` followed by ReportGenerator) show in the same view when they appear. `shinobi.tests.coverageReports` is their glob (`*` within a name, `**` for any folders, `?` for one character; default `**/TestResults/**/coverage.cobertura.xml`; empty turns it off). The reports of one script run are merged and shown as the test run *Coverage from TestResults*. The same clearing applies.
+- **Coverage from a script:** Cobertura files a coverage script writes (for example `dotnet test --collect "XPlat Code Coverage" --results-directory ./TestResults` followed by ReportGenerator) show in the same view when they appear.
+  - `shinobi.tests.coverageReports` is their glob (`*` within a name, `**` for any folders, `?` for one character; default `**/TestResults/**/coverage.cobertura.xml`; empty turns it off).
+  - The reports of one script run are merged and shown as the test run *Coverage from TestResults*. The same clearing applies.
 
 ## When tests appear
 

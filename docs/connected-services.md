@@ -68,7 +68,7 @@ svcutil 8 needs .NET 9 or later.
 
 A gRPC reference is a `<Protobuf>` item in the project file, from which Grpc.Tools generates the C# code when the project builds.
 
-### Add (gRPC)
+### Add a gRPC service
 
 Right-click a project > **Add** > **Service Reference...** (or its **Connected Services** node > **Add Service Reference...**) > **gRPC**:
 1. The service description: **Browse for .proto File...**, or **Enter URL...** (the file is downloaded into the project's `Protos` folder; a file there with other content is replaced only after you confirm).
@@ -88,7 +88,7 @@ A file the project references already is refused, and so is a second file with t
 
 If adding the packages fails (no network, say), the item stays in the project file and the error says so: add the same reference again once the package sources can be reached, and only the missing packages are added.
 
-### Packages (gRPC)
+### gRPC packages
 
 The packages a gRPC reference adds depend on what it generates:
 
@@ -108,13 +108,13 @@ When the project references an older `Google.Protobuf` than the new packages nee
 - **Raise to 3.35.1** raises it to the lowest version they need before they are added.
 - **When you keep your version**, the reference is added without its packages and the message says what to raise.
 
-### In the tree (gRPC)
+### gRPC services in the tree
 
 Every `<Protobuf>` item of a project is a gRPC reference: Connected Services lists one node per `.proto` file with what it generates, e.g. `greet.proto (Client)` (`Both` when the item does not say: that is Grpc.Tools' default).
 
 A project without a `Connected Services` folder gets the node anyway, at the top as in Visual Studio. References made by Visual Studio or `dotnet-grpc`, and those written by hand, show the same way. Double-click (or Enter) opens the `.proto` file.
 
-### Update and remove (gRPC)
+### Update and remove a gRPC service
 
 Right-click the reference in Connected Services:
 - **Update gRPC Reference** (references added from a URL) downloads the file again from its `SourceUrl`, exactly as written in the project file (escapes such as `%2B` in a signed URL stay), and replaces the local copy only when the content changed. The code follows with the next build. The download is checked as for Add: a web page or an empty answer leaves the local file as it was.
@@ -126,7 +126,7 @@ Right-click the reference in Connected Services:
 
 An OpenAPI reference is an `<OpenApiReference>` item in the project file, from which NSwag generates a client when the project builds.
 
-### Add (OpenAPI)
+### Add an OpenAPI service
 
 Right-click a project > **Add** > **Service Reference...** (or its **Connected Services** node > **Add Service Reference...**) > **OpenAPI**. An editor tab opens with the fields of Visual Studio's OpenAPI dialog:
 
@@ -153,7 +153,7 @@ A document the project references already is refused, and so is one that would b
 
 If adding the packages fails (no network, say), the item stays and the error says so: add the same reference again once the package sources can be reached, and only the missing packages are added.
 
-### Packages (OpenAPI)
+### OpenAPI packages
 
 An OpenAPI reference adds:
 
@@ -168,13 +168,13 @@ NSwag's build-time generation is what Visual Studio's OpenAPI references use, an
 
 The client is not written by the extension: NSwag generates it into `obj/` when the project builds (`obj/petstoreClient.cs`, or the item's `OutputPath`).
 
-### In the tree (OpenAPI)
+### OpenAPI services in the tree
 
 Every `<OpenApiReference>` item of a project is an OpenAPI reference: Connected Services lists one node per document, e.g. `petstore.json (OpenAPI)`, after the gRPC references.
 
 A project without a `Connected Services` folder gets the node anyway, at the top as in Visual Studio. References made by Visual Studio (`<SourceUri>`) or `dotnet openapi` (`SourceUrl="..."`), and those written by hand, show the same way. Double-click (or Enter) opens the document.
 
-### Update, configure and remove (OpenAPI)
+### Update, configure and remove an OpenAPI service
 
 ![Shop.Web's Connected Services with catalog.json (OpenAPI) and its menu: Open, Update OpenAPI Reference, Configure OpenAPI Reference..., View Generated Code, Remove OpenAPI Reference](images/openapi-connected-services.png)
 

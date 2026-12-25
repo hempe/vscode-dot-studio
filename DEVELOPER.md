@@ -215,7 +215,13 @@ Its [README](src/test/e2e/README.md) lists what each check covers.
 
 ## CI
 
-GitHub runs three workflows: the build (CI), a nightly C# extension check, and the Playwright checks by hand.
+GitHub runs these workflows:
+
+- the build (**CI**, `ci.yml`);
+- a nightly **C# extension check** (`csharp-server.yml`);
+- the **Playwright checks**, by hand (`playwright.yml`, one system per `playwright-os.yml` run);
+- the **Release** when a GitHub Release is published (`release.yml`, see [RELEASING.md](RELEASING.md));
+- the website on GitHub **Pages** when `site/` changes on master (`pages.yml`).
 
 ### Build (CI)
 

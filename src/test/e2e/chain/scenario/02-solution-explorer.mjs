@@ -124,7 +124,7 @@ export default {
         },
         {
             id: '2.2', title: 'Build Solution (Ctrl+Shift+B) builds every project', budget: 600,
-            tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'The build runs in a terminal; every project has its output.', doc: 'docs/building.md' },
+            tour: { do: 'Press **Ctrl+Shift+B**.', expect: 'The build runs in a terminal; every project has its output.', doc: 'docs/configuration-manager.md#how-builds-use-it' },
             run: async ctx => {
                 // not during the C# server's own restore of the fresh copy (a build then failed on Shop.Api: no project.assets.json)
                 if (!await csharpSettled(ctx)) ctx.note('the C# server did not finish loading and restoring the solution');
