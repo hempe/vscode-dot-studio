@@ -227,7 +227,7 @@ async function scope(ctx) {
         cursorLine: async () => Number(/Ln (\d+)/.exec(await win.locator('#status\\.editor\\.selection').innerText().catch(() => ''))?.[1] ?? 0),
         rows: () => pane.locator('.monaco-list-row').evaluateAll(all => all.map(r =>
             [r.querySelector('.label-name'), r.querySelector('.label-description')].map(part => part?.textContent.trim()).filter(Boolean).join(' '))),
-        generate: async text => { await row(text).click({ button: 'right' }); await L.pickMenu(win, ['Generate Request']); },
+        generate: async text => L.contextMenuOn(win, row(text), ['Generate Request']),
         fileText: path => existsSync(join(ws.folder, path)) ? readFileSync(join(ws.folder, path), 'utf8') : '',
     };
 }

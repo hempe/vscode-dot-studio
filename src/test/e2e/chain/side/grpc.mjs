@@ -19,7 +19,7 @@ import { exec } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { homeEnv, recorded } from '../steps-lib.mjs';
-import { backToStart, startServer, toastText } from '../helpers/p9.mjs';
+import { backToStart, menuQuickPick, startServer, toastText } from '../helpers/p9.mjs';
 
 const GITHUB_PROTO = 'https://raw.githubusercontent.com/grpc/grpc-dotnet/master/examples/Greeter/Proto/greet.proto';
 const repo = resolve(import.meta.dirname, '../../../../..');
@@ -61,7 +61,7 @@ async function scope(ctx) {
         },
         // Adds a gRPC reference through the menu: the project, file or url, what to generate (undefined: the preselected first)
         addGrpc: async (w, tree, project, source, services) => {
-            await L.contextMenu(w, tree, project, ['Add', 'Service Reference...']);
+            await menuQuickPick(L, w, L.rowByName(tree, project), ['Add', 'Service Reference...'], /^gRPC/);
             await L.pickQuick(w, /^gRPC/);
             if (source.file) {
                 await L.pickQuick(w, /Browse for \.proto File/);
@@ -150,8 +150,7 @@ export default {
                 await withWindow(ws, async ({ win, tree, until, below }) => {
                     await expandPath(win, tree, ['Grpc', 'Client']);
                     await settle(win, tree);
-                    await contextMenu(win, tree, 'Client', ['Add', 'Service Reference...']);
-                    const kinds = await quickItems(win);
+                    const kinds = await menuQuickPick(ctx.L, win, ctx.L.rowByName(tree, 'Client'), ['Add', 'Service Reference...'], /^gRPC/);
                     ctx.record('add-service-reference-offers-wcf-web', kinds.some(k => /^WCF Web Service/.test(k)) && kinds.some(k => /^gRPC/.test(k)), JSON.stringify(kinds));
                     await pickQuick(win, /^WCF Web Service/);
                     const wsdl = await quickItems(win);
