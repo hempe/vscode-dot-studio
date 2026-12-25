@@ -5,6 +5,7 @@ import { selectFramework } from '../../services/debug/selectFramework';
 import { DebugConfigService } from '../../services/debug/debugConfigService';
 import { trustDevCertificate } from '../../services/debug/devCert/devCertCheck';
 import { selectStartupProfile } from '../../services/debug/startupProfiles/startProfile';
+import { selectStartupProject } from '../../services/debug/startupStatusBar';
 import * as features from '../../features/loaders';
 import type { ExceptionRowContext } from '../../types/exceptionSettings';
 import type { CommandContributions, RegistryIds } from './types';
@@ -36,6 +37,9 @@ export const debugCommands: CommandContributions<RegistryIds<typeof debugManifes
     'shinobi.debug.dontBreakOnType': () => async () => (await features.exceptionSettings()).dontBreakOnType(),
     'shinobi.debug.startWithHotReload': () => async () => (await features.hotReload()).startWithHotReload(),
     'shinobi.debug.trustDevCertificate': () => () => trustDevCertificate(),
+    // The status bar's picker, for the palette and the walkthrough (whose button asks for `{ keepOpen: true }`)
+    'shinobi.solution.selectStartupProject': () => (options?: unknown) =>
+        selectStartupProject({ keepOpen: typeof options === 'object' && options !== null && (options as { keepOpen?: unknown }).keepOpen === true }),
     'shinobi.solution.selectStartupProfile': () => () => selectStartupProfile(),
     'shinobi.solution.debug': () => () => startDebugWithStartupProject(),
     'shinobi.solution.startWithoutDebugging': () => () => DebugConfigService.startStartupProject(true),

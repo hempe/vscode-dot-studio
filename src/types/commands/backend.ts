@@ -8,6 +8,11 @@ export declare type GetSolutionDataCmd = {
     readonly type: 'getSolutionData'
 }
 
+/** The empty view's "Getting started" link: VS Code's walkthrough of this extension */
+export declare type OpenGettingStartedCmd = {
+    readonly type: 'openGettingStarted'
+}
+
 export declare type ProjectActionBackendCmd = {
     readonly type: 'projectAction',
     readonly payload: ProjectActionCmd
@@ -76,11 +81,13 @@ export declare type SolutionBackendCmd =
     TreeFocusChangedCmd |
     TreeSelectionChangedCmd |
     MoveNodesCmd |
-    ToolbarActionCmd;
+    ToolbarActionCmd |
+    OpenGettingStartedCmd;
 
 /** The Solution Explorer's messages as `SolutionWebviewProvider` checks them where they arrive (see types/messageSchema.ts) */
 export const solutionBackendSchema: MessageSchema<SolutionBackendCmd> = {
     getSolutionData: {},
+    openGettingStarted: {},
     projectAction: { payload: isProjectAction },
     expandNode: { payload: is.object<ExpandNodeCmd['payload']>({ nodeId: is.string }) },
     collapseNode: { payload: is.object<CollapseNodeCmd['payload']>({ nodeId: is.string }) },

@@ -1,6 +1,7 @@
 // The status bar's start button follows the one "startup changed" event of startupState (architecture findings #2, #9): a
 // Set as Startup Project, a launch.json edited by hand or a rewrite after an invalidation shows without a refresh by hand
 const mockItem = { text: '', visible: false };
+const mockPickOptions: unknown[] = [];
 jest.mock('vscode', () => ({
     StatusBarAlignment: { Left: 1 },
     window: {
@@ -9,6 +10,7 @@ jest.mock('vscode', () => ({
             hide: () => { mockItem.visible = false; },
             dispose: () => { },
         }),
+        showQuickPick: async (_items: unknown, options: unknown) => { mockPickOptions.push(options); return undefined; },
     },
     commands: { registerCommand: () => ({ dispose: () => { } }) },
 }), { virtual: true });
@@ -40,7 +42,7 @@ jest.mock('../../../../services/debug/startupState', () => {
     return { startupState: new StartupState({ folder: () => '/ws', read: () => ({ ...NO_STARTUP, projectPath: mockDisk.projectPath }), delayMs: 100 }) };
 });
 
-import { registerStartupStatusBar } from '../../../../services/debug/startupStatusBar';
+import { registerStartupStatusBar, selectStartupProject } from '../../../../services/debug/startupStatusBar';
 import { startupState } from '../../../../services/debug/startupState';
 
 describe('registerStartupStatusBar', () => {
@@ -69,5 +71,18 @@ describe('registerStartupStatusBar', () => {
         startupState.reload();
         jest.advanceTimersByTime(200);
         expect(mockItem.text).toBe('$(play) Set Startup Project');
+    });
+});
+
+describe('selectStartupProject', () => {
+    beforeEach(() => { mockPickOptions.length = 0; });
+
+    it('closes when the focus moves (the status bar), stays open for the walkthrough\'s button', async () => {
+        await selectStartupProject();
+        await selectStartupProject({ keepOpen: true });
+        expect(mockPickOptions).toEqual([
+            expect.objectContaining({ ignoreFocusOut: false }),
+            expect.objectContaining({ ignoreFocusOut: true }),
+        ]);
     });
 });

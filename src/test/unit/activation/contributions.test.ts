@@ -92,6 +92,12 @@ describe('commands with their dependencies handed in', () => {
         expect(testExplorer.runTestsAt).toHaveBeenCalledWith('/repo/Tests/UnitTest1.cs', true);
     });
 
+    it('Getting Started opens the extension\'s walkthrough on the Welcome page', async () => {
+        registerFeatureCommands(fakeDeps().deps);
+        await mockRegistered.get('shinobi.gettingStarted')!();
+        expect(mockExecuted).toEqual([['workbench.action.openWalkthrough', 'shinobi.dotnet-studio#gettingStarted', false]]);
+    });
+
     it('the NuGet manager waits for its editor provider before it opens', async () => {
         const { deps } = fakeDeps();
         (deps.nugetEditorProvider as jest.Mock).mockRejectedValue(new Error('no provider'));

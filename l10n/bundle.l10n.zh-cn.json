@@ -706,6 +706,7 @@
   "Generating the code of {0}...": "正在生成 {0} 的代码...",
   "Generating...": "正在生成...",
   "Get a new token or password for this feed from whoever runs it.": "请向此源的管理者获取新的令牌或密码。",
+  "Getting started": "入门",
   "Give the profile a name.": "请为配置文件命名。",
   "Global (for me only)": "全局 (仅限我)",
   "Global Usings": "全局 using",

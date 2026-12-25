@@ -145,6 +145,19 @@ export class SolutionWebView {
                             color: var(--vscode-button-foreground);
                         }
 
+                        .getting-started {
+                            margin: 12px 0 0;
+                        }
+
+                        .no-solution-found .getting-started {
+                            margin: 0;
+                            text-align: center;
+                        }
+
+                        .getting-started a {
+                            color: var(--vscode-textLink-foreground);
+                        }
+
                         .tree-node {
                             display: flex;
                             align-items: center;

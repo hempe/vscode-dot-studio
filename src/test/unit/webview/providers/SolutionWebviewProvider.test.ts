@@ -890,6 +890,8 @@ describe('the contract with the tree (every message of SolutionBackendCmd has a 
     type Loaded = Awaited<ReturnType<typeof loaded>>;
     const contract: Contract<SolutionBackendCmd, Loaded> = {
         getSolutionData: { message: { type: 'getSolutionData' }, reached: ({ view }) => view.ofType('solutionData').length === 1 },
+        // The empty view's "Getting started" link: the command that opens the walkthrough
+        openGettingStarted: { message: { type: 'openGettingStarted' }, reached: () => mockExecuted.some(args => args[0] === 'shinobi.gettingStarted') },
         projectAction: { message: { type: 'projectAction', payload: { action: 'build', nodeId: projectId } }, reached: () => mockActions.handleProjectAction.mock.calls.length === 1 },
         expandNode: { message: { type: 'expandNode', payload: { nodeId: projectId } }, reached: () => mockExpansion.handleExpandNode.mock.calls.length === 1 },
         collapseNode: { message: { type: 'collapseNode', payload: { nodeId: projectId } }, reached: () => mockExpansion.handleCollapseNode.mock.calls.length === 1 },

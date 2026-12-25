@@ -4864,6 +4864,29 @@
         "vscodium:Shift+F5 stops the debugging"
       ]
     },
+    "walkthrough": {
+      "file": "src/test/e2e/check-walkthrough.mjs",
+      "ids": [
+        "walkthrough:${id}: the step opens",
+        "walkthrough:${id}: its image loads",
+        "walkthrough:${id}: the step is ticked after its button ran",
+        "walkthrough:the walkthrough opens with its title",
+        "walkthrough:five steps: Solution Explorer, F5, NuGet, Test Explorer, the keys",
+        "walkthrough:Welcome: Open Walkthrough... lists it",
+        "walkthrough:Open the Solution Explorer shows it",
+        "walkthrough:Create New Project opens the wizard",
+        "walkthrough:Set Startup Project lists the projects that can start",
+        "walkthrough:not ticked before Start Debugging",
+        "walkthrough:Manage NuGet Packages for Solution opens the manager",
+        "walkthrough:Open the Test Explorer shows the Testing view",
+        "walkthrough:the step links the full key list",
+        "walkthrough:Show This Extension's Keys opens Keyboard Shortcuts",
+        "walkthrough:filtered to this extension",
+        "walkthrough:it lists the extension's keys (Start Without Debugging)",
+        "walkthrough:the empty view shows Getting started",
+        "walkthrough:the link opens the walkthrough"
+      ]
+    },
     "watch-build-folder": {
       "file": "src/test/e2e/check-watch-build-folder.mjs",
       "ids": [

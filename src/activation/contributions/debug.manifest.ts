@@ -3,6 +3,7 @@ import type { CommandManifest } from './types';
 /** package.json's commands of debug.ts (`npm run generate:manifest`) */
 export const debugManifest = {
     'shinobi.solution.selectFramework': { title: 'Select Framework', icon: '$(symbol-namespace)' },
+    'shinobi.solution.selectStartupProject': { title: 'Set Startup Project...', category: '.NET' },
     'shinobi.solution.selectStartupProfile': { title: 'Select Startup Profile...', category: '.NET' },
     'shinobi.startupProjects.open': { title: 'Configure Startup Projects...', category: '.NET' },
     'shinobi.debug.attachToProcess': { title: 'Attach to Process...', category: '.NET' },

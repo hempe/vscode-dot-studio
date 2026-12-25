@@ -4,6 +4,10 @@ const { ThirdPartyNoticesPlugin } = require('./scripts/thirdPartyNotices');
 
 const { CODICONS, PORTED } = require('./webpack.config.notices');
 
+/** The docs/images files the walkthrough's steps show, as `out/walkthrough/<name>` in package.json */
+const WALKTHROUGH_IMAGES = require('./package.json').contributes.walkthroughs
+    .flatMap(walkthrough => walkthrough.steps.map(step => path.basename(step.media.image)));
+
 
 module.exports = [
     // Extension host configuration
@@ -43,7 +47,12 @@ module.exports = [
                 }
             ]
         },
-        plugins: [new ThirdPartyNoticesPlugin({ extra: PORTED })],
+        plugins: [
+            new ThirdPartyNoticesPlugin({ extra: PORTED }),
+            // The Getting Started walkthrough's images (package.json `contributes.walkthroughs`): the docs' screenshots, copied so the
+            // package holds them (docs/ is not packed) and they stay the ones the screenshot script retakes
+            new CopyWebpackPlugin({ patterns: WALKTHROUGH_IMAGES.map(name => ({ from: `docs/images/${name}`, to: `walkthrough/${name}` })) }),
+        ],
         devtool: 'nosources-source-map'
     },
     // Webview configuration for React components

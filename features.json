@@ -245,7 +245,8 @@
         "src/test/unit/handlers/**",
         "src/test/unit/parsers/solution*.test.ts",
         "src/test/unit/activation/contributions.test.ts",
-        "src/test/unit/activation/commandManifest.test.ts"
+        "src/test/unit/activation/commandManifest.test.ts",
+        "src/test/unit/core/walkthrough.test.ts"
       ],
       "checks": [
         "src/test/e2e/probe-big-solution.mjs",
@@ -280,7 +281,8 @@
         "src/test/e2e/check-hover.mjs",
         "src/test/e2e/check-hover-real-mouse.mjs",
         "src/test/e2e/check-dependencies.mjs",
-        "src/test/e2e/check-dependencies-fresh.mjs"
+        "src/test/e2e/check-dependencies-fresh.mjs",
+        "src/test/e2e/check-walkthrough.mjs"
       ]
     },
     "solution-file-edits": {

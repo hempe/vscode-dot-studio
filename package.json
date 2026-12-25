@@ -522,6 +522,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.gettingStarted",
+        "title": "%command.shinobi.gettingStarted.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solution.configuration.debug",
         "title": "%command.shinobi.solution.configuration.debug.title%"
       },
@@ -561,6 +566,11 @@
         "command": "shinobi.solution.selectFramework",
         "title": "%command.shinobi.solution.selectFramework.title%",
         "icon": "$(symbol-namespace)"
+      },
+      {
+        "command": "shinobi.solution.selectStartupProject",
+        "title": "%command.shinobi.solution.selectStartupProject.title%",
+        "category": ".NET"
       },
       {
         "command": "shinobi.solution.selectStartupProfile",
@@ -2983,6 +2993,83 @@
         "view": "explorer",
         "contents": "%viewsWelcome.explorer.contents%",
         "when": "workspaceFolderCount == 0"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "gettingStarted",
+        "title": "%walkthrough.gettingStarted.title%",
+        "description": "%walkthrough.gettingStarted.description%",
+        "steps": [
+          {
+            "id": "solutionExplorer",
+            "title": "%walkthrough.gettingStarted.solutionExplorer.title%",
+            "description": "%walkthrough.gettingStarted.solutionExplorer.description%",
+            "media": {
+              "image": "out/walkthrough/solution-explorer.gif",
+              "altText": "%walkthrough.gettingStarted.solutionExplorer.altText%"
+            },
+            "completionEvents": [
+              "onView:shinobi-solution-webview",
+              "onCommand:shinobi.solution.open",
+              "onCommand:shinobi.solution.new"
+            ]
+          },
+          {
+            "id": "startupProject",
+            "title": "%walkthrough.gettingStarted.startupProject.title%",
+            "description": "%walkthrough.gettingStarted.startupProject.description%",
+            "media": {
+              "image": "out/walkthrough/startup-project.png",
+              "altText": "%walkthrough.gettingStarted.startupProject.altText%"
+            },
+            "completionEvents": [
+              "onCommand:shinobi.solutionExplorer.setStartupProject",
+              "onCommand:shinobi.startupProjects.open",
+              "onCommand:shinobi.solution.debug",
+              "onCommand:workbench.action.debug.start"
+            ]
+          },
+          {
+            "id": "nuget",
+            "title": "%walkthrough.gettingStarted.nuget.title%",
+            "description": "%walkthrough.gettingStarted.nuget.description%",
+            "media": {
+              "image": "out/walkthrough/nuget.gif",
+              "altText": "%walkthrough.gettingStarted.nuget.altText%"
+            },
+            "completionEvents": [
+              "onCommand:shinobi.openNuGetManagerForSolution",
+              "onCommand:shinobi.openNuGetManager",
+              "onCommand:shinobi.solutionExplorer.manageNuGetPackages",
+              "onCommand:shinobi.solutionExplorer.manageNuGetPackagesForSolution"
+            ]
+          },
+          {
+            "id": "tests",
+            "title": "%walkthrough.gettingStarted.tests.title%",
+            "description": "%walkthrough.gettingStarted.tests.description%",
+            "media": {
+              "image": "out/walkthrough/tests.png",
+              "altText": "%walkthrough.gettingStarted.tests.altText%"
+            },
+            "completionEvents": [
+              "onView:workbench.view.testing"
+            ]
+          },
+          {
+            "id": "keys",
+            "title": "%walkthrough.gettingStarted.keys.title%",
+            "description": "%walkthrough.gettingStarted.keys.description%",
+            "media": {
+              "image": "out/walkthrough/context-menu.png",
+              "altText": "%walkthrough.gettingStarted.keys.altText%"
+            },
+            "completionEvents": [
+              "onCommand:workbench.action.openGlobalKeybindings"
+            ]
+          }
+        ]
       }
     ],
     "languages": [

@@ -379,6 +379,10 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 }
                 break;
 
+            case 'openGettingStarted':
+                await vscode.commands.executeCommand('shinobi.gettingStarted');
+                break;
+
             case 'getSolutionData':
                 log.debug('Handling getSolutionData request');
                 // The page asks when it (re)loads (shown again, or reloaded for a new icon theme's folder): it starts without the icon theme (#55)

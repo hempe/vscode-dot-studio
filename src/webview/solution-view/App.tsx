@@ -7,6 +7,14 @@ import { blocksVsCodeMenu } from '../shared/altKey';
 import { IconThemeContext, IconThemeFonts } from './components/TreeNode/IconThemeContext';
 import { t } from '../shared/i18n';
 import { iconColorCss } from './iconColors';
+import { sendToSolutionBackend } from '../shared/backend';
+
+/** Under the empty view's text: VS Code's walkthrough of this extension (Solution Explorer, F5, NuGet, tests, keys) */
+const GettingStartedLink: React.FC = () => (
+    <p className="getting-started">
+        <a href="#" onClick={event => { event.preventDefault(); sendToSolutionBackend({ type: 'openGettingStarted' }); }}>{t('Getting started')}</a>
+    </p>
+);
 
 
 export const App: React.FC = React.memo(() => {
@@ -43,7 +51,16 @@ export const App: React.FC = React.memo(() => {
 
     if (!solutionData) {
         // The host asked for the data when the view opened; a failed load says why instead of "No solution found"
-        return <div className="error" role="alert">{loadError ? t('Could not load the solution: {0}', loadError) : t('No solution found')}</div>;
+        if (loadError) {
+            return <div className="error" role="alert">{t('Could not load the solution: {0}', loadError)}</div>;
+        }
+        // Not an error: a polite status with the message alone (a live region reads all its content again), the link next to it
+        return (
+            <div className="no-solution-found">
+                <div className="error" role="status">{t('No solution found')}</div>
+                <GettingStartedLink />
+            </div>
+        );
     }
 
     return (
@@ -62,6 +79,7 @@ export const App: React.FC = React.memo(() => {
                                 <button type="button" className="action primary" onClick={() => toolbarAction('newSolution')}>{t('Create New Project...')}</button>
                                 <button type="button" className="action" onClick={() => toolbarAction('openSolution')}>{t('Open Solution...')}</button>
                             </div>
+                            <GettingStartedLink />
                         </div>
                     )}
                     <SolutionTree
