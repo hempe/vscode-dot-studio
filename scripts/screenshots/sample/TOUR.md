@@ -456,6 +456,176 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **4.22** Clean-up: no packages folder, nuget.config or Sources setting; restored
   - Do: (the sample as it was: packages/, nuget.config and the setting gone, `dotnet restore`)
   - Expect: The solution restores from nuget.org.
+- **4.200** Convert with Use the Highest Version: the NuGet manager says the version is set centrally; a second run refuses (the solution has a Directory.Packages.props)
+  - Do: Right-click **Contoso** > **Convert to Central Package Management...**, **Use the Highest Version**, **Convert**; open the solution's NuGet manager > **Installed** > **Microsoft.NET.Test.Sdk**; run **Convert to Central Package Management...** again.
+  - Expect: The details say "Version set centrally in Directory.Packages.props"; the second run says the solution already has a Directory.Packages.props.
+  - docs: [nuget.md#convert-to-central-package-management](../../../docs/nuget.md#convert-to-central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **4.201** Convert with Keep Them as VersionOverride: Cancel in the preview writes nothing; Convert keeps 17.14.0 as VersionOverride in the NUnit project, the central version is 17.14.1
+  - Do: Right-click **Contoso** > **Convert to Central Package Management...**, **Keep Them as VersionOverride**, **Cancel**; again, **Convert**.
+  - Expect: The preview lists "Kept as VersionOverride: Shop.Core.NUnitTests.csproj: Microsoft.NET.Test.Sdk 17.14.0"; Cancel writes nothing; then Shop.Core.NUnitTests.csproj has VersionOverride="17.14.0", Directory.Packages.props 17.14.1, and the solution restores.
+  - docs: [nuget.md#convert-to-central-package-management](../../../docs/nuget.md#convert-to-central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **4.202** Clean-up: the sample restored again after the conversions (their edits were undone with the detours)
+  - Do: (`dotnet restore`)
+  - Expect: The solution restores; no Directory.Packages.props.
+- **4.23** shinobi.nuget.includePrerelease on: the solution's manager opens with Include prerelease ticked; off: unticked
+  - Do: Set **shinobi.nuget.includePrerelease** to true, run **.NET: Open NuGet Package Manager for Solution**; close it, set the setting to false, open it again.
+  - Expect: Include prerelease is ticked with the setting on and not ticked with it off.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **4.24** An old Serilog under Shop.Core's Packages: the row notes the newer version; Update... opens Shop.Core's manager on Updates at Serilog, again with it open
+  - Do: `dotnet add src/Shop.Core package Serilog --version 4.2.0`; expand **Shop.Core** > **Dependencies** > **Packages**; right-click **Serilog (4.2.0)** > **Update...**; click **Browse** in the manager, then **Update...** again.
+  - Expect: The row says "x.y.z available" (muted); the manager of Shop.Core opens on Updates with Serilog selected; the second Update... goes back there in the same tab.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **4.25** The solution's manager: "Transitive packages (N)" collapsed; opened, a transitive package says so and offers no uninstall
+  - Do: Run **.NET: Open NuGet Package Manager for Solution**; click **Transitive packages (N)**, then its first package.
+  - Expect: The section is collapsed at first and opens; the package's row says "Transitive, in N projects", its details "Only referenced through other packages", no Uninstall.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.26** Shop.Web's manager: a transitive package's version says "(transitive)", its hover what brings it in; Install makes it a top-level package
+  - Do: Right-click **Shop.Web** > **Manage NuGet Packages...**; **Installed**, open **Transitive packages**, click **Microsoft.Data.Sqlite.Core**; point at Shop.Web's version; **Install**.
+  - Expect: Shop.Web's version reads "x.y.z (transitive)"; the hover shows Shop.Web, Microsoft.EntityFrameworkCore.Sqlite and down to the package; Install writes a PackageReference into Shop.Web.csproj and the package moves to the top-level packages.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **4.27** An old Serilog in Shop.Core.csproj: no Problems entry for it; inside Include="" package ids from nuget.org are completed
+  - Do: Add `<PackageReference Include="Serilog" Version="4.1.0" />` to **Shop.Core.csproj**, open it; open **Problems**; replace `Serilog` by `Newtonsoft.Js` and press **Ctrl+Space**.
+  - Expect: Problems has no entry for Serilog; the completion lists Newtonsoft.Json.
+  - docs: [nuget.md#in-project-files](../../../docs/nuget.md#in-project-files)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **4.28** The NuGet manager's solution: Shop.Legacy (net472), other versions in Shop.Worker, old, vulnerable and deprecated packages in Shop.Core; restored
+  - Do: Add **Shop.Legacy** (net472, NETStandard.Library 1.6.1) to Contoso.slnx; give Shop.Worker Newtonsoft.Json 13.0.1, Serilog 4.1.0 and Microsoft.AspNetCore.TestHost 8.0.1; `dotnet add` Newtonsoft.Json 12.0.1, WindowsAzure.Storage 9.3.3, Serilog 4.2.0 and Microsoft.AspNetCore.TestHost 8.0.0 to Shop.Core; `dotnet restore`.
+  - Expect: The solution restores.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.29** The manager on Installed: authors, the vulnerable and deprecated labels and details, the Vulnerable and Deprecated filters, Updates, Refresh; no unsafe-eval
+  - Do: Run **.NET: Open NuGet Package Manager for Solution**, **Installed**; click **Newtonsoft.Json**, **WindowsAzure.Storage**; tick **Vulnerable**, then **Deprecated**; **Updates**; **Installed**, **Refresh**.
+  - Expect: Serilog shows its authors (no "by Unknown"); Newtonsoft.Json "vulnerable: high" with the advisory links, WindowsAzure.Storage "deprecated" naming the replacement; each filter narrows the list; Updates shows the labels; after Refresh they come back.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.30** The transitive System.Net.Http and System.Text.RegularExpressions of the net472 Shop.Legacy are labelled vulnerable
+  - Do: On **Installed**, open **Transitive packages**.
+  - Expect: System.Net.Http and System.Text.RegularExpressions 4.3.0 are listed with "vulnerable: high".
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.31** A long unbreakable description (Microsoft.AspNetCore.TestHost) keeps its row within the list, cut at two lines; also in a narrow window
+  - Do: On **Installed** and **Updates**, look at **Microsoft.AspNetCore.TestHost**; make the window 760 px wide and look again.
+  - Expect: Its row is not wider than the list (but for the id), the description at most two lines; in the narrow window the id and the description wrap within the row.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.32** In a short window the package list scrolls with the mouse wheel on Browse, Installed, Updates and Consolidate; the page stays
+  - Do: Make the window 520 px high; search **json** on **Browse**; on each tab turn the mouse wheel over the list.
+  - Expect: The list scrolls, the page does not.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.33** Install and Uninstall on Browse follow the ticked projects (#150); no content security policy error while the tree and the manager are used
+  - Do: Search **Humanizer.Core** on **Browse**, tick **Shop.Core**, **Install**; tick **Shop.Worker** too.
+  - Expect: Before: Install on, Uninstall off; installed: Update off, Uninstall on; with Shop.Worker: both on. No content security policy message in the console or the webviews (one made on purpose is heard).
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.34** Clean-up: Shop.Core, Shop.Worker and Contoso.slnx as in the sample, no Shop.Legacy; restored
+  - Do: (the sample as it was: the packages and Shop.Legacy taken out, `dotnet restore`)
+  - Expect: The solution restores.
+- **4.35** Package sources: PrivLib on two local feeds in the solution's nuget.config, a machine-wide config, the Sources tab on
+  - Do: Pack PrivLib 1.0.0 and 2.0.0 onto a local feed (Priv) and a copy of it (Mirror), add both to a **nuget.config** next to the solution; a machine-wide config with the source Machine (and a read-only Locked); set **shinobi.nuget.packageSources**.
+  - Expect: The user's NuGet.Config exists.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.36** The Sources tab: nuget.org with its file; disable and enable; Add to the solution's and the user's config; a duplicate and a bad address refused; Remove asks
+  - Do: Open the solution's NuGet manager, **Sources**: untick and tick **nuget.org**; Add **Feed** (the solution's nuget.config), **Mine** (Your NuGet.Config), Mine again, **Bad** (not a source); **Remove** Mine.
+  - Expect: nuget.org is listed with its file; `dotnet nuget list source` follows the tick and Browse's dropdown loses it; each Add writes its file and the row says where; the duplicate and the bad address show the problem; Remove asks, then edits the user's file only.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.37** Browse's Package source: All and the enabled sources; one feed finds what only it has, nuget.org does not, All does
+  - Do: On **Browse** type **PrivLib**, pick **Priv**, then **nuget.org**, then **All**.
+  - Expect: The dropdown lists All, Feed, Mirror, Priv and nuget.org; Priv finds PrivLib, nuget.org does not, All does.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.38** PrivLib 1.0.0 in Shop.Core: Updates and Installed by feed; a hidden tick still counts; Refresh shows a version published meanwhile; each feed offers its newest
+  - Do: `dotnet add` PrivLib 1.0.0 to Shop.Core; **Updates**, **Refresh**; filter by nuget.org, Priv, Mirror, All; **Installed** by nuget.org and Priv; on Updates tick PrivLib, filter nuget.org, **Select all** twice; pack 3.0.0, **Refresh**; filter Mirror, Priv.
+  - Expect: Updates offers PrivLib 2.0.0 and the filters narrow the list (nuget.org without it, Priv and Mirror only it); Installed keeps every package with the feed's versions; a hidden tick still counts on Update Selected; 3.0.0 shows after Refresh; Mirror offers 2.0.0, Priv 3.0.0.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.39** Installed's Version list is the chosen feed's; Update Selected with Mirror writes 2.0.0; Consolidate lists PrivLib under All and Priv, not nuget.org
+  - Do: On **Installed** select **PrivLib**, open its Version list with Mirror, Priv, nuget.org chosen; **Updates** with Mirror: tick PrivLib, **Update Selected**; `dotnet add` PrivLib 1.0.0 to Shop.Worker; **Consolidate** with All, Priv, nuget.org.
+  - Expect: Mirror 2.0.0/1.0.0, Priv 3.0.0/2.0.0/1.0.0, nuget.org only 1.0.0; Shop.Core gets PrivLib 2.0.0; Consolidate lists PrivLib under All and Priv only.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.40** Remove on the solution's source asks, then edits its nuget.config only
+  - Do: On **Sources**, **Remove** Feed, confirm.
+  - Expect: Feed leaves the solution's nuget.config only: Priv and Mirror stay, the user's file is untouched, the row goes.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.43** A source of the machine-wide config is listed with its file; Remove asks, then takes it out of that file only (#41)
+  - Do: On **Sources**, **Remove** Machine, confirm.
+  - Expect: Machine is listed with its machine-wide file and leaves it; no error; the solution's and the user's files are not touched.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.44** A source of a read-only machine-wide file: listed with it; Remove says it needs administrator rights and changes nothing (#41)
+  - Do: On **Sources**, **Remove** Locked, confirm.
+  - Expect: The note names Locked, its file and administrator rights; the file is unchanged, the source still listed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **4.41** Clean-up: no nuget.config, Sources setting or machine-wide config, the feeds stopped; Shop.Core and Shop.Worker as in the sample, restored
+  - Do: (the sample as it was: nuget.config, the setting and PrivLib gone, `dotnet restore`)
+  - Expect: The solution restores from nuget.org.
+- **4.42** With shinobi.nuget.packageSources off the manager has no Sources tab
+  - Do: Run **.NET: Open NuGet Package Manager for Solution** with the setting off.
+  - Expect: Browse, Installed, Updates, Consolidate; no Sources.
+  - docs: [settings.md](../../../docs/settings.md)
+- **4.45** .NET tools: demo-tool and demo-other packed onto a local feed that needs credentials, the repository's NuGet.Config and a manifest with demo-tool 1.0.0 (not restored); the window reloaded
+  - Do: Pack demo-tool (1.0.0, 1.1.0, 1.2.0-beta.1), demo-other and DemoLib onto a local feed that needs credentials; write the repository's **NuGet.Config** (only that feed, its credentials) and **.config/dotnet-tools.json** with demo-tool 1.0.0; **Developer: Reload Window**.
+  - Expect: Every package packs; the window comes back with the solution.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.46** After the reload one message names demo-tool as not restored; its Restore Tools restores it
+  - Do: Click **Restore Tools** in the message.
+  - Expect: The message names demo-tool; afterwards `dotnet demo-tool` runs.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.47** The solution's menu > Manage .NET Tools...: the manifest named, demo-tool the repository's with its command
+  - Do: Right-click **Contoso** > **Manage .NET Tools...**; click **demo-tool**.
+  - Expect: The menu has it right after Manage NuGet Packages...; Installed: Repository tools (1), Global tools (0); the manifest named; the details show `dotnet demo-tool`.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.48** The .NET Tools tab is readable in the dark, light and high contrast themes and with a black badge text (3:1 at least)
+  - Do: Switch the colour theme to Default Dark Modern, Default Light Modern, Default High Contrast, and Dark Modern with a black badge text; look at Installed and Browse.
+  - Expect: Every text has a contrast of at least 3:1.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.49** .NET Tools > Updates offers demo-tool 1.0.0 -> 1.1.0; Update writes 1.1.0 into the manifest
+  - Do: **Updates**, select **demo-tool**, **Update**.
+  - Expect: The manifest has 1.1.0; Updates says all tools are up to date.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.50** .NET Tools > Browse lists the feed's tools; Install for Global installs demo-tool into the HOME's tools; Uninstall removes it
+  - Do: **Browse**, select **demo-tool**, **Global (for me only)**, **Install**; **Installed**, select the global row, **Uninstall**.
+  - Expect: Browse lists it marked as installed for the repository; Installed shows both rows; the global one goes, the repository's stays.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.51** .NET Tools > Browse asks the private feed for tools only, with its credentials; a long description keeps the list in its column (#111)
+  - Do: Search **demo** on **Browse**, select **demo-tool**.
+  - Expect: demo-tool and demo-other, not DemoLib; the description; demo-other's long URL and author keep the list in its column, the details beside it.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.52** .NET Tools > Installed's filter: nothing matching empties the section; the description matches too
+  - Do: On **Installed** type **nothing-like-it**, then **local feed** in the filter.
+  - Expect: No tools in the tool manifest; then demo-tool.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.53** .NET Tools: the repository's demo-tool downgraded to 1.0.0 through the Version list, then uninstalled (the manifest stays)
+  - Do: On **Installed** select the repository's **demo-tool**, Version **1.0.0**, **Update**; then **Uninstall**.
+  - Expect: The manifest has 1.0.0, then no demo-tool; the section is empty.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.54** .NET Tools without a manifest: the header says so and names the folder; Install for the repository creates it with the version picked
+  - Do: Delete the manifest; on **Browse** select **demo-tool**, **Repository (tool manifest)**, Version **1.0.0**, **Install**; **Updates**, **Update**.
+  - Expect: The header says there are no tools yet and names the solution's folder; the manifest is created there with 1.0.0 and named in the header; `dotnet demo-tool` runs; Update writes 1.1.0.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.55** .NET Tools, global: Install of 1.0.0, Updates lists only the global row, Update to 1.1.0, a downgrade to 1.0.0, Uninstall
+  - Do: On **Browse**: demo-tool, **Global (for me only)**, Version **1.0.0**, **Install**; **Updates**, the global row, **Update**; **Installed**, Version **1.0.0**, **Update**; **Uninstall**.
+  - Expect: `dotnet tool list -g` follows each; the repository's stays 1.1.0; the global section ends empty.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.56** .NET Tools > Include prerelease: Updates offers 1.1.0 -> 1.2.0-beta.1 and the Version list has it only with it
+  - Do: On **Updates** tick **Include prerelease**, select demo-tool, open Version; untick it; on **Installed** open Version.
+  - Expect: Only with it: the update to 1.2.0-beta.1 and the prerelease in the list.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.57** .NET Tools: a failed install (the feed refuses the download) names the tool; Show Output opens the .NET Tools output with dotnet's message
+  - Do: Search **demo-other**, **Global (for me only)**, **Install** (the feed refuses its download); **Show Output**.
+  - Expect: "Installing demo-other failed."; nothing installed; the .NET Tools output names demo-other.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.58** .NET Tools: the header's manifest link opens dotnet-tools.json; Browse's Package source lists All and the feed
+  - Do: Click the manifest link in the header; back on the tab, open **Package source** on **Browse**, pick **local**.
+  - Expect: dotnet-tools.json opens in an editor; All and local are listed; with local the tools are listed.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.59** .NET Tools: a tool added to the manifest by hand shows in the header with Restore Tools, which restores it
+  - Do: Add demo-other 1.0.0 to dotnet-tools.json; click the header's **Restore Tools**.
+  - Expect: The header names demo-other as not restored, Installed marks it; afterwards `dotnet demo-other` runs and the header no longer names it.
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.60** .NET: Manage .NET Tools... and .NET: Restore Tools in the palette; without a manifest Restore Tools says there is none
+  - Do: Close the editors; run **.NET: Manage .NET Tools...**, **.NET: Restore Tools**; delete the manifest, **.NET: Restore Tools** again.
+  - Expect: The tab opens; "The .NET tools are restored."; then "There is no tool manifest (dotnet-tools.json) for this solution."
+  - docs: [dotnet-tools.md](../../../docs/dotnet-tools.md)
+- **4.61** Clean-up: the sample's tool manifest (dotnet-ef restored), no NuGet.Config, no global tools, the feed stopped
+  - Do: (the sample as it was: its dotnet-tools.json, no NuGet.Config, `dotnet tool restore`)
+  - Expect: dotnet-ef is restored.
 
 ### Chapter 5: Project settings
 
@@ -553,6 +723,11 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **5.23** Debug page: a profile typed in the page, renamed and deleted (with the page's own question) reaches launchSettings.json
   - Do: On Shop.Web's **Debug** page click **New profile**, type `Staging` and Enter; **Rename** it to `Qa`; **Delete** it and confirm in the page.
   - Expect: The list has http and https; Staging lands in launchSettings.json and is selected; renamed, the file has Qa and no Staging; deleted after the page asks, Qa is gone from the file and the list, http and https stay.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **5.24** Package page: Authors from a Directory.Build.props is read only, Inherited, with the file named; Override here and Clear
+  - Do: Add a Directory.Build.props with `<Authors>Contoso</Authors>`; open Shop.Web's **Properties** > **Package**; click **Override here** at Authors, then **Clear**.
+  - Expect: Authors shows "Contoso", read only, marked Inherited, with a button named Directory.Build.props; Override here adds `<Authors>Contoso</Authors>` to Shop.Web.csproj and the field becomes editable, Set here; Clear removes it and the field is Inherited again.
   - docs: [project-properties.md](../../../docs/project-properties.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **5.30** Setup for Project Properties: Multi (two frameworks) and Pinned (an SDK that is not installed) in Contoso.slnx
@@ -825,6 +1000,117 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **6.5** Clean-up: the peek and the editors closed, the Testing view collapsed
   - Do: (Escape; close the editors; the Testing view collapsed)
   - Expect: No editor is open.
+- **6.6** Run Test on single tests in the Testing view: one xUnit v2 test, one NUnit case; the others stay "not run"
+  - Do: Run **Test: Clear All Results**; in the Testing view click **Run Test** on Shop.Core.XUnit2Tests' NoDiscountBelowTen, then on one case of Shop.Core.NUnitTests' CountsQuantities.
+  - Expect: Each run gives only its test a result (passed); every other test stays "not run".
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.7** Run Tests in the Solution Explorer's menu of Shop.Core.XUnit2Tests: only its tests get results
+  - Do: Run **Test: Clear All Results**; right-click **Shop.Core.XUnit2Tests** in the Solution Explorer, **Run Tests**.
+  - Expect: Its tests get results (NoDiscountBelowTen passed, FailsOnPurpose failed); the other two projects' tests stay "not run".
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.8** A double-click on a failed test opens its file at the test's line
+  - Do: Double-click the failed **FailsOnPurpose** in the Testing view.
+  - Expect: Its file opens at the test's line.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.9** A test project mapped to Release in the Configuration Manager is built and run in Release (#148)
+  - Do: In the **Configuration Manager** set Shop.Core.XUnit2Tests to Release; delete its bin folder; **Run Tests** in its Solution Explorer menu.
+  - Expect: Contoso.slnx maps it to Release under Debug; its tests get results from a build in bin/Release, not bin/Debug.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.10** xUnit v3 theory rows: each [InlineData] row its own result; a [MemberData] theory one test that fails with its row's message
+  - Do: Add the project Rows.Tests (xUnit v3, a theory with three [InlineData] rows, one failing, and a [MemberData] theory) to Contoso.slnx; **Refresh Tests**; **Test: Run All Tests**.
+  - Expect: IsPositive lists its three rows: 1 and 2 passed, -3 failed with "-3 is not positive"; HasArea is one test, failed with "HasArea(shape: Shape -1): Shape -1 has no area".
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.11** A test project that does not build: errored, the compiler's error line in the message
+  - Do: Write a syntax error into tests/Shop.Core.Tests/Broken.cs; run **Test: Run All Tests**; click the message in **Test Results**.
+  - Expect: Shop.Core.Tests is errored; the message "Build failed" has the error line with its code (CS1001 or the like) and Broken.cs(3,n).
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.12** Cancel during a slow build stops dotnet build and the process tree under it; no test gets a result after it
+  - Do: Give Shop.Core.XUnit2Tests a target that sleeps 97 s before its build; **Test: Run All Tests**; while it sleeps, click **Cancel Test Run** in the Testing view.
+  - Expect: Within 10 s `dotnet build` and the sleep under it are gone, the run ends, no test gets a result after Cancel.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.13** Cancel of Run Tests from the Solution Explorer stops dotnet build too (#147)
+  - Do: With the slow target again, **Run Tests** in Shop.Core.XUnit2Tests' Solution Explorer menu; **Cancel Test Run** while it sleeps.
+  - Expect: The Testing view shows Cancel for that run; within 10 s the build and its sleep are gone; no test of the project gets a result.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.14** shinobi.tests.discoverAfterBuild on: after Build Solution the Testing view lists the tests
+  - Do: Set `shinobi.tests.discoverAfterBuild` to true; the test projects restored only (their bin deleted); **Ctrl+Shift+B**.
+  - Expect: The three test projects say "not built yet"; after the build their tests are discovered.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.15** shinobi.tests.discoverAfterBuild off: a build discovers nothing; Refresh Tests builds and discovers
+  - Do: Set `shinobi.tests.discoverAfterBuild` to false; the test projects restored only; **Ctrl+Shift+B**; then **Refresh Tests**.
+  - Expect: After the build they still say "not built yet"; the refresh builds and discovers them.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.16** Run All Tests on test projects that are restored only: built, run, the tree filled in
+  - Do: The test projects restored only (their bin deleted); **Test: Run All Tests**.
+  - Expect: They say "not built yet" with no tests listed; the run builds them, fills the tree: FailsOnPurpose failed in all three, RejectsZeroQuantity, NoDiscountBelowTen and SumsTheLines passed.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.20** Shop.Core.XUnit2Tests gets the folders Extra and More; Refresh Tests builds and discovers the test projects
+  - Do: Add Extra/ExtraTests.cs and More/MoreTests.cs to Shop.Core.XUnit2Tests; click **Refresh Tests**.
+  - Expect: The test projects are built and discovered: SumsTheLines (xUnit v3) and TenPercentFromTen (xUnit v2) among them.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.21** Microsoft.Testing.Platform: Debug Test from the gutter's menu stops at the breakpoint in SumsTheLines
+  - Do: Open Shop.Core.Tests/Orders/OrderTests.cs at line 13, **F9**; right-click SumsTheLines' test glyph in the gutter, **Debug Test**; **Continue**.
+  - Expect: The debugger stops at line 13 (SumsTheLines in the call stack, `order` in Variables); after Continue SumsTheLines passed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.22** VSTest: Debug Test from the Testing view's menu stops in both cases of the theory TenPercentFromTen
+  - Do: Open Shop.Core.XUnit2Tests/Pricing/BulkDiscountTests.cs at line 25, **F9**; right-click TenPercentFromTen in the Testing view, **Debug Test**; **Continue** at each stop.
+  - Expect: The debugger stops at line 25 (TenPercentFromTen, `quantity`) once per case; then it passed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.23** Debug Tests in the Solution Explorer's menu of Shop.Core.XUnit2Tests stops at the same breakpoint
+  - Do: Right-click **Shop.Core.XUnit2Tests** in the Solution Explorer, **Debug Tests**; **Continue** at each stop.
+  - Expect: It stops at TenPercentFromTen's breakpoint; after the run NoDiscountBelowTen passed and FailsOnPurpose failed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.24** Run Tests on a folder and a file in the Solution Explorer: only their tests get results
+  - Do: **Run Tests** in the Solution Explorer's menu of the folder Extra, the file MoreTests.cs, the folder Catalog and the file PriceCalculatorTests.cs (the results cleared before each).
+  - Expect: Each run gives its own tests results and no other test.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.25** Run Tests on the solution in the Solution Explorer: every project's tests get results
+  - Do: **Run Tests** in the solution's menu.
+  - Expect: Every test of the three projects has a result; FailsOnPurpose failed in each.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.26** Debug Tests on the folder Extra (VSTest) stops at its breakpoint; only its tests get results
+  - Do: A breakpoint in ExtraAdds (line 9); **Debug Tests** in the menu of the folder Extra; **Continue**.
+  - Expect: It stops at line 9 (`sum`); ExtraAdds passed; no test outside the folder ran.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.27** Debug Tests on the file ProductTests.cs (Microsoft.Testing.Platform) stops at its breakpoint; only its tests get results
+  - Do: A breakpoint in MapsToTheDto (line 13); **Debug Tests** in the menu of ProductTests.cs; **Continue**.
+  - Expect: It stops at line 13 (`this`); MapsToTheDto passed; no test outside the file ran.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.28** Debug Tests on the solution stops at TenPercentFromTen's breakpoint and runs every project to the end
+  - Do: **Debug Tests** in the solution's menu; **Continue** at each stop.
+  - Expect: It stops at TenPercentFromTen (line 25); every test of the three projects gets a result.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.29** Clean-up: no debug session, no breakpoint, Extra and More deleted
+  - Do: (Debug: Stop; Debug: Remove All Breakpoints; Extra and More deleted)
+  - Expect: Shop.Core.XUnit2Tests has its own tests only.
+- **6.40** Run settings: RunSettings/ with team.runsettings named in its Directory.Build.props; its four test projects discovered
+  - Do: Add RunSettings/ (A, B, C on net8.0, MR; Directory.Build.props with RunSettingsFilePath to team.runsettings) to Contoso.slnx; **Refresh Tests**.
+  - Expect: The tests of A, B, C and MR are listed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.41** Run All with the run settings: the parameter and the variable reach the tests; A and B run in parallel; no coverage warning
+  - Do: Run **Test: Run All Tests**; open the **Test Results** output.
+  - Expect: Param and Variable passed in A, B, C and MR; A's and B's 3 s sleeps ran at the same time (under 5.5 s for both); no warning about the coverage collector.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.42** Debug Test with the run settings: stops at a breakpoint in A (VSTest) and in MR (Microsoft.Testing.Platform)
+  - Do: A breakpoint in A's Param; **Debug Test** on it in the Testing view; **Continue**. The same in MR.
+  - Expect: The debugger stops at the breakpoint's line each time; the test passed after Continue.
+  - docs: [tests.md](../../../docs/tests.md)
+- **6.43** The run settings file renamed: the run says it can't be read and runs without it
+  - Do: Rename RunSettings/team.runsettings; **Test: Run All Tests**.
+  - Expect: Every test has a result; Param fails (no parameter), A's Sleeps passed; the output says the file can't be read and runs without it.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **6.44** Clean-up: RunSettings/ out of Contoso.slnx and deleted
+  - Do: (Contoso.slnx back as it was; RunSettings/ deleted)
+  - Expect: The Testing view lists Contoso's three test projects only.
 
 ### Chapter 7: Run and debug
 
@@ -1416,6 +1702,34 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 
 Each starts in a folder of its own (not this one).
 
+### NuGet vulnerabilities and transitive packages (Acme) (S-advisories)
+
+<a id="s-advisories"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: Acme restored; the feed stopped.
+
+- **S-advisories.1** Acme: a local feed with vulnerability data (a vulnerable Pkcs 9.0.11), five projects reaching it directly, through a package and through projects; the window reloaded
+  - Do: Pack a vulnerable Pkcs 9.0.11 and Acme.Security (depends on it) onto a local feed with vulnerability data; write **Acme.slnx** (Acme.App, Acme.Core, Acme.Direct, Acme.Other, Acme.Web) and a **nuget.config** naming only it; `dotnet restore`; **Developer: Reload Window**.
+  - Expect: Acme restores; the Solution Explorer shows it.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-advisories.2** The first open: the vulnerable Pkcs labelled, the Vulnerable filter, "9.0.11 (transitive)" with its hops per framework, red and bold versions
+  - Do: Open the solution's NuGet manager, **Installed**; tick **Vulnerable**, untick it; select **System.Security.Cryptography.Pkcs**, point at each project's version; open **Transitive packages**, select **Microsoft.NETCore.Platforms**.
+  - Expect: Pkcs "vulnerable: high"; the filter leaves Pkcs only; Acme.App, Acme.Core and Acme.Web say "9.0.11 (transitive)", Acme.Direct v9.0.11, Acme.Other Not installed; the hover says Loading... first, then the hops per framework; the versions red and bold with both severities; a transitive-only package has the short note.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-advisories.3** A slow feed after Refresh: the lists at once (#199), the labels from the last read, the buttons off; then the details; the hover box over the last row fits
+  - Do: (the feed answers after 15 s) **Refresh**, close the manager and open it again; select Pkcs; (the feed fast again) wait; point at Acme.Web's version.
+  - Expect: The installed lists show at once while the feed is held, the search box is ready, the labels show from the last read, the buttons are off; then the details come; the box over the last row is within the window, each hop on one line.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-advisories.4** The vulnerabilities after a change: the labels and the filter from the last read while the new one runs; with the network off Refresh and reopening keep them
+  - Do: (dotnet's vulnerability read held by the feed) reopen the manager, tick **Vulnerable**; (the network off) **Refresh**; reopen the manager.
+  - Expect: The labels show while the new read runs and the filter works; offline the labels stay after Refresh and after reopening.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-advisories.5** A new window with the network off: the lists from the restore, no labels, no error box but the note naming the feed
+  - Do: (the network off) **Developer: Reload Window**; open the solution's NuGet manager, **Installed**.
+  - Expect: Top-level packages (2) with Acme.Security and Pkcs; no "vulnerable" labels; the only box is the note that Local could not be reached.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-advisories.6** Clean-up: the network on again, the feed stopped
+  - Do: (the feed stopped)
+  - Expect: Nothing is left beside the workspace.
+
 ### Other project types (S-any-project-types)
 
 <a id="s-any-project-types"></a>Starts from a copy of `src/__fixtures__/any-project-types` in a folder named `AnyProjectTypes`, without its `.sln` (only the `.slnx`). Leaves: AnyProjectTypes as the fixture.
@@ -1566,6 +1880,83 @@ Each starts in a folder of its own (not this one).
   - Do: Click **Run Tests with Coverage**; fold the **Test Explorer** section; click into the editor.
   - Expect: The Test Coverage view lists Calculator.cs with its percentage; Add, Subtract and Multiply covered, Divide missed.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage), image: [coverage.png](../../../site/assets/images/coverage.png)
+- **S-code-coverage.6** Run All Tests with Coverage from the palette; a build clears it, a normal run does not bring it back
+  - Do: Run **Test: Run All Tests with Coverage**; then **Ctrl+Shift+B**; then **Test: Run All Tests**.
+  - Expect: The run ends with Calculator.cs marked; the build clears the marks; the normal run shows none.
+  - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-code-coverage.7** A Cobertura report a script writes into a new TestResults folder shows by itself
+  - Do: Write TestResults/a1b2/coverage.cobertura.xml (2 lines of Calculator.cs covered, 1 missed) from outside; and one of that name in Calc/.
+  - Expect: The editor shows 2 covered lines and 1 missed one; the Test Coverage view lists Calculator.cs at 66.67%; the file outside TestResults counts for nothing.
+  - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-code-coverage.8** Editing and saving keep the coverage; a file changed on disk clears it
+  - Do: Run **Test: Run All Tests with Coverage**; type a comment at the end of Calculator.cs and save; then change Calc/Excluded.cs from outside.
+  - Expect: The save keeps the marks; the change on disk (a pull) clears them.
+  - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+
+### Company feeds: tokens, variables, mapping, folders, credential plugins (S-company-feeds)
+
+<a id="s-company-feeds"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Feeds.slnx (App) in place of the sample; the feeds stopped.
+
+- **S-company-feeds.1** readme: a package README with a form, an input and a fixed overlay shows its text without them and posts nothing; a normal README keeps its image, table and code; Unload Project and Build write the solution filter into the private temp folder
+  - Do: Open the solution's NuGet manager, Browse **Newtonsoft.Json**, **README** (its README has a form and a fixed overlay); then **Serilog**'s README; close it, **Unload Project** on Shop.Worker, **Build** the solution.
+  - Expect: The README shows its text, no form, input or Send button, the overlay not fixed, nothing posted; Serilog's README keeps its image, table and code; the build gets a solution filter without Shop.Worker in the private temp folder (mode 700).
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.2** The sample replaced by Feeds.slnx (one project App); the window reloaded
+  - Do: Replace the folder's content with Feeds.slnx and App; **Developer: Reload Window**.
+  - Expect: The Solution Explorer shows Feeds with App.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-company-feeds.3** token: an expired token is explained; Enter New Token... saves the new one escaped (with & and <) and it works for Browse, restore, Installed and Updates; the commented token never goes out; a second visit comes from the cache; the cache and the log hold no token
+  - Do: A NuGet.Config with an expired token for Secret (an older one in an XML comment) and nuget.org by its V2 address; Browse **Secret**: "Secret.Lib"; **Enter New Token...**: me, `a&b<c`, **Save Here Anyway**; search again; `dotnet restore`; Installed, Updates; close and open the manager again.
+  - Expect: "Secret ... rejected its credentials"; the token saved as `a&amp;b&lt;c`; Secret.Lib found and offered in 2.0.0; the second visit asks the feed nothing; the cache files are named by hashes (mode 600 in a 700 folder); no log holds the token; the V2 address finds Newtonsoft.Json.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.4** token-variables (#159): %SHINOBI_TEST_PAT% and NuGetPackageSourceCredentials_EnvFeed (it wins over the file) are sent by dotnet and Browse; once rejected the messages name the variables, offer no Enter New Token... and the NuGet.Config keeps the reference
+  - Do: A NuGet.Config with ClearTextPassword `%SHINOBI_TEST_PAT%` for Secret and the file's own password for EnvFeed; SHINOBI_TEST_PAT and NuGetPackageSourceCredentials_EnvFeed given to VS Code and dotnet; `dotnet restore`; Browse each feed; then the feeds want other tokens: **Refresh**.
+  - Expect: Both feeds list their packages with the variables' values; rejected, the messages name SHINOBI_TEST_PAT and NuGetPackageSourceCredentials_EnvFeed without Enter New Token...; the NuGet.Config is as it was.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.5** mapping (nuget.org `*`, Local `Company.*` and `Newtonsoft.Json`): the details name the mapped source, the local Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0; a package no pattern matches gets the NU1100 note
+  - Do: A nuget.config with nuget.org and Local and a Package Source Mapping; Browse **Company.Core**, **Newtonsoft.Json**, **Serilog** (its versions); then map nuget.org to Serilog and Microsoft.* only: **Installed** > **Humanizer.Core**.
+  - Expect: "Package source mapping: Local" for Company.Core and Newtonsoft.Json (1.0.0, not 13.x), "nuget.org" for Serilog without 99.0.0; Humanizer.Core says no source is mapped (NU1100).
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.6** mapping with shinobi.nuget.packageSources off (#201): Company.Core's details still name its mapped source (Local)
+  - Do: The same mapped nuget.config, `shinobi.nuget.packageSources` off; Browse **Local**: **Company.Core**.
+  - Expect: "Package source mapping: Local".
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.7** folder: local folders as package sources (a relative packages/ in the <id>/<version>/ layout, a flat folder, a disabled one): Browse, details, icon and README from the package, Install and build, a pushed 1.1.0 in Updates; the Sources tab's Browse... and Add
+  - Do: A nuget.config with `packages` (relative), a flat folder and a disabled Archive; App's manager: Browse **Local** "Contoso", **Contoso.Local** (README), **Install**; `dotnet build`; `dotnet nuget push` 1.1.0 into packages; **Refresh**, **Updates**; Browse **All**; **Sources**: **Browse...** a folder, **Add** (the user's NuGet.Config), then to the solution's nuget.config.
+  - Expect: Contoso.Local from packages/ with its description, authors, icon and README; Install writes and restores it, the project builds; Updates offers 1.1.0; All lists Contoso.Flat, not Contoso.Archived; Add saves to the user's NuGet.Config, not the solution's; the second Add shows on the Sources tab.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.8** provider: the credential plugin has a session token: Browse lists the feed's package after the first 401 without a message, Installed and Updates work, dotnet restore gets the same token; no log holds it
+  - Do: No credentials in NuGet.Config; a credential plugin with a token in NUGET_PLUGIN_PATHS; Browse "Secret.Lib"; Installed; Updates; `dotnet restore --force`.
+  - Expect: Secret.Lib listed with the plugin's token, the plugin asked without prompting, no message; 2.0.0 offered; the restore signs in through the same plugin.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.9** sign in: the plugin signs in only when it may ask: the 401 message says to sign in and offers Sign In; Sign In shows the device code message (Copy Code and Open Browser), then Browse lists the package with the token
+  - Do: The plugin without a saved sign-in; Browse "Secret.Lib"; **Sign In** in the message.
+  - Expect: "Secret ... needs you to sign in" with Sign In; then the plugin's FAKE1234 message with Copy Code and Open Browser; "Signed in to 'Secret'"; Secret.Lib listed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.10** http feed: http://feed.test (through VS Code's http.proxy) wants Basic credentials, NuGet.Config has a ClearTextPassword and allowInsecureConnections: the extension sends none, the message says why, no plugin is asked
+  - Do: An http:// feed on another machine (http.proxy) with credentials in NuGet.Config; Browse "Secret.Lib".
+  - Expect: "'Secret' has credentials, but its URL is http://: they are not sent" (allowInsecureConnections, https) with Open NuGet.Config, no Sign In or Enter Token; the feed got no Authorization header from the extension.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.11** dpapi (Windows): `dotnet nuget update source --password` writes an encrypted Password; Browse sends it decrypted and lists the package, without a message; no log holds it
+  - Do: `dotnet nuget update source Secret --username me --password pat-from-dpapi`; Browse "Secret.Lib".
+  - Expect: NuGet.Config has an encrypted Password; Secret.Lib listed with Basic me:pat-from-dpapi; no message.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-company-feeds.12** Clean-up: the feeds stopped, their folders and the plugin gone
+  - Do: (the feeds stopped)
+  - Expect: Nothing is left beside the workspace.
 
 ### Configurations, platforms and frameworks (S-configurations)
 
@@ -1635,6 +2026,187 @@ Each starts in a folder of its own (not this one).
   - Do: Take x64 out of Sample.slnx (from outside).
   - Expect: The title says Release without a platform; the menu lists no platform.
   - docs: [building.md](../../../docs/building.md)
+
+### Central Package Management against a local feed (S-cpm)
+
+<a id="s-cpm"></a>Starts from the fixture `fixture:central-packages/cpm`. Leaves: Other/Other.slnx open in the Solution Explorer (Central.slnx's files as the check left them); the feed stopped.
+
+- **S-cpm.1** The local feed: one library packed under every id and version (Polly without 8.2.0 yet), its address in nuget.config; Central.slnx restored
+  - Do: Pack a library as Newtonsoft.Json 13.0.1-13.0.3, Serilog 3.1.1/4.0.0, Polly 8.0.0/8.1.0, Microsoft.SourceLink.GitHub 8.0.0, Humanizer.Core 2.14.1 and Serilog.Sinks.Console 3.1.1/4.0.0 onto a local feed; name it in **nuget.config**; `dotnet restore Central.slnx`.
+  - Expect: The solution restores from the feed.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.43** Consolidate's Package source filter with two feeds: filtered to Second only Polly shows; Select all ticks the shown package only; Consolidate changes Polly, not Newtonsoft.Json
+  - Do: Add a second feed with Polly 8.0.0/8.1.0; the solution's manager > **Consolidate**, **Package source filter**: **Second**, **Select all**; back to **All**; **Consolidate (1)**.
+  - Expect: Second shows only Polly; with All Newtonsoft.Json is not ticked; Legacy gets Polly 8.1.0, Newtonsoft.Json still needs consolidating (App v13.0.1, Override v13.0.2 (override)).
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.2** The solution's manager > Consolidate lists Newtonsoft.Json (App v13.0.1, Override v13.0.2 (override)) and Polly (App v8.1.0, Legacy v8.0.0), not Serilog
+  - Do: Open the solution's NuGet manager, **Consolidate**; select **Newtonsoft.Json**, then **Polly**.
+  - Expect: Newtonsoft.Json: App v13.0.1, Override v13.0.2 (override); Polly: App v8.1.0, Legacy v8.0.0; no Serilog.
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+- **S-cpm.3** Consolidate Newtonsoft.Json: the confirmation names 13.0.3 and the removed override; Cancel changes nothing; Consolidate asks once and writes 13.0.3
+  - Do: Tick **Newtonsoft.Json**, **Consolidate (1)**, **Cancel**; again, **Consolidate**.
+  - Expect: "Consolidate Newtonsoft.Json to 13.0.3?" names "Override: VersionOverride 13.0.2 removed"; Cancel writes nothing; then Directory.Packages.props has 13.0.3 and Override no VersionOverride.
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+- **S-cpm.4** Consolidate Polly: Legacy's Version becomes 8.1.0 (dotnet add package), Packages.Extra.props as it was; nothing left to consolidate
+  - Do: Tick **Polly**, **Consolidate (1)**.
+  - Expect: Legacy.csproj gets Version="8.1.0"; Packages.Extra.props unchanged; "No packages need consolidation".
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+- **S-cpm.5** Polly 8.2.0 published, Legacy back at 8.0.0: Refresh lists Polly again; Consolidate writes 8.2.0 into Packages.Extra.props and Legacy
+  - Do: Publish Polly 8.2.0 on the feed, set Legacy back to 8.0.0; **Refresh**; tick **Polly**, **Consolidate (1)**, **Consolidate**.
+  - Expect: The confirmation names Polly 8.2.0; Packages.Extra.props and Legacy get 8.2.0; Directory.Packages.props no Polly.
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+- **S-cpm.6** Clean-up: the cpm files as in the fixture again (after Consolidate), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.7** The tree shows the central, global and override versions; the solution's manager: no "Unknown", the global badge, the versions per project, Updates without SourceLink
+  - Do: Expand **App**, **Override**, **GlobalOnly** and **OptOut** > **Dependencies** > **Packages**; open the solution's NuGet manager: **Installed**, select **Newtonsoft.Json**; **Updates**.
+  - Expect: App: Newtonsoft.Json (13.0.1), Polly (8.1.0), Serilog (3.1.1), Microsoft.SourceLink.GitHub (8.0.0, global); Override (13.0.2, override); the manager says "Version set centrally in Directory.Packages.props, used by App."
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.8** App's manager: no Set for This Project Only for the global package, Set for This Project Only for Serilog writes VersionOverride without a question; Legacy's Polly says Update (#125)
+  - Do: App > **Manage NuGet Packages...** > **Installed**: select **Microsoft.SourceLink.GitHub**, then **Serilog**, version **4.0.0**, **Set for This Project Only**; Legacy's manager > **Polly**.
+  - Expect: The global package has no Set for This Project Only; App.csproj gets VersionOverride="4.0.0" without a question; Legacy's Polly: Update, disabled for the installed version, enabled for 8.2.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.9** A project the SDK cannot evaluate (Broken: an Import of a missing file): "version not known" for Serilog, no version of it in Updates
+  - Do: Add Broken (an `<Import>` of a missing file, Serilog) to Central.slnx; the solution's manager > **Installed** > **Serilog**; **Updates** > **Serilog**.
+  - Expect: Broken shows "version not known"; Updates still offers Serilog for App and OptOut.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.10** Update Selected of Serilog: each project evaluated at most once, App and OptOut once, after the restore; an edit by hand still updates the tree
+  - Do: The solution's manager > **Updates**: tick **Serilog**, **Update Selected (1)**; then set Serilog back to 3.1.1 in Directory.Packages.props by hand.
+  - Expect: The extension's log (debug) has one restore, then one evaluation of App and of OptOut; the tree shows Serilog (3.1.1) again.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.11** OptOut uses Newtonsoft.Json too; App's Updates: Update Selected with two central packages asks once and writes both
+  - Do: Give OptOut a PackageReference to Newtonsoft.Json; App > **Manage NuGet Packages...** > **Updates**: tick **Newtonsoft.Json** and **Serilog**, **Update Selected (2)**, **Update All Projects**.
+  - Expect: "Change the central versions of 2 packages?" names OptOut; Directory.Packages.props gets Serilog 4.0.0 and Newtonsoft.Json 13.0.3; OptOut no VersionOverride.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.12** Uninstall the global package on App: the question names App, GlobalOnly and Override; Remove from This Project Only writes GlobalPackageReference Remove into App.csproj only
+  - Do: App's manager > **Installed** > **Microsoft.SourceLink.GitHub** > **Uninstall**, **Remove from This Project Only**.
+  - Expect: "It applies to App, GlobalOnly, Override."; App.csproj gets `<GlobalPackageReference Remove="Microsoft.SourceLink.GitHub" />`, nothing else changes.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.13** Install of the global package on OptOut takes its opt-out back (the Remove item goes, no PackageReference)
+  - Do: OptOut's manager > **Browse** "SourceLink" > **Microsoft.SourceLink.GitHub** > **Install**.
+  - Expect: OptOut.csproj loses its GlobalPackageReference Remove and gets no PackageReference; the global package stays in Directory.Packages.props.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.14** Uninstall the global package on GlobalOnly, Remove for All Projects: Directory.Packages.props loses the GlobalPackageReference
+  - Do: GlobalOnly's manager > **Installed** > **Microsoft.SourceLink.GitHub** > **Uninstall**, **Remove for All Projects**.
+  - Expect: Directory.Packages.props has no GlobalPackageReference.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.15** Uninstall Polly from App asks whether to remove its unused PackageVersion; Cancel keeps it in Packages.Extra.props
+  - Do: App's manager > **Installed** > **Polly** > **Uninstall**; **Cancel** the question.
+  - Expect: "No project uses Polly any more. Remove its version from Packages.Extra.props?"; App.csproj loses Polly, Packages.Extra.props keeps it.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.16** Uninstall Serilog from OptOut (no question while App uses it), then from App: Remove takes its PackageVersion out of Directory.Packages.props
+  - Do: OptOut's manager > **Installed** > **Serilog** > **Uninstall**; then App's, **Remove**.
+  - Expect: No question for OptOut; for App "No project uses Serilog any more. Remove its version from Directory.Packages.props?"; the PackageVersion goes.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.17** Clean-up: the cpm files as in the fixture again (after the global package and Uninstall), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.18** Directory.Packages.props with a comment, a blank line and extra spaces: App and OptOut show Serilog (3.1.1)
+  - Do: Write Directory.Packages.props with a comment and a blank line; expand App's and OptOut's **Packages**.
+  - Expect: Both show Serilog (3.1.1).
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.19** App's manager: Serilog 4.0.0 > Update asks (names OptOut); Update All Projects changes only the version in Directory.Packages.props; both trees show 4.0.0
+  - Do: App's manager > **Installed** > **Serilog**, **4.0.0**, **Update**, **Update All Projects**.
+  - Expect: "Change Serilog to 4.0.0 for every project that uses it?" names OptOut; only the version changes (comment, blank line, spacing kept); App and OptOut show Serilog (4.0.0).
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.20** Serilog 3.1.1 > Update, Set for This Project Only from the confirmation: App.csproj gets VersionOverride="3.1.1", the central 4.0.0 and OptOut stay
+  - Do: App's manager > **Installed** > **Serilog**, **3.1.1**, **Update**, **Set for This Project Only**.
+  - Expect: App.csproj: VersionOverride="3.1.1"; the trees: App Serilog (3.1.1, override), OptOut Serilog (4.0.0).
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.21** Polly (from the imported Packages.Extra.props) to 8.2.0: changed in that file only; Legacy keeps its own 8.0.0
+  - Do: App's manager > **Installed** > **Polly**, **8.2.0**, **Update**.
+  - Expect: Packages.Extra.props gets Polly 8.2.0; Directory.Packages.props no Polly; Legacy keeps 8.0.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.22** Browse > Humanizer.Core > Install on GlobalOnly: a PackageReference without Version and a PackageVersion in Directory.Packages.props
+  - Do: GlobalOnly's manager > **Browse** "Humanizer" > **Humanizer.Core** > **Install**.
+  - Expect: GlobalOnly.csproj: `<PackageReference Include="Humanizer.Core" />`; Directory.Packages.props: its PackageVersion 2.14.1.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.23** The same on Legacy (CPM off): a PackageReference with a Version attribute; Directory.Packages.props keeps one Humanizer.Core
+  - Do: Legacy's manager > **Browse** "Humanizer" > **Humanizer.Core** > **Install**.
+  - Expect: Legacy.csproj: `<PackageReference Include="Humanizer.Core" Version="2.14.1" />`.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.24** Legacy (CPM off): Updates > Polly > 8.1.0 writes Version="8.1.0" without a question, 8.2.0 still offered; Uninstall of Humanizer.Core takes it out of Legacy only
+  - Do: Legacy's manager > **Updates** > **Polly**, **8.1.0**, **Update**; **Installed** > **Humanizer.Core** > **Uninstall**.
+  - Expect: Legacy.csproj gets Version="8.1.0", Updates still offers 8.2.0; Humanizer.Core leaves Legacy.csproj, GlobalOnly keeps it.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-cpm.25** The solution builds with what the manager wrote
+  - Do: `dotnet build Central.slnx`
+  - Expect: Build succeeded.
+- **S-cpm.26** Clean-up: the cpm files as in the fixture again (after install and update), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.27** A PackageReference from GlobalOnly/Directory.Build.props: no Set for This Project Only for Serilog on GlobalOnly, neither under Update nor in the confirmation; Cancel writes nothing
+  - Do: Add GlobalOnly/Directory.Build.props with Serilog; GlobalOnly's manager > **Installed** > **Serilog**, **4.0.0**, **Update**, **Cancel**.
+  - Expect: Only Update; the confirmation names App and OptOut and offers no Set for This Project Only; nothing is written.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.28** With a multi-targeted project in the solution, Uninstall of Polly from its last user App asks nothing; Packages.Extra.props keeps it
+  - Do: Make GlobalOnly multi-targeted (net8.0 and the app's framework); App's manager > **Installed** > **Polly** > **Uninstall**.
+  - Expect: App.csproj loses Polly; no question about the PackageVersion; Packages.Extra.props unchanged.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.29** Versions changed outside the editor (Directory.Packages.props, Packages.Extra.props) show in the tree and the open manager; Installed is current after Update Selected and Consolidate
+  - Do: Open the solution's manager on **Installed** > **Serilog**; write Serilog 4.0.0 into Directory.Packages.props and Polly 8.2.0 into Packages.Extra.props by hand; **Updates**: Newtonsoft.Json, **Update Selected**; **Consolidate**: Polly.
+  - Expect: The tree and the manager follow each edit; Installed shows App v13.0.3 and Legacy v8.2.0 at once.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.30** Directory.Packages.props importing a props file outside the opened folder: an edit of it shows when the manager's tab is clicked
+  - Do: Import ../shared/Packages.Shared.props (Polly 8.1.0) instead of Packages.Extra.props; the solution's manager > **Installed** > **Polly**; open App.csproj, set Polly 8.2.0 in the outside file, click the manager's tab.
+  - Expect: App v8.1.0, then v8.2.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.31** A Versions.props that defines <SerilogVersion> (Version="$(SerilogVersion)"): an edit shows in the tree and the manager
+  - Do: Import Versions.props (SerilogVersion 3.1.1) and write Version="$(SerilogVersion)"; then set 4.0.0 in Versions.props.
+  - Expect: App shows Serilog (3.1.1), then Serilog (4.0.0); the manager App v4.0.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.32** A self-closing Target before the items: Set for This Project Only, Remove Link and a drop of Legacy onto App's Dependencies edit App.csproj; the Target stays
+  - Do: Give App a `<Target Name="X" />` before its items and a linked Shared.cs; App's manager: **Serilog**, **4.0.0**, **Set for This Project Only**; Shared.cs > **Remove Link**; drag **Legacy** onto App's **Dependencies**.
+  - Expect: App.csproj gets VersionOverride="4.0.0", loses the Compile item (the file stays), gets a ProjectReference to Legacy; the Target stays where it was.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-cpm.33** Remove of a package under Central Package Management: Serilog from App asks nothing; from OptOut, its last user, asks whether to remove its PackageVersion; Remove takes it out
+  - Do: App > Dependencies > Packages > **Serilog** > **Remove**; then OptOut's Serilog > **Remove**, **Remove**.
+  - Expect: App loses Serilog, no question; for OptOut "No project uses Serilog any more. Remove its version from Directory.Packages.props?"; the PackageVersion and the PackageReference go.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-cpm.34** Clean-up: the cpm files as in the fixture again (after the tree's edits), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.35** A <SerilogVersion> property used by Serilog alone: Update Selected asks nothing and changes the property
+  - Do: Write `<SerilogVersion>3.1.1</SerilogVersion>` and Version="$(SerilogVersion)"; the solution's manager > **Updates**: tick **Serilog**, **Update Selected (1)**.
+  - Expect: No question; the property becomes 4.0.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.36** The property used by Serilog and Serilog.Sinks.Console (Override): App shows Serilog (3.1.1), Override Serilog.Sinks.Console (3.1.1)
+  - Do: Use `$(SerilogVersion)` for Serilog and Serilog.Sinks.Console (in Override); expand App's and Override's **Packages**.
+  - Expect: Serilog (3.1.1) and Serilog.Sinks.Console (3.1.1).
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.37** Update Selected of Serilog asks: Change SerilogVersion / Set Serilog Only, naming Serilog.Sinks.Console (used by Override); Cancel changes nothing
+  - Do: The solution's manager > **Updates**: tick **Serilog**, **Update Selected (1)**, **Cancel**.
+  - Expect: The question names "Serilog.Sinks.Console (used by Override)"; nothing changes.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.38** Change SerilogVersion edits only the property; the trees show Serilog (4.0.0) in App and Serilog.Sinks.Console (4.0.0) in Override
+  - Do: Again **Update Selected (1)**, **Change SerilogVersion**.
+  - Expect: `<SerilogVersion>4.0.0</SerilogVersion>`, nothing else; both packages show 4.0.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.39** Serilog 4.1.0 published: Updates offers v4.0.0 → v4.1.0; Set Serilog Only writes Version="4.1.0" on Serilog, the property and Serilog.Sinks.Console stay
+  - Do: Publish Serilog 4.1.0 on the feed; **Updates** > **Refresh**; **Update Selected (1)**, **Set Serilog Only**.
+  - Expect: Serilog gets Version="4.1.0"; `<SerilogVersion>4.0.0</SerilogVersion>` and Serilog.Sinks.Console stay.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.40** Clean-up: the cpm files as in the fixture again (after the version property), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.41** Open Solution... of Other/Other.slnx leaves no watcher of Central.slnx: edits of its Packages.Extra.props and Directory.Packages.props evaluate none of its projects
+  - Do: Edit Packages.Extra.props (Central.slnx's projects evaluated again); **.NET: Open Solution...** > **Browse...** > Other/Other.slnx; edit Packages.Extra.props and Directory.Packages.props again.
+  - Expect: The extension's log (debug) has no evaluation and no line of Central.slnx or its projects after the edits; the Solution Explorer shows Other.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-cpm.42** Clean-up: the feed stopped, its folder gone
+  - Do: (the feed stopped)
+  - Expect: Nothing is left beside the workspace.
 
 ### Where the console goes, with Microsoft's debugger (vsdbg) (S-debug-console)
 
@@ -2196,6 +2768,130 @@ Each starts in a folder of its own (not this one).
   - Do: (debugging stopped, the editors closed)
   - Expect: Nothing runs.
 
+### NuGet against local feeds (S-feeds)
+
+<a id="s-feeds"></a>Starts from the fixture `fixture:central-packages/cpm`. Leaves: Icons.slnx (App with Company.Icons and Public.Lib) in place of Central.slnx; the feeds stopped.
+
+- **S-feeds.1** The local feed: one library packed under every id and version, its address in nuget.config; Central.slnx restored
+  - Do: Pack a library as Newtonsoft.Json 13.0.1-13.0.3, Serilog 3.1.1/4.0.0, Polly 8.0.0-8.2.0, Microsoft.SourceLink.GitHub 8.0.0 and Humanizer.Core 2.14.1 onto a local feed; name it in **nuget.config**; `dotnet restore Central.slnx`.
+  - Expect: The solution restores from the feed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.2** Directory.Packages.props: Serilog 3.1.1 and Newtonsoft.Json 13.0.1 underlined (not the newest SourceLink); the hover names 4.0.0
+  - Do: Open **Directory.Packages.props**; point at **3.1.1**.
+  - Expect: Serilog 3.1.1 and Newtonsoft.Json 13.0.1 underlined, SourceLink 8.0.0 not; "Serilog 3.1.1 — 4.0.0 available" with Open in NuGet Package Manager.
+  - docs: [nuget.md#in-project-files](../../../docs/nuget.md#in-project-files)
+- **S-feeds.3** Directory.Packages.props: Ctrl+. offers the NuGet manager and Update to 4.0.0; the manager opens as the solution's on Updates at Serilog
+  - Do: In Directory.Packages.props put the cursor on **3.1.1**, press **Ctrl+.**, pick **Update Serilog in NuGet Package Manager...**.
+  - Expect: The solution's (Central) manager opens on Updates with Serilog selected.
+  - docs: [nuget.md#in-project-files](../../../docs/nuget.md#in-project-files)
+- **S-feeds.4** shinobi.nuget.checkForUpdates off: Legacy.csproj's underline goes; Directory.Packages.props opened afterwards has none, its hover no newer version
+  - Do: Open **Legacy.csproj**; set **shinobi.nuget.checkForUpdates** to false; open **Directory.Packages.props**, hover **3.1.1**.
+  - Expect: Polly 8.0.0 underlined, then not; no underline in Directory.Packages.props; the hover names Serilog without "available".
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-feeds.5** Block Updates on a central version asks (Cancel writes nothing), writes [3.1.1] with a lock; Allow Updates writes 3.1.1 back
+  - Do: Open the solution's NuGet manager, **Installed**, right-click **Serilog** > **Block Updates**, **Cancel**; again, **Block Updates**; select it; **Updates**; back on Installed right-click > **Allow Updates**.
+  - Expect: The question names App and OptOut; Directory.Packages.props gets Version="[3.1.1]", the row a lock whose tooltip names it, the details say it is blocked, Updates no longer lists Serilog; Allow Updates writes 3.1.1 and Updates lists it again.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.6** A central version written as a property: Block Updates writes [3.1.1] where the property is defined, Allow Updates 3.1.1
+  - Do: Write Serilog's version as `$(SerilogVersion)`; **Block Updates** on Serilog, then **Allow Updates**.
+  - Expect: <SerilogVersion>[3.1.1]</SerilogVersion>, the PackageVersion still names the property, a lock; then 3.1.1.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-feeds.7** A project without CPM (#79): its own Polly 8.0.0; Block Updates from Updates writes [8.0.0] without a question, Allow Updates 8.0.0
+  - Do: Right-click **Legacy** > **Manage NuGet Packages...**; **Updates**, right-click **Polly** > **Block Updates**; **Installed**, **Allow Updates**.
+  - Expect: Installed shows 8.0.0 (not the central 8.1.0); Updates offers 8.2.0; Legacy.csproj gets [8.0.0], no question; then 8.0.0 again.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.8** A VersionOverride: Block Updates writes VersionOverride="[13.0.2]", the central version stays; Allow Updates 13.0.2
+  - Do: Right-click **Override** > **Manage NuGet Packages...**; **Installed**, **Block Updates** on Newtonsoft.Json, then **Allow Updates**.
+  - Expect: Override.csproj gets VersionOverride="[13.0.2]", Directory.Packages.props keeps 13.0.1; a lock; then 13.0.2.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.9** The solution's manager: Block Updates on Polly writes the imported props file and Legacy; on the GlobalPackageReference it asks; the solution builds
+  - Do: In the solution's manager, **Block Updates** on **Polly**, then on **Microsoft.SourceLink.GitHub** (answer **Block Updates**); `dotnet build`.
+  - Expect: Packages.Extra.props [8.1.0], Legacy.csproj [8.0.0], nothing in Directory.Packages.props, a lock; the GlobalPackageReference [8.0.0] after a question naming App and GlobalOnly; the build succeeds.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-feeds.10** Update Selected skips the blocked Serilog and keeps Newtonsoft.Json inside its range [13.0.1,13.0.3); Polly goes to 8.2.0 where it is not blocked
+  - Do: Write Legacy's Polly as [8.0.0], Serilog as [3.1.1] and Newtonsoft.Json as [13.0.1,13.0.3); the solution's manager, **Updates**, select Newtonsoft.Json, open its Version list; **Select all**, **Update Selected (2)**, **Update All Projects**; `dotnet build`.
+  - Expect: Updates: Newtonsoft.Json (13.0.1 → 13.0.2, the details name the range, only 13.0.1 and 13.0.2 offered) and Polly, no Serilog; afterwards 13.0.2, Polly 8.2.0 in Packages.Extra.props, Serilog [3.1.1], Legacy [8.0.0]; the build succeeds.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-feeds.11** A multi-target project with a version per framework: Block Updates makes each exact ([8.0.0], [8.1.0]), Allow Updates writes both back
+  - Do: Make Legacy target net8.0 and the app's framework with Polly 8.0.0 and 8.1.0 in conditioned ItemGroups; Legacy's manager, **Block Updates** on Polly, then **Allow Updates**.
+  - Expect: Each reference keeps its own version, exact then plain again; no error message; a lock.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-feeds.12** Clean-up: the feed stopped, its folder gone
+  - Do: (the feed stopped)
+  - Expect: Nothing is left beside the workspace.
+- **S-feeds.13** Feeds.slnx (App with Secret.Lib 1.0.0) whose .nuget/NuGet.Config names a feed that needs credentials, as Visual Studio's layout; restored with --configfile; the window reloaded
+  - Do: Pack Secret.Lib 1.0.0 and 2.0.0 onto a feed that needs credentials; replace the solution by **Feeds.slnx** with App (Secret.Lib 1.0.0) and **.nuget/NuGet.Config** naming the feed with its credentials; `dotnet restore --configfile .nuget/NuGet.Config`; **Developer: Reload Window**.
+  - Expect: The restore with the config file works, as Visual Studio's would.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.14** .nuget/NuGet.Config: asked at open, Not Now moves nothing; the manager uses its feed and credentials; a failed build asks once
+  - Do: Answer **Not Now**; open the solution's NuGet manager: **Installed**, **Updates**, **Browse** with Company; delete App/obj and Secret.Lib from the packages folder, **Build** the solution twice.
+  - Expect: The question to move it comes at open; nothing moves; Secret.Lib is listed, 2.0.0 offered, found on Company, with the file's credentials; the first failed build asks to move it (NU1101), the second does not.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.15** After Not Now asked again at the next start; Copy writes nuget.config and keeps .nuget/NuGet.Config; dotnet restore then finds the feed
+  - Do: **Developer: Reload Window**; answer **Copy**; `dotnet restore`.
+  - Expect: Asked again; nuget.config written, .nuget/NuGet.Config kept; the restore finds the feed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.16** Without nuget.config asked again; Move leaves only nuget.config, with the feed and its credentials
+  - Do: Delete nuget.config; **Developer: Reload Window**; answer **Move**.
+  - Expect: Only nuget.config is left, with Company and its credentials.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.17** Never asked with a nuget.config next to the solution, nor with shinobi.solution.offerNugetConfigMove off; Don't Ask Again is remembered
+  - Do: Put .nuget/NuGet.Config back beside an empty nuget.config, reload; delete nuget.config and set **shinobi.solution.offerNugetConfigMove** to false, reload; set it back, reload, answer **Don't Ask Again**; reload.
+  - Expect: Not asked, not asked, asked, then not asked again.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-feeds.18** A V2 address of nuget.org in the solution's NuGet.Config: asked at open, Not Now changes nothing; asked again, Update writes the V3 address only
+  - Do: Write **NuGet.Config** with nuget.org at https://www.nuget.org/api/v2/ (with a comment and another feed); reload, **Not Now**; reload, **Update**.
+  - Expect: Asked both times; Not Now leaves the file; Update writes https://api.nuget.org/v3/index.json and nothing else.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.19** A V2 address only in the user's NuGet.Config is not offered (the file untouched); with shinobi.nuget.offerV3Migration off nothing is asked
+  - Do: Move the V2 address into the user's NuGet.Config, reload; put it back into the solution's with **shinobi.nuget.offerV3Migration** false, reload.
+  - Expect: Not asked either time; the user's file keeps its V2 address.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-feeds.20** https://www.nuget.org/api/v3/ is asked about too; Don't Ask Again is remembered at the next start, the file as it was
+  - Do: Write **nuget.config** with nuget.org at https://www.nuget.org/api/v3/; reload, **Don't Ask Again**; reload.
+  - Expect: Asked once, then not; the file keeps its address.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.21** Icons.slnx: Company.Icons from a company feed, Public.Lib from a nuget.org stand-in behind a proxy; restored through it; the window reloaded with http.proxy
+  - Do: Pack Company.Icons and Company.Other (icon and README inside) onto a company feed and Public.Lib onto a nuget.org stand-in; replace the solution by **Icons.slnx**; restore through the proxy; set **http.proxy**; reload.
+  - Expect: The restore gets each package from its feed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.22** #200: Company.Icons shows the icon and README in its package, Public.Lib nuget.org's icon, Company.Other (Browse) the icon of the package its feed serves; nothing of a Company package reaches nuget.org
+  - Do: Open the solution's NuGet manager, **Installed**; select **Company.Icons**, **README**; search **Company** on **Browse**.
+  - Expect: The icons (a data: URL for the company's, nuget.org's address for Public.Lib), the README from the package; Company.Other's icon read from the company feed's package; no icon, README or package request for a Company package at the nuget.org stand-in or in the window's requests.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.23** The same with a Package Source Mapping (nuget.org: Public.*, Company: Company.*): new feeds, restored through the proxy, the window reloaded
+  - Do: Add a **packageSourceMapping** to nuget.config (nuget.org: Public.*, Company: Company.*); restore; reload.
+  - Expect: The restore gets each package from its mapped feed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.24** #201: with the mapping the details are asked only from the mapped sources: nothing for a Company package reaches nuget.org; the details name the mapped source
+  - Do: Open the solution's NuGet manager: **Installed**, **Updates**, **Installed**, select **Company.Icons**.
+  - Expect: Company.Icons' details from Company, Public.Lib's from nuget.org; "Package source mapping: Company"; no request naming a Company package at the stand-in or in the window's.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds.25** Clean-up: http.proxy gone, the feeds and the proxy stopped, their folders gone
+  - Do: (the profile's settings as before, the feeds stopped)
+  - Expect: Nothing is left beside the workspace.
+
+### SemVer 2 versions from a nuget.org-like feed, VS Code in German at a repository root (S-feeds-german)
+
+<a id="s-feeds-german"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: repo with src/Feeds.slnx open; the feed stopped.
+
+- **S-feeds-german.1** The feed (as nuget.org: SemVer 2 versions hidden without semVerLevel=2.0.0) with Feed.Metadata, Feed.Prerelease and Feed.FourPart; src/Feeds.slnx restored from it
+  - Do: Pack Feed.Metadata 15.2.0/16.0.0+build.7, Feed.Prerelease 1.0.0-RC1/1.0.0-beta2 and Feed.FourPart 4.5.0/4.6.0.1-ci0042 onto a feed; name it in **src/nuget.config**; `dotnet restore`.
+  - Expect: The solution restores from the local feed.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds-german.2** In German, Open Solution... of src/Feeds.slnx: Updates offers Feed.Metadata 16.0.0 (build metadata) and no prerelease; Browse lists the feed; the long description with umlauts and CJK shows whole
+  - Do: Click **Open Solution...** in the empty Solution Explorer, pick **Feeds.slnx**; open the NuGet manager: **Updates**, **Installed**, **Browse** "Feed.", select **Feed.Metadata**.
+  - Expect: Updates offers Feed.Metadata 16.0.0 over 15.2.0, not Feed.Prerelease (1.0.0-RC1 to 1.0.0-beta2) nor Feed.FourPart (4.6.0.1-ci0042); the details show the description whole, without �; the feed was asked with semVerLevel=2.0.0.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-feeds-german.3** Clean-up: the feed stopped, its folder gone
+  - Do: (the feed stopped)
+  - Expect: Nothing is left beside the workspace.
+
 ### Finding and opening a solution (S-find)
 
 <a id="s-find"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: Start empty again (every step is a detour or works in a VS Code of its own).
@@ -2363,7 +3059,7 @@ Each starts in a folder of its own (not this one).
 
 ### A folder without a solution: the .http client and Endpoints Explorer; REST Client installed too (S-http-no-solution)
 
-<a id="s-http-no-solution"></a>Starts from the fixture `fixture:endpoints`. Leaves: calls.http sent once.
+<a id="s-http-no-solution"></a>Starts from the fixture `fixture:endpoints`. Leaves: calls.http sent once; big.http, cert-localhost.http and cert-other.http sent once each (their servers stopped).
 
 - **S-http-no-solution.1** The test server; calls.http with its address
   - Do: Serve requests locally; write calls.http with one request to it.
@@ -2380,6 +3076,14 @@ Each starts in a folder of its own (not this one).
 - **S-http-no-solution.4** Clean-up: the test server stopped
   - Do: Stop the local server.
   - Expect: Nothing listens on its port any more.
+- **S-http-no-solution.5** A response larger than 64 MB is cut there, and the response tab says so
+  - Do: Send big.http: a GET to a local server that streams 80 MB.
+  - Expect: The response tab shows 64 MB of it (67108864 bytes) and "Response larger than 64 MB, cut"; the rest is not read (the connection is closed).
+  - docs: [http-files.md#sending-a-request](../../../docs/http-files.md#sending-a-request)
+- **S-http-no-solution.6** A self-signed certificate: accepted for localhost only; another HTTPS host with it fails
+  - Do: Send cert-localhost.http (https://localhost with a self-signed certificate), then cert-other.http (the same server as https://[::ffff:127.0.0.1], an address the client does not treat as localhost).
+  - Expect: The localhost request is answered ("secure hello"); the other gets no answer: "No response: self-signed certificate".
+  - docs: [http-files.md#sending-a-request](../../../docs/http-files.md#sending-a-request)
 
 ### Inline values while debugging (the Open VSX C# extension) (S-inline-values)
 
@@ -2505,6 +3209,64 @@ Each starts in a folder of its own (not this one).
   - docs: [sync-namespaces.md](../../../docs/sync-namespaces.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 
+### .NET Framework projects (S-netfx)
+
+<a id="s-netfx"></a>Starts from the fixture `fixture:net-framework`. Leaves: NetFramework as the fixture (.slnx); the last step leaves NetFramework.sln open.
+
+- **S-netfx.1** net48 on the .slnx: the tree, Build, Select Framework, the NuGet manager installing and removing a package
+  - Do: Open Legacy.App > Dependencies > Packages and Multi.Lib; **Build** on the solution; **Select Framework**; **Manage NuGet Packages...** on Legacy.App: install Fx.Pkg from the local feed, then uninstall it.
+  - Expect: Program.cs, Newtonsoft.Json (13.0.3), Greeter.cs; the build writes Legacy.App.exe (net48) and Multi.Lib.dll for both frameworks; Select Framework lists net48 and netN.0; "Successfully installed Fx.Pkg" and "Successfully uninstalled", the PackageReference comes and goes.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.2** Outside Windows Set as Startup Project on net48 writes a Startup of the type mono
+  - Do: Right-click Legacy.App, **Set as Startup Project**.
+  - Expect: launch.json's Startup has the type mono and the program Legacy.App.exe.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.3** Windows: F5 on net48 with the clr debugger (Any CPU, x64, native packages; Prefer32Bit and x86 refused with our message)
+  - Do: Set Legacy.App as the startup project; a breakpoint in Program.cs; **F5** as it is, with PlatformTarget x64, with Microsoft.Data.Sqlite (native files), **Ctrl+F5**; then Prefer32Bit true and PlatformTarget x86.
+  - Expect: Startup has the type clr; F5 stops at the breakpoint in a 64-bit process each time (the native packages through bin/Debug/net48/win-x64); Ctrl+F5 runs the normal 32-bit build; Prefer32Bit and x86 say why instead of the debugger's "can only debug x64 processes".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.4** Linux: F5 and Ctrl+F5 on net48 under Mono with the profile; net48;netN.0 debugs netN.0; Select Framework > net48 back to Mono
+  - Do: Legacy.App (it writes started.json) with a launch profile (args, MARKER) as the startup project: **F5**, **Ctrl+F5**; write `<TargetFrameworks>net48;netN.0</TargetFrameworks>` into the open project, **F5**; **Select Framework** > net48, **F5**.
+  - Expect: F5 runs it under Mono in the debugger (Startup type mono) with the profile's args and MARKER, Ctrl+F5 without a debugger; with netN.0 Startup is coreclr and it runs on .NET N in the debugger; after Select Framework > net48 it is Mono again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.5** Windows: net472 test projects discovered, run, and debugged with the clr debugger
+  - Do: Add Fx/Fx.XUnit2 (xUnit v2) and Fx/Fx.XUnit3 (xUnit v3, net472) to the solution; **Refresh Tests**; **Run Tests**; a breakpoint in Fx2Adds and Fx3Adds, **Debug Test** on each.
+  - Expect: Every test is listed; the passing ones pass, the two FailsOnPurpose fail; the debugger stops at each breakpoint and the test passes after Continue.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.6** Linux and macOS with Mono: net472 test projects run through the Mono runner copy; Debug Test is refused
+  - Do: Add Fx/Fx.XUnit2 and Fx/Fx.XUnit3 (net472) to the solution; **Refresh Tests**; **Run Tests**; **Debug Test** on Fx2Adds and Fx3Adds.
+  - Expect: Every test is listed and run (FailsOnPurpose failed); vstest-mono-18.0.1 is in the extension's global storage, not in the shared temp folder; Debug Test says "Debugging .NET Framework tests is not supported outside Windows" and starts no session.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.7** A test project on net8.0;net9.0;net472: one item per framework, Run Test and Debug Test on one framework's test
+  - Do: Add Multi/UnitTests (xUnit v2, net8.0;net9.0;net472) to the solution; **Refresh Tests**; **Run Test** on Adds of net8.0; a breakpoint in it, **Debug Test**.
+  - Expect: UnitTests (net8.0), (net9.0) and (net472); a framework without its runtime says why; only Adds (net8.0) gets a result; the debugger stops at the breakpoint, Adds passed after Continue.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.8** net48 on the .sln: the tree, Build, Select Framework, the NuGet manager (NetFramework.sln instead of the .slnx)
+  - Do: Replace NetFramework.slnx with NetFramework.sln; **Developer: Reload Window**; then as on the .slnx.
+  - Expect: The same as on the .slnx.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+
+### .NET Framework without Mono Debug (S-netfx-no-mono)
+
+<a id="s-netfx-no-mono"></a>Starts from the fixture `fixture:net-framework`. Leaves: NetFramework with Mono Debug installed into the run's extensions folder.
+
+- **S-netfx-no-mono.1** Ctrl+F5 on net48 offers Mono Debug; Install downloads 0.16.3 from Open VSX and the program starts under Mono
+  - Do: Legacy.App as the startup project; **Ctrl+F5** in Program.cs; click **Install ms-vscode.mono-debug**.
+  - Expect: The offer "needs the Mono Debug extension (ms-vscode.mono-debug)"; "Downloading Mono Debug 0.16.3 from Open VSX..."; the extension is installed and the program runs under Mono without a debugger.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-netfx-no-mono.2** The Extensions view lists Mono Debug as installed
+  - Do: **Extensions: Show Installed Extensions**; search `@installed mono-debug`.
+  - Expect: Mono Debug is listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
 ### Odd characters in the workspace's path (S-odd-paths)
 
 <a id="s-odd-paths"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Contoso as "Contoso[old] {copy}.sln" in R&D/John's Projects/Prüfung-测试 [v2] {copy}.
@@ -2574,6 +3336,73 @@ Each starts in a folder of its own (not this one).
   - Expect: The mark goes to Shop.Worker, Shop.Web, back to Shop.Worker; without launch.json no project is marked.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 
+### The window offline; feeds that hang, answer slowly or refuse (S-offline)
+
+<a id="s-offline"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Offline.slnx (App with Feed.Lib 1.0.0) in place of the sample; the feeds stopped.
+
+- **S-offline.1** Contoso with a gRPC reference in Shop.Web, restored (dotnet has the network, the window not); every request of the window recorded from here on
+  - Do: Add `<Protobuf Include="Protos/greet.proto" GrpcServices="Client" />` and the proto file to Shop.Web; `dotnet restore Contoso.slnx`.
+  - Expect: The solution restores.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.2** The Solution Explorer loaded again while recorded: the codicon font is loaded, the chevrons show
+  - Do: Switch to the **Explorer** and back to the **Solution Explorer**; expand Shop.Core's Analyzers, Packages, Orders and Shop.Web's Connected Services, Properties, Pages.
+  - Expect: The codicon font is loaded; every row that opens shows its chevron.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.3** Seti: files show the theme's glyphs (its font loaded), the rows no theme covers VS Code's codicons
+  - Do: (`workbench.iconTheme`: Seti)
+  - Expect: .cs, .json and .cshtml files show Seti's glyphs; the solution, projects, Dependencies and the rest show codicons.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.4** Minimal (Visual Studio Code): files and folders show its pictures, from VS Code and not the internet; Properties is a folder there
+  - Do: Set `workbench.iconTheme` to **Minimal (Visual Studio Code)**.
+  - Expect: Folders and files show Minimal's pictures; the built-in rows keep their codicons.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.5** Default Light Modern: the built-in rows keep their codicons, each with a contrast of at least 3:1 to the side bar
+  - Do: Set `workbench.colorTheme` to **Default Light Modern**.
+  - Expect: The solution, projects, Dependencies and its categories, Properties, Connected Services, analyzers and gRPC references keep their icons, visible against the side bar.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.6** Default High Contrast: the built-in rows keep their codicons, each with a contrast of at least 3:1 to the side bar
+  - Do: Set `workbench.colorTheme` to **Default High Contrast**.
+  - Expect: The solution, projects, Dependencies and its categories, Properties, Connected Services, analyzers and gRPC references keep their icons, visible against the side bar.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.7** Nothing from the internet: the recording saw the Solution Explorer's webview load, no request of a webview left the machine, none went to api.iconify.design
+  - Do: (the window's requests since S-offline.1, recorded by VS Code's main process)
+  - Expect: No request of a webview goes to the internet; none to api.iconify.design.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-offline.8** The sample replaced by Offline.slnx (App with Feed.Lib 1.0.0); Feed.Lib 1.0.0/2.0.0 and Feed.Other 1.0.0 packed for the company feed
+  - Do: Replace the folder's content with Offline.slnx and App (Feed.Lib 1.0.0); pack Feed.Lib 1.0.0, 2.0.0 and Feed.Other 1.0.0.
+  - Expect: The packages are ready for the feeds of the next steps.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-offline.9** hang: the only feed never answers, the solution not restored: the tree and Installed at once (#199); one timeout, then the feed is named; Browse fails at once; Refresh brings everything back once the feed answers
+  - Do: Name a feed that accepts and never answers; open the solution (not restored) and its NuGet manager: **Installed**, **Updates**; wait; **Browse** "Feed"; let the feed answer, **Refresh** in the banner.
+  - Expect: Installed lists Feed.Lib with "Loading details...", Updates says "Checking 1 package source..."; after the timeout "Company did not answer within 30 s"; Browse fails at once with those words; after Refresh the lists and the search work.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-offline.10** slow: a feed that answers after 20 s is waited for, no problem shown; Browse finds its packages
+  - Do: Name a feed that answers after 20 s; open the NuGet manager; **Browse** "Feed".
+  - Expect: The lists come, no problem is named; Browse finds Feed.Other.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-offline.11** mixed: one feed answers 500, one is https on a port without TLS, one works: its packages are found, the two others named with the reason in words
+  - Do: Name a feed that answers 500 (Broken), the working feed by https (Mirror) and by http (Company); open the NuGet manager; **Browse** "Feed"; **Updates**.
+  - Expect: "Broken answered with an error (HTTP 500)", "Mirror TLS (https) failed: wrong version number", no word of Company; Feed.Other found, Feed.Lib 2.0.0 offered.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-offline.12** credentials: the feed refuses the extension's first two requests (401), then works: the 401 names the feed; Refresh brings complete lists, no problem stays
+  - Do: Name a feed that refuses the extension's first two requests; open the NuGet manager; **Refresh**; **Updates**.
+  - Expect: "'Company' needs credentials"; after Refresh no problem is named, Updates offers Feed.Lib 2.0.0.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-offline.13** install: the feed stops answering after the package was chosen: the tree answers meanwhile; Install ends with a message that says why; the manager is usable again
+  - Do: Browse **Feed.Other**, select it; the feed stops answering; **Install**.
+  - Expect: The tree answers; "Failed to install Feed.Other" names NU1301 or the time limit, not "Check logs"; Install or Uninstall works again.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-offline.14** cancel (#198): Install while the feed hangs: the manager's Cancel ends it at once and says so, the project file is as it was, no restore left running, the manager usable again
+  - Do: Browse **Feed.Other**, select it; the feed stops answering; **Install**; **Cancel** in the manager.
+  - Expect: "Installing Feed.Other was cancelled; the project files are as they were."; App.csproj as before; no failure reported.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-offline.15** Clean-up: the feeds stopped, their folder gone
+  - Do: (the feeds stopped)
+  - Expect: Nothing is left beside the workspace.
+
 ### The Open VSX C# extension (S-open-vsx-csharp)
 
 <a id="s-open-vsx-csharp"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built with the Open VSX C# extension, Order.cs as in the sample.
@@ -2637,6 +3466,54 @@ Each starts in a folder of its own (not this one).
 - **S-openapi.8** Clean-up: the local server stopped
   - Do: Stop serving the documents.
   - Expect: Nothing listens on the address any more.
+
+### The NuGet manager behind a proxy that wants a password (S-proxy)
+
+<a id="s-proxy"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Proxied (App with Proxy.Lib 1.0.0); the proxy and the feed stopped.
+
+- **S-proxy.1** The feed (feed.test, through the proxy only), the proxy on its port, the certificate authority (Linux); Proxied restored through the proxy; the window reloaded
+  - Do: Pack Proxy.Lib 1.0.0/2.0.0 and Proxy.Other 1.0.0 onto a feed named feed.test; start the proxy (user shinobi, password pr0xy); name the feed in **nuget.config**; `dotnet restore` with HTTP_PROXY; **Developer: Reload Window**.
+  - Expect: The solution restores through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-proxy.2** dotnet: `dotnet restore` without the proxy's credentials fails, with them in HTTP_PROXY it works, through the proxy
+  - Do: `dotnet restore --no-cache` with HTTP_PROXY=http://127.0.0.1:<port>, then with http://shinobi:pr0xy@127.0.0.1:<port>.
+  - Expect: Without the credentials the restore fails (407); with them it restores through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-proxy.3** http.proxy with the credentials, no proxy in the environment: Installed, Updates and Browse list the feed's packages through the proxy; Update's restore gets the proxy from the extension (#186)
+  - Do: With `http.proxy` = http://shinobi:pr0xy@127.0.0.1:<port>: open the solution's NuGet manager: **Installed**, **Updates**, **Browse** "Proxy"; **Updates** > **Proxy.Lib** > **2.0.0** > **Update**.
+  - Expect: Proxy.Lib on Installed, 2.0.0 on Updates, Proxy.Lib and Proxy.Other on Browse; every request of the extension went through the proxy with the credentials; App.csproj gets 2.0.0 and its restore fetches it through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-proxy.4** #188: the NuGet.Config clears nuget.org and lists the feed: the lists, the search and the details ask the feed only; no source left: Browse says so; nothing goes to nuget.org
+  - Do: Open the solution's NuGet manager (Installed, Updates, Browse "Proxy"), select **Proxy.Lib**; write a nuget.config with `<clear />` and no source; search again.
+  - Expect: The details of the internal package show; "No package source to search"; no request of the extension host or the window went to nuget.org.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-proxy.5** http.proxy without credentials, the https feed: VS Code asks for the proxy's credentials after the proxy refused a request; typed in, the lists work and the tunnels carry them
+  - Do: Set `http.proxy` to http://127.0.0.1:<port> (no credentials), name https://feed.test in nuget.config; **Developer: Reload Window**; type **shinobi** / **pr0xy** into VS Code's proxy login; open the NuGet manager.
+  - Expect: "Proxy Authentication Required" names the proxy; then Installed, Updates and Browse list the feed's packages, the tunnels to the feed carry the credentials.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-proxy.6** Clean-up: the proxy and the feed stopped, their folders gone
+  - Do: (the proxy and the feed stopped)
+  - Expect: Nothing is left beside the workspace.
+
+### The NuGet manager behind a proxy named in HTTP(S)_PROXY (S-proxy-env)
+
+<a id="s-proxy-env"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Proxied (App with Proxy.Lib 1.0.0); the proxy and the feed stopped.
+
+- **S-proxy-env.1** The feed (https://feed.test on Linux, http elsewhere) through the proxy only; Proxied restored through HTTP(S)_PROXY; the window reloaded
+  - Do: Pack Proxy.Lib 1.0.0/2.0.0 and Proxy.Other 1.0.0 onto a feed named feed.test (https with a certificate authority of the run on Linux); start the proxy; name the feed in **nuget.config**; `dotnet restore` with HTTP(S)_PROXY; **Developer: Reload Window**.
+  - Expect: The feed restores through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-proxy-env.2** HTTP(S)_PROXY with the credentials: Installed, Updates and Browse list the feed's packages through the proxy; Update's restore fetches 2.0.0 through it
+  - Do: Open the solution's NuGet manager: **Installed**, **Updates**, **Browse** "Proxy"; **Updates** > **Proxy.Lib** > **2.0.0** > **Update**.
+  - Expect: The lists show the feed's packages; the extension's requests went through the proxy; App.csproj gets 2.0.0 and its restore fetches it through the proxy.
+  - docs: [nuget.md](../../../docs/nuget.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-proxy-env.3** Clean-up: the proxy and the feed stopped, their folders gone
+  - Do: (the proxy and the feed stopped)
+  - Expect: Nothing is left beside the workspace.
 
 ### Reverse Engineer from a SQLite database (S-reverse-engineer)
 
@@ -3016,10 +3893,46 @@ Each starts in a folder of its own (not this one).
 
 <a id="s-test-frameworks"></a>Starts from a copy of `src/__fixtures__/test-frameworks` in a folder named `TestFrameworks`. Leaves: TestFrameworks built; MSTestMtp also targets net9.0 (or asks for .NET 99.0).
 
+- **S-test-frameworks.3** The three test projects are listed "not built yet"; Refresh Tests builds and discovers their tests
+  - Do: Open the **Testing** view; click **Refresh Tests**.
+  - Expect: MSTestMtp, MSTestVsTest and TUnitTests say "not built yet"; the refresh builds them and lists their three tests each.
+  - docs: [tests.md](../../../docs/tests.md)
 - **S-test-frameworks.1** The Testing view lists MSTestMtp, MSTestVsTest and TUnitTests (built)
   - Do: Run `dotnet build TestFrameworks.slnx`; open the **Testing** view.
   - Expect: The three test projects are listed.
   - docs: [tests.md](../../../docs/tests.md)
+- **S-test-frameworks.4** Run All Tests: two passed and one failed per project, the failure's message in Test Results; the estimate counts 9
+  - Do: Run **Test: Run All Tests**.
+  - Expect: The status bar counts the 9 tests and is gone at the end; MtpFailsOnPurpose, VsTestFailsOnPurpose and TUnitFailsOnPurpose failed with their messages, the other six passed.
+  - docs: [tests.md](../../../docs/tests.md)
+- **S-test-frameworks.5** The gutter: the class's glyph failed on its line, a test's glyph its own state; a click runs that test only
+  - Do: Open each project's CalculatorTests.cs; click the glyph of its first test in the gutter.
+  - Expect: The class's glyph shows failed, the test's passed; the click runs that one test (the estimate counts 1), the other results stay.
+  - docs: [tests.md](../../../docs/tests.md)
+- **S-test-frameworks.6** Run Test with Coverage of each project: Numbers/Calculator.cs shows the lines its tests cover
+  - Do: Right-click each project in the Testing view, **Run Test with Coverage**; open **Numbers/Calculator.cs**.
+  - Expect: Each run counts its 3 tests; MSTestMtp and TUnitTests cover 6 lines (Add and Subtract), MSTestVsTest 7 (Add and Divide without its b == 0 branch); the other lines are missed.
+  - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage)
+- **S-test-frameworks.7** A framework added to TargetFrameworks from outside comes as "not built yet"; taken out, it goes; nothing builds
+  - Do: Change MSTestMtp to `<TargetFrameworks>net8.0;netN.0</TargetFrameworks>` in another editor; then put it back.
+  - Expect: MSTestMtp (net8.0) "not built yet" beside MSTestMtp (netN.0), which keeps its tests; put back, MSTestMtp is one item again; nothing was built for net8.0.
+  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-test-frameworks.8** A project file MSBuild can't read: the item stays with its tests and says why; fixed, the message goes (#77)
+  - Do: Save MSTestMtp.csproj with `</PropertyGrup>` from another editor; then fix it.
+  - Expect: MSTestMtp says "The project file cannot be read:" with MSB4025 and keeps its tests; fixed, the message goes.
+  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-test-frameworks.9** A project added to the solution is listed once it gets a test package, its tests after a build; taken out, it goes
+  - Do: Add the library Extra to TestFrameworks.slnx; **Ctrl+Shift+B**; give it MSTest packages and a test; **Ctrl+Shift+B**; take it out of the solution.
+  - Expect: As a library Extra is not listed; with the test package it is listed "not built yet", after the build ExtraSaysHello shows; taken out of the solution, Extra goes.
+  - docs: [tests.md#when-the-testing-view-updates](../../../docs/tests.md#when-the-testing-view-updates)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-test-frameworks.10** A test project whose test packages come from tests/Directory.Build.props is a test project
+  - Do: Copy the test-build-props sample (src/Calc, tests/Calc.Tests naming only its framework, tests/Directory.Build.props with xunit) into BuildProps/ and add its projects to the solution; **Refresh Tests**; **Test: Run All Tests**.
+  - Expect: Calc.Tests is listed, the library Calc is not; the refresh discovers AddsTwoNumbers, which passes.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-test-frameworks.2** A framework whose runtime is missing: its item says so, not dotnet's output
   - Do: Add net9.0 to MSTestMtp's TargetFrameworks (from outside VS Code); click **Refresh Tests**.
   - Expect: MSTestMtp (net9.0) comes as "not built yet"; after the refresh it says "net9.0: the .NET 9.0 runtime is not installed".
