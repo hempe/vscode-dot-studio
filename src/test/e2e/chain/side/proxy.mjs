@@ -187,8 +187,13 @@ export default {
                 writeFileSync(settingsFile, JSON.stringify({ ...settings, 'http.proxy': proxyUrl(PORT, false) }, null, 2));
                 await L.runCommand(win, 'Developer: Reload Window');
                 await ctx.waitFor(async () => await win.locator('.monaco-workbench').count() > 0, 60);
-                // the tree loads the project: a request of the extension through the proxy
-                const login = await L.modal(win, 90);
+                // the first request through the proxy brings the login (the check's VS Code made one at its start); when none came by
+                // itself, the solution's NuGet manager makes one
+                let login = await L.modal(win, 20);
+                if (!login) {
+                    await L.runCommand(win, '.NET: Open NuGet Package Manager for Solution').catch(() => {});
+                    login = await L.modal(win, 70);
+                }
                 ctx.record('vs-code-asks-for-the-proxy', !!login && /Proxy Authentication Required/.test(login.text) && login.text.includes(`127.0.0.1:${proxy.port}`), login?.text);
                 ctx.record('after-the-proxy-refused-a-request', proxy.log.slice(before).some(r => !r.ok), JSON.stringify(proxy.log.slice(before, before + 5)));
                 if (login) {
