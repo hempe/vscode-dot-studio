@@ -1194,6 +1194,23 @@ Each starts in a folder of its own (not this one).
   - Expect: Move Down puts Geometry\Area.fs first and the build fails (Area.fs uses Shape); Alt+Up moves Types.fs back; Shapes.fs lands right below Types.fs, in the tree and in the project file.
   - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order), image: [fsharp-order.gif](../../../docs/images/fsharp-order.gif)
 
+### Inline values while debugging (the Open VSX C# extension) (S-inline-values)
+
+<a id="s-inline-values"></a>Starts from the fixture `fixture:refactorings`. Leaves: the refactorings fixture with Zoo.App a console app, an .editorconfig at the top and in Zoo.App.
+
+- **S-inline-values.1** Zoo.App built; the C# language server loaded the solution; a breakpoint on count++
+  - Do: Build **Zoo.App**; open **Program.cs**, **F9** on `count++;`.
+  - Expect: The C# server loaded the solution; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-inline-values.2** The values in the editor: by default, with debug.inlineValues on and off, and with shinobi.debug.inlineValues off
+  - Do: **Debug: Select and Start Debugging** > **Inline**, four times: with the default settings, `debug.inlineValues` on, off, and `shinobi.debug.inlineValues` off; **F10** at the stop.
+  - Expect: By default count = 41, name = "zebra" and args at the stop, count = 42 after F10, each once; on: once, not twice; off: nothing; ours off: nothing.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-inline-values.3** A new .editorconfig brings the hint once per window; Restart Language Server restarts the C# server
+  - Do: Write an **.editorconfig** next to the solution; click **Restart Language Server**; write another in Zoo.App.
+  - Expect: "Configure severity in Ctrl+. works again after the C# language server restarts." with Restart Language Server, which loads the solution again; the second file brings no hint.
+  - docs: [code-analysis.md](../../../docs/code-analysis.md)
+
 ### Microsoft's C# extension (S-microsoft-csharp)
 
 <a id="s-microsoft-csharp"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built with Microsoft's C# extension, Order.cs as in the sample.
