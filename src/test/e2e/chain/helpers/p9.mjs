@@ -203,18 +203,18 @@ export const responseTabText = async (win, source) => (await win.locator('.edito
  * Opens the workspace file `name` by its full path in Quick Open; true once its tab is the active one. A file written just before: Quick
  * Open's file search may not know it yet ("No matching results" for big.http in the full web lane on Linux, P9-fix run 1, and for big.http
  * and cert-localhost.http on Windows), so its full path is typed: Quick Open looks an absolute path up on disk, not in its index. And Quick
- * Open can close under the click: in a window just started the Solution Explorer's webview takes the focus once it has loaded (web lane
- * on Linux, CI 51822019723, S-http-no-solution.2: the row matched, then locator.click waited 30 s for a row that was gone). So the row is
- * clicked with a short timeout and the whole is tried again (at most `attempts` times) until the file's tab is active.
+ * Open may not open or close again: in a window just started the Solution Explorer's webview takes the focus once it has loaded, and
+ * Ctrl+P then goes into the webview (web lane on Linux, CI 51822019723 and locally, S-http-no-solution.2: its row focused, no Quick Open,
+ * locator.click waited 30 s). So it is opened by lib openQuickInput (the focus freed by a real click first), the row is clicked with a
+ * short timeout, and the whole is tried again (at most `attempts` times) until the file's tab is active.
  */
 export async function openFile(ctx, name, attempts = 3) {
     const { win, L } = ctx;
     const pattern = new RegExp(`^${name.replace(/\./g, '\\.')}\\b`);
     const active = () => win.locator('.tab.active', { hasText: name }).count().then(n => n > 0, () => false);
     for (let attempt = 1; attempt <= attempts; attempt++) {
-        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
-        await win.keyboard.press('Control+p');
-        const widget = await L.quickInput(win, 10);
+        // lib openQuickInput: the focus out of a webview first, by a real click (the key went into the Solution Explorer otherwise)
+        const widget = await L.openQuickInput(win, 'Control+p').catch(() => undefined);
         if (widget) {
             await win.keyboard.type(ctx.at(name));
             let index = -1;
