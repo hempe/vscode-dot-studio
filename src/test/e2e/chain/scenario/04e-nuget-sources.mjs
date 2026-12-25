@@ -9,6 +9,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync }
 import { join } from 'node:path';
 import { fresh, recorded, sampleText, tfm } from '../steps-lib.mjs';
 import { machineWideRoot, removeWhenFree, runWith, writeWhenFree } from '../helpers/p4.mjs';
+import { chainNuGetPackages } from '../runner/fixtures.mjs';
 
 const SETTINGS = '.vscode/settings.json';
 const SHOP_CORE = 'src/Shop.Core/Shop.Core.csproj';
@@ -69,6 +70,8 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 const p = paths(ctx);
+                // (PrivLib of an earlier run out of the packages folder the runs share: its 3.0.0 is packed by 4.38)
+                await removeWhenFree(ctx, join(chainNuGetPackages(), 'privlib'));
                 for (const dir of [p.feed, p.lib, p.localFeed, p.other, p.machineSource]) mkdirSync(dir, { recursive: true });
                 writeFileSync(join(p.lib, 'PrivLib.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${tfm()}</TargetFramework><Authors>Me</Authors></PropertyGroup></Project>`);
                 writeFileSync(join(p.lib, 'C.cs'), 'public class C {}');
@@ -362,7 +365,9 @@ export default {
                 ctx.record('remove-on-it-asks-first', !!askedMachine && /Machine/.test(askedMachine.text), askedMachine?.text);
                 await askedMachine?.press('Remove');
                 ctx.record('and-then-removes-it-from-that-file', await until(() => !/key="Machine"/.test(read(p.machineConfig)), 15), read(p.machineConfig));
-                ctx.record('its-row-is-gone-no-error', await until(async () => await named('Machine').count() === 0, 15) && await manager.getByRole('alert').count() === 0, (await body()).slice(0, 600));
+                // (1.9's note that a source could not be read, nuget.org not answering for a moment, is an alert too: not an error of the Remove)
+                const errors = async () => (await manager.getByRole('alert').allInnerTexts()).filter(text => !/^Some package sources could not be read/.test(text.trim()));
+                ctx.record('its-row-is-gone-no-error', await until(async () => await named('Machine').count() === 0, 15) && (await errors()).length === 0, `${JSON.stringify(await errors())} ${(await body()).slice(0, 600)}`);
                 ctx.record('the-solution-and-the-user-files-are-not-touched-by-it', read(p.solutionConfig) === solutionBefore && read(p.userConfig) === userBefore, `${read(p.solutionConfig)}\n${read(p.userConfig)}`);
             },
             expect: recorded(['the-machine-wide-source-is-listed', 'and-its-row-names-the-machine-wide-file', 'remove-on-it-asks-first', 'and-then-removes-it-from-that-file',
@@ -382,7 +387,7 @@ export default {
                 ctx.record('a-source-of-a-read-only-machine-wide-file-is-listed-with-it', await until(async () => /Config[\\/]Locked\.config/.test(await named('Locked').innerText({ timeout: 1000 }).catch(() => '')), 15), (await body()).slice(0, 600));
                 await named('Locked').getByRole('button', { name: 'Remove' }).click();
                 await (await L.modal(win))?.press('Remove');
-                ctx.record('remove-says-that-it-needs-administrator-rights', await until(async () => /Locked[\s\S]*Locked\.config[\s\S]*administrator/.test(await manager.getByRole('alert').innerText({ timeout: 1000 }).catch(() => '')), 15), (await body()).slice(0, 600));
+                ctx.record('remove-says-that-it-needs-administrator-rights', await until(async () => /Locked[\s\S]*Locked\.config[\s\S]*administrator/.test((await manager.getByRole('alert').allInnerTexts()).join(' | ')), 15), (await body()).slice(0, 600));
                 ctx.record('the-read-only-file-is-unchanged-and-the-source-still-listed', read(p.lockedConfig) === locked && await named('Locked').count() > 0);
             },
             expect: recorded(['a-source-of-a-read-only-machine-wide-file-is-listed-with-it', 'remove-says-that-it-needs-administrator-rights', 'the-read-only-file-is-unchanged-and-the-source-still-listed']),

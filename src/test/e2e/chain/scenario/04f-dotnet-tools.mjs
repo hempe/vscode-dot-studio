@@ -9,6 +9,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { fresh, recorded, runIn, sampleText, tfm } from '../steps-lib.mjs';
 import { removeWhenFree, writeWhenFree } from '../helpers/p4.mjs';
+import { chainNuGetPackages } from '../runner/fixtures.mjs';
+
+/** The step's own packages out of the packages folder the runs share: a tool restored by an earlier run counts as restored (4.46 asks nothing) */
+const forgetOwnPackages = async ctx => { for (const id of ['demo-tool', 'demo-other', 'demolib']) await removeWhenFree(ctx, join(chainNuGetPackages(), id)); };
 
 const MANIFEST = '.config/dotnet-tools.json';
 const credentials = `Basic ${Buffer.from('me:tools-token').toString('base64')}`;
@@ -69,6 +73,7 @@ export default {
             run: async ctx => {
                 const { win, L } = ctx;
                 await fresh(ctx);
+                await forgetOwnPackages(ctx);
                 const work = ctx.at('..', 'p4-tools');
                 const feedDir = join(work, 'feed');
                 mkdirSync(feedDir, { recursive: true });
@@ -563,6 +568,7 @@ export default {
                 for (const id of ['demo-tool', 'demo-other']) if (existsSync(join(k.home, '.dotnet', 'tools', process.platform === 'win32' ? `${id}.exe` : id))) await k.dotnet('tool', 'uninstall', '-g', id);
                 ctx.state.tools?.feed?.close();
                 await removeWhenFree(ctx, ctx.at('..', 'p4-tools'));
+                await forgetOwnPackages(ctx);
                 ctx.state.toolRestore = await runIn(ctx, 'dotnet', ['tool', 'restore'], { seconds: 300 });
             },
             expect: [{

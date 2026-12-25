@@ -249,7 +249,7 @@ export default {
             expect: recorded(['row-not-wider-than-the-list', 'narrow-window-wraps-within-the-row']),
         },
         {
-            id: '4.32', title: 'In a short window the package list scrolls with the mouse wheel on Browse, Installed, Updates and Consolidate; the page stays', budget: 300,
+            id: '4.32', title: 'In a short window the package list scrolls with the mouse wheel on Browse, Installed, Updates and Consolidate; the page stays', budget: 480,
             tour: { do: 'Make the window 520 px high; search **json** on **Browse**; on each tab turn the mouse wheel over the list.', expect: 'The list scrolls, the page does not.', doc: 'docs/nuget.md' },
             run: async ctx => {
                 const { win } = ctx;
@@ -260,7 +260,12 @@ export default {
                 try {
                     await setWindowSize(ctx, 1200, 520);
                     await ctx.waitFor(async () => (await windowSize(ctx))[1] === 520, 5, 200);
-                    await search(win, manager, 'json');
+                    // nuget.org not answering within 30 s now and then ("Search failed", Browse (0)): searched again, up to three times
+                    for (let attempt = 0; attempt < 3; attempt++) {
+                        await search(win, manager, 'json');
+                        if (await ctx.waitFor(async () => await manager.locator('[role=option]').count() > 0, 45)) break;
+                        ctx.note(`Browse found nothing for json (${attempt + 1}): ${(await bodyText(manager)).slice(0, 200)}`);
+                    }
                     for (const tab of ['Browse', 'Installed', 'Updates', 'Consolidate']) {
                         if (tab !== 'Browse') await openTab(win, manager, tab);
                         const row = manager.locator('[role=option]').first();
