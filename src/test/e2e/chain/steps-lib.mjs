@@ -55,16 +55,12 @@ export async function openToSrc(ctx, tree, root = 'Contoso') {
 
 /**
  * The focus back in the workbench when a webview tab holds it (found by P6: once a Properties webview has the focus, Ctrl+Shift+P no
- * longer reaches the workbench, so every palette command after it timed out, CI 51715702485 5.3-5.10): the side bar's pane header takes
- * it, else the active activity bar item, else a click on the active tab. Does nothing while the workbench has the focus.
+ * longer reaches the workbench, so every palette command after it timed out, CI 51715702485 5.3-5.10): a click on an empty spot of the
+ * status bar takes it (L.freeFocus). Does nothing while the workbench has the focus. L.runCommand and L.openQuickInput do this too.
  */
 export async function unstick(ctx) {
-    const lost = () => ctx.win.evaluate(() => document.activeElement === document.body || document.activeElement?.tagName === 'IFRAME' || !!document.activeElement?.closest('.webview')).catch(() => true);
-    if (!await lost()) return;
-    const header = ctx.win.locator('.part.sidebar .pane-header').first();
-    if (await header.isVisible().catch(() => false)) await header.focus().catch(() => {});
-    if (await lost()) await ctx.win.locator('.part.activitybar .action-item.checked a, .part.activitybar .action-item.checked .action-label').first().focus().catch(() => {});
-    if (await lost()) await ctx.win.locator('.tabs-container .tab.active').first().click().catch(() => {});
+    // a real click (lib/workbench.mjs freeFocus): on Windows a focus() in the workbench left the keyboard in the webview (CI 51767174280)
+    if (await ctx.L.focusInWebview(ctx.win)) await ctx.L.freeFocus(ctx.win);
 }
 
 /**
@@ -90,8 +86,7 @@ export async function fresh(ctx) {
 export async function quickOpen(ctx, path) {
     const { win, L } = ctx;
     const name = path.split('/').pop();
-    await win.keyboard.press('Control+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+    await L.openQuickInput(win, 'Control+p');
     await win.keyboard.type(path);
     await L.pickQuick(win, new RegExp(`^${escapeRegExp(name)}\\b`), 15);
     const active = () => win.locator('.tabs-container .tab.active .label-name').first().textContent().then(t => t.trim(), () => '');

@@ -37,13 +37,9 @@ export const dirty = async (ctx, name) => /\bdirty\b/.test(await tab(ctx, name).
  * Ctrl+Shift+P reaches nothing (the old checks' palette helper clicked the active tab then); the active tab takes it
  */
 export async function unstick(ctx) {
-    const lost = () => ctx.win.evaluate(() => document.activeElement === document.body || document.activeElement?.tagName === 'IFRAME' || !!document.activeElement?.closest('.webview')).catch(() => true);
-    if (!await lost()) return;
-    // a click on the active tab gives the focus back to the webview of a webview tab: the side bar's pane header takes it instead
-    const header = ctx.win.locator('.part.sidebar .pane-header').first();
-    if (await header.isVisible().catch(() => false)) await header.focus().catch(() => {});
-    if (await lost()) await ctx.win.locator('.part.activitybar .action-item.checked a, .part.activitybar .action-item.checked .action-label').first().focus().catch(() => {});
-    if (await lost()) await ctx.win.locator('.tabs-container .tab.active').first().click().catch(() => {});
+    // a click on the active tab gives the focus back to the webview of a webview tab, and a focus() in the workbench left the keyboard in
+    // the webview on Windows (CI 51767174280): a real click on an empty spot of the status bar (lib/workbench.mjs freeFocus)
+    if (await ctx.L.focusInWebview(ctx.win)) await ctx.L.freeFocus(ctx.win);
 }
 /** A palette command, the focus brought back to the workbench first (unstick), tried again when the palette did not open */
 export async function command(ctx, title) {

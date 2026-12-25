@@ -103,8 +103,7 @@ export default {
             run: async ctx => {
                 const { frame } = await propertiesOf(ctx, 'Build');
                 // the project file in an editor of the same group, then back to the Properties tab
-                await ctx.win.keyboard.press('Control+p');
-                await ctx.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+                await ctx.L.openQuickInput(ctx.win, 'Control+p');
                 await ctx.win.keyboard.type('Shop.Web.csproj');
                 await ctx.win.locator('.quick-input-list .monaco-list-row').filter({ hasText: 'Shop.Web.csproj' }).first().waitFor({ timeout: 10000 });
                 await ctx.win.keyboard.press('Enter');
