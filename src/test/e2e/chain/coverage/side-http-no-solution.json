@@ -1,0 +1,7 @@
+{
+  "http-client:the hint says REST Client is installed too and how to turn it off": "step:S-http-no-solution.2/the-hint-says-rest-client-is",
+  "http-client:Show REST Client opens its page": "step:S-http-no-solution.2/show-rest-client-opens-its-page",
+  "http-client:the hint has gone": "step:S-http-no-solution.2/the-hint-has-gone",
+  "http-client:without a solution: the request is sent": "step:S-http-no-solution.3/without-a-solution-the-request-is",
+  "http-client:without a solution: Endpoints Explorer lists the workspace's web project": "step:S-http-no-solution.3/without-a-solution-endpoints-explorer-lists"
+}

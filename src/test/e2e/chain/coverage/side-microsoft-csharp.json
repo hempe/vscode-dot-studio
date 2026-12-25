@@ -1,0 +1,62 @@
+{
+  "lib-error-list-live:the C# language server loaded the solution": [
+    "step:S-microsoft-csharp.1/solution-loaded",
+    "step:S-open-vsx-csharp.1/solution-loaded"
+  ],
+  "lib-error-list-live:after the build: CS0168 and CS8602": [
+    "step:S-microsoft-csharp.2/two-warnings",
+    "step:S-open-vsx-csharp.2/two-warnings"
+  ],
+  "lib-error-list-live:the tree marks Order.cs": [
+    "step:S-microsoft-csharp.2/tree-marks-order",
+    "step:S-open-vsx-csharp.2/tree-marks-order"
+  ],
+  "lib-error-list-live:opened: CS0168 is still listed (the language server reports it too)": [
+    "step:S-microsoft-csharp.3/opened-still-listed",
+    "step:S-open-vsx-csharp.3/opened-still-listed"
+  ],
+  "lib-error-list-live:fixed in the open file: CS0168 leaves at once, CS8602 (file not open) stays": [
+    "step:S-microsoft-csharp.3/fixed-leaves",
+    "step:S-open-vsx-csharp.3/fixed-leaves"
+  ],
+  "lib-error-list-live:the tree no longer marks Order.cs": [
+    "step:S-microsoft-csharp.3/tree-unmarked",
+    "step:S-open-vsx-csharp.3/tree-unmarked"
+  ],
+  "lib-error-list-live:saved and closed: CS0168 does not come back": [
+    "step:S-microsoft-csharp.3/closed-stays-away",
+    "step:S-open-vsx-csharp.3/closed-stays-away"
+  ],
+  "lib-error-list-live:closed: the tree still does not mark Order.cs": [
+    "step:S-microsoft-csharp.3/tree-unmarked",
+    "step:S-open-vsx-csharp.3/tree-unmarked"
+  ],
+  "lib-error-list-live:an error typed into the open file is listed without a build": [
+    "step:S-microsoft-csharp.4/typed-listed",
+    "step:S-open-vsx-csharp.4/typed-listed"
+  ],
+  "lib-error-list-live:Order.cs is open in two editors": [
+    "step:S-microsoft-csharp.4/two-editors-once",
+    "step:S-open-vsx-csharp.4/two-editors-once"
+  ],
+  "lib-error-list-live:one of them closed": [
+    "step:S-microsoft-csharp.4/two-editors-once",
+    "step:S-open-vsx-csharp.4/two-editors-once"
+  ],
+  "lib-error-list-live:open in two editors, one closed: still listed once": [
+    "step:S-microsoft-csharp.4/two-editors-once",
+    "step:S-open-vsx-csharp.4/two-editors-once"
+  ],
+  "lib-error-list-live:closed with the error: CS0168 stays": [
+    "step:S-microsoft-csharp.4/closed-stays",
+    "step:S-open-vsx-csharp.4/closed-stays"
+  ],
+  "lib-error-list-live:it is the live one (unused2), not the old build's": [
+    "step:S-microsoft-csharp.4/closed-stays",
+    "step:S-open-vsx-csharp.4/closed-stays"
+  ],
+  "lib-error-list-live:after the next build: CS0168 and CS8602": [
+    "step:S-microsoft-csharp.5/build-result",
+    "step:S-open-vsx-csharp.5/build-result"
+  ]
+}

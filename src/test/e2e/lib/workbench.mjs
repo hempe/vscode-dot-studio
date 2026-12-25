@@ -33,18 +33,78 @@ export async function closeActiveEditor(win) {
     await win.waitForTimeout(300);
 }
 
+/** Whether a webview (a Properties tab, the NuGet manager, the Solution Explorer: an iframe) holds the focus */
+export const focusInWebview = win => win.evaluate(() => {
+    const active = document.activeElement;
+    return active?.tagName === 'IFRAME' || !!active?.closest('.webview');
+}).catch(() => false);
+
+/**
+ * The keyboard focus out of a webview, back to the workbench, with a real click on an empty spot of the status bar (else of the side
+ * bar's title, else of the title bar's menu row). Not element.focus(): on Windows the webview's frame (a frame of its own process) keeps
+ * the keyboard after a focus() in the workbench, so Ctrl+Shift+P and Ctrl+P went to the Properties page and never opened the palette
+ * (CI 51767174280, chain 5.6-5.10 and 5.22). True when it clicked.
+ */
+export async function freeFocus(win) {
+    const spot = await win.evaluate(() => {
+        const free = (part, avoid) => {
+            const box = part?.getBoundingClientRect();
+            if (!box || box.width < 20 || box.height < 4) return undefined;
+            const taken = [...part.querySelectorAll(avoid)].map(e => e.getBoundingClientRect()).filter(r => r.width > 0);
+            const y = box.top + box.height / 2;
+            const middle = box.left + box.width / 2;
+            for (let d = 0; d < box.width / 2 - 4; d += 8) {
+                for (const x of [middle - d, middle + d]) if (!taken.some(r => x >= r.left - 2 && x <= r.right + 2)) return { x, y };
+            }
+            return undefined;
+        };
+        return free(document.querySelector('.part.statusbar'), '.statusbar-item')
+            ?? free(document.querySelector('.part.sidebar .composite.title'), '.title-actions, .action-item')
+            ?? free(document.querySelector('.part.titlebar'), '.menubar, .command-center, .action-item, .window-controls-container, .titlebar-left > *');
+    }).catch(() => undefined);
+    if (!spot) return false;
+    await win.mouse.click(spot.x, spot.y);
+    return true;
+}
+
+/**
+ * Opens the command palette (`Control+Shift+p`) or Quick Open (`Control+p`) and returns its widget, with the focus in its input. A
+ * webview's focus freed first (freeFocus); when the key still opens nothing, once more after freeFocus, then the title bar's command
+ * center (a click opens Quick Open; '>' makes it the palette). No extra work when the workbench has the focus and the key opens it.
+ */
+export async function openQuickInput(win, key = 'Control+Shift+p') {
+    const widget = win.locator('.quick-input-widget');
+    const input = widget.locator('.quick-input-box input').first();
+    const shown = seconds => widget.waitFor({ state: 'visible', timeout: seconds * 1000 }).then(() => true, () => false);
+    const trapped = await focusInWebview(win);
+    if (trapped) await freeFocus(win);
+    let how = 'key';
+    await win.keyboard.press(key);
+    if (!await shown(trapped ? 3 : 5)) {
+        how = 'key after freeing the focus';
+        await win.keyboard.press('Escape');
+        await freeFocus(win);
+        await win.keyboard.press(key);
+        if (!await shown(3)) {
+            how = 'the command center';
+            const center = win.locator('.part.titlebar .command-center .action-item, .part.titlebar .command-center').first();
+            await center.click({ timeout: 5000 });
+            if (!await shown(4)) throw new Error(`${key} opened no quick input (the focus in ${await win.evaluate(() => document.activeElement?.className || document.activeElement?.tagName).catch(() => '?')})`);
+            // the command center opens Quick Open: '>' makes it the palette
+            if (/shift/i.test(key)) await input.fill('>');
+        }
+    }
+    // the input really has the keyboard (on Windows the workbench focusing it did not take the keys from a webview's frame): a click into it
+    if (trapped || how !== 'key') {
+        await input.click({ timeout: 5000 }).catch(() => {});
+        console.log(`      ${key}: the focus was in a webview; opened by ${how}`);
+    }
+    return widget;
+}
+
 /** Runs a command from the palette by its title (typed, then the first match) */
 export async function runCommand(win, title) {
-    // A key pressed while a webview takes the focus (a view just shown, check-walkthrough.mjs's Solution Explorer step) can get lost: press
-    // again when the palette did not open (a second press on an open palette keeps it open)
-    const palette = win.locator('.quick-input-widget');
-    for (let attempt = 0; attempt < 3; attempt++) {
-        await win.keyboard.press('Control+Shift+p');
-        if (await palette.waitFor({ state: 'visible', timeout: attempt < 2 ? 3000 : 8000 }).then(() => true, () => false)) break;
-    }
-    // A palette still on its way after the third press (Windows CI during a build: it showed after the 14 s, check-vscodium in run
-    // 51750909277): wait for it before typing
-    await palette.waitFor({ state: 'visible', timeout: 15000 });
+    await openQuickInput(win, 'Control+Shift+p');
     // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
     await win.mouse.move(1, 1);
     await win.keyboard.type(title);

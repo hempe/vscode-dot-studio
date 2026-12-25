@@ -1,0 +1,12 @@
+{
+  "sdk8:dotnet in the folder is an 8.0 SDK": "step:S-sdk8.1/dotnet-is-8",
+  "sdk8:the 8.0 templates made a .sln with net8.0 projects": "step:S-sdk8.1/templates-made-sln",
+  "sdk8:the solution lists ${name}": "step:S-sdk8.2/solution-lists",
+  "sdk8:App > Dependencies > Packages lists Newtonsoft.Json": "step:S-sdk8.2/packages-lists-newtonsoft",
+  "sdk8:Ctrl+Shift+B builds App and Lib.Tests for net8.0": "step:S-sdk8.3/builds-net8",
+  "sdk8:the Testing view lists Lib.Tests > ... > Test1 after the build": "step:S-sdk8.4/testing-lists-test1",
+  "sdk8:Run All Tests passes Test1": "step:S-sdk8.4/run-all-passes",
+  "sdk8:the NuGet manager opens": "step:S-sdk8.5/manager-opens",
+  "sdk8:Installed lists Newtonsoft.Json": "step:S-sdk8.5/installed-lists",
+  "sdk8:Updates lists Newtonsoft.Json (13.0.1 is old)": "step:S-sdk8.5/updates-lists"
+}

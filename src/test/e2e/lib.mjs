@@ -17,7 +17,7 @@ export { check, part, samePath, screenshotFailure } from './lib/report.mjs';
 // The copies a check works in (the Contoso sample, a fixture) and .sln files for them
 export { prepareFixture, prepareWorkspace, toSln, writeSln } from './lib/workspace.mjs';
 // Starting VS Code with a throwaway profile, the C# and Mono Debug extensions, installing extensions
-export { extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
+export { editorCli, extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
 // VS Code and the extension in Chinese
 export { chinese, zh } from './lib/chinese.mjs';
 // Commands and servers outside VS Code
@@ -31,7 +31,7 @@ export { contextMenu, contextMenuOn, menuLabels, openContextMenu, pickMenu, rena
 // Dragging rows
 export { dragRow, effectsOver, printDragLog, recordDragEvents, startRowDrag, takeDragEvents } from './lib/drag.mjs';
 // The palette, Quick Open, quick picks, input boxes, the file dialog, notifications, dialogs, editor tabs, webview frames
-export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, modal, openFileByName, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForNotification, waitForToast } from './lib/workbench.mjs';
+export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, focusInWebview, freeFocus, modal, openFileByName, openQuickInput, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForNotification, waitForToast } from './lib/workbench.mjs';
 // axe-core in a webview's frame (accessibility)
 export { AXE_TAGS, runAxe } from './lib/axe.mjs';
 // Terminals

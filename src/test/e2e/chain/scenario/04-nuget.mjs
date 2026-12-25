@@ -13,12 +13,14 @@
 // Fixtures -> how they enter the chain: chapter 2's checkpoint (Contoso as the sample). Serilog 4.1.0 in Shop.Core.csproj (4.6), the
 // conversion of 4.11 and capture.sh's Central Package Management setup of 4.13 are written by the steps and taken out again by a clean-up
 // step, so the chapters after this one see the plain sample.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildContoso, collapseAll, CONTOSO_OUTPUTS, doNotDisturb, editorText, expandUnder, frameWith, fresh, isOpen, json, quickOpen, rowNames, rowsUnder, runIn } from '../steps-lib.mjs';
+import { deleteOutputs, MACHINE_WIDE_LINUX, removeWhenFree, writeWhenFree } from '../helpers/p4.mjs';
+import { buildContoso, collapseAll, contosoOutputs, tfm, doNotDisturb, editorText, expandUnder, frameWith, fresh, isOpen, json, quickOpen, rowNames, rowsUnder, runIn, sampleText } from '../steps-lib.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
-const sampleFile = (ctx, path) => readFileSync(`${ctx.L.repo}/${SAMPLE}/${path}`, 'utf8');
+/** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
+const sampleFile = sampleText;
 const read = (ctx, path) => existsSync(ctx.at(path)) ? readFileSync(ctx.at(path), 'utf8') : '';
 /** The project files of the sample (paths in the workspace) */
 const projectFiles = ctx => {
@@ -33,10 +35,13 @@ const projectFiles = ctx => {
     walk('tests');
     return out;
 };
-/** Every project file, Contoso.slnx and no Directory.Packages.props: as in the sample (written in place: a replaced file reads as deleted) */
-function sampleAgain(ctx) {
-    for (const path of [...projectFiles(ctx), 'Contoso.slnx']) if (read(ctx, path) !== sampleFile(ctx, path)) writeFileSync(ctx.at(path), sampleFile(ctx, path));
-    rmSync(ctx.at('Directory.Packages.props'), { force: true });
+/**
+ * Every project file, Contoso.slnx and no Directory.Packages.props: as in the sample (written in place: a replaced file reads as deleted;
+ * again while Windows has one busy)
+ */
+async function sampleAgain(ctx) {
+    for (const path of [...projectFiles(ctx), 'Contoso.slnx']) if (read(ctx, path) !== sampleFile(ctx, path)) await writeWhenFree(ctx, path, sampleFile(ctx, path));
+    await removeWhenFree(ctx, ctx.at('Directory.Packages.props'));
 }
 const isSample = ctx => [...projectFiles(ctx), 'Contoso.slnx'].every(path => read(ctx, path) === sampleFile(ctx, path)) && !existsSync(ctx.at('Directory.Packages.props'));
 
@@ -83,10 +88,20 @@ const SHOP_CORE = 'src/Shop.Core/Shop.Core.csproj';
 const withSerilog = text => text.replace('<ItemGroup>\r\n', '<ItemGroup>\n').replace('<ItemGroup>\n', '<ItemGroup>\n    <PackageReference Include="Serilog" Version="4.1.0" />\n');
 /** Shop.Core.csproj open, the cursor inside the version of Serilog (line 10), once the version is underlined */
 async function openWithSerilog(ctx) {
-    await quickOpen(ctx, SHOP_CORE);
-    await ctx.win.locator('.editor-group-container.active .view-lines').first().click();
-    await cursorInVersion(ctx);
-    return ctx.waitFor(async () => (await wavy(ctx)).includes('4.1.0'), 120);
+    // nuget.org not answering within 30 s (the solution's manager of 4.5 asks it for hundreds of packages at once) leaves it marked
+    // unreachable for a while, and a file opened then gets no underline until it is opened again (run 5, 2026-12-25): up to three opens
+    for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+            ctx.note(`no underline after ${attempt * 60} s: Shop.Core.csproj opened again`);
+            await ctx.L.runCommand(ctx.win, 'View: Close All Editors');
+            await ctx.waitFor(async () => await ctx.win.locator('.tabs-container .tab').count() === 0, 10, 200);
+        }
+        await quickOpen(ctx, SHOP_CORE);
+        await ctx.win.locator('.editor-group-container.active .view-lines').first().click();
+        await cursorInVersion(ctx);
+        if (await ctx.waitFor(async () => (await wavy(ctx)).includes('4.1.0'), 60)) return true;
+    }
+    return false;
 }
 /** Go to Line 10, column 50 (inside Version=""), until the status bar says so and the editor has the keys again */
 async function cursorInVersion(ctx) {
@@ -152,7 +167,7 @@ const LOCAL_PACKAGES = [
 ];
 const packageProject = ({ id, description }) => `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>${tfm()}</TargetFramework>
     <PackageId>${id}</PackageId>
     <Authors>Contoso Platform Team</Authors>
     <Description>${description}</Description>
@@ -185,7 +200,12 @@ export default {
     id: 4, title: 'NuGet', from: 'checkpoint-2',
     leaves: 'Contoso built (Debug), as the sample: no Serilog, no Central Package Management; dotnet-ef restored from the tool manifest',
     // (the C# extension's "not part of the open workspace" notification came now and then over the NuGet manager's custom editor)
-    launch: { csharp: true, ownHome: true, userSettings: { 'dotnet.server.suppressMiscellaneousFilesToasts': true } },
+    // NUGET_COMMON_APPLICATION_DATA: the machine-wide NuGet config folder 4.35-4.41 write a source into (check-nuget-sources.mjs; NuGet reads
+    // /etc/opt's otherwise, which only root may write); Windows has no variable for it
+    launch: {
+        csharp: true, ownHome: true, userSettings: { 'dotnet.server.suppressMiscellaneousFilesToasts': true },
+        env: process.platform === 'win32' ? {} : { NUGET_COMMON_APPLICATION_DATA: MACHINE_WIDE_LINUX },
+    },
     steps: [
         {
             id: '4.1', title: 'Build Solution builds every project (packages from nuget.org); dotnet-ef restored from the tool manifest', budget: 900,
@@ -193,6 +213,8 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 await ctx.tree();
+                // (Windows: the Test Explorer's discovery has Shop.Core.Tests' bin open right after the start, buildContoso's delete failed)
+                for (const note of await deleteOutputs(ctx)) ctx.note(note);
                 await buildContoso(ctx);
                 ctx.state.tools = await runIn(ctx, 'dotnet', ['tool', 'restore'], { seconds: 300 });
             },
@@ -200,8 +222,8 @@ export default {
                 {
                     id: '4.1/outputs',
                     check: async ctx => {
-                        const generated = 'src/Shop.Core/obj/Debug/net10.0/generated/Shop.Generators/Shop.Generators.BuildInfoGenerator/Product.Describe.g.cs';
-                        const outputs = [...CONTOSO_OUTPUTS, generated];
+                        const generated = `src/Shop.Core/obj/Debug/${tfm()}/generated/Shop.Generators/Shop.Generators.BuildInfoGenerator/Product.Describe.g.cs`;
+                        const outputs = [...contosoOutputs(), generated];
                         const ok = await ctx.waitFor(() => outputs.every(p => existsSync(ctx.at(p))), 120, 1000);
                         return { ok, detail: `missing: ${outputs.filter(p => !existsSync(ctx.at(p))).join(', ')}` };
                     },
@@ -360,7 +382,16 @@ export default {
                 await ctx.pose({ panel: 'closed' });
                 if (!await openTab(ctx, manager, 'Updates', /Updates \(\d+\)/)) throw new Error(`Updates did not load: ${(await body(manager)).slice(0, 300)}`);
                 await manager.getByPlaceholder('Filter packages with updates...').fill('NUnit');
-                await ctx.waitFor(async () => (await listedIds(manager)).length === 3, 30);
+                // nuget.org did not answer within 30 s now and then (CI 51665817193: "Some package sources could not be read", Updates (0)):
+                // the banner's Refresh, as a user would, up to three times
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    if (await ctx.waitFor(async () => (await listedIds(manager)).length === 3, 60)) break;
+                    const refresh = manager.getByRole('button', { name: 'Refresh', exact: true }).first();
+                    if (!/could not be read/.test(await body(manager)) || await refresh.count() === 0) break;
+                    ctx.note(`nuget.org did not answer, Refresh (${attempt + 1}): ${(await body(manager)).slice(0, 200)}`);
+                    await refresh.click();
+                    await ctx.waitFor(async () => !/could not be read/.test(await body(manager)), 90);
+                }
                 await packageRow(manager, 'NUnit').click();
                 await manager.getByText('Version:', { exact: true }).waitFor({ timeout: 60000 });
                 await ctx.waitFor(async () => /Shop\.Core\.NUnitTests/.test(await body(manager)), 30);
@@ -371,7 +402,12 @@ export default {
             expect: [
                 {
                     id: '4.5/nunit-updates',
-                    check: async ctx => { const ids = await listedIds(ctx.state.manager); return { ok: json([...ids].sort()) === json(['NUnit', 'NUnit.Analyzers', 'NUnit3TestAdapter']), detail: json(ids) }; },
+                    check: async ctx => {
+                        // (the list is drawn again when a late update check comes in: read until it holds the three, at most 30 s)
+                        let ids = [];
+                        const ok = await ctx.waitFor(async () => json([...(ids = await listedIds(ctx.state.manager))].sort()) === json(['NUnit', 'NUnit.Analyzers', 'NUnit3TestAdapter']), 30);
+                        return { ok, detail: json(ids) };
+                    },
                 },
                 {
                     id: '4.5/versions-listed',
@@ -388,7 +424,7 @@ export default {
             },
         },
         {
-            id: '4.6', title: 'An old Serilog in Shop.Core.csproj: its version is underlined (not in Problems)', budget: 180,
+            id: '4.6', title: 'An old Serilog in Shop.Core.csproj: its version is underlined (not in Problems)', budget: 300,
             tour: {
                 do: 'Add `<PackageReference Include="Serilog" Version="4.1.0" />` to **Shop.Core.csproj**; open it.',
                 expect: 'Serilog\'s 4.1.0 gets a wavy underline in the warning colour; nothing else is underlined.',
@@ -396,7 +432,7 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
-                writeFileSync(ctx.at(SHOP_CORE), withSerilog(sampleFile(ctx, SHOP_CORE)));
+                await writeWhenFree(ctx, SHOP_CORE, withSerilog(sampleFile(ctx, SHOP_CORE)));
                 await ctx.pose({ panel: 'closed' });
                 ctx.state.underlined = await openWithSerilog(ctx);
             },
@@ -436,7 +472,7 @@ export default {
                 await ctx.hold(1);
                 await ctx.win.keyboard.press('Enter');
                 ctx.state.manager = await nugetManager(ctx);
-                await ctx.waitFor(async () => /Serilog/.test(await ctx.state.manager?.locator('[role="option"][aria-selected="true"]').first().innerText().catch(() => '') ?? ''), 60);
+                await ctx.waitFor(async () => /Serilog/.test(await ctx.state.manager?.locator('[role="option"][aria-selected="true"]').first().innerText({ timeout: 1000 }).catch(() => '') ?? ''), 60);
                 await ctx.state.manager?.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
                 await ctx.win.mouse.move(1000, 700);
                 await ctx.hold(2);
@@ -469,7 +505,7 @@ export default {
             },
         },
         {
-            id: '4.17', title: 'Shop.Core.csproj alone in the editor again, the cursor in Serilog\'s version', budget: 150,
+            id: '4.17', title: 'Shop.Core.csproj alone in the editor again, the cursor in Serilog\'s version', budget: 300,
             tour: { do: 'Close the editors; open **Shop.Core.csproj**.', expect: 'Serilog\'s 4.1.0 underlined.', doc: 'docs/nuget.md#in-project-files' },
             run: async ctx => {
                 await fresh(ctx);
@@ -509,7 +545,7 @@ export default {
             run: async ctx => {
                 await ctx.win.keyboard.press('Escape');
                 await fresh(ctx);
-                writeFileSync(ctx.at(SHOP_CORE), sampleFile(ctx, SHOP_CORE));
+                await writeWhenFree(ctx, SHOP_CORE, sampleFile(ctx, SHOP_CORE));
             },
             expect: [{ id: '4.9/sample-again', check: async ctx => ({ ok: read(ctx, SHOP_CORE) === sampleFile(ctx, SHOP_CORE), detail: read(ctx, SHOP_CORE) }) }],
         },
@@ -632,7 +668,7 @@ export default {
             tour: { do: '(the sample as it was: the conversion undone, `dotnet restore`)', expect: 'The project files are as in the sample; the solution restores.' },
             run: async ctx => {
                 await fresh(ctx);
-                sampleAgain(ctx);
+                await sampleAgain(ctx);
                 ctx.state.restore = await restore(ctx);
             },
             expect: [{ id: '4.12/sample-again', check: async ctx => ({ ok: isSample(ctx) && ctx.state.restore?.code === 0, detail: ctx.state.restore?.out?.slice(-800) }) }],
@@ -646,11 +682,12 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
-                writeFileSync(ctx.at('Directory.Packages.props'), PROPS);
+                await writeWhenFree(ctx, 'Directory.Packages.props', PROPS);
+                // (Windows: EBUSY while the extension's evaluation had Shop.Worker.csproj open, CI 51673752992)
                 for (const path of projectFiles(ctx)) {
                     let text = read(ctx, path).replace(/(<PackageReference [^>]*?) Version="[^"]*"/g, '$1');
                     if (path === NUNIT) text = text.replace('<PackageReference Include="Microsoft.NET.Test.Sdk"', '<PackageReference Include="Microsoft.NET.Test.Sdk" VersionOverride="17.14.0"');
-                    if (text !== read(ctx, path)) writeFileSync(ctx.at(path), text);
+                    if (text !== read(ctx, path)) await writeWhenFree(ctx, path, text);
                 }
                 ctx.state.restore = await restore(ctx);
                 // the start of 4.14's GIF: the tree collapsed, no panel, no notification
@@ -696,7 +733,7 @@ export default {
                 // (vscrui's checkbox: a label drawn over a hidden input)
                 const row = manager.locator('div').filter({ has: manager.getByText('Shop.Core.XUnit2Tests', { exact: true }) }).filter({ has: manager.locator('label.checkbox') }).last();
                 await row.locator('label.checkbox').first().click();
-                await ctx.waitFor(() => row.getByRole('checkbox').first().isChecked(), 10, 200);
+                await ctx.waitFor(() => row.getByRole('checkbox').first().isChecked({ timeout: 1000 }), 10, 200);
                 await versionDropdown(manager).locator('.vscrui-checkbox__trigger').click();
                 const newest = versionDropdown(manager).locator('.vscrui-checkbox__listbox__item').first();
                 await newest.waitFor({ timeout: 15000 });
@@ -766,7 +803,7 @@ export default {
                 // (also after a reset: Do Not Disturb is kept in the window's storage, not in the workspace)
                 if (await doNotDisturb(ctx)) await ctx.L.runCommand(ctx.win, 'Notifications: Toggle Do Not Disturb Mode');
                 await ctx.waitFor(async () => !await doNotDisturb(ctx), 10, 200);
-                sampleAgain(ctx);
+                await sampleAgain(ctx);
                 ctx.state.restore = await restore(ctx);
             },
             expect: [{
@@ -895,16 +932,19 @@ export default {
             tour: { do: '(the sample as it was: packages/, nuget.config and the setting gone, `dotnet restore`)', expect: 'The solution restores from nuget.org.' },
             run: async ctx => {
                 await fresh(ctx);
-                rmSync(ctx.at('packages'), { recursive: true, force: true });
-                rmSync(ctx.at('nuget.config'), { force: true });
-                rmSync(ctx.at('..', 'contoso-packages-src'), { recursive: true, force: true });
-                if (ctx.state.settings === undefined) rmSync(ctx.at(SETTINGS), { force: true });
-                else writeFileSync(ctx.at(SETTINGS), ctx.state.settings);
+                await removeWhenFree(ctx, ctx.at('packages'));
+                await removeWhenFree(ctx, ctx.at('nuget.config'));
+                await removeWhenFree(ctx, ctx.at('..', 'contoso-packages-src'));
+                if (ctx.state.settings === undefined) await removeWhenFree(ctx, ctx.at(SETTINGS));
+                else await writeWhenFree(ctx, SETTINGS, ctx.state.settings);
                 ctx.state.restore = await restore(ctx);
             },
             expect: [{
                 id: '4.22/sample-again',
-                check: async ctx => ({ ok: !existsSync(ctx.at('packages')) && !existsSync(ctx.at('nuget.config')) && ctx.state.restore?.code === 0, detail: ctx.state.restore?.out?.slice(-800) }),
+                check: async ctx => ({
+                    ok: !existsSync(ctx.at('packages')) && !existsSync(ctx.at('nuget.config')) && ctx.state.restore?.code === 0,
+                    detail: `packages/ ${existsSync(ctx.at('packages'))}, nuget.config ${existsSync(ctx.at('nuget.config'))}, restore exit ${ctx.state.restore?.code}: ${ctx.state.restore?.out?.slice(-800)}`,
+                }),
             }],
         },
         {

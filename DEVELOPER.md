@@ -19,7 +19,14 @@ npm test
 
 ### Trying your changes
 
-To try your changes, press **F5** in VS Code with the launch configuration below in `.vscode/launch.json`. The file is ignored by git, so everyone points it at their own solutions. It builds the extension and opens a second VS Code window, the Extension Development Host, on the sample solution in `scripts/screenshots/sample/`:
+To try your changes, press **F5** in VS Code with the launch configuration below in `.vscode/launch.json`. The file is ignored by git, so everyone points it at their own solutions. It builds the extension and opens a second VS Code window, the Extension Development Host, on the sample solution in `scripts/screenshots/sample/`.
+
+That solution is Contoso: a web app with Entity Framework and a `.resx`, a minimal API with a `.http` file, a Blazor WebAssembly app, a worker, three test frameworks and a tool manifest.
+
+- [Its tour](scripts/screenshots/sample/TOUR.md), written from the chain's steps by `npm run generate:tour`, walks through every feature with it.
+- Many Playwright checks and the screenshots start from a copy of it, so a project added there changes their trees.
+
+The launch configuration:
 
 ```jsonc
 {
@@ -59,6 +66,7 @@ These are the npm scripts and tools you use day to day.
 | `npm run check:server-extension` | Loads the refactorings (`out/server-extension/Shinobi.Refactorings.dll` and the build for Roslyn 5.13 and later in `roslyn-5.13/`) into the real language server of the installed C# extension and asks every refactoring's handler on a small solution; prints the Roslyn version the server binds. Run `npm run build:server-extension` first; skipped when no C# extension is installed (`ROSLYN_SERVER` names a server). The workflow *C# extension check* runs it every night against the newest Microsoft C# extension (stable and pre-release) and the Open VSX one (`scripts/ci/fetch-csharp-server.mjs` downloads them) |
 | `npm run test:coverage` | The tests with a coverage report in `coverage/` (ignored by git) |
 | `npm run generate:menus` | Writes the context menus from `src/core/contextMenus.ts` into `package.json` and `docs/context-menus.md` (a test fails if you forget) |
+| `npm run generate:tour` | Writes the Contoso tour `scripts/screenshots/sample/TOUR.md` from the chain's steps (their `tour` texts and images) and `src/test/e2e/chain/tour/*.md` (`chainTour.test.ts` fails if you forget) |
 | `npm run generate:manifest` | Writes the other commands of `package.json` and their English titles in `package.nls.json` from the declarations in `src/activation/contributions/*.manifest.ts` (a test fails if you forget) |
 | `npm run affected [base]` | The jest test files and Playwright checks a change needs, from `features.json` (see "Which tests a change needs" below); `-- --fast` without the dotnet/MSBuild tests, `-- --files a.ts b.ts` for given files |
 | `npm run sort:l10n` | Sorts the translation files (`l10n/bundle.l10n*.json`, `package.nls*.json`) by key; kept sorted so that branches adding strings seldom conflict (a test fails when one is not sorted) |
@@ -196,7 +204,7 @@ A file may be in several features. A glob that starts with `!` takes files out o
 - **A changed source file** selects the tests and checks of every feature it belongs to, including the `*.spec.ts` next to the sources.
 - **A changed test file or check** selects itself; a helper of the checks (`lib-testing.mjs`) selects the checks of its feature.
 - **A changed module of `src/test/e2e/lib/`** (the helpers `lib.mjs` re-exports: `tree.mjs`, `nuget.mjs`, `drag.mjs`, ...) selects the checks that use one of its helpers. That counts direct use, use through a helper library (`cpm-lib.mjs`), and use through another module of `lib/` (`menus.mjs` uses `tree.mjs`). A change in `nuget.mjs` selects 27 of the 146 checks, one in `drag.mjs` 5.
-- **A hub file** (`hubs` in `features.json`: `Solution.ts`, `Project.ts`, `extension.ts`, the message types, `lib.mjs` itself (its list of re-exports), `package.json`, ...) adds a small smoke set: the solution and project model tests, the bundle and dependency tests, `check-activation`, `check-port-tree-basics`, `check-vs-basics`.
+- **A hub file** (`hubs` in `features.json`: `Solution.ts`, `Project.ts`, `extension.ts`, the message types, `lib.mjs` itself (its list of re-exports), `package.json`, ...) adds a small smoke set: the solution and project model tests, the bundle and dependency tests, `check-activation`, and the chain's chapters 0 and 2.
 - **A file of no feature** is listed as such.
 
 ### Keeping the map complete
@@ -219,7 +227,8 @@ GitHub runs these workflows:
 
 - the build (**CI**, `ci.yml`);
 - a nightly **C# extension check** (`csharp-server.yml`);
-- the **Playwright checks**, by hand (`playwright.yml`, one system per `playwright-os.yml` run);
+- the **Playwright checks** not in the chain yet, by hand (`playwright.yml`, one system per `playwright-os.yml` run);
+- **the chain**, the end-to-end gate (`chain.yml`);
 - the **Release** when a GitHub Release is published (`release.yml`, see [RELEASING.md](RELEASING.md));
 - the website on GitHub **Pages** when `site/` changes on master (`pages.yml`).
 
@@ -270,7 +279,7 @@ Release branches (1.6, 1.7, ...) have no build of their own. A merge into one is
 
 ### Playwright checks
 
-**Playwright checks** (started by hand) run every check above as its own job on Ubuntu and Windows (`both`), or on macOS when you pick `macos-latest`.
+**Playwright checks** (started by hand) run the checks not in the chain yet (`src/test/e2e/kept-checks.json`; `checks` set to `all` for every check, or name some), each as its own job on Ubuntu and Windows (`both`), or on macOS when you pick `macos-latest`.
 
 On macOS, GitHub gives a run few (Apple silicon) runners and cancels a queued job that no runner takes within 15 minutes. So there the checks are packed into jobs of up to 60 budget minutes each (`src/test/e2e/ci-chunks.mjs`), and at most two of those jobs run at once. Such a job is named "checks N" and runs its checks one after the other; its log and summary have a `RESULT <check> passed|failed` line per check.
 
@@ -281,6 +290,20 @@ On macOS the checks press Cmd where VS Code has it (`src/test/e2e/keys.mjs`):
 - `modifiers: ['ControlOrMeta']` is for a Ctrl+click.
 
 The check's own HOME gets links to the runner's login keychain (`lib/home.mjs`, CI only).
+
+### The chain
+
+**The chain** (`.github/workflows/chain.yml`) is the end-to-end gate: every pull request into master and every push to master, on Linux and Windows; by hand for one system (macOS only that way). It runs the chained run (`src/test/e2e/chain`) in lanes:
+
+- **Start job:** per system it runs chapters 1-2 and keeps chapter 2's checkpoint as an artifact (`checkpoints-<os>`).
+- **Lanes:** `src/test/e2e/chain/lanes.json` (`3,10`, `4,5,6`, `7`, `8`, `9,11`, the side tours, the Open VSX C# extension's tour; `chain/lanes.mjs` turns it into the job matrix, a side tour no lane names goes to the lane with `rest: true`). Each downloads the checkpoint and runs its chapters in a job of its own, within its `budget` minutes per system.
+- **Chapter 7's lane** runs on `PW_TFM=net10.0` (the debugger, #132), so it makes chapter 2 itself; the others follow the SDK's framework.
+- **Kept checks:** beside the lanes, the checks not in the chain yet (`kept-checks.json`) run through `playwright-os.yml` in packs of up to 60 minutes (`ci-chunks.mjs`).
+- **Summary:** a last job lists per lane its counts and failed assertions, and `chain:status` per check. Each lane's artifact `chain-<os>-<lane>` has `summary.json`, the failures' screenshots and window logs, and the output (`chain-output.txt`).
+
+By hand: Actions > The chain > Run workflow once the file is on master (`chapters` set: one job with those; `kept`: the kept checks too). From a branch before that, Actions > Playwright checks with `checks` set to `chain` (the lanes) or `chain:3,7` (one job): `gh workflow run playwright.yml --ref <branch> -f checks=chain -f os=windows-latest`.
+
+After a Windows run the integrator re-packs `lanes.json` from the lanes' minutes. Same rules as the rest: Linux runs locally, CI by hand is for Windows and macOS.
 
 ## Screenshots
 

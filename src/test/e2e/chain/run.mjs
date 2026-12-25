@@ -14,6 +14,7 @@
 //   CHAIN_CHECKPOINTS       where checkpoint tarballs are kept (default <tmp>/shinobi-chain-checkpoints)
 //   CHAIN_OUT               where summary.json, failure screenshots and logs go (default a new <tmp>/shinobi-chain-out-*)
 //   CHAIN_SCENARIO_DIR      another folder with scenario/ and side/ (default this one)
+//   UNTIL=4.7               stop after that step (passed or not; no checkpoint of its chapter is saved): work on one step
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +23,8 @@ const L = await import('../lib.mjs');
 // lib.mjs's watchdog (started by launch()) ends the process at a Playwright call that hangs; here a step's budget decides, and the
 // runner restarts VS Code: started first without the hang limit (a HANG_LIMIT given still sets one), it keeps only the budget's answer
 L.startWatchdog({ hangSeconds: Number(process.env.HANG_LIMIT ?? 0) });
-const { loadScenario, planRun, filesTo } = await import('./runner/scenario.mjs');
+const { loadScenario, planRun, filesTo, untilProblem } = await import('./runner/scenario.mjs');
+const { skipReason, notRunResults, needsChecker } = await import('./runner/needs.mjs');
 const C = await import('./runner/checkpoints.mjs');
 const { summarize, resultLine } = await import('./runner/summary.mjs');
 const { Session, firstLine } = await import('./runner/session.mjs');
@@ -38,13 +40,18 @@ const scenarioDir = process.env.CHAIN_SCENARIO_DIR ?? import.meta.dirname;
 const chapters = await loadScenario(scenarioDir);
 const byId = id => chapters.find(c => String(c.id) === String(id));
 const checkpointOf = chapter => /^checkpoint-(.+)$/.exec(String(chapter.from))?.[1];
-/** The fixture the chain to a chapter starts from */
-const rootFixture = id => { let c = byId(id); while (c && checkpointOf(c)) c = byId(checkpointOf(c)); return c?.from; };
-const { FIXTURES } = await import('./runner/fixtures.mjs');
-const FOLDERS = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]) => [name, f.folder]));
-const fixtureHashes = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]) => [name, f.source ? C.hashTree(join(L.repo, f.source)) : name]));
+/** The chapter whose fixture the chain to a chapter starts from */
+const rootChapter = id => { let c = byId(id); while (c && checkpointOf(c)) c = byId(checkpointOf(c)); return c; };
+const { fixtureOf } = await import('./runner/fixtures.mjs');
+/** A fixture's part of a checkpoint's key: its folder's hash (and a generic fixture's options), or its name for one made from nothing */
+const fixtureHash = chapter => {
+    const f = fixtureOf(chapter);
+    return `${f.source ? C.hashTree(join(L.repo, f.source)) : chapter.from}${f.options ? `|${JSON.stringify(f.options)}` : ''}`;
+};
 const store = process.env.CHAIN_CHECKPOINTS ?? join(L.tempRoot, 'shinobi-chain-checkpoints');
-const tarballOf = id => join(store, C.tarballName(`checkpoint-${id}`, C.scenarioKey(filesTo(chapters, byId(id).id), fixtureHashes[rootFixture(id)])));
+// the framework the copies are retargeted to (frameworks.mjs, PW_TFM) is part of the key: a net11.0 run never starts from a net10.0 checkpoint
+const framework = L.appFramework();
+const tarballOf = id => join(store, C.tarballName(`checkpoint-${id}`, C.scenarioKey(filesTo(chapters, byId(id).id), `${fixtureHash(rootChapter(id))}|${framework}`)));
 
 const recordVideo = videoMode(process.env);
 if (recordVideo) {
@@ -66,12 +73,18 @@ function packVsix() {
 }
 const video = recordVideo ? new TourVideo({ list: TOUR_VIDEO, out, repo: L.repo }) : undefined;
 // the tour video is filmed as the images are: the extension from a .vsix, the window 1600x1000, the side bar 423 px
-const sessionOptions = captures.on || video ? { capture: { vsix: packVsix() } } : {};
+// a side tour with launch.vsix: true installs the build under test from a .vsix too, packed once per run when it starts
+let packed;
+const sessionOptions = { ...(captures.on || video ? { capture: { vsix: packed = packVsix() } } : {}), vsix: () => (packed ??= packVsix()) };
 if (video) console.log(`VIDEO the steps ${TOUR_VIDEO.map(e => e.step).join(', ')}: ${join(out, 'video')}`);
 if (captures.on) console.log(`CAPTURE ${mode}: ${mode === 'release' ? 'docs/images and site/assets/images' : (process.env.CHAIN_CAPTURE_DIR ?? join(out, 'capture'))}`);
 const budgetScale = Number(process.env.BUDGET_SCALE ?? 1) || 1;
 
 const sequence = [...plan.prefix, ...plan.run];
+const until = process.env.UNTIL || undefined;
+const untilError = untilProblem(sequence, until);
+if (untilError) { console.log(`FAIL  ${untilError}`); process.exit(1); }
+const missing = needsChecker();
 console.log(`CHAIN ${sequence.map(({ chapter }) => chapter.id).join(', ') || '(nothing to run)'}${plan.prefix.length ? ` (${plan.prefix.map(p => p.chapter.id).join(', ')} first: no saved checkpoint for the start)` : ''}${plan.restore !== null ? `, from the saved checkpoint-${plan.restore}` : ''}; output ${out}`);
 
 const results = [];
@@ -125,7 +138,7 @@ async function prepare(chapter) {
     const from = checkpointOf(chapter);
     if (!from) {
         if (session) await session.stop();
-        ws = FIXTURES[chapter.from].prepare(L);
+        ws = fixtureOf(chapter).prepare(L);
         C.initRepo(ws.folder);
         session = undefined;
         await startSession(chapter);
@@ -144,7 +157,7 @@ async function prepare(chapter) {
         if (!existsSync(file)) throw new Error(`no ${name} to start chapter ${chapter.id} from (${file})`);
         if (session) await session.stop();
         const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-'));
-        ws = { work, folder: join(work, FOLDERS[rootFixture(from)] ?? 'Workspace') };
+        ws = { work, folder: join(work, fixtureOf(rootChapter(from)).folder) };
         C.restoreTarball(file, ws.folder);
         session = undefined;
         events.push({ type: 'restore', checkpoint: name, file });
@@ -158,11 +171,29 @@ async function prepare(chapter) {
     }
 }
 
+/** Thrown after the UNTIL step: the run ends there */
+class Until extends Error {}
+
 async function runChapter(chapter) {
     console.log(`\nCHAPTER ${chapter.id} ${chapter.title} (from ${chapter.from})`);
+    // a side tour (or chapter) marked for other systems or needing what this machine lacks: every assertion NOT RUN with the reason
+    const chapterSkip = skipReason(chapter, { missing });
+    if (chapterSkip) {
+        console.log(`NOT RUN chapter ${chapter.id}: ${chapterSkip}`);
+        for (const step of chapter.steps) for (const line of notRunResults(step, chapterSkip)) { results.push(line); console.log(resultLine(line)); }
+        if (chapter.steps.some(s => String(s.id) === String(until))) throw new Until();
+        return;
+    }
     await prepare(chapter);
     const state = {};
     for (const step of chapter.steps) {
+        const stepSkip = skipReason(step, { missing });
+        if (stepSkip) {
+            console.log(`STEP  ${step.id} ${step.title} (not run: ${stepSkip})`);
+            for (const line of notRunResults(step, stepSkip)) { results.push(line); console.log(resultLine(line)); }
+            if (String(step.id) === String(until)) throw new Until();
+            continue;
+        }
         if (session.closed) await restartAt(chapter, lastMark, 'VS Code closed or crashed', step);
         const before = session.processes();
         console.log(`STEP  ${step.id} ${step.title}${step.detour ? ' (detour)' : ''}`);
@@ -172,6 +203,7 @@ async function runChapter(chapter) {
         if (r.hung || session.closed) await restartAt(chapter, lastMark, r.hung ? 'a hang' : 'VS Code closed or crashed', step);
         else if (r.failed || step.detour) await resetTo(chapter, lastMark, before, step);
         else { C.mark(ws.folder, `after-${step.id}`, { settingsFile: session.settingsFile }); lastMark = `after-${step.id}`; }
+        if (String(step.id) === String(until)) throw new Until();
     }
     const name = `checkpoint-${chapter.id}`;
     C.mark(ws.folder, name, { settingsFile: session.settingsFile });
@@ -191,8 +223,13 @@ try {
     for (const { chapter } of sequence) await runChapter(chapter);
     exitCode = 0;
 } catch (error) {
-    console.log(`FAIL  the run stopped: ${error?.stack ?? error}`);
-    results.push({ step: '-', assertion: 'runner', title: 'the run went through', result: 'fail', seconds: 0, detail: firstLine(error) });
+    if (error instanceof Until) {
+        console.log(`UNTIL ${until}: the run stops after it`);
+        exitCode = 0;
+    } else {
+        console.log(`FAIL  the run stopped: ${error?.stack ?? error}`);
+        results.push({ step: '-', assertion: 'runner', title: 'the run went through', result: 'fail', seconds: 0, detail: firstLine(error) });
+    }
 } finally {
     await captures.close().catch(() => {});
     await stopAll();
@@ -204,7 +241,7 @@ writeFileSync(join(out, 'summary.json'), JSON.stringify({
     ...summary.json, plan: { restore: plan.restore, chapters: sequence.map(s => s.chapter.id) }, workspace: ws?.folder,
     ...(captures.on ? { capture: { mode, images: captures.report, changed: changed.map(c => c.file) } } : {}),
 }, null, 2));
-console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
+console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${summary.counts.xfail} known issues (XFAIL), ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
 for (const line of summary.lines.filter(l => !l.startsWith('PASS'))) console.log(line);
 if (captures.on) {
     console.log(`\nCAPTURES ${captures.report.length} image(s), ${changed.length} to look at (CHANGED, NEW, FAILED)`);

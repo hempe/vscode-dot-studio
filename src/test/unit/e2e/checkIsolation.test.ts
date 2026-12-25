@@ -5,6 +5,7 @@
  *   re-exports it right after env.mjs, so importing lib.mjs isolates before any other helper runs. Every check that starts `dotnet` or
  *   VS Code has to import lib.mjs (directly or through a helper that does) and must not undo it or look at the real home;
  * - the chain (src/test/e2e/chain/run.mjs) imports lib.mjs before anything else; a chapter with `ownHome` gets a HOME of its run on top;
+ *   a chapter's or side tour's `launch.env` (proxies, PATH, DOTNET_ROOT) names no home or package folder;
  * - Jest's globalSetup (scripts/ci/jestHome.js) does the same for the workers and every dotnet a test starts;
  * - macOS: that HOME gets the login keychain (~/Library/Keychains, the search list's plist) as links, only on CI; nothing else of ~/Library.
  */
@@ -81,7 +82,7 @@ function importsLib(files: Map<string, string>): Set<string> {
 }
 
 /** The files that only ever run inside an isolated process: they import lib.mjs, or every file that imports them does (lib/'s modules,
- *  frameworks.mjs and the other helpers lib.mjs and the checks share) */
+ *  frameworks.mjs and the other helpers lib.mjs, the checks and the chain share) */
 function runIsolated(files: Map<string, string>): Set<string> {
     const ok = importsLib(files);
     const importers = new Map<string, string[]>();
@@ -91,7 +92,8 @@ function runIsolated(files: Map<string, string>): Set<string> {
         grew = false;
         for (const name of files.keys()) {
             const by = importers.get(name) ?? [];
-            if (!ok.has(name) && by.length > 0 && by.every(importer => ok.has(importer))) {
+            // the chain's modules run inside chain/run.mjs, which imports lib.mjs before it loads them (as for the offenders below)
+            if (!ok.has(name) && by.length > 0 && by.every(importer => ok.has(importer) || importer.startsWith('chain/'))) {
                 ok.add(name);
                 grew = true;
             }
@@ -120,6 +122,30 @@ export function isolationOffenders(files: Map<string, string>): string[] {
         }
     }
     return offenders;
+}
+
+/** The variables that say where the home, the user's NuGet and dotnet state are: only lib/home.mjs and a chapter's `ownHome` (a folder of
+ *  the run's work folder, runner/fixtures.mjs ownHomeEnv) set them; a chapter's `launch.env` is written before the run's folder exists,
+ *  so any value there would be a folder outside it (the user's own, or one runs share). Proxies, PATH, DOTNET_ROOT are fine */
+const HOME_VARIABLES = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'DOTNET_CLI_HOME', 'NUGET_PACKAGES', 'NUGET_HTTP_CACHE_PATH',
+    'NUGET_PLUGINS_CACHE_PATH', 'NUGET_SCRATCH', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME'];
+
+/** The chapters and side tours (`{ id, launch }`) whose `launch.env` names a home or package folder */
+export function launchEnvOffenders(chapters: { id: string | number; launch?: { env?: Record<string, unknown> } }[]): string[] {
+    return chapters.flatMap(chapter => Object.keys(chapter.launch?.env ?? {})
+        .filter(name => HOME_VARIABLES.includes(name.toUpperCase()))
+        .map(name => `chapter ${chapter.id}: launch.env sets ${name} (a HOME of the run's own is launch.ownHome)`));
+}
+
+/** The chain's chapters and side tours as runner/scenario.mjs loads them (their `launch` options evaluated, as at a run) */
+function chainChapters(): { id: string | number; launch?: { env?: Record<string, unknown> } }[] {
+    const chain = join(e2e, 'chain');
+    const script = `const { loadScenario } = await import(${JSON.stringify(pathToFileURL(join(chain, 'runner', 'scenario.mjs')).href)});
+process.stdout.write('RESULT ' + JSON.stringify((await loadScenario(${JSON.stringify(chain)})).map(c => ({ id: c.id, launch: c.launch }))) + '\\n');`;
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', env: { ...process.env, CHAIN_SELFTEST: '1' } });
+    const line = child.stdout.split('\n').find(l => l.startsWith('RESULT '));
+    if (!line) throw new Error(child.stderr);
+    return JSON.parse(line.slice('RESULT '.length));
 }
 
 /** A copy of lib.mjs, lib/ and the modules they import, with a playwright-core that starts nothing (as lib.test.ts makes it) */
@@ -158,7 +184,7 @@ describe('Playwright checks run with a HOME of their own', () => {
     const home = files.get(HOME_MODULE) ?? '';
 
     it('finds the checks, lib/ and the chain', () => {
-        expect([...files.keys()].filter(f => f.startsWith('check-')).length).toBeGreaterThan(100);
+        expect([...files.keys()].filter(f => f.startsWith('check-')).length).toBeGreaterThan(10);
         expect(files.has(HOME_MODULE)).toBe(true);
         expect(files.has('lib/launch.mjs')).toBe(true);
         expect(files.has('chain/run.mjs')).toBe(true);
@@ -244,7 +270,8 @@ process.stdout.write('RESULT ' + JSON.stringify({ home: process.env.HOME, homedi
 
     it('the checks in Chinese get the isolation too', () => {
         const isolated = importsLib(files);
-        for (const name of ['check-chinese.mjs', 'check-refactorings-chinese.mjs', 'check-language-server-follows.mjs', 'lib/chinese.mjs']) {
+        // the checks still there (they move into the chain one by one); lib/chinese.mjs always
+        for (const name of ['check-chinese.mjs', 'check-refactorings-chinese.mjs', 'lib/chinese.mjs'].filter(name => name === 'lib/chinese.mjs' || files.has(name))) {
             expect([name, isolated.has(name)]).toEqual([name, true]);
         }
     });
@@ -262,6 +289,21 @@ process.stdout.write('RESULT ' + JSON.stringify({ home: process.env.HOME, homedi
         const ownHome = fixtures.slice(fixtures.indexOf('export function ownHomeEnv('));
         expect(ownHome).toMatch(/HOME: home, DOTNET_CLI_HOME: home, NUGET_PACKAGES: chainNuGetPackages\(\)/);
         expect(ownHome).toMatch(/USERPROFILE: home, APPDATA: .*LOCALAPPDATA: /);
+    });
+
+    it('no chapter or side tour points a home or package folder of its launch.env anywhere (only ownHome gives one, in the run\'s folder)', () => {
+        expect(launchEnvOffenders([
+            { id: 'S-proxy', launch: { env: { HTTPS_PROXY: 'http://user:pw@127.0.0.1:3128', NO_PROXY: 'localhost' } } },
+            { id: 7, launch: { env: { DOTNET_ROOT: '/sdk', PATH: '/sdk:/usr/bin' } } },
+            { id: 'S-bad', launch: { env: { HOME: '/home/someone', NuGet_Packages: '/var/tmp/p' } } },
+            { id: 1 },
+        ])).toEqual([
+            'chapter S-bad: launch.env sets HOME (a HOME of the run\'s own is launch.ownHome)',
+            'chapter S-bad: launch.env sets NuGet_Packages (a HOME of the run\'s own is launch.ownHome)',
+        ]);
+        const chapters = chainChapters();
+        expect(chapters.length).toBeGreaterThan(10);
+        expect(launchEnvOffenders(chapters)).toEqual([]);
     });
 
     // The extension host works in the folder VS Code was started in, and so does every process the extension starts without a folder of
