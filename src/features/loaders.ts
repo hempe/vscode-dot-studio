@@ -129,6 +129,8 @@ export const removeUnusedReferences = feature(async ctx => {
         },
     };
 });
+/** Edit > Paste Special > Paste JSON / XML As Classes */
+export const pasteAsClasses = () => import(/* webpackChunkName: "paste-as-classes" */ '../services/code/pasteAsClasses/pasteAsClasses');
 export const syncNamespaces = () => import(/* webpackChunkName: "sync-namespaces" */ '../services/code/namespaceSync/runSyncNamespaces');
 /** Entity Framework > <command>...: the form of each command, and Run */
 export const efForm = () => import(/* webpackChunkName: "entity-framework" */ '../webview/providers/EfFormPanel');

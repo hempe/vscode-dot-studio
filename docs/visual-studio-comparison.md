@@ -113,6 +113,7 @@ The code editor, refactorings and file editors.
 | Code Cleanup | `dotnet format` with `.editorconfig`; no Visual Studio cleanup profiles, no sorting of usings | ≈ |
 | Sync Namespaces | Changes namespaces to match the folders and updates references | ✅ |
 | Remove Unused References | [Remove Unused References](remove-unused-references.md): the same dialog (Remove or Keep per reference, Apply) from the compiler's used assemblies; analyzer, test runner and other build-only packages start with Keep and say why | ✅ |
+| Edit > Paste Special > Paste JSON As Classes / Paste XML As Classes | The same output, from the editor's context menu (Paste Special) or the command palette, in C# files; not in Visual Basic files. See [Paste JSON / XML As Classes](paste-as-classes.md) | ✅ |
 | Extract Interface dialog (members, name, new file, generic constraints) | [Refactorings](enhanced-refactorings.md): our own action next to the server's | ✅ |
 | Move to namespace | [Move Type to Namespace](enhanced-refactorings.md#move-type-to-namespace): any namespace, with the usings of every place that uses the type | ✅ |
 | Extract members to a partial class, Extract Superclass, Extract Class, Pull Members Up, Push Members Down, Use Base Type Where Possible, Convert Abstract Class ↔ Interface (Rider's) | [Refactorings](enhanced-refactorings.md), each compiled before it is applied | ✅ |

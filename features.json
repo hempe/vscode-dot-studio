@@ -530,7 +530,8 @@
         "src/test/e2e/check-sync-namespaces.mjs",
         "src/test/e2e/check-namespace-after-move.mjs",
         "src/test/e2e/check-drag-drop-namespaces.mjs",
-        "src/test/e2e/check-rename-symbol-file.mjs"
+        "src/test/e2e/check-rename-symbol-file.mjs",
+        "src/test/e2e/check-paste-as-classes.mjs"
       ]
     },
     "refactoring": {

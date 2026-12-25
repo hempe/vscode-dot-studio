@@ -24,6 +24,7 @@ One page per area:
 | [Configuration Manager](configuration-manager.md) | Solution configurations and platforms, and what each project builds in; the .NET SDK the solution builds with (`global.json`) |
 | [Code Cleanup](code-cleanup.md) | Format, remove unused usings and apply `.editorconfig` fixes on a file, folder, project or solution |
 | [Enhanced refactorings](enhanced-refactorings.md) | Extract Interface, Extract Members to Partial Class, Extract Superclass, Extract Class, Pull Members Up, Push Members Down, Use Base Type, Convert Abstract Class ↔ Interface, Move Type to Namespace and checked Extract Method, added to the C# language server's refactorings; hide the ones you never use |
+| [Paste JSON / XML As Classes](paste-as-classes.md) | Visual Studio's Paste Special: the clipboard's JSON or XML as C# classes at the cursor, with Visual Studio's output |
 | [Sync Namespaces](sync-namespaces.md) | Change the namespaces of a project's or folder's C# files to match their folders |
 | [Remove Unused References](remove-unused-references.md) | The package and project references a project's code does not use, removed from the project file after a list with Remove or Keep for each |
 | [Publish](publish.md) | The Publish tab: Folder, container registry and Azure App Service profiles |

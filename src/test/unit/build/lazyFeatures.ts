@@ -35,6 +35,8 @@ export const lazyFeatures: string[] = [
     'services/testing/testExplorer.ts',
     'services/code/codeCleanup/codeCleanup.ts',
     'services/code/namespaceSync/runSyncNamespaces.ts',
+    'services/code/pasteAsClasses/jsonToClasses.ts',
+    'services/code/pasteAsClasses/xmlToClasses.ts',
     'services/entityFramework/efCommands.ts',
     'webview/providers/EfFormPanel.ts',
     'services/entityFramework/efCommandLine.ts',

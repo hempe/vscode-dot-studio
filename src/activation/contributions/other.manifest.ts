@@ -16,6 +16,8 @@ export const otherManifests = {
     },
     code: {
         'shinobi.codeCleanup.file': { title: 'Code Cleanup', category: '.NET' },
+        'shinobi.editor.pasteJsonAsClasses': { title: 'Paste JSON As Classes', category: '.NET' },
+        'shinobi.editor.pasteXmlAsClasses': { title: 'Paste XML As Classes', category: '.NET' },
         'shinobi.renameSymbol': { title: 'Rename Symbol (and Offer to Rename the File)', category: '.NET', registeredIn: 'src/services/code/renameSync.ts' },
     },
     templates: {

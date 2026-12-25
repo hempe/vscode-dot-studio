@@ -3164,6 +3164,19 @@
         "options-tab:More > Options... opens the Options tab"
       ]
     },
+    "paste-as-classes": {
+      "file": "src/test/e2e/check-paste-as-classes.mjs",
+      "ids": [
+        "paste-as-classes:${name} opens",
+        "paste-as-classes:the editor context menu has Paste Special",
+        "paste-as-classes:with Paste JSON As Classes and Paste XML As Classes",
+        "paste-as-classes:Visual Studio's classes for the JSON go in at the cursor",
+        "paste-as-classes:inside the namespace",
+        "paste-as-classes:a message says the clipboard holds no valid JSON",
+        "paste-as-classes:nothing is pasted",
+        "paste-as-classes:xsd's classes for the XML (the documentation's sample)"
+      ]
+    },
     "port-tree-basics": {
       "file": "src/test/e2e/check-port-tree-basics.mjs",
       "ids": [

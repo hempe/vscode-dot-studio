@@ -720,6 +720,16 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.editor.pasteJsonAsClasses",
+        "title": "%command.shinobi.editor.pasteJsonAsClasses.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.editor.pasteXmlAsClasses",
+        "title": "%command.shinobi.editor.pasteXmlAsClasses.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.renameSymbol",
         "title": "%command.shinobi.renameSymbol.title%",
         "category": ".NET"
@@ -1336,6 +1346,10 @@
       }
     ],
     "submenus": [
+      {
+        "id": "shinobi.editor.pasteSpecial",
+        "label": "%submenu.shinobi.editor.pasteSpecial.label%"
+      },
       {
         "id": "shinobi.solutionExplorer.addToSolution",
         "label": "%submenu.shinobi.solutionExplorer.addToSolution.label%"
@@ -2280,6 +2294,14 @@
           "when": "editorLangId == csharp"
         },
         {
+          "command": "shinobi.editor.pasteJsonAsClasses",
+          "when": "editorLangId == csharp && !editorReadonly"
+        },
+        {
+          "command": "shinobi.editor.pasteXmlAsClasses",
+          "when": "editorLangId == csharp && !editorReadonly"
+        },
+        {
           "command": "shinobi.solution.configuration.release.active",
           "when": "false"
         },
@@ -2774,6 +2796,23 @@
           "command": "shinobi.endpoints.generateRequest",
           "when": "view == shinobi.endpointsExplorer && viewItem == shinobi.endpoint",
           "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "shinobi.editor.pasteSpecial",
+          "group": "9_cutcopypaste@10",
+          "when": "editorLangId == csharp && !editorReadonly"
+        }
+      ],
+      "shinobi.editor.pasteSpecial": [
+        {
+          "command": "shinobi.editor.pasteJsonAsClasses",
+          "group": "1_paste@1"
+        },
+        {
+          "command": "shinobi.editor.pasteXmlAsClasses",
+          "group": "1_paste@2"
         }
       ],
       "shinobi.solutionExplorer.addToSolution": [

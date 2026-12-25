@@ -21,9 +21,12 @@ export const projectCommands: CommandContributions<Declared<'project'>> = {
     'shinobi.projectProperties.open': () => async () => (await features.projectPropertiesPanel()).showForActiveEditorOrPick(),
 };
 
-/** Code Cleanup on the active file */
+/** Code Cleanup on the active file; Paste JSON / XML As Classes into it */
 export const codeCommands: CommandContributions<Declared<'code'>> = {
     'shinobi.codeCleanup.file': () => async () => (await features.activeFileCleanup()).runCodeCleanupOnActiveFile(),
+    // Visual Studio's Edit > Paste Special
+    'shinobi.editor.pasteJsonAsClasses': () => async () => (await features.pasteAsClasses()).pasteAsClasses('json'),
+    'shinobi.editor.pasteXmlAsClasses': () => async () => (await features.pasteAsClasses()).pasteAsClasses('xml'),
 };
 
 /** File > New > Project... (a new solution) */
