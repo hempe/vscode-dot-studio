@@ -67,6 +67,11 @@ export default {
                 await ctx.tree();
                 const t = await testsDiscovered(ctx);
                 ctx.state.discovered = await rowTexts(ctx);
+                // check-test-explorer.mjs: before any run every test is "not run" (discovery of a project can end a moment after its
+                // "not built yet" went: walked until each project has its tests)
+                let before = [];
+                await ctx.waitFor(async () => { before = await t.walk(300); return PROJECTS.every(p => t.leaves(before, `${p} >`).length >= 3); }, 60, 1000);
+                ctx.state.before = t.leaves(before);
                 // OrderTests.cs open while the tests run: VS Code then draws the failure's message on its line (opened after the run, the
                 // line had none in the chain's runs)
                 await quickOpen(ctx, 'tests/Shop.Core.Tests/Orders/OrderTests.cs');
@@ -121,6 +126,23 @@ export default {
                 {
                     id: '6.1/status-bar-counts',
                     check: async ctx => ({ ok: ctx.state.run.texts.some(t => /^Tests: [1-9]\d*\/\d+ · /.test(t)) && ctx.state.run.gone, detail: json(ctx.state.run.texts) }),
+                },
+                {
+                    // check-test-explorer.mjs
+                    id: '6.1/not-run-before',
+                    check: async ctx => {
+                        const set = ctx.state.before.filter(e => e.state && e.state !== 'unset');
+                        return { ok: ctx.state.before.length >= 9 && set.length === 0, detail: json(set.length ? set.map(e => `${e.key} [${e.state}]`) : ctx.state.before.map(e => e.key)) };
+                    },
+                },
+                {
+                    // check-test-time-estimate.mjs, its first run: no durations yet
+                    id: '6.1/estimating-first',
+                    check: async ctx => ({ ok: ctx.state.run.texts.some(t => /^Tests: 0\/\d+ · estimating…$/.test(t)), detail: json(ctx.state.run.texts) }),
+                },
+                {
+                    id: '6.1/running-vstest',
+                    check: async ctx => ({ ok: ctx.state.run.texts.some(t => /· running…$/.test(t)), detail: json(ctx.state.run.texts) }),
                 },
             ],
         },
@@ -240,6 +262,15 @@ export default {
                 {
                     id: '6.4/status-bar-counts',
                     check: async ctx => ({ ok: ctx.state.second.texts.some(t => /^Tests: \d+\/\d+ · /.test(t)) && ctx.state.second.gone, detail: json(ctx.state.second.texts) }),
+                },
+                {
+                    // check-test-time-estimate.mjs, its second run: the time left from the first run's durations
+                    id: '6.4/time-left',
+                    check: async ctx => ({ ok: ctx.state.second.texts.some(t => /^Tests: \d+\/\d+ · (less than a minute|about \d+ (min|h)( \d+ min)?) left$/.test(t)), detail: json(ctx.state.second.texts) }),
+                },
+                {
+                    id: '6.4/no-estimating',
+                    check: async ctx => ({ ok: ctx.state.second.texts.length > 0 && !ctx.state.second.texts.some(t => /estimating…/.test(t)), detail: json(ctx.state.second.texts) }),
                 },
                 {
                     id: '6.4/peek-expected-actual',
