@@ -302,10 +302,19 @@ const cleanupEditorText = ctx => ctx.win.locator('.editor-instance .view-lines')
 /** Quick Open of a file by its name; until its tab shows (the check's quickOpen) */
 async function cleanupOpen(ctx, name) {
     const { win, L } = ctx;
-    await win.keyboard.press('Control+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-    await win.keyboard.type(name);
-    await L.pickQuick(win, new RegExp(`^${name.split('/').pop().replace(/\./g, '\\.')}\\b`));
+    // Quick Open's file search may not list a file written a moment ago ("No matching results", 9.35 on 2026-12-25): try again
+    for (let attempt = 1; ; attempt++) {
+        await win.keyboard.press('Control+p');
+        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+        await win.keyboard.type(name);
+        try {
+            await L.pickQuick(win, new RegExp(`^${name.split('/').pop().replace(/\./g, '\\.')}\\b`));
+            break;
+        } catch (error) {
+            await win.keyboard.press('Escape');
+            if (attempt >= 4) throw error;
+        }
+    }
     await until(ctx, async () => (await L.editorTabs(win)).includes(name.split('/').pop()), 10);
 }
 /** The Solution Explorer with Contoso > src > Shop.Core > Catalog open (the check's start) */

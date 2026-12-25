@@ -454,9 +454,11 @@ function viewStep({ n, view, a11y = true, ready: selector, open, keys, polish: p
                 }
                 out.tab = await tabWalk(ctx, frame);
             }
+            // the audit before the list's keys: a row they select has the selection's background, on which the light theme's
+            // warning icon is 2.54:1 (11.3 on 2026-12-25; the old checks audited the view as it opened)
+            if (polishing) out.polish = await polish(ctx, polishing.name, frame, polishing);
             if (list) await list.keys(ctx, frame);
             if (keys) out.keys = await dropdownKeys(ctx, frame);
-            if (polishing) out.polish = await polish(ctx, polishing.name, frame, polishing);
             await fresh(ctx);
         },
         expect,

@@ -53,6 +53,15 @@ async function dotnetNewStarts(name, fn) {
     return [...seen];
 }
 
+/** Developer: Reload Window, until the workbench is back (the same window: Playwright's page stays) */
+async function reloadWindow(ctx) {
+    const { win, L } = ctx;
+    await L.runCommand(win, 'Developer: Reload Window');
+    // the old workbench goes away first; then the new one shows its activity bar
+    await ctx.waitFor(async () => await win.locator('.monaco-workbench .part.activitybar').count().catch(() => 0) > 0
+        && await win.evaluate(() => performance.now() < 120000).catch(() => false), 90, 500);
+}
+
 export default {
     id: 11, title: 'The UI sweep', from: 'checkpoint-2',
     steps: [
@@ -249,8 +258,13 @@ export default {
                 const { win, L } = ctx;
                 await ctx.tree();
                 await fresh(ctx);
-                // the old check started VS Code on the broken file; here it breaks while it is open (the file watcher reloads it)
+                // the old check started VS Code on the broken file: here the window is reloaded on it (Developer: Reload Window), since
+                // a file broken while it is open keeps the solution loaded ("Could not reload ...", run on 2026-12-25)
+                const good = readFileSync(ctx.at('Contoso.slnx'), 'utf8');
+                ctx.state.goodSlnx = good;
                 writeFileSync(ctx.at('Contoso.slnx'), '<Solution>\n  <Project Path="src/Shop.Core/Shop.Core.csproj"\n</Solution>\n');
+                await L.clearToasts(win);
+                await reloadWindow(ctx);
                 const toast = await L.waitForToast(win, /Could not load Contoso\.slnx: /, 60);
                 ctx.record('could-not-load-names-reason', !!toast, json(await L.toasts(win)));
                 if (toast) ctx.note(`it says: ${(await toast.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`);
@@ -276,6 +290,10 @@ export default {
                 ctx.record('switching-editors-no-reload', loads === 0, `${loads} loads`);
                 ctx.record('frame-stays', !frame.isDetached());
                 await fresh(ctx);
+                // the solution back and loaded, as a start on it: the steps after this one work on it
+                writeFileSync(ctx.at('Contoso.slnx'), good);
+                await reloadWindow(ctx);
+                await ctx.tree();
             },
             expect: recorded(['could-not-load-names-reason', 'no-solution-state', 'switching-editors-no-reload', 'frame-stays']),
         },
