@@ -26,7 +26,8 @@ enough).
 
 ## The maps
 
-One file per chapter or side tour, named after it: `01.json`, `02.json`, ..., `side-chinese.json` (so that two chapter agents never edit
+One file per chapter, chapter part or side tour, named after it: `01.json`, `02.json`, ..., `04b.json` (the part `scenario/04b-*.mjs`),
+`side-chinese.json` (the side tour `side/chinese.mjs`), so that two chapter agents never edit
 the same file). Each maps old IDs to a target, or to a list of targets:
 
 ```json
