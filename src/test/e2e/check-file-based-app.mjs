@@ -216,6 +216,8 @@ await part('a file-based app next to a solution', async () => {
         // A build error: F5 starts nothing, says so, and the error is in the Problems panel
         await clearToasts(win);
         await cursorAt(win, ws, 'tools/broken.cs', 'var x');
+        // F5 is ours once the editor's context key is set (Windows CI pressed it before: VS Code's own F5 started the Startup entry)
+        check('tools/broken.cs: Run C# File', await runFileOffered(win, true, 30));
         await win.keyboard.press('F5');
         const failed = await waitForToast(win, /broken\.cs was not started, its build failed/, 180);
         if (!failed) await screenshotFailure(win);

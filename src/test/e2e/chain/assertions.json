@@ -1710,6 +1710,7 @@
         "file-based-app:Ctrl+F5 in report.cs runs report.cs, not the startup project",
         "file-based-app:in its own folder",
         "file-based-app:and starts no debug session",
+        "file-based-app:tools/broken.cs: Run C# File",
         "file-based-app:F5 on a file that does not build says so and starts nothing",
         "file-based-app:and the Problems panel lists its syntax error"
       ]
