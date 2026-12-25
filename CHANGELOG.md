@@ -85,6 +85,7 @@ Pre-release.
 - **On Windows, a C# or Razor file created on disk while the C# language server runs joins its project**: the server compared the drive letter's case and left the file out of its project (no references, no refactorings in it); the extension now tells the server that the owning project file changed.
 - **Refactorings with VS Code in Chinese keep working after the C# language server restarts**: the server's "no handler" and "already registered" errors were recognised only in English, so the extension's refactoring handlers were not registered again.
 - **NuGet manager: a package icon with an old `http://` address shows again** (WindowsAzure.Storage's): it is given to the page as `https://`, which the page's content security policy allows.
+- **NuGet manager: the Consolidate tab follows changes to the project files** ([#216](https://github.com/hempe/vscode-dot-studio/issues/216)): a package added outside the manager (`dotnet add package` in a terminal), or a project file read again after an install, did not show in a Consolidate list already loaded until Refresh. As in Visual Studio, the tab now asks for its list again once the projects were read again: at once while it is open, else when it is next opened.
 
 ## 1.8.0
 Stable, 2026-12-24.

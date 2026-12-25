@@ -46,6 +46,8 @@ export interface NuGetState {
     readonly transitiveExpanded: boolean;
     readonly consolidateLoading: boolean;
     readonly consolidateLoaded: boolean;
+    /** The projects were read again while the Consolidate list was being read: its answer may be from before, it is asked once more (#216) */
+    readonly consolidateReread: boolean;
     /** The packages the running consolidation was asked for: its end unticks these, not one ticked since */
     readonly consolidating: ReadonlySet<string>;
     /** Ticked updates missing from an in-between list (the last time's, or the project files' while the feeds are asked): ticked
@@ -130,6 +132,7 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
         transitiveExpanded: false,
         consolidateLoading: false,
         consolidateLoaded: false,
+        consolidateReread: false,
         consolidating: new Set(),
         heldUpdateTicks: new Set(),
         selectedPackage: null,
@@ -240,6 +243,12 @@ function nugetData(state: NuGetState, payload: NuGetViewData): NuGetState {
     return {
         ...state, data, selectedPackage,
         heldUpdateTicks: heldTicks(state, fresh.updatesAvailable, !!payload.stale || !!payload.feedsPending),
+        // The projects were read again (an install, an edit outside the manager) and no Consolidate list came with them: the shown one
+        // is from before. It stays shown, and the tab asks again (now if it is open, else when it opens); one being read is asked once
+        // more after its answer (#216). The last time's lists (stale) are not a new reading
+        ...(!payload.stale && !fresh.consolidatePackages?.length
+            ? (state.consolidateLoading ? { consolidateReread: true } : { consolidateLoaded: false })
+            : {}),
         initializing: !!payload.stale,
         stale: !!payload.stale,
         // The lists of the project files (#199) are not the complete ones: Updates is known only once the feeds answered
@@ -373,7 +382,8 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
                 ...state,
                 data: { ...state.data, consolidatePackages: keepTicks(ensureArray(message.payload.consolidatePackages), state.data.consolidatePackages) },
                 consolidateLoading: false,
-                consolidateLoaded: true,
+                consolidateLoaded: !state.consolidateReread,
+                consolidateReread: false,
             };
         default:
             // dependencyPaths goes to ProjectList, vulnerabilityFix to VulnerabilityFix

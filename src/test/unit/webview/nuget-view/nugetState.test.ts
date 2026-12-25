@@ -229,6 +229,31 @@ describe('nugetReducer: host messages', () => {
         expect(state.loading).toBe(false);
     });
 
+    // #216: an edit outside the manager (dotnet add in a terminal) is read again by the host, which sends the lists without the
+    // Consolidate list: the shown one is from before, so the tab asks again (open now, or when it is next opened)
+    it('a refresh from the host marks a loaded Consolidate list stale, and keeps showing it meanwhile (#216)', () => {
+        const state = run(start({ consolidateLoaded: true, data: { consolidatePackages: [pkg('A', { selected: true })] } }),
+            host({ type: 'nugetData', payload: { updatesAvailable: [] } }));
+        expect(state.consolidateLoaded).toBe(false);
+        expect(state.data.consolidatePackages?.map(p => [p.id, p.selected])).toEqual([['A', true]]);
+    });
+
+    it('the last time\'s lists (stale) do not mark the Consolidate list stale (#216)', () => {
+        const state = run(start({ consolidateLoaded: true }), host({ type: 'nugetData', payload: { stale: true, updatesAvailable: [] } as never }));
+        expect(state.consolidateLoaded).toBe(true);
+    });
+
+    it('a refresh while the Consolidate list is being read: its answer may be from before, so it is asked once more, not in a loop (#216)', () => {
+        let state = run(start({ consolidateLoading: true }), host({ type: 'nugetData', payload: { updatesAvailable: [] } }));
+        expect(state.consolidateLoading).toBe(true);
+        state = run(state, host({ type: 'consolidatePackages', payload: { consolidatePackages: [pkg('A')] } }));
+        expect(state).toMatchObject({ consolidateLoading: false, consolidateLoaded: false });
+        expect(state.data.consolidatePackages?.map(p => p.id)).toEqual(['A']);
+        // the second answer, with no refresh between: loaded
+        state = run(state, { type: 'consolidateRequested' }, host({ type: 'consolidatePackages', payload: { consolidatePackages: [pkg('A'), pkg('B')] } }));
+        expect(state).toMatchObject({ consolidateLoading: false, consolidateLoaded: true });
+    });
+
     it('consolidatePackages: the list with the ticks kept, loaded', () => {
         const state = run(start({ consolidateLoading: true, data: { consolidatePackages: [pkg('A', { selected: true })] } }),
             host({ type: 'consolidatePackages', payload: { consolidatePackages: [pkg('A'), pkg('B')] } }));
