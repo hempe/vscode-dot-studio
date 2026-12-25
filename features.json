@@ -265,6 +265,7 @@
         "src/test/e2e/check-tree-menus-audit.mjs",
         "src/test/e2e/check-review-fixes-batch8.mjs",
         "src/test/e2e/check-long-name.mjs",
+        "src/test/e2e/check-scrollbar-fade.mjs",
         "src/test/e2e/check-explorer-location.mjs",
         "src/test/e2e/check-sln-grammar.mjs",
         "src/test/e2e/check-open-solution-file.mjs",

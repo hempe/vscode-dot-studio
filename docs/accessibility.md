@@ -46,6 +46,16 @@ With Windows' contrast themes VS Code switches to its High Contrast theme by its
 
 Nothing is told by colour alone: errors, warnings and messages in the Error List have icons of different shapes and are read by name, and the NuGet manager's *vulnerable* and *deprecated* marks are words.
 
+## Scroll bars and reduced motion
+
+The scroll bars in the views work like VS Code's own:
+
+- At rest the thumb is hidden.
+- It shows while the mouse is over the list and while the list scrolls (by wheel, keys or a search that moves it).
+- It fades out half a second after that ends.
+
+With reduced motion turned on in the system (Windows: *Animation effects* off; macOS: *Reduce motion*), the thumb shows and hides without the fade.
+
 ## Something hard to use?
 
 Open an [issue](https://github.com/hempe/vscode-dot-studio/issues) and say what you use (screen reader, theme, keyboard layout).

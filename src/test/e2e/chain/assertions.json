@@ -4268,6 +4268,22 @@
         "scaffolding-more:dotnet build of ${project} succeeds with every generated file"
       ]
     },
+    "scrollbar-fade": {
+      "file": "src/test/e2e/check-scrollbar-fade.mjs",
+      "ids": [
+        "scrollbar-fade:the tree has a list that scrolls",
+        "scrollbar-fade:at rest the thumb is not drawn (the strip is the background)",
+        "scrollbar-fade:while the list scrolls (mouse elsewhere) the thumb shows",
+        "scrollbar-fade:the thumb has the theme's slider colour (--vscode-scrollbarSlider-background)",
+        "scrollbar-fade:after the scrolling it fades out (in-between shades on the way)",
+        "scrollbar-fade:and is gone at the end",
+        "scrollbar-fade:with the mouse over the list the thumb shows",
+        "scrollbar-fade:and stays while the mouse rests there",
+        "scrollbar-fade:when the mouse leaves the list the thumb fades out",
+        "scrollbar-fade:reduced motion: the thumb shows while scrolling",
+        "scrollbar-fade:reduced motion: it hides without in-between shades"
+      ]
+    },
     "sdk8": {
       "file": "src/test/e2e/check-sdk8.mjs",
       "ids": [
