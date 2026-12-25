@@ -127,6 +127,11 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
     } else if (outcome.error) {
         failed = true;
         runDetail = firstLine(outcome.error);
+        // where it threw: Playwright's call log (what it waited for) and the step code's own frames; the summary keeps the first line
+        const where = String(outcome.error?.stack ?? '').split('\n').slice(1)
+            .concat(String(outcome.error?.message ?? '').split('\n').slice(1))
+            .map(line => line.trim()).filter(line => /waiting for|locator resolved|intercepts pointer|not visible|not stable|[/\\](chain|lib)[/\\]/.test(line) && !/node_modules/.test(line));
+        for (const line of [...new Set(where)].slice(0, 6)) console.log(`      ${line}`);
     }
     results.push({ step: step.id, assertion: `${step.id}/run`, title, result: runDetail ? 'fail' : 'pass', seconds, ...(runDetail ? { detail: runDetail } : {}) });
     const done = new Map(checks.map(c => [c.assertion, c]));
