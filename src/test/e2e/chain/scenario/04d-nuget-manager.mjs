@@ -28,6 +28,8 @@ async function installed(ctx, manager) {
     await manager.getByRole('tab', { name: 'Installed' }).click();
     await manager.getByText(/Top-level packages \(\d+\)/).waitFor({ timeout: 90000 });
 }
+/** A restore's output without the vulnerability warnings the old packages bring (NU1903 and the like): its errors and the rest, cut */
+const problems = out => (out ?? '').split(/\r?\n/).filter(line => line.trim() && !/warning NU19\d\d/.test(line)).join(' | ').slice(-1500);
 const bodyText = manager => manager.locator('body').innerText({ timeout: 1000 }).catch(() => '');
 const waitText = (ctx, manager, re, seconds = 60) => ctx.waitFor(async () => re.test(await bodyText(manager)), seconds, 1000);
 
@@ -68,13 +70,18 @@ export default {
                     const added = await runIn(ctx, 'dotnet', ['add', SHOP_CORE, 'package', id, '--version', version], { seconds: 300 });
                     ctx.state.added.push(`${id} ${version}: ${added.code}`);
                 }
+                // (the extension and the C# server restore the edited projects too: a restore that ran into theirs is run again once)
                 ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', SLNX, '-v', 'q', '-nologo'], { seconds: 600 });
+                if (ctx.state.restore.code !== 0) {
+                    ctx.note(`the restore failed (${ctx.state.restore.code}), again: ${problems(ctx.state.restore.out)}`);
+                    ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', SLNX, '-v', 'q', '-nologo'], { seconds: 600 });
+                }
             },
             expect: [{
                 id: '4.28/restored',
                 check: async ctx => ({
                     ok: ctx.state.restore?.code === 0 && PACKAGES.every(([id, version]) => read(ctx, SHOP_CORE).includes(`Include="${id}" Version="${version}"`)) && read(ctx, SLNX).includes('Shop.Legacy'),
-                    detail: `${JSON.stringify(ctx.state.added)} ${ctx.state.restore?.out?.slice(-600)}`,
+                    detail: `${JSON.stringify(ctx.state.added)} restore exit ${ctx.state.restore?.code}: ${problems(ctx.state.restore?.out)}; Shop.Legacy in the slnx: ${read(ctx, SLNX).includes('Shop.Legacy')}; Shop.Core: ${read(ctx, SHOP_CORE).match(/<PackageReference [^>]*>/g)?.join(' ')}`,
                 }),
             }],
         },

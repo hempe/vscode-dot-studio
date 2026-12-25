@@ -10,6 +10,8 @@
 // (launch.env NUGET_PACKAGES below the temp folder), so no fake reaches the packages folder the chapters share with nuget.org's real ones.
 // The fixture's nuget.config names no source yet (a folder that is not there: the first restore of the C# server asks nobody); S-feeds.1
 // starts the feed and writes its address.
+// - check-nuget-config-offers.mjs (S-feeds.13-S-feeds.20) and check-nuget-private-icons.mjs (S-feeds.21-S-feeds.25): the cpm solution makes
+//   room for a small one in the same folder, "the next start" of the checks is a window reload (below).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -123,13 +125,494 @@ async function tidy(ctx) {
     await fresh(ctx);
 }
 
+// ---- check-nuget-config-offers.mjs (S-feeds.13-S-feeds.24) and check-nuget-private-icons.mjs (S-feeds.25-S-feeds.29) ----
+// The checks started VS Code once per question on a workspace of their own; here the cpm solution makes room for a small one (App in
+// Feeds.slnx, then Icons.slnx) in the same folder, and "the next start" is a window reload. The questions are remembered per workspace
+// (Don't Ask Again), so the order differs from the checks': every case that must still be asked comes before the Don't Ask Again.
+
+const basic = (user, password) => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
+const MOVE = /Move it to nuget\.config in the solution folder\?/;
+const FAILED = /The restore or build failed\. If it is NU1101/;
+const OLD = /lists nuget\.org by an old address/;
+const CPM_FILES = ['Central.slnx', 'App', 'GlobalOnly', 'Legacy', 'OptOut', 'Override', 'Directory.Packages.props', 'Packages.Extra.props', 'nuget.config'];
+const legacyConfig = url => `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Company" value="${url}" allowInsecureConnections="true" />\n  </packageSources>\n  <packageSourceCredentials>\n    <Company>\n      <add key="Username" value="me" />\n      <add key="ClearTextPassword" value="team-token" />\n    </Company>\n  </packageSourceCredentials>\n</configuration>\n`;
+const v2Config = (address, other) => `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <!-- The team's feeds; nuget.org as it was written in 2015 -->\n  <packageSources>\n    <add key="nuget.org" value="${address}" />\n    <!-- <add key="old" value="https://www.nuget.org/api/v2/" /> -->\n    <add key="Team" value="${other}" />\n  </packageSources>\n</configuration>\n`;
+/** The workspace's settings file written whole */
+const settings = (ctx, values) => writeWhenFree(ctx, '.vscode/settings.json', `${JSON.stringify({ 'shinobi.solutionExplorer.previewSelectedItems': false, ...values }, null, 2)}\n`);
+/** Developer: Reload Window, as the next start of VS Code on the workspace; the Solution Explorer loaded again */
+async function reload(ctx) {
+    const { win, L } = ctx;
+    await fresh(ctx);
+    await L.runCommand(win, 'Developer: Reload Window');
+    await ctx.waitFor(async () => await win.locator('.monaco-workbench').count() > 0, 60);
+    const tree = await ctx.tree();
+    await L.settle(win, tree);
+    return tree;
+}
+/** A notification: its toast, or (an information toast hides after some seconds) its row in the notification center */
+async function notification(ctx, pattern, seconds = 40) {
+    const { win, L } = ctx;
+    const toast = await L.waitForToast(win, pattern, seconds);
+    if (toast) return toast;
+    await L.runCommand(win, 'Notifications: Show Notifications');
+    const item = win.locator('.notifications-center .notification-list-item').filter({ hasText: pattern }).first();
+    return await item.waitFor({ timeout: 3000 }).then(() => item, () => undefined);
+}
+/** Whether no such notification came within the seconds (toasts watched, then the notification center) */
+async function notAsked(ctx, pattern, seconds = 15) {
+    const { win, L } = ctx;
+    if (await L.waitForToast(win, pattern, seconds)) return false;
+    await L.runCommand(win, 'Notifications: Show Notifications');
+    const center = win.locator('.notifications-center');
+    await center.waitFor({ timeout: 3000 }).catch(() => {});
+    const found = await center.locator('.notification-list-item').filter({ hasText: pattern }).count();
+    await win.keyboard.press('Escape');
+    return found === 0;
+}
+const press = async (item, label) => { await item.getByRole('button', { name: label, exact: true }).click(); };
+/** Deletes what the workspace has but .vscode (and .git, the runner's) */
+async function emptyWorkspace(ctx, names) {
+    const { removeWhenFree } = await import('../helpers/p4.mjs');
+    for (const name of names) await removeWhenFree(ctx, ctx.at(name));
+}
+/** The App of Feeds.slnx and Icons.slnx: one project referencing the packages */
+const appProject = packages => `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm()}</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n${packages.map(([id, v]) => `    <PackageReference Include="${id}" Version="${v}" />\n`).join('')}  </ItemGroup>\n</Project>\n`;
+/** The legacy layout: .nuget/NuGet.Config naming the company feed (with its credentials), no nuget.config */
+async function legacyLayout(ctx) {
+    mkdirSync(ctx.at('.nuget'), { recursive: true });
+    await writeWhenFree(ctx, '.nuget/NuGet.Config', legacyConfig(ctx.state.company.url));
+}
+
+const OFFERS_AND_ICONS = [
+    {
+        id: 'S-feeds.13', title: 'Feeds.slnx (App with Secret.Lib 1.0.0) whose .nuget/NuGet.Config names a feed that needs credentials, as Visual Studio\'s layout; restored with --configfile; the window reloaded', budget: 480,
+        tour: {
+            do: 'Pack Secret.Lib 1.0.0 and 2.0.0 onto a feed that needs credentials; replace the solution by **Feeds.slnx** with App (Secret.Lib 1.0.0) and **.nuget/NuGet.Config** naming the feed with its credentials; `dotnet restore --configfile .nuget/NuGet.Config`; **Developer: Reload Window**.',
+            expect: 'The restore with the config file works, as Visual Studio\'s would.',
+            doc: 'docs/nuget.md',
+        },
+        run: async ctx => {
+            await fresh(ctx);
+            const work = ctx.at('..', 's-feeds-offers');
+            const lib = join(work, 'pkg-src');
+            const feedDir = join(work, 'feed');
+            mkdirSync(lib, { recursive: true });
+            mkdirSync(feedDir, { recursive: true });
+            writeFileSync(join(lib, 'Pkg.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${tfm()}</TargetFramework><PackageId>Secret.Lib</PackageId><Authors>Me</Authors></PropertyGroup></Project>`);
+            writeFileSync(join(lib, 'C.cs'), 'public class C {}');
+            await runWith(ctx, 'dotnet', ['build', '-c', 'Release', '--disable-build-servers', '-nologo', '-v', 'q'], { env: ENV, cwd: lib, seconds: 300 });
+            for (const v of ['1.0.0', '2.0.0']) await runWith(ctx, 'dotnet', ['pack', '--no-build', '-c', 'Release', '--disable-build-servers', '-nologo', '-v', 'q', `-p:Version=${v}`, '-o', feedDir], { env: ENV, cwd: lib, seconds: 120 });
+            ctx.state.company?.close();
+            ctx.state.company = await ctx.L.startFeed(feedDir, { authorize: req => req.headers.authorization === basic('me', 'team-token') });
+            await emptyWorkspace(ctx, CPM_FILES);
+            mkdirSync(ctx.at('App'), { recursive: true });
+            await writeWhenFree(ctx, 'Feeds.slnx', '<Solution>\n  <Project Path="App/App.csproj" />\n</Solution>\n');
+            await writeWhenFree(ctx, 'App/App.csproj', appProject([['Secret.Lib', '1.0.0']]));
+            await writeWhenFree(ctx, 'App/Class1.cs', 'namespace App; public class Class1 {}\n');
+            await settings(ctx, {});
+            await legacyLayout(ctx);
+            // as Visual Studio would have restored it (it reads .nuget/NuGet.Config)
+            const restored = await runWith(ctx, 'dotnet', ['restore', 'Feeds.slnx', '--configfile', '.nuget/NuGet.Config', '--disable-build-servers'], { env: ENV, seconds: 300 });
+            ctx.record('restored-with-configfile-as-visual-studio-would', restored.code === 0 && !/error/i.test(restored.out), restored.out.slice(-600));
+            ctx.state.tree = await reload(ctx);
+        },
+        expect: recorded(['restored-with-configfile-as-visual-studio-would']),
+    },
+    {
+        id: 'S-feeds.14', title: '.nuget/NuGet.Config: asked at open, Not Now moves nothing; the manager uses its feed and credentials; a failed build asks once', budget: 480,
+        tour: {
+            do: 'Answer **Not Now**; open the solution\'s NuGet manager: **Installed**, **Updates**, **Browse** with Company; delete App/obj and Secret.Lib from the packages folder, **Build** the solution twice.',
+            expect: 'The question to move it comes at open; nothing moves; Secret.Lib is listed, 2.0.0 offered, found on Company, with the file\'s credentials; the first failed build asks to move it (NU1101), the second does not.',
+            doc: 'docs/nuget.md',
+        },
+        run: async ctx => {
+            const { win, L } = ctx;
+            const { openTab, packageRow, search, text, until } = await cpmLib();
+            const asked = await notification(ctx, MOVE);
+            ctx.record('opening-the-solution-asks-to-move-nuget-nuget-config', !!asked);
+            if (asked) await press(asked, 'Not Now');
+            ctx.record('not-now-moves-nothing', !existsSync(ctx.at('nuget.config')) && existsSync(ctx.at('.nuget', 'NuGet.Config')));
+
+            const manager = await L.openNuGetManager(win);
+            await openTab(win, manager, 'Installed');
+            ctx.record('before-the-move-installed-lists-secret-lib', await until(win, async () => await packageRow(manager, 'Secret.Lib').count() > 0, 60), (await text(manager)).slice(0, 400));
+            await openTab(win, manager, 'Updates');
+            ctx.record('updates-offers-secret-lib-2-0-0', await until(win, async () => /Secret\.Lib[\s\S]{0,120}2\.0\.0/.test(await text(manager)), 60), (await text(manager)).slice(0, 400));
+            await openTab(win, manager, 'Browse');
+            await manager.getByLabel('Package source', { exact: true }).click();
+            await manager.getByRole('option', { name: 'Company', exact: true }).click();
+            await search(win, manager, 'Secret.Lib');
+            ctx.record('browse-lists-the-feed-and-finds-secret-lib-on-it', await until(win, async () => await packageRow(manager, 'Secret.Lib').count() > 0, 30), (await text(manager)).slice(0, 400));
+            ctx.record('the-feed-got-the-credentials-of-that-file', ctx.state.company.requests.some(r => r.authorization === basic('me', 'team-token')));
+
+            // a build whose restore cannot find the package (dotnet does not read .nuget/NuGet.Config) asks once
+            const { removeWhenFree } = await import('../helpers/p4.mjs');
+            await removeWhenFree(ctx, ctx.at('App', 'obj'));
+            await removeWhenFree(ctx, join(PACKAGES, 'secret.lib'));
+            await fresh(ctx);
+            const tree = await ctx.tree();
+            await L.contextMenu(win, tree, 'Feeds', ['Build']);
+            const failed = await notification(ctx, FAILED, 120);
+            ctx.record('a-failed-build-asks-to-move-it', !!failed);
+            if (failed) await press(failed, 'Not Now');
+            await L.runCommand(win, 'Notifications: Clear All Notifications');
+            await L.contextMenu(win, tree, 'Feeds', ['Build']);
+            ctx.record('a-second-failed-build-does-not-ask-again', await notAsked(ctx, FAILED, 60));
+        },
+        expect: recorded(['opening-the-solution-asks-to-move-nuget-nuget-config', 'not-now-moves-nothing', 'before-the-move-installed-lists-secret-lib', 'updates-offers-secret-lib-2-0-0',
+            'browse-lists-the-feed-and-finds-secret-lib-on-it', 'the-feed-got-the-credentials-of-that-file', 'a-failed-build-asks-to-move-it', 'a-second-failed-build-does-not-ask-again']),
+    },
+    {
+        id: 'S-feeds.15', title: 'After Not Now asked again at the next start; Copy writes nuget.config and keeps .nuget/NuGet.Config; dotnet restore then finds the feed', budget: 300,
+        tour: { do: '**Developer: Reload Window**; answer **Copy**; `dotnet restore`.', expect: 'Asked again; nuget.config written, .nuget/NuGet.Config kept; the restore finds the feed.', doc: 'docs/nuget.md' },
+        run: async ctx => {
+            await reload(ctx);
+            const asked = await notification(ctx, MOVE);
+            ctx.record('after-not-now-asked-again-at-the-next-start', !!asked);
+            if (asked) await press(asked, 'Copy');
+            const { readdirSync } = await import('node:fs');
+            ctx.record('copy-nuget-config-written-nuget-nuget-config-kept', await ctx.waitFor(() => existsSync(ctx.at('nuget.config')), 10) && existsSync(ctx.at('.nuget', 'NuGet.Config')), readdirSync(ctx.at('')).join(', '));
+            const after = await runWith(ctx, 'dotnet', ['restore', 'Feeds.slnx', '--disable-build-servers'], { env: ENV, seconds: 300 });
+            ctx.record('then-dotnet-restore-finds-the-feed', after.code === 0 && !/error/i.test(after.out) && existsSync(ctx.at('App', 'obj', 'project.assets.json')), after.out.slice(-600));
+        },
+        expect: recorded(['after-not-now-asked-again-at-the-next-start', 'copy-nuget-config-written-nuget-nuget-config-kept', 'then-dotnet-restore-finds-the-feed']),
+    },
+    {
+        id: 'S-feeds.16', title: 'Without nuget.config asked again; Move leaves only nuget.config, with the feed and its credentials', budget: 240,
+        tour: { do: 'Delete nuget.config; **Developer: Reload Window**; answer **Move**.', expect: 'Only nuget.config is left, with Company and its credentials.', doc: 'docs/nuget.md' },
+        run: async ctx => {
+            const { removeWhenFree } = await import('../helpers/p4.mjs');
+            await removeWhenFree(ctx, ctx.at('nuget.config'));
+            await reload(ctx);
+            const asked = await notification(ctx, MOVE);
+            if (asked) await press(asked, 'Move');
+            const { readdirSync } = await import('node:fs');
+            ctx.record('move-only-nuget-config-is-left', await ctx.waitFor(() => existsSync(ctx.at('nuget.config')) && !existsSync(ctx.at('.nuget', 'NuGet.Config')), 10), readdirSync(ctx.at('')).join(', '));
+            ctx.record('nuget-config-has-the-feed-and-its-credentials', /key="Company"/.test(read(ctx, 'nuget.config')) && /team-token/.test(read(ctx, 'nuget.config')), read(ctx, 'nuget.config'));
+        },
+        expect: recorded(['move-only-nuget-config-is-left', 'nuget-config-has-the-feed-and-its-credentials']),
+    },
+    {
+        id: 'S-feeds.17', title: 'Never asked with a nuget.config next to the solution, nor with shinobi.solution.offerNugetConfigMove off; Don\'t Ask Again is remembered', budget: 360,
+        tour: {
+            do: 'Put .nuget/NuGet.Config back beside an empty nuget.config, reload; delete nuget.config and set **shinobi.solution.offerNugetConfigMove** to false, reload; set it back, reload, answer **Don\'t Ask Again**; reload.',
+            expect: 'Not asked, not asked, asked, then not asked again.',
+            doc: 'docs/settings.md',
+        },
+        run: async ctx => {
+            const { removeWhenFree } = await import('../helpers/p4.mjs');
+            await legacyLayout(ctx);
+            await writeWhenFree(ctx, 'nuget.config', '<?xml version="1.0" encoding="utf-8"?>\n<configuration />\n');
+            await reload(ctx);
+            ctx.record('with-a-nuget-config-next-to-the-solution-never-asked', await notAsked(ctx, MOVE));
+            await removeWhenFree(ctx, ctx.at('nuget.config'));
+            await settings(ctx, { 'shinobi.solution.offerNugetConfigMove': false });
+            await reload(ctx);
+            ctx.record('with-offernugetconfigmove-off-not-asked-at-open', await notAsked(ctx, MOVE));
+            await settings(ctx, {});
+            await reload(ctx);
+            const again = await notification(ctx, MOVE);
+            if (again) await press(again, "Don't Ask Again");
+            await reload(ctx);
+            ctx.record('after-don-t-ask-again-not-asked-at-the-next-start', !!again && await notAsked(ctx, MOVE), `asked before: ${!!again}`);
+            await removeWhenFree(ctx, ctx.at('.nuget'));
+        },
+        expect: recorded(['with-a-nuget-config-next-to-the-solution-never-asked', 'with-offernugetconfigmove-off-not-asked-at-open', 'after-don-t-ask-again-not-asked-at-the-next-start']),
+    },
+    {
+        id: 'S-feeds.18', title: 'A V2 address of nuget.org in the solution\'s NuGet.Config: asked at open, Not Now changes nothing; asked again, Update writes the V3 address only', budget: 300,
+        tour: {
+            do: 'Write **NuGet.Config** with nuget.org at https://www.nuget.org/api/v2/ (with a comment and another feed); reload, **Not Now**; reload, **Update**.',
+            expect: 'Asked both times; Not Now leaves the file; Update writes https://api.nuget.org/v3/index.json and nothing else.',
+            doc: 'docs/nuget.md',
+        },
+        run: async ctx => {
+            const local = join(ctx.at('..', 's-feeds-offers'), 'team-packages');
+            mkdirSync(local, { recursive: true });
+            const before = v2Config('https://www.nuget.org/api/v2/', local);
+            await writeWhenFree(ctx, 'NuGet.Config', before);
+            await reload(ctx);
+            const asked = await notification(ctx, OLD);
+            ctx.record('a-v2-address-in-the-solution-nuget-config-asked-at-open', !!asked);
+            if (asked) await press(asked, 'Not Now');
+            // Not Now writes nothing (no state to wait for): the file must still be as it was a moment later
+            await ctx.waitFor(() => read(ctx, 'NuGet.Config') !== before, 1, 250);
+            ctx.record('not-now-changes-nothing', read(ctx, 'NuGet.Config') === before);
+            await reload(ctx);
+            const again = await notification(ctx, OLD);
+            ctx.record('after-not-now-asked-again-at-the-next-start', !!again);
+            if (again) await press(again, 'Update');
+            const expected = before.replace('value="https://www.nuget.org/api/v2/" />\n    <!--', 'value="https://api.nuget.org/v3/index.json" />\n    <!--');
+            ctx.record('update-writes-the-v3-address-and-nothing-else', await ctx.waitFor(() => read(ctx, 'NuGet.Config') === expected, 10), read(ctx, 'NuGet.Config'));
+        },
+        expect: recorded(['a-v2-address-in-the-solution-nuget-config-asked-at-open', 'not-now-changes-nothing', 'after-not-now-asked-again-at-the-next-start', 'update-writes-the-v3-address-and-nothing-else']),
+    },
+    {
+        id: 'S-feeds.19', title: 'A V2 address only in the user\'s NuGet.Config is not offered (the file untouched); with shinobi.nuget.offerV3Migration off nothing is asked', budget: 300,
+        tour: { do: 'Move the V2 address into the user\'s NuGet.Config, reload; put it back into the solution\'s with **shinobi.nuget.offerV3Migration** false, reload.', expect: 'Not asked either time; the user\'s file keeps its V2 address.', doc: 'docs/settings.md' },
+        run: async ctx => {
+            const { removeWhenFree } = await import('../helpers/p4.mjs');
+            const local = join(ctx.at('..', 's-feeds-offers'), 'team-packages');
+            await removeWhenFree(ctx, ctx.at('NuGet.Config'));
+            await runWith(ctx, 'dotnet', ['nuget', 'list', 'source'], { env: ENV }); // writes the user's NuGet.Config in the tour's HOME
+            const userFile = ctx.L.userNuGetConfig(join(ctx.ws.work, 'home'));
+            ctx.state.userConfigBefore = read(ctx, userFile);
+            writeFileSync(userFile, v2Config('https://www.nuget.org/api/v2/', local));
+            try {
+                await reload(ctx);
+                ctx.record('a-v2-address-only-in-the-user-nuget-config-not-offered', await notAsked(ctx, OLD));
+                ctx.record('the-user-file-is-untouched', /api\/v2\//.test(readFileSync(userFile, 'utf8')));
+            } finally {
+                writeFileSync(userFile, ctx.state.userConfigBefore || '<?xml version="1.0" encoding="utf-8"?>\n<configuration />\n');
+            }
+            await writeWhenFree(ctx, 'NuGet.Config', v2Config('https://www.nuget.org/api/v2/', local));
+            await settings(ctx, { 'shinobi.nuget.offerV3Migration': false });
+            await reload(ctx);
+            ctx.record('with-offerv3migration-off-nothing-asked', await notAsked(ctx, OLD));
+            await settings(ctx, {});
+            await removeWhenFree(ctx, ctx.at('NuGet.Config'));
+        },
+        expect: recorded(['a-v2-address-only-in-the-user-nuget-config-not-offered', 'the-user-file-is-untouched', 'with-offerv3migration-off-nothing-asked']),
+    },
+    {
+        id: 'S-feeds.20', title: 'https://www.nuget.org/api/v3/ is asked about too; Don\'t Ask Again is remembered at the next start, the file as it was', budget: 240,
+        tour: { do: 'Write **nuget.config** with nuget.org at https://www.nuget.org/api/v3/; reload, **Don\'t Ask Again**; reload.', expect: 'Asked once, then not; the file keeps its address.', doc: 'docs/nuget.md' },
+        run: async ctx => {
+            const local = join(ctx.at('..', 's-feeds-offers'), 'team-packages');
+            await writeWhenFree(ctx, 'nuget.config', v2Config('https://www.nuget.org/api/v3/', local));
+            await reload(ctx);
+            const asked = await notification(ctx, OLD);
+            ctx.record('https-www-nuget-org-api-v3-is-asked-about-too', !!asked);
+            if (asked) await press(asked, "Don't Ask Again");
+            await reload(ctx);
+            ctx.record('after-don-t-ask-again-not-asked-at-the-next-start', await notAsked(ctx, OLD));
+            ctx.record('and-the-file-is-as-it-was', /https:\/\/www\.nuget\.org\/api\/v3\//.test(read(ctx, 'nuget.config')));
+        },
+        expect: recorded(['https-www-nuget-org-api-v3-is-asked-about-too', 'after-don-t-ask-again-not-asked-at-the-next-start', 'and-the-file-is-as-it-was']),
+    },
+];
+
+// check-nuget-private-icons.mjs (#200, #201): two local feeds, `nuget.org` (a stand-in reached at http://api.nuget.org:<port>: the extension
+// knows nuget.org by that host name; only the forward proxy, VS Code's `http.proxy`, knows where it is) with Public.Lib, and `Company`
+// (127.0.0.1) with Company.Icons and Company.Other, both with an embedded icon and README. The window's own requests to nuget.org are
+// recorded by a Playwright route, which answers Public.Lib's icon.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const STAND_IN = 'api.nuget.org';
+/** A forward proxy for http requests (absolute form): `api.nuget.org` goes to 127.0.0.1, 127.0.0.1 stays; every other host gets 502 */
+async function startProxy() {
+    const { createServer, request } = await import('node:http');
+    const log = [];
+    const server = createServer((req, res) => {
+        let url;
+        try { url = new URL(req.url); } catch { res.statusCode = 400; res.end(); return; }
+        log.push({ host: url.hostname, path: url.pathname + url.search, agent: req.headers['user-agent'] ?? '' });
+        const address = url.hostname === STAND_IN ? '127.0.0.1' : url.hostname === '127.0.0.1' ? '127.0.0.1' : undefined;
+        if (!address) { res.statusCode = 502; res.end(); return; }
+        const headers = { ...req.headers };
+        delete headers['proxy-connection'];
+        const upstream = request({ hostname: address, port: url.port || 80, path: url.pathname + url.search, method: req.method, headers }, answer => {
+            res.writeHead(answer.statusCode ?? 502, answer.headers);
+            answer.pipe(res);
+        });
+        upstream.on('error', () => { if (!res.headersSent) res.statusCode = 502; res.end(); });
+        req.on('error', () => upstream.destroy());
+        res.on('error', () => undefined);
+        req.pipe(upstream);
+    });
+    // https (CONNECT) is refused: nothing goes out (a client that resets the refused tunnel, as Windows does, is no failure)
+    server.on('connect', (req, socket) => {
+        socket.on('error', () => undefined);
+        log.push({ host: req.url, path: 'CONNECT', agent: req.headers['user-agent'] ?? '' });
+        socket.end('HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n');
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    return { url: `http://127.0.0.1:${server.address().port}`, log, close: () => { server.closeAllConnections?.(); server.close(); } };
+}
+/** Packs a netstandard2.0 library for each id into `out`; `embedded`: with an icon and a README in the package */
+async function packIcons(ctx, work, name, out, ids, embedded) {
+    const lib = join(work, name);
+    mkdirSync(lib, { recursive: true });
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(lib, 'Pkg.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework><Authors>Author</Authors><Description>A package</Description>${embedded
+        ? '<PackageIcon>icon.png</PackageIcon><PackageReadmeFile>README.md</PackageReadmeFile></PropertyGroup><ItemGroup><None Include="icon.png" Pack="true" PackagePath="\\" /><None Include="README.md" Pack="true" PackagePath="\\" /></ItemGroup>'
+        : '</PropertyGroup>'}</Project>`);
+    writeFileSync(join(lib, 'C.cs'), 'public class C {}');
+    writeFileSync(join(lib, 'icon.png'), PNG);
+    writeFileSync(join(lib, 'README.md'), '# Company package\n\nRead me from the private package.\n');
+    await runWith(ctx, 'dotnet', ['build', '-c', 'Release', '--disable-build-servers', '-nologo', '-v', 'q'], { env: ENV, cwd: lib, seconds: 300 });
+    for (const id of ids) {
+        const said = await runWith(ctx, 'dotnet', ['pack', '--no-build', '-c', 'Release', '--disable-build-servers', '-nologo', '-v', 'q', `-p:PackageId=${id}`, '-p:Version=1.0.0', '-o', out], { env: ENV, cwd: lib, seconds: 120 });
+        if (!existsSync(join(out, `${id}.1.0.0.nupkg`))) ctx.note(`pack ${id} said: ${said.out.slice(-400)}`);
+    }
+}
+/** The icon the list shows for the package: its address (data: URLs cut) and whether it loaded */
+const iconOf = (manager, id) => manager.locator(`img[alt="${id} icon"]`).first()
+    .evaluate(img => ({ src: img.src.startsWith('data:') ? img.src.slice(0, 22) : img.src, loaded: img.complete && img.naturalWidth > 0 }), undefined, { timeout: 1000 })
+    .catch(() => ({ src: '', loaded: false }));
+/**
+ * Icons.slnx (App with Company.Icons and Public.Lib), the company feed, the nuget.org stand-in and the proxy (new ones each time: fresh
+ * request logs), restored through it, VS Code's http.proxy set and the window reloaded. `mapping`: a Package Source Mapping (nuget.org:
+ * Public.*, Company: Company.*)
+ */
+async function prepareIcons(ctx, mapping) {
+    const work = ctx.at('..', 's-feeds-icons');
+    const { removeWhenFree } = await import('../helpers/p4.mjs');
+    await fresh(ctx);
+    for (const name of ['company', 'nugetOrg', 'proxy']) ctx.state.icons?.[name]?.close();
+    await emptyWorkspace(ctx, ['Feeds.slnx', 'Icons.slnx', 'App', 'nuget.config', 'NuGet.Config', '.nuget']);
+    // a fresh packages folder for these packages: a restored one's icon is read from there (#200), the request logs start empty
+    for (const id of ['company.icons', 'company.other', 'public.lib']) await removeWhenFree(ctx, join(PACKAGES, id));
+    mkdirSync(ctx.at('App'), { recursive: true });
+    await settings(ctx, { 'shinobi.nuget.offerV3Migration': false });
+    await writeWhenFree(ctx, 'Icons.slnx', '<Solution>\n  <Project Path="App/App.csproj" />\n</Solution>\n');
+    await writeWhenFree(ctx, 'App/App.csproj', appProject([['Company.Icons', '1.0.0'], ['Public.Lib', '1.0.0']]));
+    await writeWhenFree(ctx, 'App/Class1.cs', 'namespace App; public class Class1 {}\n');
+    const privateDir = join(work, 'company-feed');
+    const publicDir = join(work, 'nuget-org-feed');
+    if (!existsSync(join(privateDir, 'Company.Other.1.0.0.nupkg'))) await packIcons(ctx, work, 'company-src', privateDir, ['Company.Icons', 'Company.Other'], true);
+    if (!existsSync(join(publicDir, 'Public.Lib.1.0.0.nupkg'))) await packIcons(ctx, work, 'public-src', publicDir, ['Public.Lib'], false);
+    const company = await ctx.L.startFeed(privateDir, { description: id => `${id} of the company` });
+    const nugetOrg = await ctx.L.startFeed(publicDir, { nugetOrg: true, origin: port => `http://${STAND_IN}:${port}`, description: id => `${id} of nuget.org` });
+    const proxy = await startProxy();
+    ctx.state.icons = { company, nugetOrg, proxy };
+    // nuget.org first, as NuGet's default config lists it
+    await writeWhenFree(ctx, 'nuget.config', `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="nuget.org" value="${nugetOrg.url}" allowInsecureConnections="true" />\n    <add key="Company" value="${company.url}" allowInsecureConnections="true" />\n  </packageSources>\n${mapping
+        ? '  <packageSourceMapping>\n    <packageSource key="nuget.org">\n      <package pattern="Public.*" />\n    </packageSource>\n    <packageSource key="Company">\n      <package pattern="Company.*" />\n    </packageSource>\n  </packageSourceMapping>\n'
+        : ''}</configuration>\n`);
+    const restored = await runWith(ctx, 'dotnet', ['restore', 'Icons.slnx', '--disable-build-servers'], { env: { ...ENV, HTTP_PROXY: proxy.url, http_proxy: proxy.url, NO_PROXY: '', no_proxy: '' }, seconds: 300 });
+    ctx.record('dotnet-restore-gets-company-icons-and-public-lib', /Restored|up-to-date/i.test(restored.out) && !/error/i.test(restored.out), restored.out.slice(0, 600));
+    // VS Code's proxy: in the profile's settings (read when the window starts), the window reloaded
+    const settingsPath = join(ctx.ws.work, 'profile/User/settings.json');
+    ctx.state.userSettingsBefore ??= readFileSync(settingsPath, 'utf8');
+    writeFileSync(settingsPath, JSON.stringify({ ...JSON.parse(ctx.state.userSettingsBefore), 'http.proxy': proxy.url }, null, 2));
+    await reload(ctx);
+}
+/** The window's requests to nuget.org, recorded (and answered) by a route on the window's context; `answer(url)`: the response */
+async function routeNuGetOrg(ctx, answer) {
+    const requests = [];
+    const matcher = url => /(^|\.)nuget\.org$/i.test(url.hostname);
+    const handler = route => { const url = route.request().url(); requests.push(url); return route.fulfill(answer(url)); };
+    await ctx.win.context().route(matcher, handler);
+    return { requests, stop: () => ctx.win.context().unroute(matcher, handler) };
+}
+
+const ICONS = [
+    {
+        id: 'S-feeds.21', title: 'Icons.slnx: Company.Icons from a company feed, Public.Lib from a nuget.org stand-in behind a proxy; restored through it; the window reloaded with http.proxy', budget: 420,
+        tour: { do: 'Pack Company.Icons and Company.Other (icon and README inside) onto a company feed and Public.Lib onto a nuget.org stand-in; replace the solution by **Icons.slnx**; restore through the proxy; set **http.proxy**; reload.', expect: 'The restore gets each package from its feed.', doc: 'docs/nuget.md' },
+        run: async ctx => { await prepareIcons(ctx, false); },
+        expect: recorded(['dotnet-restore-gets-company-icons-and-public-lib']),
+    },
+    {
+        id: 'S-feeds.22', title: '#200: Company.Icons shows the icon and README in its package, Public.Lib nuget.org\'s icon, Company.Other (Browse) the icon of the package its feed serves; nothing of a Company package reaches nuget.org', budget: 300,
+        tour: {
+            do: 'Open the solution\'s NuGet manager, **Installed**; select **Company.Icons**, **README**; search **Company** on **Browse**.',
+            expect: 'The icons (a data: URL for the company\'s, nuget.org\'s address for Public.Lib), the README from the package; Company.Other\'s icon read from the company feed\'s package; no icon, README or package request for a Company package at the nuget.org stand-in or in the window\'s requests.',
+            doc: 'docs/nuget.md',
+        },
+        run: async ctx => {
+            const { win, L } = ctx;
+            const { openTab, packageRow, search, selectPackage, text, until } = await cpmLib();
+            const { company, nugetOrg } = ctx.state.icons;
+            const route = await routeNuGetOrg(ctx, url => /\/public\.lib\/1\.0\.0\/icon$/.test(url)
+                ? { status: 200, headers: { 'content-type': 'image/png', 'access-control-allow-origin': '*' }, body: PNG }
+                : { status: 404, body: '' });
+            try {
+                const manager = await L.openNuGetManager(win);
+                ctx.record('the-manager-opens', !!manager);
+                if (!manager) return;
+                await openTab(win, manager, 'Installed');
+                ctx.record('installed-lists-company-icons-and-public-lib', await until(win, async () => await packageRow(manager, 'Company.Icons').count() > 0 && await packageRow(manager, 'Public.Lib').count() > 0, 60), (await text(manager)).slice(0, 400));
+                let icon = {};
+                ctx.record('company-icons-shows-the-icon-in-its-package', await until(win, async () => { icon = await iconOf(manager, 'Company.Icons'); return icon.src === 'data:image/png;base64,' && icon.loaded; }, 60), JSON.stringify(icon));
+                let publicIcon = {};
+                ctx.record('public-lib-shows-nuget-org-icon', await until(win, async () => { publicIcon = await iconOf(manager, 'Public.Lib'); return publicIcon.src === 'https://api.nuget.org/v3-flatcontainer/public.lib/1.0.0/icon' && publicIcon.loaded; }, 60), JSON.stringify(publicIcon));
+                await selectPackage(win, manager, 'Company.Icons');
+                await manager.getByRole('button', { name: 'README', exact: true }).click();
+                ctx.record('the-readme-tab-shows-the-readme-in-the-private-package', await until(win, async () => /Read me from the private package/.test(await text(manager)), 30), (await text(manager)).slice(0, 400));
+
+                await search(win, manager, 'Company');
+                ctx.record('browse-finds-company-other-on-the-company-feed', await until(win, async () => await packageRow(manager, 'Company.Other').count() > 0, 60), (await text(manager)).slice(0, 400));
+                let other = {};
+                ctx.record('company-other-shows-the-icon-in-the-package-the-feed-serves', await until(win, async () => { other = await iconOf(manager, 'Company.Other'); return other.src === 'data:image/png;base64,' && other.loaded; }, 60), JSON.stringify(other));
+                ctx.record('read-from-the-company-feed-package', company.requests.some(r => /\/flat\/company\.other\/1\.0\.0\/company\.other\.1\.0\.0\.nupkg$/.test(r.path)), JSON.stringify(company.requests.map(r => r.path).slice(-10)));
+                // the extension's (dotnet restore, NuGet's agent, asks every source for every id, as it does without Package Source Mapping)
+                const ours = nugetOrg.requests.filter(r => !/NuGet/i.test(r.agent ?? ''));
+                const leaked = ours.filter(r => /company\./i.test(r.path) && !/^\/(reg1?)\/|^\/search/.test(r.path));
+                ctx.record('no-icon-readme-or-package-request-for-a-company-package-reached-the-stand-in', leaked.length === 0, JSON.stringify(leaked));
+                ctx.record('nor-the-window-requests-to-nuget-org', !route.requests.some(url => /company\./i.test(url)), JSON.stringify(route.requests));
+                ctx.note(`nuget.org stand-in, the extension's: ${ours.filter(r => /company\./i.test(r.path)).map(r => r.path).join(', ') || 'no request naming a Company package'}`);
+                ctx.record('the-window-loaded-nuget-org-icon-for-public-lib-only', route.requests.some(url => /public\.lib\/1\.0\.0\/icon$/.test(url)), JSON.stringify(route.requests));
+            } finally {
+                await route.stop();
+            }
+        },
+        expect: recorded(['the-manager-opens', 'installed-lists-company-icons-and-public-lib', 'company-icons-shows-the-icon-in-its-package', 'public-lib-shows-nuget-org-icon',
+            'the-readme-tab-shows-the-readme-in-the-private-package', 'browse-finds-company-other-on-the-company-feed', 'company-other-shows-the-icon-in-the-package-the-feed-serves',
+            'read-from-the-company-feed-package', 'no-icon-readme-or-package-request-for-a-company-package-reached-the-stand-in', 'nor-the-window-requests-to-nuget-org',
+            'the-window-loaded-nuget-org-icon-for-public-lib-only']),
+    },
+    {
+        id: 'S-feeds.23', title: 'The same with a Package Source Mapping (nuget.org: Public.*, Company: Company.*): new feeds, restored through the proxy, the window reloaded', budget: 360,
+        tour: { do: 'Add a **packageSourceMapping** to nuget.config (nuget.org: Public.*, Company: Company.*); restore; reload.', expect: 'The restore gets each package from its mapped feed.', doc: 'docs/nuget.md' },
+        run: async ctx => { await prepareIcons(ctx, true); },
+        expect: recorded(['dotnet-restore-gets-company-icons-and-public-lib']),
+    },
+    {
+        id: 'S-feeds.24', title: '#201: with the mapping the details are asked only from the mapped sources: nothing for a Company package reaches nuget.org; the details name the mapped source', budget: 300,
+        tour: { do: 'Open the solution\'s NuGet manager: **Installed**, **Updates**, **Installed**, select **Company.Icons**.', expect: 'Company.Icons\' details from Company, Public.Lib\'s from nuget.org; "Package source mapping: Company"; no request naming a Company package at the stand-in or in the window\'s.', doc: 'docs/nuget.md' },
+        run: async ctx => {
+            const { win, L } = ctx;
+            const { openTab, packageRow, selectPackage, text, until } = await cpmLib();
+            const { company, nugetOrg } = ctx.state.icons;
+            const route = await routeNuGetOrg(ctx, () => ({ status: 404, body: '' }));
+            try {
+                const manager = await L.openNuGetManager(win);
+                ctx.record('the-manager-opens', !!manager);
+                if (!manager) return;
+                await openTab(win, manager, 'Installed');
+                ctx.record('installed-lists-company-icons-and-public-lib', await until(win, async () => await packageRow(manager, 'Company.Icons').count() > 0 && await packageRow(manager, 'Public.Lib').count() > 0, 60), (await text(manager)).slice(0, 400));
+                const extensionAsked = (feed, id) => feed.requests.some(r => !/NuGet/i.test(r.agent ?? '') && new RegExp(`^/reg1?/${id}/index\\.json$`).test(r.path));
+                ctx.record('the-extension-asked-the-company-feed-for-company-icons-details', await until(win, async () => extensionAsked(company, 'company\\.icons'), 60), JSON.stringify(company.requests.map(r => r.path).slice(-10)));
+                ctx.record('and-the-nuget-org-stand-in-for-public-lib', await until(win, async () => extensionAsked(nugetOrg, 'public\\.lib'), 60), JSON.stringify(nugetOrg.requests.map(r => r.path).slice(-10)));
+                await openTab(win, manager, 'Updates');
+                ctx.record('updates-has-checked-the-sources', await until(win, async () => !/checking \d+ sources?/i.test(await text(manager)), 60), (await text(manager)).slice(0, 400));
+                await openTab(win, manager, 'Installed');
+                await selectPackage(win, manager, 'Company.Icons');
+                ctx.record('the-details-name-the-mapped-source', await until(win, async () => /Package source mapping: Company\b/.test(await text(manager)), 30), (await text(manager)).slice(0, 600));
+                const leaked = nugetOrg.requests.filter(r => /company\./i.test(r.path));
+                ctx.record('no-request-for-a-company-package-reached-the-stand-in', leaked.length === 0, JSON.stringify(leaked));
+                ctx.record('nor-the-window-requests-to-nuget-org', !route.requests.some(url => /company\./i.test(url)), JSON.stringify(route.requests));
+            } finally {
+                await route.stop();
+            }
+        },
+        expect: recorded(['the-manager-opens', 'installed-lists-company-icons-and-public-lib', 'the-extension-asked-the-company-feed-for-company-icons-details', 'and-the-nuget-org-stand-in-for-public-lib',
+            'updates-has-checked-the-sources', 'the-details-name-the-mapped-source', 'no-request-for-a-company-package-reached-the-stand-in', 'nor-the-window-requests-to-nuget-org']),
+    },
+    {
+        id: 'S-feeds.25', title: 'Clean-up: http.proxy gone, the feeds and the proxy stopped, their folders gone', budget: 90,
+        tour: { do: '(the profile\'s settings as before, the feeds stopped)', expect: 'Nothing is left beside the workspace.' },
+        run: async ctx => {
+            const { removeWhenFree } = await import('../helpers/p4.mjs');
+            await fresh(ctx);
+            if (ctx.state.userSettingsBefore !== undefined) writeFileSync(join(ctx.ws.work, 'profile/User/settings.json'), ctx.state.userSettingsBefore);
+            for (const name of ['company', 'nugetOrg', 'proxy']) ctx.state.icons?.[name]?.close();
+            ctx.state.company?.close();
+            await removeWhenFree(ctx, ctx.at('..', 's-feeds-icons'));
+            await removeWhenFree(ctx, ctx.at('..', 's-feeds-offers'));
+        },
+        expect: [{ id: 'S-feeds.25/gone', check: async ctx => ({ ok: !existsSync(ctx.at('..', 's-feeds-icons')) && !existsSync(ctx.at('..', 's-feeds-offers')), detail: '' }) }],
+    },
+];
+
 export default {
     id: 'S-feeds', title: 'NuGet against local feeds', from: 'fixture:central-packages/cpm',
     fixture: {
         settings: { 'shinobi.solutionExplorer.previewSelectedItems': false },
         files: { 'nuget.config': config('feed-not-started-yet') },
     },
-    leaves: 'Central.slnx as in the fixture (the steps that change it are detours or write it back); the feed stopped',
+    leaves: 'Icons.slnx (App with Company.Icons and Public.Lib) in place of Central.slnx; the feeds stopped',
     launch: { csharp: true, ownHome: true, env: ENV },
     steps: [
         {
@@ -513,5 +996,7 @@ export default {
             },
             expect: [{ id: 'S-feeds.12/feed-gone', check: async ctx => ({ ok: !existsSync(ctx.at('..', 's-feeds')), detail: ctx.at('..', 's-feeds') }) }],
         },
+        ...OFFERS_AND_ICONS,
+        ...ICONS,
     ],
 };
