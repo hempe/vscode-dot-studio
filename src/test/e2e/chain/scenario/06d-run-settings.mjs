@@ -10,10 +10,10 @@
 //
 // Fixtures -> how they enter the chain: 6.40 writes RunSettings/ and adds its projects to Contoso.slnx (kept by the marks of the steps
 // after it); 6.44 puts Contoso.slnx back and deletes the folder.
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { json, recorded, runIn, tfm } from '../steps-lib.mjs';
-import { brief, debuggerOf, hasResult, openAt, testing, writeFiles } from '../helpers/p7.mjs';
+import { brief, debuggerOf, hasResult, openAt, testing, writeFiles, writeWhenFree } from '../helpers/p7.mjs';
 
 const PROJECTS = ['A', 'B', 'C', 'MR'];
 const nunitProject = framework => `<Project Sdk="Microsoft.NET.Sdk">
@@ -153,7 +153,7 @@ export default {
                 }
                 const slnx = readFileSync(ctx.at('Contoso.slnx'), 'utf8');
                 ctx.state.slnx = slnx;
-                writeFileSync(ctx.at('Contoso.slnx'), slnx.replace('</Solution>', `${PROJECTS.map(p => `  <Project Path="RunSettings/${p}/${p}.csproj" />\n`).join('')}</Solution>`));
+                await writeWhenFree(ctx, 'Contoso.slnx', slnx.replace('</Solution>', `${PROJECTS.map(p => `  <Project Path="RunSettings/${p}/${p}.csproj" />\n`).join('')}</Solution>`));
                 const t = await testing(ctx);
                 await t.show();
                 await ctx.waitFor(async () => (await t.rowTexts()).length >= 7, 90);
@@ -234,8 +234,8 @@ export default {
             tour: { do: '(Contoso.slnx back as it was; RunSettings/ deleted)', expect: 'The Testing view lists Contoso\'s three test projects only.' },
             run: async ctx => {
                 await debuggerOf(ctx).stopLeftover();
-                if (ctx.state.slnx) writeFileSync(ctx.at('Contoso.slnx'), ctx.state.slnx);
-                else writeFileSync(ctx.at('Contoso.slnx'), readFileSync(ctx.at('Contoso.slnx'), 'utf8').replace(/ {2}<Project Path="RunSettings\/[^"]+" \/>\n/g, ''));
+                if (ctx.state.slnx) await writeWhenFree(ctx, 'Contoso.slnx', ctx.state.slnx);
+                else await writeWhenFree(ctx, 'Contoso.slnx', readFileSync(ctx.at('Contoso.slnx'), 'utf8').replace(/ {2}<Project Path="RunSettings\/[^"]+" \/>\n/g, ''));
                 rmSync(ctx.at('RunSettings'), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
             },
             expect: [{
