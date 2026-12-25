@@ -400,6 +400,10 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
 - **Migrated** means `chain:status` says READY for the check: every ID mapped, every `step:` target passed in a Linux run (the package's
   `summary.json`, kept under `~/.cache/shinobi-agents/chain-evidence/<sha>-linux.json`) and in the integrator's Windows run of the same
   steps. A target asserts the same thing as the old assertion (the same file content, row, message), not just the feature.
+- **An assertion the old check made only under a condition** (the certificate not trusted yet, #114's lock, one debugger of two) is,
+  when the condition does not hold, `ctx.notApplicable('<slug>', '<why>')`, never `ctx.record('<slug>', true, ...)`: the result is NOT RUN
+  with "n/a: <why>", so nobody reads it as proven. `chain:status` counts it like an `only` step's not-run (listed under "Relies on only
+  or n/a" for review), and a check is READY only when each of its IDs passed for real on at least one system ("Never passed").
 
 ## Migrating a check: chain:status and chain:port
 

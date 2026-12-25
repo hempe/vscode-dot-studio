@@ -496,6 +496,17 @@ describe('chain runner: P0 features for the migration', () => {
         expect(r.undeclared).toEqual([{ step: '2.201', assertion: '2.201/typo', title: 'move', result: 'fail', seconds: 0, detail: "recorded (passed) but not declared: add 'typo' to the step's recorded([...])" }]);
     });
 
+    it('a slug marked not applicable (ctx.notApplicable) is NOT RUN with "n/a: <reason>"; a real record of the same slug wins', async () => {
+        const r = await run(`const rec = await import(${mod('records.mjs')});
+            const records = new Map();
+            rec.addNotApplicable(records, 'prompt', 'the certificate is trusted');
+            rec.addNotApplicable(records, 'mixed', '[.sln] no lock');
+            rec.addRecord(records, 'mixed', true, '[.slnx] restarted');
+            return { prompt: rec.recordOf(records, 'prompt'), mixed: rec.recordOf(records, 'mixed') };`);
+        expect(r.prompt).toEqual({ ok: true, notApplicable: true, detail: 'the certificate is trusted' });
+        expect(r.mixed).toEqual({ ok: true, detail: '[.slnx] restarted' });
+    });
+
     it('UNTIL=<step> must name a step of the run\'s chapters', async () => {
         const r = await run(`const seq = [{ chapter: { id: 4, steps: [{ id: '4.1' }, { id: '4.7' }] } }, { chapter: { id: 'S-cpm', steps: [{ id: 'S-cpm.2' }] } }];
             return [scenario.untilProblem(seq, '4.7') ?? null, scenario.untilProblem(seq, 'S-cpm.2') ?? null, scenario.untilProblem(seq, undefined) ?? null, scenario.untilProblem(seq, '5.1')];`);
