@@ -3,17 +3,18 @@
 // a fake System.Security.Cryptography.Pkcs 9.0.11 that is vulnerable, reached through a project and a package): the transitive version and
 // its hover, old data while a slow feed reloads, the vulnerability labels from the last read, the network off, a new window offline.
 // S-advisories.1 writes Acme into the empty folder (the feed's address is known only then) and reloads the window: the extension starts
-// with a solution. The fake Pkcs must not reach the packages folder the chapters share (launch.env NUGET_PACKAGES of its own), and NuGet's
-// HTTP cache is the tour's own (NUGET_HTTP_CACHE_PATH): "the network off" empties it, else `dotnet list package` would answer from it.
+// with a solution. The fake Pkcs must not reach the packages folder the chapters share: S-advisories.1 first restores the real Pkcs 9.0.11
+// (and what it depends on) from nuget.org into it, so a restore from the feed finds it there and never extracts the fake. NuGet's HTTP
+// cache is the tour's own (below its HOME, launch.ownHome): "the network off" empties it, else `dotnet list package` would answer from it.
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fresh, recorded, tfm } from '../steps-lib.mjs';
 import { removeWhenFree, runWith, writeWhenFree } from '../helpers/p4.mjs';
+import { chainNuGetPackages } from '../runner/fixtures.mjs';
 
-const PACKAGES = join(tmpdir(), 'shinobi-chain-s-advisories-packages');
-const HTTP_CACHE = join(tmpdir(), 'shinobi-chain-s-advisories-http-cache');
-const ENV = { NUGET_PACKAGES: PACKAGES, NUGET_HTTP_CACHE_PATH: HTTP_CACHE };
+/** The packages folder the chain's runs share (fixtures.mjs) */
+const PACKAGES = chainNuGetPackages();
+const ENV = {};
 const PKCS = 'System.Security.Cryptography.Pkcs';
 const PKCS_VERSION = '9.0.11';
 /** two advisories, so the tooltip lists two severities (lib-nuget-advisories.mjs) */
@@ -97,13 +98,18 @@ async function versionStyle(manager, project) {
         return { color: style.color, error, weight: Number(style.fontWeight), title: e.title, text: e.textContent };
     });
 }
-const dropHttpCache = ctx => removeWhenFree(ctx, HTTP_CACHE);
+/** NuGet's HTTP cache of the tour's HOME (where `dotnet nuget locals` says it is), emptied */
+async function dropHttpCache(ctx) {
+    ctx.state.httpCache ??= (await runWith(ctx, 'dotnet', ['nuget', 'locals', 'http-cache', '--list'])).out.replace(/^[^:]*:\s*/, '').trim();
+    if (!ctx.state.httpCache.startsWith(ctx.ws.work)) throw new Error(`NuGet's HTTP cache is not the tour's own: ${ctx.state.httpCache}`);
+    await removeWhenFree(ctx, ctx.state.httpCache);
+}
 const offline = async (ctx, on) => { ctx.state.feed.offline(on); if (on) await dropHttpCache(ctx); };
 
 export default {
     id: 'S-advisories', title: 'NuGet vulnerabilities and transitive packages (Acme)', from: 'empty',
     leaves: 'Acme restored; the feed stopped',
-    launch: { csharp: true, ownHome: true, env: ENV },
+    launch: { csharp: true, ownHome: true },
     steps: [
         {
             id: 'S-advisories.1', title: 'Acme: a local feed with vulnerability data (a vulnerable Pkcs 9.0.11), five projects reaching it directly, through a package and through projects; the window reloaded', budget: 600,
@@ -117,8 +123,11 @@ export default {
                 const work = ctx.at('..', 'acme-work');
                 const feedDir = join(work, 'feed');
                 mkdirSync(feedDir, { recursive: true });
-                mkdirSync(PACKAGES, { recursive: true });
-                L.seedRefPacks(PACKAGES);
+                // the real Pkcs 9.0.11 (and what it depends on, for both frameworks) from nuget.org into the shared packages folder first
+                const real = join(work, 'prefetch');
+                mkdirSync(real, { recursive: true });
+                writeFileSync(join(real, 'Prefetch.csproj'), project(`${tfm()};netstandard2.0`, `    <PackageReference Include="${PKCS}" Version="[${PKCS_VERSION}]" />\n`));
+                ctx.state.prefetch = await runWith(ctx, 'dotnet', ['restore', '--disable-build-servers', '-nologo', '-v', 'q'], { cwd: real, seconds: 300 });
                 // the packages: netstandard2.0 libraries packed into the feed's folder (Acme.Security depends on Pkcs through the folder as a source)
                 const pkcs = join(work, 'pkcs');
                 mkdirSync(pkcs, { recursive: true });
@@ -130,7 +139,7 @@ export default {
                 writeFileSync(join(sec, 'C.cs'), 'public class S {}');
                 const flags = ['-c', 'Release', '--disable-build-servers', '-nologo', '-v', 'q', '-o', feedDir];
                 const packed = [await runWith(ctx, 'dotnet', ['pack', ...flags], { env: ENV, cwd: pkcs, seconds: 300 }), await runWith(ctx, 'dotnet', ['pack', ...flags], { env: ENV, cwd: sec, seconds: 300 })];
-                ctx.state.packed = packed.map(r => `${r.code} ${r.code ? r.out.slice(-300) : ''}`);
+                ctx.state.packed = [ctx.state.prefetch, ...packed].map(r => `${r.code} ${r.code ? r.out.slice(-300) : ''}`);
                 // netstandard2.0 (the second framework of Acme.Core and Acme.App) needs NETStandard.Library: its copies from the packing's cache go on the feed
                 for (const [id, version] of [['netstandard.library', '2.0.3'], ['microsoft.netcore.platforms', '1.1.0']]) {
                     const file = join(PACKAGES, id, version, `${id}.${version}.nupkg`);
@@ -162,7 +171,7 @@ export default {
             },
             expect: [{
                 id: 'S-advisories.1/restored',
-                check: async ctx => ({ ok: ctx.state.restore?.code === 0 && existsSync(ctx.at('src', 'Acme.App', 'obj', 'project.assets.json')), detail: `${JSON.stringify(ctx.state.packed)} | ${ctx.state.restore?.out?.slice(-800)}` }),
+                check: async ctx => ({ ok: ctx.state.prefetch?.code === 0 && ctx.state.restore?.code === 0 && existsSync(ctx.at('src', 'Acme.App', 'obj', 'project.assets.json')), detail: `${JSON.stringify(ctx.state.packed)} | ${ctx.state.restore?.out?.slice(-800)}` }),
             }],
         },
         {

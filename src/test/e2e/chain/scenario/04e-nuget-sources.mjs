@@ -140,7 +140,7 @@ export default {
                 await add('Mine', p.other, 'Your NuGet.Config');
                 ctx.record('add-with-the-user-config-writes-the-user-file', await until(() => /Mine/.test(read(p.userConfig)), 10), read(p.userConfig));
                 // (the form is empty again once an Add went through)
-                await until(async () => await manager.getByPlaceholder('Name', { exact: true }).inputValue() === '', 5);
+                await until(async () => await manager.getByPlaceholder('Name', { exact: true }).inputValue({ timeout: 1000 }) === '', 5);
                 await add('Mine', p.other, 'Your NuGet.Config');
                 ctx.record('a-duplicate-name-shows-the-problem', await until(async () => await manager.getByRole('alert').count() > 0, 8), (await body()).slice(0, 400));
                 await add('Bad', 'not a source', 'Your NuGet.Config');
@@ -379,7 +379,7 @@ export default {
                 const { manager, until, body, tab, named } = await managerOf(ctx);
                 await tab('Sources').click();
                 const locked = read(p.lockedConfig);
-                ctx.record('a-source-of-a-read-only-machine-wide-file-is-listed-with-it', await until(async () => /Config[\\/]Locked\.config/.test(await named('Locked').innerText().catch(() => '')), 15), (await body()).slice(0, 600));
+                ctx.record('a-source-of-a-read-only-machine-wide-file-is-listed-with-it', await until(async () => /Config[\\/]Locked\.config/.test(await named('Locked').innerText({ timeout: 1000 }).catch(() => '')), 15), (await body()).slice(0, 600));
                 await named('Locked').getByRole('button', { name: 'Remove' }).click();
                 await (await L.modal(win))?.press('Remove');
                 ctx.record('remove-says-that-it-needs-administrator-rights', await until(async () => /Locked[\s\S]*Locked\.config[\s\S]*administrator/.test(await manager.getByRole('alert').innerText({ timeout: 1000 }).catch(() => '')), 15), (await body()).slice(0, 600));

@@ -159,7 +159,7 @@ export default {
                 // VS Code writes the drive letter in lower case (Uri.fsPath: c:\...), node in upper case
                 const shown = (await manager.locator('a').filter({ hasText: 'dotnet-tools.json' }).first().innerText().catch(() => '')).trim();
                 let body = '';
-                await k.until(async () => /Repository tools \(tool manifest\) \(1\)/.test(body = await manager.locator('body').innerText()), 30);
+                await k.until(async () => /Repository tools \(tool manifest\) \(1\)/.test(body = await manager.locator('body').innerText({ timeout: 1000 })), 30);
                 ctx.record('installed-has-both-sections', /Repository tools \(tool manifest\) \(1\)/.test(body) && /Global tools \(for me only\) \(0\)/.test(body), body.slice(0, 600));
                 ctx.record('it-names-the-manifest-of-the-repository', L.samePath(shown, k.manifestPath), `${shown} vs ${k.manifestPath}`);
                 const row = manager.locator('[role="option"]').filter({ hasText: 'demo-tool' }).first();
@@ -340,7 +340,7 @@ export default {
                 await tab('Installed');
                 await options().filter({ hasText: 'Repository (tool manifest)' }).first().click();
                 await pickVersion('1.0.0');
-                ctx.record('an-older-version-makes-the-button-update', await k.until(() => button('Update').isEnabled().catch(() => false), 5));
+                ctx.record('an-older-version-makes-the-button-update', await k.until(() => button('Update').isEnabled({ timeout: 1000 }).catch(() => false), 5));
                 await button('Update').click();
                 ctx.record('the-downgrade-writes-1-0-0-into-the-manifest', await k.until(async () => k.manifestVersion() === '1.0.0', 120), String(k.manifestVersion()));
                 ctx.record('installed-shows-1-0-0', await k.until(async () => /1\.0\.0/.test(await options().filter({ hasText: 'Repository (tool manifest)' }).first().innerText({ timeout: 1000 }).catch(() => '')), 30), (await body()).slice(0, 600));

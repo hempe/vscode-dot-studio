@@ -6,21 +6,23 @@
 //   shinobi.nuget.checkForUpdates off;
 // - check-nuget-block-updates.mjs (S-feeds.5-S-feeds.11): Block Updates / Allow Updates in every place a version is written, Update
 //   Selected with a blocked package and a range, a multi-target project.
-// The feed's packages are fakes of real ids (one library packed under each id and version): the tour has a packages folder of its own
-// (launch.env NUGET_PACKAGES below the temp folder), so no fake reaches the packages folder the chapters share with nuget.org's real ones.
+// The feed's packages are fakes of real ids (one library packed under each id and version). They must never reach the packages folder the
+// chapters share (a later restore of the real package would get the fake): S-feeds.1 first restores the real ones of every id and version
+// (and what they depend on) from nuget.org into it, so a restore from the feed finds them there and never extracts a fake.
 // The fixture's nuget.config names no source yet (a folder that is not there: the first restore of the C# server asks nobody); S-feeds.1
 // starts the feed and writes its address.
 // - check-nuget-config-offers.mjs (S-feeds.13-S-feeds.20) and check-nuget-private-icons.mjs (S-feeds.21-S-feeds.25): the cpm solution makes
 //   room for a small one in the same folder, "the next start" of the checks is a window reload (below).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fresh, recorded, tfm } from '../steps-lib.mjs';
 import { runWith, writeWhenFree } from '../helpers/p4.mjs';
+import { chainNuGetPackages } from '../runner/fixtures.mjs';
 
 /** The tour's own packages folder (fakes of real ids must not reach the shared one) */
-const PACKAGES = join(tmpdir(), 'shinobi-chain-s-feeds-packages');
-const ENV = { NUGET_PACKAGES: PACKAGES };
+/** The packages folder the chain's runs share (fixtures.mjs): what S-feeds.14 and S-feeds.21 take out of it are the tour's own packages */
+const PACKAGES = chainNuGetPackages();
+const ENV = {};
 const FEED = {
     'Newtonsoft.Json': ['13.0.1', '13.0.2', '13.0.3'],
     Serilog: ['3.1.1', '4.0.0'],
@@ -606,6 +608,23 @@ const ICONS = [
     },
 ];
 
+/**
+ * The real packages of FEED (every version) restored from nuget.org into the shared packages folder, with their dependencies, for net8.0
+ * (Legacy) and the app's framework: one throwaway project per column of versions. Returns the exit codes.
+ */
+async function prefetch(ctx, dir) {
+    const columns = [0, 1, 2].map(i => Object.entries(FEED).filter(([, versions]) => versions[i]).map(([id, versions]) => [id, versions[i]]));
+    const codes = [];
+    for (const [i, packages] of columns.entries()) {
+        const folder = join(dir, `p${i}`);
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(join(folder, `P${i}.csproj`), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFrameworks>net8.0;${tfm()}</TargetFrameworks>\n  </PropertyGroup>\n  <ItemGroup>\n${packages.map(([id, v]) => `    <PackageReference Include="${id}" Version="[${v}]" />\n`).join('')}  </ItemGroup>\n</Project>\n`);
+        const r = await runWith(ctx, 'dotnet', ['restore', '--disable-build-servers', '-nologo', '-v', 'q'], { cwd: folder, seconds: 300 });
+        codes.push(r.code === 0 ? 0 : `${r.code} ${r.out.slice(-300)}`);
+    }
+    return JSON.stringify(codes);
+}
+
 export default {
     id: 'S-feeds', title: 'NuGet against local feeds', from: 'fixture:central-packages/cpm',
     fixture: {
@@ -613,7 +632,7 @@ export default {
         files: { 'nuget.config': config('feed-not-started-yet') },
     },
     leaves: 'Icons.slnx (App with Company.Icons and Public.Lib) in place of Central.slnx; the feeds stopped',
-    launch: { csharp: true, ownHome: true, env: ENV },
+    launch: { csharp: true, ownHome: true },
     steps: [
         {
             id: 'S-feeds.1', title: 'The local feed: one library packed under every id and version, its address in nuget.config; Central.slnx restored', budget: 600,
@@ -629,9 +648,8 @@ export default {
                 const lib = join(work, 'pkg');
                 mkdirSync(feedDir, { recursive: true });
                 mkdirSync(lib, { recursive: true });
-                mkdirSync(PACKAGES, { recursive: true });
-                // the framework packs the SDK lacks (net8.0 of Legacy): the feed has only the fakes
-                ctx.L.seedRefPacks(PACKAGES);
+                // the real packages of every id and version first (and what they depend on), from nuget.org into the shared packages folder
+                ctx.state.prefetch = await prefetch(ctx, join(work, 'prefetch'));
                 writeFileSync(join(lib, 'Pkg.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>netstandard2.0</TargetFramework><Authors>Feed Author</Authors><Description>A package of the local feed</Description></PropertyGroup></Project>');
                 writeFileSync(join(lib, 'C.cs'), 'public class C {}');
                 // built once, packed under every id and version (no build servers left running)
@@ -647,12 +665,12 @@ export default {
                 ctx.state.feed = await ctx.L.startFeed(feedDir);
                 await writeWhenFree(ctx, 'nuget.config', config(ctx.state.feed.url));
                 ctx.state.restore = await runWith(ctx, 'dotnet', ['restore', 'Central.slnx', '--disable-build-servers'], { env: ENV, seconds: 400 });
-                ctx.state.setup = `build ${built.code}; ${packed.join(', ')}`;
+                ctx.state.setup = `prefetch ${ctx.state.prefetch}; build ${built.code}; ${packed.join(', ')}`;
                 ctx.state.original = Object.fromEntries(['Directory.Packages.props', 'Packages.Extra.props', 'Legacy/Legacy.csproj', '.vscode/settings.json'].map(rel => [rel, read(ctx, rel)]));
             },
             expect: [{
                 id: 'S-feeds.1/restored',
-                check: async ctx => ({ ok: ctx.state.restore?.code === 0 && existsSync(ctx.at('App', 'obj', 'project.assets.json')), detail: `${ctx.state.setup} | ${ctx.state.restore?.out?.slice(-800)}` }),
+                check: async ctx => ({ ok: ctx.state.restore?.code === 0 && existsSync(ctx.at('App', 'obj', 'project.assets.json')) && JSON.parse(ctx.state.prefetch ?? '[1]').every(c => c === 0), detail: `${ctx.state.setup} | ${ctx.state.restore?.out?.slice(-800)}` }),
             }],
         },
         {
