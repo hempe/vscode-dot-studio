@@ -91,7 +91,6 @@
   "check-shell-quoting.mjs": 5,
   "check-sln-grammar.mjs": 3,
   "check-solution-filter-paths.mjs": 5,
-  "check-solution-filters.mjs": 12,
   "check-sync-namespaces.mjs": 5,
   "check-template-wizards.mjs": 5,
   "check-test-build-props.mjs": 3,

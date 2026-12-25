@@ -4,7 +4,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { LanguageServerProjects, projectsOfSolutionFile } from '../../../../services/shared/languageServerProjects';
+import { LanguageServerProjects, projectsOfSolutionFile, serverStart } from '../../../../services/shared/languageServerProjects';
 
 const root = path.resolve('/repo');
 const web = path.join(root, 'src/Shop.Web/Shop.Web.csproj');
@@ -76,5 +76,28 @@ describe('projectsOfSolutionFile: what the server loads for a solution file', ()
 
     it('a file that cannot be read: undefined (nothing known)', async () => {
         expect(await projectsOfSolutionFile(path.join(dir, 'Gone.slnx'))).toBeUndefined();
+    });
+});
+
+describe('serverStart: what the server opened at its start', () => {
+    let dir: string;
+    beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-start-')); });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    // Windows CI run 51719489300: after Reload Window the server loaded the 4 projects of .vs/Contoso/Contoso.slnf; Unload Project of
+    // Shop.Core rewrote that file before the first open was recorded, so the start was read as the 3 left and no Reload Window was offered
+    it('the configured file is read when the start is taken, not at the first open (after Unload Project rewrote it)', async () => {
+        const files: Record<string, string[]> = { [path.join(root, '.vs/App/App.slnf')]: [web, core, worker] };
+        const start = serverStart(path.join(root, '.vs/App/App.slnf'), async () => undefined, async file => files[file]);
+        files[path.join(root, '.vs/App/App.slnf')] = [web, worker];
+        const server = new LanguageServerProjects(start);
+        expect(await server.open([web, worker])).toEqual([core]);
+    });
+
+    it('no setting: the workspace\'s solution is looked for only when first needed', async () => {
+        const discover = jest.fn(async () => [web]);
+        const start = serverStart(undefined, discover);
+        expect(discover).not.toHaveBeenCalled();
+        expect(await start()).toEqual([web]);
     });
 });
