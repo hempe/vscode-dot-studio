@@ -1,11 +1,16 @@
 name: The chain
 
-# The chained Playwright run (src/test/e2e/chain, its README) on one system: one VS Code works through the chapters and side tours,
-# each step building on the one before; a failed step is reset and the run goes on. By hand only (CI rules: build agents run for a push
-# to master, a pull request into master, or by hand for a system we don't have locally). Actions > The chain > Run workflow once this
-# file is on master; before that (a branch), through Playwright checks with the checks input `chain` (playwright.yml calls this file).
-# The artifact has summary.json (a result per assertion), the failures' screenshots and window logs, and the run's output.
+# The end-to-end gate (src/test/e2e/chain, its README): the chain in lanes on Linux and Windows for every pull request into master and
+# every push to master, and the Playwright checks not yet in the chain (src/test/e2e/kept-checks.json) beside it. Per system a start job
+# runs chapters 1-2 and keeps their checkpoints; the lanes of chain/lanes.json download them and each runs its chapters in a VS Code of
+# its own (the runner restores checkpoint-2); a last job writes the run's summary (failed steps per lane, chain:status per check).
+# By hand (Actions > The chain > Run workflow, once this file is on master; before that a branch goes through playwright.yml with the
+# checks input `chain`): one system (macOS only this way), the lanes, or with `chapters` one job that runs just those (as before the lanes).
 on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
   workflow_dispatch:
     inputs:
       os:
@@ -14,13 +19,18 @@ on:
         options: [ubuntu-latest, windows-latest, macos-latest]
         default: ubuntu-latest
       chapters:
-        description: 'CHAPTERS (empty: chapters 1-11 and the side tours but S-open-vsx-csharp)'
+        description: 'CHAPTERS for one job (empty: the lanes of chain/lanes.json, every main chapter and side tour)'
         required: false
         default: ''
       budget:
-        description: 'The whole run''s time limit in minutes (PW_BUDGET; at most 210: the job ends at 230)'
+        description: 'With chapters: the run''s time limit in minutes (PW_BUDGET; at most 210)'
         required: false
         default: '150'
+      kept:
+        description: 'Also the checks not yet in the chain (kept-checks.json)'
+        type: boolean
+        required: false
+        default: false
       log:
         description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace" (empty: the default)'
         required: false
@@ -38,6 +48,10 @@ on:
         type: string
         required: false
         default: '150'
+      kept:
+        type: boolean
+        required: false
+        default: false
       log:
         type: string
         required: false
@@ -46,114 +60,178 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request ends its run still going; dispatches and pushes to master each run to the end
+concurrency:
+  group: chain-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  chain:
-    name: The chain (${{ inputs.os }})
-    runs-on: ${{ inputs.os }}
-    # run-check.mjs ends the run at its budget (PW_BUDGET), the step's timeout 5 minutes later; this is the backstop for the setup
-    timeout-minutes: 230
+  plan:
+    name: Lanes
+    runs-on: ubuntu-latest
+    outputs:
+      systems: ${{ steps.plan.outputs.systems }}
+      start: ${{ steps.plan.outputs.start }}
+      lanes: ${{ steps.plan.outputs.lanes }}
+      has_start: ${{ steps.plan.outputs.has_start }}
+      kept: ${{ steps.kept.outputs.kept }}
+      kept_checks: ${{ steps.kept.outputs.checks }}
+      kept_timeouts: ${{ steps.kept.outputs.timeouts }}
+      kept_mac_checks: ${{ steps.kept.outputs.mac_checks }}
+      kept_mac_timeouts: ${{ steps.kept.outputs.mac_timeouts }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Pull requests and pushes: Linux and Windows; by hand or called: the system asked for. chain/lanes.mjs checks lanes.json against
+      # the scenario (every main chapter in one lane, side tours no lane names go to the lane with rest: true) and prints the matrix
+      - id: plan
+        working-directory: src/test/e2e/chain
+        env:
+          OS: ${{ inputs.os }}
+          CHAPTERS: ${{ inputs.chapters }}
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          if [ -n "$OS" ]; then systems="$OS"; else systems=ubuntu-latest,windows-latest; fi
+          echo "systems=$(node -p 'JSON.stringify(process.argv[1].split(","))' "$systems")" >> "$GITHUB_OUTPUT"
+          node lanes.mjs matrix "$systems" "$CHAPTERS" "$BUDGET" | tee -a "$GITHUB_OUTPUT"
+      # The checks not in the chain yet (kept-checks.json, the 1.9 cut line): in jobs of up to 60 budget minutes (ci-chunks.mjs); on
+      # macOS only those of macos-checks.txt. Pull requests and pushes always; by hand when asked (kept)
+      - id: kept
+        working-directory: src/test/e2e
+        env:
+          KEPT: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || inputs.kept) && 'true' || 'false' }}
+          OS: ${{ inputs.os }}
+        run: |
+          if [ "$KEPT" != true ] || [ ! -f kept-checks.json ]; then echo 'kept=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          checks=$(node -p 'Object.keys(require("./kept-checks.json")).filter(c => require("fs").existsSync(c)).join(" ")')
+          if [ -z "$checks" ]; then echo 'kept=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          chunks=$(node ci-chunks.mjs 60 $checks)
+          echo "checks=$(echo "$chunks" | jq -c .checks)" >> "$GITHUB_OUTPUT"
+          echo "timeouts=$(echo "$chunks" | jq -c .timeouts)" >> "$GITHUB_OUTPUT"
+          mac=$(for c in $checks; do grep -qx "$c" macos-checks.txt && echo "$c"; done | tr '\n' ' ')
+          if [ -n "$mac" ]; then mchunks=$(node ci-chunks.mjs 60 $mac); else mchunks='{"checks":[],"timeouts":{}}'; fi
+          # a matrix of no checks is an error: macOS alone with none of them in macos-checks.txt runs no kept job
+          if [ "$OS" = macos-latest ] && [ -z "$mac" ]; then echo 'kept=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "mac_checks=$(echo "$mchunks" | jq -c .checks)" >> "$GITHUB_OUTPUT"
+          echo "mac_timeouts=$(echo "$mchunks" | jq -c .timeouts)" >> "$GITHUB_OUTPUT"
+          echo 'kept=true' >> "$GITHUB_OUTPUT"
+
+  # Chapters 1-2 per system; chapter 2's checkpoint (a tarball in CHAIN_CHECKPOINTS) is what the lanes start from
+  start:
+    name: The chain, start (${{ matrix.lane.os }})
+    needs: plan
+    if: needs.plan.outputs.has_start == 'true'
+    runs-on: ${{ matrix.lane.os }}
+    timeout-minutes: ${{ matrix.lane.timeout }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ contains(needs.plan.outputs.systems, 'macos') && 2 || 20 }}
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.start) }}
     defaults:
       run:
         shell: bash
     env:
       CHAIN_OUT: ${{ github.workspace }}/chain-out
       CHAIN_CHECKPOINTS: ${{ github.workspace }}/chain-checkpoints
-      # lib.mjs's own screenshots (a Playwright call over its budget)
       PW_SHOTS: ${{ github.workspace }}/chain-out/shots
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/chain-lane
         with:
-          node-version: 22
-          cache: npm
-
-      # As playwright-os.yml: the sample and the fixtures target .NET 8 and 10, SDK 11 is the one dotnet picks
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
-            11.0.x
-
-      - run: npm ci
-      - run: npm run build:dev
-      - run: npm ci
-        working-directory: src/test/e2e
-
-      - name: Download VS Code
-        working-directory: src/test/e2e
-        run: echo "CODE_EXECUTABLE=$(node ci-download-vscode.mjs | tail -1)" >> "$GITHUB_ENV"
-
-      # Every chapter with the C# server launches with { csharp: true }: Microsoft's C# extension in ~/.vscode/extensions
-      - name: Install the C# extension
-        working-directory: src/test/e2e
-        run: node ci-install-csharp.mjs
-
-      # The Windows runner's screen is 1024x768: VS Code's window was 1024x720, the Solution Explorer's toolbar put Show All Files into
-      # its ... menu and steps 2.15/2.16 found no button (run 51665817193). The chain's steps are written for the 1440x900 window a
-      # 1600x1000 screen gives (Linux: xvfb-run below)
-      - name: Screen size (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Get-CimInstance -ClassName Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
-
-      # Chapters 1-11 and the side tours (run.mjs's default is the main chapters only); not S-open-vsx-csharp: the Open VSX C# extension
-      # installed beside Microsoft's would be linked into every chapter with { csharp: true } (check-error-list-live-open-vsx.mjs keeps it on CI); the output goes to a file that tail shows here
-      # (a process left behind then holds the file, not the step's output), and on Windows a watchdog kills the process tree a minute
-      # after the limit, in case Git Bash's timeout does not reach node.exe (playwright-os.yml's reasons, runs 51186640461, 51436801649)
-      - name: Run the chain
-        working-directory: src/test/e2e
-        env:
-          CHAPTERS: ${{ inputs.chapters != '' && inputs.chapters || '1-11,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp' }}
-          PW_BUDGET: ${{ inputs.budget }}
-          # The chain's steps are written for the sample's net10.0 (bin/Debug/net10.0, the Publish folder, the side tours' outputs);
-          # without this, frameworks.mjs moves the copies onto the SDK's net11.0 on the runner (Arch here falls back to net10.0), and
-          # every step that waits for an output ran out of budget (run 51673752992). Until the chapters take appFramework() too
-          PW_TFM: net10.0
-          PW_LOG: ${{ inputs.log }}
-        run: |
-          mkdir -p "$CHAIN_OUT" "$CHAIN_CHECKPOINTS"
-          log="$CHAIN_OUT/chain-output.txt"
-          : > "$log"
-          limit=$((PW_BUDGET + 5))
-          if [ "$RUNNER_OS" = Linux ]; then xvfb=(xvfb-run -a -s '-screen 0 1600x1000x24'); else xvfb=(); fi
-          if [ "$RUNNER_OS" = macOS ]; then stop=(perl -e 'alarm shift; exec @ARGV' "$((limit * 60))"); else stop=(/usr/bin/timeout -k 30s "${limit}m"); fi
-          "${stop[@]}" "${xvfb[@]}" node run-check.mjs chain/run.mjs > "$log" 2>&1 &
-          pid=$!
-          if [ "$RUNNER_OS" = macOS ]; then tail -n +1 -f "$log" & else tail -s 0.5 -n +1 -f "$log" & fi
-          tailer=$!
-          watchdog=
-          if [ "$RUNNER_OS" = Windows ]; then
-            winpid=$(cat "/proc/$pid/winpid" 2> /dev/null || true)
-            if [ -n "$winpid" ]; then
-              ( sleep "$(( (limit + 1) * 60 ))"
-                echo "::error::the chain still runs a minute after its limit of $limit min: its process tree is killed"
-                taskkill //F //T //PID "$winpid" ) >> "$log" 2>&1 &
-              watchdog=$!
-            fi
-          fi
-          status=0
-          wait "$pid" || status=$?
-          if [ -n "$watchdog" ]; then kill "$watchdog" 2> /dev/null || true; fi
-          if [ "$status" = 124 ] || [ "$status" = 137 ] || [ "$status" = 142 ]; then echo "::error::the chain did not end within $limit min (its budget + 5): the step ended it (exit $status)" >> "$log"; fi
-          sleep 2
-          kill "$tailer" 2> /dev/null || true
-          {
-            echo "### The chain on $RUNNER_OS: exit $status"
-            echo '```'
-            grep -E '^(CHAIN|SUMMARY|FAIL|SKIP|RESET|RESTART|RESTORE|BUDGET)' "$log" | head -200 || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
-
-      # Always: summary.json, the failures' screenshots and logs (CHAIN_OUT), the run's output
+          os: ${{ matrix.lane.os }}
+          name: ${{ matrix.lane.name }}
+          chapters: ${{ matrix.lane.chapters }}
+          budget: ${{ matrix.lane.budget }}
+          env: ${{ toJSON(matrix.lane.env) }}
+          csharp: ${{ matrix.lane.csharp }}
+          log: ${{ inputs.log }}
+      # Also when a step failed: chapter 2 saves its checkpoint at its end whatever its steps did
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: chain-${{ inputs.os }}
-          path: chain-out/
+          name: checkpoints-${{ matrix.lane.os }}
+          path: chain-checkpoints/
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 3
+
+  # Each lane of lanes.json per system (or, by hand with chapters, the one job): from the start job's checkpoint when it has one (the
+  # key is the scenario's files, the fixture and the framework: a lane with another PW_TFM, chapter 7's, runs chapter 2 itself first)
+  lane:
+    name: The chain, ${{ matrix.lane.name }} (${{ matrix.lane.os }})
+    needs: [plan, start]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ${{ matrix.lane.os }}
+    timeout-minutes: ${{ matrix.lane.timeout }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ contains(needs.plan.outputs.systems, 'macos') && 2 || 20 }}
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.lanes) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CHAIN_OUT: ${{ github.workspace }}/chain-out
+      CHAIN_CHECKPOINTS: ${{ github.workspace }}/chain-checkpoints
+      PW_SHOTS: ${{ github.workspace }}/chain-out/shots
+    steps:
+      - uses: actions/checkout@v7
+      - if: needs.plan.outputs.has_start == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: checkpoints-${{ matrix.lane.os }}
+          path: chain-checkpoints/
+      - uses: ./.github/actions/chain-lane
+        with:
+          os: ${{ matrix.lane.os }}
+          name: ${{ matrix.lane.name }}
+          chapters: ${{ matrix.lane.chapters }}
+          budget: ${{ matrix.lane.budget }}
+          env: ${{ toJSON(matrix.lane.env) }}
+          csharp: ${{ matrix.lane.csharp }}
+          log: ${{ inputs.log }}
+
+  # The checks not yet in the chain, per system (playwright-os.yml: a job per pack of checks)
+  kept:
+    name: Kept checks
+    needs: plan
+    if: needs.plan.outputs.kept == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.systems) }}
+    uses: ./.github/workflows/playwright-os.yml
+    with:
+      os: ${{ matrix.os }}
+      checks: ${{ matrix.os == 'macos-latest' && needs.plan.outputs.kept_mac_checks || needs.plan.outputs.kept_checks }}
+      timeouts: ${{ matrix.os == 'macos-latest' && needs.plan.outputs.kept_mac_timeouts || needs.plan.outputs.kept_timeouts }}
+      parallel: ${{ matrix.os == 'macos-latest' && 2 || 256 }}
+      log: ${{ inputs.log }}
+
+  # The run's summary: per lane its counts and failed assertions, and chain:status per check over all lanes and systems
+  report:
+    name: The chain, summary
+    needs: [plan, start, lane]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: chain-*
+          path: summaries/
+      - working-directory: src/test/e2e/chain
+        run: |
+          node lanes.mjs report "$GITHUB_WORKSPACE/summaries" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f status.mjs ]; then
+            args=$(node lanes.mjs status-args "$GITHUB_WORKSPACE/summaries")
+            { echo; echo '### chain:status'; echo '```'; node status.mjs $args || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi

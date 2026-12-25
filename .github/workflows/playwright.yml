@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       checks:
-        description: 'Checks to run, e.g. "check-publish.mjs check-grpc.mjs" (empty: all; on macOS the ones in src/test/e2e/macos-checks.txt); "chain" or "chain:3,7": the chain instead (chain.yml, one job per system)'
+        description: 'Checks to run, e.g. "check-publish.mjs check-grpc.mjs" (empty: the ones not in the chain yet, kept-checks.json; on macOS those in macos-checks.txt; "all": every check); "chain": the chain in lanes (chain.yml), "chain:3,7": those chapters in one job per system'
         required: false
         default: ''
       os:
@@ -61,10 +61,19 @@ jobs:
             chain) echo 'chain=true' >> "$GITHUB_OUTPUT"; exit 0 ;;
             chain:*) echo 'chain=true' >> "$GITHUB_OUTPUT"; echo "chapters=${CHECKS#chain:}" >> "$GITHUB_OUTPUT"; exit 0 ;;
           esac
-          # Empty: all checks; on macOS the set in macos-checks.txt (its own keys, paths, keychain, debugger, processes and a smoke set:
-          # GitHub's macOS arm64 runners cannot take all checks, docs/README.md says which ones run there)
-          if [ -z "$CHECKS" ] && [ "$OS" = macos-latest ]; then CHECKS=$(cat src/test/e2e/macos-checks.txt); fi
-          if [ -z "$CHECKS" ]; then CHECKS=$(cd src/test/e2e && ls check-*.mjs); fi
+          # Empty: the checks not in the chain yet (src/test/e2e/kept-checks.json; the chain runs the rest: chain.yml); on macOS only those
+          # of them in macos-checks.txt (its own keys, paths, keychain, debugger, processes and a smoke set: GitHub's macOS arm64 runners
+          # cannot take all checks, docs/README.md says which ones run there). "all": every check file
+          if [ "$CHECKS" = all ]; then CHECKS=$(cd src/test/e2e && ls check-*.mjs); fi
+          if [ -z "$CHECKS" ]; then
+            if [ -f src/test/e2e/kept-checks.json ]; then
+              CHECKS=$(cd src/test/e2e && node -p 'Object.keys(require("./kept-checks.json")).filter(c => require("fs").existsSync(c)).join(" ")')
+            else
+              CHECKS=$(cd src/test/e2e && ls check-*.mjs)
+            fi
+            if [ "$OS" = macos-latest ]; then CHECKS=$(for c in $CHECKS; do grep -qx "$c" src/test/e2e/macos-checks.txt && echo "$c"; done); fi
+          fi
+          if [ -z "$(echo $CHECKS)" ]; then echo '::error::no check to run'; exit 1; fi
           echo "checks=$(printf '%s\n' $CHECKS | jq -R . | jq -s -c .)" >> "$GITHUB_OUTPUT"
           # The job limit of each check: its time budget (budgets.json, which run-check.mjs enforces) + 10 minutes for the setup
           # (up to 5 min on Windows) and the screenshots; a hang in the setup then also ends early
@@ -119,7 +128,7 @@ jobs:
       log: ${{ inputs.log }}
       tfm: ${{ inputs.tfm }}
 
-  # The checks input "chain" (or "chain:<CHAPTERS>"): the chain, one job per system (chain.yml)
+  # The checks input "chain": the chain in the lanes of chain/lanes.json per system; "chain:<CHAPTERS>": one job per system with them (chain.yml)
   chain-linux:
     needs: list
     if: needs.list.outputs.chain == 'true' && needs.list.outputs.linux == 'true'
