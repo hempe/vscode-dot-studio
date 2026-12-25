@@ -3,6 +3,8 @@
 ## 1.9.0
 Unreleased.
 ### Added
+- **Docs: Coming from Visual Studio** ([docs/coming-from-visual-studio.md](docs/coming-from-visual-studio.md)): where Visual Studio's menus, windows and keys are here, what works differently and what is missing; the comparison page links it.
+- **Docs: Privacy and licences** ([docs/privacy.md](docs/privacy.md)): every request the extension makes and where it goes (nothing to us, no telemetry), what the tools it runs may send and how to turn their telemetry off, and the licences of the third-party code in the package.
 ### Changed
 - **Hot Reload: when `dotnet watch` crashes on a file added under `wwwroot`, a notification says so, with Start Again** ([#152](https://github.com/hempe/vscode-dot-studio/issues/152)): `dotnet watch` of SDK 10.0.4xx can end with "Unexpected true - file HotReloadMSBuildWorkspace.cs" when a new file appears in `wwwroot` (one new `.css` or `.js`, or a frontend build writing there; a bug of the .NET SDK, [dotnet/sdk#55335](https://github.com/dotnet/sdk/issues/55335)). The terminal still keeps the output; the notification names the cause in plain words and **Start Again** starts the same run again. Other ends and stopping it stay silent ([Run and debug](docs/run-and-debug.md#hot-reload)).
 ### Fixed
