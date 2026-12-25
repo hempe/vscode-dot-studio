@@ -4265,6 +4265,67 @@ Each starts in a folder of its own (not this one).
   - Expect: Each folder goes; after the last one Connected Services and WCFMetadata go, the System.ServiceModel packages stay.
   - docs: [connected-services.md#wcf-update-and-remove](../../../docs/connected-services.md#wcf-update-and-remove)
 
+### VS Code in Spanish (S-spanish)
+
+<a id="s-spanish"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
+
+- **S-spanish.1** The language pack is registered; the activity bar entry and the side bar's title are Spanish
+  - Do: Install the Spanish language pack, set the display language to **es** and restart; open the Solution Explorer.
+  - Expect: Its activity bar entry and the side bar's title are Spanish; the tree shows Contoso.
+  - docs: [README.md](../../../docs/README.md)
+- **S-spanish.2** The palette lists the commands with their Spanish titles, also when typed in English
+  - Do: Press **Ctrl+Shift+P**, type the Spanish title of Open NuGet Package Manager for Solution, then its English title.
+  - Expect: Both list **.NET: <the Spanish title>**.
+- **S-spanish.3** A project's context menu is Spanish
+  - Do: Right-click **Shop.Web**.
+  - Expect: Build, Rebuild, Rename and Properties in Spanish; none of them in English.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-spanish.4** The Settings editor describes a setting in Spanish
+  - Do: Press **Ctrl+,** and search for `shinobi.solutionExplorer.previewSelectedItems`.
+  - Expect: Its description is Spanish.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-spanish.5** The tree's toolbar is Spanish
+  - Do: Look at the Solution Explorer's toolbar (hover its buttons).
+  - Expect: Show All Files, Collapse All and Sync with Active Document in Spanish.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-spanish.6** After a build a row's problems, its hint and the Error List are Spanish
+  - Do: Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.
+  - Expect: Shop.Core says "2 warnings" in Spanish to a screen reader (its name stays English), the hint links to the Error List in Spanish; the Error List's counts and columns are Spanish.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-spanish.7** The NuGet manager's tabs are Spanish
+  - Do: Run Open NuGet Package Manager for Solution (its Spanish title) from the palette.
+  - Expect: Browse, Installed, Updates, Consolidate and Include prerelease in Spanish.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-spanish.8** Project Properties: the tab's title and its pages are Spanish
+  - Do: Right-click **Shop.Web** > Properties (its Spanish label).
+  - Expect: The tab "Shop.Web Properties" (as the translation has it) with Application, Build, Package and Debug in Spanish.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **S-spanish.9** The Add New Item wizard is Spanish
+  - Do: Right-click **Shop.Web > Pages** > Add > New Item... (their Spanish labels).
+  - Expect: The wizard's title, search box and Add button are Spanish.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-spanish.10** The Options tab: page names and descriptions Spanish, setting keys English
+  - Do: Run .NET: Options (its Spanish title); open Projects and Solutions > General.
+  - Expect: The page names and Preview Selected Items' description are Spanish; the setting key stays English.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-spanish.11** Add Solution Folder asks in Spanish and refuses a taken name with a Spanish message
+  - Do: Right-click **Contoso** > Add > New Solution Folder (their Spanish labels); type **src**.
+  - Expect: The prompt and placeholder are Spanish; the taken name gets a Spanish error message.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-spanish.12** Ctrl+. on an interface offers Convert interface to abstract class... in Spanish; its form is Spanish; Cancel changes nothing
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the Spanish "Convert interface to abstract class..."; click Cancel (its Spanish label).
+  - Expect: The entry and the form's heading and buttons are Spanish (the extension's own, not the server's English); the file is unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+- **S-spanish.13** Ctrl+. on an abstract class offers Convert abstract class to interface... in Spanish; its form's heading, subtitle, buttons and hint are Spanish; Cancel changes nothing
+  - Do: Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the Spanish "Convert abstract class to interface..."; click Cancel (its Spanish label).
+  - Expect: Only the Spanish entry (not the English one); the form says "Shape" and "becomes an interface" in Spanish, with Spanish buttons and hint and no English; the files are unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-spanish.14** F4 on Labels.resx: the Properties tab's header, groups, labels and badges are Spanish
+  - Do: Expand **Shop.Web > Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.
+  - Expect: The tab's header names Labels.resx and its project in Spanish; Advanced, Build Action, Copy to Output Directory and the Default badge are Spanish.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+
 ### Startup profiles: several startup projects, F5 and Ctrl+F5, switching, without .vscode (S-startup-profiles)
 
 <a id="s-startup-profiles"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: nothing: the steps' own VS Codes are closed.
