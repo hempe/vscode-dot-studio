@@ -55,6 +55,8 @@ export const App: React.FC = () => {
     const advisoryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const mappedSourcesOf = (pkg: LocalNuGetPackage | null | undefined): string[] | undefined =>
         pkg && data.sourceMapping ? mappedSources(data.sourceMapping, pkg.id) : undefined;
+    /** Package Source Mapping maps no source to the package: restore fails with NU1100 (#92) */
+    const unmapped = (pkg: LocalNuGetPackage) => mappedSourcesOf(pkg)?.length === 0;
     const advisoryOf = (pkg: LocalNuGetPackage | null | undefined): PackageAdvisory | undefined =>
         pkg ? advisoryAcrossVersions(advisories, pkg.id, pkg.versionsInUse, (pkg as { version?: string }).version ?? pkg.currentVersion) : undefined;
     const selectedItemRef = React.useRef<HTMLDivElement>(null);
@@ -699,6 +701,7 @@ export const App: React.FC = () => {
                     getNote={waitingForDetails}
                     getRowContext={packageRowContext}
                     isBlocked={updatesBlocked}
+                    isUnmapped={unmapped}
                 />
                 {filteredTransitive.length > 0 && (
                     <PackageList
@@ -712,6 +715,7 @@ export const App: React.FC = () => {
                         onPackageSelect={selectPackageWithDetails}
                         getPackageIconUrl={getPackageIconUrl}
                         title={t('Transitive packages')}
+                        isUnmapped={unmapped}
                         collapsed={!transitiveShown}
                         onToggleCollapsed={() => dispatch({ type: 'transitiveToggled' })}
                         indexOffset={filteredPackages.length}

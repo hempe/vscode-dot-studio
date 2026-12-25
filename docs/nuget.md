@@ -198,6 +198,7 @@ The tab runs `dotnet nuget add|remove|enable|disable source`. Credentials are no
 - **Details, newest versions and update checks** of a package are asked only from those sources, and from none when no pattern matches. This note and that rule hold with the setting off too.
 - **Browse** leaves out a result from a source the mapping does not allow for that id, so a public package with the id of a private one does not shadow it.
 - **Install** does not pass a source: restore picks the mapped one.
+- **A package no source is mapped for** gets a yellow **no source** label in the **Installed** list (top-level and transitive), with or without this setting, so you see it without opening its details ([#92](https://github.com/hempe/vscode-dot-studio/issues/92)). Restore fails with NU1100 for it; hover the label for what to add to `NuGet.Config`.
 
 ## Local folders as package sources
 

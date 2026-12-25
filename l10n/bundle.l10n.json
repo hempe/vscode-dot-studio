@@ -1900,6 +1900,7 @@
   "machine-wide or unknown": "machine-wide or unknown",
   "no derived class chosen": "no derived class chosen",
   "no solution folder": "no solution folder",
+  "no source": "no source",
   "not applied": "not applied",
   "nothing to change: everything uses more than it has": "nothing to change: everything uses more than it has",
   "nuget.org now uses the V3 address in {0}.": "nuget.org now uses the V3 address in {0}.",

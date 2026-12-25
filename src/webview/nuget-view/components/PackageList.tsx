@@ -43,6 +43,8 @@ interface PackageListProps {
     getRowContext?: (pkg: LocalNuGetPackage) => string | undefined;
     /** The package's updates are blocked (an exact version): a lock after the name */
     isBlocked?: (pkg: LocalNuGetPackage) => boolean;
+    /** Package Source Mapping maps no source to the package (restore fails with NU1100): a warning label after the name (#92) */
+    isUnmapped?: (pkg: LocalNuGetPackage) => boolean;
 }
 
 export const PackageList: React.FC<PackageListProps> = ({
@@ -70,7 +72,8 @@ export const PackageList: React.FC<PackageListProps> = ({
     indexOffset = 0,
     getKey = pkg => `${pkg.id}-${pkg.currentVersion}`,
     getRowContext,
-    isBlocked
+    isBlocked,
+    isUnmapped
 }) => {
     // Icons that did not load show the package emoji instead (React owns the element, so no innerHTML)
     const [brokenIcons, setBrokenIcons] = React.useState<ReadonlySet<string>>(new Set());
@@ -229,6 +232,25 @@ export const PackageList: React.FC<PackageListProps> = ({
                                                     }}
                                                 >
                                                     {t('global')}
+                                                </span>
+                                            )}
+                                            {isUnmapped?.(pkg) && (
+                                                <span
+                                                    data-unmapped
+                                                    title={t('Package source mapping: no source is mapped for this package, so restore cannot find it (NU1100). Add a pattern for it to a packageSource in NuGet.Config.')}
+                                                    style={{
+                                                        marginLeft: '6px',
+                                                        padding: '0 4px',
+                                                        borderRadius: '2px',
+                                                        // seen as a frame in forced colours (#94), where the background goes
+                                                        border: '1px solid transparent',
+                                                        fontSize: '10px',
+                                                        // the deprecated label's colours: black on the warning's yellow in every theme
+                                                        background: 'var(--vscode-editorWarning-foreground)',
+                                                        color: '#000'
+                                                    }}
+                                                >
+                                                    {t('no source')}
                                                 </span>
                                             )}
                                             {advisoryBadges(getAdvisory?.(pkg)).map(badge => (

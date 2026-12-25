@@ -1900,6 +1900,7 @@
   "machine-wide or unknown": "全局或未知",
   "no derived class chosen": "未选择派生类",
   "no solution folder": "没有解决方案文件夹",
+  "no source": "无映射源",
   "not applied": "未应用",
   "nothing to change: everything uses more than it has": "无需更改：所有使用处用到的都超出其所具有的",
   "nuget.org now uses the V3 address in {0}.": "nuget.org 现在在 {0} 中使用 V3 地址。",

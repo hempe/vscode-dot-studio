@@ -790,6 +790,24 @@ describe('NuGet manager: refresh and package source', () => {
             fireEvent.click(screen.getAllByText('Serilog')[0]);
             expect(container.textContent).not.toContain('Package source mapping');
         });
+
+        // #92: visible in the list, without opening the details
+        const rowOf = (id: string) => screen.getAllByText(id).map(element => element.closest('[role=option]')).find(Boolean) as HTMLElement;
+        const unmappedMark = (id: string) => rowOf(id).querySelector('[data-unmapped]');
+
+        it('marks an installed package no source is mapped for in the Installed list (restore fails with NU1100)', () => {
+            open({ 'nuget.org': ['Serilog*'], 'Company Feed': ['Company.*'] });
+            const mark = unmappedMark('Orphan.Lib');
+            expect(mark?.textContent).toBe('no source');
+            expect(mark?.getAttribute('title')).toContain('no source is mapped for this package');
+            expect(unmappedMark('Serilog')).toBeNull();
+            expect(unmappedMark('Company.Core')).toBeNull();
+        });
+
+        it('marks nothing without a mapping', () => {
+            open({});
+            expect(unmappedMark('Orphan.Lib')).toBeNull();
+        });
     });
 });
 

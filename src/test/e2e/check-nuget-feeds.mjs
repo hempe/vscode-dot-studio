@@ -11,7 +11,7 @@
 // - consolidate: Consolidate's Package source filter with two feeds: Select all and Consolidate act on the shown packages only
 // - mapping: Package Source Mapping (nuget.org `*`, the local feed `Company.*` and `Newtonsoft.Json`): the details name the mapped source, a local
 //   Serilog 99.0.0 is not offered, Browse shows the local Newtonsoft.Json 1.0.0 (nuget.org has 13.x), a package no pattern matches gets the NU1100
-//   note; with shinobi.nuget.packageSources off nothing about mapping
+//   note and the Installed list marks it "no source" (#92); with shinobi.nuget.packageSources off the mapping still holds
 // - semver: SemVer 2 versions from a feed that behaves as nuget.org (search hides them without semVerLevel=2.0.0, the unversioned registration
 //   leaves them out): Updates offers 16.0.0+build over 15.2.0, nothing from 1.0.0-RC1 to 1.0.0-beta2, a four-part 4.6.0.1-ci0042 counts as a
 //   prerelease; descriptions with umlauts and CJK (sent in small pieces) show whole; VS Code in German (LANG, DOTNET_CLI_UI_LANGUAGE) opened at
@@ -347,6 +347,10 @@ await part('mapping', async () => {
         await closeEditors(win);
         manager = await openNuGetManager(win);
         await openTab(win, manager, 'Installed');
+        // #92: the list marks it, without opening the details
+        const label = packageRow(manager, 'Humanizer.Core').locator('[data-unmapped]');
+        check('Installed marks Humanizer.Core (no pattern matches) "no source" (#92)', await until(win, async () => (await label.innerText({ timeout: 1000 })).trim() === 'no source', 30),
+            await packageRow(manager, 'Humanizer.Core').innerText({ timeout: 1000 }).catch(() => ''));
         await selectPackage(win, manager, 'Humanizer.Core');
         check('Humanizer.Core (no pattern matches): the NU1100 note', /no source is mapped for this package[\s\S]*NU1100/.test(await text(manager)), (await detailsText(manager)).slice(0, 400));
     } finally {
@@ -368,6 +372,10 @@ await part('mapping', async () => {
         await selectPackage(second.win, manager, 'Company.Core');
         const details = await detailsText(manager);
         check('setting off: Company.Core\'s details still name its mapped source (Local)', /Company\.Core/.test(details) && /Package source mapping: Local/.test(details), details.slice(0, 400));
+        // #92: `*` maps Humanizer.Core to nuget.org: no label
+        await openTab(second.win, manager, 'Installed');
+        const listed = await until(second.win, async () => await packageRow(manager, 'Humanizer.Core').count() > 0, 30);
+        check('Installed: Humanizer.Core (mapped by *) has no "no source" label (#92)', listed && await packageRow(manager, 'Humanizer.Core').locator('[data-unmapped]').count() === 0);
     } finally {
         await screenshotFailure(second.win);
         await second.app.close();
