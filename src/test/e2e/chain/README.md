@@ -405,6 +405,11 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
   when the condition does not hold, `ctx.notApplicable('<slug>', '<why>')`, never `ctx.record('<slug>', true, ...)`: the result is NOT RUN
   with "n/a: <why>", so nobody reads it as proven. `chain:status` counts it like an `only` step's not-run (listed under "Relies on only
   or n/a" for review), and a check is READY only when each of its IDs passed for real on at least one system ("Never passed").
+- **A product bug with an open GitHub issue** that makes an assertion fail (on one system or all): `ctx.knownIssue('<slug>', <issue>,
+  '<why>')` beside its `ctx.record`, only on the systems it concerns (`if (process.platform === 'win32')`). A failed record is then XFAIL
+  "#<issue> <why>: <detail>" (not passed, not failed: the run stays green, the summary and the CI report list it); a passed one stays a
+  pass with "known issue #N did not show", so a fix shows. `chain:status` treats XFAIL like an `only` step's not-run: the ID needs a real
+  pass on another system to count.
 
 ## Migrating a check: chain:status and chain:port
 

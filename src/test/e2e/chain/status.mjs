@@ -46,13 +46,15 @@ function statusOf(r) {
     if (!r) return 'missing';
     if (r.result === 'pass') return 'pass';
     if (isOnly(r)) return 'only';
+    if (r.result === 'xfail') return 'xfail';
     return 'fail';
 }
 
 /** The worst of several statuses: fail before missing before only before pass */
-const RANK = { pass: 0, only: 1, missing: 2, fail: 3, unmapped: 4 };
+const RANK = { pass: 0, only: 1, xfail: 1, missing: 2, fail: 3, unmapped: 4 };
 const worst = list => list.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'pass');
-export const passed = status => status === 'pass' || status === 'only';
+/** only, n/a and xfail (a known issue) count as passed on that system, but an ID needs a real pass on some system (neverPassed) */
+export const passed = status => status === 'pass' || status === 'only' || status === 'xfail';
 
 /** One target on one system (`merged`: mergeSummaries of that system): { status, detail } */
 function targetStatus(target, merged, resolveId, seen) {
@@ -106,10 +108,10 @@ export function computeStatus(inventory, coverage = {}, summaries = {}, { exists
             const row = { id, targets: targets.get(id) ?? [] };
             for (const system of SYSTEMS) {
                 row[system] = resolvers[system](id);
-                if (row[system].status === 'only') reliesOnOnly.push({ id, system, targets: row.targets });
+                if (row[system].status === 'only' || row[system].status === 'xfail') reliesOnOnly.push({ id, system, targets: row.targets });
             }
             // only and n/a count as passed, but an ID must have passed for real on at least one system
-            if (row.targets.length && SYSTEMS.every(system => row[system].status !== 'pass') && SYSTEMS.some(system => row[system].status === 'only')) neverPassed.push(id);
+            if (row.targets.length && SYSTEMS.every(system => row[system].status !== 'pass') && SYSTEMS.some(system => ['only', 'xfail'].includes(row[system].status))) neverPassed.push(id);
             return row;
         });
         const count = system => detail.filter(row => passed(row[system].status)).length;
