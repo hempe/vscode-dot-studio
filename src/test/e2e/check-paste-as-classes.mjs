@@ -46,10 +46,18 @@ const editorText = () => win.locator('.editor-instance .view-lines').first();
 try {
     await part('the context menu of a C# editor has Paste Special', async () => {
         await openFile('Models.cs');
-        await openContextMenu(win, editorText());
-        await win.waitForTimeout(600); // deliberate: a menu ignores the hover right after it opened (the mouse-up of the right-click)
         const special = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: /^Paste Special$/ }) }).last();
-        check('the editor context menu has Paste Special', await special.waitFor({ timeout: 8000 }).then(() => true, () => false));
+        // The menu is built when it opens: right after the file opened its C# context may not be there yet (Windows CI, run 51750909277,
+        // the first menu had no Paste Special, the one of the XML part later had it): opened again until it has it, up to 30 s
+        let found = false;
+        for (const end = Date.now() + 30000; !found && Date.now() < end;) {
+            await openContextMenu(win, editorText());
+            found = await special.waitFor({ timeout: 5000 }).then(() => true, () => false);
+            if (!found) await win.keyboard.press('Escape');
+        }
+        check('the editor context menu has Paste Special', found);
+        if (!found) return;
+        await win.waitForTimeout(600); // deliberate: a menu ignores the hover right after it opened (the mouse-up of the right-click)
         await special.hover();
         await win.keyboard.press('ArrowRight');
         const submenu = win.locator('.context-view .monaco-menu:visible').nth(1);
@@ -97,7 +105,10 @@ try {
         await pickMenu(win, ['Paste Special', 'Paste XML As Classes']);
         await until(async () => /partial class/.test(await editorText().innerText({ timeout: 1000 })), 15);
         await win.keyboard.press('Control+s');
-        const { ok, text } = await waitForFileContent(feed, /public partial class rootColor[\s\S]*typeField = value;[\s\S]*}\s*$/);
+        const read = await waitForFileContent(feed, /public partial class rootColor[\s\S]*typeField = value;[\s\S]*}\s*$/);
+        // Feed.cs was empty: VS Code gives a new document the system's line ends (CRLF on Windows), the pasted lines take them
+        const { ok } = read;
+        const text = read.text.replace(/\r\n/g, '\n');
         check('xsd\'s classes for the XML (the documentation\'s sample)', ok
             && text.startsWith('// NOTE: Generated code may require at least .NET Framework 4.5 or .NET Core/Standard 2.0.\n/// <remarks/>\n[System.SerializableAttribute()]')
             && text.includes('[System.Xml.Serialization.XmlElementAttribute("color")]\n    public rootColor[] color')
