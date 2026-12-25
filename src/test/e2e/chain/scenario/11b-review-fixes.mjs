@@ -33,6 +33,23 @@ async function eventually(ctx, slug, probe, ok = Boolean, { timeout = 5000, deta
 
 const write = (ctx, path, text) => { mkdirSync(dirname(ctx.at(path)), { recursive: true }); writeFileSync(ctx.at(path), text); };
 const remove = (ctx, path) => rmSync(ctx.at(path), { recursive: true, force: true });
+/**
+ * remove, again until it goes (at most `seconds`): on Windows a folder whose project the C# server or an MSBuild node had open is busy a
+ * while after (EBUSY, EPERM, ENOTEMPTY); the last error is thrown when it is still there
+ */
+async function removeWhenFree(ctx, path, seconds = 60) {
+    let last;
+    const gone = await ctx.waitFor(() => {
+        try {
+            remove(ctx, path);
+            return true;
+        } catch (error) {
+            last = error;
+            return false;
+        }
+    }, seconds);
+    if (!gone) throw last;
+}
 const toastTexts = ctx => ctx.win.locator('.notification-toast').allInnerTexts();
 
 const libProject = () => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm()}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`;
@@ -429,7 +446,7 @@ export default {
                     }
                 } finally {
                     await fresh(ctx).catch(() => {});
-                    for (const folder of ['R&D', 'C++Interop', '100%']) remove(ctx, folder);
+                    for (const folder of ['R&D', 'C++Interop', '100%']) await removeWhenFree(ctx, folder);
                 }
             },
             expect: recorded(['manager-opens', 'lists-installed-none', 'tab-names-project']),

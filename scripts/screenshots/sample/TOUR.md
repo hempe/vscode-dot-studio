@@ -1681,6 +1681,10 @@ Each starts in a folder of its own (not this one).
   - Expect: Only the Chinese entry (not the English one); the form says "Shape" and "becomes an interface" in Chinese, with Chinese buttons and hint and no English; the files are unchanged.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-chinese.14** F4 on Labels.resx: the Properties tab's header, groups, labels and badges are Chinese
+  - Do: Expand **Shop.Web > Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.
+  - Expect: The tab's header names Labels.resx and its project in Chinese; Advanced, Build Action, Copy to Output Directory and the Default badge are Chinese.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
 
 ### Refactorings that cannot load, in Chinese (S-chinese-unavailable)
 
