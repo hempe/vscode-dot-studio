@@ -24,7 +24,12 @@ const { app, win } = await launch(ws);
 try {
     const tree = await openSolutionExplorer(win);
     await settle(win, tree);
-    const rows = async () => (await tree.locator('.tree-node').allInnerTexts()).map(t => t.trim());
+    // A row's text without what is there only for a screen reader (", 2 warnings" after a build, #94)
+    const rows = async () => (await tree.locator('.tree-node').evaluateAll(nodes => nodes.map(node => {
+        const copy = node.cloneNode(true);
+        copy.querySelectorAll('.visually-hidden').forEach(hidden => hidden.remove());
+        return copy.textContent;
+    }))).map(t => t.trim());
     await expandPath(win, tree, ['Contoso (not saved)']);
     await settle(win, tree);
     const rowsNow = await rows();

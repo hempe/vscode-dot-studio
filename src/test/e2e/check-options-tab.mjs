@@ -87,7 +87,7 @@ try {
     await part('a dropdown: File nesting', async () => {
         await options.getByRole('radio', { name: 'User' }).check();
         await options.getByRole('treeitem', { name: 'Projects and Solutions' }).getByRole('treeitem', { name: 'General' }).click();
-        const dropdown = options.getByRole('button', { name: 'File nesting', exact: true });
+        const dropdown = options.getByRole('combobox', { name: 'File nesting', exact: true });
         check('File nesting is a dropdown showing its default (default)', (await dropdown.innerText()).trim() === 'default', await dropdown.innerText());
         await dropdown.click();
         const list = options.getByRole('listbox', { name: 'File nesting' });

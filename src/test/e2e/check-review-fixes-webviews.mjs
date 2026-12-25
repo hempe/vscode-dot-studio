@@ -176,7 +176,8 @@ try {
         const box = manager.getByPlaceholder('Search for packages...');
         await box.fill('Serilog');
         await box.press('Enter');
-        const alert = manager.getByRole('alert');
+        // Since 1.9 the note naming a feed that could not be read is an alert too: this one is the search's
+        const alert = manager.getByRole('alert').filter({ hasText: /Search failed: / });
         check('"Search failed: ..." shows', await until(win, async () => /Search failed: /.test(await alert.innerText({ timeout: 1000 }).catch(() => '')), 90), await text(manager).then(t => t.slice(0, 300)));
         const shown = await alert.boundingBox({ timeout: 5000 }).catch(() => null);
         const tabs = await manager.getByRole('tab', { name: 'Browse', exact: true }).boundingBox();

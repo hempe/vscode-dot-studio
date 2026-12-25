@@ -174,8 +174,8 @@ try {
         const moved = rowButtons.filter(label => !narrowest.includes(label));
         check('narrowest: the moved buttons are in the ... menu with their names, before its own entries',
             moved.every(label => menu.some(entry => entry.replace(/^✓ /, '') === label)) && menu.indexOf('Open Solution...') > 0, JSON.stringify(menu));
-        check('narrowest: the dropdowns are still in the row', await toolbar.locator('button[aria-label="Solution Configuration"]').isVisible({ timeout: 2000 })
-            && await toolbar.locator('button[aria-label="Target Framework or Startup Profile"]').isVisible({ timeout: 2000 }));
+        check('narrowest: the dropdowns are still in the row', await toolbar.locator('button[aria-label^="Solution Configuration: "]').isVisible({ timeout: 2000 })
+            && await toolbar.locator('button[aria-label^="Target Framework or Startup Profile: "]').isVisible({ timeout: 2000 }));
 
         // A moved switch works from the menu: Preview Selected Items off and on again (its check mark follows)
         const previewOn = menu.includes('✓ Preview Selected Items');

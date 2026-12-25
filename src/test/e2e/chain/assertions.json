@@ -2453,7 +2453,7 @@
         "nuget-advisories:and so does opening it again",
         "nuget-advisories:the lists show (from the restore)",
         "nuget-advisories:no labels",
-        "nuget-advisories:no error box"
+        "nuget-advisories:no error box, only the note naming the feed that could not be reached"
       ]
     },
     "nuget-block-updates": {
@@ -2626,7 +2626,7 @@
         "nuget-feeds:Serilog's details name nuget.org",
         "nuget-feeds:the local Serilog 99.0.0 is not offered",
         "nuget-feeds:Humanizer.Core (no pattern matches): the NU1100 note",
-        "nuget-feeds:setting off: Company.Core's details have no mapping line",
+        "nuget-feeds:setting off: Company.Core's details still name its mapped source (Local)",
         "nuget-feeds:the solution restores from the local feed",
         "nuget-feeds:Updates offers Feed.Metadata 16.0.0 (SemVer 2, build metadata) over 15.2.0",
         "nuget-feeds:no update from 1.0.0-RC1 to 1.0.0-beta2",
