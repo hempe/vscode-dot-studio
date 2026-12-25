@@ -232,6 +232,11 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     if (known) {
                         sendToNuGetUi(webview, { type: 'packageAdvisories', payload: { advisories: known } });
                     }
+                    // With the lists of the project files (#211): the labels of the last read while the feeds are asked; the new read
+                    // comes with the complete lists
+                    if (message.payload?.lastReadOnly) {
+                        break;
+                    }
                     const advisories = context ? await NuGetManagerService.getAdvisories(context).catch(error => {
                         log.warn('Could not read the vulnerabilities and deprecations:', error);
                         return known ?? {};

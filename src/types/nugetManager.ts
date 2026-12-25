@@ -46,7 +46,9 @@ export declare type SearchPackagesCmd = {
 
 /** Asks for the vulnerabilities and deprecations of the installed packages (the answer takes a while: it asks the feeds) */
 export declare type GetPackageAdvisoriesCmd = {
-    readonly type: 'getPackageAdvisories'
+    readonly type: 'getPackageAdvisories',
+    /** Only what was read last time, if anything, at once; no new read (it asks the feeds, which the lists are still asking, #211) */
+    readonly payload?: { readonly lastReadOnly?: boolean },
 }
 
 /** The Sources tab (setting `shinobi.nuget.packageSources`): list, add, remove, enable and disable package sources */
@@ -199,7 +201,7 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     },
     refreshNuGet: prerelease,
     cancelOperation: {},
-    getPackageAdvisories: {},
+    getPackageAdvisories: { payload: is.optional(is.object<NonNullable<GetPackageAdvisoriesCmd['payload']>>({ lastReadOnly: is.optional(is.boolean) })) },
     getSources: {},
     addSource: { payload: is.object<AddSourceCmd['payload']>({ name: is.string, url: is.string, location: is.optional(is.literal('user', 'solution')) }) },
     removeSource: { payload: is.object<RemoveSourceCmd['payload']>({ name: is.string }) },

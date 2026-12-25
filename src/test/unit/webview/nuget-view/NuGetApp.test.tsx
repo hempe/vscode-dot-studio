@@ -49,6 +49,21 @@ describe('NuGet manager', () => {
         expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
     });
 
+    it('reopened: the last lists with the note, then the lists of the project files are fresh: no note, Updates checks the sources instead of the old updates (#211)', () => {
+        render(<App />);
+        const outdated = { ...pkg('Serilog'), version: '1.0.0', versions: ['2.0.0', '1.0.0'], projects: [project] };
+        post({ type: 'nugetData', payload: { installedPackages: [outdated], projects: [project], searchResults: [], updatesAvailable: [outdated], stale: true } });
+        const notes = () => screen.queryAllByRole('status').map(status => status.textContent).join();
+        expect(notes()).toContain('Showing the last result');
+
+        post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0' }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
+        expect(notes()).not.toContain('Showing the last result');
+        expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.getByText('Checking 1 package source...')).toBeTruthy();
+        expect(screen.queryByText('Serilog')).toBeNull();
+    });
+
     it('lists the installed packages before the feeds answer, each row waiting for its details; Updates says it checks the sources (#199)', () => {
         render(<App />);
         post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0' }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 2 } });
@@ -707,16 +722,18 @@ describe('NuGet manager: refresh and package source', () => {
         };
         afterEach(() => jest.useRealTimers());
 
-        it('asks for the advisories after the complete lists, not after those of the project files (#199: both read the feeds)', () => {
+        it('asks for a new advisory read after the complete lists; with those of the project files only for the last read (#199: both read the feeds; #211)', () => {
             jest.useFakeTimers();
             mockSent.length = 0;
             render(<App />);
+            // reopened: the last lists (their request is cancelled by the lists of the project files that follow)
+            post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [], stale: true } });
             post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [], feedsPending: 1 } });
             act(() => { jest.advanceTimersByTime(1000); });
-            expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toEqual([]);
+            expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toEqual([{ type: 'getPackageAdvisories', payload: { lastReadOnly: true } }]);
             post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [] } });
             act(() => { jest.advanceTimersByTime(1000); });
-            expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toHaveLength(1);
+            expect(mockSent.filter(m => m.type === 'getPackageAdvisories' && !m.payload?.lastReadOnly)).toHaveLength(1);
         });
 
         it('asks the host once for the advisories after the data, and labels the flagged packages', () => {

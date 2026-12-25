@@ -146,6 +146,23 @@ describe('NuGet manager messages', () => {
         expect(editor.sent('packageAdvisories').map(message => message.payload.advisories)).toEqual([known, fresh]);
     });
 
+    it('asked for the last read only (#211: with the lists of the project files), sends it and starts no new read', async () => {
+        const editor = await openEditor();
+        const known = { Serilog: { vulnerable: true } };
+        mocked(NuGetManagerService.getCachedAdvisories).mockReturnValue(known);
+        mocked(NuGetManagerService.getAdvisories).mockClear();
+        await editor.send({ type: 'getPackageAdvisories', payload: { lastReadOnly: true } });
+        expect(editor.sent('packageAdvisories').map(message => message.payload.advisories)).toEqual([known]);
+        expect(NuGetManagerService.getAdvisories).not.toHaveBeenCalled();
+
+        // Nothing read before: nothing is sent (an empty set would say the read is done)
+        mocked(NuGetManagerService.getCachedAdvisories).mockReturnValue(undefined);
+        editor.webview.postMessage.mockClear();
+        await editor.send({ type: 'getPackageAdvisories', payload: { lastReadOnly: true } });
+        expect(editor.sent('packageAdvisories')).toEqual([]);
+        expect(NuGetManagerService.getAdvisories).not.toHaveBeenCalled();
+    });
+
     it('keeps the advisories read last time when the feeds cannot be asked, and sends them once', async () => {
         const editor = await openEditor();
         const known = { Serilog: { vulnerable: true } };

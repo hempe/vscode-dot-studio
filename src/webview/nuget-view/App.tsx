@@ -138,6 +138,9 @@ export const App: React.FC = () => {
             clearTimeout(advisoryTimer.current);
             if (!message.payload.feedsPending) {
                 advisoryTimer.current = setTimeout(() => sendToNuGetBackend({ type: 'getPackageAdvisories' }), 800);
+            } else {
+                // ... but the labels of the last read, which the host has at hand, show with them (#211)
+                sendToNuGetBackend({ type: 'getPackageAdvisories', payload: { lastReadOnly: true } });
             }
             toReducer(message);
         },
