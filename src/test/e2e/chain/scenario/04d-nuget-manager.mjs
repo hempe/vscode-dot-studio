@@ -72,7 +72,7 @@ export default {
                 }
                 // (the extension and the C# server restore the edited projects too: a restore that ran into theirs is run again once)
                 ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', SLNX, '-v', 'q', '-nologo'], { seconds: 600 });
-                if (ctx.state.restore.code !== 0) {
+                if (ctx.state.restore.code !== 0 && !/NU1605/.test(ctx.state.restore.out)) {
                     ctx.note(`the restore failed (${ctx.state.restore.code}), again: ${problems(ctx.state.restore.out)}`);
                     ctx.state.restore = await runIn(ctx, 'dotnet', ['restore', SLNX, '-v', 'q', '-nologo'], { seconds: 600 });
                 }
@@ -80,7 +80,10 @@ export default {
             expect: [{
                 id: '4.28/restored',
                 check: async ctx => ({
-                    ok: ctx.state.restore?.code === 0 && PACKAGES.every(([id, version]) => read(ctx, SHOP_CORE).includes(`Include="${id}" Version="${version}"`)) && read(ctx, SLNX).includes('Shop.Legacy'),
+                    // (Shop.Worker pins Serilog 4.1.0 below Shop.Core's 4.2.0: NuGet's downgrade error NU1605 for it, as the check's restore had and
+                    // did not look at; any other error fails)
+                    ok: (ctx.state.restore?.code === 0 || (ctx.state.restore?.out ?? '').split(/\r?\n/).filter(l => /\berror\b/.test(l)).every(l => /NU1605/.test(l)))
+                        && PACKAGES.every(([id, version]) => read(ctx, SHOP_CORE).includes(`Include="${id}" Version="${version}"`)) && read(ctx, SLNX).includes('Shop.Legacy'),
                     detail: `${JSON.stringify(ctx.state.added)} restore exit ${ctx.state.restore?.code}: ${problems(ctx.state.restore?.out)}; Shop.Legacy in the slnx: ${read(ctx, SLNX).includes('Shop.Legacy')}; Shop.Core: ${read(ctx, SHOP_CORE).match(/<PackageReference [^>]*>/g)?.join(' ')}`,
                 }),
             }],
