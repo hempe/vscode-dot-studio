@@ -22,7 +22,6 @@ import { checkDotnetSdk, SdkDebugConfigurationProvider } from './services/shared
 import { STARTUP_DEBUG_TYPES } from './services/debug/launch/startupBuild';
 import { NoCSharpDebugConfigurationProvider } from './services/debug/run/noCSharpDebugger';
 import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
-import { registerNewSourceFilesForLanguageServer } from './services/shared/languageServerNewFiles';
 import { registerNetcoredbgCheck } from './services/debug/run/netcoredbgCheck';
 import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { reportRejectedAfterFailedBuild } from './services/nuget/feedAuth';
@@ -100,8 +99,6 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Not in a folder without .NET (an .xml or .http file activates us anywhere): with the first .NET file or C# document (#144)
     checkCSharpExtensionWhenDotnet(context);
-    // Windows: C# files created or deleted on disk join or leave their project in the C# language server (it misses them there)
-    registerNewSourceFilesForLanguageServer(context);
     // The Open VSX C# extension's debugger without the execute permission (its macOS builds, #192): says why F5 can't start, offers Fix It
     registerNetcoredbgCheck(context);
     initDevCertCheck(context);
