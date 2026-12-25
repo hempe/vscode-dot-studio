@@ -341,11 +341,15 @@ export default {
                 await ctx.waitFor(async () => !await freshLists(manager), 3, 100);
                 await ctx.waitFor(() => freshLists(manager), 90);
                 // the labels must stay while the failing read runs: watched for 15 s (they are there already)
+                // (the labels come from the last read a moment after the lists; then they must stay while the failing read runs: watched 15 s)
+                await ctx.waitFor(() => labelled(manager), 15, 500);
                 await ctx.waitFor(async () => !await labelled(manager), 15, 500);
                 ctx.record('with-the-network-off-refresh-keeps-the-labels', await labelled(manager), (await text(manager)).slice(0, 600));
                 manager = await reopenManager(ctx);
                 await openTab(win, manager, 'Installed');
                 await ctx.waitFor(() => freshLists(manager), 90);
+                // (the labels come from the last read a moment after the lists; then they must stay while the failing read runs: watched 15 s)
+                await ctx.waitFor(() => labelled(manager), 15, 500);
                 await ctx.waitFor(async () => !await labelled(manager), 15, 500);
                 ctx.record('and-so-does-opening-it-again', await labelled(manager), (await text(manager)).slice(0, 600));
             },
