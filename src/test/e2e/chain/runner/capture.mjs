@@ -189,8 +189,20 @@ export async function takePng(win, capture, ctx, file) {
 
 // --- the side bar and the window of a capture run -------------------------------------------------------------------------------
 
-/** The window at 0,0 and the capture size (no window manager in Xvfb: Electron's own bounds) */
+/** The window at 0,0 and the capture size (no window manager in Xvfb: Electron's own bounds); throws when it does not get there */
 export async function sizeWindow(app, win) {
+    const fit = await fitWindow(app, win);
+    if (fit.ok) return fit.size;
+    throw new Error(`the window is not ${CAPTURE_SIZE.width}x${CAPTURE_SIZE.height}: ${fit.said.join('; ')}`);
+}
+
+/**
+ * Tries to bring the window to 0,0 and the capture size; returns { ok, size (the page's), screen (the display's work area), said }.
+ * The chain on macOS (not a capture run) asks for it too: macOS CI's window was 1024x674, where a toast lay over the Add New Item
+ * wizard's Add button (run 51836327039); Linux's Xvfb screen is 1600x1000. macOS keeps a window within its screen (Electron's
+ * enableLargerThanScreen is off in VS Code), so on a smaller screen the window gets what fits
+ */
+export async function fitWindow(app, win, { modes = ['bounds', 'content', 'maximize'] } = {}) {
     const bounds = how => app.evaluate(({ BrowserWindow }, { size, how }) => {
         const [window] = BrowserWindow.getAllWindows();
         if (!window) return 'no window';
@@ -199,20 +211,22 @@ export async function sizeWindow(app, win) {
         if (how === 'maximize') window.maximize();
         return JSON.stringify({ bounds: window.getBounds(), content: window.getContentBounds() });
     }, { size: CAPTURE_SIZE, how });
+    const screen = await app.evaluate(({ screen }) => screen.getDisplayNearestPoint({ x: 0, y: 0 }).workAreaSize).catch(() => undefined);
     const said = [];
+    let size;
     // setBounds first; Electron on X11 without a window manager may keep a pixel of frame: then the content size, then maximized
     // (the Xvfb screen is the capture size, as capture.sh's xdotool windowsize)
-    for (const how of ['bounds', 'content', 'maximize']) {
+    for (const how of modes) {
         said.push(`${how}: ${await bounds(how)}`);
         const deadline = Date.now() + 5000;
         for (;;) {
-            const size = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
-            if (size.width === CAPTURE_SIZE.width && size.height === CAPTURE_SIZE.height) return size;
+            size = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+            if (size.width === CAPTURE_SIZE.width && size.height === CAPTURE_SIZE.height) return { ok: true, size, screen, said };
             if (Date.now() > deadline) { said.push(`page ${size.width}x${size.height}`); break; }
             await sleep(0.2);
         }
     }
-    throw new Error(`the window is not ${CAPTURE_SIZE.width}x${CAPTURE_SIZE.height}: ${said.join('; ')}`);
+    return { ok: false, size, screen, said };
 }
 
 /**
