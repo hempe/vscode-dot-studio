@@ -660,8 +660,11 @@ export default {
                 },
             }],
         },
+        // .10 first after the set-up: after .6-.9's moves (each undone by the reset) the C# server did not change the using of
+        // UsesInventory.cs (twice on Linux); the old check made this move in a fresh window
+        moveSteps.at(-1),
         ...dragSteps,
-        ...moveSteps,
+        ...moveSteps.slice(0, -1),
         ...syncOnSteps,
         syncOffStep,
     ],

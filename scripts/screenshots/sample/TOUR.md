@@ -1239,6 +1239,11 @@ Each starts in a folder of its own (not this one).
   - Do: (Shop.Core gets Single/S.cs and Inventory/A.cs, B.cs, C.cs, each in its folder's namespace)
   - Expect: The tree shows Single and Inventory under Shop.Core.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-namespaces.10** With the server loaded and IDE0130 on, Update All also changes the using of the file that uses the moved types; Shop.Core builds
+  - Do: With IDE0130 as a warning and Catalog/UsesInventory.cs using Shop.Core.Inventory: cut **Inventory**, paste on **Orders**, **Update All**.
+  - Expect: The summary says 3 files updated; the declarations and the using of UsesInventory.cs follow; no warning, no editor left open; Shop.Core builds.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-namespaces.2** A C# file dragged onto a folder of another project moves, and one question offers the new namespace
   - Do: Drag **Single/S.cs** of Shop.Core onto **Pages** of Shop.Web; answer **Update Namespace**.
   - Expect: While dragging the pointer over Pages is move and only Pages is highlighted; S.cs moves; the question names Shop.Web.Pages, and the file gets it.
@@ -1277,11 +1282,6 @@ Each starts in a folder of its own (not this one).
 - **S-namespaces.9** Renaming a folder asks only when the namespaces do not fit the new name
   - Do: Rename **Match** (its file says Shop.Core.Matched) to **Matched** (F2); rename **Catalog** to **Products**, answer **Skip**.
   - Expect: The first rename asks nothing; the second asks about the 2 files; Skip leaves `namespace Shop.Core.Catalog;`.
-  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
-  - Undo it afterwards (the chain puts the folder back as it was before this step).
-- **S-namespaces.10** With the server loaded and IDE0130 on, Update All also changes the using of the file that uses the moved types; Shop.Core builds
-  - Do: With IDE0130 as a warning and Catalog/UsesInventory.cs using Shop.Core.Inventory: cut **Inventory**, paste on **Orders**, **Update All**.
-  - Expect: The summary says 3 files updated; the declarations and the using of UsesInventory.cs follow; no warning, no editor left open; Shop.Core builds.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **S-namespaces.11** Sync Namespaces on a folder (IDE0130 on): asks, changes and saves the two files that do not match, the references follow

@@ -3,7 +3,8 @@
 // "(not saved)". Its own folder (capture.sh opened it in the window for temporary-solution.png), so a side tour. Steps 3-4 are the rest of
 // check-open-without-solution.mjs's first part (on Shop instead of Contoso without its .slnx: the same temporary solution): Shop.slnx deleted
 // and the window reloaded (the old check's start without a solution), the default build task, Add Solution Folder asking to save first.
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { appFramework } from '../../frameworks.mjs';
 import { json, names, recorded } from '../steps-lib.mjs';
 import { reloadWindow } from '../helpers/p1-find.mjs';
@@ -91,6 +92,9 @@ export default {
             run: async ctx => {
                 const { win, L } = ctx;
                 rmSync(ctx.at('Shop.slnx'), { force: true });
+                // Shop.Core's source generator (..\Shop.Generators, an analyzer reference): without it Shop.Core does not build (the old check
+                // had the whole sample)
+                cpSync(join(ctx.L.repo, 'scripts/screenshots/sample/src/Shop.Generators'), ctx.at('Shop.Generators'), { recursive: true, filter: src => !/[\\/](bin|obj)$/.test(src) });
                 await reloadWindow(ctx);
                 const tree = await ctx.tree();
                 if (!await ctx.waitFor(async () => (await rows(tree)).includes('Shop (not saved)'), 60, 500)) throw new Error(`no temporary solution after the reload: ${json(await rows(tree))}`);
