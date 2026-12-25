@@ -213,7 +213,7 @@ The other commands act on the clicked node.
 
 On the solution node, **Configure Startup Projects...** opens the tab for one startup project or a [profile of several](run-and-debug.md#startup-profiles-several-startup-projects), and **Configuration Manager...** the [Configuration Manager](configuration-manager.md).
 
-Sync Namespaces, on projects and folders, is described in [Sync Namespaces](sync-namespaces.md). **Properties** (last in a project's menu, or Alt+Enter) opens the project's [Properties tab](project-properties.md): Application, Build, Package and Debug pages.
+Sync Namespaces, on projects and folders, is described in [Sync Namespaces](sync-namespaces.md); Remove Unused References..., on projects and their Dependencies node, in [Remove Unused References](remove-unused-references.md). **Properties** (last in a project's menu, or Alt+Enter) opens the project's [Properties tab](project-properties.md): Application, Build, Package and Debug pages.
 
 As in Visual Studio, the entries that add something are in an **Add** submenu (on the solution, solution folders, projects and folders): New Item..., Existing Item..., New Folder and the others.
 

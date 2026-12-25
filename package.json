@@ -1195,6 +1195,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solutionExplorer.removeUnusedReferences",
+        "title": "%command.shinobi.solutionExplorer.removeUnusedReferences.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solutionExplorer.startupProjects",
         "title": "%command.shinobi.solutionExplorer.startupProjects.title%",
         "category": ".NET"
@@ -1515,6 +1520,11 @@
           "command": "shinobi.solutionExplorer.manageUserSecrets",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
           "group": "05_group@2"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeUnusedReferences",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'project' && contextValue != 'msbuild' && contextValue != 'unloaded' && contextValue != 'unavailable'",
+          "group": "05_group@3"
         },
         {
           "command": "shinobi.solutionExplorer.rename",
@@ -1955,6 +1965,11 @@
           "command": "shinobi.solutionExplorer.manageNuGetPackages",
           "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependencies'",
           "group": "01_group@1"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeUnusedReferences",
+          "when": "webviewId =~ /^shinobi-solution-webview/ && webviewSection == 'node' && nodeType == 'dependencies'",
+          "group": "01_group@2"
         },
         {
           "command": "shinobi.solutionExplorer.addProjectReference",
@@ -2610,6 +2625,10 @@
         },
         {
           "command": "shinobi.solutionExplorer.syncNamespaces",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.solutionExplorer.removeUnusedReferences",
           "when": "false"
         },
         {

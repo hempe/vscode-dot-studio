@@ -168,6 +168,12 @@ export class SolutionActionService {
                 }
                 break;
 
+            case 'removeUnusedReferences':
+                if (nodeId.type === 'project' || nodeId.type === 'dependencies') {
+                    await (await features.removeUnusedReferences()).run(nodeId.path);
+                }
+                break;
+
             case 'manageUserSecrets':
                 await manageUserSecrets(nodeId.path);
                 break;

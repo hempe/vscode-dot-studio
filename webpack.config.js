@@ -77,7 +77,8 @@ module.exports = [
             'openapi-view': './src/webview/openapi-view/index.tsx',
             'ef-reverse-engineer': './src/webview/ef-reverse-engineer/index.tsx',
             'ef-command': './src/webview/ef-command/index.tsx',
-            'exception-settings': './src/webview/exception-settings/index.tsx'
+            'exception-settings': './src/webview/exception-settings/index.tsx',
+            'unused-references': './src/webview/unused-references/index.tsx'
         },
         output: {
             path: path.resolve(__dirname, 'out/webview'),

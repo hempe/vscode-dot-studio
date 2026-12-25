@@ -553,6 +553,24 @@
         "src/test/e2e/probe-codeactions-exclude.mjs"
       ]
     },
+    "unusedReferences": {
+      "$comment": "Remove Unused References; the analysis is in our server extension (server-extension/**, the refactoring feature's, with its xunit tests)",
+      "files": [
+        "src/services/references/**",
+        "src/webview/unused-references/**",
+        "src/webview/providers/UnusedReferencesPanel.ts",
+        "src/types/unusedReferences.ts",
+        "src/__fixtures__/unused-references/**"
+      ],
+      "jest": [
+        "src/test/unit/services/references/**",
+        "src/test/unit/webview/unused-references/**",
+        "src/test/unit/webview/providers/UnusedReferencesPanel.test.ts"
+      ],
+      "checks": [
+        "src/test/e2e/check-remove-unused-references.mjs"
+      ]
+    },
     "nuget": {
       "files": [
         "src/services/nuget/**",

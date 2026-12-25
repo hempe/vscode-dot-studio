@@ -144,6 +144,7 @@
   "command.shinobi.solutionExplorer.removeServiceReference.title": "Remove Service Reference",
   "command.shinobi.solutionExplorer.removeSolutionFolder.title": "Remove",
   "command.shinobi.solutionExplorer.removeSolutionItem.title": "Remove from Solution",
+  "command.shinobi.solutionExplorer.removeUnusedReferences.title": "Remove Unused References...",
   "command.shinobi.solutionExplorer.rename.title": "Rename",
   "command.shinobi.solutionExplorer.restoreDependencies.title": "Restore Dependencies",
   "command.shinobi.solutionExplorer.restoreNugets.title": "Restore NuGet Packages",

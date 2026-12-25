@@ -57,4 +57,6 @@ export const lazyFeatures: string[] = [
     'services/debug/exceptionSettings/exceptionCatalog.ts',
     'services/support/reportIssueCommand.ts',
     'services/support/issueReport.ts',
+    'services/references/removeUnusedReferences.ts',
+    'webview/providers/UnusedReferencesPanel.ts',
 ];

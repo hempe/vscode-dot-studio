@@ -479,6 +479,12 @@ export declare type SyncNamespacesActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** Remove Unused References... on a project or its Dependencies node */
+export declare type RemoveUnusedReferencesActionCmd = {
+    readonly action: 'removeUnusedReferences';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type StartupProjectsActionCmd = {
     readonly action: 'startupProjects';
     readonly nodeId: NodeIdString;
@@ -600,6 +606,7 @@ export type ProjectActionCmd =
     | SaveSolutionAsActionCmd
     | CodeCleanupActionCmd
     | SyncNamespacesActionCmd
+    | RemoveUnusedReferencesActionCmd
     | PropertiesActionCmd
     | FilePropertiesActionCmd;
 
@@ -707,6 +714,7 @@ export const isProjectAction: Check<ProjectActionCmd> = is.variants<ProjectActio
     configurationManager: onNode,
     codeCleanup: onNode,
     syncNamespaces: onNode,
+    removeUnusedReferences: onNode,
     startupProjects: onNode,
     properties: onNode,
     fileProperties: onNode,

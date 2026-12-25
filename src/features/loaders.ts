@@ -116,6 +116,19 @@ export const refactorings = feature(async ctx => {
 // Solution Explorer actions that are rarely used
 export const codeCleanup = () => import(/* webpackChunkName: "code-cleanup" */ '../services/code/codeCleanup/codeCleanup');
 export const activeFileCleanup = () => import(/* webpackChunkName: "code-cleanup" */ '../services/code/codeCleanup/activeFileCleanup');
+/** Remove Unused References...: the analysis in our server extension and its dialog */
+export const removeUnusedReferences = feature(async ctx => {
+    const { findUnusedReferences } = await import(/* webpackChunkName: "unused-references" */ '../services/references/removeUnusedReferences');
+    const { UnusedReferencesPanel } = await import(/* webpackChunkName: "unused-references" */ '../webview/providers/UnusedReferencesPanel');
+    return {
+        run: async (projectPath: string) => {
+            const rows = await findUnusedReferences(projectPath);
+            if (rows) {
+                UnusedReferencesPanel.show(ctx, projectPath, rows);
+            }
+        },
+    };
+});
 export const syncNamespaces = () => import(/* webpackChunkName: "sync-namespaces" */ '../services/code/namespaceSync/runSyncNamespaces');
 /** Entity Framework > <command>...: the form of each command, and Run */
 export const efForm = () => import(/* webpackChunkName: "entity-framework" */ '../webview/providers/EfFormPanel');

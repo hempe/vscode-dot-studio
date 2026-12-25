@@ -23,4 +23,9 @@
     <ProjectReference Include="../Shinobi.Refactorings/Shinobi.Refactorings.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- project.assets.json of restored fixture projects (trimmed), for Remove Unused References -->
+    <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

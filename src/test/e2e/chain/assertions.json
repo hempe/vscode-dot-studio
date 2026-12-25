@@ -3718,6 +3718,32 @@
         "refactorings-unavailable:the Solution Explorer still shows the solution"
       ]
     },
+    "remove-unused-references": {
+      "file": "src/test/e2e/check-remove-unused-references.mjs",
+      "ids": [
+        "remove-unused-references:the fixture restores",
+        "remove-unused-references:the C# language server loaded the solution",
+        "remove-unused-references:a project has Remove Unused References...",
+        "remove-unused-references:its Dependencies node too",
+        "remove-unused-references:the dialog opens",
+        "remove-unused-references:App, a project reference the tests do not use: Remove",
+        "remove-unused-references:${name}: Keep, the build needs it",
+        "remove-unused-references:Microsoft.NET.Test.Sdk is used (its generated entry point) or kept for the build",
+        "remove-unused-references:xunit (used through xunit.core and xunit.assert) is not listed",
+        "remove-unused-references:Cancel closes the tab",
+        "remove-unused-references:and leaves the project file alone",
+        "remove-unused-references:the dialog opens#2",
+        "remove-unused-references:the unused ones: Humanizer.Core and StyleCop.Analyzers (packages), Lib (project)",
+        "remove-unused-references:StyleCop.Analyzers says why it is kept",
+        "remove-unused-references:Lib set to Keep",
+        "remove-unused-references:only Humanizer.Core left the project file, the rest of it as it was",
+        "remove-unused-references:\"Removed 1 reference from App.\"",
+        "remove-unused-references:the tab closed",
+        "remove-unused-references:App still builds",
+        "remove-unused-references:\"Used has no unused references.\", no dialog",
+        "remove-unused-references:no dialog opened"
+      ]
+    },
     "rename-symbol-file": {
       "file": "src/test/e2e/check-rename-symbol-file.mjs",
       "ids": [

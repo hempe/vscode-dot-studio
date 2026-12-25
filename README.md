@@ -228,6 +228,12 @@ It asks first, shows progress with Cancel and ends with a summary. Needs a C# ex
 
 [Sync Namespaces](docs/sync-namespaces.md)
 
+### Remove Unused References
+
+Remove Unused References like Visual Studio's: right-click a project or its Dependencies > Remove Unused References... lists the package and project references its code does not use, each with Remove or Keep, and Apply takes the chosen ones out of the project file. Analyzers, test runners and other packages the build needs start with Keep and say why. Needs a C# extension and a restored project.
+
+[Remove Unused References](docs/remove-unused-references.md)
+
 ### Publish
 
 A Publish tab like Visual Studio's, with the same `.pubxml` profiles: teammates on Visual Studio see the same ones, and the Azure profiles they made publish here. It publishes to:

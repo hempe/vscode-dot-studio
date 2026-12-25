@@ -241,6 +241,13 @@ try {
   } catch (error) {
     check('ExtractInterfaceHandler writes the interface', false, error.message);
   }
+  try {
+    // Remove Unused References: the project's compilation and its restore output (the fixture has no references, only the framework)
+    const result = await ask('UnusedReferencesHandler', { assetsPath: path.join(root, 'Lib', 'obj', 'project.assets.json') });
+    check('UnusedReferencesHandler analyses the project', Array.isArray(result?.references) && result.compileErrors === 0 && result.analysedFrameworks === 1, JSON.stringify(result)?.slice(0, 300));
+  } catch (error) {
+    check('UnusedReferencesHandler analyses the project', false, error.message);
+  }
 } catch (error) {
   check('the check ran', false, error.message);
   console.error(serverLog.join('').split('\n').slice(-15).join('\n'));

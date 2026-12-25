@@ -98,6 +98,8 @@ A big testing pre-release, no new features: the architecture review's plan and a
 
 Bugs the review found went into 1.6 and are fixed there: #100 (the NuGet details cache key), #101 (`App.SLN` in upper case).
 
+- [x] **Remove Unused References...** on a project and its Dependencies node, like Visual Studio's ([#161](https://github.com/hempe/vscode-dot-studio/issues/161); planned for 2.1 on 2026-12-23, built on `feature/2.1-remove-unused-references`, moved to 1.9 on 2026-12-25): the server extension's xunit tests, unit tests and `check-remove-unused-references.mjs`; build-only packages stay (Keep), stricter than Visual Studio; see [Remove Unused References](remove-unused-references.md)
+
 ### 1.9 also: what 1.8 left (planned for 1.10, folded into 1.9 on 2026-12-24)
 
 Moved here from 1.8 on 2026-12-24 (the 1.8 gate; 1.8.0 is in the [history](history.md#released-in-180-stable-done-2026-12-24)):
