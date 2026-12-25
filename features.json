@@ -755,7 +755,9 @@
         "src/test/unit/webview/providers/EditorConfigEditorProvider.test.ts"
       ],
       "checks": [],
-      "chain": []
+      "chain": [
+        "S-editorconfig"
+      ]
     },
     "entity-framework": {
       "files": [

@@ -2674,6 +2674,39 @@ Each starts in a folder of its own (not this one).
   - docs: [sync-namespaces.md](../../../docs/sync-namespaces.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 
+### EditorConfig designer (S-editorconfig)
+
+<a id="s-editorconfig"></a>Starts from the fixture `fixture:test-solution`. Leaves: EditorConfigDemo with its .editorconfig changed by the designer (tabs, braces, naming rules, CA1000).
+
+- **S-editorconfig.1** An .editorconfig opens in the designer: four tabs, the values of the file and where they come from
+  - Do: Open **.editorconfig** (Quick Open or the Solution Explorer).
+  - Expect: The designer with the tabs Whitespace, Code Style, Naming Style, Analyzers; Whitespace shows Indentation Size 2 from .editorconfig, Use Tabs unticked with the location Default.
+  - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
+- **S-editorconfig.2** Whitespace: Use Tabs writes indent_style = tab; the tab is dirty until saved; the comment and the unknown entry stay
+  - Do: Tick **Use Tabs**; save.
+  - Expect: The tab shows unsaved changes, then .editorconfig has `indent_style = tab` and still its comment and `my_team_flag = keep-me`.
+  - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
+- **S-editorconfig.3** Code Style: a value keeps its severity, written in place; a severity adds the option with its value (value:severity)
+  - Do: Open **Code Style**; set **Prefer braces** to *When on multiple lines*; set the severity of **Elsewhere** ('var' preferences) to *Error*; save.
+  - Expect: The line `csharp_prefer_braces   =   when_multiline:warning   # discussed` (spacing and comment kept) and a new `csharp_style_var_elsewhere = false:error` in [*.cs].
+  - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
+- **S-editorconfig.4** Undo in the designer takes the last change back
+  - Do: Set **Prefer braces** to *No*; **Edit > Undo**; save.
+  - Expect: Prefer braces shows *When on multiple lines* again and the file has `when_multiline:warning`.
+  - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
+- **S-editorconfig.5** Naming Style: Visual Studio's rules without any in the file; a change writes them, then the change
+  - Do: Open **Naming Style**; set the severity of **types** to *Warning*; save.
+  - Expect: Three rules (interface, types, non_field_members) with the location Default; then the file gets the naming rules block with `dotnet_naming_rule.types_should_be_pascal_case.severity = warning`.
+  - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
+- **S-editorconfig.6** Analyzers: the SDK's rules by category; a severity writes dotnet_diagnostic.<id>.severity
+  - Do: Open **Analyzers**; search for *CA1000*; set its severity to *Error*; save.
+  - Expect: CA1000 "Do not declare static members on generic types" under Design; the file gets `dotnet_diagnostic.CA1000.severity = error`.
+  - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
+- **S-editorconfig.7** Open in Text Editor shows the file as text
+  - Do: Click **Open in Text Editor**.
+  - Expect: VS Code's text editor shows .editorconfig with all the entries written so far.
+  - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
+
 ### Entity Framework: a library as the startup project (S-ef-library-startup)
 
 <a id="s-ef-library-startup"></a>Starts from the fixture `fixture:entity-framework`. Leaves: Shop.Data is the startup project with its migration Stock applied to factory.db.
