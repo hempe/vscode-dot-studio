@@ -139,7 +139,12 @@ async function turnOffCSharp(workspace) {
 
 /** Clicks the warning's Show button (in the notification centre) and checks that the C# extension's page opens with Enable */
 async function showOpensPageWithEnable(win, warning, id, shot) {
-    await win.locator('.notifications-center .notification-list-item').filter({ hasText: warning }).getByRole('button', { name: `Show ${id}` }).click();
+    // The newest one: Windows CI once had the warning twice (run 51772376010, #218: suspected a second start of the extension host, whose
+    // first notification's buttons then go nowhere)
+    const items = win.locator('.notifications-center .notification-list-item').filter({ hasText: warning });
+    const count = await items.count();
+    if (count > 1) console.log(`      NOTE: the warning shows ${count} times (#218)`);
+    await items.last().getByRole('button', { name: `Show ${id}` }).click();
     let tabs = [];
     for (let i = 0; i < 20 && !(tabs = await editorTabs(win)).some(tab => /^Extension: /.test(tab)); i++) await win.waitForTimeout(500);
     check('Show opens the C# extension\'s page', tabs.some(tab => /^Extension: C#/.test(tab)), JSON.stringify(tabs));
@@ -183,7 +188,7 @@ await part('turned off without ReSharper', async () => {
         console.log(`      the warning: ${text}; its buttons: ${JSON.stringify(buttons)}`);
         if (process.env.OBSERVE) {
             // What the old Install button does with a turned-off extension
-            await item.getByRole('button', { name: buttons[0] }).click();
+            await item.last().getByRole('button', { name: buttons[0] }).click();
             await win.waitForTimeout(15000); // deliberate: OBSERVE only, it records what the button does within 15 s and checks nothing
             console.log(`      after ${buttons[0]}: tabs ${JSON.stringify(await editorTabs(win))}, notifications ${JSON.stringify(await notifications(win))}`);
             await win.screenshot({ path: join(process.env.PW_SHOTS ?? tempRoot, 'pw-observe-install.png') });

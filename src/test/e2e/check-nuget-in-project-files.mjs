@@ -9,7 +9,7 @@
 // authenticating feed), and without the network (the first part asks nuget.org).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, findFrame, isolateHome, check, part, editorTabs, repo } from './lib.mjs';
+import { prepareWorkspace, launch, findFrame, isolateHome, check, part, editorTabs, openFileByName, repo } from './lib.mjs';
 import { prepareCpm, launch as launchCpm, closeEditors } from './cpm-lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -55,10 +55,8 @@ const landedOn = async manager => {
 try {
     await win.locator('.monaco-workbench').waitFor({ timeout: 60000 });
     await win.waitForTimeout(3000);
-    await win.keyboard.press('Control+p');
-    await win.keyboard.type('Shop.Core.csproj');
-    await win.waitForTimeout(1200);
-    await win.keyboard.press('Enter');
+    // Quick Open with retries: on Windows CI (run 51772376010) Ctrl+P right after the start opened nothing
+    if (!await openFileByName(win, 'Shop.Core.csproj')) throw new Error(`Shop.Core.csproj did not open: ${JSON.stringify(await editorTabs(win))}`);
     await win.locator('.editor-instance .view-lines').first().waitFor({ timeout: 20000 });
 
     await part('underline', async () => {
@@ -140,10 +138,7 @@ try {
 
 /** Opens a file of the workspace with Ctrl+P */
 async function open(name) {
-    await win.keyboard.press('Control+p');
-    await win.keyboard.type(name);
-    await win.waitForTimeout(1200);
-    await win.keyboard.press('Enter');
+    if (!await openFileByName(win, name)) throw new Error(`${name} did not open: ${JSON.stringify(await editorTabs(win))}`);
     await win.locator('.editor-instance .view-lines').first().waitFor({ timeout: 20000 });
     await win.waitForTimeout(500);
 }

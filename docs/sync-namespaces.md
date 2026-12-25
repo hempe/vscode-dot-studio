@@ -27,7 +27,7 @@ The changed files are saved, and where other files referred to the old namespace
 It needs a C# extension whose language server has loaded the project:
 
 - **A C# extension** (`ms-dotnettools.csharp` or `muhammad-sammy.csharp`): the change comes from its language server. Without one, a message says so.
-- **The project loaded in the language server.** The action is the server's Sync Namespace refactoring, the same one as Visual Studio's "Change namespace to ...". Right after a solution opens the server may still be loading the projects and offers nothing yet.
+- **The project loaded in the language server.** The action is the server's Sync Namespace refactoring, the same one as Visual Studio's "Change namespace to ...". Right after a solution opens the server may still be loading the projects and offers nothing yet. A file that got nothing is asked once more at the end of the run, by when the server has often caught up.
 
 The action does not depend on IDE0130 or on `dotnet_style_namespace_match_folder` in `.editorconfig`: it is offered with these settings missing or off, in both C# extensions (they run the same Roslyn language server).
 

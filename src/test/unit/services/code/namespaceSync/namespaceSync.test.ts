@@ -42,6 +42,41 @@ describe('syncNamespaces', () => {
         expect(await syncNamespaces(['/a.cs'], deps)).toMatchObject({ changed: [], unchanged: 1, mismatches: 1 });
     });
 
+    // Windows CI run 51781105995: Sync right after the start asked for the first file while the server was still loading its project (no
+    // fix: the file was a miscellaneous one then), the next file got its fix; the first one stayed wrong
+    it('asks once more at the end for a mismatching file the server offered no fix for (it was still loading the project)', async () => {
+        const { deps, calls } = makeDeps({
+            namespaces: { '/a.cs': 'Wrong', '/b.cs': 'Wrong' },
+            expected: { '/a.cs': 'Demo', '/b.cs': 'Demo' },
+            offered: { '/a.cs': [[], [change()], []], '/b.cs': [[change()], []] },
+        });
+        const result = await syncNamespaces(['/a.cs', '/b.cs'], deps);
+        expect(result).toEqual({ changed: ['/b.cs', '/a.cs'], unchanged: 0, failed: [], cancelled: false, mismatches: 0 });
+        expect(calls).toEqual(['actions /a.cs', 'actions /b.cs', 'apply', 'actions /b.cs', 'actions /a.cs', 'apply', 'actions /a.cs']);
+    });
+
+    it('asks only once more: a file still without a fix stays a mismatch, counted once', async () => {
+        const { deps, calls } = makeDeps({ namespaces: { '/a.cs': 'Wrong', '/b.cs': 'Demo' }, expected: { '/a.cs': 'Demo', '/b.cs': 'Demo' } });
+        expect(await syncNamespaces(['/a.cs', '/b.cs'], deps)).toEqual({ changed: [], unchanged: 2, failed: [], cancelled: false, mismatches: 1 });
+        expect(calls).toEqual(['actions /a.cs', 'actions /b.cs', 'actions /a.cs']);
+    });
+
+    it('a single file is asked once (no other file gave the server time; syncFileNamespace has its own wait)', async () => {
+        const { deps, calls } = makeDeps({ namespaces: { '/a.cs': 'Wrong' }, expected: { '/a.cs': 'Demo' } });
+        expect(await syncNamespaces(['/a.cs'], deps)).toMatchObject({ unchanged: 1, mismatches: 1 });
+        expect(calls).toEqual(['actions /a.cs']);
+    });
+
+    it('does not ask again after a cancel', async () => {
+        const token = { isCancellationRequested: false };
+        const { deps, calls } = makeDeps({
+            namespaces: { '/a.cs': 'Wrong' }, expected: { '/a.cs': 'Demo' },
+            codeActions: async file => { calls.push(`actions ${file}`); token.isCancellationRequested = true; return []; },
+        });
+        expect(await syncNamespaces(['/a.cs', '/b.cs'], deps, token)).toMatchObject({ cancelled: true, mismatches: 1 });
+        expect(calls).toEqual(['actions /a.cs']);
+    });
+
     it('does not count a file whose expected namespace is unknown as a mismatch', async () => {
         const { deps } = makeDeps({ namespaces: { '/a.cs': 'Wrong' }, expected: { '/a.cs': null } });
         expect(await syncNamespaces(['/a.cs'], deps)).toMatchObject({ mismatches: 0 });

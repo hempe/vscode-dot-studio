@@ -31,7 +31,7 @@ export { contextMenu, contextMenuOn, menuLabels, openContextMenu, pickMenu, rena
 // Dragging rows
 export { dragRow, effectsOver, printDragLog, recordDragEvents, startRowDrag, takeDragEvents } from './lib/drag.mjs';
 // The palette, Quick Open, quick picks, input boxes, the file dialog, notifications, dialogs, editor tabs, webview frames
-export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, modal, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForNotification, waitForToast } from './lib/workbench.mjs';
+export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, modal, openFileByName, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForNotification, waitForToast } from './lib/workbench.mjs';
 // axe-core in a webview's frame (accessibility)
 export { AXE_TAGS, runAxe } from './lib/axe.mjs';
 // Terminals

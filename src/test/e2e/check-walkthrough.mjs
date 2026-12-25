@@ -115,7 +115,11 @@ try {
         await openStep(win, 'nuget');
         await imageLoads(win, 'nuget');
         await press(win, 'Manage NuGet Packages for Solution');
-        check('Manage NuGet Packages for Solution opens the manager', !!await findFrame(win, /Browse\s+Installed\s+Updates/, 60));
+        const manager = await findFrame(win, /Browse\s+Installed\s+Updates/, 60);
+        check('Manage NuGet Packages for Solution opens the manager', !!manager);
+        // Closed before the palette: Enter pressed while the manager (a webview) had the focus put it behind the walkthrough between key
+        // down and key up, and keyboard.press never returned (Windows CI run 51772376010, hung for 5 minutes)
+        if (manager) await closeActiveEditor(win);
         await tickedAfter(win, 'nuget');
     });
 

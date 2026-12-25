@@ -61,6 +61,35 @@ export async function runCommand(win, title) {
     await win.keyboard.press('Enter');
 }
 
+/** Opens a file of the workspace by its name with Quick Open (Ctrl+P) and waits until its tab is the active one; true when it did.
+ *  Tried again up to three times: right after the start the file search can have no row yet and Enter opened nothing (Linux 2026-12-25),
+ *  and Ctrl+P pressed while a webview had the focus could get lost (Windows CI run 51772376010, check-nuget-in-project-files: no editor). */
+export async function openFileByName(win, name, attempts = 3) {
+    const until = async (fn, seconds) => {
+        for (let i = 0; i < seconds * 4; i++) {
+            if (await Promise.resolve().then(fn).catch(() => false)) return true;
+            await win.waitForTimeout(250);
+        }
+        return false;
+    };
+    const active = async () => (await win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }))?.trim() === name;
+    const widget = win.locator('.quick-input-widget');
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        // Again: the focus out of a webview first (the Solution Explorer's took it after a settings change, and Ctrl+P never opened
+        // Quick Open, Linux 2026-12-25): a click on the editor area
+        if (attempt > 0) await win.locator('.part.editor').first().click({ position: { x: 5, y: 5 }, timeout: 3000 }).catch(() => {});
+        await win.keyboard.press('Escape');
+        await win.keyboard.press('Control+p');
+        if (!await widget.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) continue;
+        await win.mouse.move(1, 1);
+        await win.keyboard.type(name);
+        await until(async () => (await widget.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
+        await win.keyboard.press('Enter');
+        if (await until(active, 15)) return true;
+    }
+    return false;
+}
+
 /** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait */
 export async function quickInput(win, seconds = 15) {
     const widget = win.locator('.quick-input-widget');
