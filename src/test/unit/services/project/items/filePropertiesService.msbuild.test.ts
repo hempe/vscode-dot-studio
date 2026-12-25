@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: jest.fn() } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { textDocuments: [] }, window: {}, commands: { executeCommand: vi.fn() } }));
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
@@ -42,7 +44,7 @@ describe('file Properties against real MSBuild', () => {
         fs.mkdirSync(dir);
         projectPath = path.join(dir, 'App.csproj');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const setUp = (project: string, files: string[]) => {
         fs.writeFileSync(projectPath, project);

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -24,7 +25,7 @@ const env = {
     started: [] as unknown[],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
         getConfiguration: () => ({ get: (key: string, fallback: unknown) => key === 'console' ? (env.console ?? fallback) : key === 'configurations' ? env.launchConfigurations : key === 'tasks' ? env.vscodeTasks : fallback }),
@@ -39,20 +40,19 @@ jest.mock('vscode', () => ({
             return items.find(item => item.label === env.pick);
         },
     },
-}), { virtual: true });
+}));
 
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; } },
 }));
 
-jest.mock('../../../../services/debug/aspire/aspireHints', () => ({
+vi.mock('../../../../services/debug/aspire/aspireHints', () => ({
     installedExtensions: () => env.installed,
     showAppHostHints: (projectPath: string) => { env.hintsShown.push(projectPath); },
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-jest.mock('../../../../services/debug/launch/targetFramework', () =>
-    require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../services/debug/launch/targetFramework', async () => (await import('../../testSupport/targetPath')).withoutMsbuild(await vi.importActual<typeof import('../../../../services/debug/launch/targetFramework')>('../../../../services/debug/launch/targetFramework')));
 
 // F5 on Windows builds an app the SDK makes x86 by itself for x64 (#134): what MSBuild would answer, set per test
 const x64Debug = { targetPath: undefined as string | undefined };
@@ -239,7 +239,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
-        jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+        vi.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
             await new Promise(resolve => setTimeout(resolve, String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
@@ -248,14 +248,14 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
         expect(startupState.project()).toBe(other);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('a refresh asked for while Set as Startup Project is writing keeps the new startup project (it read the old one back)', async () => {
         const other = path.join(env.workspacePath, 'Other', 'Other.csproj');
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
-        const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+        const asked = vi.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
             await new Promise(resolve => setTimeout(resolve, String(project).endsWith('Other.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
@@ -268,7 +268,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         expect(startupState.project()).toBe(other);
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('a refresh does not write the startup project back over launch.json and tasks.json written from outside while it waited for MSBuild', async () => {
@@ -276,7 +276,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         fs.mkdirSync(path.dirname(other));
         fs.writeFileSync(other, '<Project />');
         let slow = false;
-        const asked = jest.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
+        const asked = vi.spyOn(DebugConfigService as any, 'launchConfiguration').mockImplementation(async (project: any) => {
             await new Promise(resolve => setTimeout(resolve, slow && String(project).endsWith('App.csproj') ? 300 : 10)); // deliberate: MSBuild's answer takes a moment, one project's much longer
             return { config: { name: 'Startup', type: 'coreclr', request: 'launch', program: String(project) }, framework: 'net10.0', configuration: 'Debug', platform: undefined };
         });
@@ -296,7 +296,7 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
 
         expect(startupState.project()).toBe(other);
         expect(parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0].program).toBe(other);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('builds and runs the active configuration', async () => {
@@ -442,12 +442,12 @@ describe('DebugConfigService.updateStartupConfiguration', () => {
         };
         const startup = () => parseJsonc(fs.readFileSync(launchJsonPath, 'utf8')).value.configurations[0];
 
-        beforeEach(() => writeLaunchSettings({
+        beforeEach(() => { writeLaunchSettings({
             http: { commandName: 'Project', launchBrowser: true, launchUrl: 'launch-info', applicationUrl: 'http://localhost:5181', environmentVariables: { ASPNETCORE_ENVIRONMENT: 'Development' } },
             https: { commandName: 'Project', launchBrowser: true, applicationUrl: 'https://localhost:7275;http://localhost:5181' },
             'Staging (no browser)': { commandName: 'Project', launchBrowser: false, applicationUrl: 'http://localhost:5190', commandLineArgs: '--Greeting hi' },
             'IIS Express': { commandName: 'IISExpress', launchBrowser: true },
-        }));
+        }); });
 
         it('asks which Project profile to use and lets the debugger apply it', async () => {
             env.pick = 'Staging (no browser)';
@@ -544,7 +544,7 @@ describe('DebugConfigService: launch.json that is not ours (review A5-5, A5-6)',
         launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
         tasksJsonPath = path.join(env.workspacePath, '.vscode', 'tasks.json');
     });
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it("Set as Startup Project keeps the configurations a user's own Startup compound lists", async () => {
         fs.writeFileSync(launchJsonPath, JSON.stringify({
@@ -607,7 +607,7 @@ describe('DebugConfigService: an Aspire AppHost as the startup project', () => {
         }));
         launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
     });
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it("with Microsoft's C# and Aspire extensions it is the Aspire extension's configuration, which debugs the services too", async () => {
         env.installed = { microsoftCSharp: true, aspireExtension: true };

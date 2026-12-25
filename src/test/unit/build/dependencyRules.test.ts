@@ -2,6 +2,8 @@
 // findings). The imports that break a rule today are listed in dependencyRules.baseline.json: that list may only
 // shrink. A new violation fails, and so does a listed one that no longer occurs (take it out of the baseline, so it
 // cannot come back unnoticed). Each entry is `rule: from -> to`, paths relative to src/.
+import { describe, expect, it } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 import { builtinModules } from 'module';
@@ -161,7 +163,7 @@ describe('dependency rules', () => {
     });
 });
 
-// Prints the violations for a new baseline: UPDATE_DEPENDENCY_BASELINE=1 npx jest dependencyRules. Only to take out
+// Prints the violations for a new baseline: UPDATE_DEPENDENCY_BASELINE=1 npx vitest run dependencyRules. Only to take out
 // fixed entries; a new violation is fixed, not added
 if (process.env.UPDATE_DEPENDENCY_BASELINE === '1') {
     fs.writeFileSync(baselineFile, JSON.stringify(violations(), null, 2) + '\n');

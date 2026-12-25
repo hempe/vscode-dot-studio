@@ -12,6 +12,8 @@
  *
  * The inventory and list-ids are ESM modules: they run in a node child process (as in chainRunner.test.ts).
  */
+import { describe, expect, it } from "vitest";
+
 import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';

@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -6,14 +7,14 @@ import * as path from 'path';
  * Gives the `dotnet new` tests of one file their own .NET CLI home (#29). The template engine keeps its cache in
  * `~/.templateengine/dotnetcli/<sdk>/templatecache.json` and rewrites it whenever `dotnet new` runs in another UI language
  * (`dotnet new list` with DOTNET_CLI_UI_LANGUAGE=en writes "en", the wizard's `dotnet new classlib` without it "en-US").
- * Two test files at once (jest workers, or two worktrees' runs) then read the cache while the other one's dotnet is
+ * Two test files at once (Vitest workers, or two worktrees' runs) then read the cache while the other one's dotnet is
  * writing it: the JSON is cut off, `readTemplates` finds no templates and the test fails with
  * "Cannot read properties of undefined". With DOTNET_CLI_HOME in a temporary folder each file has its own cache;
  * the other variables keep the first run in that fresh home quiet and short.
  *
  * Call it at the top of the file, together with
- * `jest.mock('child_process', () => require('<path>/testSupport/dotnetCliHome').childProcessWithTestEnv());`:
- * jest gives each test file a copy of `process.env`, which a child process only gets when it is passed as `env`.
+ * `vi.mock('child_process', async () => (await import('<path>/testSupport/dotnetCliHome')).childProcessWithTestEnv());`:
+ * a child process then gets the test file's `process.env` also where the caller passes none.
  */
 export function ownDotnetCliHomePerFile(): void {
     const variables = ['DOTNET_CLI_HOME', 'DOTNET_NOLOGO', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE', 'DOTNET_CLI_TELEMETRY_OPTOUT',
@@ -41,8 +42,8 @@ export function ownDotnetCliHomePerFile(): void {
 }
 
 /** `child_process` whose `execFile` passes the test file's `process.env` to the child when the caller gives no `env` */
-export function childProcessWithTestEnv(): typeof import('child_process') {
-    const actual = jest.requireActual<typeof import('child_process')>('child_process');
+export async function childProcessWithTestEnv(): Promise<typeof import('child_process')> {
+    const actual = await vi.importActual<typeof import('child_process')>('child_process');
     const execFile = (file: string, ...rest: unknown[]) => {
         const optionsAt = rest.findIndex(arg => typeof arg === 'object' && arg !== null && !Array.isArray(arg));
         if (optionsAt >= 0) {

@@ -1,16 +1,16 @@
-// Turns the Jest JSON result (jest.json) into workflow error annotations, including suite-level failures
+// Turns Vitest's JSON result (vitest.json) into workflow error annotations, including suite-level failures
 // that the github-actions reporter does not annotate. Used by CI after a failed test run.
 const fs = require('fs');
 
 const escape = text => String(text).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 let result;
 try {
-    result = JSON.parse(fs.readFileSync('jest.json', 'utf8'));
+    result = JSON.parse(fs.readFileSync('vitest.json', 'utf8'));
 } catch (error) {
-    console.log(`::error title=jest.json::${escape(error.message)}`);
+    console.log(`::error title=vitest.json::${escape(error.message)}`);
     process.exit(0);
 }
-console.log(`::error title=jest summary::${escape(JSON.stringify({
+console.log(`::error title=test summary::${escape(JSON.stringify({
     suites: [result.numTotalTestSuites, result.numFailedTestSuites, result.numRuntimeErrorTestSuites],
     tests: [result.numTotalTests, result.numFailedTests],
     success: result.success, wasInterrupted: result.wasInterrupted,

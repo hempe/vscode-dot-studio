@@ -1,6 +1,6 @@
 // The fixtures a chapter or side tour can start from (`from: '<name>'`): a fresh workspace each, in a new folder below the temp folder.
 // The folder's name is what the window's title and the images show (Contoso, AnyProjectTypes, FsOrder, Shop), as capture.sh named
-// them. No Playwright and no lib.mjs here (scenario.mjs and its jest test load the names); `prepare` gets lib.mjs from run.mjs.
+// them. No Playwright and no lib.mjs here (scenario.mjs and its unit test load the names); `prepare` gets lib.mjs from run.mjs.
 import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { join, resolve } from 'node:path';

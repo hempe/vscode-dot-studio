@@ -1,7 +1,7 @@
-const mockDocuments: { uri: { fsPath: string }; isDirty?: boolean; getText(): string; positionAt(offset: number): unknown }[] = [];
-const mockApplyEdit = jest.fn(async (_edit: unknown) => true);
+const mockDocuments = vi.hoisted((): { uri: { fsPath: string }; isDirty?: boolean; getText(): string; positionAt(offset: number): unknown }[] => ([]));
+const mockApplyEdit = vi.fn(async (_edit: unknown) => true);
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Position {
         constructor(public line: number, public character: number) { }
     }
@@ -16,9 +16,11 @@ jest.mock('vscode', () => {
         Position, Range, WorkspaceEdit,
         workspace: { textDocuments: mockDocuments, applyEdit: (edit: unknown) => mockApplyEdit(edit) },
         window: {},
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
+
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -141,7 +143,7 @@ describe('ProjectPropertiesService', () => {
 
     it('clears a declared property and drops the evaluation', async () => {
         const files = io({ [projectPath]: project }, {});
-        const query = jest.spyOn(files, 'query');
+        const query = vi.spyOn(files, 'query');
         const service = new ProjectPropertiesService(projectPath, files);
         await service.evaluate();
         expect(await service.clearProperty('Nullable')).toEqual({ ok: true });
@@ -166,7 +168,7 @@ describe('ProjectPropertiesService', () => {
     it('evaluates a multi-targeted project for the chosen framework', async () => {
         const multi = project.replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0;net10.0</TargetFrameworks>');
         const files = io({ [projectPath]: multi }, {});
-        const query = jest.spyOn(files, 'query');
+        const query = vi.spyOn(files, 'query');
         const service = new ProjectPropertiesService(projectPath, files);
         expect((await service.read()).frameworks).toEqual(['net8.0', 'net10.0']);
         await service.selectFramework('net10.0');
@@ -333,7 +335,7 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
     it('drops an evaluation that finishes after the files changed', async () => {
         const files = io({ [projectPath]: project });
         const answer = deferred<Record<string, string> | undefined>();
-        const query = files.query = jest.fn(() => answer.promise);
+        const query = files.query = vi.fn(() => answer.promise);
         const service = new ProjectPropertiesService(projectPath, files);
         const evaluation = service.evaluate();
         await waitFor(() => expect(query).toHaveBeenCalled());
@@ -346,7 +348,7 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
     it('drops an evaluation that finishes after a write', async () => {
         const files = io({ [projectPath]: project });
         const answer = deferred<Record<string, string> | undefined>();
-        const query = files.query = jest.fn(() => answer.promise);
+        const query = files.query = vi.fn(() => answer.promise);
         const service = new ProjectPropertiesService(projectPath, files);
         const evaluation = service.evaluate();
         await waitFor(() => expect(query).toHaveBeenCalled());
@@ -358,7 +360,7 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
 
     it('shares a running evaluation instead of asking MSBuild twice', async () => {
         const files = io({ [projectPath]: project }, {});
-        const query = jest.spyOn(files, 'query');
+        const query = vi.spyOn(files, 'query');
         const service = new ProjectPropertiesService(projectPath, files);
         const [first, second] = await Promise.all([service.evaluate(), service.evaluate()]);
         expect(query).toHaveBeenCalledTimes(1);
@@ -369,7 +371,7 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
     it('evaluates a project declaring TargetFrameworks for a framework, netstandard included', async () => {
         const multi = project.replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0;netstandard2.0;$(ExtraFramework)</TargetFrameworks>');
         const files = io({ [projectPath]: multi }, {});
-        const query = jest.spyOn(files, 'query');
+        const query = vi.spyOn(files, 'query');
         const service = new ProjectPropertiesService(projectPath, files);
         const state = await service.evaluate();
         expect(state.frameworks).toEqual(['net8.0', 'netstandard2.0']);
@@ -379,14 +381,14 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
     it('evaluates a single entry in TargetFrameworks for that framework', async () => {
         const single = project.replace('<TargetFramework>net8.0</TargetFramework>', '<TargetFrameworks>net8.0</TargetFrameworks>');
         const files = io({ [projectPath]: single }, {});
-        const query = jest.spyOn(files, 'query');
+        const query = vi.spyOn(files, 'query');
         await new ProjectPropertiesService(projectPath, files).evaluate();
         expect(query).toHaveBeenLastCalledWith(projectPath, expect.objectContaining({ framework: 'net8.0' }));
     });
 
     it('says the evaluation is outdated while the open project file has unsaved changes, and keeps undeclared fields locked', async () => {
         const files = io({ [projectPath]: project }, { LangVersion: '12.0' });
-        const query = jest.spyOn(files, 'query');
+        const query = vi.spyOn(files, 'query');
         const service = new ProjectPropertiesService(projectPath, files);
         await service.evaluate();
         files.dirty.add(projectPath);
@@ -403,7 +405,7 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
 
     it('answers a state with the reason when the project file cannot be read', async () => {
         const files = io({});
-        const query = jest.spyOn(files, 'query');
+        const query = vi.spyOn(files, 'query');
         const service = new ProjectPropertiesService(projectPath, files);
         expect(await service.read()).toMatchObject({ projectError: 'The project file cannot be read: {0}', projectErrorArgs: ['ENOENT'], properties: [], evaluation: 'failed' });
         expect((await service.evaluate()).projectError).toBeTruthy();
@@ -413,10 +415,10 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
 
     it('answers an unexpected error of a profile edit instead of throwing', async () => {
         const files = io({ [projectPath]: project, [launchPath]: launchSettings });
-        jest.spyOn(launchSettingsEdit, 'applyLaunchSettingsEdit').mockImplementation(() => { throw new Error('boom'); });
+        vi.spyOn(launchSettingsEdit, 'applyLaunchSettingsEdit').mockImplementation(() => { throw new Error('boom'); });
         expect(await new ProjectPropertiesService(projectPath, files).deleteProfile('App'))
             .toEqual({ ok: false, message: 'launchSettings.json could not be written: {0}', messageArgs: ['boom'] });
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it.each([
@@ -433,14 +435,14 @@ describe('ProjectPropertiesService, concurrency and stale state', () => {
 describe('vscodeIo', () => {
     afterEach(() => {
         mockDocuments.length = 0;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('edits an open project file with one replace covering only the changed characters, and leaves it unsaved', async () => {
         const before = project;
         const after = project.replace('<Nullable>enable</Nullable>', '<Nullable>disable</Nullable>');
         mockDocuments.push({ uri: { fsPath: projectPath }, getText: () => before, positionAt: (offset: number) => ({ offset }) });
-        const writeFile = jest.spyOn(fs.promises, 'writeFile').mockResolvedValue();
+        const writeFile = vi.spyOn(fs.promises, 'writeFile').mockResolvedValue();
         mockApplyEdit.mockClear();
 
         await vscodeIo.write(projectPath, before, after);

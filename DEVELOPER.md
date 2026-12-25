@@ -52,15 +52,15 @@ These are the npm scripts and tools you use day to day.
 | `npm run build` | Production build (used when packaging) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint (`eslint.config.mjs`): unawaited promises, hooks rules, `var`, `prefer-const`; CI runs it |
-| `npm test` | All Jest tests; `npx jest path/to/file.test.ts` or `npx jest -t "name"` for one |
-| `npm run test:fast` | The Jest tests without the ones that run the real dotnet CLI or MSBuild (minutes faster; CI runs all). A file of only such tests is named `*.dotnet.test.ts` or `*.msbuild.test.ts`; a single one in another file is `withDotnet(...)` (or `describeWithDotnet`) from `src/test/unit/testSupport/dotnet.ts`, never an own `dotnet --version` probe (`src/test/unit/build/dotnetTestNames.test.ts` checks it) |
+| `npm test` | All unit tests (Vitest, `vitest.config.mts`); `npx vitest run path/to/file.test.ts` or `npx vitest run -t "name"` for one, `npm run test:watch` reruns on changes |
+| `npm run test:fast` | The unit tests without the ones that run the real dotnet CLI or MSBuild (minutes faster; CI runs all). A file of only such tests is named `*.dotnet.test.ts` or `*.msbuild.test.ts`; a single one in another file is `withDotnet(...)` (or `describeWithDotnet`) from `src/test/unit/testSupport/dotnet.ts`, never an own `dotnet --version` probe (`src/test/unit/build/dotnetTestNames.test.ts` checks it) |
 | `npm run build:server-extension` | Builds the refactorings that run inside the C# extension's language server, twice: `server-extension/Shinobi.Refactorings` (servers up to Roslyn 5.12) and `Shinobi.Refactorings.Roslyn513` (the same sources for Roslyn 5.13 and later, which changed the extension API); part of every build |
 | `npm run test:server-extension` | The xunit tests of the refactorings' C# code (`server-extension/Shinobi.Refactorings.Tests`, an in-memory workspace; CI runs it on all three systems) |
 | `npm run check:server-extension` | Loads the refactorings (`out/server-extension/Shinobi.Refactorings.dll` and the build for Roslyn 5.13 and later in `roslyn-5.13/`) into the real language server of the installed C# extension and asks every refactoring's handler on a small solution; prints the Roslyn version the server binds. Run `npm run build:server-extension` first; skipped when no C# extension is installed (`ROSLYN_SERVER` names a server). The workflow *C# extension check* runs it every night against the newest Microsoft C# extension (stable and pre-release) and the Open VSX one (`scripts/ci/fetch-csharp-server.mjs` downloads them) |
 | `npm run test:coverage` | The tests with a coverage report in `coverage/` (ignored by git) |
 | `npm run generate:menus` | Writes the context menus from `src/core/contextMenus.ts` into `package.json` and `docs/context-menus.md` (a test fails if you forget) |
 | `npm run generate:manifest` | Writes the other commands of `package.json` and their English titles in `package.nls.json` from the declarations in `src/activation/contributions/*.manifest.ts` (a test fails if you forget) |
-| `npm run affected [base]` | The jest test files and Playwright checks a change needs, from `features.json` (see "Which tests a change needs" below); `-- --fast` without the dotnet/MSBuild tests, `-- --files a.ts b.ts` for given files |
+| `npm run affected [base]` | The unit test files and Playwright checks a change needs, from `features.json` (see "Which tests a change needs" below); `-- --fast` without the dotnet/MSBuild tests, `-- --files a.ts b.ts` for given files |
 | `npm run sort:l10n` | Sorts the translation files (`l10n/bundle.l10n*.json`, `package.nls*.json`) by key; kept sorted so that branches adding strings seldom conflict (a test fails when one is not sorted) |
 | `node scripts/tools/lsp-probe.mjs <copy of the sample> [extension.dll]` | A minimal LSP client: starts the C# extension's Roslyn language server (`ROSLYN_SERVER`) on a copy of `scripts/screenshots/sample` and prints the code actions it offers in a file (`FILE`); see its header |
 
@@ -92,7 +92,7 @@ src/
 │   └── shared/             #   settings, single-flight, debounce, versions, own-write tracking, extension checks
 ├── types/                  # Webview ⇄ extension message types
 ├── webview/                # React UIs (Solution Explorer, NuGet manager, Error List, template wizard, Publish, Configuration Manager) and their providers
-├── test/unit/              # Jest tests; test/unit/services mirrors the services folders (a few sit next to sources as *.spec.ts)
+├── test/unit/              # Unit tests (Vitest); test/unit/services mirrors the services folders (a few sit next to sources as *.spec.ts)
 └── test/e2e/               # Playwright checks that drive the real VS Code (see below)
 server-extension/           # C# refactorings loaded into the C# extension's Roslyn language server, their xunit tests
 ```
@@ -177,21 +177,21 @@ These rules apply to every change.
 - `core/` and `services/shared/` import no feature services (and `core/` none of the features that add tree nodes, without a baseline);
 - nothing the activation loads statically imports a feature of `lazyFeatures.ts`.
 
-The imports that broke a rule when the test came (1.6) are in `dependencyRules.baseline.json`, which may only shrink. Fixing one fails the test until its line is taken out: `UPDATE_DEPENDENCY_BASELINE=1 npx jest dependencyRules` rewrites the file; check that the diff only removes lines.
+The imports that broke a rule when the test came (1.6) are in `dependencyRules.baseline.json`, which may only shrink. Fixing one fails the test until its line is taken out: `UPDATE_DEPENDENCY_BASELINE=1 npx vitest run dependencyRules` rewrites the file; check that the diff only removes lines.
 
 ## Which tests a change needs
 
-`npm run affected [base]` prints the jest files and Playwright checks a change needs, from the feature map in `features.json`.
+`npm run affected [base]` prints the unit test files and Playwright checks a change needs, from the feature map in `features.json`.
 
 ### The feature map
 
-`features.json` maps the repository to features: the Solution Explorer, NuGet, debug, refactorings, publish, ..., and `core` for the model, shared code and types. For each feature it lists the files that belong to it (globs), its jest test files, and its Playwright checks with their helper libraries.
+`features.json` maps the repository to features: the Solution Explorer, NuGet, debug, refactorings, publish, ..., and `core` for the model, shared code and types. For each feature it lists the files that belong to it (globs), its unit test files (`unit`), and its Playwright checks with their helper libraries.
 
 A file may be in several features. A glob that starts with `!` takes files out of the feature's other globs: the solution file editors are in `solution-file-edits`, not in the wide `src/handlers/**` and `src/parsers/**` of core.
 
 ### What `affected` selects
 
-`npm run affected [base]` (`scripts/affected.js`) reads `git diff --name-only base...HEAD` (default base `origin/master`) plus uncommitted and new files. It prints the jest files and checks to run, with the command lines:
+`npm run affected [base]` (`scripts/affected.js`) reads `git diff --name-only base...HEAD` (default base `origin/master`) plus uncommitted and new files. It prints the unit test files and checks to run, with the command lines:
 
 - **A changed source file** selects the tests and checks of every feature it belongs to, including the `*.spec.ts` next to the sources.
 - **A changed test file or check** selects itself; a helper of the checks (`lib-testing.mjs`) selects the checks of its feature.
@@ -201,7 +201,7 @@ A file may be in several features. A glob that starts with `!` takes files out o
 
 ### Keeping the map complete
 
-`src/test/unit/build/featureMap.test.ts` fails when a file under `src/`, a jest test or a check belongs to no feature, or when a glob matches nothing (a renamed folder). Put a new file into its feature, or into `core`.
+`src/test/unit/build/featureMap.test.ts` fails when a file under `src/`, a unit test or a check belongs to no feature, or when a glob matches nothing (a renamed folder). Put a new file into its feature, or into `core`.
 
 The full suite stays CI's job; `affected` is what to run before pushing.
 
@@ -231,7 +231,7 @@ GitHub runs these workflows:
 - a pull request into master;
 - by hand, for a system we don't have locally, before that pull request.
 
-It runs typecheck, lint, Jest, the xunit tests and the production build, then makes a `.vsix`. The systems:
+It runs typecheck, lint, the unit tests (Vitest), the xunit tests and the production build, then makes a `.vsix`. The systems:
 
 | Run | Systems |
 |---|---|
@@ -239,24 +239,24 @@ It runs typecheck, lint, Jest, the xunit tests and the production build, then ma
 | Pull request | Linux, Windows and macOS |
 | By hand | the systems you pick |
 
-On Linux and Windows, Jest runs as three parallel jobs (`Jest 1/3` .. `Jest 3/3`, `jest --shard=i/3`). On macOS it runs as one (`Jest 1/1`): GitHub's hosted macOS runners are scarce, and three macOS shards per run often got none. Next to them is a `Build` job per system (typecheck, lint, xunit, production build).
+On Linux and Windows, the unit tests run as three parallel jobs (`Tests 1/3` .. `Tests 3/3`, `vitest run --shard=i/3`). On macOS they run as one (`Tests 1/1`): GitHub's hosted macOS runners are scarce, and three macOS shards per run often got none. Next to them is a `Build` job per system (typecheck, lint, xunit, production build).
 
-#### Jest shards
+#### Test shards
 
-The shards are split by running time, not by count: `scripts/ci/jestSequencer.js` reads the seconds of the slow files from `scripts/ci/jest-durations.json`.
+The shards are split by running time, not by count: the sequencer of `vitest.config.mts` (`scripts/ci/testSequencer.mjs`, `scripts/ci/testShards.js`) reads the seconds of the slow files from `scripts/ci/test-durations.json`.
 
 When the shards of a run drift apart by more than a minute, rewrite that file from a full run:
 
-1. `npx jest --json --outputFile=jest.json`
-2. `node scripts/ci/jest-durations.js jest.json`
+1. `npx vitest run --reporter=json --outputFile=vitest.json`
+2. `node scripts/ci/test-durations.js vitest.json`
 
-`npx jest --listTests --shard=1/3` shows a shard's files.
+`npx vitest list --filesOnly --shard=1/3` shows a shard's files.
 
-#### How Jest runs
+#### How the unit tests run
 
-Jest transpiles without type checking (`isolatedModules` in `jest.config.js`): type errors in tests show in `npm run typecheck`.
+Vitest (`vitest.config.mts`) transpiles without type checking: type errors in tests show in `npm run typecheck`. It runs the files in reused worker processes, each file in a fresh VM context (`pool: 'vmForks'`), as Jest did.
 
-Jest's globalSetup (`scripts/ci/jestHome.js`) gives the run a HOME, `DOTNET_CLI_HOME` and package cache of its own, so the user's `NuGet.Config`, packages and global tools stay out of reach. `src/test/unit/e2e/checkIsolation.test.ts` checks it, and that every Playwright check and the chain get the same from `lib.mjs`, through `src/test/e2e/lib/home.mjs`.
+Vitest's globalSetup (`scripts/ci/testHome.js`) gives the run a HOME, `DOTNET_CLI_HOME` and package cache of its own, so the user's `NuGet.Config`, packages and global tools stay out of reach. `src/test/unit/e2e/checkIsolation.test.ts` checks it, and that every Playwright check and the chain get the same from `lib.mjs`, through `src/test/e2e/lib/home.mjs`.
 
 A test that reaches `dotnet` through the code under test (not only through its own calls) is slow too. A launch.json test mocks MSBuild's `TargetPath` with `src/test/unit/testSupport/targetPath.ts`.
 

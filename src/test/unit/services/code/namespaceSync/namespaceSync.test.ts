@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from "vitest";
 import { syncNamespaces, syncSummary, SyncDeps, SyncAction } from '../../../../../services/code/namespaceSync/namespaceSync';
 
 const change = (ns = 'Demo.Sub'): SyncAction => ({ title: `Change namespace to '${ns}'`, edit: {} });
@@ -89,7 +90,7 @@ describe('syncNamespaces', () => {
     });
 
     it('reports a failed apply and goes on', async () => {
-        const { deps } = makeDeps({ offered: { '/a.cs': [[change()]], '/b.cs': [[change()], []] }, applyAndSave: jest.fn().mockResolvedValueOnce(false).mockResolvedValue(true) });
+        const { deps } = makeDeps({ offered: { '/a.cs': [[change()]], '/b.cs': [[change()], []] }, applyAndSave: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true) });
         const result = await syncNamespaces(['/a.cs', '/b.cs'], deps);
         expect(result.changed).toEqual(['/b.cs']);
         expect(result.failed).toEqual([{ file: '/a.cs', reason: 'the edit could not be applied' }]);

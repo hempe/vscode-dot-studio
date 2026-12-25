@@ -1,12 +1,14 @@
 // Open folders come back with their children after the tree is rebuilt (the roadmap's "open rows without children")
+import { describe, expect, it, vi } from "vitest";
+
 import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../services/diagnostics/analyzerNodes', () => ({ analyzerChildren: async () => undefined }));
-jest.mock('../../../../services/nuget/packageNodes', () => ({ packageChildren: () => undefined }));
-jest.mock('../../../../services/grpc/grpcNodes', () => ({ grpcChildren: () => undefined }));
+vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/diagnostics/analyzerNodes', () => ({ analyzerChildren: async () => undefined }));
+vi.mock('../../../../services/nuget/packageNodes', () => ({ packageChildren: () => undefined }));
+vi.mock('../../../../services/grpc/grpcNodes', () => ({ grpcChildren: () => undefined }));
 
 const projectPath = '/ws/src/Web/Web.csproj';
 const wwwroot = '/ws/src/Web/wwwroot';
@@ -15,9 +17,9 @@ const projectId = NodeIdService.generateProjectId(projectPath);
 const wwwrootId = NodeIdService.generateFolderId(wwwroot, projectPath);
 const cssId = NodeIdService.generateFolderId(css, projectPath);
 
-jest.mock('../../../../services/solution/solutionService', () => {
+vi.mock('../../../../services/solution/solutionService', async () => {
     const child = (type: string, name: string, nodeId: string, hasChildren = false) => ({ type, name, nodeId, hasChildren });
-    const { NodeIdService: Ids } = jest.requireActual('../../../../services/solution/nodeIdService');
+    const { NodeIdService: Ids } = await vi.importActual<typeof import('../../../../services/solution/nodeIdService')>('../../../../services/solution/nodeIdService');
     const project = {
         getRootChildren: async () => [child('folder', 'wwwroot', Ids.generateFolderId('/ws/src/Web/wwwroot', '/ws/src/Web/Web.csproj'), true), child('file', 'Program.cs', Ids.generateFileId('/ws/src/Web/Program.cs', '/ws/src/Web/Web.csproj'))],
         getFolderChildren: async (folder: string) => folder === '/ws/src/Web/wwwroot'

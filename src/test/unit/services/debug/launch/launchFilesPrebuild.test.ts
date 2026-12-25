@@ -1,13 +1,15 @@
 // F5 builds the startup project first (the StartupPreBuild task in tasks.json): with the build options, like every build we start
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const settings: Record<string, unknown> = {};
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { getConfiguration: (section: string) => ({ get: (key: string, fallback: unknown) => settings[`${section}.${key}`] ?? fallback }) },
     window: { showErrorMessage: async () => undefined },
-}), { virtual: true });
+}));
 
 import { updateTasksJson } from '../../../../../services/debug/launch/launchFiles';
 import { STARTUP_PREBUILD_NO_DEBUG, X64_DEBUG_PROPERTIES } from '../../../../../services/debug/launch/x64Debug';

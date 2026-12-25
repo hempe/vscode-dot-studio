@@ -1,4 +1,6 @@
 // Configure Service Reference on the host: the tab's messages (ready, browse, save, cancel), validation, the reference list
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,16 +10,16 @@ type Listener = (value: any) => any;
 interface FakePanel {
     title: string;
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     disposed: boolean;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
-const mockShowOpenDialog = jest.fn();
-const mockShowErrorMessage = jest.fn();
+const mockShowOpenDialog = vi.fn();
+const mockShowErrorMessage = vi.fn();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -30,7 +32,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 disposed: false,
                 // As VS Code's: the panel's webview cannot be reached once the tab is closed; the webview itself answers false then
                 get webview() {
@@ -57,32 +59,32 @@ jest.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
+}));
 
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
     PanelWebview: { getHtmlForWebview: () => '<html></html>' },
 }));
 
-const mockGenerate = jest.fn();
+const mockGenerate = vi.fn();
 let mockProject = '';
-jest.mock('../../../../services/serviceReferences/serviceReferenceService', () => ({
+vi.mock('../../../../services/serviceReferences/serviceReferenceService', () => ({
     generate: (...args: unknown[]) => mockGenerate(...args),
     projectFor: () => mockProject,
 }));
 
-const mockEvaluatePackages = jest.fn();
-jest.mock('../../../../services/project/items/projectItemsService', () => ({
+const mockEvaluatePackages = vi.fn();
+vi.mock('../../../../services/project/items/projectItemsService', () => ({
     ProjectItemsService: { instance: { evaluatePackages: (...args: unknown[]) => mockEvaluatePackages(...args) } },
 }));
 
-const mockOutput = { appendLine: jest.fn(), show: jest.fn() };
-const mockRunDotnet = jest.fn();
-jest.mock('../../../../services/tools/dotnetTools', () => ({
+const mockOutput = { appendLine: vi.fn(), show: vi.fn() };
+const mockRunDotnet = vi.fn();
+vi.mock('../../../../services/tools/dotnetTools', () => ({
     runDotnet: (...args: unknown[]) => mockRunDotnet(...args),
 }));
 
-const mockOutputDir = jest.fn();
-jest.mock('../../../../services/serviceReferences/projectOutput', () => ({
+const mockOutputDir = vi.fn();
+vi.mock('../../../../services/serviceReferences/projectOutput', () => ({
     projectOutputDir: (...args: unknown[]) => mockOutputDir(...args),
 }));
 
@@ -100,7 +102,7 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberat
 
 beforeEach(() => {
     mockPanels.length = 0;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'svcconf-')));
     fs.mkdirSync(path.join(root, 'Client', 'Connected Services', 'Cards'), { recursive: true });
     mockProject = path.join(root, 'Client', 'Client.csproj');
@@ -335,7 +337,7 @@ describe('the tab', () => {
     });
 
     it('an unreadable reference: the error is shown in the tab', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const panel = await open();
         fs.writeFileSync(path.join(folder, 'ConnectedService.json'), '{');
         const before = panel.posted.length;

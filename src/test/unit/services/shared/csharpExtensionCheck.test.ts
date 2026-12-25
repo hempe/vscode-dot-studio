@@ -13,7 +13,7 @@ const env = {
     openListeners: [] as ((document: { languageId: string }) => void)[],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     extensions: {
         getExtension: (id: string) => env.installed.includes(id) ? { id } : undefined,
         get all() { return env.extensionPaths.map((extensionPath, i) => ({ id: `other.extension${i}`, extensionPath })); },
@@ -42,7 +42,9 @@ jest.mock('vscode', () => ({
     },
     ConfigurationTarget: { Workspace: 2 },
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
-}), { virtual: true });
+}));
+
+import { beforeEach, describe, expect, it, test, vi } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import * as fs from 'fs';
@@ -53,9 +55,9 @@ import { dotnetFound } from '../../../../services/shared/dotnetPresence';
 
 describe('checkCSharpExtension', () => {
     let state: Map<string, unknown>;
-    const context = () => ({
-        globalState: { get: (k: string) => state.get(k), update: async (k: string, v: unknown) => { state.set(k, v); } },
-    }) as any;
+    const context = () => (({
+        globalState: { get: (k: string) => state.get(k), update: async (k: string, v: unknown) => { state.set(k, v); } }
+    }) as any);
 
     beforeEach(() => {
         state = new Map();

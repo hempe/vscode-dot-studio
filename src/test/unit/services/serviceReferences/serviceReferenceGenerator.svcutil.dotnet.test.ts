@@ -1,4 +1,6 @@
 // Runs the real dotnet-svcutil on the CardOperations WSDL; skipped when it isn't installed
+import { describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,7 +18,7 @@ const svcutilInstalled = hasDotnet && (
     || fs.existsSync(path.join(os.homedir(), '.dotnet', 'tools', process.platform === 'win32' ? 'dotnet-svcutil.exe' : 'dotnet-svcutil')));
 
 describe('dotnet-svcutil integration', () => {
-    jest.setTimeout(120000);
+    vi.setConfig({ testTimeout: 120000 });
 
     (svcutilInstalled ? it : it.skip)('regenerates the CardService reference for net10.0 like Visual Studio would', async () => {
         const project = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'svcint-')));

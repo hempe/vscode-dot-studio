@@ -7,7 +7,7 @@ import { findProjectFolder, parseDotenv, environmentNames, environmentValues, fi
 describe('userSecretsIdOf', () => {
     let root: string;
     beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'usersecrets-')); });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('the UserSecretsId of the project in the folder', () => {
         fs.writeFileSync(path.join(root, 'Api.csproj'), '<Project><PropertyGroup><UserSecretsId> abc-123 </UserSecretsId></PropertyGroup></Project>');

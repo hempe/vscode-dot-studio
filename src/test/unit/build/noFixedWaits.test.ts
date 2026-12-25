@@ -7,11 +7,13 @@
  * - followed within {@link WINDOW} lines by an `expect(` with no `waitFor` in between.
  *
  * Fix it with `waitFor(() => expect(...))` from `@testing-library/react` (waits until the assertion passes, with a deadline) or
- * with jest fake timers (`jest.useFakeTimers()` + `await jest.advanceTimersByTimeAsync(ms)`) when the test waits for a timer of
+ * with Vitest's fake timers (`vi.useFakeTimers()` + `await vi.advanceTimersByTimeAsync(ms)`) when the test waits for a timer of
  * the code under test. A sleep that is meant (it simulates slow work in a mock, or the test checks that something did NOT happen)
  * carries `// deliberate: <why>` on its line; on a helper's definition the comment covers all its calls. A sleep on a line with
  * `for (` / `while (`, or right inside a block opened by one, is the pause of a polling loop (check, wait, check again) and is fine.
  */
+import { describe, expect, it } from "vitest";
+
 import { readdirSync, readFileSync } from 'fs';
 import { join, relative, resolve } from 'path';
 

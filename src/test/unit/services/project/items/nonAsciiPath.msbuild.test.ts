@@ -25,7 +25,7 @@ describe('non-ASCII project paths and values in dotnet output', () => {
         fs.mkdirSync(path.join(dir, '測試'));
         fs.writeFileSync(path.join(dir, '測試', 'Klasse-測試.cs'), 'class B { }');
     });
-    afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterAll(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     withDotnet('the evaluated items keep their non-ASCII paths', async () => {
         const items = parseMsbuildItems(await runMsbuild(projectPath), dir);

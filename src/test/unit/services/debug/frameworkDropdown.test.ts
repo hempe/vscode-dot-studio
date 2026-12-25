@@ -1,14 +1,16 @@
-jest.mock('vscode', () => ({}), { virtual: true });
-const mockUpdate = jest.fn();
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { updateStartupConfiguration: (...args: unknown[]) => mockUpdate(...args) } }));
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('vscode', () => ({}));
+const mockUpdate = vi.fn();
+vi.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { updateStartupConfiguration: (...args: unknown[]) => mockUpdate(...args) } }));
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getAllFrameworks: () => [], isFrameworkSupported: (framework: string) => !framework.startsWith('net4'),
         getFrameworkDisplayName: (framework: string) => framework,
     },
 }));
-const mockChoice = jest.fn();
-jest.mock('../../../../services/project/frameworkChoice', () => ({ FrameworkChoice: { set: (...args: unknown[]) => mockChoice(...args) } }));
+const mockChoice = vi.fn();
+vi.mock('../../../../services/project/frameworkChoice', () => ({ FrameworkChoice: { set: (...args: unknown[]) => mockChoice(...args) } }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FrameworkDropdownService } from '../../../../services/debug/frameworkDropdownService';
 

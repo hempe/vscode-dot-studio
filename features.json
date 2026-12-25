@@ -1,5 +1,5 @@
 {
-  "$comment": "Which files belong to which feature, and the jest tests and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, jest test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `jest`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features; a glob that starts with `!` takes files out of the feature's other globs. A webview's message contract (`src/types/<feature>.ts`) belongs to its feature, not to core: a change there is that feature's (the compiler checks every user of its types). `hubs`: files nearly everything depends on; a change there adds `smoke`.",
+  "$comment": "Which files belong to which feature, and the unit tests (Vitest) and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, unit test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `unit`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features; a glob that starts with `!` takes files out of the feature's other globs. A webview's message contract (`src/types/<feature>.ts`) belongs to its feature, not to core: a change there is that feature's (the compiler checks every user of its types). `hubs`: files nearly everything depends on; a change there adds `smoke`.",
   "hubs": {
     "files": [
       "src/core/Solution.ts",
@@ -14,7 +14,7 @@
       "package.json",
       "webpack.config.js",
       "tsconfig.json",
-      "jest.config.js",
+      "vitest.config.mts",
       "src/test/e2e/lib.mjs",
       "src/test/e2e/run-check.mjs",
       "src/test/e2e/run.sh",
@@ -26,7 +26,7 @@
       "src/test/e2e/expect.mjs"
     ],
     "smoke": {
-      "jest": [
+      "unit": [
         "src/test/unit/core/Solution.*.test.ts",
         "src/test/unit/core/Project.*.test.ts",
         "src/test/unit/build/webviewBundle.test.ts",
@@ -76,7 +76,7 @@
         "!src/parsers/solutionFileEditor.spec.ts",
         "!src/parsers/solutionXFileEditor.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/core/**",
         "src/test/unit/handlers/**",
         "src/test/unit/parsers/**",
@@ -111,7 +111,7 @@
         "src/types/messageSchema.ts",
         "src/test/unit/helpers/contractTest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/webview/providers/panelHost.test.ts",
         "src/test/unit/webview/providers/*Panel.test.ts",
         "src/test/unit/webview/providers/*Panel.*.test.ts",
@@ -144,9 +144,10 @@
         "webpack.config.js",
         "webpack.config.notices.js",
         "tsconfig.json",
-        "jest.config.js",
-        "jest.fast.config.js",
-        "jest.setup.js",
+        "vitest.config.mts",
+        "vitest.fast.config.mts",
+        "vitest.setup.ts",
+        "vitest-jest-dom.d.ts",
         "eslint.config.mjs",
         ".vscodeignore",
         ".gitattributes",
@@ -166,7 +167,7 @@
         "src/test/e2e/frameworks.mjs",
         "src/test/e2e/expect.mjs"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/build/**",
         "src/test/unit/e2e/**"
       ],
@@ -187,7 +188,7 @@
         "src/core/i18n.ts",
         "src/webview/shared/i18n.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/core/**",
         "src/test/unit/webview/i18n.test.ts",
         "src/test/unit/build/releaseNotes.test.ts",
@@ -230,7 +231,7 @@
         "!src/parsers/solutionFileEditor.spec.ts",
         "!src/parsers/solutionXFileEditor.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/solution/**",
         "src/test/unit/webview/solution-view/**",
         "src/test/unit/webview/providers/SolutionWebviewProvider.test.ts",
@@ -299,7 +300,7 @@
         "src/parsers/solutionFileEditor.spec.ts",
         "src/parsers/solutionXFileEditor.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/handlers/solutionEditor.contract.test.ts",
         "src/test/unit/parsers/projectRename.test.ts",
         "src/test/unit/parsers/solutionXFileEditor.test.ts",
@@ -341,7 +342,7 @@
         "src/types/fileProperties.ts",
         "src/types/fileMetadataCatalog.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/project/**",
         "src/test/unit/webview/properties-view/**",
         "src/test/unit/webview/providers/ProjectPropertiesPanel.test.ts",
@@ -379,7 +380,7 @@
         "src/activation/contributions/build.ts",
         "src/activation/contributions/build.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/build/**",
         "src/test/unit/webview/configuration-view/**",
         "src/test/unit/webview/providers/ConfigurationManagerPanel.test.ts",
@@ -408,7 +409,7 @@
         "src/webview/providers/PublishPanel.ts",
         "src/types/publish.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/build/publish/**",
         "src/test/unit/webview/publish-view/**",
         "src/test/unit/webview/providers/PublishPanel.test.ts"
@@ -430,7 +431,7 @@
         "src/activation/startup.ts",
         "src/activation/contributions/debug.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/debug/*.test.ts",
         "src/test/unit/services/debug/{aspire,blazor,devCert,fileBasedApp,hotReload,launch,run,startupProfiles}/**",
         "src/test/unit/webview/startup-view/**",
@@ -469,7 +470,7 @@
         "src/activation/contributions/debug.ts",
         "src/activation/contributions/debug.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/debug/{attach,exceptionSettings,inlineValues}/**",
         "src/test/unit/webview/exception-settings/**",
         "src/test/unit/webview/providers/ExceptionSettingsPanel.test.ts",
@@ -488,7 +489,7 @@
         "src/services/aspire/**",
         "src/services/debug/aspire/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/aspire/**",
         "src/test/unit/services/debug/aspire/**",
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
@@ -505,7 +506,7 @@
         "src/webview/providers/views/ErrorListWebview.ts",
         "src/types/errorList.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/diagnostics/**",
         "src/test/unit/webview/error-list/**",
         "src/test/unit/webview/providers/ErrorListViewProvider.test.ts",
@@ -525,7 +526,7 @@
       "files": [
         "src/services/code/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/code/**",
         "src/test/fixtures/namespace/**"
       ],
@@ -546,7 +547,7 @@
         "src/types/refactoring.ts",
         "server-extension/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/refactoring/**",
         "src/test/unit/webview/refactor-view/**",
         "src/test/unit/webview/providers/RefactoringPanel.test.ts"
@@ -596,7 +597,7 @@
         "src/activation/nuget.ts",
         "src/activation/contributions/nuget.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/nuget/**",
         "src/test/unit/webview/nuget-view/**",
         "src/test/unit/webview/providers/NuGet*.test.ts",
@@ -633,7 +634,7 @@
         "src/activation/contributions/tools.ts",
         "src/activation/contributions/tools.manifest.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/tools/**",
         "src/test/unit/webview/nuget-view/Tools*.test.tsx",
         "src/test/unit/webview/nuget-view/toolsView.test.ts",
@@ -649,7 +650,7 @@
       "files": [
         "src/services/testing/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/testing/**",
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
@@ -673,7 +674,7 @@
         "src/webview/providers/views/PanelWebview.ts",
         "src/types/templateWizard.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/templates/**",
         "src/test/unit/webview/template-wizard/**",
         "src/test/unit/webview/providers/TemplateWizardPanel.test.ts"
@@ -690,7 +691,7 @@
         "src/webview/providers/ScaffoldWizardPanel.ts",
         "src/types/scaffolding.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/scaffolding/**",
         "src/test/unit/webview/scaffold-wizard/**",
         "src/test/unit/webview/providers/ScaffoldWizardPanel*.test.ts"
@@ -706,7 +707,7 @@
         "src/webview/providers/OptionsPanel.ts",
         "src/types/options.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/options/**",
         "src/test/unit/webview/options-view/**",
         "src/test/unit/webview/providers/OptionsPanel.test.ts"
@@ -722,7 +723,7 @@
         "src/webview/providers/ResxEditorProvider.ts",
         "src/types/resx.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/resx/**",
         "src/test/unit/webview/resx-view/**",
         "src/test/unit/webview/providers/ResxEditorProvider.test.ts",
@@ -744,7 +745,7 @@
         "src/types/efForm.ts",
         "src/types/efptConfig*.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/entityFramework/**",
         "src/test/unit/webview/providers/ReverseEngineerPanel.test.ts",
         "src/test/unit/webview/providers/EfFormPanel.test.ts",
@@ -766,7 +767,7 @@
       "files": [
         "src/services/grpc/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/grpc/**",
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
@@ -798,7 +799,7 @@
         "src/types/serviceReferenceConfig.ts",
         "src/types/serviceReferenceOptions.ts"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/services/serviceReferences/**",
         "src/test/unit/parsers/projectFileEditor.wcf.test.ts",
         "src/test/unit/webview/service-reference-view/**",
@@ -814,7 +815,7 @@
       "files": [
         "src/features/httpClient/**"
       ],
-      "jest": [],
+      "unit": [],
       "checks": [
         "src/test/e2e/check-http-client.mjs",
         "src/test/e2e/check-http-first-lens.mjs"
@@ -824,7 +825,7 @@
       "files": [
         "src/features/endpoints/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/features/featureEntries.test.ts"
       ],
       "checks": []
@@ -833,7 +834,7 @@
       "files": [
         "src/test/e2e/chain/**"
       ],
-      "jest": [
+      "unit": [
         "src/test/unit/build/docsImagesCaptured.test.ts",
         "src/test/unit/build/e2eAssertionCoverage.test.ts",
         "src/test/unit/e2e/chainCapture.test.ts",

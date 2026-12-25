@@ -1,9 +1,11 @@
 // The NuGet manager webview fed the messages the extension sends: every type of NuGetUiCmd shows in the manager
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { NuGetUiCmd } from '../../../../types/nugetManager';
 
 // vscrui is ESM only: plain stand-ins
-jest.mock('vscrui', () => {
+vi.mock('vscrui', () => {
     const React = require('react');
     return {
         Checkbox: (p: any) => React.createElement('input', { type: 'checkbox', checked: !!p.checked, disabled: p.disabled, onChange: (e: any) => p.onChange?.(e.target.checked) }),
@@ -19,9 +21,9 @@ jest.mock('vscrui', () => {
 (Element.prototype as any).scrollIntoView = () => { };
 
 const mockSent: { type: string }[] = [];
-jest.mock('../../../../webview/shared/backend', () => ({
-    ...jest.requireActual('../../../../webview/shared/backend'),
-    sendToNuGetBackend: (message: { type: string }) => { mockSent.push(message); },
+vi.mock('../../../../webview/shared/backend', async () => ({
+    ...(await vi.importActual<typeof import('../../../../webview/shared/backend')>('../../../../webview/shared/backend')),
+    sendToNuGetBackend: (message: { type: string }) => { mockSent.push(message); }
 }));
 
 import { App } from '../../../../webview/nuget-view/App';
@@ -198,7 +200,7 @@ const recorded: { [K in NuGetUiCmd['type']]: Recorded<Extract<NuGetUiCmd, { type
 
 beforeEach(() => {
     mockSent.length = 0;
-    (global as any).fetch = jest.fn(() => new Promise(() => undefined));
+    (global as any).fetch = vi.fn(() => new Promise(() => undefined));
 });
 
 describe('the NuGet manager webview and the messages of the extension', () => {

@@ -1,34 +1,35 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 
-const showInformationMessage = jest.fn();
-const showErrorMessage = jest.fn();
-const appendLine = jest.fn();
-const show = jest.fn();
-const saveAll = jest.fn().mockResolvedValue(true);
+const showInformationMessage = vi.fn();
+const showErrorMessage = vi.fn();
+const appendLine = vi.fn();
+const show = vi.fn();
+const saveAll = vi.fn().mockResolvedValue(true);
 let severitySetting = 'warn';
 let cancelListener: (() => void) | undefined;
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showInformationMessage: (...a: unknown[]) => showInformationMessage(...a),
         showErrorMessage: (...a: unknown[]) => showErrorMessage(...a),
-        createOutputChannel: () => ({ clear: jest.fn(), appendLine, show }),
+        createOutputChannel: () => ({ clear: vi.fn(), appendLine, show }),
         withProgress: (_o: unknown, task: (p: unknown, t: unknown) => Promise<void>) => task(
-            { report: jest.fn() },
-            { isCancellationRequested: false, onCancellationRequested: (l: () => void) => { cancelListener = l; return { dispose: jest.fn() }; } }),
+            { report: vi.fn() },
+            { isCancellationRequested: false, onCancellationRequested: (l: () => void) => { cancelListener = l; return { dispose: vi.fn() }; } }),
     },
     workspace: { getConfiguration: () => ({ get: () => severitySetting }), saveAll: (...a: unknown[]) => saveAll(...a) },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
+}));
 
 type Callback = (error: (Error & { code?: number }) | null, stdout: string, stderr: string) => void;
 const calls: Array<{ args: string[]; cwd: string }> = [];
 let behave: (args: string[]) => { code?: number; stdout?: string; stderr?: string; hang?: boolean };
 
-jest.mock('child_process', () => ({
+vi.mock('child_process', () => ({
     execFile: (_cmd: string, args: string[], options: { cwd: string }, callback: Callback) => {
         calls.push({ args, cwd: options.cwd });
-        const kill = jest.fn();
+        const kill = vi.fn();
         if (args[0] === '--version') {
             callback(null, '10.0.111\n', '');
             return { kill };
@@ -52,7 +53,7 @@ jest.mock('child_process', () => ({
 import { changedFilesFromReports, failureReason, runCodeCleanup } from '../../../../../services/code/codeCleanup/codeCleanup';
 
 beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     calls.length = 0;
     cancelListener = undefined;
     severitySetting = 'warn';

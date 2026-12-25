@@ -1,16 +1,18 @@
-// features.json maps every source file, jest test and Playwright check to a feature, so `npm run affected` (scripts/affected.js)
+// features.json maps every source file, unit test and Playwright check to a feature, so `npm run affected` (scripts/affected.js)
 // can pick the tests a change needs. A new file outside every feature's globs fails here: add it to its feature (or to core).
+import { describe, expect, it } from "vitest";
+
 import * as path from 'path';
 
-interface Feature { files?: string[]; jest?: string[]; checks?: string[] }
-interface FeatureMap { hubs: { files: string[]; smoke: { jest: string[]; checks: string[] } }; features: Record<string, Feature> }
-interface Selection { features: string[]; jest: string[]; checks: string[]; smoke: boolean; unmapped: string[] }
+interface Feature { files?: string[]; unit?: string[]; checks?: string[] }
+interface FeatureMap { hubs: { files: string[]; smoke: { unit: string[]; checks: string[] } }; features: Record<string, Feature> }
+interface Selection { features: string[]; unit: string[]; checks: string[]; smoke: boolean; unmapped: string[] }
 
 const affected = require(path.join(__dirname, '../../../../scripts/affected.js')) as {
     loadMap(): FeatureMap;
     repoFiles(): string[];
     select(changed: string[], map: FeatureMap, files: string[], options?: { fast?: boolean }): Selection;
-    isJestTest(file: string): boolean;
+    isUnitTest(file: string): boolean;
     isCheck(file: string): boolean;
     matches(file: string, globs: string[] | undefined): boolean;
 };
@@ -27,15 +29,15 @@ describe('features.json', () => {
     });
 
     it('every source file belongs to a feature (or core)', () => {
-        const source = files.filter(file => file.startsWith('src/') && !file.startsWith('src/test/') && !file.startsWith('src/__fixtures__/') && !affected.isJestTest(file));
+        const source = files.filter(file => file.startsWith('src/') && !file.startsWith('src/test/') && !file.startsWith('src/__fixtures__/') && !affected.isUnitTest(file));
         expect(source.length).toBeGreaterThan(300);
         expect(source.filter(file => !inAnyFeature(file, 'files'))).toEqual([]);
     });
 
-    it('every jest test file is a test of a feature', () => {
-        const tests = files.filter(affected.isJestTest);
+    it('every unit test file is a test of a feature', () => {
+        const tests = files.filter(affected.isUnitTest);
         expect(tests.length).toBeGreaterThan(300);
-        expect(tests.filter(test => !inAnyFeature(test, 'jest') && !inAnyFeature(test, 'files'))).toEqual([]);
+        expect(tests.filter(test => !inAnyFeature(test, 'unit') && !inAnyFeature(test, 'files'))).toEqual([]);
     });
 
     it('every Playwright check is a check of a feature', () => {
@@ -45,8 +47,8 @@ describe('features.json', () => {
     });
 
     it('every other file of the tests (helpers, check libraries, the runner) belongs to a feature or is a hub', () => {
-        const helpers = files.filter(file => file.startsWith('src/test/') && !affected.isJestTest(file) && !affected.isCheck(file) && !file.includes('/node_modules/'));
-        expect(helpers.filter(file => !inAnyFeature(file, 'files') && !inAnyFeature(file, 'jest') && !inAnyFeature(file, 'checks')
+        const helpers = files.filter(file => file.startsWith('src/test/') && !affected.isUnitTest(file) && !affected.isCheck(file) && !file.includes('/node_modules/'));
+        expect(helpers.filter(file => !inAnyFeature(file, 'files') && !inAnyFeature(file, 'unit') && !inAnyFeature(file, 'checks')
             && !affected.matches(file, map.hubs.files))).toEqual([]);
     });
 
@@ -58,11 +60,11 @@ describe('features.json', () => {
         });
         Object.entries(map.features).forEach(([name, feature]) => {
             check(`${name}.files`, feature.files);
-            check(`${name}.jest`, feature.jest);
+            check(`${name}.unit`, feature.unit);
             check(`${name}.checks`, feature.checks);
         });
         check('hubs.files', map.hubs.files);
-        check('hubs.smoke.jest', map.hubs.smoke.jest);
+        check('hubs.smoke.unit', map.hubs.smoke.unit);
         check('hubs.smoke.checks', map.hubs.smoke.checks);
         expect(stale).toEqual([]);
     });
@@ -76,26 +78,26 @@ describe('npm run affected', () => {
     it('a change in one feature selects that feature\'s tests and checks, not others', () => {
         const result = select('src/services/resx/resxDocument.ts');
         expect(result.features).toEqual(['resx']);
-        expect(result.jest).toContain('src/test/unit/webview/providers/ResxEditorProvider.test.ts');
-        expect(result.jest.filter(test => test.includes('/nuget'))).toEqual([]);
+        expect(result.unit).toContain('src/test/unit/webview/providers/ResxEditorProvider.test.ts');
+        expect(result.unit.filter(test => test.includes('/nuget'))).toEqual([]);
         expect(result.checks).toEqual(['src/test/e2e/check-resx-editor-large.mjs', 'src/test/e2e/check-resx-editor.mjs']);
         expect(result.smoke).toBe(false);
     });
 
     it('a co-located spec belongs to the feature of its folder', () => {
-        expect(select('src/features/httpClient/send.ts').jest).toContain('src/features/httpClient/send.spec.ts');
+        expect(select('src/features/httpClient/send.ts').unit).toContain('src/features/httpClient/send.spec.ts');
     });
 
     it('a changed test file or check selects itself', () => {
         const result = select('src/test/unit/services/resx/resxErrors.test.ts', 'src/test/e2e/check-grpc.mjs');
-        expect(result.jest).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/services/resx/resxErrors.test.ts']);
+        expect(result.unit).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/services/resx/resxErrors.test.ts']);
         expect(result.checks).toEqual(['src/test/e2e/check-grpc.mjs']);
     });
 
     it('a helper of the checks selects the checks of its feature', () => {
         const result = select('src/test/e2e/lib-testing.mjs');
         expect(result.checks).toContain('src/test/e2e/check-test-explorer.mjs');
-        expect(result.jest).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts']);
+        expect(result.unit).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts']);
     });
 
     it('a helper module of lib.mjs selects the checks that use its helpers, not every check', () => {
@@ -111,7 +113,7 @@ describe('npm run affected', () => {
         const drag = select('src/test/e2e/lib/drag.mjs');
         expect(drag.checks).toContain('src/test/e2e/check-drag-drop.mjs');
         expect(drag.checks).not.toContain('src/test/e2e/check-nuget-manager.mjs');
-        expect(drag.jest).toEqual(expect.arrayContaining(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/e2e/lib.test.ts']));
+        expect(drag.unit).toEqual(expect.arrayContaining(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/e2e/lib.test.ts']));
         // through a helper library: cpm-lib.mjs uses startFeed, check-cpm-install-update.mjs only imports cpm-lib.mjs's helpers
         expect(nuget.checks).toContain('src/test/e2e/check-cpm-install-update.mjs');
         // a module that another module uses selects that one's users too: menus.mjs uses tree.mjs's rowByName
@@ -122,26 +124,26 @@ describe('npm run affected', () => {
         const result = select('src/core/Solution.ts');
         expect(result.smoke).toBe(true);
         expect(result.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-activation.mjs', 'src/test/e2e/check-vs-basics.mjs']));
-        expect(result.jest).toContain('src/test/unit/build/webviewBundle.test.ts');
+        expect(result.unit).toContain('src/test/unit/build/webviewBundle.test.ts');
     });
 
     it('a translation selects the core tests that check translations', () => {
-        expect(select('l10n/bundle.l10n.zh-cn.json').jest).toContain('src/test/unit/core/i18nCoverage.test.ts');
+        expect(select('l10n/bundle.l10n.zh-cn.json').unit).toContain('src/test/unit/core/i18nCoverage.test.ts');
     });
 
     it('--fast leaves out the tests that run dotnet', () => {
         const all = affected.select(['src/services/project/items/projectItems.ts'], map, files);
         const fast = affected.select(['src/services/project/items/projectItems.ts'], map, files, { fast: true });
-        expect(all.jest.some(test => test.endsWith('.msbuild.test.ts'))).toBe(true);
-        expect(fast.jest.some(test => test.endsWith('.msbuild.test.ts'))).toBe(false);
+        expect(all.unit.some(test => test.endsWith('.msbuild.test.ts'))).toBe(true);
+        expect(fast.unit.some(test => test.endsWith('.msbuild.test.ts'))).toBe(false);
     });
 
     it('a changed check, check library or chain file adds the assertion inventory test', () => {
         const coverage = 'src/test/unit/build/e2eAssertionCoverage.test.ts';
-        expect(select('src/test/e2e/check-vs-basics.mjs').jest).toContain(coverage);
-        expect(select('src/test/e2e/lib.mjs').jest).toContain(coverage);
-        expect(select('src/test/e2e/chain/scenario/00-smoke.mjs').jest).toContain(coverage);
-        expect(select('src/services/resx/resxDocument.ts').jest).not.toContain(coverage);
+        expect(select('src/test/e2e/check-vs-basics.mjs').unit).toContain(coverage);
+        expect(select('src/test/e2e/lib.mjs').unit).toContain(coverage);
+        expect(select('src/test/e2e/chain/scenario/00-smoke.mjs').unit).toContain(coverage);
+        expect(select('src/services/resx/resxDocument.ts').unit).not.toContain(coverage);
     });
 
     it('a glob with ! takes files out of the feature\'s other globs', () => {
@@ -155,8 +157,8 @@ describe('npm run affected', () => {
             'src/parsers/projectRename.ts', 'src/parsers/solutionFileEditor.ts', 'src/parsers/solutionXFileEditor.ts']) {
             const result = select(file);
             expect({ file, features: result.features }).toEqual({ file, features: ['solution-file-edits'] });
-            expect(result.jest).toEqual(expect.arrayContaining(['src/test/unit/handlers/solutionEditor.contract.test.ts', 'src/parsers/solutionFileEditor.spec.ts']));
-            expect(result.jest.length).toBeLessThan(40);
+            expect(result.unit).toEqual(expect.arrayContaining(['src/test/unit/handlers/solutionEditor.contract.test.ts', 'src/parsers/solutionFileEditor.spec.ts']));
+            expect(result.unit.length).toBeLessThan(40);
             expect(result.checks).toContain('src/test/e2e/check-tree-menus-audit.mjs');
             expect(result.checks.length).toBeLessThan(15);
         }

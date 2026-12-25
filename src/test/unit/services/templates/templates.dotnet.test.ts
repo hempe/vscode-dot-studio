@@ -1,4 +1,6 @@
 // Add New Project and Add New Item end to end with the real dotnet new, against a temporary .slnx solution
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +10,7 @@ const ui = {
     errors: [] as string[],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -28,15 +30,15 @@ jest.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 // Its own template cache: another file's dotnet new rewrites the shared one while this one reads it (#29)
-jest.mock('child_process', () => require('../../testSupport/dotnetCliHome').childProcessWithTestEnv());
+vi.mock('child_process', async () => (await import('../../testSupport/dotnetCliHome')).childProcessWithTestEnv());
 
 // The parsers refuse paths under /tmp
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -49,7 +51,7 @@ import { ownDotnetCliHomePerFile } from '../../testSupport/dotnetCliHome';
 ownDotnetCliHomePerFile();
 
 // The Projects created here would ask MSBuild for their items (a `dotnet msbuild` per project): not in unit tests
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
 
 const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.skip;
 // The sibling project's framework: the installed SDK's own (`net<major>.0`), which its classlib template always offers. A fixed
@@ -58,7 +60,7 @@ const sdkVersion = spawnSync('dotnet', ['--version'], { encoding: 'utf8' }).stdo
 const siblingFramework = `net${sdkVersion.split('.')[0] || '8'}.0`;
 
 describe('templates with dotnet new', () => {
-    jest.setTimeout(180000);
+    vi.setConfig({ testTimeout: 180000 });
     let dir: string;
     let solution: Solution;
     let libProject: string;

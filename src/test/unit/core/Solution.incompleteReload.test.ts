@@ -1,6 +1,8 @@
 // Issue #32: a solution file replaced on disk (git checkout, an editor's safe write) can be read while it is empty or half
 // written. Such a read must not take the projects away nor save an empty list of unloaded projects (or an open filter's
 // session); the next complete read (a later event, or one retry a moment later) applies.
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +10,7 @@ import * as path from 'path';
 type Handler = () => unknown;
 const watchers: Array<{ pattern: unknown; create: Handler[]; change: Handler[]; remove: Handler[] }> = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -30,14 +32,14 @@ jest.mock('vscode', () => {
             workspaceFolders: undefined,
             getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }),
         },
-        window: { showWarningMessage: jest.fn(async () => undefined) },
+        window: { showWarningMessage: vi.fn(async () => undefined) },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import * as vscode from 'vscode';
@@ -67,11 +69,11 @@ describe.each([
     const projects = () => solution.getDotNetProjects().map(project => project.name).sort();
     const nextChange = () => new Promise<void>(resolve => solution.onDidChange(() => resolve()));
     /** Lets a retry started by a fake timer finish its real I/O */
-    const settle = async () => { jest.useRealTimers(); await new Promise(resolve => setTimeout(resolve, 50)); }; // deliberate: before a check that the retry changed nothing (no event to wait for)
+    const settle = async () => { vi.useRealTimers(); await new Promise(resolve => setTimeout(resolve, 50)); }; // deliberate: before a check that the retry changed nothing (no event to wait for)
 
     beforeEach(async () => {
         watchers.length = 0;
-        (vscode.window.showWarningMessage as jest.Mock).mockClear();
+        (vscode.window.showWarningMessage as Mock).mockClear();
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-incomplete-')));
         file = path.join(dir, 'App' + extension);
         for (const name of ['Api', 'Web']) {
@@ -82,17 +84,17 @@ describe.each([
         fs.writeFileSync(file, complete);
         const values = new Map<string, unknown>();
         UnloadedProjects.initialize({ get: (key: string) => values.get(key), update: async (key: string, value: unknown) => { values.set(key, value); } } as never);
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         await UnloadedProjects.setUnloadedMany(file, [api], true);
         solution = new Solution(file);
         await solution.ready;
-        jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         solution.dispose();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -122,7 +124,7 @@ describe.each([
         fs.writeFileSync(file, complete);
 
         const reloaded = nextChange();
-        jest.advanceTimersByTime(INCOMPLETE_RETRY_MS);
+        vi.advanceTimersByTime(INCOMPLETE_RETRY_MS);
         await reloaded;
 
         expect(projects()).toEqual(['Api', 'Web']);
@@ -132,7 +134,7 @@ describe.each([
     it('keeps the projects and the unloaded list when the file stays empty', async () => {
         fs.writeFileSync(file, '');
         await fire(watcher().change);
-        jest.advanceTimersByTime(INCOMPLETE_RETRY_MS);
+        vi.advanceTimersByTime(INCOMPLETE_RETRY_MS);
         await settle();
 
         expect(projects()).toEqual(['Api', 'Web']);
@@ -145,7 +147,7 @@ describe.each([
         expect(projects()).toEqual(['Api', 'Web']);
 
         const reloaded = nextChange();
-        jest.advanceTimersByTime(INCOMPLETE_RETRY_MS);
+        vi.advanceTimersByTime(INCOMPLETE_RETRY_MS);
         await reloaded;
 
         expect(projects()).toEqual([]);
