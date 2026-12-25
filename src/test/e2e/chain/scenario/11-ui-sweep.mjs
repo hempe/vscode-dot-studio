@@ -477,9 +477,10 @@ function viewStep({ n, view, a11y = true, ready: selector, open, keys, polish: p
             }
             // the audit before the list's keys: a row they select has the selection's background, on which the light theme's
             // warning icon is 2.54:1 (11.3 on 2026-12-25; the old checks audited the view as it opened)
+            // the dropdown first, on the page as it opened (the audit leaves a view with pages on its last one)
+            if (keys) out.keys = await dropdownKeys(ctx, frame);
             if (polishing) out.polish = await polish(ctx, polishing.name, frame, polishing);
             if (list) await list.keys(ctx, frame);
-            if (keys) out.keys = await dropdownKeys(ctx, frame);
             await fresh(ctx);
         },
         expect,
