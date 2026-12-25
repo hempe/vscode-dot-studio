@@ -87,9 +87,12 @@ export default {
             run: async ctx => {
                 const { proxy } = ctx.state;
                 const before = proxy.log.length;
-                const without = await restore(ctx, proxyEnv(proxyUrl(PORT, false)), ['--force-evaluate', '--no-cache']);
+                // a packages folder of its own (the check's HOME had an empty one): Proxy.Lib is in the shared folder since S-proxy.1, and a
+                // restore that finds it there asks no feed
+                const packages = { NUGET_PACKAGES: join(workDir(ctx), `packages-${Date.now()}`) };
+                const without = await restore(ctx, { ...packages, ...proxyEnv(proxyUrl(PORT, false)) }, ['--force-evaluate', '--no-cache']);
                 ctx.record('dotnet-restore-without-the-proxy-s', without.code !== 0 && /error/i.test(without.out) && !proxy.log.slice(before).some(r => r.ok), without.out.slice(0, 600));
-                const withCredentials = await restore(ctx, proxyEnv(proxyUrl(PORT)), ['--force-evaluate', '--no-cache']);
+                const withCredentials = await restore(ctx, { ...packages, ...proxyEnv(proxyUrl(PORT)) }, ['--force-evaluate', '--no-cache']);
                 ctx.record('dotnet-restore-with-them-in-http', withCredentials.code === 0 && /Restored/i.test(withCredentials.out) && !/error/i.test(withCredentials.out), withCredentials.out.slice(0, 600));
                 ctx.record('and-went-through-the-proxy', proxy.log.slice(before).some(r => r.ok && /NuGet/i.test(r.agent)), JSON.stringify(proxy.log.slice(-3)));
             },
