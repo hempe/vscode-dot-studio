@@ -128,3 +128,17 @@ Sources:
 - Credential provider "proveedor de credenciales"; a feed "fuente"; Sign In "Iniciar sesión"; Fix It "Corregir"; Start Again "Volver a iniciar"; Learn More "Más información"; OK "Aceptar"; Browser "explorador" (Microsoft's word; "navegador" is the everyday one).
 - Severity "Gravedad" (VS's Error List column as remembered; .editorconfig docs also write "gravedad").
 - Language of code generation and of templates: "lenguaje" (programming language), not "idioma".
+
+## Added with 2.0 (2026-12-25), doubts for the review
+
+- VS Code's Secret Storage "almacenamiento de secretos de VS Code" (made up; VS Code shows the API name nowhere in its UI).
+- NuGet update kinds Major / Minor / Patch "Principal" / "Secundaria" / "Revisión" (.NET's Spanish docs for version parts); Update Minor / Update Patch "Actualizar secundarias" / "Actualizar revisiones".
+- Fast up-to-date check "comprobación rápida de actualización" (VS's Spanish name not known).
+- SDK feature band "banda de características" (.NET's Spanish docs, from memory); global.json "pins" an SDK "fija"; rollForward choice "Roll forward from {0}" "Avanzar desde {0}".
+- Recent Projects and Solutions "Proyectos y soluciones recientes"; Items shown in recently used lists "Elementos mostrados en listas usadas recientemente" (VS Options, from memory); Pin to Top / Unpin "Anclar arriba" / "Desanclar"; Open recent "Abrir recientes" (VS Code).
+- Paste Special "Pegado especial", Paste JSON As Classes "Pegar JSON como clases" (VS's Edit menu, from memory).
+- Enable Windows Targeting "Habilitar la compatibilidad con Windows" (made up; the MSBuild property EnableWindowsTargeting stays); Windows Desktop runtime "runtime de escritorio de Windows".
+- Check Pending Model Changes "Comprobar cambios pendientes del modelo"; DbContext Info "Información de DbContext" (EF tooling, made up).
+- Remove Unused References "Quitar referencias sin usar" (VS's Spanish name as remembered); Keep "Conservar".
+- Getting Started walkthrough "Introducción" (VS Code's own walkthrough title); Delete key "Supr" (Spanish keyboard), Enter "Entrar" as before.
+- frontend "front-end"; clear text "texto no cifrado".
