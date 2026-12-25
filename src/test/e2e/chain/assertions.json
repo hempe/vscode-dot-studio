@@ -270,6 +270,24 @@
         "broken-build:no test of the project got a result after Cancel"
       ]
     },
+    "build-waits-restore": {
+      "file": "src/test/e2e/check-build-waits-restore.mjs",
+      "ids": [
+        "build-waits-restore:${label}: the C# extension's server restores the solution",
+        "build-waits-restore:${label}: its restore is not complete yet",
+        "build-waits-restore:${label}: the status bar says \"Waiting for the C# extension's restore…\"",
+        "build-waits-restore:${label}: the build waited (the log says so)",
+        "build-waits-restore:${label}: the server's restore was complete before the build started",
+        "build-waits-restore:${label}: the status bar item is gone",
+        "build-waits-restore:the build succeeded",
+        "build-waits-restore:Shop.Web was built",
+        "build-waits-restore:the build ran",
+        "build-waits-restore:no wait in the log",
+        "build-waits-restore:no \"Waiting for the C# extension\" in the status bar",
+        "build-waits-restore:the Startup configuration's build ended",
+        "build-waits-restore:the Startup configuration's build succeeded"
+      ]
+    },
     "chinese": {
       "file": "src/test/e2e/check-chinese.mjs",
       "ids": [

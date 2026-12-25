@@ -592,6 +592,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.build.runBuildTask",
+        "title": "%command.shinobi.build.runBuildTask.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solution.selectFramework",
         "title": "%command.shinobi.solution.selectFramework.title%",
         "icon": "$(symbol-namespace)"
@@ -3106,6 +3111,12 @@
         "command": "shinobi.renameSymbol",
         "key": "f2",
         "when": "editorTextFocus && editorLangId == csharp && !editorReadonly"
+      },
+      {
+        "command": "shinobi.build.runBuildTask",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "shinobi.workspaceHasDotnetFiles"
       },
       {
         "command": "shinobi.solution.startWithoutDebugging",

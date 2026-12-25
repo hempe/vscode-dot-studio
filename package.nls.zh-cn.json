@@ -1,6 +1,7 @@
 {
   "capabilities.untrustedWorkspaces.description": "Shinobi .NET Studio 会构建并运行文件夹中的 .NET 项目（dotnet、MSBuild、测试），这会执行工作区中的代码。",
   "capabilities.virtualWorkspaces.description": "Shinobi .NET Studio 需要解决方案文件位于磁盘上可供 dotnet CLI 读取的位置。",
+  "command.shinobi.build.runBuildTask.title": "运行生成任务",
   "command.shinobi.codeCleanup.file.title": "代码清理",
   "command.shinobi.configurationManager.open.title": "配置管理器...",
   "command.shinobi.debug.attachToProcess.title": "附加到进程...",

@@ -29,6 +29,7 @@ import { upperCaseDrive } from '../../core/windowsPath';
 // The rarely used actions load their code when first used (src/features/loaders.ts)
 import * as features from '../../features/loaders';
 import { Settings } from '../shared/settings';
+import { waitForLanguageServerRestore } from '../build/languageServerRestore';
 
 const log = logger('SolutionActionService');
 
@@ -551,6 +552,10 @@ export class SolutionActionService {
             // Build skips a solution or project that is up to date (fast up-to-date check, #162)
             if (action === 'build' && await fastUpToDate()?.skip(task)) {
                 return;
+            }
+            // Not while the C# extension restores the solution: both restores at once can fail on Windows (Visual Studio waits too)
+            if (action !== 'clean') {
+                await waitForLanguageServerRestore();
             }
             await vscode.tasks.executeTask(task);
             log.info(`Started ${action} task for ${targetPath}`);

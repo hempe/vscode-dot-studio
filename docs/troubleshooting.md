@@ -135,6 +135,8 @@ Checked on 2026-12-19 with ReSharper 2026.3.2 and C# 11.10.7, without ReSharper'
 
 Errors that stay or don't show in the Error List.
 
+**"Cannot create a file when that file already exists" (NuGet.targets) on the first build.** Two restores ran at once: the C# extension's, which starts right after the solution opens, and the build's. On Windows, with packages not downloaded yet, NuGet then fails to unpack a package. Builds wait for the C# extension's restore (see [Run & Debug](run-and-debug.md#builds-wait-for-the-c-extensions-restore)); if one still fails this way (a startup profile with several projects, a build you started outside the extension), build again: the packages are there by then.
+
 **Fixed errors stay in the Error List.** Building a single project doesn't clear errors an earlier solution build reported for other projects; build the solution again (Ctrl+Shift+B).
 
 **A WPF or Windows Forms project doesn't build on Linux or macOS (NETSDK1100).** "To build a project targeting Windows on this operating system, set the EnableWindowsTargeting property to true." The .NET SDK builds a project that targets Windows (`net10.0-windows`) on other systems only with that property. The rest of the solution is fine; only this project and the projects that reference it fail.

@@ -11,6 +11,7 @@
   "check-attach.mjs": 4,
   "check-blazor-wasm-debug.mjs": 11,
   "check-broken-build.mjs": 5,
+  "check-build-waits-restore.mjs": 16,
   "check-chinese.mjs": 5,
   "check-code-cleanup.mjs": 11,
   "check-code-coverage.mjs": 6,
