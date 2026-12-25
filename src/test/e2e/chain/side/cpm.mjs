@@ -455,11 +455,21 @@ const GLOBAL_UNINSTALL = [
             // Updates tab reaches OptOut with both packages: one question for the two
             const manager = await openProjectManager(win, tree, 'App');
             await openTab(win, manager, 'Updates');
-            for (const id of ['Newtonsoft.Json', 'Serilog']) {
-                await packageRow(manager, id).getByRole('checkbox').evaluate(e => e.click());
-                await win.waitForTimeout(300); // deliberate: the selection count follows the click (cpm-lib's pace)
-            }
-            ctx.record('two-packages-ticked', await until(win, async () => /Update Selected \(2\)/.test(await text(manager)), 10), (await text(manager)).slice(0, 600));
+            // The new lists, not the last time's (shown at once, marked) or the project files' (the feeds still asked): a list that comes
+            // after a tick can take it away (Windows, run 51730719777: Newtonsoft.Json's tick was gone, Serilog's stayed)
+            const ids = ['Newtonsoft.Json', 'Serilog'];
+            await until(win, async () => {
+                const body = await text(manager);
+                return !/Showing the last result|Checking \d+ package source/.test(body) && (await Promise.all(ids.map(id => packageRow(manager, id).count()))).every(n => n > 0);
+            }, 90);
+            // Each unticked one ticked (again, if a list re-rendered without it) until both are and the button counts two
+            ctx.record('two-packages-ticked', await until(win, async () => {
+                for (const id of ids) {
+                    const box = packageRow(manager, id).getByRole('checkbox');
+                    if (!await box.isChecked({ timeout: 1000 })) await box.evaluate(e => e.click());
+                }
+                return /Update Selected \(2\)/.test(await text(manager)) && (await Promise.all(ids.map(id => packageRow(manager, id).getByRole('checkbox').isChecked({ timeout: 1000 })))).every(Boolean);
+            }, 30), (await text(manager)).slice(0, 600));
             await button(manager, 'Update Selected (2)').click();
             const texts = [];
             // Every question that comes is counted and answered with Update All Projects

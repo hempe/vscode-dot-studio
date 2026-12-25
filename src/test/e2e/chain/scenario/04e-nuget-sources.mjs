@@ -429,8 +429,14 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 ctx.state.offManager = await ctx.L.openNuGetManager(ctx.win);
-                await ctx.state.offManager?.getByRole('tab', { name: 'Installed' }).waitFor({ timeout: 30000 });
-                ctx.record('with-the-setting-off-there-is-no-sources-tab', !!ctx.state.offManager && await ctx.state.offManager.getByRole('tab', { name: 'Sources' }).count() === 0);
+                const manager = ctx.state.offManager;
+                await manager?.getByRole('tab', { name: 'Installed' }).waitFor({ timeout: 30000 });
+                const tabs = async () => manager ? (await manager.getByRole('tab').allInnerTexts()).join(', ') : 'no manager';
+                // At once (the lists of the last time, read with the setting on, are shown first: #213) and once the new lists are in
+                const atOnce = await tabs();
+                await ctx.waitFor(async () => !/Showing the last result/.test(await manager.locator('body').innerText()), 90);
+                const later = await tabs();
+                ctx.record('with-the-setting-off-there-is-no-sources-tab', !!manager && ![atOnce, later].some(t => /Sources/.test(t)), `tabs at once: ${atOnce}; with the new lists: ${later}`);
                 await fresh(ctx);
             },
             expect: recorded(['with-the-setting-off-there-is-no-sources-tab']),
