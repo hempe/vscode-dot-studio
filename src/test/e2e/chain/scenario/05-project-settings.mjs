@@ -348,6 +348,9 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
+                // the side bar as wide as in a capture run (423 px): narrower (a normal run's default), the toolbar puts Preview Selected
+                // Items into its ... menu and the button this step reads is not there (CI run 51665817193 and locally)
+                await ctx.pose({ sidebarWidth: 423 });
                 const tree = await ctx.tree();
                 await ctx.L.runCommand(ctx.win, '.NET: Options...');
                 const options = await optionsFrame(ctx);

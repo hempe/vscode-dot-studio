@@ -799,9 +799,11 @@
     },
     "chain-runner": {
       "files": [
-        "src/test/e2e/chain/**"
+        "src/test/e2e/chain/**",
+        "scripts/screenshots/sample/TOUR.md"
       ],
       "jest": [
+        "src/test/unit/build/chainTour.test.ts",
         "src/test/unit/build/docsImagesCaptured.test.ts",
         "src/test/unit/build/e2eAssertionCoverage.test.ts",
         "src/test/unit/e2e/chainCapture.test.ts",

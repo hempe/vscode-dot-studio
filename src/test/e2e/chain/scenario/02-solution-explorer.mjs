@@ -302,8 +302,8 @@ export default {
                 id: '2.9/only-the-solution',
                 check: async ctx => {
                     const tree = await ctx.tree();
-                    const ok = await ctx.waitFor(async () => json((await names(tree)).slice(1)) === '["Contoso"]' && await focusedRow(tree) === 'Contoso', 15, 200);
-                    return { ok, detail: `${json(await names(tree))}, focused ${await focusedRow(tree)}` };
+                    const ok = await ctx.waitFor(async () => json(await rowNames(tree)) === '["Contoso"]' && await focusedRow(tree) === 'Contoso', 15, 200);
+                    return { ok, detail: `${json(await rowNames(tree))}, focused ${await focusedRow(tree)}` };
                 },
             }],
         },

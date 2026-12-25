@@ -87,6 +87,13 @@ export async function observePose(win, capture, ctx) {
 
 /** <step>/pose: { ok, detail } */
 export async function checkPose(win, capture, ctx, mode) {
+    // a quick pick or a hover the step closed (Escape, a pick, the mouse moved away) can still be on its way out on a slow machine:
+    // wait for it (at most 5 s) before the pose is judged (CI runs 51665817193, 51673752992: 4.11, 7.7, 7.10, 9.5, 9.25 saw the
+    // quick input, which Linux here never did)
+    for (const overlay of ['quickinput', 'hover']) {
+        if ((capture.allow ?? []).includes(overlay)) continue;
+        await win.locator(OVERLAY_SELECTORS[overlay]).first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    }
     const observed = await observePose(win, capture, ctx);
     const problems = poseProblems(observed, capture, mode);
     return { ok: problems.length === 0, detail: problems.join('; ') };
@@ -187,6 +194,20 @@ export async function sizeWindow(app, win) {
     throw new Error(`the window is not ${CAPTURE_SIZE.width}x${CAPTURE_SIZE.height}: ${said.join('; ')}`);
 }
 
+/**
+ * Moves the mouse where nothing shows a hover: capture.sh's 1000,900 (the editor area of a capture run's 1600x1000 window), or, in a
+ * smaller window, the middle of the status bar (between its items). 1000,900 is outside a 1440x900 window (a normal run, CI): the move
+ * never reached VS Code, and the hover the pointer had left (the view's title) stayed for the pose (CI runs 51665817193, 51673752992)
+ */
+export async function mouseAway(win) {
+    const [width, height] = await win.evaluate(() => [window.innerWidth, window.innerHeight]).catch(() => [0, 0]);
+    if (width > 1000 && height > 900) { await win.mouse.move(1000, 900); return; }
+    const bar = await win.locator('.part.statusbar').boundingBox().catch(() => null);
+    await win.mouse.move(bar ? bar.x + bar.width / 2 : width / 2, bar ? bar.y + bar.height / 2 : height - 10);
+    // the hover the pointer left goes (VS Code hides it when the mouse leaves)
+    await win.locator(OVERLAY_SELECTORS.hover).first().waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+}
+
 /** The side bar `width` px wide, by dragging its sash (as a person does; the layout keeps it in the profile) */
 export async function sidebarWidth(win, width = SIDEBAR_WIDTH) {
     const sidebar = win.locator('.part.sidebar');
@@ -200,7 +221,7 @@ export async function sidebarWidth(win, width = SIDEBAR_WIDTH) {
         await win.mouse.move(edge + (width - box.width) / 2, box.y + box.height / 2, { steps: 4 });
         await win.mouse.move(box.x + width, box.y + box.height / 2, { steps: 4 });
         await win.mouse.up();
-        await win.mouse.move(1000, 900);
+        await mouseAway(win);
         await sleep(0.3);
     }
     const box = await sidebar.boundingBox();
@@ -244,7 +265,7 @@ export async function pose(ctx, options = {}) {
             await L.mouseOffTree(win, tree);
             await tree.locator('.diagnostics-hint').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
         }
-        await win.mouse.move(1000, 900);
+        await mouseAway(win);
     }
     if (options.menu) {
         const tree = await ctx.tree();

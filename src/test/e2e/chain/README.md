@@ -33,6 +33,14 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
 
+On CI (by hand, for a system we don't have locally): `.github/workflows/chain.yml` runs it in one job per system, chapters 1-9 and
+every side tour by default, and keeps `CHAIN_OUT` (with the run's output) as the artifact `chain-<os>`. It sets `PW_TFM=net10.0`: the
+steps name the sample's `net10.0` outputs, and without it `frameworks.mjs` moves the copies onto the runner SDK's `net11.0` (a machine
+whose .NET 11 runtime can't be debugged, such as Arch's, falls back to net10.0 anyway). On Windows it sets the screen to 1920x1080 (at
+1024x768 the Solution Explorer's toolbar hides buttons the steps click). Until that file is on master,
+a branch starts it through the Playwright checks workflow: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
+os=windows-latest` (`checks=chain:3,7` for some chapters). DEVELOPER.md, "CI", has the rest.
+
 The output has one line per event: `CHAPTER`, `STEP`, `PASS`/`FAIL`/`NOT RUN` per assertion, `RESET`, `RESTART`, `RESTORE`,
 `CHECKPOINT`, then `SUMMARY` and the path of `summary.json` (step, assertion, result, seconds, detail, screenshot). The exit code is 1
 when any assertion failed or the run stopped.
@@ -78,6 +86,11 @@ export default {
 - A chapter imports neither `lib.mjs` nor Playwright at the top level: `list-ids.mjs` imports every chapter under jest, without VS Code,
   to check the assertion targets (`src/test/unit/build/e2eAssertionCoverage.test.ts`). Reach them through `ctx.L` and `ctx.win`.
 - After changing a check's labels or a chapter's steps, run `npm run generate:assertions` (`npm run affected` picks the coverage test).
+- A step's `tour` (`do`, `expect`, optional `doc`: a `docs/` page) is its text in the Contoso tour: `npm run generate:tour` (`tour.mjs`)
+  writes `scripts/screenshots/sample/TOUR.md` from the chapters' steps in their order (the smoke chapter left out, the side tours after
+  the main chapters), with the image of each step's `capture` linked; `tour/intro.md` (the sample) and `tour/not-in-the-chain.md` (the
+  hand-written tour's walks no step makes yet; a walk goes from there once steps do it) are kept by hand. After changing a step's title,
+  tour text, order or image, run it: `src/test/unit/build/chainTour.test.ts` fails when `TOUR.md` is stale.
 - A chapter's first steps should not depend on its editors or panels being open: after a restart VS Code starts with the workspace and
   settings of the last mark, and only the chapter's `editors` are reopened.
 
