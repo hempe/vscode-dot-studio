@@ -402,7 +402,12 @@ export default {
             expect: [
                 {
                     id: '4.5/nunit-updates',
-                    check: async ctx => { const ids = await listedIds(ctx.state.manager); return { ok: json([...ids].sort()) === json(['NUnit', 'NUnit.Analyzers', 'NUnit3TestAdapter']), detail: json(ids) }; },
+                    check: async ctx => {
+                        // (the list is drawn again when a late update check comes in: read until it holds the three, at most 30 s)
+                        let ids = [];
+                        const ok = await ctx.waitFor(async () => json([...(ids = await listedIds(ctx.state.manager))].sort()) === json(['NUnit', 'NUnit.Analyzers', 'NUnit3TestAdapter']), 30);
+                        return { ok, detail: json(ids) };
+                    },
                 },
                 {
                     id: '4.5/versions-listed',
