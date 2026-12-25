@@ -1,7 +1,7 @@
 import { ChildProcess, execFile, ExecFileOptions } from 'child_process';
 import { t } from '../../core/i18n';
 import { dotnetProxyEnvironment, ProxySettings } from './proxyEnvironment';
-import { execFileInTree } from '../../core/processTree';
+import { execFileInTree, stoppedAtTimeout } from '../../core/processTree';
 
 /**
  * `execFile` as a promise that also rejects when the process was stopped at its `timeout`: `dotnet restore` stopped that way exits with
@@ -18,10 +18,10 @@ export function execFileStoppable(
         // The callback can run before execFile returns (a test's stand-in): the child is read through this
         const started: { child?: ChildProcess } = {};
         started.child = execFile(file, [...args], options, (error, stdout, stderr) => {
-            if (error) {
-                reject(Object.assign(error, { stdout, stderr }));
-            } else if (started.child?.killed) {
+            if (stoppedAtTimeout(started.child, error)) {
                 reject(Object.assign(new Error(`Command failed: ${[file, ...args].join(' ')} (stopped after ${options.timeout} ms)`), { killed: true, cmd: [file, ...args].join(' '), stdout, stderr }));
+            } else if (error) {
+                reject(Object.assign(error, { stdout, stderr }));
             } else {
                 resolve({ stdout, stderr });
             }

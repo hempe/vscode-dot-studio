@@ -36,6 +36,7 @@ vi.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches
 
 import { forgetFeedTokens, movablePasswords, moveTokensToSecretStorage } from '../../../../services/nuget/feedTokenCommands';
 import { FeedSecrets } from '../../../../services/nuget/feedSecrets';
+import { userConfigDir } from '../../../../services/nuget/nugetCredentials';
 
 const FEED = 'https://feed.example/v3/index.json';
 const secrets = {
@@ -57,8 +58,10 @@ describe('moving clear-text feed passwords to Secret Storage', () => {
     beforeEach(async () => {
         where.dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'feedtokens-')));
         where.home = path.join(where.dir, 'home');
-        fs.mkdirSync(path.join(where.home, '.nuget', 'NuGet'), { recursive: true });
-        userConfig = path.join(where.home, '.nuget', 'NuGet', 'NuGet.Config');
+        // where NuGet reads the user's config below this home: ~/.nuget/NuGet, on Windows %APPDATA%\NuGet (the mock above gives no APPDATA,
+        // so it is <home>\AppData\Roaming\NuGet)
+        fs.mkdirSync(userConfigDir(), { recursive: true });
+        userConfig = path.join(userConfigDir(), 'NuGet.Config');
         solutionConfig = path.join(where.dir, 'nuget.config');
         fs.writeFileSync(userConfig, `<configuration>\n  <packageSourceCredentials>\n${credentials('Feed', 'from-user')}${credentials('Plain', 'over-http')}  </packageSourceCredentials>\n</configuration>\n`);
         fs.writeFileSync(solutionConfig, `<configuration>\n  <packageSources>\n    <clear />\n    <add key="Feed" value="${FEED}" />\n    <add key="Plain" value="http://plain.example/v3/index.json" />\n    <add key="Var" value="https://var.example/v3/index.json" />\n  </packageSources>\n  <packageSourceCredentials>\n${credentials('Feed', 'from-solution')}${credentials('Var', '%PAT%')}${credentials('Unknown', 'no-source')}  </packageSourceCredentials>\n</configuration>\n`);

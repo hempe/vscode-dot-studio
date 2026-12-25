@@ -103,7 +103,8 @@ describe('createDotnetTask mapping', () => {
     });
 
     test('a solution opened through a linked folder builds by its real path (#190: MSBuild would restore projects under both spellings)', () => {
-        const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-link-')));
+        // native: on Windows the long name of a short (8.3) temp folder such as RUNNER~1, as the product resolves it
+        const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-link-')));
         try {
             fs.mkdirSync(path.join(root, 'real'));
             fs.writeFileSync(path.join(root, 'real', 'All.sln'), '');
