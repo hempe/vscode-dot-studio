@@ -361,6 +361,7 @@
         "src/test/e2e/upstream-crashes.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/check-any-project-types.mjs",
+        "src/test/e2e/check-windows-targeting.mjs",
         "src/test/e2e/check-project-rename.mjs",
         "src/test/e2e/check-file-properties.mjs",
         "src/test/e2e/check-file-properties-more.mjs"
@@ -445,6 +446,7 @@
         "src/test/e2e/check-startup-profiles.mjs",
         "src/test/e2e/check-startup-projects-tab.mjs",
         "src/test/e2e/check-status-bar-startup.mjs",
+        "src/test/e2e/check-windows-targeting.mjs",
         "src/test/e2e/check-net-framework*.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/probe-blazor-wasm.mjs"

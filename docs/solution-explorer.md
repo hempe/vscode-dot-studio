@@ -284,6 +284,8 @@ The search below the folder goes three levels down and skips `bin`, `obj`, `node
 
 In a **multi-root workspace**, the rule applies to each folder: a solution directly in any of them opens (with several, you pick one); the projects of the folders without any solution open as a temporary solution; a folder with solutions only in its subfolders adds nothing. The folder that holds the solution is where its `.vscode/launch.json`, tasks and tool manifests go.
 
+**WPF and Windows Forms projects on Linux and macOS.** A solution with projects for Windows (`net10.0-windows`) opens as usual, but those projects build there only with `EnableWindowsTargeting`. A message names them and offers to add it, see [Troubleshooting](troubleshooting.md#build-errors). Their apps still run only on Windows.
+
 **Options...** in the toolbar's `...` menu opens the extension's settings on Visual Studio's Tools > Options pages ([Settings](settings.md#the-options-tab)).
 
 **Open Solution...** in the toolbar's `...` menu (or **.NET: Open Solution...**), like Visual Studio's File > Open > Solution, lists the solutions and [solution filters](#solution-filters) of the workspace and offers **Browse...** for any other `.sln`, `.slnx` or `.slnf`. The solution you open is the one that opens next time.

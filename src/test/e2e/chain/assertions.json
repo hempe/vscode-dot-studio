@@ -4908,6 +4908,23 @@
         "watchers-paths:${label}: written back for Shop.Worker: the mark moves back",
         "watchers-paths:${label}: launch.json deleted: no project is marked"
       ]
+    },
+    "windows-targeting": {
+      "file": "src/test/e2e/check-windows-targeting.mjs",
+      "ids": [
+        "windows-targeting:a message: Shop.Wpf targets Windows, NETSDK1100, the app still runs only on Windows",
+        "windows-targeting:it does not name Shop.Core or Shop.Tools",
+        "windows-targeting:with Enable Windows Targeting",
+        "windows-targeting:Enable adds EnableWindowsTargeting to Shop.Wpf.csproj after its TargetFramework",
+        "windows-targeting:Shop.Core.csproj is unchanged",
+        "windows-targeting:and says so",
+        "windows-targeting:after Ctrl+Shift+B: a message names Shop.Tools (its framework is in desktop.props)",
+        "windows-targeting:Enable adds it to Shop.Tools.csproj (a new line in its PropertyGroup)",
+        "windows-targeting:Ctrl+Shift+B builds Shop.Wpf (bin/Debug/<framework>-windows/Shop.Wpf.dll)",
+        "windows-targeting:Set as Startup Project on Shop.Wpf writes the Startup configuration",
+        "windows-targeting:${name}: \"Shop.Wpf runs only on Windows.\" in a modal dialog",
+        "windows-targeting:${name}: no debug session"
+      ]
     }
   }
 }

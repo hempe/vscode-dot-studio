@@ -324,6 +324,16 @@ The `Startup` configuration then has the type `mono` and points at the `.exe`. T
 - **A multi-targeted project** (`net48;net10.0`): F5 picks the newest framework, Select Framework switches to `net48`.
 - **The startup project's `TargetFrameworks` edited:** F5 follows without a reload (the framework chosen with Select Framework if the project still targets it, else the newest).
 
+## WPF and Windows Forms apps on Linux and macOS
+
+A project that targets Windows (`net10.0-windows`: WPF, Windows Forms, other Windows APIs) builds on Linux and macOS only with `EnableWindowsTargeting`. Without it, its restore and build fail with NETSDK1100. When you open such a solution, a message names these projects and offers **Enable Windows Targeting**, see [Troubleshooting](troubleshooting.md#build-errors).
+
+With the property set, the project builds, but its app still runs only on Windows: it needs the Windows Desktop runtime, which exists only there.
+
+- **F5, Ctrl+F5 and Start with dotnet watch** on such a startup project don't build or start anything. A dialog says "Shop.Wpf runs only on Windows." instead of letting the app end at once with "framework not found".
+- **A project that also targets a cross-platform framework** (`net10.0;net10.0-windows`) starts with that one. Only when you pick the Windows framework with Select Framework is it refused.
+- **On Windows** nothing changes.
+
 ## Attach to Process
 
 Visual Studio's Debug > Attach to Process: run **.NET: Attach to Process...** from the command palette, or from the arrow next to Start in the Solution Explorer's toolbar. A picker lists the running .NET programs, and picking one attaches the C# extension's debugger (`coreclr`) to it. The picker opens at once and shows "Listing the running processes..." until the list is there; on Windows the list comes from PowerShell, whose first run after Windows starts can take several seconds.

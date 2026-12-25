@@ -3,6 +3,7 @@ import { t } from '../../core/i18n';
 import { logger } from '../../core/logger';
 import { SolutionService } from '../solution/solutionService';
 import { startupState } from './startupState';
+import { runsOnlyOnWindows } from '../project/windowsTargeting';
 
 const log = logger('NotStartable');
 
@@ -10,6 +11,19 @@ const log = logger('NotStartable');
 export interface StartableKind {
     readonly kind: string;
     readonly hasExecutableOutput: boolean;
+    /** Its target frameworks: one for Windows only (`net10.0-windows`, WPF, Windows Forms) starts only on Windows */
+    readonly frameworks?: readonly string[];
+    readonly name?: string;
+}
+
+/** Where F5 runs and the framework it runs (the solution's choice), for the refusal of a Windows app on Linux and macOS */
+export interface StartContext {
+    readonly platform: NodeJS.Platform;
+    readonly framework?: string | null;
+}
+
+function startContext(): StartContext {
+    return { platform: process.platform, framework: SolutionService.getActiveSolution()?.getActiveFramework() };
 }
 
 /** Whether F5 refuses the project: a .NET project whose output is a library (Visual Studio's "cannot be started directly"); unknown ones start */
@@ -26,14 +40,41 @@ function projectAt(projectPath: string): StartableKind | undefined {
  * Visual Studio's answer to F5, Ctrl+F5 or Start with Hot Reload on a class library that is the startup project, in a modal dialog like
  * Visual Studio's message box. True when the project cannot start (said); nothing is built.
  */
-export function refuseToStart(projectPath: string | null | undefined, project: (projectPath: string) => StartableKind | undefined = projectAt): boolean {
-    if (!projectPath || !cannotStart(project(projectPath))) {
+export function refuseToStart(
+    projectPath: string | null | undefined,
+    project: (projectPath: string) => StartableKind | undefined = projectAt,
+    context: () => StartContext = startContext,
+): boolean {
+    if (!projectPath) {
+        return false;
+    }
+    const startable = project(projectPath);
+    if (startable && !cannotStart(startable) && refuseWindowsApp(projectPath, startable, context())) {
+        return true;
+    }
+    if (!cannotStart(startable)) {
         return false;
     }
     log.info(`${projectPath} is a class library: not started`);
     void vscode.window.showErrorMessage(
         t('A project with an Output Type of Class Library cannot be started directly.'),
         { modal: true, detail: t('In order to debug this project, add an executable project to this solution which references the library project. Set the executable project as the startup project.') });
+    return true;
+}
+
+/**
+ * A Windows app (its framework `net10.0-windows`: WPF, Windows Forms) on Linux and macOS: with EnableWindowsTargeting it builds there, but
+ * its app needs the Windows Desktop runtime, which exists only on Windows; started, it ends at once with "framework not found". Said
+ * before the build, in a modal dialog as the class library's. True when refused.
+ */
+function refuseWindowsApp(projectPath: string, project: StartableKind, context: StartContext): boolean {
+    if (context.platform === 'win32' || project.kind !== 'dotnet' || !runsOnlyOnWindows(project.frameworks ?? [], context.framework)) {
+        return false;
+    }
+    log.info(`${projectPath} targets Windows only: not started on ${context.platform}`);
+    void vscode.window.showErrorMessage(
+        t('{0} runs only on Windows.', project.name ?? projectPath),
+        { modal: true, detail: t('It targets Windows (WPF, Windows Forms or another Windows API), so its app needs the Windows Desktop runtime, which exists only on Windows. It can be built here with EnableWindowsTargeting; to run or debug it, use Windows.') });
     return true;
 }
 
@@ -46,6 +87,7 @@ export class NotStartableStartupProvider implements vscode.DebugConfigurationPro
     constructor(
         private readonly startupProject: () => string | null = () => startupState.project(),
         private readonly project: (projectPath: string) => StartableKind | undefined = projectAt,
+        private readonly context: () => StartContext = startContext,
     ) { }
 
     resolveDebugConfiguration(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration | undefined {
@@ -53,6 +95,6 @@ export class NotStartableStartupProvider implements vscode.DebugConfigurationPro
             return config;
         }
         // undefined ends the launch without a word of VS Code's own; the message is ours
-        return refuseToStart(this.startupProject(), this.project) ? undefined : config;
+        return refuseToStart(this.startupProject(), this.project, this.context) ? undefined : config;
     }
 }

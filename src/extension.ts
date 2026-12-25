@@ -30,6 +30,7 @@ import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { offerToolRestore } from './services/tools/toolRestoreOffer';
+import { vscodeWindowsTargetingDeps, WindowsTargetingOffer } from './services/project/windowsTargetingOffer';
 import { registerRenameSync } from './services/code/renameSync';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
 import { dotnetFound } from './services/shared/dotnetPresence';
@@ -200,6 +201,35 @@ export function activate(context: vscode.ExtensionContext) {
         }
     }));
 
+    // Linux and macOS: WPF and Windows Forms projects build only with EnableWindowsTargeting (NETSDK1100); say so and offer to add it
+    const windowsTargeting = new WindowsTargetingOffer(vscodeWindowsTargetingDeps(context.workspaceState));
+    const checkWindowsTargeting = () => {
+        const solution = SolutionService.getActiveSolution();
+        if (solution && process.platform !== 'win32') {
+            void windowsTargeting.checkProjects([...solution.projects.keys()]).catch(error => logger.warn('Could not check for Windows projects:', error));
+        }
+    };
+    let windowsTargetingParse: vscode.Disposable | undefined;
+    const watchSolutionForWindowsTargeting = () => {
+        windowsTargetingParse?.dispose();
+        windowsTargetingParse = SolutionService.getActiveSolution()?.onDidParse(checkWindowsTargeting);
+        checkWindowsTargeting();
+    };
+    // The solution may be open already (the Solution Explorer opens it while the activation goes on)
+    watchSolutionForWindowsTargeting();
+    context.subscriptions.push(
+        SolutionService.onDidChangeActiveSolution(watchSolutionForWindowsTargeting),
+        { dispose: () => windowsTargetingParse?.dispose() },        // A build's NETSDK1100 is on the SDK's targets file (source files are passed over: the language server's are many and frequent)
+        vscode.languages.onDidChangeDiagnostics(event => {
+            const files = event.uris.filter(uri => uri.scheme === 'file' && !/\.(cs|vb|fsi?|fsx|razor|cshtml|xaml)$/i.test(uri.fsPath));
+            if (process.platform !== 'win32' && files.length > 0) {
+                void windowsTargeting.diagnosticsChanged(files.map(uri => [uri, vscode.languages.getDiagnostics(uri)] as const),
+                    [...SolutionService.getActiveSolution()?.projects.keys() ?? []])
+                    .catch(error => logger.warn('Could not offer Windows targeting:', error));
+            }
+        })
+    );
+
     // Asks for a review rarely and late (14 days, 5 days of use, twice at most), in the store this editor installs from
     const ratingPrompt = new RatingPrompt(context.globalState);
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
@@ -326,6 +356,8 @@ export function activate(context: vscode.ExtensionContext) {
                 void offerLegacyConfigMove(solutionPath, 'restoreFailed');
                 // A feed that refused the restore (401/403): the message with Enter Token..., as in the NuGet manager
                 void reportRejectedAfterFailedBuild([...SolutionService.getActiveSolution()?.projects.keys() ?? []]);
+                // A restore's NETSDK1100 does not reach the Error List (restore has no problem matcher): look at the projects again
+                checkWindowsTargeting();
             }
             // F5 on an Aspire 17 AppHost without the Aspire CLI: the build fails with ASPIRE009, say what to install
             const startupProject = task.name === 'StartupPreBuild' && event.exitCode ? startupState.project() : null;

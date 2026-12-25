@@ -124,6 +124,19 @@ Errors that stay or don't show in the Error List.
 
 **Fixed errors stay in the Error List.** Building a single project doesn't clear errors an earlier solution build reported for other projects; build the solution again (Ctrl+Shift+B).
 
+**A WPF or Windows Forms project doesn't build on Linux or macOS (NETSDK1100).** "To build a project targeting Windows on this operating system, set the EnableWindowsTargeting property to true." The .NET SDK builds a project that targets Windows (`net10.0-windows`) on other systems only with that property. The rest of the solution is fine; only this project and the projects that reference it fail.
+
+The extension notices it in two places and names the projects in a message:
+
+- **When the solution opens:** projects whose file mentions Windows (a `-windows` target framework, `UseWPF`, `UseWindowsForms`) are asked of MSBuild, so the property set in a `Directory.Build.props` counts.
+- **When a build reports NETSDK1100** in the Error List: then every project of the solution is asked of MSBuild, also one whose target framework comes from a props file. (The Error List shows NETSDK1100 once, for one project: VS Code keeps one problem per place, and the SDK reports it for every project at the same line of its own file.)
+
+**Enable Windows Targeting** adds `<EnableWindowsTargeting>true</EnableWindowsTargeting>` to each named project file, after its target framework. Then build or restore again. The property changes nothing on Windows, so the project file can be committed as it is.
+
+It goes into the project file rather than `Directory.Build.props`: only the projects that need it change, the change is in the file you'd look at, and a solution without a `Directory.Build.props` doesn't get a new file that every project imports. With many such projects you can move it to `Directory.Build.props` yourself.
+
+The project then builds, but its app still runs only on Windows; F5 on it says so ([Run & Debug](run-and-debug.md#wpf-and-windows-forms-apps-on-linux-and-macos)). **Not Now** asks again next time the window opens; **Don't Ask Again** stops asking for these projects in this workspace. Never shown on Windows.
+
 **Live errors only for open files.** That's the C# extension's default; `"dotnet.backgroundAnalysis.compilerDiagnosticsScope": "fullSolution"` analyzes all files.
 
 ## Tests

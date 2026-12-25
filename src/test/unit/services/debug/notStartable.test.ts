@@ -68,3 +68,28 @@ describe('a class library as startup project', () => {
         expect(mockShowErrorMessage).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('a Windows app (WPF, Windows Forms) as startup project on Linux and macOS', () => {
+    beforeEach(() => mockShowErrorMessage.mockReset());
+    const wpf = { kind: 'dotnet', hasExecutableOutput: true, frameworks: ['net10.0-windows'], name: 'Shop.Wpf' };
+    const both = { kind: 'dotnet', hasExecutableOutput: true, frameworks: ['net10.0', 'net10.0-windows'], name: 'Both' };
+    const lookupWindows = (projectPath: string) => ({ '/s/Wpf/Shop.Wpf.csproj': wpf, '/s/Both/Both.csproj': both } as Record<string, typeof wpf>)[projectPath];
+    const linux = () => ({ platform: 'linux' as const });
+
+    it('F5 and Ctrl+F5 end before the build with a clear message: the app runs only on Windows', () => {
+        const provider = new NotStartableStartupProvider(() => '/s/Wpf/Shop.Wpf.csproj', lookupWindows, linux);
+        expect(provider.resolveDebugConfiguration(undefined, startup)).toBeUndefined();
+        expect(provider.resolveDebugConfiguration(undefined, { ...startup, noDebug: true })).toBeUndefined();
+        expect(mockShowErrorMessage).toHaveBeenCalledWith('Shop.Wpf runs only on Windows.', { modal: true, detail: expect.stringContaining('to run or debug it, use Windows') });
+    });
+
+    it('macOS too; on Windows it starts', () => {
+        expect(refuseToStart('/s/Wpf/Shop.Wpf.csproj', lookupWindows, () => ({ platform: 'darwin' }))).toBe(true);
+        expect(refuseToStart('/s/Wpf/Shop.Wpf.csproj', lookupWindows, () => ({ platform: 'win32' }))).toBe(false);
+    });
+
+    it('a project that also targets a cross-platform framework starts it, unless the chosen framework is the Windows one', () => {
+        expect(refuseToStart('/s/Both/Both.csproj', lookupWindows, linux)).toBe(false);
+        expect(refuseToStart('/s/Both/Both.csproj', lookupWindows, () => ({ platform: 'linux', framework: 'net10.0-windows' }))).toBe(true);
+    });
+});
