@@ -26,7 +26,7 @@ export default {
         },
     },
     leaves: 'calls.http sent once',
-    launch: { csharp: true, ownHome: true, install: ['humao.rest-client'] },
+    launch: { ownHome: true, install: ['humao.rest-client'] },
     steps: [
         {
             id: 'S-http-no-solution.1', title: 'The test server; calls.http with its address', budget: 60,

@@ -81,7 +81,7 @@ export default {
     id: 'S-service-reference-config', title: 'Configure Service Reference...: every option of the tab through the real dotnet-svcutil',
     from: 'fixture:service-reference-config',
     leaves: 'Catalog updated from the URL, CatalogCli with synchronous methods; Client builds',
-    launch: { csharp: true, ownHome: true },
+    launch: { ownHome: true },
     steps: [
         {
             id: 'S-service-reference-config.1', title: 'Client > Connected Services open; the WSDL served locally', budget: 90,

@@ -86,7 +86,7 @@ export default {
     id: 'S-grpc', title: 'gRPC references: the tree, added from a file and a URL, failures and offline packages, Central Package Management, update, remove, an older Google.Protobuf',
     from: 'fixture:grpc',
     leaves: 'the fixture as at the start with Web\'s older Google.Protobuf raised under Central Package Management',
-    launch: { csharp: true, ownHome: true },
+    launch: { ownHome: true },
     steps: [
         {
             id: 'S-grpc.1', title: "The tree: Consumer's Connected Services with its three gRPC references; a hand-written <Protobuf> item, Server -> Both; a WCF reference folder lists first", budget: 360,

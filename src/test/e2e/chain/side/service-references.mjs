@@ -76,7 +76,7 @@ export default {
         },
     },
     leaves: 'SoapClient without references again (its packages stay), CardService\'s reference updated without the .NET Framework <Reference>',
-    launch: { csharp: true, ownHome: true },
+    launch: { ownHome: true },
     steps: [
         {
             id: 'S-service-references.1', title: 'The WSDL files to browse for, outside the projects; Services in the Solution Explorer', budget: 60,

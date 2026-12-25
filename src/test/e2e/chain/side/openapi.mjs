@@ -78,7 +78,7 @@ export default {
     id: 'S-openapi', title: 'OpenAPI references: Visual Studio\'s, added from a URL and a file, configured, updated, removed',
     from: 'fixture:openapi',
     leaves: 'Client without references again, Legacy\'s weather.json updated',
-    launch: { csharp: true, ownHome: true },
+    launch: { ownHome: true },
     steps: [
         {
             id: 'S-openapi.1', title: 'The documents served locally; Legacy\'s SourceUri points at the server', budget: 60,

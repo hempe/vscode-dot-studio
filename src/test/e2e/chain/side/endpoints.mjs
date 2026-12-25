@@ -254,7 +254,7 @@ export default {
         },
     },
     leaves: 'TodoApi.http, Hooks.http and the requests in My.Api.http generated; the environment other chosen; TodoApi stopped',
-    launch: { csharp: true, ownHome: true, env: { SHINOBI_HTTP_CHECK: 'from-process' } },
+    launch: { ownHome: true, env: { SHINOBI_HTTP_CHECK: 'from-process' } },
     steps: [
         {
             id: 'S-endpoints.1', title: 'The test server; requests.http, http-client.env.json, launchSettings.json and the user secret with this run\'s ports', budget: 90,
