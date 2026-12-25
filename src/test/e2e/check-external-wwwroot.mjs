@@ -17,7 +17,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalText, solutionToolbar, appFramework } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalBuffer, terminalText, solutionToolbar, appFramework } from './lib.mjs';
 import { treeMatchesDisk, openErrorList, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
 import { knownWatchCrash } from './upstream-crashes.mjs';
@@ -239,12 +239,7 @@ try {
             if (!await appStarted([profileUrl], 300)) { await screenshotFailure(win); throw new Error(`the app did not start with dotnet watch: ${(await terminalText(win)).slice(-800)}`); }
         };
         /** dotnet watch's whole terminal buffer (the rows on the screen are only the end of a stack trace) */
-        const buffer = async () => {
-            await win.locator('.terminal-wrapper.active .xterm-screen').first().click().catch(() => {});
-            await runCommand(win, 'Terminal: Select All').catch(() => {});
-            await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
-            return (await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')) || terminalText(win);
-        };
+        const buffer = () => terminalBuffer(app, win);
         /** Our terminal's line once dotnet watch has ended (within `seconds`) */
         const ended = seconds => until(async () => /dotnet watch exited with code/.test(await terminalText(win)), seconds);
         const overflow = text => /Too many changes at once/.test(text.replace(/\s+/g, ' ')) ? 'after the watcher\'s "Too many changes at once"' : 'without "Too many changes at once" before it';

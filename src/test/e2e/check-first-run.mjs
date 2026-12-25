@@ -14,8 +14,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import {
-    prepareWorkspace, launch, openSolutionExplorer, check, part, toasts, waitForToast, waitForNotification, modal, editorTabs, terminalText, startFeed, rowByName,
-    extensionsHome, runCommand,
+    prepareWorkspace, launch, openSolutionExplorer, check, part, toasts, waitForToast, waitForNotification, modal, editorTabs, terminalBuffer, terminalText, startFeed, rowByName,
+    extensionsHome,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -101,7 +101,7 @@ async function withVsCode(ws, options, body) {
     const { app, win } = await launch(ws, options);
     try {
         await openSolutionExplorer(win);
-        await body(win);
+        await body(win, app);
     } finally {
         await app.close();
     }
@@ -193,7 +193,7 @@ await part('a feed that refuses the restore', async () => {
     try {
         const ws = workspace({ 'nuget.config': `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Contoso Private" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n` });
         // A package folder of its own: every package is asked of the feed
-        await withVsCode(ws, { csharp: true, env: ownHome(ws, { NUGET_PACKAGES: join(ws.work, 'packages') }) }, async win => {
+        await withVsCode(ws, { csharp: true, env: ownHome(ws, { NUGET_PACKAGES: join(ws.work, 'packages') }) }, async (win, app) => {
             await win.keyboard.press('F5');
             const ask = await modal(win, 120);
             if (ask && /preLaunchTask/.test(ask.text)) await ask.press('Abort');
@@ -201,12 +201,9 @@ await part('a feed that refuses the restore', async () => {
             check('F5\'s failed restore: the message names the feed and its 401', !!toast, JSON.stringify(await toasts(win)));
             check('with Enter Token...', (await buttons(toast)).includes('Enter Token...'), JSON.stringify(await buttons(toast)));
             // The terminal's rows in the page are only its last screen: the failed restore's 401 lines can have scrolled out of view
-            // (run 51750909277), so the screens above it are read too, paged up
+            // (run 51750909277), so its whole buffer is read then
             let seen = await terminalText(win).catch(() => '');
-            for (let page = 0; page < 6 && !/NU1301|401 \(Unauthorized\)/.test(seen); page++) {
-                await runCommand(win, 'Terminal: Scroll Up (Page)');
-                seen += `\n${await terminalText(win).catch(() => '')}`;
-            }
+            if (!/NU1301|401 \(Unauthorized\)/.test(seen)) seen += `\n${await terminalBuffer(app, win)}`;
             check('the build\'s output names the 401', /NU1301|401 \(Unauthorized\)/.test(seen), seen.slice(-1500));
         });
     } finally { feed.close(); }

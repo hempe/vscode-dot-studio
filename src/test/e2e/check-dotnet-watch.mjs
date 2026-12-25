@@ -33,7 +33,7 @@ import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, quickItems,
-    terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath, appFramework,
+    terminalBuffer, terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath, appFramework,
 } from './lib.mjs';
 import { expectedFailure } from './lib-refactor.mjs';
 
@@ -267,10 +267,7 @@ const waitsForAFix = async () => /Fix the error to continue/.test(await terminal
 const lockedByDotnetWatch = async () => {
     await screenshotFailure(win);
     // the whole terminal (the rows on the screen end with the build's summary)
-    await win.locator('.terminal-wrapper.active .xterm-screen').first().click().catch(() => {});
-    await runCommand(win, 'Terminal: Select All').catch(() => {});
-    await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
-    const all = await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '');
+    const all = await terminalBuffer(app, win);
     // MSBuild breaks a long line at the console's width: the last 40 lines as they are, then the errors joined into one line each
     const lines = all.split(/\r?\n/);
     console.log(`      the terminal's last lines:\n${lines.slice(-40).map(line => `        ${line}`).join('\n')}`);

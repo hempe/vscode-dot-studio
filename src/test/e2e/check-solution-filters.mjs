@@ -15,7 +15,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, expandPath, rowByName, rowInfo, rows, settle, check, part, contextMenu,
-    pickQuick, answerFileDialog, modal, terminalText, editorTabs, quickInput, runCommand, clearToasts, screenshotFailure, waitForToast, toasts,
+    pickQuick, answerFileDialog, modal, terminalBuffer, terminalText, editorTabs, quickInput, runCommand, clearToasts, screenshotFailure, waitForToast, toasts,
 } from './lib.mjs';
 import { logText, cursorOnName } from './lib-refactor.mjs';
 
@@ -113,13 +113,8 @@ try {
         // Everything the terminal showed while polling: on Windows the build output scrolls the command line out of view quickly
         let text = '';
         await until(async () => { text += ' ' + (await terminalText(win)).replace(/\n/g, ''); return /dotnet(\.exe)? build[^\n]*\.slnf/i.test(text); }, 60);
-        if (!/dotnet(\.exe)? build[^\n]*\.slnf/i.test(text)) {
-            // Not seen while polling: the command line is at the top of the terminal's scrollback
-            await palette('Terminal: Scroll to Top');
-            const seen = async () => text + ' ' + (await terminalText(win)).replace(/\n/g, '');
-            await until(async () => /dotnet(\.exe)? build[^\n]*\.slnf/i.test(await seen()), 5);
-            text = await seen();
-        }
+        // Not seen while polling: the command line is in the terminal's scrollback
+        if (!/dotnet(\.exe)? build[^\n]*\.slnf/i.test(text)) text += ' ' + (await terminalBuffer(app, win)).replace(/\n/g, '');
         check('the build task builds a .slnf', /dotnet(\.exe)? build[^\n]*\.slnf/i.test(text), text.slice(0, 600));
         // The build itself runs on in the terminal; nothing below needs its result
     });

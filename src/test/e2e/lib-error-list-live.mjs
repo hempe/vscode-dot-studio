@@ -6,7 +6,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part, terminalText, closeActiveEditor, appFramework } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, settle, check, expandPath, rowByName, runCommand, pickQuick, part, terminalBuffer, terminalText, closeActiveEditor, appFramework } from './lib.mjs';
 import { waitForCSharp } from './lib-refactor.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -179,16 +179,8 @@ export async function errorListLiveTasks(csharp) {
         // #70: the whole terminal, not only its rows on the screen (the warnings have scrolled out of them by now, which made the
         // capture empty on Windows): Select All and Copy, as a person would. A line the terminal wraps itself comes back as one line,
         // a line break in the output stays one
-        const copied = await terminalBuffer();
-        if (copied) output = copied;
+        output = await terminalBuffer(app, win);
         return written() !== before;
-    };
-    const terminalBuffer = async () => {
-        await app.evaluate(({ clipboard }) => clipboard.writeText('')).catch(() => {});
-        await win.locator('.terminal-wrapper.active .xterm-screen').first().click({ timeout: 5000 }).catch(() => {});
-        await runCommand(win, 'Terminal: Select All').catch(() => {});
-        await runCommand(win, 'Terminal: Copy Selection').catch(() => {});
-        return (await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '')).replace(/\r\n/g, '\n');
     };
     const ctrlShiftB = async () => {
         await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});

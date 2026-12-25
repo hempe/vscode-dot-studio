@@ -35,7 +35,7 @@ export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActive
 // axe-core in a webview's frame (accessibility)
 export { AXE_TAGS, runAxe } from './lib/axe.mjs';
 // Terminals
-export { DOTNET_IN_TERMINAL, terminalText } from './lib/terminal.mjs';
+export { DOTNET_IN_TERMINAL, terminalBuffer, terminalText } from './lib/terminal.mjs';
 // The checks' Ctrl shortcuts spelled for macOS (Cmd there)
 export { key, mac } from './keys.mjs';
 // Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs

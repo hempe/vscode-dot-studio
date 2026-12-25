@@ -28,7 +28,7 @@ import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from
 import { arch, platform } from 'node:process';
 import { delimiter, join } from 'node:path';
 import {
-    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, clearToasts, terminalText, isolateHome, sh, settle, part, check, runCommand,
+    prepareFixture, launch, openSolutionExplorer, expandPath, contextMenu, menuLabels, findFrame, modal, clearToasts, terminalBuffer, terminalText, isolateHome, sh, settle, part, check, runCommand,
     DOTNET_IN_TERMINAL, samePath, editorTabs, waitForToast,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
@@ -59,6 +59,9 @@ try {
     const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 2; i++) { if (await fn()) return true; await win.waitForTimeout(500); } return false; };
     /** The terminal text on one line: long commands wrap */
     const terminal = async () => (await terminalText(win)).replace(/\s*\n\s*/g, '');
+    /** The terminal's whole buffer on one line, scrollback included: for a command line that the command's output (EF's SQL log on
+     *  Windows) has scrolled out of the visible rows. Read once the task has ended */
+    const wholeTerminal = async () => (await terminalBuffer(app, win)).replace(/\s*\n\s*/g, '');
     /**
      * Records the terminal from now on (read every 300 ms, so a command line that scrolls out of the visible rows under a long output
      * stays); the returned function stops and gives the rows seen, without any whitespace: a row that wraps at a space loses it
@@ -182,7 +185,7 @@ try {
         check('Run closes the form', await closed('Add Migration: Shop\\.Data', 120));
         check('the library\'s migration files appear', await until(() => !!migrationFile('Inventory', 'Shop.Data'), 180), JSON.stringify(migrations('Shop.Data')));
         await until(taskEnded, 60);
-        const text = (await terminal()).replace(/\s+/g, '');
+        const text = (await wholeTerminal()).replace(/\s+/g, '');
         check('the terminal ran the command line the form showed', text.includes(shown.replace(/^dotnet/, '')) && new RegExp(String.raw`efmigrationsaddInventory--project\S*Shop\.Data\.csproj--startup-project\S*Shop\.Web\.csproj--contextShop\.Data\.InventoryContext`).test(text),
             `${shown}\n${text.slice(-800)}`);
     });
@@ -212,13 +215,14 @@ try {
         check('Enter runs it: the form closes', await closed('Add Migration: Shop\\.Web', 120));
         check('the migration files appear', await until(() => !!migrationFile('Initial') && migrations().some(f => /ShopContextModelSnapshot\.cs$/.test(f)), 180), JSON.stringify(migrations()));
         await until(taskEnded, 60);
-        const text = await terminal();
-        check('the terminal ran dotnet ef migrations add with the project and the context', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
         // Like Visual Studio's Add-Migration (#157): the new migration opens, not its Designer file
         await checkEventually('the new migration opens in the editor (the active tab), not its .Designer.cs',
             async () => (await win.locator('.editor-group-container.active .tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim(),
             tab => tab === migrationFile('Initial'), { timeout: 30000 });
         check('no tab of the Designer file', !(await editorTabs(win)).some(t => /\.Designer\.cs$/.test(t)), JSON.stringify(await editorTabs(win)));
+        // read after the tab checks: reading the whole buffer focuses the terminal
+        const text = await wholeTerminal();
+        check('the terminal ran dotnet ef migrations add with the project and the context', new RegExp(String.raw`${DOTNET_IN_TERMINAL} ef migrations add Initial --project \S*Shop\.Web\.csproj --context Shop\.Web\.ShopContext`).test(text), text.slice(-800));
 
         const again = await openForm('Shop.Web', 'Add Migration...', 'Add Migration');
         await contextsListed(again);
@@ -399,7 +403,7 @@ try {
         const applied = async () => { const list = await efList(); return Array.isArray(list) ? list.filter(m => m.applied).map(m => m.name) : []; };
         check('forward: the database is at AddStock', await until(async () => (await applied()).length === 3, 180), JSON.stringify(await efList()).slice(0, 800));
         await until(taskEnded, 60);
-        const text = await terminal();
+        const text = await wholeTerminal();
         check('in the terminal: dotnet ef database update <migration>', new RegExp(`${DOTNET_IN_TERMINAL} ef database update ${migrationId('AddStock')} --project`).test(text), text.slice(-800));
 
         // Back: asks; Cancel does nothing and the form stays
@@ -413,7 +417,8 @@ try {
         await question?.press('Cancel');
         await win.waitForTimeout(5000); // deliberate: Cancel must run NO update; it would show within this
         check('Cancel does nothing (still at AddStock)', (await applied()).length === 3, JSON.stringify(await efList()).slice(0, 800));
-        check('and no update to Initial ran', !new RegExp(`database update ${migrationId('Initial')}`).test(await terminal()), (await terminal()).slice(-600));
+        const whole = await wholeTerminal();
+        check('and no update to Initial ran', !new RegExp(`database update ${migrationId('Initial')}`).test(whole), whole.slice(-600));
         check('the form stays open', !!await findFrame(win, /Update Database: Shop\.Web/, 5));
         await back.getByRole('button', { name: 'Cancel', exact: true }).click();
     });
