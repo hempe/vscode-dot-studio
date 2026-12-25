@@ -1,10 +1,12 @@
 // Any MSBuild project in the solution shows with its files and can be built (vscode-solution-explorer's #327): the tree of
 // src/__fixtures__/any-project-types (a .sqlproj, an .esproj, a .shproj and a .dcproj), from a .sln and a .slnx
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -20,12 +22,12 @@ jest.mock('vscode', () => {
         window: { showErrorMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -42,7 +44,7 @@ describe.each(['AnyProjectTypes.sln', 'AnyProjectTypes.slnx'])('other project ty
 
     beforeEach(async () => {
         // No MSBuild in unit tests: every evaluation fails, as it does for the shared project on Linux (Visual Studio's targets)
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'any-project-types-')));
         fs.cpSync(fixture, dir, { recursive: true });
         // Build output and npm's packages never show
@@ -58,7 +60,7 @@ describe.each(['AnyProjectTypes.sln', 'AnyProjectTypes.slnx'])('other project ty
             }
         }
     });
-    afterEach(() => { solution.dispose(); fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { solution.dispose(); fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     const projectNodes = async () => ((await SolutionTreeService.buildSolutionTree(solution))[0].children ?? []) as ProjectNode[];
     const rootNames = async (projectFile: string) => {
@@ -106,7 +108,7 @@ describe.each(['AnyProjectTypes.sln', 'AnyProjectTypes.slnx'])('other project ty
     });
 
     it('without an MSBuild evaluation the tree shows the files in the project\'s folder and the node says so', async () => {
-        jest.spyOn(ProjectItemsService.instance, 'failed').mockImplementation(projectPath => projectPath.endsWith('.dcproj'));
+        vi.spyOn(ProjectItemsService.instance, 'failed').mockImplementation(projectPath => projectPath.endsWith('.dcproj'));
         expect(await rootNames('Compose/docker-compose.dcproj')).toContain('docker-compose.yml');
         const nodes = await projectNodes();
         expect(nodes.find(node => node.name === 'docker-compose')?.filesFromDisk).toBe(true);
@@ -121,8 +123,8 @@ describe.each(['sln', 'slnx'])('a project MSBuild cannot read, next to the .%s',
     let solution: Solution;
 
     beforeEach(async () => {
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
-        jest.spyOn(ProjectItemsService.instance, 'failed').mockReturnValue(true);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'failed').mockReturnValue(true);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'root-dcproj-')));
         fs.cpSync(fixture, dir, { recursive: true });
         for (const file of ['docker-compose.dcproj', 'docker-compose.yml', 'docker-compose.override.yml']) {
@@ -147,7 +149,7 @@ describe.each(['sln', 'slnx'])('a project MSBuild cannot read, next to the .%s',
             }
         }
     });
-    afterEach(() => { solution.dispose(); fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { solution.dispose(); fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     /** The names under the project node, nested files included */
     const tree = async (projectFile: string) => {

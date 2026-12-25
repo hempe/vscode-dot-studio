@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- An SDK-style .NET Framework data-access project with EF6 migrations (#206): EntityFramework comes in through Company.Business
+       (which brings Company.Dal, which depends on EntityFramework); there is no PackageReference to it here. The migrations' resources
+       need EmbeddedResourceUseDependentUponConvention, set here already: the extension leaves the file alone. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <EmbeddedResourceUseDependentUponConvention>true</EmbeddedResourceUseDependentUponConvention>
+    <NoWarn>$(NoWarn);NU1901;NU1902;NU1903</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Company.Business" Version="2.1.0" />
+  </ItemGroup>
+
+</Project>

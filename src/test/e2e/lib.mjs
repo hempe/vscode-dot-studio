@@ -17,8 +17,10 @@ export { check, part, samePath, screenshotFailure } from './lib/report.mjs';
 // The copies a check works in (the Contoso sample, a fixture) and .sln files for them
 export { prepareFixture, prepareWorkspace, toSln, writeSln } from './lib/workspace.mjs';
 // Starting VS Code with a throwaway profile, the C# and Mono Debug extensions, installing extensions
-export { extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
-// VS Code and the extension in Chinese
+export { editorCli, extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
+// VS Code's IPC socket in the profile folder, too long on macOS for a long work folder name
+export { checkIpcHandleLength, mainSocketPath } from './lib/ipcHandle.mjs';
+// VS Code and the extension in another display language (Chinese, German...)
 export { chinese, displayLanguage, translations, uiLanguage, zh } from './lib/language.mjs';
 // Commands and servers outside VS Code
 export { runAndFetch, sh, startServer } from './lib/processes.mjs';
@@ -31,14 +33,14 @@ export { contextMenu, contextMenuOn, menuLabels, openContextMenu, pickMenu, rena
 // Dragging rows
 export { dragRow, effectsOver, printDragLog, recordDragEvents, startRowDrag, takeDragEvents } from './lib/drag.mjs';
 // The palette, Quick Open, quick picks, input boxes, the file dialog, notifications, dialogs, editor tabs, webview frames
-export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, modal, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForToast } from './lib/workbench.mjs';
+export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, focusInWebview, freeFocus, modal, openFileByName, openQuickInput, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForNotification, waitForToast } from './lib/workbench.mjs';
 // axe-core in a webview's frame (accessibility)
 export { AXE_TAGS, runAxe } from './lib/axe.mjs';
 // Terminals
-export { DOTNET_IN_TERMINAL, terminalText } from './lib/terminal.mjs';
+export { DOTNET_IN_TERMINAL, terminalBuffer, terminalText } from './lib/terminal.mjs';
 // The checks' Ctrl shortcuts spelled for macOS (Cmd there)
 export { key, mac } from './keys.mjs';
 // Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs
 export { readText, waitForFileContent, waitForJsonFile } from './files.mjs';
 // Which .NET the apps target (PW_TFM): frameworks.mjs
-export { appFramework, sampleFramework, sdkFramework, retarget, templateFramework } from './frameworks.mjs';
+export { appFramework, appFrameworkMajor, sdkFramework, retarget, templateFramework } from './frameworks.mjs';

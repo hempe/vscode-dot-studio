@@ -116,6 +116,21 @@ export const refactorings = feature(async ctx => {
 // Solution Explorer actions that are rarely used
 export const codeCleanup = () => import(/* webpackChunkName: "code-cleanup" */ '../services/code/codeCleanup/codeCleanup');
 export const activeFileCleanup = () => import(/* webpackChunkName: "code-cleanup" */ '../services/code/codeCleanup/activeFileCleanup');
+/** Remove Unused References...: the analysis in our server extension and its dialog */
+export const removeUnusedReferences = feature(async ctx => {
+    const { findUnusedReferences } = await import(/* webpackChunkName: "unused-references" */ '../services/references/removeUnusedReferences');
+    const { UnusedReferencesPanel } = await import(/* webpackChunkName: "unused-references" */ '../webview/providers/UnusedReferencesPanel');
+    return {
+        run: async (projectPath: string) => {
+            const rows = await findUnusedReferences(projectPath);
+            if (rows) {
+                UnusedReferencesPanel.show(ctx, projectPath, rows);
+            }
+        },
+    };
+});
+/** Edit > Paste Special > Paste JSON / XML As Classes */
+export const pasteAsClasses = () => import(/* webpackChunkName: "paste-as-classes" */ '../services/code/pasteAsClasses/pasteAsClasses');
 export const syncNamespaces = () => import(/* webpackChunkName: "sync-namespaces" */ '../services/code/namespaceSync/runSyncNamespaces');
 /** Entity Framework > <command>...: the form of each command, and Run */
 export const efForm = () => import(/* webpackChunkName: "entity-framework" */ '../webview/providers/EfFormPanel');
@@ -127,6 +142,8 @@ export const openApiReferences = () => import(/* webpackChunkName: "service-refe
 /** Add Service Reference > OpenAPI and Configure OpenAPI Reference...: Visual Studio's OpenAPI dialog */
 export const openApiForm = () => import(/* webpackChunkName: "service-references" */ '../webview/providers/OpenApiReferencePanel');
 export const convertToCentralPackages = () => import(/* webpackChunkName: "convert-cpm" */ '../services/nuget/convertToCentralCommand');
+/** Move Shared Packages to Directory.Build.props... on the solution */
+export const sharedPackages = () => import(/* webpackChunkName: "shared-packages" */ '../services/nuget/sharedPackagesCommand');
 export const attach = () => import(/* webpackChunkName: "attach" */ '../services/debug/attach/attachToProcess');
 /** Exception Settings: the window, its rows' context menu, and Break When Thrown / Don't Break on This Type from an exception stop */
 export const exceptionSettings = feature(async ctx => {
@@ -139,7 +156,16 @@ export const exceptionSettings = feature(async ctx => {
         deleteTypes: (row: Parameters<typeof ExceptionSettingsPanel.deleteTypes>[0]) => ExceptionSettingsPanel.deleteTypes(row),
     };
 });
+/** Report Issue...: collects the versions and the log for a new GitHub issue */
+export const issueReporter = feature(async ctx => {
+    const { reportIssue } = await import(/* webpackChunkName: "report-issue" */ '../services/support/reportIssueCommand');
+    return { report: (options?: { title?: string; description?: string }) => reportIssue(ctx.extension, options ?? {}) };
+});
 export const hotReload = () => import(/* webpackChunkName: "hot-reload" */ '../services/debug/hotReload/startWithHotReload');
+/** Select .NET SDK...: the solution's global.json (#176) */
+export const selectSdk = () => import(/* webpackChunkName: "select-sdk" */ '../services/build/sdk/selectSdk');
+/** F5 and Ctrl+F5 on a single .cs file, a file-based app (#170) */
+export const fileBasedApp = () => import(/* webpackChunkName: "file-based-app" */ '../services/debug/fileBasedApp/startFile');
 
 /** The NuGet services behind the manager (also the tree's "newer version" notes) */
 export const nugetManagerService = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/nugetManagerService');
@@ -147,8 +173,14 @@ export const nugetManagerService = () => import(/* webpackChunkName: "nuget" */ 
 export const nugetEditor = () => import(/* webpackChunkName: "nuget" */ '../webview/providers/NuGetCustomEditorProvider');
 /** The configured package sources and the feeds' client */
 export const packageBrowse = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/packageBrowseService');
+/** Move NuGet Feed Passwords to Secret Storage..., Remove NuGet Feed Tokens from Secret Storage... (#160) */
+export const feedTokenCommands = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/feedTokenCommands');
 /** Install, update, uninstall (also Remove on a package in the tree) */
 export const centralPackageOperations = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/centralPackageOperations');
+/** Update to Latest Version on a package in the tree */
+export const updateToLatest = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/updateToLatest');
+/** Add Package... on a project's Packages node */
+export const addPackage = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/addPackage');
 /** NuGet in project files (completion, hover, outdated versions underlined): loaded with the first project file in an editor */
 export const projectFileNuGet = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/projectFileNuGet');
 /** The .resx editor */

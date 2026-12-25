@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { repo, prepareFixture, findFrame, modal, toasts, check, runCommand, screenshotFailure } from './lib.mjs';
+import { repo, prepareFixture, findFrame, modal, toasts, check, runCommand, screenshotFailure, waitForToast } from './lib.mjs';
 
 /** A copy of src/__fixtures__/refactorings in the temp folder, restored (the language server loads the projects faster) */
 export function prepareRefactorings(settings = {}, files = {}) {
@@ -33,10 +33,12 @@ export function logText(ws, namePart, { latest = false } = {}) {
 /** Waits until the C# language server of this start of VS Code has loaded the solution (its log says so); true when it did */
 export async function waitForCSharp(ws, win, seconds = 240) {
     for (let i = 0; i < seconds; i++) {
-        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载".
+        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载",
+        // German "(Neu-)Laden von ... abgeschlossen", Spanish "Carga completada (re)de", Brazilian Portuguese "(Re)carregamento concluído"
+        // (Microsoft.CodeAnalysis.LanguageServer.resources.dll of each language).
         // Only this start's log: a start before in the same profile (chinese() starts VS Code once to register the language pack, the
         // second start of check-refactorings-chinese.mjs) has the line already, and the check went on before the server had loaded
-        if (/Completed \(re\)load|项目的\(重新\)加载/.test(logText(ws, 'C#', { latest: true }))) return true;
+        if (/Completed \(re\)load|项目的\(重新\)加载|\(Neu-\)Laden von .* abgeschlossen|Carga completada \(re\)de|\(Re\)carregamento concluído/.test(logText(ws, 'C#', { latest: true }))) return true;
         await win.waitForTimeout(1000);
     }
     return false;
@@ -320,6 +322,18 @@ export const openedUrls = app => app.evaluate(() => globalThis.__shinobiOpened ?
 const OURS = /^(Extract superclass|Extract class|Extract members to partial class|Pull members up|Use base type where possible)/;
 const SERVER_OWN = /^Extract (interface|base class)\.\.\./;
 
+/** Report Issue... after its start (English or Chinese): replaces the home folder with ~ when it asks, then answers the review message
+ *  with Open Issue on GitHub (the report itself is checked by check-report-issue.mjs) */
+export async function sendReviewedReport(win) {
+    const ask = await modal(win, 30);
+    if (ask) await ask.press(ask.buttons.find(label => label.includes('~')) ?? 'Replace with ~');
+    const review = await waitForToast(win, /Review the report in the editor|请在编辑器中检查报告/, 30);
+    check('Report Issue shows the report to review before it is sent', !!review);
+    if (!review) return;
+    await review.hover();
+    await review.getByRole('button', { name: /^(Open Issue on GitHub|在 GitHub 上打开问题)$/ }).click();
+}
+
 /** With an extension of extensionWithoutRefactorings: the first Ctrl+. on a class lists the server's own refactorings and none of ours,
  *  the warning `warning` (a RegExp of its text in the display language) shows once, naming the C# extension and its version, and its
  *  button `report` ("Report Issue" or its translation) opens a new GitHub issue with that version. The URL is taken from VS Code's
@@ -362,6 +376,8 @@ export async function checkUnavailableWarning(app, win, ws, { warning, report, f
     if (warnings.length > 0) {
         await centre.first().hover();
         await centre.first().getByRole('button', { name: report }).click();
+        // Report Issue... (shinobi.reportIssue): the home folder question (when the report names it), then the review in an editor
+        await sendReviewedReport(win);
         // VS Code asks before it opens a website that is not a trusted domain: the question names the address
         const ask = await modal(win, 10);
         const asked = ask ? decodeURIComponent(ask.text) : '';

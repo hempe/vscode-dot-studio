@@ -1,10 +1,12 @@
-jest.mock('vscode', () => ({
-    window: { createOutputChannel: jest.fn(() => ({ appendLine: jest.fn(), show: jest.fn() })) },
+vi.mock('vscode', () => ({
+    window: { createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })) },
     workspace: { workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
     ProgressLocation: { Notification: 15 },
-    EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+    EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -34,7 +36,7 @@ describe('OpenAPI references', () => {
         projectPath = path.join(dir, 'Client.csproj');
         fs.writeFileSync(projectPath, csproj);
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     /** The evaluation MSBuild would give for the project file as it is now */
     const evaluate = () => {
@@ -98,7 +100,7 @@ describe('OpenAPI references', () => {
         test('from a file in the project: no download, no SourceUri; outside: linked into OpenAPIs', async () => {
             fs.mkdirSync(path.join(dir, 'Specs'));
             fs.writeFileSync(path.join(dir, 'Specs', 'local.json'), spec());
-            const download = jest.fn();
+            const download = vi.fn();
             const { fake } = host({ download });
             expect(await addOpenApiReference(projectPath, { kind: 'file', value: path.join(dir, 'Specs', 'local.json') }, DEFAULT_OPENAPI_SETTINGS, fake)).toEqual({ ok: true });
             fs.mkdirSync(path.join(root, 'api'));

@@ -1,4 +1,6 @@
 // Add Service Reference > OpenAPI and Configure OpenAPI Reference on the host: the form's messages (ready, browse, save, cancel)
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,15 +10,15 @@ type Listener = (value: any) => any;
 interface FakePanel {
     title: string;
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     disposed: boolean;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
-const mockShowOpenDialog = jest.fn();
+const mockShowOpenDialog = vi.fn();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -29,7 +31,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 disposed: false,
                 get webview() {
                     if (panel.disposed) {
@@ -51,16 +53,16 @@ jest.mock('vscode', () => ({
         joinPath: (base: { fsPath: string }, ...parts: string[]) => ({ fsPath: [base.fsPath, ...parts].join('/') }),
     },
     ViewColumn: { Active: -1 },
-}), { virtual: true });
+}));
 
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
     PanelWebview: { getHtmlForWebview: () => '<html></html>' },
 }));
 
-const mockAdd = jest.fn();
-const mockConfigure = jest.fn();
-const mockInit = jest.fn();
-jest.mock('../../../../services/openapi/openApiReferenceService', () => ({
+const mockAdd = vi.fn();
+const mockConfigure = vi.fn();
+const mockInit = vi.fn();
+vi.mock('../../../../services/openapi/openApiReferenceService', () => ({
     addOpenApiReference: (...args: unknown[]) => mockAdd(...args),
     configureOpenApiReference: (...args: unknown[]) => mockConfigure(...args),
     openApiFormInit: (...args: unknown[]) => mockInit(...args),
@@ -77,7 +79,7 @@ describe('OpenAPI form (host)', () => {
 
     beforeEach(() => {
         mockPanels.length = 0;
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'openapi-form-')));
         projectPath = path.join(root, 'My-Client.csproj');
         fs.writeFileSync(projectPath, '<Project Sdk="Microsoft.NET.Sdk"></Project>');

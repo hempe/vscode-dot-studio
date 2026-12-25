@@ -1,19 +1,21 @@
 // Unload Project / Reload Project on several selected projects: all of them at once, as in Visual Studio
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     TabInputText: class { },
     window: { showWarningMessage: async () => undefined, showErrorMessage: async () => undefined, tabGroups: { all: [] } },
     workspace: { fs: {}, textDocuments: [] },
     Uri: { file: (p: string) => ({ fsPath: p }) },
     l10n: { t: (message: string) => message },
-}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({
+}));
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln', projects: new Map() }) },
 }));
-const setUnloadedMany = jest.fn(async () => undefined);
+const setUnloadedMany = vi.hoisted(() => (vi.fn(async () => undefined)));
 const mockUnloaded = new Set<string>();
-jest.mock('../../../../services/solution/unloadedProjects', () => ({
+vi.mock('../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { setUnloadedMany, isUnloaded: (_solution: string, project: string) => mockUnloaded.has(project) },
 }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleMultiAction, multiSelectActions } from '../../../../services/solution/actions/multiSelect';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';

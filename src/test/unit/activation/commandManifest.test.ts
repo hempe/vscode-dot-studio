@@ -1,13 +1,15 @@
 // package.json's commands are generated from the features' declarations (src/activation/contributions/*.manifest.ts) by
 // `npm run generate:manifest`, the way core/contextMenus.ts generates the Solution Explorer's (`npm run generate:menus`).
+import { describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 import { applyCommandContributions, buildCommandNls, commandManifest } from '../../../activation/contributions/commandManifest';
 
-jest.mock('vscode', () => ({ commands: { registerCommand: () => ({ dispose: () => undefined }) } }), { virtual: true });
+vi.mock('vscode', () => ({ commands: { registerCommand: () => ({ dispose: () => undefined }) } }));
 
-// After the mock: the registry's modules import vscode
-const { featureCommands } = require('../../../activation/contributions') as typeof import('../../../activation/contributions');
+// After the mock (vi.mock is hoisted above the imports): the registry's modules import vscode
+import { featureCommands } from '../../../activation/contributions';
 
 const root = path.join(__dirname, '../../../..');
 const readJson = (file: string) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -69,5 +71,20 @@ describe('the command manifest', () => {
             ? command in (featureCommands[feature] ?? {}) || !fs.readFileSync(path.join(root, declaration.registeredIn), 'utf8').includes(`'${command}'`)
             : !(command in (featureCommands[feature] ?? {})));
         expect(unregistered.map(entry => entry.command)).toEqual([]);
+    });
+});
+
+describe('the Command Palette', () => {
+    // A palette entry reads "<category>: <title>": without one, Start Debugging stood next to VS Code's own "Debug: Start Debugging" and
+    // the Endpoints Explorer's "Refresh" said nothing about whose it is. A command left out on purpose goes here with the reason.
+    const withoutCategoryOnPurpose: Record<string, string> = {};
+
+    it('every command it shows has a category (the generated ones and those of the manifests)', () => {
+        const hidden = new Set((packageJson.contributes.menus.commandPalette as { command: string; when?: string }[])
+            .filter(entry => entry.when === 'false').map(entry => entry.command));
+        const withoutCategory = (packageJson.contributes.commands as { command: string; category?: string }[])
+            .filter(entry => !hidden.has(entry.command) && !entry.category && !(entry.command in withoutCategoryOnPurpose))
+            .map(entry => entry.command);
+        expect(withoutCategory).toEqual([]);
     });
 });

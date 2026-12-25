@@ -1,10 +1,11 @@
-// Which .NET the checks' apps target (PW_TFM). The sample (scripts/screenshots/sample) and most fixtures are written for net10.0; the
-// checks that write their own app take the SDK's own version where its runtime can be debugged.
+// Which .NET the checks' apps target: appFramework(), the one answer for every check. The sample (scripts/screenshots/sample) and
+// most fixtures are written for net10.0; retarget() (in prepareWorkspace and prepareFixture) moves their copies onto appFramework(),
+// and a check that writes a project, names an output folder (bin/Debug/<tfm>) or asserts a framework uses appFramework() too. Only
+// checks that test an older framework on purpose (net8.0, net48, the older half of a multi-target) name it literally.
 //
-// PW_TFM unset: the sample and the fixtures as written (net10.0); an app a check writes itself (appFramework()): the SDK's own version,
-//   or the newest older runtime when the SDK's runtime can't be debugged (see debuggableRuntime).
-// PW_TFM=sdk: everything on the SDK's own version (`dotnet --version`'s major, e.g. net11.0), the same fallback for the runtime.
-// PW_TFM=net11.0 (any TFM): everything on that framework, without a fallback.
+// PW_TFM unset (or `sdk`): the SDK's own version (`dotnet --version`'s major, e.g. net11.0), or the newest older runtime when the
+//   SDK's runtime can't be debugged (see debuggableRuntime).
+// PW_TFM=net11.0 (any TFM): everything on that framework, without a fallback (CI sets net11.0).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -59,22 +60,17 @@ function sdkFrameworkDebuggable() {
 }
 
 let cached;
-/** The framework of an app a check writes itself (PW_TFM, else the SDK's own where its runtime can be debugged) */
+/** The framework the checks' apps target: PW_TFM, else the SDK's own where its runtime can be debugged */
 export function appFramework() {
     const wanted = process.env.PW_TFM;
     if (wanted && wanted !== 'sdk') return wanted;
     return cached ??= sdkFrameworkDebuggable();
 }
 
-/** The framework the sample and the fixtures get: as written (net10.0) unless PW_TFM is set */
-export function sampleFramework() {
-    return process.env.PW_TFM ? appFramework() : writtenFramework;
-}
-
 const retargeted = /\.(csproj|fsproj|vbproj|props|targets|json|slnx|sln)$/i;
-/** Rewrites net10.0 to sampleFramework() in the project, MSBuild and JSON files below `folder` (launch.json's program paths too) */
+/** Rewrites net10.0 to appFramework() in the project, MSBuild and JSON files below `folder` (launch.json's program paths too) */
 export function retarget(folder) {
-    const tfm = sampleFramework();
+    const tfm = appFramework();
     if (tfm === writtenFramework) return;
     const walk = dir => {
         for (const entry of readdirSync(dir)) {
@@ -88,7 +84,12 @@ export function retarget(folder) {
     walk(folder);
 }
 
-/** ` -f <framework>` for `dotnet new` when PW_TFM is set (templates have their own default otherwise: Aspire's net10.0, Blazor's the SDK's) */
+/** ` -f <framework>` for `dotnet new` (templates have their own default otherwise: Aspire's net10.0, Blazor's the SDK's) */
 export function templateFramework() {
-    return process.env.PW_TFM ? ` -f ${appFramework()}` : '';
+    return ` -f ${appFramework()}`;
+}
+
+/** The major version of appFramework() (11 for net11.0), e.g. for package versions that follow the framework */
+export function appFrameworkMajor() {
+    return Number(/^net(\d+)\./.exec(appFramework())?.[1] ?? 10);
 }

@@ -1,6 +1,6 @@
 const contexts: Record<string, unknown> = {};
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     commands: {
         executeCommand: async (command: string, key: string, value: unknown) => {
             if (command === 'setContext') {
@@ -8,7 +8,9 @@ jest.mock('vscode', () => ({
             }
         },
     },
-}), { virtual: true });
+}));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuildConfiguration, solutionConfigurations, solutionPlatforms } from '../../../../services/build/buildConfiguration';
 import { SolutionFile } from '../../../../types/solution';
@@ -56,7 +58,7 @@ describe('BuildConfiguration', () => {
         listener = BuildConfiguration.onDidChange(configuration => changes.push(configuration));
     });
 
-    afterEach(() => listener.dispose());
+    afterEach(() => { listener.dispose(); });
 
     it('starts on Debug', () => {
         expect(BuildConfiguration.active).toBe('Debug');
@@ -145,7 +147,7 @@ describe('BuildConfiguration platform', () => {
         listener = BuildConfiguration.onDidChange(configuration => changes.push(configuration));
     });
 
-    afterEach(() => listener.dispose());
+    afterEach(() => { listener.dispose(); });
 
     it('starts on Any CPU', () => {
         expect(BuildConfiguration.availablePlatforms).toEqual(['Any CPU']);

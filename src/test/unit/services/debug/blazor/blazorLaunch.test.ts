@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const settings = { values: {} as Record<string, unknown>, updates: [] as unknown[][] };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getConfiguration: () => ({
             inspect: () => settings.values,
@@ -12,7 +13,7 @@ jest.mock('vscode', () => ({
     },
     extensions: { getExtension: () => undefined },
     ConfigurationTarget: { Global: 1, Workspace: 2 },
-}), { virtual: true });
+}));
 
 import { blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, profileUrl, standaloneRunSettings } from '../../../../../services/debug/blazor/blazorLaunch';
 import { LaunchProfile } from '../../../../../services/debug/launch/launchProfiles';
@@ -46,7 +47,7 @@ describe('blazorDebugConfiguration', () => {
             },
         }));
     });
-    afterEach(() => fs.rmSync(projectDir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(projectDir, { recursive: true, force: true }); });
 
     const launch = { name: 'Startup', cwd: '${workspaceFolder}/App', program: '${workspaceFolder}/App/bin/Debug/net10.0/App.dll', console: 'integratedTerminal' };
 

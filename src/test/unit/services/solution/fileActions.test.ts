@@ -1,5 +1,7 @@
 // The file actions of the Solution Explorer (open, delete, reveal, Add Existing Item, new file/folder, copy/cut/paste,
 // Exclude From Project / Include In Project, Remove Link) against real files in a temp folder
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -19,7 +21,7 @@ const ui = {
     noTrash: false,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const nodeFs = require('fs');
     const fsStat = (p: string) => nodeFs.statSync(p);
     return {
@@ -58,11 +60,11 @@ jest.mock('vscode', () => {
         },
         commands: { executeCommand: async (...args: unknown[]) => { ui.commands.push(args); } },
     };
-}, { virtual: true });
+});
 
 /** The projects of the active solution: real project files, MSBuild's evaluation is given per test */
-const solution = { projects: new Map<string, any>(), forceRefreshAllProjects: jest.fn(async () => { }) };
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => solution } }));
+const solution = { projects: new Map<string, any>(), forceRefreshAllProjects: vi.fn(async () => { }) };
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => solution } }));
 
 import {
     clipboard, createFile, createFolder, handleAddExistingItem, handleAddExistingItemAsLink, handleCopy, handleCut, handleDeleteFile, handleItemMembership,
@@ -88,7 +90,7 @@ const folder = (p: string): NodeId => ({ type: 'folder', path: p });
 function addProject(projectPath: string, content: string) {
     fs.mkdirSync(path.dirname(projectPath), { recursive: true });
     fs.writeFileSync(projectPath, content);
-    const project = { name: path.basename(projectPath, '.csproj'), projectPath, reevaluateItems: jest.fn(async () => { }) };
+    const project = { name: path.basename(projectPath, '.csproj'), projectPath, reevaluateItems: vi.fn(async () => { }) };
     solution.projects.set(projectPath, project);
     return project;
 }
@@ -97,7 +99,7 @@ const entry = (fullPath: string, itemType: string, linked = false, virtualPath =
 
 beforeEach(() => {
     // The handlers log their failures; the tests check what the user is shown
-    jest.spyOn(console, 'error').mockImplementation(() => { });
+    vi.spyOn(console, 'error').mockImplementation(() => { });
     Object.assign(ui, { answers: [], warnings: [], errors: [], shown: [], commands: [], trashed: [], openDialog: undefined, quickPick: undefined, quickPickItems: [], noTrash: false });
     dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'file-actions-')));
     solution.projects.clear();
@@ -105,7 +107,7 @@ beforeEach(() => {
     clipboard.current = null;
 });
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -208,7 +210,7 @@ describe('Delete', () => {
             projectPath = at('App', 'App.csproj');
             addProject(projectPath, projectXml('  <ItemGroup>\n    <Compile Include="..\\Shared\\Common.cs" Link="Common.cs" />\n  </ItemGroup>\n'));
             const items = new ProjectItems(path.dirname(projectPath), [entry(shared, 'Compile', true, at('App', 'Common.cs'))]);
-            jest.spyOn(ProjectItemsService.instance, 'get').mockImplementation(p => p === projectPath ? items : undefined);
+            vi.spyOn(ProjectItemsService.instance, 'get').mockImplementation(p => p === projectPath ? items : undefined);
         });
 
         it('is known as linked by the project that links it', () => {
@@ -244,7 +246,7 @@ describe('Remove from Project on a missing file (Visual Studio: the item with a 
         const projectPath = at('App', 'App.csproj');
         const project = addProject(projectPath, projectXml('  <ItemGroup>\n    <Compile Include="Deleted.cs" />\n    <None Include="Keep.txt" />\n  </ItemGroup>\n'));
         const missing = at('App', 'Deleted.cs');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(new ProjectItems(path.dirname(projectPath), [entry(missing, 'Compile')]));
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(new ProjectItems(path.dirname(projectPath), [entry(missing, 'Compile')]));
         await handleRemoveMissingItem(file(missing, projectPath));
         const xml = fs.readFileSync(projectPath, 'utf8');
         expect(xml).not.toContain('Deleted.cs');
@@ -256,7 +258,7 @@ describe('Remove from Project on a missing file (Visual Studio: the item with a 
         const projectPath = at('App', 'App.csproj');
         addProject(projectPath, projectXml('  <ItemGroup>\n    <Compile Include="Gen\\*.cs" />\n  </ItemGroup>\n'));
         const missing = at('App', 'Gen', 'Deleted.cs');
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(new ProjectItems(path.dirname(projectPath), [entry(missing, 'Compile')]));
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(new ProjectItems(path.dirname(projectPath), [entry(missing, 'Compile')]));
         await handleRemoveMissingItem(file(missing, projectPath));
         expect(ui.warnings).toEqual(['Deleted.cs is not an item of its own in App.csproj: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.']);
     });
@@ -277,7 +279,7 @@ describe('Remove Link', () => {
     };
     const evaluatedAsLinked = (...projectPaths: string[]) => {
         const evaluated = new Map(projectPaths.map(p => [p, new ProjectItems(path.dirname(p), [entry(shared, 'Compile', true, path.join(path.dirname(p), 'Common.cs'))])]));
-        jest.spyOn(ProjectItemsService.instance, 'get').mockImplementation(p => evaluated.get(p));
+        vi.spyOn(ProjectItemsService.instance, 'get').mockImplementation(p => evaluated.get(p));
     };
 
     it('says so when the file is not linked by any project', async () => {
@@ -553,7 +555,7 @@ describe('Exclude From Project and Include In Project', () => {
 
     /** MSBuild's evaluation before and after the edit */
     const evaluations = (...results: (ProjectItems | undefined)[]) => {
-        const spy = jest.spyOn(ProjectItemsService.instance, 'evaluate');
+        const spy = vi.spyOn(ProjectItemsService.instance, 'evaluate');
         for (const result of results) { spy.mockResolvedValueOnce(result); }
         return spy;
     };

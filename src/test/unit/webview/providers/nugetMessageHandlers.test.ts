@@ -1,62 +1,64 @@
 // The NuGet manager's requests on the host: data for the tabs, search, install, uninstall, update, consolidate, icons
-const mockWindow = {
-    withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-    showInformationMessage: jest.fn(),
-    showWarningMessage: jest.fn(),
-    showErrorMessage: jest.fn(),
-};
-jest.mock('vscode', () => ({ window: mockWindow, ProgressLocation: { Notification: 15 } }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => true } }));
-const mockSolution: { active: unknown; folder: unknown } = { active: undefined, folder: undefined };
-jest.mock('../../../../services/solution/solutionService', () => ({
-    SolutionService: { getActiveSolution: () => mockSolution.active, discoverAndInitializeSolution: jest.fn() },
+const mockWindow = vi.hoisted(() => ({
+    withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+    showInformationMessage: vi.fn(),
+    showWarningMessage: vi.fn(),
+    showErrorMessage: vi.fn(),
 }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => mockSolution.folder }));
-jest.mock('../../../../services/nuget/nugetManagerService', () => ({
+vi.mock('vscode', () => ({ window: mockWindow, ProgressLocation: { Notification: 15 } }));
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => true } }));
+const mockSolution: { active: unknown; folder: unknown } = { active: undefined, folder: undefined };
+vi.mock('../../../../services/solution/solutionService', () => ({
+    SolutionService: { getActiveSolution: () => mockSolution.active, discoverAndInitializeSolution: vi.fn() },
+}));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => mockSolution.folder }));
+vi.mock('../../../../services/nuget/nugetManagerService', () => ({
     NuGetManagerService: {
-        getSolutionNuGetData: jest.fn(), getProjectNuGetData: jest.fn(), searchPackages: jest.fn(), packageIcon: jest.fn(), packageReadme: jest.fn(),
+        getSolutionNuGetData: vi.fn(), getProjectNuGetData: vi.fn(), searchPackages: vi.fn(), packageIcon: vi.fn(), packageReadme: vi.fn(),
     },
 }));
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
-    changePackageVersions: jest.fn(), consolidatePackages: jest.fn(), uninstallPackages: jest.fn(),
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
+    changePackageVersions: vi.fn(), consolidatePackages: vi.fn(), uninstallPackages: vi.fn(),
 }));
-jest.mock('../../../../services/nuget/sourceManagement', () => ({
-    ...jest.requireActual('../../../../services/nuget/sourceManagement'),
-    listManagedSources: jest.fn(async () => { throw new Error('no dotnet'); }),
-    setSourceEnabled: jest.fn(async () => { throw new Error('locked config'); }),
+vi.mock('../../../../services/nuget/sourceManagement', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/nuget/sourceManagement')>('../../../../services/nuget/sourceManagement')),
+    listManagedSources: vi.fn(async () => { throw new Error('no dotnet'); }),
+    setSourceEnabled: vi.fn(async () => { throw new Error('locked config'); })
 }));
+
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { SolutionService } from '../../../../services/solution/solutionService';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { changePackageVersions, consolidatePackages, uninstallPackages } from '../../../../services/nuget/centralPackageOperations';
 import {
-    ensureActiveSolution, getNuGetData, getPackageIcon, getPackageReadme, handleBulkConsolidatePackages, handleBulkUpdatePackages,
+    cancelOperation, ensureActiveSolution, getNuGetData, getPackageIcon, getPackageReadme, handleBulkConsolidatePackages, handleBulkUpdatePackages,
     handleGetConsolidatePackages, handleInstallPackage, handleSearchPackages, handleSources, handleUninstallPackage,
 } from '../../../../webview/providers/nuget/nugetMessageHandlers';
 
-const manager = NuGetManagerService as unknown as Record<'getSolutionNuGetData' | 'getProjectNuGetData' | 'searchPackages' | 'packageIcon' | 'packageReadme', jest.Mock>;
-const discover = SolutionService.discoverAndInitializeSolution as jest.Mock;
-const change = changePackageVersions as jest.Mock;
-const consolidate = consolidatePackages as jest.Mock;
-const uninstall = uninstallPackages as jest.Mock;
+const manager = NuGetManagerService as unknown as Record<'getSolutionNuGetData' | 'getProjectNuGetData' | 'searchPackages' | 'packageIcon' | 'packageReadme', Mock>;
+const discover = SolutionService.discoverAndInitializeSolution as Mock;
+const change = changePackageVersions as Mock;
+const consolidate = consolidatePackages as Mock;
+const uninstall = uninstallPackages as Mock;
 
 const solution = { type: 'solution' as const, target: '/repo/App.sln' };
 const project = { type: 'project' as const, target: '/repo/App/App.csproj' };
-const host = { update: jest.fn(async () => undefined) };
-let webview: { postMessage: jest.Mock };
+const host = { update: vi.fn(async () => undefined) };
+let webview: { postMessage: Mock };
 const sent = (type: string) => webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.type === type);
 const lastSent = (type: string) => sent(type).slice(-1)[0];
 
 beforeEach(() => {
-    jest.clearAllMocks();
-    webview = { postMessage: jest.fn() };
+    vi.clearAllMocks();
+    webview = { postMessage: vi.fn() };
     mockSolution.active = { solutionPath: '/repo/App.sln' };
     mockSolution.folder = undefined;
     mockWindow.withProgress.mockImplementation((_options: unknown, task: () => Promise<unknown>) => task());
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('ensureActiveSolution', () => {
     it('opens the solution of the workspace when the manager was restored before it', async () => {
@@ -154,9 +156,10 @@ describe('handleGetConsolidatePackages', () => {
 });
 
 describe('handleInstallPackage', () => {
-    const install = (projects: string[] | undefined, extra: object = {}) => ({
-        type: 'installPackage', payload: { package: { id: 'Serilog' }, version: '4.0.0', projects, includePrerelease: false, ...extra },
-    }) as any;
+    const install = (projects: string[] | undefined, extra: object = {}) => (({
+        type: 'installPackage',
+        payload: { package: { id: 'Serilog' }, version: '4.0.0', projects, includePrerelease: false, ...extra }
+    }) as any);
 
     it('refuses an install without a project chosen', async () => {
         await handleInstallPackage(install([]), webview as any, solution, host);
@@ -164,12 +167,19 @@ describe('handleInstallPackage', () => {
         expect(change).not.toHaveBeenCalled();
     });
 
+    it('#116: passes the frameworks of the chosen framework rows', async () => {
+        change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        await handleInstallPackage(install(['/repo/Lib.csproj'], { frameworks: { '/repo/Lib.csproj': ['net10.0'] } }), webview as any, solution, host);
+        expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '4.0.0', projects: ['/repo/Lib.csproj'], frameworks: { '/repo/Lib.csproj': ['net10.0'] } }],
+            'shared', undefined, expect.any(AbortSignal));
+    });
+
     it('installs the version in the chosen projects, tells so, refreshes the manager and ends the loading state', async () => {
         change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
 
         await handleInstallPackage(install(['/repo/A.csproj', '/repo/B.csproj']), webview as any, solution, host);
 
-        expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '4.0.0', projects: ['/repo/A.csproj', '/repo/B.csproj'] }], 'shared');
+        expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '4.0.0', projects: ['/repo/A.csproj', '/repo/B.csproj'] }], 'shared', undefined, expect.any(AbortSignal));
         expect(mockWindow.showInformationMessage).toHaveBeenCalledWith('Successfully installed Serilog@4.0.0 in 2 project(s)');
         expect(host.update).toHaveBeenCalledWith(webview, solution, false);
         expect(lastSent('installComplete').payload).toEqual({ success: true, packageId: 'Serilog' });
@@ -220,9 +230,10 @@ describe('handleInstallPackage', () => {
 });
 
 describe('handleUninstallPackage', () => {
-    const remove = (projects: string[] | undefined) => ({
-        type: 'uninstallPackage', payload: { package: { id: 'Serilog' }, projects, includePrerelease: true },
-    }) as any;
+    const remove = (projects: string[] | undefined) => (({
+        type: 'uninstallPackage',
+        payload: { package: { id: 'Serilog' }, projects, includePrerelease: true }
+    }) as any);
 
     it('refuses an uninstall without a project chosen', async () => {
         await handleUninstallPackage(remove(undefined), webview as any, solution, host);
@@ -235,11 +246,18 @@ describe('handleUninstallPackage', () => {
 
         await handleUninstallPackage(remove(['/repo/A.csproj', '/repo/B.csproj']), webview as any, solution, host);
 
-        expect(uninstall).toHaveBeenCalledWith('Serilog', ['/repo/A.csproj', '/repo/B.csproj']);
+        expect(uninstall).toHaveBeenCalledWith('Serilog', ['/repo/A.csproj', '/repo/B.csproj'], undefined, expect.any(AbortSignal));
         expect(mockWindow.showInformationMessage).toHaveBeenCalledWith('Successfully uninstalled Serilog from 1 project(s)');
         expect(mockWindow.showErrorMessage).toHaveBeenCalledWith('Failed to uninstall Serilog from 1 project(s). Check logs for details.');
         expect(host.update).toHaveBeenCalledWith(webview, solution, true);
         expect(lastSent('uninstallComplete').payload).toEqual({ success: true, packageId: 'Serilog' });
+    });
+
+    it('#116: passes the frameworks of the chosen framework rows', async () => {
+        uninstall.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        await handleUninstallPackage({ ...remove(['/repo/Lib.csproj']), payload: { ...remove(['/repo/Lib.csproj']).payload, frameworks: { '/repo/Lib.csproj': ['net8.0'] } } },
+            webview as any, solution, host);
+        expect(uninstall).toHaveBeenCalledWith('Serilog', ['/repo/Lib.csproj'], undefined, expect.any(AbortSignal), { '/repo/Lib.csproj': ['net8.0'] });
     });
 
     it('says why the uninstall failed when the result says', async () => {
@@ -264,7 +282,10 @@ describe('handleUninstallPackage', () => {
 });
 
 describe('handleBulkUpdatePackages', () => {
-    const update = (packages: unknown[], includePrerelease = false) => ({ type: 'bulkUpdatePackages', payload: { packages, includePrerelease } }) as any;
+    const update = (packages: unknown[], includePrerelease = false) => (({
+        type: 'bulkUpdatePackages',
+        payload: { packages, includePrerelease }
+    }) as any);
     const serilog = { id: 'Serilog', versions: ['3.0.0', '4.0.0', '5.0.0-beta'], projects: [{ path: '/repo/A.csproj' }, { path: '/repo/B.csproj' }] };
 
     it('warns when no package is chosen', async () => {
@@ -278,7 +299,7 @@ describe('handleBulkUpdatePackages', () => {
 
         await handleBulkUpdatePackages(update([serilog, { id: 'NoVersions', versions: [], projects: [{ path: '/repo/A.csproj' }] }]), webview as any, solution, host);
 
-        expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '4.0.0', projects: ['/repo/A.csproj', '/repo/B.csproj'] }]);
+        expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '4.0.0', projects: ['/repo/A.csproj', '/repo/B.csproj'] }], 'shared', undefined, expect.any(AbortSignal));
         expect(mockWindow.showInformationMessage).toHaveBeenCalledWith('Successfully updated 1 packages');
         expect(host.update).toHaveBeenCalled();
         expect(lastSent('bulkUpdateComplete').payload).toEqual({ success: true });
@@ -287,7 +308,7 @@ describe('handleBulkUpdatePackages', () => {
     it('takes a prerelease when prereleases are shown, and only the open project in a project manager', async () => {
         change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
         await handleBulkUpdatePackages(update([serilog], true), webview as any, project, host);
-        expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '5.0.0-beta', projects: ['/repo/App/App.csproj'] }]);
+        expect(change).toHaveBeenCalledWith([{ id: 'Serilog', version: '5.0.0-beta', projects: ['/repo/App/App.csproj'] }], 'shared', undefined, expect.any(AbortSignal));
     });
 
     it('skips a project whose version is blocked ([3.0.0]) and keeps a range\'s project inside it, as Visual Studio offers', async () => {
@@ -304,13 +325,46 @@ describe('handleBulkUpdatePackages', () => {
         expect(change).toHaveBeenCalledWith([
             { id: 'Serilog', version: '3.5.0', projects: ['/repo/B.csproj'] },
             { id: 'Serilog', version: '4.0.0', projects: ['/repo/C.csproj'] },
-        ]);
+        ], 'shared', undefined, expect.any(AbortSignal));
+    });
+
+    // #171: Update Patch / Update Minor take the newest version of at most that size, per project from the version it writes
+    it('with a size, each project goes to the newest version of at most that size, and one without such an update is left out', async () => {
+        change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        const inProject = (path: string, currentVersion: string) => ({ path, packages: [{ id: 'Serilog', currentVersion }] });
+        const mixed = {
+            id: 'Serilog', currentVersion: '3.0.0', versions: ['3.0.0', '3.0.2', '3.1.0', '3.1.4', '4.0.0'],
+            projects: [inProject('/repo/A.csproj', '3.0.0'), inProject('/repo/B.csproj', '3.1.0'), inProject('/repo/C.csproj', '4.0.0')],
+        };
+        const sized = (size: string) => (({
+            type: 'bulkUpdatePackages',
+            payload: { packages: [mixed], includePrerelease: false, size }
+        }) as any);
+
+        await handleBulkUpdatePackages(sized('patch'), webview as any, solution, host);
+        expect(change).toHaveBeenLastCalledWith([
+            { id: 'Serilog', version: '3.0.2', projects: ['/repo/A.csproj'] },
+            { id: 'Serilog', version: '3.1.4', projects: ['/repo/B.csproj'] },
+        ], 'shared', undefined, expect.any(AbortSignal));
+
+        await handleBulkUpdatePackages(sized('minor'), webview as any, solution, host);
+        expect(change).toHaveBeenLastCalledWith([{ id: 'Serilog', version: '3.1.4', projects: ['/repo/A.csproj', '/repo/B.csproj'] }], 'shared', undefined, expect.any(AbortSignal));
+    });
+
+    it('#116: a project that references the package per framework: each framework\'s version on its own, a blocked one stays', async () => {
+        change.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
+        const rows = [{ frameworks: ['net48'], version: '[3.0.0]' }, { frameworks: ['net8.0'], version: '3.0.0' }, { frameworks: ['net10.0'], version: '3.5.0' }, { frameworks: ['net9.0'] }];
+        const lib = { path: '/repo/Lib.csproj', packages: [{ id: 'Serilog', currentVersion: '[3.0.0]', frameworkRows: rows }] };
+        await handleBulkUpdatePackages(update([{ ...serilog, projects: [lib, { path: '/repo/A.csproj' }] }]), webview as any, solution, host);
+        expect(change).toHaveBeenCalledWith([
+            { id: 'Serilog', version: '4.0.0', projects: ['/repo/Lib.csproj', '/repo/A.csproj'], frameworks: { '/repo/Lib.csproj': ['net8.0', 'net10.0'] } },
+        ], 'shared', undefined, expect.any(AbortSignal));
     });
 
     it('in a project manager the package\'s own version counts: blocked, it is not updated', async () => {
         change.mockResolvedValue({ cancelled: false, results: [] });
         await handleBulkUpdatePackages(update([{ ...serilog, currentVersion: '[3.0.0]' }]), webview as any, project, host);
-        expect(change).toHaveBeenCalledWith([]);
+        expect(change).toHaveBeenCalledWith([], 'shared', undefined, expect.any(AbortSignal));
     });
 
     it('tells when some or all updates failed', async () => {
@@ -347,10 +401,13 @@ describe('handleBulkUpdatePackages', () => {
 });
 
 describe('handleBulkConsolidatePackages', () => {
-    const consolidateCmd = (packages: unknown[], includePrerelease = false) => ({ type: 'bulkConsolidatePackages', payload: { packages, includePrerelease } }) as any;
+    const consolidateCmd = (packages: unknown[], includePrerelease = false) => (({
+        type: 'bulkConsolidatePackages',
+        payload: { packages, includePrerelease }
+    }) as any);
     const serilog = { id: 'Serilog', currentVersion: '3.0.0', versions: ['3.0.0', '4.0.0', '5.0.0-rc.1'] };
 
-    beforeEach(() => manager.getSolutionNuGetData.mockResolvedValue({ consolidatePackages: [] }));
+    beforeEach(() => { manager.getSolutionNuGetData.mockResolvedValue({ consolidatePackages: [] }); });
 
     it('warns when no package is chosen', async () => {
         await handleBulkConsolidatePackages(consolidateCmd([]), webview as any, solution, host);
@@ -369,7 +426,7 @@ describe('handleBulkConsolidatePackages', () => {
 
         await handleBulkConsolidatePackages(consolidateCmd([serilog, { id: 'Local', currentVersion: '1.2.0', versions: [] }]), webview as any, solution, host);
 
-        expect(consolidate).toHaveBeenCalledWith([{ id: 'Serilog', version: '4.0.0' }, { id: 'Local', version: '1.2.0' }]);
+        expect(consolidate).toHaveBeenCalledWith([{ id: 'Serilog', version: '4.0.0' }, { id: 'Local', version: '1.2.0' }], undefined, expect.any(AbortSignal));
         expect(mockWindow.showInformationMessage).toHaveBeenCalledWith('Successfully consolidated 2 packages');
         expect(sent('consolidatePackages')).toHaveLength(1);
         expect(host.update).toHaveBeenCalled();
@@ -379,7 +436,7 @@ describe('handleBulkConsolidatePackages', () => {
     it('takes a prerelease when prereleases are shown', async () => {
         consolidate.mockResolvedValue({ cancelled: false, results: [{ success: true }] });
         await handleBulkConsolidatePackages(consolidateCmd([serilog], true), webview as any, solution, host);
-        expect(consolidate).toHaveBeenCalledWith([{ id: 'Serilog', version: '5.0.0-rc.1' }]);
+        expect(consolidate).toHaveBeenCalledWith([{ id: 'Serilog', version: '5.0.0-rc.1' }], undefined, expect.any(AbortSignal));
     });
 
     it('tells when some or all failed', async () => {
@@ -444,5 +501,87 @@ describe('handleSources', () => {
     it('answers with the problem and an empty list when changing a source fails and the list cannot be read', async () => {
         await handleSources({ type: 'setSourceEnabled', payload: { name: 'Company', enabled: true } } as any, webview as any);
         expect(lastSent('packageSources').payload).toEqual({ sources: [], error: 'locked config' });
+    });
+});
+
+// #198: an install, update, uninstall or consolidation can be cancelled: in its progress notification or in the manager
+describe('Cancel of a package operation', () => {
+    const install = { type: 'installPackage', payload: { package: { id: 'Serilog' }, version: '4.0.0', projects: ['/repo/A.csproj'], includePrerelease: false } } as any;
+    /** withProgress as VS Code runs it: a token whose Cancel the test presses */
+    const progressWithCancel = () => {
+        const listeners: (() => void)[] = [];
+        mockWindow.withProgress.mockImplementation(((_options: unknown, task: (progress: unknown, token: unknown) => Promise<unknown>) =>
+            task({}, { onCancellationRequested: (listener: () => void) => { listeners.push(listener); return { dispose: () => undefined }; } })) as any);
+        return () => listeners.forEach(listener => listener());
+    };
+    /** Until the operation runs and listens for its Cancel (a polling wait with a deadline) */
+    const running = async (operation: Mock, calls = 1) => {
+        const deadline = Date.now() + 5000;
+        while (operation.mock.calls.length < calls && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 5));
+        }
+        expect(operation.mock.calls.length).toBeGreaterThanOrEqual(calls);
+    };
+    /** changePackageVersions that waits for its signal (a restore on a feed that never answers) and then says it stopped */
+    const waitsForCancel = (operation: Mock) => operation.mockImplementation((...args: unknown[]) => new Promise(resolve => {
+        const signal = args.find(arg => arg instanceof AbortSignal) as AbortSignal;
+        signal.addEventListener('abort', () => resolve({ cancelled: true, stopped: true, results: [] }));
+    }));
+
+    it('the progress notification of an install has Cancel; Cancel stops it, says so and shows the lists as they are', async () => {
+        const press = progressWithCancel();
+        waitsForCancel(change);
+
+        const done = handleInstallPackage(install, webview as any, solution, host);
+        await running(change);
+        expect(mockWindow.withProgress.mock.calls[0][0]).toEqual({ location: 15, title: 'Installing Serilog...', cancellable: true });
+        press();
+        await done;
+
+        expect(mockWindow.showInformationMessage).toHaveBeenCalledWith('Installing Serilog was cancelled; the project files are as they were.');
+        expect(mockWindow.showErrorMessage).not.toHaveBeenCalled();
+        expect(host.update).toHaveBeenCalledWith(webview, solution, false);
+        expect(lastSent('installComplete').payload).toEqual({ success: false, packageId: 'Serilog', cancelled: true });
+    });
+
+    it('the manager\'s Cancel stops the operation it runs', async () => {
+        waitsForCancel(change);
+        const done = handleInstallPackage(install, webview as any, solution, host);
+        await running(change);
+
+        cancelOperation(webview);
+        await done;
+
+        expect(mockWindow.showInformationMessage).toHaveBeenCalledWith('Installing Serilog was cancelled; the project files are as they were.');
+        // Nothing runs any more: another Cancel does nothing
+        expect(() => cancelOperation(webview)).not.toThrow();
+    });
+
+    it('an update, an uninstall and a consolidation say they were cancelled', async () => {
+        waitsForCancel(change);
+        waitsForCancel(uninstall);
+        waitsForCancel(consolidate);
+        const update = handleBulkUpdatePackages({ type: 'bulkUpdatePackages', payload: { packages: [{ id: 'Serilog', currentVersion: '3.0.0', versions: ['4.0.0'], projects: [{ path: '/repo/A.csproj' }] }], includePrerelease: false } } as any, webview as any, solution, host);
+        await running(change);
+        cancelOperation(webview);
+        await update;
+        const removal = handleUninstallPackage({ type: 'uninstallPackage', payload: { package: { id: 'Serilog' }, projects: ['/repo/A.csproj'], includePrerelease: false } } as any, webview as any, solution, host);
+        await running(uninstall);
+        cancelOperation(webview);
+        await removal;
+        manager.getSolutionNuGetData.mockResolvedValue({ consolidatePackages: [] });
+        const consolidation = handleBulkConsolidatePackages({ type: 'bulkConsolidatePackages', payload: { packages: [{ id: 'Serilog', currentVersion: '3.0.0', versions: ['4.0.0'] }], includePrerelease: false } } as any, webview as any, solution, host);
+        await running(consolidate);
+        cancelOperation(webview);
+        await consolidation;
+
+        expect(mockWindow.showInformationMessage.mock.calls.map(call => call[0])).toEqual([
+            'The update was cancelled; the project files are as they were.',
+            'Uninstalling Serilog was cancelled; the project files are as they were.',
+            'Consolidating was cancelled; the project files are as they were.',
+        ]);
+        expect(lastSent('bulkUpdateComplete').payload).toEqual({ success: false, cancelled: true });
+        expect(lastSent('uninstallComplete').payload).toEqual({ success: false, packageId: 'Serilog', cancelled: true });
+        expect(lastSent('bulkConsolidateComplete').payload).toMatchObject({ success: false, cancelled: true });
     });
 });

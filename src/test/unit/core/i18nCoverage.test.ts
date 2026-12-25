@@ -4,7 +4,7 @@ import * as path from 'path';
 const root = path.join(__dirname, '../../../..');
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 const json = (file: string): Record<string, string> => JSON.parse(read(file)) as Record<string, string>;
-const { LANGUAGES } = require(path.join(root, 'scripts/languages.js')) as { LANGUAGES: { code: string; name: string; languagePack: string }[] };
+const { LANGUAGES } = require(path.join(root, 'scripts/languages.js')) as { LANGUAGES: { code: string; name: string; languagePack: string; tour?: string; sameAsEnglish?: string[] }[] };
 const codes = LANGUAGES.map(language => language.code);
 
 function sourceFiles(dir: string): string[] {
@@ -35,6 +35,14 @@ describe('the list of languages (scripts/languages.js)', () => {
         const onDisk = (dir: string, pattern: RegExp) => fs.readdirSync(path.join(root, dir)).flatMap(name => pattern.exec(name)?.[1] ?? []);
         expect(onDisk('.', /^package\.nls\.(.+)\.json$/).sort()).toEqual([...codes].sort());
         expect(onDisk('l10n', /^bundle\.l10n\.(.+)\.json$/).sort()).toEqual([...codes].sort());
+    });
+
+    test('each language has its tour in the chain (a side tour made by languageTour(code)), in a lane', () => {
+        const side = path.join('src', 'test', 'e2e', 'chain', 'side');
+        const tours = fs.readdirSync(path.join(root, side)).flatMap(name => /languageTour\('([^']+)'\)/.exec(read(path.join(side, name)))?.[1] ?? []);
+        expect(tours.sort()).toEqual([...codes].sort());
+        const lanes = read('src/test/e2e/chain/lanes.json');
+        expect(LANGUAGES.filter(language => !/^S-[a-z-]+$/.test(language.tour ?? '') || !lanes.includes(`${language.tour}`)).map(language => language.code)).toEqual([]);
     });
 });
 

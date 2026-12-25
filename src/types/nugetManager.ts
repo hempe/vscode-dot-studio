@@ -46,7 +46,9 @@ export declare type SearchPackagesCmd = {
 
 /** Asks for the vulnerabilities and deprecations of the installed packages (the answer takes a while: it asks the feeds) */
 export declare type GetPackageAdvisoriesCmd = {
-    readonly type: 'getPackageAdvisories'
+    readonly type: 'getPackageAdvisories',
+    /** Only what was read last time, if anything, at once; no new read (it asks the feeds, which the lists are still asking, #211) */
+    readonly payload?: { readonly lastReadOnly?: boolean },
 }
 
 /** The Sources tab (setting `shinobi.nuget.packageSources`): list, add, remove, enable and disable package sources */
@@ -59,6 +61,11 @@ export declare type RemoveSourceCmd = { readonly type: 'removeSource', readonly 
 export declare type SetSourceEnabledCmd = { readonly type: 'setSourceEnabled', readonly payload: { readonly name: string, readonly enabled: boolean } }
 /** Browse... next to the address: a folder picker on the host (answered with `sourceFolderPicked`) */
 export declare type PickSourceFolderCmd = { readonly type: 'pickSourceFolder' }
+/** Move Passwords to Secret Storage... (#160): runs the command of that name (it asks which passwords) */
+export declare type MoveTokensToSecretStorageCmd = { readonly type: 'moveTokensToSecretStorage' }
+
+/** Cancel while an install, update, uninstall or consolidation runs (#198): dotnet is stopped, the files are put back */
+export declare type CancelOperationCmd = { readonly type: 'cancelOperation' }
 
 /** The refresh button: the caches of the feeds are dropped and everything is read again */
 export declare type RefreshNuGetCmd = {
@@ -80,6 +87,8 @@ export declare type InstallPackageCmd = {
          * other projects), `project` writes a VersionOverride ("Set for this project only"); see centralPackagePlan
          */
         readonly versionScope?: 'shared' | 'project'
+        /** A multi-targeted project chosen by framework rows (#116): by project path, the frameworks whose references change */
+        readonly frameworks?: Readonly<Record<string, readonly string[]>>
     }
 }
 
@@ -89,6 +98,8 @@ export declare type UnInstallPackageCmd = {
         readonly package: LocalNuGetPackage,
         readonly projects: string[],
         readonly includePrerelease: boolean
+        /** A multi-targeted project chosen by framework rows (#116): by project path, the frameworks whose references go */
+        readonly frameworks?: Readonly<Record<string, readonly string[]>>
     }
 }
 
@@ -97,6 +108,8 @@ export declare type BulkUpdatePackagesCmd = {
     readonly payload: {
         readonly packages: LocalNuGetPackage[]
         readonly includePrerelease: boolean,
+        /** Update Patch / Update Minor (#171): the newest version of at most that size; none (Update Selected, Update All) is the newest */
+        readonly size?: 'patch' | 'minor' | 'major',
     }
 }
 
@@ -124,13 +137,26 @@ export declare type GetDependencyPathsCmd = {
     }
 }
 
+/** How to fix a vulnerable transitive package (#172): the packages that bring it and the versions of them that fix it */
+export declare type FindVulnerabilityFixCmd = {
+    readonly type: 'findVulnerabilityFix',
+    readonly payload: {
+        readonly packageId: string,
+        /** The versions in use that are vulnerable */
+        readonly versions: string[],
+        /** The projects to look at (the manager's projects that get the package) */
+        readonly projectPaths: string[],
+    }
+}
+
 /** The NuGet manager's Sources tab (one handler takes them all) */
 export declare type NuGetSourcesCmd =
     GetSourcesCmd |
     AddSourceCmd |
     RemoveSourceCmd |
     SetSourceEnabledCmd |
-    PickSourceFolderCmd;
+    PickSourceFolderCmd |
+    MoveTokensToSecretStorageCmd;
 
 /** What the NuGet manager's webview sends (`NuGetCustomEditorProvider` handles every type) */
 export declare type NuGetBackendCmd =
@@ -144,7 +170,9 @@ export declare type NuGetBackendCmd =
     BulkConsolidatePackagesCmd |
     GetConsolidatePackagesCmd |
     GetDependencyPathsCmd |
+    FindVulnerabilityFixCmd |
     RefreshNuGetCmd |
+    CancelOperationCmd |
     GetPackageAdvisoriesCmd |
     NuGetSourcesCmd;
 
@@ -162,21 +190,32 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     installPackage: {
         payload: is.object<InstallPackageCmd['payload']>({
             package: isPackage, projects: is.array(is.string), version: is.string, includePrerelease: is.boolean,
-            versionScope: is.optional(is.literal('shared', 'project')),
+            versionScope: is.optional(is.literal('shared', 'project')), frameworks: is.optional(is.record(is.array(is.string))),
         }),
     },
-    uninstallPackage: { payload: is.object<UnInstallPackageCmd['payload']>({ package: isPackage, projects: is.array(is.string), includePrerelease: is.boolean }) },
-    bulkUpdatePackages: { payload: is.object<BulkUpdatePackagesCmd['payload']>({ packages: is.array(isPackage), includePrerelease: is.boolean }) },
+    uninstallPackage: {
+        payload: is.object<UnInstallPackageCmd['payload']>({
+            package: isPackage, projects: is.array(is.string), includePrerelease: is.boolean, frameworks: is.optional(is.record(is.array(is.string))),
+        }),
+    },
+    bulkUpdatePackages: {
+        payload: is.object<BulkUpdatePackagesCmd['payload']>({ packages: is.array(isPackage), includePrerelease: is.boolean, size: is.optional(is.literal('patch', 'minor', 'major')) }),
+    },
     bulkConsolidatePackages: { payload: is.object<BulkConsolidatePackagesCmd['payload']>({ packages: is.array(isPackage), includePrerelease: is.boolean }) },
     getConsolidatePackages: prerelease,
     getDependencyPaths: { payload: is.object<GetDependencyPathsCmd['payload']>({ projectPath: is.string, packageId: is.string }) },
+    findVulnerabilityFix: {
+        payload: is.object<FindVulnerabilityFixCmd['payload']>({ packageId: is.string, versions: is.array(is.string), projectPaths: is.array(is.string) }),
+    },
     refreshNuGet: prerelease,
-    getPackageAdvisories: {},
+    cancelOperation: {},
+    getPackageAdvisories: { payload: is.optional(is.object<NonNullable<GetPackageAdvisoriesCmd['payload']>>({ lastReadOnly: is.optional(is.boolean) })) },
     getSources: {},
     addSource: { payload: is.object<AddSourceCmd['payload']>({ name: is.string, url: is.string, location: is.optional(is.literal('user', 'solution')) }) },
     removeSource: { payload: is.object<RemoveSourceCmd['payload']>({ name: is.string }) },
     setSourceEnabled: { payload: is.object<SetSourceEnabledCmd['payload']>({ name: is.string, enabled: is.boolean }) },
     pickSourceFolder: {},
+    moveTokensToSecretStorage: {},
 };
 
 // What the page is sent
@@ -202,12 +241,17 @@ export interface NuGetViewData {
     readonly projectPath?: string | null;
     /** The enabled package sources, for the source dropdown of Browse */
     readonly sources?: readonly { readonly name: string }[];
-    /** With the setting `shinobi.nuget.packageSources`: Package Source Mapping (patterns by source name), empty without one */
+    /** Package Source Mapping (patterns by source name), empty without one: the details note names the mapped sources or says none is (NU1100) */
     readonly sourceMapping?: SourceMapping;
     /** The setting `shinobi.nuget.packageSources` is on: the Sources tab shows */
     readonly manageSources?: boolean;
     /** The data of the last time while the new is worked out: shown, but nothing can be changed yet */
     readonly stale?: boolean;
+    /**
+     * The lists of the project files, sent before the feeds answered (#199): this many sources are still being asked. The installed
+     * packages are listed (their details and newer versions follow), Updates is not known yet; the complete lists come without it
+     */
+    readonly feedsPending?: number;
     /** The enabled sources whose last request failed while the lists were read (a feed down, slow, refusing): the lists may lack their versions */
     readonly sourceProblems?: readonly { readonly source: string; readonly problem: string }[];
 }
@@ -272,6 +316,8 @@ export declare type InstallCompleteCmd = {
     readonly type: 'installComplete',
     readonly payload: {
         readonly success: boolean,
+        /** Ended by Cancel (#198): the files are as they were; the live region says so */
+        readonly cancelled?: boolean,
         readonly packageId: string
     }
 }
@@ -280,6 +326,8 @@ export declare type UninstallCompleteCmd = {
     readonly type: 'uninstallComplete',
     readonly payload: {
         readonly success: boolean,
+        /** Ended by Cancel (#198): the files are as they were; the live region says so */
+        readonly cancelled?: boolean,
         readonly packageId: string
     }
 }
@@ -288,6 +336,8 @@ export declare type BulkUpdateCompleteCmd = {
     readonly type: 'bulkUpdateComplete',
     readonly payload: {
         readonly success: boolean,
+        /** Ended by Cancel (#198): the files are as they were; the live region says so */
+        readonly cancelled?: boolean,
         readonly error?: string
     }
 }
@@ -296,6 +346,8 @@ export declare type BulkConsolidateCompleteCmd = {
     readonly type: 'bulkConsolidateComplete',
     readonly payload: {
         readonly success: boolean,
+        /** Ended by Cancel (#198): the files are as they were; the live region says so */
+        readonly cancelled?: boolean,
         readonly error?: string
     }
 }
@@ -328,6 +380,22 @@ export declare type DependencyPathsCmd = {
     }
 }
 
+/** The fix of a vulnerable transitive package (#172) */
+export interface VulnerabilityFixResult {
+    readonly packageId: string;
+    /** Each top-level package that brings it: the lowest version that fixes it (none when no version does) and the projects to update */
+    readonly parents: readonly { readonly parentId: string; readonly fromVersion: string; readonly toVersion?: string; readonly projects: readonly string[] }[];
+    /** The lowest newer version without a known vulnerability: what a direct reference pins (Visual Studio's way) */
+    readonly directVersion?: string;
+    /** The projects whose last restore resolved a vulnerable version through other packages */
+    readonly projects: readonly string[];
+}
+
+export declare type VulnerabilityFixCmd = {
+    readonly type: 'vulnerabilityFix',
+    readonly payload: VulnerabilityFixResult,
+}
+
 /** What the NuGet manager's webview is sent */
 export declare type NuGetUiCmd =
     ErrorCmd |
@@ -342,6 +410,7 @@ export declare type NuGetUiCmd =
     PackageIconCmd |
     PackageReadmeCmd |
     DependencyPathsCmd |
+    VulnerabilityFixCmd |
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
     TransitiveDetailsCmd |

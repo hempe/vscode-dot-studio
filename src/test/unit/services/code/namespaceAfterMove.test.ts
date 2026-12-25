@@ -1,4 +1,6 @@
 // The namespace question after a move: one per move (drop, Paste, folder rename), only for files that do not match
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,7 +14,7 @@ const ui = {
     notices: [] as string[],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -52,7 +54,7 @@ jest.mock('vscode', () => {
         commands: { executeCommand: async () => undefined },
         extensions: { getExtension: (id: string) => (ui.csharp && id === 'muhammad-sammy.csharp' ? {} : undefined) },
     };
-}, { virtual: true });
+});
 
 import { namespaceChangesAfterMove, updateNamespacesAfterMove } from '../../../../services/code/namespaceAfterMove';
 import { SolutionService } from '../../../../services/solution/solutionService';
@@ -134,7 +136,7 @@ describe('namespaces after a move', () => {
     test('the language server gets one deadline for the whole move to learn of the moved files (#42)', async () => {
         const folder = movedFolder();
         ui.answers = ['Update All'];
-        const update = jest.spyOn(NamespaceService, 'updateNamespaceViaRename');
+        const update = vi.spyOn(NamespaceService, 'updateNamespaceViaRename');
         const before = Date.now();
         try {
             await updateNamespacesAfterMove([folder], 'Moved');

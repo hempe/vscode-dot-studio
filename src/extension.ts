@@ -9,6 +9,8 @@ import { solutionPathSpeller } from './services/solution/solutionPathSpeller';
 import { activeSolutionFiles } from './services/diagnostics/solutionFiles';
 import { IconThemeService } from './services/shared/iconThemeService';
 import { DotnetTaskProvider, DOTNET_TASK_TYPE } from './services/build/dotnetTaskProvider';
+import { registerFastUpToDate } from './services/build/upToDate/fastUpToDate';
+import { registerLanguageServerRestoreWait } from './services/build/languageServerRestore';
 import { ErrorListViewProvider, ERROR_LIST_VIEW } from './webview/providers/ErrorListViewProvider';
 import { ErrorListStatusBar } from './services/diagnostics/errorListStatusBar';
 import { ERROR_LIST_COMMAND_PREFIX } from './core/contextMenus';
@@ -17,21 +19,28 @@ import { registerNativeContextMenuCommands } from './webview/providers/nativeCon
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
 import { logger as loggerFn } from './core/logger';
+import { checkDotnetSdk, SdkDebugConfigurationProvider } from './services/shared/dotnetSdkCheck';
+import { STARTUP_DEBUG_TYPES } from './services/debug/launch/startupBuild';
+import { NoCSharpDebugConfigurationProvider } from './services/debug/run/noCSharpDebugger';
 import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
+import { registerNewSourceFilesForLanguageServer } from './services/shared/languageServerNewFiles';
 import { registerNetcoredbgCheck } from './services/debug/run/netcoredbgCheck';
 import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
+import { reportRejectedAfterFailedBuild } from './services/nuget/feedAuth';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { reportPacked } from './services/build/pack';
 import { UnloadedProjects } from './services/solution/unloadedProjects';
 import { UnloadedVisibility } from './services/solution/unloadedVisibility';
 import { offerToolRestore } from './services/tools/toolRestoreOffer';
+import { vscodeWindowsTargetingDeps, WindowsTargetingOffer } from './services/project/windowsTargetingOffer';
 import { registerRenameSync } from './services/code/renameSync';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
 import { dotnetFound } from './services/shared/dotnetPresence';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
+import { registerFileBasedAppContext } from './services/debug/fileBasedApp/fileBasedAppContext';
 import { ExceptionBreakpoints } from './services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import { EditorConfigHint } from './services/code/editorConfigHint';
 import { initAspireHints, showMissingCliAfterFailedBuild } from './services/debug/aspire/aspireHints';
@@ -60,7 +69,7 @@ import { registerTreeNodeContributors } from './activation/contributions/treeNod
 import { registerWatchers } from './activation/watchers';
 import { registerSolutionExplorerLocation } from './activation/solutionExplorerLocation';
 import { registerStartup } from './activation/startup';
-import { registerNuGet } from './activation/nuget';
+import { registerFeedSecrets, registerNuGet } from './activation/nuget';
 import { BuildConfiguration } from './services/build/buildConfiguration';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 
@@ -92,10 +101,14 @@ export function activate(context: vscode.ExtensionContext) {
 
     // Not in a folder without .NET (an .xml or .http file activates us anywhere): with the first .NET file or C# document (#144)
     checkCSharpExtensionWhenDotnet(context);
+    // Windows: C# files created or deleted on disk join or leave their project in the C# language server (it misses them there)
+    registerNewSourceFilesForLanguageServer(context);
     // The Open VSX C# extension's debugger without the execute permission (its macOS builds, #192): says why F5 can't start, offers Fix It
     registerNetcoredbgCheck(context);
     initDevCertCheck(context);
     registerInlineValues(context);
+    // F5 and Ctrl+F5 in the editor of a file-based app (a .cs file of no project, #170) start that file
+    registerFileBasedAppContext(context, () => SolutionService.getActiveSolution()?.projects.keys() ?? [], listener => SolutionService.onDidChangeActiveSolution(listener));
     // Exception Settings: applied to every .NET debug session; the window loads on first use (features.exceptionSettings)
     ExceptionBreakpoints.register(context);
     // .http files and Endpoints Explorer: their code loads with the first .http file or when the view opens (import() in entry.ts)
@@ -103,6 +116,8 @@ export function activate(context: vscode.ExtensionContext) {
     registerEndpointsExplorer(context);
     new EditorConfigHint().register(context);
     initAspireHints(context);
+    // Feed tokens kept in Secret Storage, for the dotnet processes, terminals and tasks of this window (#160)
+    registerFeedSecrets(context);
 
     // The workspace folder a file belongs to (multi-root workspaces)
     const rootOf = (filePath: string) => workspaceFolderOf(filePath)?.uri.fsPath;
@@ -129,6 +144,15 @@ export function activate(context: vscode.ExtensionContext) {
         solutionParseListener?.dispose();
         solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
+    // A solution opened: say when its folder has no usable .NET SDK (none in PATH, or not the one its global.json asks for)
+    let sdkCheckedFor: string | undefined;
+    context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+        if (solutionPath && solutionPath !== sdkCheckedFor) {
+            sdkCheckedFor = solutionPath;
+            checkDotnetSdk(path.dirname(solutionPath)).catch(error => logger.error('Checking the .NET SDK failed:', error));
+        }
+    }));
 
     const frameworkDropdownService = new FrameworkDropdownService();
 
@@ -186,6 +210,35 @@ export function activate(context: vscode.ExtensionContext) {
             void offerToolRestore(path.dirname(solutionPath)).catch(error => logger.warn('Could not check the .NET tools:', error));
         }
     }));
+
+    // Linux and macOS: WPF and Windows Forms projects build only with EnableWindowsTargeting (NETSDK1100); say so and offer to add it
+    const windowsTargeting = new WindowsTargetingOffer(vscodeWindowsTargetingDeps(context.workspaceState));
+    const checkWindowsTargeting = () => {
+        const solution = SolutionService.getActiveSolution();
+        if (solution && process.platform !== 'win32') {
+            void windowsTargeting.checkProjects([...solution.projects.keys()]).catch(error => logger.warn('Could not check for Windows projects:', error));
+        }
+    };
+    let windowsTargetingParse: vscode.Disposable | undefined;
+    const watchSolutionForWindowsTargeting = () => {
+        windowsTargetingParse?.dispose();
+        windowsTargetingParse = SolutionService.getActiveSolution()?.onDidParse(checkWindowsTargeting);
+        checkWindowsTargeting();
+    };
+    // The solution may be open already (the Solution Explorer opens it while the activation goes on)
+    watchSolutionForWindowsTargeting();
+    context.subscriptions.push(
+        SolutionService.onDidChangeActiveSolution(watchSolutionForWindowsTargeting),
+        { dispose: () => windowsTargetingParse?.dispose() },        // A build's NETSDK1100 is on the SDK's targets file (source files are passed over: the language server's are many and frequent)
+        vscode.languages.onDidChangeDiagnostics(event => {
+            const files = event.uris.filter(uri => uri.scheme === 'file' && !/\.(cs|vb|fsi?|fsx|razor|cshtml|xaml)$/i.test(uri.fsPath));
+            if (process.platform !== 'win32' && files.length > 0) {
+                void windowsTargeting.diagnosticsChanged(files.map(uri => [uri, vscode.languages.getDiagnostics(uri)] as const),
+                    [...SolutionService.getActiveSolution()?.projects.keys() ?? []])
+                    .catch(error => logger.warn('Could not offer Windows targeting:', error));
+            }
+        })
+    );
 
     // Asks for a review rarely and late (14 days, 5 days of use, twice at most), in the store this editor installs from
     const ratingPrompt = new RatingPrompt(context.globalState);
@@ -266,6 +319,10 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
+        // Without a C# extension: F5 says which one to install (or enable), Ctrl+F5 runs without a debugger
+        vscode.debug.registerDebugConfigurationProvider('coreclr', new NoCSharpDebugConfigurationProvider(context.globalStorageUri)),
+        // Not started without a usable .NET SDK (the one global.json asks for): says what is missing instead of a build that fails
+        ...STARTUP_DEBUG_TYPES.map(type => vscode.debug.registerDebugConfigurationProvider(type, new SdkDebugConfigurationProvider())),
         // A class library as startup project (#135): F5 and Ctrl+F5 say Visual Studio's message before anything is built (any debug type: clr, mono too)
         vscode.debug.registerDebugConfigurationProvider('*', new NotStartableStartupProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
@@ -307,6 +364,10 @@ export function activate(context: vscode.ExtensionContext) {
             if (solutionPath && event.exitCode !== undefined && event.exitCode !== 0
                 && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild' || task.name === STARTUP_PREBUILD_NO_DEBUG)) {
                 void offerLegacyConfigMove(solutionPath, 'restoreFailed');
+                // A feed that refused the restore (401/403): the message with Enter Token..., as in the NuGet manager
+                void reportRejectedAfterFailedBuild([...SolutionService.getActiveSolution()?.projects.keys() ?? []]);
+                // A restore's NETSDK1100 does not reach the Error List (restore has no problem matcher): look at the projects again
+                checkWindowsTargeting();
             }
             // F5 on an Aspire 17 AppHost without the Aspire CLI: the build fails with ASPIRE009, say what to install
             const startupProject = task.name === 'StartupPreBuild' && event.exitCode ? startupState.project() : null;
@@ -318,6 +379,11 @@ export function activate(context: vscode.ExtensionContext) {
             }
         })
     );
+
+    // Visual Studio's fast up-to-date check: F5 and Build skip a build that has nothing to do (#162)
+    registerFastUpToDate(context);
+    // Builds wait while the C# extension's language server loads or restores the solution (Visual Studio does not build during its restore)
+    registerLanguageServerRestoreWait(context);
 
     // The startup project: what makes its Startup configuration stale, the tree's bold project, the status bar (Visual Studio's start button)
     const startupStatusBar = registerStartup(context.subscriptions, {

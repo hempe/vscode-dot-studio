@@ -1,6 +1,8 @@
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
-}), { virtual: true });
+}));
+
+import { describe, expect, test, vi } from "vitest";
 
 import { isBuildDiagnostic, LiveDiagnostics } from '../../../../services/diagnostics/liveDiagnostics';
 import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
@@ -8,11 +10,25 @@ import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollu
 const Error = 0, Warning = 1, Hint = 3;
 const A = '/repo/Api/A.cs';
 const B = '/repo/Api/B.cs';
-const uri = (fsPath: string) => ({ fsPath, scheme: 'file' }) as any;
+const uri = (fsPath: string) => (({
+    fsPath,
+    scheme: 'file'
+}) as any);
 const build = (line: number, message: string, severity = Error) =>
-    ({ severity, message: `${message} [/repo/Api/Api.csproj]`, source: 'cpp', code: 'CS0103', range: { start: { line } } }) as any;
+    (({
+        severity,
+        message: `${message} [/repo/Api/Api.csproj]`,
+        source: 'cpp',
+        code: 'CS0103',
+        range: { start: { line } }
+    }) as any);
 const live = (line: number, message: string, severity = Error) =>
-    ({ severity, message, code: { value: 'CS0103' }, range: { start: { line } } }) as any;
+    (({
+        severity,
+        message,
+        code: { value: 'CS0103' },
+        range: { start: { line } }
+    }) as any);
 const files = (...paths: string[]) => new Set(paths.map(p => normalizePath(p)));
 const messages = (entries: readonly (readonly [any, readonly any[]])[], path: string) =>
     entries.filter(([u]) => u.fsPath === path).flatMap(([, ds]) => ds.map(d => d.message));
@@ -64,6 +80,35 @@ describe('LiveDiagnostics', () => {
         expect(messages(tracker.update([[uri(A), [build(4, 'e'), build(9, 'gone')]]], files(A), files(A)), A)).toEqual([]);
     });
 
+    test("#204: the server's first, empty or hints-only report on an opened file does not hide the build's warning", () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'w', Warning)]]], files(), files(A));
+        // Opened: one of the server's diagnostic kinds reports nothing yet (VS Code still fires a change), then hints only
+        expect(messages(tracker.update([[uri(A), [build(4, 'w', Warning)]]], files(A), files(A)), A)).toEqual(['w [/repo/Api/Api.csproj]']);
+        expect(messages(tracker.update([[uri(A), [build(4, 'w', Warning), live(2, 'hint', Hint)]]], files(A), files(A)), A))
+            .toEqual(['w [/repo/Api/Api.csproj]', 'hint']);
+        // Its compiler warnings arrive: the live results count
+        expect(messages(tracker.update([[uri(A), [build(4, 'w', Warning), live(2, 'hint', Hint), live(4, 'w', Warning)]]], files(A), files(A)), A))
+            .toEqual(['hint', 'w']);
+    });
+
+    test('#204: an opened file that was edited lists the live results at its next change, also when the server reports nothing (fixed)', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'w', Warning)]]], files(), files(A));
+        expect(messages(tracker.update([[uri(A), [build(4, 'w', Warning)]]], files(A), files(A)), A)).toEqual(['w [/repo/Api/Api.csproj]']);
+        // The warning's line is deleted: the server reports nothing for the file
+        tracker.edited(normalizePath(A));
+        expect(messages(tracker.update([[uri(A), [build(4, 'w', Warning)]]], files(A), files(A)), A)).toEqual([]);
+    });
+
+    test('#204: an edit before closing does not count for the next opening', () => {
+        const tracker = new LiveDiagnostics();
+        tracker.update([[uri(A), [build(4, 'w', Warning)]]], files(A), files(A));
+        tracker.edited(normalizePath(A));
+        tracker.closed(normalizePath(A));
+        expect(messages(tracker.update([[uri(A), [build(4, 'w', Warning)]]], files(A), files(A)), A)).toEqual(['w [/repo/Api/Api.csproj]']);
+    });
+
     test("a change of only the build's diagnostics does not make a file live", () => {
         const tracker = new LiveDiagnostics();
         tracker.update([], files(A), files());
@@ -97,6 +142,7 @@ describe('LiveDiagnostics', () => {
     test('a closed file without live errors lists nothing until the next build', () => {
         const tracker = new LiveDiagnostics();
         tracker.update([[uri(A), [build(4, 'e')]]], files(), files(A));
+        tracker.edited(normalizePath(A));
         tracker.update([[uri(A), [build(4, 'e'), live(5, 'hint', Hint)]]], files(A), files(A));
         tracker.update([[uri(A), [build(4, 'e')]]], files(A), files(A));
         tracker.closed(normalizePath(A));

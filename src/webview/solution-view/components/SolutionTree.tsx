@@ -12,7 +12,6 @@ import { sendToSolutionBackend } from '../../shared/backend';
 import { useHostMessages } from '../../shared/useHostMessages';
 import { canDrop, dropNodeIndex, DropNode, isDraggable } from '../../../core/dropRules';
 import { DiagnosticsHint } from './DiagnosticsHint';
-import { describeMarker } from './TreeNode/diagnosticMarker';
 import { isCopyDrag } from '../../shared/dragCopyKey';
 import { CLIPBOARD_NODE_TYPES } from './clipboardEvents';
 import { t } from '../../shared/i18n';
@@ -748,13 +747,16 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                     onMarkerHover={stable.markerHover}
                 />
             ))}
-            {hint && (
+            {hint && markers?.[hint.nodeId] && (
                 <DiagnosticsHint
                     name={hint.name}
-                    text={markers?.[hint.nodeId] ? describeMarker(markers[hint.nodeId]) : ''}
+                    marker={markers[hint.nodeId]}
                     anchor={hint.anchor}
                     onHover={over => over ? clearTimeout(hintTimer.current) : scheduleHint(() => setHint(undefined), HINT_CLOSE_DELAY_MS)}
-                    onShow={() => { setHint(undefined); handleProjectActionWrapper({ action: 'showDiagnostics', nodeId: hint.nodeId }); }}
+                    onShow={severity => {
+                        setHint(undefined);
+                        handleProjectActionWrapper({ action: 'showDiagnostics', nodeId: hint.nodeId, ...(severity ? { data: { severity } } : {}) });
+                    }}
                 />
             )}
         </div>

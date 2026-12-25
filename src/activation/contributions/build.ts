@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { t } from '../../core/i18n';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
+import { waitForLanguageServerRestore } from '../../services/build/languageServerRestore';
 import * as features from '../../features/loaders';
 import type { CommandContributions, RegistryIds } from './types';
 import type { buildManifest } from './build.manifest';
@@ -12,6 +13,14 @@ export const buildCommands: CommandContributions<RegistryIds<typeof buildManifes
     // The checked entries of the configuration menu; choosing the active configuration again does nothing
     'shinobi.solution.configuration.debug.active': () => () => { },
     'shinobi.solution.configuration.release.active': () => () => { },
+    // Ctrl+Shift+B in a .NET window: VS Code's Run Build Task once the C# extension's restore is done (Visual Studio does not build during its
+    // restore). Here and not in the task provider: VS Code drops a provider's tasks that take longer than 5 s
+    'shinobi.build.runBuildTask': () => async () => {
+        await waitForLanguageServerRestore();
+        await vscode.commands.executeCommand('workbench.action.tasks.build');
+    },
+    // The SDK the solution builds with: global.json (#176)
+    'shinobi.solution.selectSdk': () => async () => (await features.selectSdk()).selectSdk(),
     'shinobi.solution.selectConfiguration': () => async () => {
         const active = BuildConfiguration.active;
         const picked = await vscode.window.showQuickPick(

@@ -4,14 +4,15 @@ import { MessageSchema, is } from './messageSchema';
 
 /** The commands of the Entity Framework submenu that open the form (Reverse Engineer keeps its wizard) */
 export type EfFormCommand = 'addMigration' | 'enableMigrations' | 'removeMigration' | 'updateDatabase' | 'generateScript'
-    | 'listMigrations' | 'bundleMigrations' | 'optimizeDbContext' | 'dropDatabase';
+    | 'listMigrations' | 'bundleMigrations' | 'optimizeDbContext' | 'dropDatabase' | 'checkPendingModelChanges' | 'dbContextInfo';
 
 /** EF Core (`dotnet ef`) or Entity Framework 6 (the `ef6` of the EntityFramework package) */
 export type EfTool = 'core' | 'ef6';
 
-/** The commands each tool has: EF6 has no remove, bundle, compiled model or drop; only EF6 needs Enable Migrations */
+/** The commands each tool has: EF6 has no remove, bundle, compiled model, drop, pending model check or context info; only EF6 needs Enable Migrations */
 export const EF_TOOL_COMMANDS: Readonly<Record<EfTool, readonly EfFormCommand[]>> = {
-    core: ['addMigration', 'removeMigration', 'updateDatabase', 'generateScript', 'listMigrations', 'bundleMigrations', 'optimizeDbContext', 'dropDatabase'],
+    core: ['addMigration', 'removeMigration', 'updateDatabase', 'generateScript', 'listMigrations', 'bundleMigrations', 'optimizeDbContext', 'dropDatabase',
+        'checkPendingModelChanges', 'dbContextInfo'],
     ef6: ['enableMigrations', 'addMigration', 'updateDatabase', 'generateScript', 'listMigrations'],
 };
 

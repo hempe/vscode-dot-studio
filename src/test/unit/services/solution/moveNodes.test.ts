@@ -1,4 +1,6 @@
 // Drag & drop in the extension host: SolutionActionService.moveNodes on a copy of src/__fixtures__/solution-hierarchy
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -10,7 +12,7 @@ const ui = {
     errors: [] as string[],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     // As in namespaceAfterMove.test.ts, plus the warnings
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
@@ -47,11 +49,11 @@ jest.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -94,7 +96,7 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
         ui.questions = [];
         ui.warnings = [];
         ui.errors = [];
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-dnd-')));
         fs.cpSync(fixture, dir, { recursive: true });
         solution = new Solution(at('TestHierarchy.sln'));

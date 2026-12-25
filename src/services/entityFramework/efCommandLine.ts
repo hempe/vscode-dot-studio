@@ -55,6 +55,11 @@ export function efCoreArgs(command: EfFormCommand, values: EfFormValues, extras:
         case 'dropDatabase':
             // `--force`: Run asked first, naming the database
             return ['ef', 'database', 'drop', '--force', ...target];
+        case 'checkPendingModelChanges':
+            // EF Core 8 and later; exit code 1 when the model has changes that no migration has (#175)
+            return ['ef', 'migrations', 'has-pending-model-changes', ...target];
+        case 'dbContextInfo':
+            return ['ef', 'dbcontext', 'info', ...target];
         case 'enableMigrations':
             // EF Core has none (its migrations need no configuration class); the menu offers it on EF6 projects only
             throw new Error('Enable Migrations is an EF6 command');

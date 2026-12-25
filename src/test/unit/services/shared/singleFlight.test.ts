@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import { ConcurrencyLimit, SingleFlight } from '../../../../services/shared/singleFlight';
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chains of the controlled jobs (no timer, no I/O): one macrotask is enough
@@ -29,7 +30,7 @@ describe('SingleFlight', () => {
     test('callers while a run is in progress share it', async () => {
         const flight = new SingleFlight();
         const runner = controlledJob();
-        const done = jest.fn((value: string) => value.toUpperCase());
+        const done = vi.fn((value: string) => value.toUpperCase());
         const first = flight.run('a', runner.job, done);
         const second = flight.run('a', runner.job, done);
         await settle();
@@ -44,7 +45,7 @@ describe('SingleFlight', () => {
     test('100 requests during a run give exactly one re-run, and every caller gets its result', async () => {
         const flight = new SingleFlight();
         const runner = controlledJob();
-        const done = jest.fn((value: string) => value);
+        const done = vi.fn((value: string) => value);
         const first = flight.run('a', runner.job, done);
         await settle();
         const later = Array.from({ length: 100 }, () => {

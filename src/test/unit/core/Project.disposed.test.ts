@@ -1,5 +1,7 @@
 // A disposed project does nothing more (architecture finding 5, 1.9 plan B6): its initialization, an evaluation or a watcher event that
 // ends after `dispose` (the solution removed it, or closed) runs no MSBuild evaluation, reads no folder and starts no timer
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +10,7 @@ type Handler = (uri: { fsPath: string }) => unknown;
 const watchers: { pattern: unknown; create: Handler[]; change: Handler[]; remove: Handler[]; disposed: boolean }[] = [];
 let firedAfterDispose = 0;
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const watcher = (pattern: unknown) => {
         const entry = { pattern, create: [] as Handler[], change: [] as Handler[], remove: [] as Handler[], disposed: false };
         watchers.push(entry);
@@ -28,17 +30,17 @@ jest.mock('vscode', () => {
         dispose() { this.disposed = true; this.listeners = []; }
     }
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
         EventEmitter,
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Project } from '../../../core/Project';
@@ -49,11 +51,11 @@ const CSPROJ = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework
 describe('a disposed project', () => {
     let dir: string;
     let projectPath: string;
-    let evaluate: jest.SpyInstance;
+    let evaluate: MockInstance;
 
     /** A new project and its initialization's promise */
     const create = () => {
-        const initialize = jest.spyOn(Project.prototype as unknown as { initialize(): Promise<void> }, 'initialize');
+        const initialize = vi.spyOn(Project.prototype as unknown as { initialize(): Promise<void> }, 'initialize');
         const project = new Project(projectPath, { name: 'App', path: 'App.csproj', guid: 'g', typeGuid: 't' } as never);
         const initialized = initialize.mock.results[0].value as Promise<void>;
         initialize.mockRestore();
@@ -63,16 +65,16 @@ describe('a disposed project', () => {
     beforeEach(() => {
         watchers.length = 0;
         firedAfterDispose = 0;
-        evaluate = jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        evaluate = vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-project-disposed-')));
         projectPath = path.join(dir, 'App.csproj');
         fs.writeFileSync(projectPath, CSPROJ);
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         fs.rmSync(dir, { recursive: true, force: true });
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('disposed while it initializes: it is not initialized and asks MSBuild nothing', async () => {
@@ -90,14 +92,14 @@ describe('a disposed project', () => {
         evaluate.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
         // A new item list: the open folders would be read again
         let version = 0;
-        jest.spyOn(ProjectItemsService.instance, 'version').mockImplementation(() => version);
-        const evaluateItems = jest.spyOn(Project.prototype, 'evaluateItems');
+        vi.spyOn(ProjectItemsService.instance, 'version').mockImplementation(() => version);
+        const evaluateItems = vi.spyOn(Project.prototype, 'evaluateItems');
         const { project, initialized } = create();
         await initialized;
         await project.expandFolder(dir);
         expect(evaluate).toHaveBeenCalledTimes(1);
 
-        const loadFolderChildren = jest.spyOn(project, 'loadFolderChildren');
+        const loadFolderChildren = vi.spyOn(project, 'loadFolderChildren');
         project.dispose();
         version = 1;
         finish();
@@ -116,14 +118,14 @@ describe('a disposed project', () => {
         const folderWatcher = watchers.find(entry => (entry.pattern as { pattern?: string }).pattern === '*')!;
         await Promise.resolve(evaluate.mock.results[0]?.value);
         evaluate.mockClear();
-        jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+        vi.useFakeTimers({ toNotFake: ['setImmediate', 'nextTick'] });
         project.dispose();
 
         fs.writeFileSync(projectPath, CSPROJ.replace('net10.0', 'net8.0'));
         await Promise.all(projectWatcher.change.map(handler => handler({ fsPath: projectPath })));
         fs.writeFileSync(path.join(dir, 'New.cs'), '');
         await Promise.all(folderWatcher.create.map(handler => handler({ fsPath: path.join(dir, 'New.cs') })));
-        await jest.runAllTimersAsync();
+        await vi.runAllTimersAsync();
 
         expect(evaluate).not.toHaveBeenCalled();
         expect(firedAfterDispose).toBe(0);
@@ -151,7 +153,7 @@ describe('a disposed project', () => {
     });
 
     it('ready settles (does not reject) when the initialization failed', async () => {
-        jest.spyOn(Project.prototype as unknown as { initializeFileTree(): Promise<void> }, 'initializeFileTree').mockRejectedValue(new Error('unreadable'));
+        vi.spyOn(Project.prototype as unknown as { initializeFileTree(): Promise<void> }, 'initializeFileTree').mockRejectedValue(new Error('unreadable'));
         const { project } = create();
         await expect(project.ready).resolves.toBeUndefined();
         expect(project.isInitialized).toBe(false);

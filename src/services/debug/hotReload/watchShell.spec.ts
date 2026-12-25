@@ -120,15 +120,18 @@ describe('watchShell (#66: a failed dotnet watch keeps its terminal and its outp
             child.stdout.on('data', data => { stdout += data; });
             child.stderr.on('data', data => { stderr += data; });
             await new Promise<void>(resolve => { const timer = setInterval(() => { if (stdout.includes('ready')) { clearInterval(timer); resolve(); } }, 20); });
+            const exited = new Promise<number | null>(resolve => child.on('exit', resolve));
             process.kill(-child.pid!, 'SIGINT');
-            const code = await new Promise<number | null>(resolve => child.on('exit', resolve));
+            const code = await exited;
+            // tee ignores SIGINT: what dotnet watch said while it stopped still reaches the terminal. tee (in sh's process group) may
+            // pass it on after sh has ended (macOS CI: SIGKILL to the group right after sh's exit ended tee first), so the group is
+            // only killed once the line is there or the deadline is up
+            const deadline = Date.now() + 5000;
+            while (!stderr.includes('stopping') && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
             try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* gone */ }
             expect(code).toBe(3);
             expect(stdout).not.toContain('exited with code');
             expect(readWatchEnd(runFolder)).toBeUndefined();
-            // tee ignores SIGINT: what dotnet watch said while it stopped still reaches the terminal
-            const deadline = Date.now() + 5000;
-            while (!stderr.includes('stopping') && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
             expect(stderr).toContain('stopping');
         });
 

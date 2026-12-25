@@ -118,6 +118,10 @@ export default {
                 ctx.state.templates = (await wizard.locator('[role=listbox] [role=option]').allInnerTexts()).map(n => n.split('\n')[0]);
                 const option = wizard.locator('[role=listbox] [role=option]').filter({ hasText: /^EditorConfig/ }).first();
                 await option.click();
+                // macOS CI's window is small (1024x674): the toast "A C# extension is needed..." (chapter 1 has none) lies over the
+                // wizard's Add button and the click timed out (run 51836327039). Closed with its X, not Escape (that would reach the wizard)
+                for (const close of await ctx.win.locator('.notification-toast .codicon-notifications-clear, .notification-toast .codicon-close').all()) await close.click().catch(() => {});
+                await ctx.win.locator('.notifications-toasts .notification-toast').first().waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
                 await wizard.getByRole('button', { name: 'Add', exact: true }).click();
             },
             expect: [

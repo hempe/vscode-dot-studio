@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 import { itemsWithoutExcludes, newItemFor, parseNewItems } from '../../../../../services/project/items/defaultItems';
 
@@ -39,7 +40,7 @@ describe('parseNewItems', () => {
 
 describe('itemsWithoutExcludes', () => {
     test('asks MSBuild with DefaultItemExcludes as a global property that keeps only bin, obj and node_modules out', async () => {
-        const run = jest.fn().mockResolvedValue(output({ Content: [{ FullPath: at('a.css') }] }));
+        const run = vi.fn().mockResolvedValue(output({ Content: [{ FullPath: at('a.css') }] }));
         const items = await itemsWithoutExcludes(at('Web.csproj'), run);
         expect(run).toHaveBeenCalledTimes(1);
         expect(run.mock.calls[0][1]).toContain('-property:DefaultItemExcludes="bin/**;obj/**;**/node_modules/**"');
@@ -47,7 +48,7 @@ describe('itemsWithoutExcludes', () => {
     });
 
     test('a multi-targeted project is asked again for its first framework', async () => {
-        const run = jest.fn()
+        const run = vi.fn()
             .mockResolvedValueOnce(output({}, { TargetFramework: '', TargetFrameworks: 'net8.0;net10.0' }))
             .mockResolvedValueOnce(output({ Compile: [{ FullPath: at('A.cs') }] }));
         const items = await itemsWithoutExcludes(at('Web.csproj'), run);
@@ -56,6 +57,6 @@ describe('itemsWithoutExcludes', () => {
     });
 
     test('MSBuild failing gives undefined', async () => {
-        expect(await itemsWithoutExcludes(at('Web.csproj'), jest.fn().mockRejectedValue(new Error('no sdk')))).toBeUndefined();
+        expect(await itemsWithoutExcludes(at('Web.csproj'), vi.fn().mockRejectedValue(new Error('no sdk')))).toBeUndefined();
     });
 });

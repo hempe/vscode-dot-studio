@@ -1,13 +1,15 @@
-const mockInfo = jest.fn();
-const mockQuickPick = jest.fn();
-jest.mock('vscode', () => ({
+const mockInfo = vi.fn();
+const mockQuickPick = vi.fn();
+vi.mock('vscode', () => ({
     window: {
         showInformationMessage: (...args: unknown[]) => mockInfo(...args),
         showQuickPick: (...args: unknown[]) => mockQuickPick(...args),
     },
-}), { virtual: true });
+}));
 let mockSolution: object | undefined;
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution } }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { selectFramework } from '../../../../services/debug/selectFramework';
 import type { FrameworkOption } from '../../../../types/framework';
@@ -16,9 +18,9 @@ describe('Select Framework (#86)', () => {
     const auto: FrameworkOption = { label: 'Auto', description: '', detail: '', isSupported: true, value: undefined };
     const net10: FrameworkOption = { label: 'net10.0', description: '.NET 10', detail: '', isSupported: true, value: 'net10.0' };
     const service = (options: FrameworkOption[], active?: string) => ({
-        getFrameworkOptions: jest.fn(() => options),
-        getActiveFramework: jest.fn(() => active),
-        setActiveFramework: jest.fn(async (_framework?: string) => undefined),
+        getFrameworkOptions: vi.fn(() => options),
+        getActiveFramework: vi.fn(() => active),
+        setActiveFramework: vi.fn(async (_framework?: string) => undefined),
     });
     beforeEach(() => { mockInfo.mockReset(); mockQuickPick.mockReset(); mockSolution = {}; });
 

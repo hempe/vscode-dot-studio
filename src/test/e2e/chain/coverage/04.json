@@ -28,5 +28,12 @@
   "convert-cpm:other attributes stay": "step:4.11/no-project-version",
   "convert-cpm:the file is a solution item": "step:4.11/solution-item",
   "convert-cpm:the tree shows it under Solution Items": "step:4.11/solution-item",
-  "convert-cpm:the restore is reported as done": "step:4.11/restored"
+  "convert-cpm:the restore is reported as done": "step:4.11/restored",
+  "convert-cpm:the NuGet manager shows the override": "step:4.14/details-central-and-override",
+  "nuget-manager:the manager opens": "step:4.5/run",
+  "dotnet-tools:.NET: Manage .NET Tools... in the palette opens the tab": "step:4.10/run",
+  "dotnet-tools:Installed has the section of the repository's tools and the one of the global tools": "step:4.10/repository-tool",
+  "dotnet-tools:its details show the command as it is typed": "step:4.10/command",
+  "cpm-display:the solution's manager opens": "step:4.14/run",
+  "cpm-display:Override shows Newtonsoft.Json (13.0.2, override)": "step:4.14/tree-override-and-global"
 }

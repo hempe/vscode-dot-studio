@@ -86,7 +86,7 @@ const answers = url => fetch(url, { signal: AbortSignal.timeout(3000) }).then(r 
 
 /** A copy of the apps with a fake xdg-open (Ctrl+F5's page must not reach the desktop's browser) that writes down the URL */
 function workspace() {
-    const work = mkdtempSync(join(tempRoot, 'shinobi-pw-blazor-'));
+    const work = mkdtempSync(join(tempRoot, 'shinobi-pwb-'));
     const folder = join(work, 'Blazor');
     cpSync(source, folder, { recursive: true });
     mkdirSync(join(folder, '.vscode'), { recursive: true });

@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:08.600
+Contoso.slnx open in the Solution Explorer: its solution folders and projects
+
+2
+00:00:08.600 --> 00:00:29.440
+Build Solution (Ctrl+Shift+B) with an error: CS0029 in the Error List, 1 error in the status bar
+
+3
+00:00:29.440 --> 00:00:42.280
+Broken.cs deleted, built again: no error; the status bar item opens the Error List
+
+4
+00:00:42.280 --> 00:01:14.920
+Manage NuGet Packages... on Shop.Web: Humanizer.Core found on Browse and installed
+
+5
+00:01:14.920 --> 00:01:36.080
+Run Tests in the Testing view; the failed test's message opens its peek
+
+6
+00:01:36.080 --> 00:02:07.800
+Debug > Start New Instance on Shop.Api: stopped at the breakpoint, the values at the ends of the lines
+
+7
+00:02:07.800 --> 00:02:23.160
+Shop.Web started with dotnet watch (Hot Reload): Index.cshtml edited and saved, the page shows it without a restart
+
+8
+00:02:23.160 --> 00:02:48.400
+Entity Framework > Add Migration... AddOrders: dotnet ef in the terminal, the migration under Migrations

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -50,7 +51,7 @@ describe('the tools catalog', () => {
     });
 
     it('takes icon and README from where the package was found (#200): none when its source has none, also when reading them fails', async () => {
-        const assets = jest.fn().mockResolvedValueOnce({ icon: null, readme: null }).mockRejectedValueOnce(new Error('offline'));
+        const assets = vi.fn().mockResolvedValueOnce({ icon: null, readme: null }).mockRejectedValueOnce(new Error('offline'));
         const state = await readToolsState(repo, repo, deps({ sources: async () => [feed], assets }), true);
         expect(assets).toHaveBeenCalledWith('dotnet-ef', '8.0.0', undefined);
         expect(state.installed.map(tool => [tool.iconUrl, tool.readmeUrl])).toEqual([[undefined, undefined], [undefined, undefined]]);
@@ -62,22 +63,22 @@ describe('the tools catalog', () => {
     });
 
     it('searches packages of type DotnetTool, with their README on nuget.org', async () => {
-        const search = jest.fn(async () => [{ id: 'dotnet-ef', currentVersion: '10.0.1', versions: ['10.0.1'], source: 'nuget.org' }]);
+        const search = vi.fn(async () => [{ id: 'dotnet-ef', currentVersion: '10.0.1', versions: ['10.0.1'], source: 'nuget.org' }]);
         const results = await searchTools('ef', 'nuget.org', deps({ search }));
         expect(search).toHaveBeenCalledWith({ query: 'ef', source: 'nuget.org', packageType: 'DotnetTool', take: 50 });
         expect(results[0].readmeUrl).toBe('https://api.nuget.org/v3-flatcontainer/dotnet-ef/10.0.1/readme');
     });
 
     it('a private feed\'s search result keeps its feed\'s icon and gets nothing of nuget.org (#200)', async () => {
-        const assets = jest.fn(async () => ({ icon: 'never', readme: 'never' }));
-        const search = jest.fn(async () => [{ id: 'team-tool', currentVersion: '1.0.0', iconUrl: 'https://feed.test/icon.png', source: 'Team' }]);
+        const assets = vi.fn(async () => ({ icon: 'never', readme: 'never' }));
+        const search = vi.fn(async () => [{ id: 'team-tool', currentVersion: '1.0.0', iconUrl: 'https://feed.test/icon.png', source: 'Team' }]);
         const results = await searchTools('team', '', deps({ sources: async () => [nugetOrg, feed], search, assets }));
         expect(results[0]).toMatchObject({ iconUrl: 'https://feed.test/icon.png', readmeUrl: undefined });
         expect(assets).not.toHaveBeenCalled();
     });
 
     it('reads the commands of a tool from its package, from the source it was found on first', async () => {
-        const download = jest.fn(async (url: string) => url.includes('feed.test') ? Buffer.from('x') : undefined);
+        const download = vi.fn(async (url: string) => url.includes('feed.test') ? Buffer.from('x') : undefined);
         const commands = await readToolCommands('team-tool', '1.0.0', 'Team', deps({ sources: async () => [nugetOrg, feed], download, token: async source => source.name === 'Team' ? 'secret' : undefined }),
             () => ['team-tool']);
         expect(commands).toEqual(['team-tool']);
@@ -86,7 +87,7 @@ describe('the tools catalog', () => {
     });
 
     it('tries the other enabled sources when the named one does not have it, and has none when nobody does', async () => {
-        const download = jest.fn(async () => undefined);
+        const download = vi.fn(async () => undefined);
         expect(await readToolCommands('x', '1.0.0', undefined, deps({ sources: async () => [nugetOrg, feed], download }), () => ['never'])).toEqual([]);
         expect(download).toHaveBeenCalledTimes(2);
     });
@@ -96,7 +97,7 @@ describe('the tools catalog', () => {
 describe('ToolCommandsCache', () => {
     it('reads a tool version once', async () => {
         const cache = new ToolCommandsCache();
-        const load = jest.fn(async () => ['dotnet-ef']);
+        const load = vi.fn(async () => ['dotnet-ef']);
         expect(await cache.get('dotnet-ef', '9.0.0', load)).toEqual(['dotnet-ef']);
         expect(await cache.get('DOTNET-EF', '9.0.0', load)).toEqual(['dotnet-ef']);
         expect(load).toHaveBeenCalledTimes(1);
@@ -104,7 +105,7 @@ describe('ToolCommandsCache', () => {
 
     it('does not keep a failed read (no commands, or an error): the next question reads again', async () => {
         const cache = new ToolCommandsCache();
-        const load = jest.fn<Promise<string[]>, []>()
+        const load = vi.fn<() => Promise<string[]>>()
             .mockResolvedValueOnce([])
             .mockRejectedValueOnce(new Error('offline'))
             .mockResolvedValueOnce(['dotnet-ef']);
@@ -116,7 +117,7 @@ describe('ToolCommandsCache', () => {
 
     it('clear (Refresh) reads again', async () => {
         const cache = new ToolCommandsCache();
-        const load = jest.fn(async () => ['a']);
+        const load = vi.fn(async () => ['a']);
         await cache.get('x', '1.0.0', load);
         cache.clear();
         await cache.get('x', '1.0.0', load);

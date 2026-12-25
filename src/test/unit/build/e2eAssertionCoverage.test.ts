@@ -6,12 +6,16 @@
  * - assertions.json is stale for a check that still exists (an old check changed: regenerate),
  * - an ID of a check file that no longer exists has no target,
  * - a `step:` target is not a step or assertion ID that list-ids.mjs prints,
- * - a `jest:` target's file or test name does not exist,
+ * - a `unit:` target's file or test name does not exist,
  * - and, so that a target cannot silently go stale: a coverage key that is no ID of the inventory, a `dup:` of an unknown ID, a
- *   `dropped:` without a reason, a target of another form, an ID mapped in two coverage files.
+ *   `dropped:` without a reason, a target of another form, an ID mapped in two coverage files,
+ * - a coverage file named after no chapter (`NN.json`), chapter part (`04b.json` for `scenario/04b-*.mjs`) or side tour
+ *   (`side-cpm.json` for `side/cpm.mjs`).
  *
  * The inventory and list-ids are ESM modules: they run in a node child process (as in chainRunner.test.ts).
  */
+import { describe, expect, it } from "vitest";
+
 import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
@@ -44,7 +48,7 @@ function listIds(chainDir: string): Ids {
 process.stdout.write(JSON.stringify(await listIds(${JSON.stringify(chainDir)})));`));
 }
 
-/** The names a jest test can be given by: each test's own title and its full name (the describe titles and its title, by spaces) */
+/** The names a unit test can be given by: each test's own title and its full name (the describe titles and its title, by spaces) */
 export function testNames(source: string): Set<string> {
     const file = ts.createSourceFile('x.test.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     const names = new Set<string>();
@@ -87,6 +91,24 @@ export function problems({ repoRoot, e2eDir, chainDir }: { repoRoot: string; e2e
     const coverageDir = join(chainDir, 'coverage');
     const coverageFiles = existsSync(coverageDir) ? readdirSync(coverageDir).filter(n => n.endsWith('.json')).sort() : [];
     const where = new Map<string, string>();
+    const listing = (sub: string) => existsSync(join(chainDir, sub)) ? readdirSync(join(chainDir, sub)).filter(n => n.endsWith('.mjs')) : [];
+    const scenarioFiles = listing('scenario');
+    const sideFiles = listing('side');
+    const naming = '(a coverage file is NN.json, NNx.json for scenario/NNx-*.mjs, or side-<name>.json for side/<name>.mjs)';
+    for (const name of coverageFiles) {
+        const chapter = /^(\d{2})\.json$/.exec(name);
+        const part = /^(\d{2}[a-z])\.json$/.exec(name);
+        const side = /^side-([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/.exec(name);
+        if (chapter) {
+            if (!scenarioFiles.some(file => file.startsWith(chapter[1]) && /^\d{2}[a-z]?-/.test(file))) found.push(`coverage/${name}: no chapter scenario/${chapter[1]}*.mjs ${naming}`);
+        } else if (part) {
+            if (!scenarioFiles.some(file => file.startsWith(`${part[1]}-`))) found.push(`coverage/${name}: no chapter part scenario/${part[1]}-*.mjs ${naming}`);
+        } else if (side) {
+            if (!sideFiles.includes(`${side[1]}.mjs`)) found.push(`coverage/${name}: no side tour side/${side[1]}.mjs ${naming}`);
+        } else {
+            found.push(`coverage/${name}: names no chapter, chapter part or side tour ${naming}`);
+        }
+    }
     for (const name of coverageFiles) {
         const map: Record<string, string | string[]> = JSON.parse(readFileSync(join(coverageDir, name), 'utf8'));
         for (const [id, target] of Object.entries(map)) {
@@ -113,11 +135,11 @@ export function problems({ repoRoot, e2eDir, chainDir }: { repoRoot: string; e2e
             if (kind === 'step') {
                 ids ??= listIds(chainDir);
                 if (!ids.assertions.includes(value) && !ids.steps.includes(value)) found.push(`${at}: no such step or assertion in the scenario`);
-            } else if (kind === 'jest') {
+            } else if (kind === 'unit') {
                 const sep = value.indexOf('::');
                 const file = sep < 0 ? value : value.slice(0, sep);
                 const test = sep < 0 ? '' : value.slice(sep + 2);
-                if (!file || !test) { found.push(`${at}: write jest:<file>::<test name>`); continue; }
+                if (!file || !test) { found.push(`${at}: write unit:<file>::<test name>`); continue; }
                 const path = join(repoRoot, file);
                 if (!existsSync(path)) { found.push(`${at}: no file ${file}`); continue; }
                 if (!names.has(path)) names.set(path, testNames(readFileSync(path, 'utf8')));
@@ -127,7 +149,7 @@ export function problems({ repoRoot, e2eDir, chainDir }: { repoRoot: string; e2e
             } else if (kind === 'dropped') {
                 if (!value.trim()) found.push(`${at}: dropped: needs a reason (and the user's OK, listed in the PR)`);
             } else {
-                found.push(`${at}: a target is step:, jest:, dup: or dropped:`);
+                found.push(`${at}: a target is step:, unit:, dup: or dropped:`);
             }
         }
     }
@@ -153,6 +175,7 @@ describe('e2e assertion coverage', () => {
             for (const [name, map] of Object.entries(coverage)) write(join(chainDir, 'coverage', name), JSON.stringify(map));
             write(join(chainDir, 'scenario/01-demo.mjs'), `export default { id: 1, title: 'Demo', from: 'empty', steps: [
                 { id: '1.1', title: 'one', budget: 10, run: async () => {}, expect: [{ id: '1.1/shown', check: async () => ({ ok: true }) }] }] };\n`);
+            write(join(chainDir, 'scenario/02-demo.mjs'), `export default { id: 2, title: 'Demo 2', from: 'checkpoint-1', steps: [] };\n`);
             const dir = { repoRoot, e2eDir, chainDir };
             const generated: Inventory = inventory ?? { checks: scan(e2eDir, repoRoot) };
             write(join(chainDir, 'assertions.json'), JSON.stringify(generated));
@@ -184,15 +207,33 @@ describe('e2e assertion coverage', () => {
             expect(problems(dir)).toEqual(['coverage/01.json: gone:the row shows#2 → step:1.9/nowhere: no such step or assertion in the scenario']);
         });
 
-        it('when a jest: target\'s file or test name does not exist', () => {
+        it('when a unit: target\'s file or test name does not exist', () => {
             const dir = fake({
                 inventory: deleted,
                 files: { 'src/x.test.ts': `describe('rows', () => { it('show the name', () => {}); });\n` },
-                coverage: { '01.json': { 'gone:the row shows': 'jest:src/x.test.ts::rows show the name', 'gone:the row shows#2': ['jest:src/x.test.ts::show the size', 'jest:src/y.test.ts::show the name'] } },
+                coverage: { '01.json': { 'gone:the row shows': 'unit:src/x.test.ts::rows show the name', 'gone:the row shows#2': ['unit:src/x.test.ts::show the size', 'unit:src/y.test.ts::show the name'] } },
             });
             expect(problems(dir)).toEqual([
-                'coverage/01.json: gone:the row shows#2 → jest:src/x.test.ts::show the size: no test "show the size" in src/x.test.ts',
-                'coverage/01.json: gone:the row shows#2 → jest:src/y.test.ts::show the name: no file src/y.test.ts',
+                'coverage/01.json: gone:the row shows#2 → unit:src/x.test.ts::show the size: no test "show the size" in src/x.test.ts',
+                'coverage/01.json: gone:the row shows#2 → unit:src/y.test.ts::show the name: no file src/y.test.ts',
+            ]);
+        });
+
+        it('when a coverage file names no chapter, chapter part or side tour', () => {
+            const side = `export default { id: 'S-demo', title: 'Demo', from: 'contoso', steps: [{ id: 'S-demo.1', title: 'one', budget: 10, run: async () => {} }] };\n`;
+            const dir = fake({
+                inventory: deleted,
+                files: { 'src/test/e2e/chain/side/demo.mjs': side, 'src/test/e2e/chain/scenario/01b-more.mjs': `export default { id: 1, title: 'Demo', from: 'empty', steps: [] };\n` },
+                coverage: {
+                    '01.json': {}, '01b.json': {}, 'side-demo.json': { 'gone:the row shows': 'dropped:shown elsewhere', 'gone:the row shows#2': 'dropped:shown elsewhere' },
+                    '03.json': {}, '01c.json': {}, 'side-cpm.json': {}, 'misc.json': {},
+                },
+            });
+            expect(problems(dir)).toEqual([
+                'coverage/01c.json: no chapter part scenario/01c-*.mjs (a coverage file is NN.json, NNx.json for scenario/NNx-*.mjs, or side-<name>.json for side/<name>.mjs)',
+                'coverage/03.json: no chapter scenario/03*.mjs (a coverage file is NN.json, NNx.json for scenario/NNx-*.mjs, or side-<name>.json for side/<name>.mjs)',
+                'coverage/misc.json: names no chapter, chapter part or side tour (a coverage file is NN.json, NNx.json for scenario/NNx-*.mjs, or side-<name>.json for side/<name>.mjs)',
+                'coverage/side-cpm.json: no side tour side/cpm.mjs (a coverage file is NN.json, NNx.json for scenario/NNx-*.mjs, or side-<name>.json for side/<name>.mjs)',
             ]);
         });
 
@@ -207,7 +248,7 @@ describe('e2e assertion coverage', () => {
             expect(problems(dir)).toEqual([
                 'coverage/01.json: gone:renamed is no ID in assertions.json (a label changed? map the new ID)',
                 'coverage/02.json: gone:the row shows is mapped in coverage/01.json too',
-                'coverage/02.json: gone:the row shows → elsewhere: a target is step:, jest:, dup: or dropped:',
+                'coverage/02.json: gone:the row shows → elsewhere: a target is step:, unit:, dup: or dropped:',
                 'coverage/01.json: gone:the row shows#2 → dropped:: dropped: needs a reason (and the user\'s OK, listed in the PR)',
             ]);
         });

@@ -15,7 +15,7 @@ import { findTool, runProcess, updateTool } from '../tools/dotnetTools';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { PackageBrowseService } from '../nuget/packageBrowseService';
 import { featureContext } from '../../features/loaders';
-import { EfToolDeps, efCoreVersion, ensureEfTool } from './efToolVersion';
+import { EfToolDeps, ensureEfTool, majorOf, projectEfCoreVersion } from './efToolVersion';
 import { Ef6Invocation, connectionInArgs, ef6Args, efCoreArgs, maskedCommandLine } from './efCommandLine';
 import { processTerminal } from './processTerminal';
 import { EfFormCommand, EfFormValues, INITIAL, efFormProblems } from '../../types/efForm';
@@ -71,6 +71,10 @@ export interface EfDeps {
     runProcess(file: string, args: string[], cwd: string): Promise<{ code: number | null; output: string }>;
     /** The SQL in an unsaved editor, or written into `file` and opened */
     showScript(sql: string, file: string | undefined): Promise<void>;
+    /** The EF Core version the project uses (its package references, else its restore), see projectEfCoreVersion */
+    efCoreVersion(project: string): Promise<string | undefined>;
+    /** A notification: what a command found */
+    notify(message: string, warning: boolean): void;
 }
 
 /** What Run did: started (the tab can close), stopped by a question, or refused with the reason (the tab shows it) */
@@ -169,9 +173,28 @@ async function runEfCore(command: EfFormCommand, values: EfFormValues, migration
             }
             return { kind: 'started' };
         }
+        case 'checkPendingModelChanges': {
+            // dotnet ef has the command since EF Core 8; an older tool says only "Unrecognized command"
+            const version = await deps.efCoreVersion(project);
+            const major = version === undefined ? undefined : majorOf(version);
+            if (major !== undefined && major < 8) {
+                return { kind: 'error', message: t('Check Pending Model Changes needs Entity Framework Core 8 or later; {0} uses {1}.', name, version!) };
+            }
+            const label = t('Check Pending Model Changes ({0})', name);
+            void deps.run('dotnet', efCoreArgs(command, values, extras), cwd, label).then(exitCode => {
+                // Exit code 1 is both "changes without a migration" and a failure (a build error): the terminal says which
+                if (exitCode === 0) {
+                    deps.notify(t('The model of {0} has no changes since the last migration.', name), false);
+                } else if (exitCode !== undefined) {
+                    deps.notify(t('The model of {0} has changes that no migration has yet, or the check failed: the terminal "{1}" says which.', name, label), true);
+                }
+            });
+            return { kind: 'started' };
+        }
         default: {
             const labels: Partial<Record<EfFormCommand, string>> = {
                 addMigration: t('Add Migration {0} ({1})', values.name.trim(), name),
+                dbContextInfo: t('DbContext Info ({0})', name),
                 removeMigration: t('Remove Migration ({0})', name),
                 listMigrations: t('List Migrations ({0})', name),
                 bundleMigrations: t('Bundle Migrations ({0})', name),
@@ -392,11 +415,14 @@ let efOutput: vscode.OutputChannel | undefined;
 const EF_TOOL = 'dotnet-ef';
 const NOTED_KEY = 'shinobi.entityFramework.toolVersionNoted';
 
+/** The EF Core version of a project: its package references (MSBuild's evaluation), else its restore */
+async function efCoreVersionOf(project: string): Promise<string | undefined> {
+    const evaluated = await ProjectItemsService.instance.evaluatePackages(project).catch(() => undefined);
+    return projectEfCoreVersion(project, evaluated?.references ?? []);
+}
+
 const efToolDeps: EfToolDeps = {
-    efCoreVersion: async project => {
-        const evaluated = await ProjectItemsService.instance.evaluatePackages(project);
-        return evaluated ? efCoreVersion(evaluated.references) : undefined;
-    },
+    efCoreVersion: efCoreVersionOf,
     installed: async cwd => {
         const found = await findTool(EF_TOOL, cwd);
         return found && { version: found.version, scope: found.scope };
@@ -529,6 +555,10 @@ export const vscodeDeps: EfDeps = {
             return;
         }
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'sql', content: sql }));
+    },
+    efCoreVersion: efCoreVersionOf,
+    notify: (message, warning) => {
+        void (warning ? vscode.window.showWarningMessage(message) : vscode.window.showInformationMessage(message));
     },
     fail: (message, error) => {
         const output = efOutput ??= vscode.window.createOutputChannel('Shinobi .NET Studio: Entity Framework');

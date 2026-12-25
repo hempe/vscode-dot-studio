@@ -42,7 +42,7 @@ describe('isAspireAppHost', () => {
 describe('needsAspireCli', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aspire-cli-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
     const project = (xml: string, sub = 'AppHost') => {
         fs.mkdirSync(path.join(dir, sub), { recursive: true });
         const file = path.join(dir, sub, `${sub}.csproj`);
@@ -132,7 +132,7 @@ describe('the Aspire CLI as a global .NET tool', () => {
 describe('aspireAppHostVersion', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apphost-version-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
     const write = (xml: string, props?: string) => {
         const file = path.join(dir, 'App.AppHost', 'App.AppHost.csproj');
         fs.mkdirSync(path.dirname(file), { recursive: true });

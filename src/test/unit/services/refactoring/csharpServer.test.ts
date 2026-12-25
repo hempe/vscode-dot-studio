@@ -1,16 +1,20 @@
-const exportsOf = { experimental: { sendServerRequest: jest.fn() } };
-const showWarningMessage = jest.fn(async (..._args: unknown[]) => undefined as string | undefined);
-const openExternal = jest.fn();
-jest.mock('vscode', () => ({
+const exportsOf = { experimental: { sendServerRequest: vi.fn() } };
+const showWarningMessage = vi.fn(async (..._args: unknown[]) => undefined as string | undefined);
+const executeCommand = vi.fn();
+vi.mock('vscode', () => ({
+    // an Open VSX editor: the C# extension in use is looked up from the editor's kind
+    env: { uriScheme: 'vscodium' },
     extensions: {
         getExtension: (id: string) => id === 'muhammad-sammy.csharp'
             ? { id, packageJSON: { version: '2.200.0' }, isActive: true, exports: exportsOf } : undefined,
     },
     window: { showWarningMessage: (...args: unknown[]) => showWarningMessage(...args) },
-    env: { openExternal: (...args: unknown[]) => openExternal(...args) },
+    commands: { executeCommand: (...args: unknown[]) => executeCommand(...args) },
     Uri: { parse: (value: string) => ({ value }) },
     CancellationTokenSource: class { token = {}; },
-}), { virtual: true });
+}));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { setLogSink } from '../../../../core/logger';
@@ -20,7 +24,7 @@ const send = exportsOf.experimental.sendServerRequest;
 const uri = { toString: () => 'file:///a/Order.cs' } as never;
 
 describe('CSharpServer', () => {
-    beforeEach(() => { send.mockReset(); showWarningMessage.mockClear(); openExternal.mockClear(); });
+    beforeEach(() => { send.mockReset(); showWarningMessage.mockClear(); executeCommand.mockClear(); });
 
     it('activates the assembly once, then runs the handler on the document', async () => {
         send.mockImplementation(async (type: { method: string }) => type.method.includes('activate') ? {} : { response: '{"value":{"ok":1}}' });
@@ -50,6 +54,50 @@ describe('CSharpServer', () => {
         });
         expect(await new CSharpServer(['/x.dll']).document(uri, 'H', {})).toBeNull();
         expect(send.mock.calls.filter(call => call[0].method.includes('activate'))).toHaveLength(2);
+    });
+
+    it('a server in another language (VS Code in Chinese): its "no handler" names the handler, and the handler is registered again', async () => {
+        let dispatches = 0;
+        send.mockImplementation(async (type: { method: string }) => {
+            if (type.method.includes('activate')) { return {}; }
+            // Roslyn's own text in a Chinese VS Code (C# extension 11.10.7), seen on Windows CI 2026-12-25
+            if (dispatches++ === 0) { throw new Error('找不到消息 Shinobi.Refactorings.PullUpInfoHandler 的处理程序。'); }
+            return { response: '{"value":{"ok":4}}' };
+        });
+        expect(await new CSharpServer(['/x.dll']).document(uri, 'Shinobi.Refactorings.PullUpInfoHandler', {})).toEqual({ ok: 4 });
+        expect(send.mock.calls.filter(call => call[0].method.includes('activate'))).toHaveLength(2);
+    });
+
+    it('a server in another language: "already registered" in Chinese names the assembly, which is registered again (not given up on)', async () => {
+        // seen on Linux 2026-12-25 with VS Code in Chinese: the forced registration met "扩展 '...' 已被注册。", went on to the
+        // assembly for older servers (ReflectionTypeLoadException) and the refactorings were gone for the window
+        let registered = true;
+        let lost = true;
+        send.mockImplementation(async (type: { method: string }, params: { assemblyFilePath?: string }) => {
+            if (type.method.includes('deactivate')) { registered = false; return {}; }
+            if (type.method.includes('activate')) {
+                if (params.assemblyFilePath !== '/new.dll') { throw new Error('Unable to load one or more of the requested types.'); }
+                if (registered) { throw new Error('扩展 ‘/new.dll’ 已被注册。'); }
+                registered = true;
+                lost = false;
+                return { documentMessageHandlers: ['H'] };
+            }
+            if (lost) { throw new Error('找不到消息 H 的处理程序。'); }
+            return { response: '{"value":{"ok":5}}' };
+        });
+        const server = new CSharpServer(['/new.dll', '/old.dll']);
+        expect(await server.document(uri, 'H', {})).toEqual({ ok: 5 });
+        expect(send.mock.calls.some(call => call[0].method.includes('activate') && call[1].assemblyFilePath === '/old.dll')).toBe(false);
+        expect(showWarningMessage).not.toHaveBeenCalled();
+    });
+
+    it('an activation error that names the assembly but was not a registration (deactivation fails) is passed on', async () => {
+        send.mockImplementation(async (type: { method: string }) => {
+            if (type.method.includes('deactivate')) { throw new Error('not registered'); }
+            if (type.method.includes('activate')) { throw new Error("Could not find file '/x.dll'."); }
+            return { response: '{"value":null}' };
+        });
+        await expect(new CSharpServer(['/x.dll']).document(uri, 'H', {})).rejects.toThrow("Could not find file '/x.dll'.");
     });
 
     it('passes other errors on', async () => {
@@ -221,8 +269,10 @@ describe('CSharpServer', () => {
         expect(showWarningMessage).toHaveBeenCalledTimes(1);
         expect(showWarningMessage.mock.calls[0][0]).toContain('cannot run in the language server of muhammad-sammy.csharp 2.200.0');
         expect(showWarningMessage.mock.calls[0][1]).toBe('Report Issue');
-        await waitFor(() => expect(openExternal).toHaveBeenCalled());
-        expect(decodeURIComponent(String((openExternal.mock.calls[0][0] as { value: string }).value))).toContain("Could not find file '/x/Shinobi.Refactorings.dll'.");
+        // Report Issue: the command that collects the versions and the log, with what went wrong
+        await waitFor(() => expect(executeCommand).toHaveBeenCalled());
+        expect(executeCommand.mock.calls[0][0]).toBe('shinobi.reportIssue');
+        expect(executeCommand.mock.calls[0][1].description).toContain("Could not find file '/x/Shinobi.Refactorings.dll'.");
         // not given up: a later request asks the server again
         expect(send.mock.calls.filter(call => call[0].method.includes('activate')).length).toBe(4);
     });
@@ -251,7 +301,7 @@ describe('CSharpServer', () => {
     });
 
     it('logs an error of the handler as an error, not as a warning (it is a bug, not a refusal) (#37)', async () => {
-        const sink = { trace: jest.fn(), debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+        const sink = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
         setLogSink(sink);
         try {
             send.mockImplementation(async (type: { method: string }) => type.method.includes('activate') ? {} : { response: JSON.stringify({ value: null, error: 'InvalidOperationException: Sequence contains no elements' }) });
@@ -280,8 +330,8 @@ describe('CSharpServer', () => {
         expect(send.mock.calls.length).toBe(asked);
         expect(showWarningMessage).toHaveBeenCalledTimes(1);
         expect(showWarningMessage.mock.calls[0][0]).toContain('muhammad-sammy.csharp 2.200.0');
-        await waitFor(() => expect(openExternal).toHaveBeenCalled());
-        expect(String((openExternal.mock.calls[0][0] as { value: string }).value)).toContain('issues/new?title=Refactorings%20do%20not%20load');
+        await waitFor(() => expect(executeCommand).toHaveBeenCalled());
+        expect(executeCommand.mock.calls[0]).toEqual(['shinobi.reportIssue', expect.objectContaining({ title: 'Refactorings do not load with muhammad-sammy.csharp 2.200.0' })]);
     });
 
     it('a document the server has not put into a project yet (Ctrl+. or the lightbulb while it loads the solution) is no reason to give up for the window (#71)', async () => {

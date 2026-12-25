@@ -1,0 +1,238 @@
+name: The chain
+
+# The end-to-end gate (src/test/e2e/chain, its README): the chain in lanes on Linux and Windows for every pull request into master and
+# every push to master, and the Playwright checks not yet in the chain (src/test/e2e/kept-checks.json) beside it. Per system a start job
+# runs chapters 1-2 and keeps their checkpoints; the lanes of chain/lanes.json download them and each runs its chapters in a VS Code of
+# its own (the runner restores checkpoint-2); a last job writes the run's summary (failed steps per lane, chain:status per check).
+# By hand (Actions > The chain > Run workflow, once this file is on master; before that a branch goes through playwright.yml with the
+# checks input `chain`): one system (macOS only this way), the lanes, or with `chapters` one job that runs just those (as before the lanes).
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      os:
+        description: 'System'
+        type: choice
+        options: [ubuntu-latest, windows-latest, macos-latest]
+        default: ubuntu-latest
+      chapters:
+        description: 'CHAPTERS for one job (empty: the lanes of chain/lanes.json, every main chapter and side tour)'
+        required: false
+        default: ''
+      budget:
+        description: 'With chapters: the run''s time limit in minutes (PW_BUDGET; at most 210)'
+        required: false
+        default: '150'
+      kept:
+        description: 'Also the checks not yet in the chain (kept-checks.json)'
+        type: boolean
+        required: false
+        default: false
+      log:
+        description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace" (empty: the default)'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
+      chapters:
+        type: string
+        required: false
+        default: ''
+      budget:
+        type: string
+        required: false
+        default: '150'
+      kept:
+        type: boolean
+        required: false
+        default: false
+      log:
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# A new push to a pull request ends its run still going; dispatches and pushes to master each run to the end (the system in the group:
+# playwright.yml calls this file once per system in one run, and those two must not wait for each other)
+concurrency:
+  group: chain-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.run_id, inputs.os) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Lanes
+    runs-on: ubuntu-latest
+    outputs:
+      systems: ${{ steps.plan.outputs.systems }}
+      start: ${{ steps.plan.outputs.start }}
+      lanes: ${{ steps.plan.outputs.lanes }}
+      has_start: ${{ steps.plan.outputs.has_start }}
+      kept: ${{ steps.kept.outputs.kept }}
+      kept_checks: ${{ steps.kept.outputs.checks }}
+      kept_timeouts: ${{ steps.kept.outputs.timeouts }}
+      kept_mac_checks: ${{ steps.kept.outputs.mac_checks }}
+      kept_mac_timeouts: ${{ steps.kept.outputs.mac_timeouts }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Pull requests and pushes: Linux and Windows; by hand or called: the system asked for. chain/lanes.mjs checks lanes.json against
+      # the scenario (every main chapter in one lane, side tours no lane names go to the lane with rest: true) and prints the matrix
+      - id: plan
+        working-directory: src/test/e2e/chain
+        env:
+          OS: ${{ inputs.os }}
+          CHAPTERS: ${{ inputs.chapters }}
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          if [ -n "$OS" ]; then systems="$OS"; else systems=ubuntu-latest,windows-latest; fi
+          echo "systems=$(node -p 'JSON.stringify(process.argv[1].split(","))' "$systems")" >> "$GITHUB_OUTPUT"
+          node lanes.mjs matrix "$systems" "$CHAPTERS" "$BUDGET" | tee -a "$GITHUB_OUTPUT"
+      # The checks not in the chain yet (kept-checks.json, the 1.9 cut line): in jobs of up to 60 budget minutes (ci-chunks.mjs); on
+      # macOS only those of macos-checks.txt. Pull requests and pushes always; by hand when asked (kept)
+      - id: kept
+        working-directory: src/test/e2e
+        env:
+          KEPT: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || inputs.kept) && 'true' || 'false' }}
+          OS: ${{ inputs.os }}
+        run: |
+          if [ "$KEPT" != true ] || [ ! -f kept-checks.json ]; then echo 'kept=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          checks=$(node -p 'Object.keys(require("./kept-checks.json")).filter(c => require("fs").existsSync(c)).join(" ")')
+          if [ -z "$checks" ]; then echo 'kept=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          chunks=$(node ci-chunks.mjs 60 $checks)
+          echo "checks=$(echo "$chunks" | jq -c .checks)" >> "$GITHUB_OUTPUT"
+          echo "timeouts=$(echo "$chunks" | jq -c .timeouts)" >> "$GITHUB_OUTPUT"
+          mac=$(for c in $checks; do grep -qx "$c" macos-checks.txt && echo "$c"; done | tr '\n' ' ')
+          if [ -n "$mac" ]; then mchunks=$(node ci-chunks.mjs 60 $mac); else mchunks='{"checks":[],"timeouts":{}}'; fi
+          # a matrix of no checks is an error: macOS alone with none of them in macos-checks.txt runs no kept job
+          if [ "$OS" = macos-latest ] && [ -z "$mac" ]; then echo 'kept=false' >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "mac_checks=$(echo "$mchunks" | jq -c .checks)" >> "$GITHUB_OUTPUT"
+          echo "mac_timeouts=$(echo "$mchunks" | jq -c .timeouts)" >> "$GITHUB_OUTPUT"
+          echo 'kept=true' >> "$GITHUB_OUTPUT"
+
+  # Chapters 1-2 per system; chapter 2's checkpoint (a tarball in CHAIN_CHECKPOINTS) is what the lanes start from
+  start:
+    name: The chain, start (${{ matrix.lane.os }})
+    needs: plan
+    if: needs.plan.outputs.has_start == 'true'
+    runs-on: ${{ matrix.lane.os }}
+    timeout-minutes: ${{ matrix.lane.timeout }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ contains(needs.plan.outputs.systems, 'macos') && 2 || 20 }}
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.start) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CHAIN_OUT: ${{ github.workspace }}/chain-out
+      CHAIN_CHECKPOINTS: ${{ github.workspace }}/chain-checkpoints
+      PW_SHOTS: ${{ github.workspace }}/chain-out/shots
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/chain-lane
+        with:
+          os: ${{ matrix.lane.os }}
+          name: ${{ matrix.lane.name }}
+          chapters: ${{ matrix.lane.chapters }}
+          budget: ${{ matrix.lane.budget }}
+          env: ${{ toJSON(matrix.lane.env) }}
+          csharp: ${{ matrix.lane.csharp }}
+          log: ${{ inputs.log }}
+      # Also when a step failed: chapter 2 saves its checkpoint at its end whatever its steps did
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: checkpoints-${{ matrix.lane.os }}
+          path: chain-checkpoints/
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # Each lane of lanes.json per system (or, by hand with chapters, the one job): from the start job's checkpoint when it has one (the
+  # key is the scenario's files, the fixture and the framework: a lane with another PW_TFM, chapter 7's, runs chapter 2 itself first)
+  lane:
+    name: The chain, ${{ matrix.lane.name }} (${{ matrix.lane.os }})
+    needs: [plan, start]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ${{ matrix.lane.os }}
+    timeout-minutes: ${{ matrix.lane.timeout }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ contains(needs.plan.outputs.systems, 'macos') && 2 || 20 }}
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.lanes) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CHAIN_OUT: ${{ github.workspace }}/chain-out
+      CHAIN_CHECKPOINTS: ${{ github.workspace }}/chain-checkpoints
+      PW_SHOTS: ${{ github.workspace }}/chain-out/shots
+    steps:
+      - uses: actions/checkout@v7
+      - if: needs.plan.outputs.has_start == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: checkpoints-${{ matrix.lane.os }}
+          path: chain-checkpoints/
+      - uses: ./.github/actions/chain-lane
+        with:
+          os: ${{ matrix.lane.os }}
+          name: ${{ matrix.lane.name }}
+          chapters: ${{ matrix.lane.chapters }}
+          budget: ${{ matrix.lane.budget }}
+          env: ${{ toJSON(matrix.lane.env) }}
+          csharp: ${{ matrix.lane.csharp }}
+          log: ${{ inputs.log }}
+
+  # The checks not yet in the chain, per system (playwright-os.yml: a job per pack of checks)
+  kept:
+    name: Kept checks
+    needs: plan
+    if: needs.plan.outputs.kept == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.systems) }}
+    uses: ./.github/workflows/playwright-os.yml
+    with:
+      os: ${{ matrix.os }}
+      checks: ${{ matrix.os == 'macos-latest' && needs.plan.outputs.kept_mac_checks || needs.plan.outputs.kept_checks }}
+      timeouts: ${{ matrix.os == 'macos-latest' && needs.plan.outputs.kept_mac_timeouts || needs.plan.outputs.kept_timeouts }}
+      parallel: ${{ matrix.os == 'macos-latest' && 2 || 256 }}
+      log: ${{ inputs.log }}
+
+  # The run's summary: per lane its counts and failed assertions, and chain:status per check over all lanes and systems
+  report:
+    name: The chain, summary
+    needs: [plan, start, lane]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: chain-*
+          path: summaries/
+      - working-directory: src/test/e2e/chain
+        run: |
+          node lanes.mjs report "$GITHUB_WORKSPACE/summaries" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f status.mjs ]; then
+            args=$(node lanes.mjs status-args "$GITHUB_WORKSPACE/summaries")
+            { echo; echo '### chain:status'; echo '```'; node status.mjs $args || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi

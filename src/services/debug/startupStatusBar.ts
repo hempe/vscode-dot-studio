@@ -29,8 +29,12 @@ function currentStartup(solution: Solution) {
     };
 }
 
-/** The status bar's picker: another startup project, a launch profile of the startup project, or a startup profile */
-async function selectStartupProject(): Promise<void> {
+/**
+ * The status bar's picker: another startup project, a launch profile of the startup project, or a startup profile. `keepOpen`: the pick
+ * stays open when the focus moves (the walkthrough's button: VS Code's Welcome page takes the focus back right after a button opened a
+ * quick pick, which closed it at once; seen with its own Color Theme pick too)
+ */
+export async function selectStartupProject(options: { keepOpen?: boolean } = {}): Promise<void> {
     const solution = SolutionService.getActiveSolution();
     if (!solution) {
         vscode.window.showInformationMessage(t('Open a solution first.'));
@@ -46,7 +50,7 @@ async function selectStartupProject(): Promise<void> {
         vscode.window.showInformationMessage(t('The solution has no project that can be started.'));
         return;
     }
-    const picked = await vscode.window.showQuickPick(items, { placeHolder: t('Startup project') });
+    const picked = await vscode.window.showQuickPick(items, { placeHolder: t('Startup project'), ignoreFocusOut: options.keepOpen === true });
     const action = picked?.action;
     if (!action) {
         return;

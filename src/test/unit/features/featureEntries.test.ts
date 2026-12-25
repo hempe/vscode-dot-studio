@@ -3,7 +3,7 @@
 const commands = new Map<string, (...args: unknown[]) => Promise<unknown>>();
 const codeLensProviders: Array<{ selector: unknown; provider: { provideCodeLenses(document: unknown, token?: unknown): Promise<unknown>; onDidChangeCodeLenses?: (listener: () => void) => unknown } }> = [];
 const visibleEditorListeners: Array<(editors: unknown[]) => void> = [];
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { textDocuments: [], onDidOpenTextDocument: () => ({ dispose: () => undefined }) },
     languages: {
         registerCodeLensProvider: (selector: unknown, provider: never) => { codeLensProviders.push({ selector, provider }); return { dispose: () => undefined }; },
@@ -21,12 +21,14 @@ jest.mock('vscode', () => ({
         dispose() { /* none */ }
     },
     Uri: class { },
-}), { virtual: true });
+}));
 
-const activateHttpClient = jest.fn();
-const activateEndpoints = jest.fn();
-jest.mock('../../../features/httpClient/httpClientFeature', () => ({ activateHttpClient: (...args: unknown[]) => activateHttpClient(...args) }));
-jest.mock('../../../features/endpoints/endpointsFeature', () => ({ activateEndpoints: (...args: unknown[]) => activateEndpoints(...args) }));
+const activateHttpClient = vi.fn();
+const activateEndpoints = vi.fn();
+vi.mock('../../../features/httpClient/httpClientFeature', () => ({ activateHttpClient: (...args: unknown[]) => activateHttpClient(...args) }));
+vi.mock('../../../features/endpoints/endpointsFeature', () => ({ activateEndpoints: (...args: unknown[]) => activateEndpoints(...args) }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import * as vscode from 'vscode';
 import { registerHttpClient } from '../../../features/httpClient/entry';
@@ -36,7 +38,7 @@ const context = { subscriptions: [] } as unknown as vscode.ExtensionContext;
 
 describe('feature entries: a failed load is tried again', () => {
     it('the .http client', async () => {
-        const selectEnvironment = jest.fn();
+        const selectEnvironment = vi.fn();
         activateHttpClient.mockImplementationOnce(() => { throw new Error('first load failed'); }).mockReturnValue({ selectEnvironment });
         registerHttpClient(context);
         await expect(commands.get('shinobi.http.selectEnvironment')!()).rejects.toThrow('first load failed');
@@ -47,7 +49,7 @@ describe('feature entries: a failed load is tried again', () => {
     it('the .http client\'s lenses: the provider is there at activation, the question waits for the load (#182)', async () => {
         codeLensProviders.length = 0;
         const lenses = [{ title: 'Send request' }];
-        const provideCodeLenses = jest.fn(() => lenses);
+        const provideCodeLenses = vi.fn(() => lenses);
         activateHttpClient.mockReset().mockImplementation(() => ({ provideCodeLenses }));
         registerHttpClient(context);
         // registered before the feature's code has loaded: VS Code asks the first .http file's lenses right when it opens
@@ -61,28 +63,28 @@ describe('feature entries: a failed load is tried again', () => {
     });
 
     it('the .http client\'s lenses: a shown .http editor that VS Code did not ask gets a refresh (#182)', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             codeLensProviders.length = 0;
             visibleEditorListeners.length = 0;
             registerHttpClient(context);
-            const refreshed = jest.fn();
+            const refreshed = vi.fn();
             codeLensProviders[0].provider.onDidChangeCodeLenses!(refreshed);
             const http = { document: { languageId: 'http', uri: { toString: () => 'file:///b.http' } } };
             const cs = { document: { languageId: 'csharp', uri: { toString: () => 'file:///Program.cs' } } };
             visibleEditorListeners.forEach(listener => listener([http, cs]));
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             expect(refreshed).toHaveBeenCalledTimes(1);
             void codeLensProviders[0].provider.provideCodeLenses(http.document, undefined).catch(() => undefined);
-            jest.advanceTimersByTime(5000);
+            vi.advanceTimersByTime(5000);
             expect(refreshed).toHaveBeenCalledTimes(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('Endpoints Explorer', async () => {
-        const refresh = jest.fn();
+        const refresh = vi.fn();
         activateEndpoints.mockImplementationOnce(() => { throw new Error('first load failed'); }).mockReturnValue({ refresh });
         registerEndpointsExplorer(context);
         await expect(commands.get('shinobi.endpoints.refresh')!()).rejects.toThrow('first load failed');

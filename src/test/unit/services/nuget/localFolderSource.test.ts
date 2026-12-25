@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -88,7 +89,7 @@ describe('the packages of a local folder source', () => {
         const dir = path.join(root, 'changing');
         const file = writePackage(dir, { id: 'Foo', version: '1.0.0', description: 'first' });
         expect((await folderPackageDetails(dir, 'Foo'))?.description).toBe('first');
-        const spy = jest.spyOn(fs.promises, 'open');
+        const spy = vi.spyOn(fs.promises, 'open');
         clearFolderCaches({ keepPackages: true });
         await folderPackageDetails(dir, 'Foo');
         expect(spy).not.toHaveBeenCalled();

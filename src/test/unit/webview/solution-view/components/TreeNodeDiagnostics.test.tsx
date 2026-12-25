@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import { fireEvent, render, screen } from '@testing-library/react';
 import { TreeNode } from '../../../../../webview/solution-view/components/TreeNode/TreeNode';
 import { describeMarker } from '../../../../../webview/solution-view/components/TreeNode/diagnosticMarker';
@@ -9,12 +10,12 @@ const folderNode: ProjectNode = { type: 'folder', name: 'Controllers', nodeId: '
 
 const props = {
     level: 0,
-    onProjectAction: jest.fn(),
-    onToggleExpand: jest.fn(),
-    onNodeClick: jest.fn(),
-    onNodeFocus: jest.fn(),
-    onRenameConfirm: jest.fn(),
-    onRenameCancel: jest.fn(),
+    onProjectAction: vi.fn(),
+    onToggleExpand: vi.fn(),
+    onNodeClick: vi.fn(),
+    onNodeFocus: vi.fn(),
+    onRenameConfirm: vi.fn(),
+    onRenameCancel: vi.fn(),
 };
 
 const markers = {
@@ -40,7 +41,7 @@ describe('TreeNode diagnostics markers', () => {
     });
 
     test('the mouse over the name reports it with its box and the name, and leaving reports that', () => {
-        const onMarkerHover = jest.fn();
+        const onMarkerHover = vi.fn();
         render(<TreeNode {...props} onMarkerHover={onMarkerHover} node={folderNode} markers={markers} />);
         const name = screen.getByText('Controllers');
         fireEvent.mouseEnter(name);
@@ -50,7 +51,7 @@ describe('TreeNode diagnostics markers', () => {
     });
 
     test('nodes without problems keep the native tooltip with their name and open no hint', () => {
-        const onMarkerHover = jest.fn();
+        const onMarkerHover = vi.fn();
         render(<TreeNode {...props} onMarkerHover={onMarkerHover} node={fileNode} markers={{} as DiagnosticMarkers} />);
         const name = screen.getByText('Program.cs');
         expect(name.className).not.toMatch(/diagnostic-/);

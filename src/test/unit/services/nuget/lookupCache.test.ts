@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LookupCache } from '../../../../services/nuget/lookupCache';
 
 describe('LookupCache (the package details behind the outdated underline, hover and version completion)', () => {
@@ -6,7 +7,7 @@ describe('LookupCache (the package details behind the outdated underline, hover 
     beforeEach(() => { now = 1000; });
 
     it('keeps a found package for the long time', async () => {
-        const lookup = jest.fn(async () => ({ id: 'Serilog' }));
+        const lookup = vi.fn(async () => ({ id: 'Serilog' }));
         const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
         await cache.get('serilog');
         now += 599_000;
@@ -19,7 +20,7 @@ describe('LookupCache (the package details behind the outdated underline, hover 
 
     it('asks again soon after a failed (null) lookup, so one failure does not turn the features off for the long time (#37)', async () => {
         let answer: { id: string } | null = null;
-        const lookup = jest.fn(async () => answer);
+        const lookup = vi.fn(async () => answer);
         const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
         expect(await cache.get('serilog')).toBeNull();
         now += 10_000;
@@ -32,7 +33,7 @@ describe('LookupCache (the package details behind the outdated underline, hover 
     });
 
     it('treats a thrown lookup as a failed one', async () => {
-        const lookup = jest.fn(async (): Promise<{ id: string } | null> => { throw new Error('offline'); });
+        const lookup = vi.fn(async (): Promise<{ id: string } | null> => { throw new Error('offline'); });
         const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
         expect(await cache.get('serilog')).toBeNull();
         now += 31_000;
@@ -41,7 +42,7 @@ describe('LookupCache (the package details behind the outdated underline, hover 
     });
 
     it('shares one lookup between callers while it runs', async () => {
-        const lookup = jest.fn(async () => ({ id: 'Serilog' }));
+        const lookup = vi.fn(async () => ({ id: 'Serilog' }));
         const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
         await Promise.all([cache.get('Serilog'), cache.get('serilog')]);
         expect(lookup).toHaveBeenCalledTimes(1);
@@ -50,7 +51,7 @@ describe('LookupCache (the package details behind the outdated underline, hover 
 
     it('clear() forgets every entry, and a lookup on its way when it is cleared is not kept', async () => {
         let answer: (value: { id: string }) => void = () => { };
-        const lookup = jest.fn()
+        const lookup = vi.fn()
             .mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }))
             .mockResolvedValue({ id: 'Serilog' });
         const cache = new LookupCache<{ id: string }>(lookup, { foundMs: 600_000, failedMs: 30_000 }, clock);
@@ -72,7 +73,7 @@ describe('LookupCache (the package details behind the outdated underline, hover 
     });
 
     it('decides what a failure is by `failed` (a result with a reason instead of null) and can keep it for no time', async () => {
-        const lookup = jest.fn(async () => ({ value: null, error: 'offline' }));
+        const lookup = vi.fn(async () => ({ value: null, error: 'offline' }));
         const cache = new LookupCache<{ value: null; error?: string }>(lookup, { foundMs: 600_000, failedMs: 0, failed: result => !!result?.error }, clock);
         expect(await cache.get('x')).toEqual({ value: null, error: 'offline' });
         await Promise.resolve();
@@ -83,7 +84,7 @@ describe('LookupCache (the package details behind the outdated underline, hover 
     });
 
     it('passes a thrown lookup on to the callers with `rejections: "throw"`, and asks again next time', async () => {
-        const lookup = jest.fn()
+        const lookup = vi.fn()
             .mockRejectedValueOnce(new Error('status 503'))
             .mockResolvedValue('index');
         const cache = new LookupCache<string>(lookup, { foundMs: 600_000, failedMs: 0, rejections: 'throw' }, clock);

@@ -33,6 +33,7 @@ const startItems = (): readonly MenuItem[] => [
 
 const moreItems = (): readonly MenuItem[] => [
     { id: 'openSolution', label: t('Open Solution...') },
+    { id: 'openRecent', label: t('Recent Projects and Solutions...') },
     { id: 'newSolution', label: t('Create New Project...') },
     { id: 'options', label: t('Options...'), separatorBefore: true },
 ];

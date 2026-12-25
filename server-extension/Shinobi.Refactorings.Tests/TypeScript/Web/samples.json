@@ -1,0 +1,73 @@
+[
+  {
+    "type": "Customer",
+    "json": {
+      "id": "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+      "name": "Ada",
+      "email": null,
+      "age": 36,
+      "createdAt": "2026-12-24T10:30:00Z",
+      "birthday": "1990-12-10",
+      "balance": 12.5,
+      "isActive": true,
+      "homeAddress": {
+        "street": "Main Street 1",
+        "city": "Zurich",
+        "zip": "8000"
+      },
+      "orders": [
+        {
+          "number": 7,
+          "channel": "Phone",
+          "status": "Suspended",
+          "total": {
+            "amount": 9.9,
+            "currency": "CHF"
+          },
+          "lines": {
+            "items": [
+              {
+                "product": "Tea",
+                "quantity": 2
+              }
+            ],
+            "total": 1,
+            "first": {
+              "product": "Tea",
+              "quantity": 2
+            }
+          },
+          "duration": "01:30:00",
+          "shippedAt": null,
+          "version": 2
+        }
+      ],
+      "points": {
+        "2026": 3
+      },
+      "tags": [
+        "new",
+        null
+      ],
+      "status": 6,
+      "fullName": "Ada (3f2504e0-4f89-11d3-9a0c-0305e82c3301)",
+      "e-mail_verified": true,
+      "avatar": "AQID",
+      "urlCount": 1
+    }
+  },
+  {
+    "type": "Page<Address>",
+    "json": {
+      "items": [
+        {
+          "street": "A",
+          "city": "B",
+          "zip": null
+        }
+      ],
+      "total": 1,
+      "first": null
+    }
+  }
+]

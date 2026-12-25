@@ -1,12 +1,14 @@
 // The features' commands (src/activation/contributions/): registered from one registry instead of by hand in activate() (plan step 7).
 // Each command is in package.json and belongs to one feature; handlers get their dependencies handed in, so they can be called here.
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as path from 'path';
 
 const mockRegistered = new Map<string, (...args: unknown[]) => unknown>();
-const mockPick = jest.fn();
+const mockPick = vi.fn();
 const mockExecuted: unknown[][] = [];
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     commands: {
         registerCommand: (id: string, handler: (...args: unknown[]) => unknown) => {
             mockRegistered.set(id, handler);
@@ -17,9 +19,9 @@ jest.mock('vscode', () => ({
     window: { showQuickPick: (...args: unknown[]) => mockPick(...args) },
     QuickPickItemKind: { Separator: -1 },
     workspace: {},
-}), { virtual: true });
-const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', available: ['Debug', 'Release'], availablePlatforms: ['Any CPU', 'x64'], set: jest.fn(), setPlatform: jest.fn() };
-jest.mock('../../../services/build/buildConfiguration', () => ({ BuildConfiguration: mockBuild }));
+}));
+const mockBuild = vi.hoisted(() => ({ active: 'Debug', activePlatform: 'Any CPU', available: ['Debug', 'Release'], availablePlatforms: ['Any CPU', 'x64'], set: vi.fn(), setPlatform: vi.fn() }));
+vi.mock('../../../services/build/buildConfiguration', () => ({ BuildConfiguration: mockBuild }));
 
 import { featureCommands, registerFeatureCommands } from '../../../activation/contributions';
 import type { CommandDeps } from '../../../activation/contributions/types';
@@ -29,16 +31,16 @@ const manifestCommands = new Set<string>(manifest.contributes.commands.map((entr
 const contributed = Object.entries(featureCommands).flatMap(([feature, commands]) => Object.keys(commands).map(command => ({ feature, command })));
 
 function fakeDeps() {
-    const testExplorer = { refresh: jest.fn(), runTestsAt: jest.fn() };
+    const testExplorer = { refresh: vi.fn(), runTestsAt: vi.fn() };
     return {
         testExplorer,
         deps: {
             context: { globalState: {} },
-            solutionExplorer: { collapseAll: jest.fn(), refresh: jest.fn(), toggleShowAllFiles: jest.fn() },
-            errorList: { showScope: jest.fn() },
+            solutionExplorer: { collapseAll: vi.fn(), refresh: vi.fn(), toggleShowAllFiles: vi.fn() },
+            errorList: { showScope: vi.fn() },
             frameworkDropdown: {},
             testExplorer: async () => testExplorer,
-            nugetEditorProvider: jest.fn(async () => undefined),
+            nugetEditorProvider: vi.fn(async () => undefined),
             rootOf: () => undefined,
         } as unknown as CommandDeps,
     };
@@ -47,7 +49,7 @@ function fakeDeps() {
 beforeEach(() => {
     mockRegistered.clear();
     mockExecuted.length = 0;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 
 describe('the registry', () => {
@@ -92,9 +94,15 @@ describe('commands with their dependencies handed in', () => {
         expect(testExplorer.runTestsAt).toHaveBeenCalledWith('/repo/Tests/UnitTest1.cs', true);
     });
 
+    it('Getting Started opens the extension\'s walkthrough on the Welcome page', async () => {
+        registerFeatureCommands(fakeDeps().deps);
+        await mockRegistered.get('shinobi.gettingStarted')!();
+        expect(mockExecuted).toEqual([['workbench.action.openWalkthrough', 'shinobi.dotnet-studio#gettingStarted', false]]);
+    });
+
     it('the NuGet manager waits for its editor provider before it opens', async () => {
         const { deps } = fakeDeps();
-        (deps.nugetEditorProvider as jest.Mock).mockRejectedValue(new Error('no provider'));
+        (deps.nugetEditorProvider as Mock).mockRejectedValue(new Error('no provider'));
         registerFeatureCommands(deps);
         await expect(mockRegistered.get('shinobi.openNuGetManager')!('/repo/App/App.csproj')).rejects.toThrow('no provider');
     });

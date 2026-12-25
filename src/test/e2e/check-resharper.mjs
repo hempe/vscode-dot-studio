@@ -11,7 +11,7 @@
 //   offers Show (its page, Enable), not Install (which did nothing for an installed extension). OBSERVE=1 clicks the first button
 //   instead and prints what happens (how #81 was seen with 1.4.0's Install)
 import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempRoot, launch, linkCSharp, installExtension, check, part, runCommand, openSolutionExplorer, settle, expandPath, menuLabels, contextMenu, editorTabs, findFrame, screenshotFailure, waitForFileContent } from './lib.mjs';
 
@@ -108,12 +108,6 @@ const visibleActions = win => win.locator('.extension-editor .header .actions-co
 /** Turns the C# extension off as a user does it (Extensions view > C# > Disable), not with --disable-extension: an extension "disabled
  *  by the environment" has no Enable button on its page */
 async function turnOffCSharp(workspace) {
-    // The first start of a run keeps its profile as the template of the later ones (lib.mjs launch), with the extensions it turned off:
-    // that start must not be this one, or every later window of the run starts with the C# extension off
-    if (!existsSync(join(tempRoot, 'shinobi-pw-profile-template'))) {
-        const first = await launch(helloWorkspace());
-        await first.app.close();
-    }
     {
         const { app, win } = await launch(workspace, { csharp: true, microsoftOnly: true });
         try {
@@ -145,7 +139,13 @@ async function turnOffCSharp(workspace) {
 
 /** Clicks the warning's Show button (in the notification centre) and checks that the C# extension's page opens with Enable */
 async function showOpensPageWithEnable(win, warning, id, shot) {
-    await win.locator('.notifications-center .notification-list-item').filter({ hasText: warning }).getByRole('button', { name: `Show ${id}` }).click();
+    // The last row: on Windows the notification centre at times lists the one warning twice (#218, runs 51772376010 and 51802824345: one
+    // extension host, one activation, one warning logged; VS Code's model drops a second identical notification, so both rows are the
+    // same notification drawn twice by its list, and either row's buttons work)
+    const items = win.locator('.notifications-center .notification-list-item').filter({ hasText: warning });
+    const count = await items.count();
+    if (count > 1) console.log(`      NOTE: the warning shows ${count} times (#218)`);
+    await items.last().getByRole('button', { name: `Show ${id}` }).click();
     let tabs = [];
     for (let i = 0; i < 20 && !(tabs = await editorTabs(win)).some(tab => /^Extension: /.test(tab)); i++) await win.waitForTimeout(500);
     check('Show opens the C# extension\'s page', tabs.some(tab => /^Extension: C#/.test(tab)), JSON.stringify(tabs));
@@ -189,7 +189,7 @@ await part('turned off without ReSharper', async () => {
         console.log(`      the warning: ${text}; its buttons: ${JSON.stringify(buttons)}`);
         if (process.env.OBSERVE) {
             // What the old Install button does with a turned-off extension
-            await item.getByRole('button', { name: buttons[0] }).click();
+            await item.last().getByRole('button', { name: buttons[0] }).click();
             await win.waitForTimeout(15000); // deliberate: OBSERVE only, it records what the button does within 15 s and checks nothing
             console.log(`      after ${buttons[0]}: tabs ${JSON.stringify(await editorTabs(win))}, notifications ${JSON.stringify(await notifications(win))}`);
             await win.screenshot({ path: join(process.env.PW_SHOTS ?? tempRoot, 'pw-observe-install.png') });

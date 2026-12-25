@@ -1,12 +1,14 @@
-const showQuickPick = jest.fn();
-jest.mock('vscode', () => ({
-    window: { showQuickPick, createOutputChannel: jest.fn(() => ({ appendLine: jest.fn(), show: jest.fn() })) },
+const showQuickPick = vi.hoisted(() => (vi.fn()));
+vi.mock('vscode', () => ({
+    window: { showQuickPick, createOutputChannel: vi.fn(() => ({ appendLine: vi.fn(), show: vi.fn() })) },
     workspace: { workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
     ProgressLocation: { Notification: 15 },
-    EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+    EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
-jest.mock('../../../../services/grpc/grpcReferenceService', () => ({ addGrpcReference: jest.fn() }));
+}));
+vi.mock('../../../../services/grpc/grpcReferenceService', () => ({ addGrpcReference: vi.fn() }));
+
+import { afterEach, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import * as path from 'path';
 import { addGrpcReference } from '../../../../services/grpc/grpcReferenceService';
@@ -17,11 +19,11 @@ describe('Add Service Reference: the kind of service first', () => {
     const projectPath = path.resolve('/work/App/App.csproj');
 
     beforeEach(() => {
-        jest.spyOn(SolutionService, 'getActiveSolution').mockReturnValue({ projects: new Map([[projectPath, {}]]) } as never);
+        vi.spyOn(SolutionService, 'getActiveSolution').mockReturnValue({ projects: new Map([[projectPath, {}]]) } as never);
         showQuickPick.mockReset();
-        (addGrpcReference as jest.Mock).mockReset();
+        (addGrpcReference as Mock).mockReset();
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     test('gRPC goes to the gRPC flow, from the project and from its Connected Services folder', async () => {
         showQuickPick.mockImplementation(async (items: { label: string }[]) => items.find(item => item.label === 'gRPC'));

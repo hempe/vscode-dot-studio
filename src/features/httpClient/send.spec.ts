@@ -1,12 +1,13 @@
 import * as http from 'http';
 import * as https from 'https';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as zlib from 'zlib';
 import { execFileSync } from 'child_process';
 import { AddressInfo } from 'net';
-import { isLocalhost, redirectRequest, sendRequest } from './send';
+import { isLocalhost, MAX_RESPONSE_BYTES, redirectRequest, sendRequest } from './send';
 
 describe('redirectRequest (as HttpClient follows a redirect)', () => {
     const headers = [
@@ -59,6 +60,18 @@ describe('sendRequest', () => {
                 } else if (req.url === '/br') {
                     res.writeHead(200, { 'Content-Encoding': 'br', 'Content-Type': 'text/plain' });
                     res.end(zlib.brotliCompressSync('unbrotlied'));
+                } else if (req.url?.startsWith('/bomb/')) {
+                    const encoding = req.url.slice('/bomb/'.length);
+                    const zeros = Buffer.alloc(encoding === 'big' ? 65 * 1024 * 1024 : 1024 * 1024);
+                    const packed = encoding === 'deflate' ? zlib.deflateSync(zeros) : encoding === 'br' ? zlib.brotliCompressSync(zeros) : zlib.gzipSync(zeros);
+                    res.writeHead(200, { 'Content-Encoding': encoding === 'big' ? 'gzip' : encoding, 'Content-Type': 'application/octet-stream' });
+                    res.end(packed);
+                } else if (req.url === '/gzip-big') {
+                    res.writeHead(200, { 'Content-Encoding': 'gzip', 'Content-Type': 'application/octet-stream' });
+                    res.end(zlib.gzipSync(crypto.randomBytes(100_000)));
+                } else if (req.url === '/plain-big') {
+                    res.writeHead(200, { 'Content-Type': 'text/plain' });
+                    res.end(Buffer.alloc(100_000, 'x'));
                 } else if (req.url === '/slow') {
                     setTimeout(() => res.end('late'), 2000);
                 } else {
@@ -99,6 +112,33 @@ describe('sendRequest', () => {
     it('unpacks a deflate and a br body', async () => {
         expect((await sendRequest({ method: 'GET', url: `${base}/deflate`, headers: [] })).body.toString()).toBe('inflated');
         expect((await sendRequest({ method: 'GET', url: `${base}/br`, headers: [] })).body.toString()).toBe('unbrotlied');
+    });
+
+    it('unpacks at most the limit and says the body was cut (a few KB of gzip can unpack to gigabytes)', async () => {
+        for (const encoding of ['gzip', 'deflate', 'br']) {
+            const response = await sendRequest({ method: 'GET', url: `${base}/bomb/${encoding}`, headers: [] }, { maxBodyBytes: 1000 });
+            expect([encoding, response.body.length, response.cut]).toEqual([encoding, 1000, true]);
+        }
+        const whole = await sendRequest({ method: 'GET', url: `${base}/gzip`, headers: [] }, { maxBodyBytes: 1000 });
+        expect([whole.body.toString(), whole.cut]).toEqual(['unzipped', false]);
+    });
+
+    it('reads at most the limit of a body that is not packed either', async () => {
+        const response = await sendRequest({ method: 'GET', url: `${base}/plain-big`, headers: [] }, { maxBodyBytes: 1000 });
+        expect([response.body.length, response.cut]).toEqual([1000, true]);
+    });
+
+    it('a packed body cut while it came keeps what was unpacked of it', async () => {
+        const response = await sendRequest({ method: 'GET', url: `${base}/gzip-big`, headers: [] }, { maxBodyBytes: 50_000 });
+        expect(response.cut).toBe(true);
+        expect(response.body.length).toBeGreaterThan(0);
+        expect(response.body.length).toBeLessThanOrEqual(50_000);
+    });
+
+    it('the limit is 64 MB', async () => {
+        const response = await sendRequest({ method: 'GET', url: `${base}/bomb/big`, headers: [] });
+        expect([response.body.length, response.cut]).toEqual([MAX_RESPONSE_BYTES, true]);
+        expect(MAX_RESPONSE_BYTES).toBe(64 * 1024 * 1024);
     });
 
     it('a timeout is an error that says so', async () => {

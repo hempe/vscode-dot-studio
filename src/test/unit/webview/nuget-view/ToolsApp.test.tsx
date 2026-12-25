@@ -1,7 +1,9 @@
 // Manage .NET Tools: the NuGet manager's lists and details for the repository's and the global tools
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-jest.mock('vscrui', () => {
+vi.mock('vscrui', () => {
     const React = require('react');
     return {
         Checkbox: (p: any) => React.createElement('input', { type: 'checkbox', checked: !!p.checked, disabled: p.disabled, onChange: (e: any) => p.onChange?.(e.target.checked) }),
@@ -17,7 +19,7 @@ jest.mock('vscrui', () => {
 (Element.prototype as any).scrollIntoView = () => { };
 
 const mockSent: any[] = [];
-jest.mock('../../../../webview/nuget-view/toolsHost', () => ({ sendToolsRequest: (message: unknown) => { mockSent.push(message); } }));
+vi.mock('../../../../webview/nuget-view/toolsHost', () => ({ sendToolsRequest: (message: unknown) => { mockSent.push(message); } }));
 
 import { ToolsApp } from '../../../../webview/nuget-view/ToolsApp';
 import { dotnetToolsRequests, DotnetToolsMessage } from '../../../../types/dotnetTools';

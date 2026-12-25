@@ -768,6 +768,8 @@ export class SolutionExpansionService {
                 if (project) {
                     const folderChildren = await project.getFolderChildren(path);
                     children = SolutionTreeService.convertProjectChildrenToProjectNodes(folderChildren);
+                    // the watcher expanding it by hand creates: without it, files made in a folder that came back open never show
+                    project.createFolderWatcher?.(path);
                 }
             }
 

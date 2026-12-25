@@ -12,12 +12,14 @@ import { existsSync, mkdirSync, copyFileSync, readFileSync, readdirSync, statSyn
 import { join } from 'node:path';
 import {
     prepareFixture, launch, openSolutionExplorer, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts, isolateHome, sh, part,
-    settle, check, readText,
-} from './lib.mjs';
+    settle, check, readText, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const ws = prepareFixture('service-references', {}, {
     'Services.slnx': '<Solution>\n  <Project Path="CardService/CardService.csproj" />\n  <Project Path="SoapClient/SoapClient.csproj" />\n</Solution>\n',
-    'SoapClient/SoapClient.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n\n</Project>\n',
+    'SoapClient/SoapClient.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${tfm}</TargetFramework>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n\n</Project>\n`,
     'SoapClient/Client.cs': 'namespace SoapClient;\n\npublic class Client\n{\n}\n',
 });
 isolateHome(ws);

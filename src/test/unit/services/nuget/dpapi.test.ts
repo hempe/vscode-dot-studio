@@ -1,7 +1,8 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearDecryptedPasswords, decryptNuGetPassword, dpapiArgs, windowsPowerShell } from '../../../../services/nuget/dpapi';
 
 describe('decrypting a NuGet.Config Password (Windows DPAPI) as NuGet does', () => {
-    beforeEach(() => clearDecryptedPasswords());
+    beforeEach(() => { clearDecryptedPasswords(); });
 
     it('runs Windows PowerShell with the value on stdin, never on the command line, and reads the result as base64 UTF-8', async () => {
         const calls: { command: string; args: string[]; input: string }[] = [];
@@ -26,14 +27,14 @@ describe('decrypting a NuGet.Config Password (Windows DPAPI) as NuGet does', () 
     });
 
     it('decrypts each value once per session; a failure (another user\'s or machine\'s value) is remembered as undefined', async () => {
-        const run = jest.fn(async () => { throw new Error('exit 1'); });
+        const run = vi.fn(async () => { throw new Error('exit 1'); });
         await expect(decryptNuGetPassword('b3RoZXI=', 'win32', run)).resolves.toBeUndefined();
         await expect(decryptNuGetPassword('b3RoZXI=', 'win32', run)).resolves.toBeUndefined();
         expect(run).toHaveBeenCalledTimes(1);
     });
 
     it('nothing outside Windows, and nothing for an empty value', async () => {
-        const run = jest.fn(async () => 'eA==');
+        const run = vi.fn(async () => 'eA==');
         await expect(decryptNuGetPassword('AQAAAA==', 'linux', run)).resolves.toBeUndefined();
         await expect(decryptNuGetPassword('AQAAAA==', 'darwin', run)).resolves.toBeUndefined();
         await expect(decryptNuGetPassword('  ', 'win32', run)).resolves.toBeUndefined();

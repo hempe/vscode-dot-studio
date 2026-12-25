@@ -1,10 +1,10 @@
 // VS Code and the extension in another display language (scripts/languages.js): the language pack in the test profile, the texts of
 // l10n/bundle.l10n.<code>.json and package.nls.<code>.json.
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { repo } from './env.mjs';
-import { installExtension, launch, linkCSharp, template } from './launch.mjs';
+import { installExtension, launch, linkCSharp } from './launch.mjs';
 
 /** A language of scripts/languages.js ({ code, name, languagePack }) by VS Code's code (`de`, `zh-cn`) */
 export function uiLanguage(code) {
@@ -51,14 +51,11 @@ export async function displayLanguage(ws, code, options = {}) {
     const { languagePack } = uiLanguage(code);
     if (options.csharp) linkCSharp(ws, options.csharp);
     await installExtension(ws, languagePack);
-    // the profile template that launch copies must not bring one that names the language pack of an earlier run's folder
+    // (the profile template that launch copies brings none: profileTemplate.mjs leaves it out)
     const languagePacks = join(ws.work, 'profile', 'languagepacks.json');
-    const templatePacks = join(template, 'languagepacks.json');
-    rmSync(templatePacks, { force: true });
     const first = await launch(ws, { csharp: options.csharp ?? false, args: [`--locale=${code}`] });
     for (let i = 0; i < 120 && !existsSync(languagePacks); i++) await first.win.waitForTimeout(250);
     await first.app.close();
-    rmSync(templatePacks, { force: true });
     if (!existsSync(languagePacks) || !readFileSync(languagePacks, 'utf8').includes(`"${code}"`)) {
         throw new Error(`the language pack is not registered in the profile (no ${code} in languagepacks.json)`);
     }

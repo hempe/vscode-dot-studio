@@ -1,6 +1,7 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { fireEvent, render, screen } from '@testing-library/react';
 // vscrui ships ES modules only: plain stand-ins for the controls these components use
-jest.mock('vscrui', () => {
+vi.mock('vscrui', () => {
     const React = require('react');
     return {
         Dropdown: () => null,
@@ -38,7 +39,7 @@ describe('the details pane\'s install button (#125)', () => {
 
     const actions = (selected: string[], version: string | null) => (
         <PackageActions selectedPackage={newtonsoft} selectedVersion={version} selectedProjects={new Set(selected)} initializing={false} projects={projects}
-            onVersionChange={jest.fn()} onInstallUpdate={jest.fn()} onUninstall={jest.fn()} getVersionOptions={() => []} />
+            onVersionChange={vi.fn()} onInstallUpdate={vi.fn()} onUninstall={vi.fn()} getVersionOptions={() => []} />
     );
     const primary = () => screen.getAllByRole('button')[0] as HTMLButtonElement;
 
@@ -82,12 +83,12 @@ describe('the details pane\'s Uninstall and Install targets (#150)', () => {
         expect(installTargets(newtonsoft, undefined, new Set(['App.csproj']), '13.0.1')).toEqual(['App.csproj']);
     });
 
-    const onUninstall = jest.fn();
-    const onInstallUpdate = jest.fn();
+    const onUninstall = vi.fn();
+    const onInstallUpdate = vi.fn();
     beforeEach(() => { onUninstall.mockReset(); onInstallUpdate.mockReset(); });
     const actions = (selected: string[], version: string | null, total = 3) => (
         <PackageActions selectedPackage={newtonsoft} selectedVersion={version} selectedProjects={new Set(selected)} initializing={false} projects={projects}
-            totalProjects={total} onVersionChange={jest.fn()} onInstallUpdate={onInstallUpdate} onUninstall={onUninstall} getVersionOptions={() => []} />
+            totalProjects={total} onVersionChange={vi.fn()} onInstallUpdate={onInstallUpdate} onUninstall={onUninstall} getVersionOptions={() => []} />
     );
     const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 
