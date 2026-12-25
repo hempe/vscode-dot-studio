@@ -114,6 +114,13 @@ The website in `site/` is deployed by `.github/workflows/pages.yml` in two cases
 - **On master:** when a change to `site/` reaches `master` (through the release pull request). A pre-release merged into master deploys its site changes too.
 - **By hand:** Actions > Pages > Run workflow.
 
+**The page's numbers.** The numbers (tests, checks, assertions, the macOS set, the chain) and the list of languages are counted from the repository, not typed. On release day, on the release branch before the pull request into master:
+
+1. Run `node scripts/site-numbers.mjs`. It rewrites the values between the `<!--n:KEY-->` markers of `site/index.html` and prints them; `--check` exits 1 when the page is behind, `--print` only prints.
+2. Commit the page with the changelog.
+
+A language counts once both its `package.nls.<lang>.json` and `l10n/bundle.l10n.<lang>.json` are in the branch.
+
 It is not deployed on the release itself: the `github-pages` environment only lets `master` deploy, not a tag (the v1.4.0 release's run was refused, 2026-12-19).
 
 - [ ] Once, before the site's first deployment (with 1.3.0, decided 2026-12-17): GitHub > the repository > Settings > Pages > Build and deployment > Source: **GitHub Actions**. Without it the Pages run fails.
