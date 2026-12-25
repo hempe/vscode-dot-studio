@@ -469,12 +469,20 @@ export default {
                 };
                 await ownWindow(ctx, 'later', async ({ app, win, ws }) => {
                     const { L } = ctx;
-                    await L.runCommand(win, '.NET: Show Error List');
-                    // the command activates the extension in this window first: on CI the toast took more than 20 s (run 51822019723)
-                    const toast = await L.waitForToast(win, /Error List needs a folder/, 60);
+                    // the command activates the extension in this window first: on CI the toast took more than 20 s (run 51822019723), and
+                    // twice none came in 60 s (runs 51822019723, 51841314562; locally it comes in a few seconds): run again when the first
+                    // did not reach the extension, and look in the notification center too (a toast hides there after a while, or when more
+                    // than three come at once)
+                    let toast;
+                    for (let attempt = 1; attempt <= 3 && !toast; attempt++) {
+                        await L.runCommand(win, '.NET: Show Error List');
+                        toast = await L.waitForNotification(win, /Error List needs a folder/, attempt === 1 ? 40 : 30);
+                        if (!toast) ctx.note(`try ${attempt}: no "needs a folder" message; toasts ${JSON.stringify(await L.toasts(win))}`);
+                    }
                     ctx.record('error-list-needs-a-folder', !!toast, await toastText(win));
                     ctx.record('offers-open-folder', !!toast && await toast.getByRole('button', { name: 'Open Folder...' }).count() === 1);
                     await win.keyboard.press('Escape');
+                    await L.runCommand(win, 'Notifications: Clear All Notifications').catch(() => {});
 
                     await win.keyboard.press('Control+n');
                     await ctx.waitFor(async () => /Untitled/.test(await win.locator('.tab.active').innerText({ timeout: 1000 }).catch(() => '')), 10, 250);
