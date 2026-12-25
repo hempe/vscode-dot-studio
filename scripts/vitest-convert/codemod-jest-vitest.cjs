@@ -1,6 +1,8 @@
-// codemod.com's jest/vitest codemod (https://github.com/codemod/codemod-registry, codemods/jest/vitest, under that repository's
-// license), its src/ bundled to one CommonJS file for jscodeshift; one change: default-exports.ts no longer loads the mocked module
-// (marked "patched"). Used by convert.sh; a development tool, not shipped.
+// codemod.com's jest/vitest codemod: https://github.com/codemod-com/codemod-registry (codemods/jest/vitest)
+// Copyright 2023 Caartaa, Inc. Licensed under the Apache License, Version 2.0 (SPDX: Apache-2.0); the licence text is in
+// LICENSE-codemod-registry next to this file, or at http://www.apache.org/licenses/LICENSE-2.0. The repository has no NOTICE file.
+// Modified: its src/ bundled into this one CommonJS file for jscodeshift, and default-exports.ts patched so that it no longer loads
+// the mocked module (the line marked "patched"). Used by convert.sh; a development tool, not shipped with the extension.
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
