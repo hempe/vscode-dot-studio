@@ -1,6 +1,8 @@
 // The tree tells the webview which projects are web and test projects (their icons), from a real solution on disk
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -98,7 +100,7 @@ describe('project kinds in the tree', () => {
             }
         }
         const contextValues = async (startup: string) => {
-            jest.spyOn(opened, 'getStartupProject').mockReturnValue(path.join(dir, startup));
+            vi.spyOn(opened, 'getStartupProject').mockReturnValue(path.join(dir, startup));
             const projects = ((await SolutionTreeService.buildSolutionTree(opened))[0].children ?? []) as ProjectNode[];
             return Object.fromEntries(projects.map(p => [p.name, p.contextValue]));
         };

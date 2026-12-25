@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -51,7 +52,7 @@ describe('the tools catalog', () => {
     });
 
     it('takes icon and README from where the package was found (#200): none when its source has none, also when reading them fails', async () => {
-        const assets = jest.fn().mockResolvedValueOnce({ icon: null, readme: null }).mockRejectedValueOnce(new Error('offline'));
+        const assets = vi.fn().mockResolvedValueOnce({ icon: null, readme: null }).mockRejectedValueOnce(new Error('offline'));
         const state = await readToolsState(repo, repo, deps({ sources: async () => [feed], assets }), true);
         expect(assets).toHaveBeenCalledWith('dotnet-ef', '8.0.0', undefined);
         expect(state.installed.map(tool => [tool.iconUrl, tool.readmeUrl])).toEqual([[undefined, undefined], [undefined, undefined]]);
@@ -70,8 +71,8 @@ describe('the tools catalog', () => {
     });
 
     it('a private feed\'s search result keeps its feed\'s icon and gets nothing of nuget.org (#200)', async () => {
-        const assets = jest.fn(async () => ({ icon: 'never', readme: 'never' }));
-        const search = jest.fn(async () => [{ id: 'team-tool', currentVersion: '1.0.0', iconUrl: 'https://feed.test/icon.png', source: 'Team' }]);
+        const assets = vi.fn(async () => ({ icon: 'never', readme: 'never' }));
+        const search = vi.fn(async () => [{ id: 'team-tool', currentVersion: '1.0.0', iconUrl: 'https://feed.test/icon.png', source: 'Team' }]);
         const results = await searchTools('team', '', deps({ sources: async () => [nugetOrg, feed], search, assets }));
         expect(results[0]).toMatchObject({ iconUrl: 'https://feed.test/icon.png', readmeUrl: undefined });
         expect(assets).not.toHaveBeenCalled();

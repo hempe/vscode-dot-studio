@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ window: {} }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('vscode', () => ({ window: {} }), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { SharedHost, moveSharedPackages } from '../../../../services/nuget/sharedPackagesCommand';
 import { SharedCandidate } from '../../../../services/nuget/sharedPackages';
@@ -17,7 +18,7 @@ const PROJECTS = ['src/App/App.csproj', 'src/Lib/Lib.csproj', 'tests/App.Tests/A
 
 describe('Move Shared Packages to Directory.Build.props (the command)', () => {
     let root: string;
-    let host: jest.Mocked<SharedHost>;
+    let host: Mocked<SharedHost>;
     const file = (relative: string) => path.join(root, ...relative.split('/'));
     const read = (relative: string) => fs.readFileSync(file(relative), 'utf8');
     const input = () => collectSharedInput(root, PROJECTS.map(relative => ({
@@ -34,16 +35,16 @@ describe('Move Shared Packages to Directory.Build.props (the command)', () => {
         fs.cpSync(fixture, root, { recursive: true });
         host = {
             // What the quick pick has picked at first: the packages every project of their folder has
-            pick: jest.fn().mockImplementation(async (candidates: readonly SharedCandidate[]) => candidates.filter(candidate => candidate.gainers.length === 0)),
-            ask: jest.fn().mockResolvedValue('Move'),
-            refuse: jest.fn().mockResolvedValue(undefined),
-            addSolutionItem: jest.fn().mockResolvedValue(undefined),
-            restore: jest.fn().mockResolvedValue({ success: true, message: '' }),
-            reevaluate: jest.fn().mockResolvedValue(undefined),
-            report: jest.fn().mockResolvedValue(undefined),
+            pick: vi.fn().mockImplementation(async (candidates: readonly SharedCandidate[]) => candidates.filter(candidate => candidate.gainers.length === 0)),
+            ask: vi.fn().mockResolvedValue('Move'),
+            refuse: vi.fn().mockResolvedValue(undefined),
+            addSolutionItem: vi.fn().mockResolvedValue(undefined),
+            restore: vi.fn().mockResolvedValue({ success: true, message: '' }),
+            reevaluate: vi.fn().mockResolvedValue(undefined),
+            report: vi.fn().mockResolvedValue(undefined),
         };
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     test('Move: the props file, the project files, a restore and the report', async () => {
         expect(await moveSharedPackages(file('Shared.slnx'), input(), host)).toBe('moved');

@@ -1,5 +1,7 @@
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('vscode', () => ({}), { virtual: true });
+vi.mock('../../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import { SelectSdkDeps, selectSdk } from '../../../../../services/build/sdk/selectSdk';

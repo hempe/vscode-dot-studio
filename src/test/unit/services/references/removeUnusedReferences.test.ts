@@ -1,15 +1,17 @@
 // Remove Unused References... from the menu: what is checked before the server is asked, and what happens with its answer
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const mockInfo = jest.fn();
-const mockWarning = jest.fn();
-const mockError = jest.fn();
+const mockInfo = vi.fn();
+const mockWarning = vi.fn();
+const mockError = vi.fn();
 let mockAvailable = true;
-const mockDocument = jest.fn();
+const mockDocument = vi.fn();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showInformationMessage: (...args: unknown[]) => mockInfo(...args),
         showWarningMessage: (...args: unknown[]) => mockWarning(...args),
@@ -19,12 +21,12 @@ jest.mock('vscode', () => ({
     ProgressLocation: { Notification: 15 },
     Uri: { file: (fsPath: string) => ({ fsPath, toString: () => `file://${fsPath}` }) },
 }), { virtual: true });
-jest.mock('../../../../services/refactoring/csharpServer', () => {
+vi.mock('../../../../services/refactoring/csharpServer', () => {
     class RefactoringRefusedError extends Error {}
     class ServerExtensionIncompatibleError extends Error {}
     return { CSharpServer: { isAvailable: async () => mockAvailable }, RefactoringRefusedError, ServerExtensionIncompatibleError };
 });
-jest.mock('../../../../features/loaders', () => ({ refactorings: async () => ({ server: { document: mockDocument } }) }));
+vi.mock('../../../../features/loaders', () => ({ refactorings: async () => ({ server: { document: mockDocument } }) }));
 
 import { findUnusedReferences, sourceFileOf } from '../../../../services/references/removeUnusedReferences';
 import { RefactoringRefusedError } from '../../../../services/refactoring/csharpServer';
@@ -54,7 +56,7 @@ beforeEach(() => {
     mockAvailable = true;
     [mockInfo, mockWarning, mockError, mockDocument].forEach(mock => mock.mockReset());
 });
-afterEach(() => fs.rmSync(folder, { recursive: true, force: true }));
+afterEach(() => { fs.rmSync(folder, { recursive: true, force: true }); });
 
 const answer = (references: unknown[], compileErrors = 0) => mockDocument.mockResolvedValue({ references, compileErrors, frameworks: 1, analysedFrameworks: 1 });
 

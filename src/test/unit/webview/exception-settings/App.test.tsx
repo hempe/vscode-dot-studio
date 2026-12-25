@@ -2,6 +2,8 @@
 // for the native context menu), search and filter, selection, keys, the add row, the stop and the notes
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/exception-settings/App';
 import type { ExceptionRowContext, ExceptionSettingsRequest, ExceptionSettingsState } from '../../../../types/exceptionSettings';
@@ -461,7 +463,7 @@ describe('Exception Settings page: one Tab stop, a tree by keyboard (#202)', () 
     });
 
     it('typing the start of a name goes to the type', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             setup();
             categoryRow().focus();
@@ -470,14 +472,14 @@ describe('Exception Settings page: one Tab stop, a tree by keyboard (#202)', () 
             }
             expect(document.activeElement).toBe(row(MINE));
             expect(selectedNames()).toEqual([MINE]);
-            jest.advanceTimersByTime(2000);
+            vi.advanceTimersByTime(2000);
             for (const key of 'system.c') {
                 fireEvent.keyDown(document.activeElement!, { key });
             }
             expect(document.activeElement).toBe(row(KNF));
             expect(lastSent()).toBeUndefined();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 

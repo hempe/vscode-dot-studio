@@ -5,6 +5,8 @@ vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -71,7 +73,7 @@ describe('runEfForm with EF Core', () => {
     });
 
     it('opens nothing when Add Migration failed, or the file is not found, or after the other commands', async () => {
-        const findMigration = jest.fn(async () => '/w/Data/Migrations/1_AddOrders.cs');
+        const findMigration = vi.fn(async () => '/w/Data/Migrations/1_AddOrders.cs');
         await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => 1, findMigration }));
         await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => undefined, findMigration }));
         await runEfForm('updateDatabase', values(), [], deps({ findMigration }));

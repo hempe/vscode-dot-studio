@@ -10,47 +10,49 @@ const mockOn = (name: string) => (listener: Listener) => {
 const fire = (name: string, value?: unknown) => Promise.all([...(mockListeners[name] ?? [])].map(listener => listener(value)));
 const listening = (name: string) => (mockListeners[name] ?? []).length;
 
-jest.mock('vscode', () => ({
-    window: { showWarningMessage: jest.fn(), showErrorMessage: jest.fn() },
-    commands: { executeCommand: jest.fn(async () => undefined) },
-    Uri: { joinPath: jest.fn(() => ({})) },
+vi.mock('vscode', () => ({
+    window: { showWarningMessage: vi.fn(), showErrorMessage: vi.fn() },
+    commands: { executeCommand: vi.fn(async () => undefined) },
+    Uri: { joinPath: vi.fn(() => ({})) },
 }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
-jest.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
-jest.mock('../../../../services/nuget/nugetManagerService', () => ({
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
+vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
+vi.mock('../../../../services/nuget/nugetManagerService', () => ({
     NuGetManagerService: {
         getEnabledSources: () => [],
         getCachedAdvisories: () => undefined,
-        getAdvisories: jest.fn(async () => ({})),
+        getAdvisories: vi.fn(async () => ({})),
     },
 }));
-jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: () => () => undefined } }));
-jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined), onNuGetCachesInvalidated: () => () => undefined }));
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
-jest.mock('../../../../services/nuget/packageGraph', () => ({ readPackageGraphs: jest.fn(() => []), dependencyPaths: () => [] }));
-jest.mock('../../../../services/project/items/projectItemsService', () => ({
+vi.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: () => () => undefined } }));
+vi.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: vi.fn(async () => undefined), onNuGetCachesInvalidated: () => () => undefined }));
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: () => undefined } }));
+vi.mock('../../../../services/nuget/packageGraph', () => ({ readPackageGraphs: vi.fn(() => []), dependencyPaths: () => [] }));
+vi.mock('../../../../services/project/items/projectItemsService', () => ({
     ProjectItemsService: { instance: { onDidEvaluate: () => ({ dispose: () => undefined }), packagesVersion: () => 1 } },
 }));
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({ setUpdatesBlocked: jest.fn(), solutionProjectStates: jest.fn() }));
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({ setUpdatesBlocked: vi.fn(), solutionProjectStates: vi.fn() }));
 
-const mockHandlers: Record<string, jest.Mock> = {
-    ensureActiveSolution: jest.fn(async () => undefined),
-    handleSources: jest.fn(async () => undefined),
-    handleSearchPackages: jest.fn(async () => undefined),
-    getNuGetData: jest.fn(async () => ({})),
-    handleGetConsolidatePackages: jest.fn(async () => undefined),
-    handleInstallPackage: jest.fn(async () => undefined),
-    handleUninstallPackage: jest.fn(async () => undefined),
-    handleBulkUpdatePackages: jest.fn(async () => undefined),
-    handleBulkConsolidatePackages: jest.fn(async () => undefined),
-    getPackageIcon: jest.fn(async () => undefined),
-    getPackageReadme: jest.fn(async () => undefined),
-    pickSourceFolder: jest.fn(async () => undefined),
-    cancelOperation: jest.fn(() => undefined),
+const mockHandlers: Record<string, Mock> = {
+    ensureActiveSolution: vi.fn(async () => undefined),
+    handleSources: vi.fn(async () => undefined),
+    handleSearchPackages: vi.fn(async () => undefined),
+    getNuGetData: vi.fn(async () => ({})),
+    handleGetConsolidatePackages: vi.fn(async () => undefined),
+    handleInstallPackage: vi.fn(async () => undefined),
+    handleUninstallPackage: vi.fn(async () => undefined),
+    handleBulkUpdatePackages: vi.fn(async () => undefined),
+    handleBulkConsolidatePackages: vi.fn(async () => undefined),
+    getPackageIcon: vi.fn(async () => undefined),
+    getPackageReadme: vi.fn(async () => undefined),
+    pickSourceFolder: vi.fn(async () => undefined),
+    cancelOperation: vi.fn(() => undefined),
 };
-jest.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new Proxy({}, {
+vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => new Proxy({}, {
     get: (_target, name: string) => (...args: unknown[]) => mockHandlers[name](...args),
 }));
+
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { NuGetCustomEditorProvider } from '../../../../webview/providers/NuGetCustomEditorProvider';
 import { NuGetBackendCmd, nugetBackendSchema } from '../../../../types/nugetManager';
@@ -64,7 +66,7 @@ async function openEditor(provider: NuGetCustomEditorProvider, name = 'editor') 
     const webview = {
         options: {},
         html: '',
-        postMessage: jest.fn(async () => true),
+        postMessage: vi.fn(async () => true),
         onDidReceiveMessage: (listener: Listener) => mockOn(`${name}:message`)(listener),
     };
     const panel = {
@@ -86,7 +88,7 @@ async function openEditor(provider: NuGetCustomEditorProvider, name = 'editor') 
 }
 
 const pkg = { id: 'Serilog', currentVersion: '1.0.0' } as any;
-const called = (mock: unknown) => () => (mock as jest.Mock).mock.calls.length > 0;
+const called = (mock: unknown) => () => (mock as Mock).mock.calls.length > 0;
 // One message per type: a type missing here is a compile error, so a new message needs its handler and this line
 const contract: Contract<NuGetBackendCmd, unknown> = {
     getNuGetData: { message: { type: 'getNuGetData', payload: { includePrerelease: false } }, reached: called(mockHandlers.getNuGetData) },
@@ -104,7 +106,7 @@ const contract: Contract<NuGetBackendCmd, unknown> = {
     removeSource: { message: { type: 'removeSource', payload: { name: 'feed' } }, reached: called(mockHandlers.handleSources) },
     setSourceEnabled: { message: { type: 'setSourceEnabled', payload: { name: 'feed', enabled: false } }, reached: called(mockHandlers.handleSources) },
     pickSourceFolder: { message: { type: 'pickSourceFolder' }, reached: called(mockHandlers.pickSourceFolder) },
-    moveTokensToSecretStorage: { message: { type: 'moveTokensToSecretStorage' }, reached: () => (jest.requireMock('vscode').commands.executeCommand as jest.Mock).mock.calls.some(([id]) => id === 'shinobi.nuget.moveTokensToSecretStorage') },
+    moveTokensToSecretStorage: { message: { type: 'moveTokensToSecretStorage' }, reached: async () => ((await vi.importMock('vscode')).commands.executeCommand as Mock).mock.calls.some(([id]) => id === 'shinobi.nuget.moveTokensToSecretStorage') },
     getConsolidatePackages: { message: { type: 'getConsolidatePackages', payload: { includePrerelease: false } }, reached: called(mockHandlers.handleGetConsolidatePackages) },
     installPackage: {
         message: { type: 'installPackage', payload: { package: pkg, projects: ['/repo/A/A.csproj'], version: '2.0.0', includePrerelease: false } },
@@ -124,7 +126,7 @@ beforeEach(() => {
     for (const key of Object.keys(mockListeners)) {
         delete mockListeners[key];
     }
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 
 describe('the contract with the manager (every message of NuGetBackendCmd has a handler)', () => {
@@ -144,7 +146,7 @@ describe('the contract with the manager (every message of NuGetBackendCmd has a 
 
         it('a message with a payload the contract does not allow is logged and reaches no handler', async () => {
             const { send } = await openEditor(new NuGetCustomEditorProvider({} as any, {} as any));
-            jest.clearAllMocks();
+            vi.clearAllMocks();
             const lines = await logged(async () => {
                 await send({ type: 'installPackage', payload: { package: 'Serilog', projects: [], version: '1.0.0', includePrerelease: false } });
                 await send({ type: 'searchPackages', payload: { query: 7 } });

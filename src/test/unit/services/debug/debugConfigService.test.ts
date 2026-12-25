@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -56,9 +57,9 @@ vi.mock('../../../../services/debug/launch/targetFramework', async () => (await 
 
 // F5 on Windows builds an app the SDK makes x86 by itself for x64 (#134): what MSBuild would answer, set per test
 const x64Debug = { targetPath: undefined as string | undefined };
-jest.mock('../../../../services/debug/launch/x64Debug', () => ({
-    ...jest.requireActual('../../../../services/debug/launch/x64Debug'),
-    x64DebugTargetPath: async () => x64Debug.targetPath,
+vi.mock('../../../../services/debug/launch/x64Debug', async () => ({
+    ...(await vi.importActual('../../../../services/debug/launch/x64Debug')),
+    x64DebugTargetPath: async () => x64Debug.targetPath
 }));
 
 import { waitFor } from '@testing-library/react';
@@ -732,7 +733,9 @@ describe('DebugConfigService: the Startup of a .NET Framework app the SDK builds
     });
 
     describe('F5 refused an x86 program of Startup (retryStartupForX64)', () => {
-        const folder = () => ({ uri: { fsPath: env.workspacePath } }) as any;
+        const folder = () => (({
+            uri: { fsPath: env.workspacePath }
+        }) as any);
         /** VS Code has read the files as they are on disk */
         const vscodeReads = () => {
             env.launchConfigurations = read('launch.json').configurations;
@@ -771,20 +774,20 @@ describe('DebugConfigService: the Startup of a .NET Framework app the SDK builds
     });
 
     describe('the startup project\'s file changed (startupProjectFileChanged)', () => {
-        afterEach(() => jest.useRealTimers());
+        afterEach(() => { vi.useRealTimers(); });
         const program = () => read('launch.json').configurations.find((c: any) => c.name === 'Startup').program;
 
         it('writes Startup again once the saves are over: packages with native files added make F5 build for x64', async () => {
             x64Debug.targetPath = undefined;
             await DebugConfigService.updateStartupConfiguration(projectPath);
             x64Debug.targetPath = path.join(env.workspacePath, 'App', 'bin', 'Debug', 'net48', 'win-x64', 'App.exe');
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             DebugConfigService.startupProjectFileChanged(projectPath);
             DebugConfigService.startupProjectFileChanged(projectPath);
-            jest.advanceTimersByTime(999);
+            vi.advanceTimersByTime(999);
             expect(program()).toBe('${workspaceFolder}/App/bin/Debug/net48/App.exe');
-            jest.advanceTimersByTime(1);
-            jest.useRealTimers();
+            vi.advanceTimersByTime(1);
+            vi.useRealTimers();
             await waitFor(() => expect(program()).toBe('${workspaceFolder}/App/bin/Debug/net48/win-x64/App.exe'));
         });
 
@@ -792,11 +795,11 @@ describe('DebugConfigService: the Startup of a .NET Framework app the SDK builds
             x64Debug.targetPath = undefined;
             await DebugConfigService.updateStartupConfiguration(projectPath);
             x64Debug.targetPath = path.join(env.workspacePath, 'App', 'bin', 'Debug', 'net48', 'win-x64', 'App.exe');
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             DebugConfigService.startupProjectFileChanged(path.join(env.workspacePath, 'Other', 'Other.csproj'));
             process.env.PROCESSOR_ARCHITECTURE = 'ARM64';
             DebugConfigService.startupProjectFileChanged(projectPath);
-            expect(jest.getTimerCount()).toBe(0);
+            expect(vi.getTimerCount()).toBe(0);
         });
     });
 });

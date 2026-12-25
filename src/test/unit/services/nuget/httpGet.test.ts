@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as http from 'http';
 import { AddressInfo } from 'net';
 import * as net from 'net';
@@ -123,7 +124,7 @@ describe('httpGet (review A4-13)', () => {
         });
         // feed.example reaches the local server: every connection goes there
         const port = Number(new URL(base).port);
-        const httpModule = jest.requireActual<typeof http>('http'); // The module itself: the namespace import has only getters
+        const httpModule = await vi.importActual<typeof http>('http'); // The module itself: the namespace import has only getters
         const saved = httpModule.globalAgent;
         const agent = new http.Agent();
         agent.createConnection = ((_options: unknown, callback: () => void) => net.createConnection({ host: '127.0.0.1', port }, callback)) as unknown as typeof agent.createConnection;

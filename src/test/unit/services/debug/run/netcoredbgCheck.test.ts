@@ -9,7 +9,7 @@ const env = {
     opened: [] as string[],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     extensions: {
         getExtension: (id: string) => env.installed[id] !== undefined ? { id, extensionPath: env.installed[id] } : undefined,
     },
@@ -28,6 +28,8 @@ jest.mock('vscode', () => ({
     Uri: { parse: (value: string) => ({ toString: () => value }) },
     debug: { registerDebugConfigurationProvider: () => ({ dispose: () => undefined }) },
 }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -79,7 +81,7 @@ describe('netcoredbg of the Open VSX C# extension (#192)', () => {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'netcoredbg-'));
         Object.assign(env, { installed: {}, errorChoice: undefined, errors: [], infos: [], warnings: [], warningChoice: undefined, opened: [] });
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     describe('netcoredbgFile', () => {
         it('is .debugger/netcoredbg/netcoredbg in the extension, with .exe on Windows', () => {

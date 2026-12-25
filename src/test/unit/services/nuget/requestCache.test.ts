@@ -3,6 +3,8 @@ vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredential
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -109,10 +111,10 @@ describe('the request cache of the NuGet V3 client', () => {
     });
 
     it('a 401 is tried once more with what the credential plugins give; only a second rejection is reported', async () => {
-        const { reportRejectedCredentials } = jest.requireMock('../../../../services/nuget/feedAuth');
+        const { reportRejectedCredentials } = await vi.importMock('../../../../services/nuget/feedAuth');
         reportRejectedCredentials.mockClear();
-        const ask = jest.spyOn(NuGetCredentialManager, 'tokenAfterRejection').mockResolvedValueOnce('from-plugin').mockResolvedValueOnce('rejected-too');
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (...args: unknown[]) =>
+        const ask = vi.spyOn(NuGetCredentialManager, 'tokenAfterRejection').mockResolvedValueOnce('from-plugin').mockResolvedValueOnce('rejected-too');
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (...args: unknown[]) =>
             args[1] === 'from-plugin' ? { body: 'ok', statusCode: 200 } : { body: '', statusCode: 401 });
         expect((await service.makeRequest('https://feed/signed', undefined)).body).toBe('ok');
         expect(ask).toHaveBeenCalledWith('https://feed/signed', undefined);

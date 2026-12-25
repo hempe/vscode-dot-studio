@@ -8,10 +8,10 @@ interface FakePanel {
     receive(request: unknown): Promise<void>;
 }
 const mockPanels: FakePanel[] = [];
-const mockShowOpenDialog = jest.fn();
-const mockShowTextDocument = jest.fn();
+const mockShowOpenDialog = vi.fn();
+const mockShowTextDocument = vi.fn();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -38,12 +38,12 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 const mockTemplates = {
-    createItem: jest.fn(), createNewSolution: jest.fn(), createProject: jest.fn(),
-    newItemWizard: jest.fn(), newProjectWizard: jest.fn(), newSolutionWizard: jest.fn(), rememberProjectLanguage: jest.fn(),
+    createItem: vi.fn(), createNewSolution: vi.fn(), createProject: vi.fn(),
+    newItemWizard: vi.fn(), newProjectWizard: vi.fn(), newSolutionWizard: vi.fn(), rememberProjectLanguage: vi.fn(),
 };
-jest.mock('../../../../services/templates/templateService', () => ({
+vi.mock('../../../../services/templates/templateService', () => ({
     createItem: (...args: unknown[]) => mockTemplates.createItem(...args),
     createNewSolution: (...args: unknown[]) => mockTemplates.createNewSolution(...args),
     createProject: (...args: unknown[]) => mockTemplates.createProject(...args),
@@ -53,7 +53,9 @@ jest.mock('../../../../services/templates/templateService', () => ({
     rememberProjectLanguage: (...args: unknown[]) => mockTemplates.rememberProjectLanguage(...args),
 }));
 let mockSolution: any;
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution } }));
+
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openNewItemWizard, openNewProjectWizard, openNewSolutionWizard, TemplateWizardPanel } from '../../../../webview/providers/TemplateWizardPanel';
 
@@ -64,17 +66,19 @@ import { SaveCancelledError } from '../../../../core/saveCancelled';
 const lastPanel = () => mockPanels[mockPanels.length - 1];
 const createRequest = (extra: object = {}) => ({ type: 'create', templateId: 'console', name: ' App ', values: {}, ...extra });
 
-beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
     mockPanels.length = 0;
     mockSolution = undefined;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 
 describe('template wizard', () => {
 
     it('sends the templates once the page is ready', async () => {
-        TemplateWizardPanel.open(ctx, 'Wizard', async () => ({ templates: ['console'] }) as any, async () => undefined);
+        TemplateWizardPanel.open(ctx, 'Wizard', async () => (({
+            templates: ['console']
+        }) as any), async () => undefined);
         await lastPanel().receive({ type: 'ready' });
         expect(lastPanel().posted).toEqual([{ type: 'init', payload: { templates: ['console'] } }]);
     });
@@ -86,8 +90,8 @@ describe('template wizard', () => {
     });
 
     it('closes after creating', async () => {
-        const create = jest.fn(async () => undefined);
-        TemplateWizardPanel.open(ctx, 'Wizard', async () => ({}) as any, create);
+        const create = vi.fn(async () => undefined);
+        TemplateWizardPanel.open(ctx, 'Wizard', async () => (({}) as any), create);
         await lastPanel().receive(createRequest());
         expect(create).toHaveBeenCalledWith(expect.objectContaining({ templateId: 'console' }));
         expect(lastPanel().posted).toEqual([{ type: 'busy', busy: true }]);
@@ -95,8 +99,8 @@ describe('template wizard', () => {
     });
 
     it('stays open with the error when creating fails, and can create again', async () => {
-        const create = jest.fn().mockResolvedValueOnce('The folder exists').mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(undefined);
-        TemplateWizardPanel.open(ctx, 'Wizard', async () => ({}) as any, create);
+        const create = vi.fn().mockResolvedValueOnce('The folder exists').mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(undefined);
+        TemplateWizardPanel.open(ctx, 'Wizard', async () => (({}) as any), create);
         await lastPanel().receive(createRequest());
         await lastPanel().receive(createRequest());
         expect(lastPanel().posted).toEqual([
@@ -110,8 +114,8 @@ describe('template wizard', () => {
 
     it('ignores pressing Create again while a creation runs', async () => {
         let finish: (value: string | undefined) => void = () => undefined;
-        const create = jest.fn(() => new Promise<string | undefined>(resolve => { finish = resolve; }));
-        TemplateWizardPanel.open(ctx, 'Wizard', async () => ({}) as any, create);
+        const create = vi.fn(() => new Promise<string | undefined>(resolve => { finish = resolve; }));
+        TemplateWizardPanel.open(ctx, 'Wizard', async () => (({}) as any), create);
         const first = lastPanel().receive(createRequest());
         await lastPanel().receive(createRequest());
         finish(undefined);
@@ -120,7 +124,7 @@ describe('template wizard', () => {
     });
 
     it('sends the folder picked with Browse, and nothing when the dialog is cancelled', async () => {
-        TemplateWizardPanel.open(ctx, 'Wizard', async () => ({}) as any, async () => undefined);
+        TemplateWizardPanel.open(ctx, 'Wizard', async () => (({}) as any), async () => undefined);
         mockShowOpenDialog.mockResolvedValueOnce([{ fsPath: '/repo/src' }]).mockResolvedValueOnce(undefined);
         await lastPanel().receive({ type: 'browseFolder', current: '/repo' });
         await lastPanel().receive({ type: 'browseFolder', current: '' });
@@ -130,7 +134,7 @@ describe('template wizard', () => {
     });
 
     it('closes on Cancel', async () => {
-        TemplateWizardPanel.open(ctx, 'Wizard', async () => ({}) as any, async () => undefined);
+        TemplateWizardPanel.open(ctx, 'Wizard', async () => (({}) as any), async () => undefined);
         await lastPanel().receive({ type: 'cancel' });
         expect(lastPanel().disposed).toBe(true);
     });
@@ -164,12 +168,12 @@ describe('Add New Project', () => {
     });
 
     it('saves a temporary solution first, and opens nothing when saving is cancelled', async () => {
-        mockSolution = { isTemporary: true, ensureSavedForNewProject: jest.fn(async () => { throw new SaveCancelledError(); }) };
+        mockSolution = { isTemporary: true, ensureSavedForNewProject: vi.fn(async () => { throw new SaveCancelledError(); }) };
         await openNewProjectWizard(ctx);
         expect(mockSolution.ensureSavedForNewProject).toHaveBeenCalled();
         expect(mockPanels).toHaveLength(0);
 
-        mockSolution.ensureSavedForNewProject = jest.fn(async () => undefined);
+        mockSolution.ensureSavedForNewProject = vi.fn(async () => undefined);
         await openNewProjectWizard(ctx);
         expect(mockPanels).toHaveLength(1);
     });
@@ -195,7 +199,7 @@ describe('Add New Item', () => {
     });
 
     it('hands the new file to the Solution Explorer to select it (#124), not when it fails', async () => {
-        const created = jest.fn();
+        const created = vi.fn();
         mockTemplates.createItem.mockResolvedValueOnce({ error: 'Customer.cs exists' }).mockResolvedValueOnce({ file: '/repo/App/Models/Customer.cs', files: ['/repo/App/Models/Customer.cs'] });
         openNewItemWizard(ctx, '/repo/App/Models', '/repo/App/App.csproj', undefined, created);
         await lastPanel().receive(createRequest());

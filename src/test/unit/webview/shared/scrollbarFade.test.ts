@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SCROLL_HIDE_DELAY_MS, SCROLLING_ATTRIBUTE, trackScrolling } from '../../../../webview/shared/scrollbarFade';
 import { SCROLLING_ATTRIBUTE as CSS_ATTRIBUTE } from '../../../../webview/providers/views/scrollbar';
 
@@ -6,7 +7,7 @@ describe('trackScrolling', () => {
     let list: HTMLElement;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         document.body.innerHTML = '<div id="list"></div><div id="other"></div>';
         list = document.getElementById('list')!;
         stop = trackScrolling(document);
@@ -14,7 +15,7 @@ describe('trackScrolling', () => {
 
     afterEach(() => {
         stop();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const scroll = (target: EventTarget) => target.dispatchEvent(new Event('scroll'));
@@ -32,26 +33,26 @@ describe('trackScrolling', () => {
     it('lets the thumb fade out 500 ms after the last scroll, as VS Code does', () => {
         expect(SCROLL_HIDE_DELAY_MS).toBe(500);
         scroll(list);
-        jest.advanceTimersByTime(499);
+        vi.advanceTimersByTime(499);
         expect(list.hasAttribute(SCROLLING_ATTRIBUTE)).toBe(true);
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(list.hasAttribute(SCROLLING_ATTRIBUTE)).toBe(false);
     });
 
     it('keeps it shown while scrolling goes on', () => {
         scroll(list);
-        jest.advanceTimersByTime(400);
+        vi.advanceTimersByTime(400);
         scroll(list);
-        jest.advanceTimersByTime(400);
+        vi.advanceTimersByTime(400);
         expect(list.hasAttribute(SCROLLING_ATTRIBUTE)).toBe(true);
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         expect(list.hasAttribute(SCROLLING_ATTRIBUTE)).toBe(false);
     });
 
     it('marks the page itself when the document scrolls', () => {
         scroll(document);
         expect(document.documentElement.hasAttribute(SCROLLING_ATTRIBUTE)).toBe(true);
-        jest.advanceTimersByTime(SCROLL_HIDE_DELAY_MS);
+        vi.advanceTimersByTime(SCROLL_HIDE_DELAY_MS);
         expect(document.documentElement.hasAttribute(SCROLLING_ATTRIBUTE)).toBe(false);
     });
 
@@ -61,6 +62,6 @@ describe('trackScrolling', () => {
         expect(list.hasAttribute(SCROLLING_ATTRIBUTE)).toBe(false);
         scroll(list);
         expect(list.hasAttribute(SCROLLING_ATTRIBUTE)).toBe(false);
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
     });
 });

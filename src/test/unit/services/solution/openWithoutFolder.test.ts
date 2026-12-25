@@ -2,6 +2,8 @@
 // (vscode.openFolder, same window) and that solution is the one the Solution Explorer opens there
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -47,7 +49,7 @@ vi.mock('vscode', () => ({
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
 }));
 
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => vs.activeSolution } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => vs.activeSolution } }));
 
 import { waitFor } from '@testing-library/react';
 import { explainNoDotnetFiles, explainNoFolder, openFileWithoutFolder, placeToOpen, registerOpenWithoutFolder } from '../../../../services/solution/openWithoutFolder';
@@ -104,7 +106,7 @@ describe('a solution file opened without a folder', () => {
             vs.folders = [{ uri: { fsPath: other } }];
             vs.activeSolution = { solutionPath: path.join(other, 'Shop.sln'), projects: new Map([[path.join(other, 'Web', 'Web.csproj'), {}]]) };
         });
-        afterEach(() => fs.rmSync(other, { recursive: true, force: true }));
+        afterEach(() => { fs.rmSync(other, { recursive: true, force: true }); });
 
         it('opens a new window on the file\'s folder with that solution; this window keeps its folder, the file\'s tab goes', async () => {
             const file = write('App.sln');

@@ -2,6 +2,8 @@
 // the project (chain steps 9.42, 11.25, S-refactorings.36/.39, S-chinese.13 on Windows CI, 2026-12-25): Roslyn keeps the project folder
 // as C:\..., VS Code's file events say c:\..., and the glob match is case-sensitive. A change of the project file has it load the
 // project again: these tests cover which files count, which project owns them, and the one request per batch.
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock, type MockInstance } from "vitest";
+
 import * as path from 'path';
 
 import * as fs from 'fs';
@@ -9,14 +11,14 @@ import * as os from 'os';
 /** The module object itself (an `import * as` namespace cannot be spied on); the code under test reads through to it */
 const nodeFs: typeof fs = require('fs');
 
-const sendServerRequest = jest.fn(async () => null);
+const sendServerRequest = vi.fn(async () => null);
 /** Every other way of reaching the C# extension or VS Code: none may be used (only the server hears of the project change) */
-const otherCSharpApi = jest.fn();
+const otherCSharpApi = vi.fn();
 const csharp = { isActive: true, exports: { experimental: { sendServerRequest }, other: otherCSharpApi } };
 const watchers: { pattern: string; ignoreChange?: boolean; create?: (uri: unknown) => void; delete?: (uri: unknown) => void; change?: (uri: unknown) => void }[] = [];
-const vscodeWrites = { applyEdit: jest.fn(), openTextDocument: jest.fn(), fsWriteFile: jest.fn(), fsStat: jest.fn(), executeCommand: jest.fn(), saveAll: jest.fn() };
+const vscodeWrites = { applyEdit: vi.fn(), openTextDocument: vi.fn(), fsWriteFile: vi.fn(), fsStat: vi.fn(), executeCommand: vi.fn(), saveAll: vi.fn() };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     // Microsoft's VS Code: the C# extension in use is looked up from the editor's kind (both C# extensions turned on)
     env: { uriScheme: 'vscode' },
     Uri: { file: (p: string) => ({ scheme: 'file', fsPath: p, toString: () => `file://${p.replace(/\\/g, '/')}` }) },
@@ -79,27 +81,27 @@ describe('languageServerNewFiles: C# files created on disk join their project in
         expect(owningProjects(at('src', 'Shop.Core', 'New.cs'), ws, list)).toEqual([at('src', 'Shop.Core', 'Shop.Core.csproj')]);
         expect(owningProjects(at('src', 'Two', 'X.cs'), ws, list)).toEqual([at('src', 'Two', 'A.csproj'), at('src', 'Two', 'B.csproj')]);
         expect(owningProjects(at('src', 'Loose.cs'), ws, list)).toEqual([]);
-        const outside = jest.fn(() => ['Outside.csproj']);
+        const outside = vi.fn(() => ['Outside.csproj']);
         expect(owningProjects(path.resolve('/elsewhere/X.cs'), ws, outside)).toEqual([]);
         expect(outside).not.toHaveBeenCalled();
     });
 
     it('collects the projects of a moment and hands each over once', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
-            const flush = jest.fn();
+            const flush = vi.fn();
             const batch = new ProjectChangeBatch(flush, 500);
             batch.add(['C:\\ws\\A.csproj']);
             batch.add(['c:\\ws\\a.csproj', 'C:\\ws\\B.csproj']);
             expect(flush).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             expect(flush).toHaveBeenCalledTimes(1);
             expect(flush.mock.calls[0][0]).toHaveLength(2);
             batch.add([]);
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             expect(flush).toHaveBeenCalledTimes(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -144,11 +146,11 @@ describe('languageServerNewFiles: only the C# server hears of the project change
     const promiseMutations = ['writeFile', 'appendFile', 'utimes', 'rename', 'copyFile', 'rm', 'unlink', 'mkdir', 'open'] as const;
     let root: string;
     let project: string;
-    let spies: jest.SpyInstance[];
+    let spies: MockInstance[];
     /** The extension's own watcher of the project file (as core/Project.ts has it): told of any write of the file */
-    let projectWatcher: { change: jest.Mock };
+    let projectWatcher: { change: Mock };
 
-    beforeEach(() => {
+    beforeEach(async () => {
         sendServerRequest.mockClear();
         otherCSharpApi.mockClear();
         Object.values(vscodeWrites).forEach(mock => mock.mockClear());
@@ -157,28 +159,28 @@ describe('languageServerNewFiles: only the C# server hears of the project change
         fs.mkdirSync(path.join(root, 'src', 'Shop.Core', 'Pricing'), { recursive: true });
         project = path.join(root, 'src', 'Shop.Core', 'Shop.Core.csproj');
         fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />\n');
-        projectWatcher = { change: jest.fn() };
+        projectWatcher = { change: vi.fn() };
         const reachesProjectWatcher = (file: unknown) => {
             if (typeof file === 'string' && path.resolve(file).toLowerCase() === project.toLowerCase()) {
                 projectWatcher.change(file);
             }
         };
         spies = [
-            ...fsMutations.map(name => jest.spyOn(nodeFs, name as never).mockImplementation(((file: unknown) => { reachesProjectWatcher(file); return undefined; }) as never)),
-            ...promiseMutations.map(name => jest.spyOn(nodeFs.promises, name as never).mockImplementation(((file: unknown) => { reachesProjectWatcher(file); return Promise.resolve(); }) as never)),
+            ...fsMutations.map(name => vi.spyOn(nodeFs, name as never).mockImplementation(((file: unknown) => { reachesProjectWatcher(file); return undefined; }) as never)),
+            ...promiseMutations.map(name => vi.spyOn(nodeFs.promises, name as never).mockImplementation(((file: unknown) => { reachesProjectWatcher(file); return Promise.resolve(); }) as never)),
         ];
-        jest.requireMock('vscode').workspace.getWorkspaceFolder = () => ({ uri: { fsPath: root } });
+        (await vi.importMock('vscode')).workspace.getWorkspaceFolder = () => ({ uri: { fsPath: root } });
     });
 
     afterEach(() => {
         spies.forEach(spy => spy.mockRestore());
-        jest.useRealTimers();
+        vi.useRealTimers();
         fs.rmSync(root, { recursive: true, force: true });
     });
 
     it('a new C# file: one request to the server after the batch, no file written or touched, no edit, no command, no document', async () => {
         const before = fs.statSync(project).mtimeMs;
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const context = { subscriptions: [] as { dispose(): void }[] };
         registerNewSourceFilesForLanguageServer(context as never, 'win32');
         // the only watcher: C# and Razor files, created or deleted (it does not listen to changes, of project files or others)
@@ -188,7 +190,7 @@ describe('languageServerNewFiles: only the C# server hears of the project change
         watchers[0].create!({ scheme: 'file', fsPath: path.join(root, 'src', 'Shop.Core', 'Pricing', 'Shape.cs') });
         watchers[0].delete!({ scheme: 'file', fsPath: path.join(root, 'src', 'Shop.Core', 'Old.cs') });
         expect(sendServerRequest).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         await Promise.resolve();
 
         expect(sendServerRequest).toHaveBeenCalledTimes(1);
@@ -211,12 +213,12 @@ describe('languageServerNewFiles: only the C# server hears of the project change
     });
 
     it('a file in obj (the build writes .cs files there) or outside a project: nothing at all', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const context = { subscriptions: [] as { dispose(): void }[] };
         registerNewSourceFilesForLanguageServer(context as never, 'win32');
         watchers[0].create!({ scheme: 'file', fsPath: path.join(root, 'src', 'Shop.Core', 'obj', 'Debug', 'Shop.Core.AssemblyInfo.cs') });
         watchers[0].create!({ scheme: 'file', fsPath: path.join(root, 'Loose.cs') });
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         await Promise.resolve();
         expect(sendServerRequest).not.toHaveBeenCalled();
         context.subscriptions.forEach(item => item.dispose());

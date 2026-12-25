@@ -49,6 +49,8 @@ vi.mock('vscode', () => ({
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { waitFor } from '@testing-library/react';
 import { executeRename, registerRenameRelay, renameRelay, takeRename } from '../../../../services/code/renameRelay';
 import { dotnetFound } from '../../../../services/shared/dotnetPresence';
@@ -115,7 +117,7 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
 
     // first: the window becomes a .NET one in this test and stays one (dotnetPresence)
     it('does not start the C# extension in a folder without .NET files (#144); it does once .NET files appear', async () => {
-        const activate = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        const activate = vi.fn(async () => ({ initializationFinished: async () => undefined }));
         env.extensions.set('ms-dotnettools.csharp', { activate });
         registerRenameRelay({ subscriptions: [] } as any);
         // an .xml or .http file activated us in a frontend folder
@@ -133,8 +135,8 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
     });
 
     it('starts one C# extension when both are installed: the one that runs, else Microsoft\'s (the second fails or runs a second server)', async () => {
-        const microsoft = jest.fn(async () => ({ initializationFinished: async () => undefined }));
-        const openVsx = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        const microsoft = vi.fn(async () => ({ initializationFinished: async () => undefined }));
+        const openVsx = vi.fn(async () => ({ initializationFinished: async () => undefined }));
         env.extensions.set('ms-dotnettools.csharp', { id: 'ms-dotnettools.csharp', isActive: false, activate: microsoft });
         env.extensions.set('muhammad-sammy.csharp', { id: 'muhammad-sammy.csharp', isActive: false, activate: openVsx });
         registerRenameRelay({ subscriptions: [] } as any);

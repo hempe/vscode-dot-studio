@@ -1,5 +1,7 @@
 // #206: a data-access project that gets EntityFramework (or EF Core) through another package has no PackageReference to it; the
 // Entity Framework menu comes from what its last restore resolved (obj/project.assets.json), read again when a restore writes it.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -7,7 +9,7 @@ import * as path from 'path';
 type Handler = (uri: { fsPath: string }) => unknown;
 const watchers: { pattern: unknown; create: Handler[]; change: Handler[]; remove: Handler[] }[] = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const watcher = (pattern: unknown) => {
         const entry = { pattern, create: [] as Handler[], change: [] as Handler[], remove: [] as Handler[] };
         watchers.push(entry);
@@ -21,17 +23,17 @@ jest.mock('vscode', () => {
         dispose() { this.listeners = []; }
     }
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
         EventEmitter,
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
 }, { virtual: true });
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Project } from '../../../core/Project';
@@ -73,7 +75,7 @@ describe('Entity Framework from the restored packages (#206)', () => {
 
     beforeEach(() => {
         watchers.length = 0;
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-restored-ef-')));
         projectPath = path.join(dir, 'Dal.csproj');
         assetsPath = path.join(dir, 'obj', 'project.assets.json');
@@ -84,7 +86,7 @@ describe('Entity Framework from the restored packages (#206)', () => {
         project?.dispose();
         project = undefined;
         fs.rmSync(dir, { recursive: true, force: true });
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('a restored project that gets EntityFramework through a company package uses EF6', async () => {

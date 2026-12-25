@@ -8,6 +8,8 @@
  * - Jest's globalSetup (scripts/ci/jestHome.js) does the same for the workers and every dotnet a test starts;
  * - macOS: that HOME gets the login keychain (~/Library/Keychains, the search list's plist) as links, only on CI; nothing else of ~/Library.
  */
+import { describe, expect, it } from "vitest";
+
 import { spawnSync } from 'child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { tmpdir, userInfo } from 'os';

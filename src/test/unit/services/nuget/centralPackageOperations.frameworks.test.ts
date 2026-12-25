@@ -1,9 +1,10 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ window: { showWarningMessage: jest.fn() } }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('vscode', () => ({ window: { showWarningMessage: vi.fn() } }), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
 import { OperationsHost, changePackageVersions, consolidatePackages, uninstallPackages } from '../../../../services/nuget/centralPackageOperations';
 import { ProjectState } from '../../../../services/nuget/centralPackagePlan';
@@ -32,22 +33,22 @@ describe('package operations on references per target framework', () => {
         ];
     };
 
-    let host: jest.Mocked<OperationsHost>;
+    let host: Mocked<OperationsHost>;
     beforeEach(() => {
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'per-framework-')));
         fs.cpSync(fixture, root, { recursive: true });
         lib = read(csproj('Lib'));
         host = {
-            ask: jest.fn(),
-            states: jest.fn().mockImplementation(async () => states()),
-            install: jest.fn().mockResolvedValue({ success: true, message: 'installed' }),
-            uninstall: jest.fn().mockResolvedValue({ success: true, message: 'uninstalled' }),
-            restore: jest.fn().mockResolvedValue({ success: true, message: 'restored' }),
-            solutionPath: jest.fn().mockReturnValue(path.join(root, 'MultiTarget.slnx')),
-            reevaluate: jest.fn().mockResolvedValue(undefined),
+            ask: vi.fn(),
+            states: vi.fn().mockImplementation(async () => states()),
+            install: vi.fn().mockResolvedValue({ success: true, message: 'installed' }),
+            uninstall: vi.fn().mockResolvedValue({ success: true, message: 'uninstalled' }),
+            restore: vi.fn().mockResolvedValue({ success: true, message: 'restored' }),
+            solutionPath: vi.fn().mockReturnValue(path.join(root, 'MultiTarget.slnx')),
+            reevaluate: vi.fn().mockResolvedValue(undefined),
         };
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     test('Update for one framework edits that framework\'s reference, not dotnet add package; restores and evaluates Lib', async () => {
         const outcome = await changePackageVersions([{ id: 'Serilog', version: '4.0.0', projects: [csproj('Lib')], frameworks: { [csproj('Lib')]: ['net8.0'] } }], 'shared', host);

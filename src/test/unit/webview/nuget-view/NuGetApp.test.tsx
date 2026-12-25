@@ -1,6 +1,8 @@
 // The NuGet manager keeps its search results across refreshes, walks the list it shows and says when something failed (review A3-3, A3-4, A3-6)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 // vscrui is ESM only: plain stand-ins
@@ -725,16 +727,16 @@ describe('NuGet manager: refresh and package source', () => {
         afterEach(() => { vi.useRealTimers(); });
 
         it('asks for a new advisory read after the complete lists; with those of the project files only for the last read (#199: both read the feeds; #211)', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             mockSent.length = 0;
             render(<App />);
             // reopened: the last lists (their request is cancelled by the lists of the project files that follow)
             post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [], stale: true } });
             post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [], feedsPending: 1 } });
-            act(() => { jest.advanceTimersByTime(1000); });
+            act(() => { vi.advanceTimersByTime(1000); });
             expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toEqual([{ type: 'getPackageAdvisories', payload: { lastReadOnly: true } }]);
             post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [] } });
-            act(() => { jest.advanceTimersByTime(1000); });
+            act(() => { vi.advanceTimersByTime(1000); });
             expect(mockSent.filter(m => m.type === 'getPackageAdvisories' && !m.payload?.lastReadOnly)).toHaveLength(1);
         });
 

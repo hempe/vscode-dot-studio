@@ -1,10 +1,12 @@
 // #199: the manager's lists as the project files give them go out before any feed is asked; Installed did not show anything until
 // every package's details came from the feeds (30 s and more with a feed that does not answer)
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
-jest.mock('../../../../services/nuget/packageGraph', () => ({
-    ...jest.requireActual('../../../../services/nuget/packageGraph'),
-    readPackageGraphs: () => [],
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
+vi.mock('../../../../services/nuget/packageGraph', async () => ({
+    ...(await vi.importActual('../../../../services/nuget/packageGraph')),
+    readPackageGraphs: () => []
 }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NuGetLists, NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { PackageInstalledService } from '../../../../services/nuget/packageInstalledService';
@@ -18,16 +20,16 @@ describe('NuGetManagerService: the lists of the project files first (onLocalList
     beforeEach(() => {
         events = [];
         const feeds = new Promise<void>(resolve => { feedsAnswer = resolve; });
-        jest.spyOn(PackageInstalledService, 'getAllProjectsInfoFromActiveSolution').mockResolvedValue([app] as never);
-        jest.spyOn(PackageInstalledService, 'getProjectInfo').mockResolvedValue(app as never);
-        jest.spyOn(PackageInstalledService, 'getProjectPackagesListed').mockResolvedValue(app.packages as never);
-        jest.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => {
+        vi.spyOn(PackageInstalledService, 'getAllProjectsInfoFromActiveSolution').mockResolvedValue([app] as never);
+        vi.spyOn(PackageInstalledService, 'getProjectInfo').mockResolvedValue(app as never);
+        vi.spyOn(PackageInstalledService, 'getProjectPackagesListed').mockResolvedValue(app.packages as never);
+        vi.spyOn(PackageSharedService, 'enrichWithBrowseMetadata').mockImplementation(async (packages: any) => {
             events.push('feeds asked');
             await feeds;
             return packages.map((pkg: object) => ({ ...pkg, description: 'from the feed', versions: ['3.0.0', '4.0.0'] }));
         });
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => { vi.restoreAllMocks(); });
 
     const run = async (ask: (onLocalLists: (lists: NuGetLists) => void) => Promise<unknown>) => {
         let local: NuGetLists | undefined;

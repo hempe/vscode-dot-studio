@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -5,8 +6,8 @@ import * as path from 'path';
 // #160: feed tokens in VS Code's Secret Storage, handed to dotnet as NuGetPackageSourceCredentials_<name>
 /** The home the configs are read from: never the real one */
 const home = { dir: '' };
-jest.mock('../../../../services/nuget/nugetCredentials', () => {
-    const actual = jest.requireActual('../../../../services/nuget/nugetCredentials');
+vi.mock('../../../../services/nuget/nugetCredentials', async () => {
+    const actual = await vi.importActual('../../../../services/nuget/nugetCredentials');
     return {
         ...actual,
         nugetConfigFiles: (startDir: string) => actual.nugetConfigFiles(startDir, home.dir, {}),

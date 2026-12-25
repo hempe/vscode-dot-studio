@@ -1,6 +1,8 @@
 vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
@@ -59,7 +61,7 @@ describe('source management', () => {
     describe('enable and disable', () => {
         // dotnet is mocked: run for real, a regression would write into the real user's config
         let dir: string;
-        let exec: jest.SpyInstance;
+        let exec: MockInstance;
         const saved = { HOME: process.env.HOME, APPDATA: process.env.APPDATA, NUGET_COMMON_APPLICATION_DATA: process.env.NUGET_COMMON_APPLICATION_DATA };
         const config = (sources: string) => `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n${sources}  </packageSources>\n</configuration>\n`;
         beforeEach(() => {
@@ -71,16 +73,16 @@ describe('source management', () => {
             fs.writeFileSync(path.join(userConfigDir(), 'NuGet.Config'), config('    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />\n'));
             fs.mkdirSync(path.join(dir, 'sln'));
             fs.writeFileSync(path.join(dir, 'sln', 'nuget.config'), config('    <clear />\n    <add key="Team" value="/srv/team" />\n'));
-            exec = jest.spyOn(dotnetCli, 'execDotnet').mockResolvedValue({ stdout: '', stderr: '' } as any);
-            jest.spyOn(nugetCaches, 'invalidateNuGetCaches').mockResolvedValue();
-            jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
+            exec = vi.spyOn(dotnetCli, 'execDotnet').mockResolvedValue({ stdout: '', stderr: '' } as any);
+            vi.spyOn(nugetCaches, 'invalidateNuGetCaches').mockResolvedValue();
+            vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
                 { name: 'Team', url: '/srv/team', enabled: true },
                 { name: 'Machine', url: 'https://machine/index.json', enabled: true },
                 { name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true },
             ] as any);
         });
         afterEach(() => {
-            jest.restoreAllMocks();
+            vi.restoreAllMocks();
             for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
             const machine = path.join(dir, 'common', 'NuGet', 'Config', 'Company.config');
             if (fs.existsSync(machine)) fs.chmodSync(machine, 0o644);
@@ -101,7 +103,7 @@ describe('source management', () => {
             const machine = path.join(machineDir, 'Company.config');
             fs.writeFileSync(machine, config('    <add key="Machine" value="https://machine/index.json" />\n'));
             fs.chmodSync(machine, 0o444);
-            jest.spyOn(nugetCredentials, 'machineWideConfigFiles').mockReturnValue([machine]);
+            vi.spyOn(nugetCredentials, 'machineWideConfigFiles').mockReturnValue([machine]);
             await expect(setSourceEnabled('Machine', false, path.join(dir, 'sln'))).rejects.toThrow(/Machine[\s\S]*Company\.config[\s\S]*administrator/);
             expect(exec).not.toHaveBeenCalled();
         });
@@ -123,8 +125,8 @@ describe('source management', () => {
         // dotnet is not run here: run for real, a regression would write into the real user's config
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuget-sources-'));
         const saved = { HOME: process.env.HOME, APPDATA: process.env.APPDATA };
-        const exec = jest.spyOn(dotnetCli, 'execDotnet').mockResolvedValue({ stdout: '', stderr: '' } as any);
-        jest.spyOn(nugetCaches, 'invalidateNuGetCaches').mockResolvedValue();
+        const exec = vi.spyOn(dotnetCli, 'execDotnet').mockResolvedValue({ stdout: '', stderr: '' } as any);
+        vi.spyOn(nugetCaches, 'invalidateNuGetCaches').mockResolvedValue();
         try {
             process.env.HOME = path.join(dir, 'home');
             process.env.APPDATA = path.join(dir, 'home', 'AppData', 'Roaming');
@@ -134,7 +136,7 @@ describe('source management', () => {
             // created when missing, as dotnet needs the file to exist
             expect(fs.existsSync(userConfig)).toBe(true);
         } finally {
-            jest.restoreAllMocks();
+            vi.restoreAllMocks();
             for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
             fs.rmSync(dir, { recursive: true, force: true });
         }

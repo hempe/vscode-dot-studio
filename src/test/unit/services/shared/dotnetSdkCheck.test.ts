@@ -9,7 +9,7 @@ const env = {
     modal: [] as boolean[],
 };
 
-jest.mock('child_process', () => ({
+vi.mock('child_process', () => ({
     execFile: (_file: string, args: string[], options: { cwd: string }, callback: (error: unknown, stdout: string, stderr: string) => void) => {
         env.calls.push({ args, cwd: options.cwd });
         const result = env.results[args.join(' ')] ?? { stdout: '10.0.116\n' };
@@ -18,7 +18,7 @@ jest.mock('child_process', () => ({
     },
 }));
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showWarningMessage: async (message: string, options: { modal?: boolean }, ...buttons: string[]) => { env.warnings.push({ message, buttons }); env.modal.push(!!options?.modal); return env.answer; },
         showTextDocument: async (uri: { fsPath: string }) => { env.shownDocuments.push(uri.fsPath); },
@@ -29,6 +29,8 @@ jest.mock('vscode', () => ({
         file: (fsPath: string) => ({ fsPath }),
     },
 }), { virtual: true });
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { checkDotnetSdk, resetSdkCheck, sdkMissingBeforeStart, SdkDebugConfigurationProvider } from '../../../../services/shared/dotnetSdkCheck';
 

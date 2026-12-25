@@ -7,7 +7,7 @@ let mockDocumentText = '';
 let mockClipboard = '';
 const mockExtensions: Record<string, { packageJSON: { version: string }; isActive: boolean }> = {};
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     version: '1.107.0',
     env: {
         appName: 'Visual Studio Code', appHost: 'desktop', remoteName: undefined, language: 'en',
@@ -33,13 +33,18 @@ jest.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => mockExtensions[id] },
 }), { virtual: true });
 
-jest.mock('os', () => ({ ...jest.requireActual('os'), homedir: () => '/home/alice' }));
+vi.mock('os', async () => ({
+    ...(await vi.importActual('os')),
+    homedir: () => '/home/alice'
+}));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { reportIssue } from '../../../../services/support/reportIssueCommand';
 import { recentLog } from '../../../../core/recentLog';
 
 const extension = { id: 'shinobi.dotnet-studio', packageJSON: { version: '1.9.0', bugs: { url: 'https://github.com/hempe/vscode-dot-studio/issues' } } } as never;
-const run = jest.fn(async (args: string[]) => args[0] === '--list-sdks' ? '10.0.100 [/home/alice/.dotnet/sdk]' : '10.0.100');
+const run = vi.fn(async (args: string[]) => args[0] === '--list-sdks' ? '10.0.100 [/home/alice/.dotnet/sdk]' : '10.0.100');
 
 const openedBody = () => new URL(String(mockOpened[0])).searchParams.get('body') ?? '';
 
@@ -72,8 +77,8 @@ describe('Report Issue', () => {
 
     it('sends what is in the editor when the user chooses to open the issue', async () => {
         mockAnswers.push('Replace with ~', 'Open Issue on GitHub');
-        const original = jest.requireMock('vscode').workspace.openTextDocument;
-        jest.requireMock('vscode').workspace.openTextDocument = async (options: { content: string }) => {
+        const original = (await vi.importMock('vscode')).workspace.openTextDocument;
+        (await vi.importMock('vscode')).workspace.openTextDocument = async (options: { content: string }) => {
             const document = await original(options);
             mockDocumentText = 'Edited by the user: C# & more';
             return document;
@@ -81,7 +86,7 @@ describe('Report Issue', () => {
         try {
             await reportIssue(extension, { title: 'Refactorings do not load' }, run);
         } finally {
-            jest.requireMock('vscode').workspace.openTextDocument = original;
+            (await vi.importMock('vscode')).workspace.openTextDocument = original;
         }
         expect(mockOpened).toHaveLength(1);
         expect(typeof mockOpened[0]).toBe('string');

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as path from 'path';
 import { act, createEvent, fireEvent, render } from '@testing-library/react';
@@ -355,7 +356,7 @@ describe('SolutionTree drag & drop', () => {
     // #185: on the Windows runner the extension's selection of the moved files came after the user had clicked other rows
     // (it waits for a tree that shows them) and took the selection back; a later drag then moved the wrong files
     it('selects what a drop moved, unless a row was clicked since the drop', () => {
-        Element.prototype.scrollIntoView = jest.fn(); // jsdom has none; the tree scrolls to what it selects
+        Element.prototype.scrollIntoView = vi.fn(); // jsdom has none; the tree scrolls to what it selects
         const { row, drag } = setup();
         const selected = () => [...document.querySelectorAll('.tree-node.selected')].map(el => el.textContent);
         const afterDrop = (names: string[]) => act(() => {

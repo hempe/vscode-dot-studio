@@ -1,7 +1,9 @@
-jest.mock('vscode', () => ({ window: {}, ProgressLocation: { Notification: 15 } }), { virtual: true });
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({ changePackageVersions: jest.fn() }));
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { lookupPackageDetails: jest.fn() } }));
-jest.mock('../../../../services/nuget/packageInstalledService', () => ({ PackageInstalledService: { getProjectPackagesListed: jest.fn() } }));
+vi.mock('vscode', () => ({ window: {}, ProgressLocation: { Notification: 15 } }), { virtual: true });
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({ changePackageVersions: vi.fn() }));
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { lookupPackageDetails: vi.fn() } }));
+vi.mock('../../../../services/nuget/packageInstalledService', () => ({ PackageInstalledService: { getProjectPackagesListed: vi.fn() } }));
+
+import { describe, expect, test, vi, type Mock } from "vitest";
 
 import { sourceVersions, updateToLatest, UpdateToLatestHost } from '../../../../services/nuget/updateToLatest';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
@@ -97,7 +99,7 @@ describe('Update to Latest Version (#89)', () => {
 
 describe('sourceVersions', () => {
     test("every mapped source's versions together, each once", async () => {
-        (PackageBrowseService.lookupPackageDetails as jest.Mock).mockResolvedValue({
+        (PackageBrowseService.lookupPackageDetails as Mock).mockResolvedValue({
             package: { id: 'Serilog', currentVersion: '4.0.0', versions: ['3.1.1', '4.0.0'], sourceVersions: { Local: ['4.0.0', '4.1.0'], Org: ['3.1.1'] } },
             failures: [],
         });
@@ -105,7 +107,7 @@ describe('sourceVersions', () => {
     });
 
     test('no package: no versions, with the reason', async () => {
-        (PackageBrowseService.lookupPackageDetails as jest.Mock).mockResolvedValue({ package: null, failures: [], error: 'offline' });
+        (PackageBrowseService.lookupPackageDetails as Mock).mockResolvedValue({ package: null, failures: [], error: 'offline' });
         expect(await sourceVersions('Serilog')).toEqual({ versions: [], error: 'offline' });
     });
 });

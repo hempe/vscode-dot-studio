@@ -4,22 +4,24 @@ const env = {
     ranTasks: [] as unknown[],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { getConfiguration: (section: string) => ({ get: (key: string, fallback: unknown) => env.settings[`${section}.${key}`] ?? fallback }) },
     window: { setStatusBarMessage: (message: string) => { env.statusBar.push(message); return { dispose: () => undefined }; } },
     l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_, index) => String(args[Number(index)])) },
 }), { virtual: true });
 
-jest.mock('../../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => undefined },
 }));
 
-jest.mock('../../../../../services/build/runTask', () => ({
+vi.mock('../../../../../services/build/runTask', () => ({
     runTask: async (task: unknown) => {
         env.ranTasks.push(task);
         return 0;
     },
 }));
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -44,7 +46,11 @@ const ARGS = ['build', path.join('App', 'App.csproj'), '--configuration', 'Debug
 let folder: { uri: { fsPath: string }; name: string; index: number };
 let check: FastUpToDate;
 /** The StartupPreBuild task as VS Code makes it from tasks.json */
-const startupTask = () => ({ name: 'StartupPreBuild', scope: folder, execution: { process: 'dotnet', args: ARGS, options: { env: { MSBUILDTERMINALLOGGER: 'off' } } } }) as any;
+const startupTask = () => (({
+    name: 'StartupPreBuild',
+    scope: folder,
+    execution: { process: 'dotnet', args: ARGS, options: { env: { MSBUILDTERMINALLOGGER: 'off' } } }
+}) as any);
 const startup = (more: Record<string, unknown> = {}) => ({ name: 'Startup', type: 'coreclr', request: 'launch', preLaunchTask: 'StartupPreBuild', program: path.join(root, 'App/bin/Debug/net8.0/App.dll'), ...more });
 
 /** F5's build runs and ends with `exitCode` */
@@ -143,7 +149,11 @@ describe('F5 (the Startup configuration)', () => {
 });
 
 describe('Build (a task of the extension)', () => {
-    const buildTask = () => ({ name: 'build App', scope: folder, execution: { process: 'dotnet', args: [...ARGS, '-nologo'], options: { cwd: root, env: {} } } }) as any;
+    const buildTask = () => (({
+        name: 'build App',
+        scope: folder,
+        execution: { process: 'dotnet', args: [...ARGS, '-nologo'], options: { cwd: root, env: {} } }
+    }) as any);
 
     test('runs the build until one succeeded, then skips it (exit code 0)', async () => {
         expect(await check.runBuild(buildTask())).toBe(0);

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -5,7 +6,7 @@ import * as path from 'path';
 // Which C# extensions are installed: the Open VSX one (netcoredbg) and/or Microsoft's; the editor (vscode: Microsoft's VS Code)
 const installed = new Set<string>();
 const editor = { uriScheme: 'vscode' };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     EventEmitter: class { event = () => ({ dispose: () => { } }); fire() { } dispose() { } },
     extensions: { getExtension: (id: string) => (installed.has(id) ? { id } : undefined) },
     env: { get uriScheme() { return editor.uriScheme; } },
@@ -34,10 +35,10 @@ describe('a coreclr launch with a launch profile', () => {
             seeded: { commandName: 'Project', commandLineArgs: '--seed "two words"', applicationUrl: 'https://localhost:7001;http://localhost:5001' },
         } }));
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     describe('with the Open VSX C# extension only (netcoredbg)', () => {
-        beforeEach(() => installed.add('muhammad-sammy.csharp'));
+        beforeEach(() => { installed.add('muhammad-sammy.csharp'); });
 
         it('gets the profile\'s applicationUrl as ASPNETCORE_URLS and its environment variables', () => {
             const config = resolve({ launchSettingsProfile: 'http' });

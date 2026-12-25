@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -87,7 +88,7 @@ describe('a package of a private feed, with nuget.org a source too', () => {
 
     it('reads an icon address on the feed itself with the feed\'s credentials (the page has none) and sends the image', async () => {
         const iconUrl = 'https://pkgs.company.test/nuget/v3/flat/company.core/1.0.0/icon';
-        const fetchFromSource = jest.fn(async () => PNG);
+        const fetchFromSource = vi.fn(async () => PNG);
         const d = deps({ fetchFromSource, found: { 'Company.Core': fromAll(['Company']), 'Company.Core|Company': fromAll(['Company'], { iconUrl }) } });
         expect(await packageIcon('Company.Core', '1.0.0', undefined, d)).toBe(pngData);
         expect(fetchFromSource).toHaveBeenCalledWith(company, iconUrl, expect.any(Number));
@@ -98,7 +99,7 @@ describe('a package of a private feed, with nuget.org a source too', () => {
             id: 'Company.Core', version: '1.0.0', metadata: '<icon>images\\logo.png</icon><readme>docs/README.md</readme>',
             files: [{ name: 'images/logo.png', data: PNG }, { name: 'docs/README.md', data: '# Company.Core\n\nÄrger? 中文' }],
         });
-        const download = jest.fn(async () => pkg);
+        const download = vi.fn(async () => pkg);
         const d = deps({ download, found: { 'Company.Core': fromAll(['Company']) } });
         expect(await packageIcon('Company.Core', '1.0.0', undefined, d)).toBe(pngData);
         expect(markdown(await packageReadme('Company.Core', '1.0.0', undefined, d))).toBe('# Company.Core\n\nÄrger? 中文');
@@ -116,7 +117,7 @@ describe('a package of a private feed, with nuget.org a source too', () => {
     });
 
     it('a failed download is tried again next time', async () => {
-        const download = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(nupkg({ id: 'Company.Core', version: '1.0.0', metadata: '<icon>i.png</icon>', files: [{ name: 'i.png', data: PNG }] }));
+        const download = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(nupkg({ id: 'Company.Core', version: '1.0.0', metadata: '<icon>i.png</icon>', files: [{ name: 'i.png', data: PNG }] }));
         const d = deps({ download, found: { 'Company.Core': fromAll(['Company']) } });
         expect(await packageIcon('Company.Core', '1.0.0', undefined, d)).toBeNull();
         expect(await packageIcon('Company.Core', '1.0.0', undefined, d)).toBe(pngData);
@@ -128,7 +129,7 @@ describe('the global packages folder (restored packages)', () => {
     beforeEach(() => {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'assets-'));
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     function restore(id: string, version: string, metadata: string, files: Record<string, string | Buffer>) {
         const dir = path.join(root, id.toLowerCase(), version);
@@ -179,7 +180,7 @@ describe('the global packages folder (restored packages)', () => {
 
 describe('a folder source\'s package', () => {
     it('has the icon of its details and the README read from its file', async () => {
-        const folderReadme = jest.fn(async () => '# Local');
+        const folderReadme = vi.fn(async () => '# Local');
         const d = deps({ folderReadme, found: { 'Contoso.Core': fromAll(['Local']), 'Contoso.Core|Local': fromAll(['Local'], { iconUrl: pngData }) } });
         expect(await packageIcon('Contoso.Core', '1.1.0', undefined, d)).toBe(pngData);
         expect(markdown(await packageReadme('Contoso.Core', '1.1.0', undefined, d))).toBe('# Local');

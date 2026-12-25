@@ -1,8 +1,9 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as net from 'net';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Collection {
         private readonly map = new Map<string, any>();
         constructor(private readonly owner?: any) { }
@@ -715,8 +716,8 @@ describe('TestExplorer', () => {
         it('errors only the projects without results when a host the run can\'t match to a project misses its runtime (older hosts name no App)', async () => {
             const tests = vstestExplorer('XUnit2Tests-discover');
             await tests.refresh(false);
-            const { encode, VsTestReader } = require('../../../../services/testing/vstestClient');
-            const { recording } = require('./vstestReplay');
+            const { encode, VsTestReader } = (await import('../../../../services/testing/vstestClient'));
+            const { recording } = (await import('./vstestReplay'));
             const execution = recording('XUnit2Tests-run').filter((m: any) => m.MessageType.startsWith('TestExecution.'));
             // One session for both: xUnit's host runs its tests, NUnit's host (net9.0) does not start and says so without an App line
             (tests as any).deps.startVsTest = async (_project: unknown, port: number) => {
@@ -1436,7 +1437,7 @@ describe('TestExplorer follows changes to test project files without a build', (
             const log = `Testhost process for source(s) '/repo/N/bin/Debug/net9.0/N.dll' exited with error: ${hostOutput.replace('/repo/X3/bin/Debug/net9.0/X3.dll', '/repo/N/bin/Debug/net9.0/testhost.dll')}`;
             /** vstest.console whose test host could not start: a log message, then no tests and no results */
             const refusingVsTest = async (_project: unknown, port: number) => {
-                const { encode, VsTestReader } = require('../../../../services/testing/vstestClient');
+                const { encode, VsTestReader } = (await import('../../../../services/testing/vstestClient'));
                 const socket = net.connect(port, '127.0.0.1');
                 const reader = new VsTestReader();
                 const say = (message: unknown) => socket.write(encode(message));
@@ -1721,24 +1722,24 @@ describe('Run with Coverage', () => {
 });
 
 describe('testBuildArgs (the build before a test run)', () => {
-    it('gets the build options, as every build the extension starts (Visual Studio: Tools > Options > Build and Run)', () => {
-        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+    it('gets the build options, as every build the extension starts (Visual Studio: Tools > Options > Build and Run)', async () => {
+        const { testBuildArgs } = (await import('../../../../services/testing/testExplorer'));
         expect(testBuildArgs('/repo/X3/X3.csproj', 'Debug', 'net10.0', false, ['-maxCpuCount:2', '-nodeReuse:false'])).toEqual(
             ['build', '/repo/X3/X3.csproj', '--configuration', 'Debug', '--framework', 'net10.0', '-nologo', '-consoleLoggerParameters:NoSummary', '-maxCpuCount:2', '-nodeReuse:false']);
     });
 
-    it('keeps no MSBuild worker process of other builds: Cancel has to reach every process of the build (#43)', () => {
+    it('keeps no MSBuild worker process of other builds: Cancel has to reach every process of the build (#43)', async () => {
         // A reused node was started by an earlier build: it is not below this dotnet build (taskkill /T) nor in its process group,
         // so an Exec task that ran in it outlived Cancel (the 1.4 release gate, check-broken-build.mjs, on Linux and Windows)
-        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+        const { testBuildArgs } = (await import('../../../../services/testing/testExplorer'));
         const args: string[] = testBuildArgs('/r/X.csproj', 'Debug', undefined, false, []);
         expect(args).toContain('-nodeReuse:false');
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, ['-nodeReuse:false']).filter((a: string) => a === '-nodeReuse:false')).toHaveLength(1);
     });
 
     it('runs in a process tree that Cancel ends as a whole, not through execFile\'s signal, which ends dotnet only (#43)', async () => {
-        const processTree = require('../../../../core/processTree');
-        const inTree = jest.spyOn(processTree, 'execFileInTree').mockImplementation((...args: unknown[]) => {
+        const processTree = (await import('../../../../core/processTree'));
+        const inTree = vi.spyOn(processTree, 'execFileInTree').mockImplementation((...args: unknown[]) => {
             (args[4] as (error: Error | null, stdout: string, stderr: string) => void)(null, 'Build succeeded.', '');
             return undefined as never;
         });
@@ -1759,14 +1760,14 @@ describe('testBuildArgs (the build before a test run)', () => {
         }
     });
 
-    it('builds for the project\'s platform from the Configuration Manager, none for Any CPU (#148)', () => {
-        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+    it('builds for the project\'s platform from the Configuration Manager, none for Any CPU (#148)', async () => {
+        const { testBuildArgs } = (await import('../../../../services/testing/testExplorer'));
         expect(testBuildArgs('/r/X.csproj', 'Release', undefined, false, [], 'minimal', 'x64').slice(0, 5)).toEqual(['build', '/r/X.csproj', '--configuration', 'Release', '-property:Platform=x64']);
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal', 'Any CPU').join(' ')).not.toContain('Platform');
     });
 
-    it('gets the verbosity of shinobi.tests.verbosity, none for minimal', () => {
-        const { testBuildArgs } = require('../../../../services/testing/testExplorer');
+    it('gets the verbosity of shinobi.tests.verbosity, none for minimal', async () => {
+        const { testBuildArgs } = (await import('../../../../services/testing/testExplorer'));
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'detailed')).toEqual(
             ['build', '/r/X.csproj', '--configuration', 'Debug', '-nologo', '-consoleLoggerParameters:NoSummary', '-verbosity:detailed', '-nodeReuse:false']);
         expect(testBuildArgs('/r/X.csproj', 'Debug', undefined, false, [], 'minimal')).not.toContain('-verbosity:minimal');

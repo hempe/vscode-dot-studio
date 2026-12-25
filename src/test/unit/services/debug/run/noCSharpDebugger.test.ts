@@ -7,7 +7,7 @@ const env = {
     commands: [] as unknown[][],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => env.enabled.includes(id) ? { id } : undefined },
     env: { get uriScheme() { return env.uriScheme; } },
     window: {
@@ -20,12 +20,14 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 const refused = { startup: false };
-jest.mock('../../../../../services/debug/notStartable', () => ({ refusedAsStartup: () => refused.startup }));
+vi.mock('../../../../../services/debug/notStartable', () => ({ refusedAsStartup: () => refused.startup }));
 
-jest.mock('../../../../../services/shared/csharpExtensionCheck', () => {
-    const actual = jest.requireActual('../../../../../services/shared/csharpExtensionCheck');
+vi.mock('../../../../../services/shared/csharpExtensionCheck', async () => {
+    const actual = await vi.importActual('../../../../../services/shared/csharpExtensionCheck');
     return { ...actual, turnedOffCSharpExtension: () => env.turnedOff };
 });
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NoCSharpDebugConfigurationProvider } from '../../../../../services/debug/run/noCSharpDebugger';
 

@@ -1,8 +1,10 @@
 // launch.json on Windows: the paths the extension writes below ${workspaceFolder} use forward slashes, as on Linux and macOS, so a
 // launch.json in the repository reads the same on every system. cwd was once written with the system's separator
 // ("${workspaceFolder}/src\\Shop.Web"), program with "/" (seen in the chain's Windows run, step 7.61).
-jest.mock('path', () => jest.requireActual('path').win32);
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('path', async () => (await vi.importActual('path')).win32);
+vi.mock('vscode', () => ({}), { virtual: true });
+
+import { describe, expect, it, vi } from "vitest";
 
 import { LaunchInputs, launchConfigurationFor } from '../../../../../services/debug/launch/launchConfiguration';
 

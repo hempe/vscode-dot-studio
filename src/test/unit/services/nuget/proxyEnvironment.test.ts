@@ -1,10 +1,12 @@
 const settings: Record<string, unknown> = {};
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { getConfiguration: (section: string) => ({ get: (key: string) => settings[`${section}.${key}`] }) },
     l10n: { t: (text: string) => text },
 }), { virtual: true });
-const execFile = jest.fn();
-jest.mock('child_process', () => ({ execFile: (...args: unknown[]) => execFile(...args) }));
+const execFile = vi.fn();
+vi.mock('child_process', () => ({ execFile: (...args: unknown[]) => execFile(...args) }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dotnetProxyEnvironment } from '../../../../services/nuget/proxyEnvironment';
 import { execDotnet } from '../../../../services/nuget/dotnetCli';

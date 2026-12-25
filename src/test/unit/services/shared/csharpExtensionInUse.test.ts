@@ -1,11 +1,13 @@
 const installed: Record<string, { id: string; isActive: boolean }> = {};
 const editor = { uriScheme: 'vscode' };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => installed[id] },
     workspace: { getConfiguration: () => ({ get: () => undefined }) },
     window: {},
     env: { get uriScheme() { return editor.uriScheme; } },
 }), { virtual: true });
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { csharpExtensionInUse, startCSharpExtension } from '../../../../services/shared/csharpExtensionCheck';
 
@@ -43,7 +45,7 @@ describe('startCSharpExtension', () => {
     });
 
     it('returns the running one\'s exports without starting anything, and undefined without a C# extension', async () => {
-        const activate = jest.fn();
+        const activate = vi.fn();
         installed['ms-dotnettools.csharp'] = { id: 'ms-dotnettools.csharp', isActive: true, exports: { name: 'ms' }, activate } as never;
         expect(await startCSharpExtension()).toEqual({ name: 'ms' });
         expect(activate).not.toHaveBeenCalled();

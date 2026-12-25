@@ -1,8 +1,10 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-const mockTokenAfterRejection = jest.fn(async (): Promise<string | undefined> => undefined);
-jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: { getSourceToken: async () => undefined, tokenAfterRejection: () => mockTokenAfterRejection() } }));
-jest.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredentials: jest.fn(async () => undefined) }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+const mockTokenAfterRejection = vi.fn(async (): Promise<string | undefined> => undefined);
+vi.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: { getSourceToken: async () => undefined, tokenAfterRejection: () => mockTokenAfterRejection() } }));
+vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredentials: vi.fn(async () => undefined) }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
@@ -15,12 +17,12 @@ describe('a package source that is down', () => {
     const timeout = () => Object.assign(new Error('No answer within 30 s'), { code: 'ETIMEDOUT' });
 
     beforeEach(async () => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         await invalidateNuGetCaches();
     });
 
     it('is asked once, not once per package and try, and the lookups say why', async () => {
-        const request = jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async () => { throw timeout(); });
+        const request = vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async () => { throw timeout(); });
 
         const lookups = await Promise.all(['A', 'B', 'C'].map(id => NuGetV3Service.lookupPackageDetails(id, [feed])));
 
@@ -37,7 +39,7 @@ describe('a package source that is down', () => {
     });
 
     it('is asked again after Refresh, and a feed that answers again is no longer a problem', async () => {
-        const request = jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async () => { throw timeout(); });
+        const request = vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async () => { throw timeout(); });
         await NuGetV3Service.lookupPackageDetails('A', [feed]);
 
         await invalidateNuGetCaches();
@@ -58,7 +60,7 @@ describe('a package source that is down', () => {
             { '@type': 'RegistrationsBaseUrl', '@id': 'https://feed.example/reg/' },
             { '@type': 'SearchQueryService', '@id': 'https://feed.example/query' }] }) };
         let failedOnce = false;
-        const request = jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: unknown) => {
+        const request = vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: unknown) => {
             if (url === feed.url) return index;
             if (String(url).includes('/reg/') && !failedOnce) {
                 failedOnce = true;
@@ -79,7 +81,7 @@ describe('a package source that is down', () => {
     });
 
     it('a search names the source and the problem in words', async () => {
-        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async () => ({ statusCode: 503, body: '' }));
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async () => ({ statusCode: 503, body: '' }));
         await expect(NuGetV3Service.searchPackages(feed.url, { query: 'Feed' } as any)).rejects.toThrow('status code: 503');
         // Named in the manager, but asked again next time: a 5xx is quick and often passes
         expect(NuGetV3Service.health.problems()).toEqual([{ url: feed.url, reason: 'status 503' }]);
@@ -93,7 +95,7 @@ describe('a package source that is down', () => {
 
     it('a 401 that a credential plugin\'s token answers leaves no problem and nothing down', async () => {
         mockTokenAfterRejection.mockResolvedValue('from-plugin');
-        jest.spyOn(NuGetV3Service as any, 'makeCachedRequest').mockImplementation(async (url: unknown, token: unknown) =>
+        vi.spyOn(NuGetV3Service as any, 'makeCachedRequest').mockImplementation(async (url: unknown, token: unknown) =>
             token !== 'from-plugin' ? { statusCode: 401, body: '' } : url === feed.url ? index : registration);
 
         const lookup = await NuGetV3Service.lookupPackageDetails('A', [feed]);
@@ -104,7 +106,7 @@ describe('a package source that is down', () => {
 
     it('a 401 the plugins cannot answer is named, but the next lookup asks the feed (and the plugins) again', async () => {
         mockTokenAfterRejection.mockResolvedValue(undefined);
-        const request = jest.spyOn(NuGetV3Service as any, 'makeCachedRequest').mockImplementation(async () => ({ statusCode: 401, body: '' }));
+        const request = vi.spyOn(NuGetV3Service as any, 'makeCachedRequest').mockImplementation(async () => ({ statusCode: 401, body: '' }));
 
         await NuGetV3Service.lookupPackageDetails('A', [feed]);
         expect(NuGetV3Service.health.problems()).toEqual([{ url: feed.url, reason: expect.stringMatching(/status( code:)? 401/) }]);

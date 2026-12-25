@@ -1,23 +1,24 @@
+import { beforeEach, describe, expect, it, vi, type Mock, type Mocked } from "vitest";
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import * as vscode from 'vscode';
 
 // Mock dependencies
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
-        showQuickPick: jest.fn(),
-        showInformationMessage: jest.fn(),
-        showInputBox: jest.fn(),
-        showErrorMessage: jest.fn()
+        showQuickPick: vi.fn(),
+        showInformationMessage: vi.fn(),
+        showInputBox: vi.fn(),
+        showErrorMessage: vi.fn()
     },
-    commands: { executeCommand: jest.fn() }
+    commands: { executeCommand: vi.fn() }
 }), { virtual: true });
 
 describe('SolutionDiscovery', () => {
-    let mockVscode: jest.Mocked<typeof vscode>;
+    let mockVscode: Mocked<typeof vscode>;
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        mockVscode = vscode as jest.Mocked<typeof vscode>;
+        vi.clearAllMocks();
+        mockVscode = vscode as Mocked<typeof vscode>;
     });
 
     // discoverSolutions: solutionDiscovery.find.test.ts (real folders)
@@ -48,7 +49,7 @@ describe('SolutionDiscovery', () => {
                 }
             ];
 
-            (mockVscode.window.showQuickPick as jest.Mock).mockResolvedValue(expectedItems[1]);
+            (mockVscode.window.showQuickPick as Mock).mockResolvedValue(expectedItems[1]);
 
             const result = await SolutionDiscovery.selectSolution(availableSolutions);
 
@@ -64,7 +65,7 @@ describe('SolutionDiscovery', () => {
 
         it('should return null when user cancels selection', async () => {
             const availableSolutions = ['/workspace/Solution1.sln'];
-            (mockVscode.window.showQuickPick as jest.Mock).mockResolvedValue(undefined);
+            (mockVscode.window.showQuickPick as Mock).mockResolvedValue(undefined);
 
             const result = await SolutionDiscovery.selectSolution(availableSolutions);
 
@@ -72,7 +73,7 @@ describe('SolutionDiscovery', () => {
         });
 
         it('should handle empty solutions array', async () => {
-            (mockVscode.window.showQuickPick as jest.Mock).mockResolvedValue(undefined);
+            (mockVscode.window.showQuickPick as Mock).mockResolvedValue(undefined);
 
             const result = await SolutionDiscovery.selectSolution([]);
 

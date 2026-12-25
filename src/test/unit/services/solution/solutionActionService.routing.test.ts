@@ -17,7 +17,7 @@ const mockSettings: Record<string, unknown> = {};
 const mockWatch = { runs: true };
 const mockUi = { errors: [] as string[], infos: [] as string[], terminals: [] as any[], clipboard: [] as string[], tasks: [] as any[], commands: [] as unknown[][] };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     Uri: { file: (p: string) => ({ fsPath: p }) },
     EventEmitter: class { event = () => ({ dispose: () => { } }); fire() { } dispose() { } },
     workspace: { workspaceFolders: undefined, getConfiguration: (section?: string) => ({ get: (key: string, fallback: unknown) => mockSettings[`${section}.${key}`] ?? fallback }) },
@@ -38,64 +38,64 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 const mockLogLines: string[] = [];
-jest.mock('../../../../core/logger', () => {
+vi.mock('../../../../core/logger', () => {
     const record = (...args: unknown[]) => { mockLogLines.push(args.map(String).join(' ')); };
     return { logger: () => ({ info: record, warn: record, error: record, debug: record, trace: record }) };
 });
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => mockSolution.current, saveTemporaryAs: mockRecord('saveTemporaryAs') },
 }));
-jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
+vi.mock('../../../../services/build/dotnetTaskProvider', () => ({
     DOTNET_TASK_TYPE: 'dotnet',
     createDotnetTask: (definition: unknown) => ({ definition }),
 }));
-jest.mock('../../../../services/project/userSecrets', () => ({ manageUserSecrets: mockRecord('manageUserSecrets') }));
-jest.mock('../../../../services/debug/launchSettings', () => ({ openLaunchSettings: mockRecord('openLaunchSettings') }));
-jest.mock('../../../../services/solution/actions/loadActions', () => ({
+vi.mock('../../../../services/project/userSecrets', () => ({ manageUserSecrets: mockRecord('manageUserSecrets') }));
+vi.mock('../../../../services/debug/launchSettings', () => ({ openLaunchSettings: mockRecord('openLaunchSettings') }));
+vi.mock('../../../../services/solution/actions/loadActions', () => ({
     unloadProjects: mockRecord('unloadProjects'),
     reloadProjects: mockRecord('reloadProjects'),
     loadDependencies: mockRecord('loadDependencies'),
     saveAsSolutionFilter: mockRecord('saveAsSolutionFilter'),
 }));
-jest.mock('../../../../services/solution/unloadedVisibility', () => ({ UnloadedVisibility: { set: mockRecord('UnloadedVisibility.set') } }));
-jest.mock('../../../../services/build/pack', () => ({ packStarted: mockRecord('packStarted') }));
-jest.mock('../../../../webview/providers/ConfigurationManagerPanel', () => ({ ConfigurationManagerPanel: { show: mockRecordWithContext('ConfigurationManagerPanel.show') } }));
-jest.mock('../../../../webview/providers/StartupProjectsPanel', () => ({ StartupProjectsPanel: { show: mockRecordWithContext('StartupProjectsPanel.show') } }));
-jest.mock('../../../../webview/providers/PublishPanel', () => ({ PublishPanel: { show: mockRecordWithContext('PublishPanel.show') } }));
-jest.mock('../../../../webview/providers/ProjectPropertiesPanel', () => ({ ProjectPropertiesPanel: { show: mockRecordWithContext('ProjectPropertiesPanel.show') } }));
-jest.mock('../../../../webview/providers/FilePropertiesPanel', () => ({ FilePropertiesPanel: { show: mockRecordWithContext('FilePropertiesPanel.show') } }));
-jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewProjectWizard: mockRecordWithContext('openNewProjectWizard') }));
-jest.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: mockRecord('runCodeCleanup') }));
-jest.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
-jest.mock('../../../../services/nuget/updateToLatest', () => ({ updateToLatest: mockRecord('updateToLatest') }));
-jest.mock('../../../../services/nuget/addPackage', () => ({ addPackage: mockRecord('addPackage') }));
-jest.mock('../../../../services/refactoring/refactorings', () => ({
+vi.mock('../../../../services/solution/unloadedVisibility', () => ({ UnloadedVisibility: { set: mockRecord('UnloadedVisibility.set') } }));
+vi.mock('../../../../services/build/pack', () => ({ packStarted: mockRecord('packStarted') }));
+vi.mock('../../../../webview/providers/ConfigurationManagerPanel', () => ({ ConfigurationManagerPanel: { show: mockRecordWithContext('ConfigurationManagerPanel.show') } }));
+vi.mock('../../../../webview/providers/StartupProjectsPanel', () => ({ StartupProjectsPanel: { show: mockRecordWithContext('StartupProjectsPanel.show') } }));
+vi.mock('../../../../webview/providers/PublishPanel', () => ({ PublishPanel: { show: mockRecordWithContext('PublishPanel.show') } }));
+vi.mock('../../../../webview/providers/ProjectPropertiesPanel', () => ({ ProjectPropertiesPanel: { show: mockRecordWithContext('ProjectPropertiesPanel.show') } }));
+vi.mock('../../../../webview/providers/FilePropertiesPanel', () => ({ FilePropertiesPanel: { show: mockRecordWithContext('FilePropertiesPanel.show') } }));
+vi.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewProjectWizard: mockRecordWithContext('openNewProjectWizard') }));
+vi.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: mockRecord('runCodeCleanup') }));
+vi.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
+vi.mock('../../../../services/nuget/updateToLatest', () => ({ updateToLatest: mockRecord('updateToLatest') }));
+vi.mock('../../../../services/nuget/addPackage', () => ({ addPackage: mockRecord('addPackage') }));
+vi.mock('../../../../services/refactoring/refactorings', () => ({
     Refactorings: class { generateTypeScriptForFile = mockRecord('generateTypeScriptForFile'); },
 }));
-jest.mock('../../../../webview/providers/RefactoringPanel', () => ({ RefactoringPanel: { pick: mockRecord('RefactoringPanel.pick') } }));
-jest.mock('../../../../services/templates/templateService', () => ({
+vi.mock('../../../../webview/providers/RefactoringPanel', () => ({ RefactoringPanel: { pick: mockRecord('RefactoringPanel.pick') } }));
+vi.mock('../../../../services/templates/templateService', () => ({
     projectForPath: (p: string) => p.startsWith('/repo/App/') ? '/repo/App/App.csproj' : undefined,
 }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({
+vi.mock('../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: { startProject: mockRecord('startProject'), chooseLaunchProfile: mockRecord('chooseLaunchProfile') },
 }));
-jest.mock('../../../../services/debug/hotReload/startWithHotReload', () => ({
+vi.mock('../../../../services/debug/hotReload/startWithHotReload', () => ({
     startWithHotReload: mockRecord('startWithHotReload'),
     startWithoutDebuggingUnderWatch: async (projectPath: string) => { mockCalls.push(['startWithoutDebuggingUnderWatch', projectPath]); return mockWatch.runs; },
 }));
-jest.mock('../../../../services/serviceReferences/serviceReferenceService', () => ({
+vi.mock('../../../../services/serviceReferences/serviceReferenceService', () => ({
     addServiceReference: mockRecord('addServiceReference'),
     updateServiceReference: mockRecord('updateServiceReference'),
     removeServiceReferenceWithConfirmation: mockRecord('removeServiceReference'),
 }));
-jest.mock('../../../../services/grpc/grpcReferenceService', () => ({
+vi.mock('../../../../services/grpc/grpcReferenceService', () => ({
     updateGrpcReference: mockRecord('updateGrpcReference'),
     removeGrpcReference: mockRecord('removeGrpcReference'),
 }));
-jest.mock('../../../../webview/providers/EfFormPanel', () => ({ openEfFormFromMenu: mockRecord('openEfForm') }));
+vi.mock('../../../../webview/providers/EfFormPanel', () => ({ openEfFormFromMenu: mockRecord('openEfForm') }));
 const mockFileClipboard: { current: unknown } = { current: null };
 const mockSolutionClipboard: { current: unknown[] } = { current: [] };
-jest.mock('../../../../services/solution/actions/fileActions', () => ({
+vi.mock('../../../../services/solution/actions/fileActions', () => ({
     clipboard: mockFileClipboard,
     solutionClipboard: mockSolutionClipboard,
     handleAddExistingItem: mockRecord('handleAddExistingItem'),
@@ -114,7 +114,7 @@ jest.mock('../../../../services/solution/actions/fileActions', () => ({
     createFile: mockRecord('createFile'),
     createFolder: mockRecord('createFolder'),
 }));
-jest.mock('../../../../services/solution/actions/solutionFileActions', () => ({
+vi.mock('../../../../services/solution/actions/solutionFileActions', () => ({
     handleAddExistingProject: mockRecord('handleAddExistingProject'),
     handleAddSolutionFolder: mockRecord('handleAddSolutionFolder'),
     handleAddSolutionItem: mockRecord('handleAddSolutionItem'),
@@ -125,8 +125,8 @@ jest.mock('../../../../services/solution/actions/solutionFileActions', () => ({
     handleSetStartupProject: mockRecord('handleSetStartupProject'),
     solutionFolderPathOf: (node: { name: string }) => `/${node.name}/`,
 }));
-jest.mock('../../../../services/solution/actions/renameActions', () => ({ handleRename: mockRecord('handleRename') }));
-jest.mock('../../../../services/solution/actions/referenceActions', () => ({
+vi.mock('../../../../services/solution/actions/renameActions', () => ({ handleRename: mockRecord('handleRename') }));
+vi.mock('../../../../services/solution/actions/referenceActions', () => ({
     handleAddAssemblyReference: mockRecord('handleAddAssemblyReference'),
     handleAddProjectReference: mockRecord('handleAddProjectReference'),
     handleManageNuGetPackages: mockRecord('handleManageNuGetPackages'),
@@ -134,14 +134,16 @@ jest.mock('../../../../services/solution/actions/referenceActions', () => ({
     handleRemoveDependency: mockRecord('handleRemoveDependency'),
     handleRestoreDependencies: mockRecord('handleRestoreDependencies'),
 }));
-jest.mock('../../../../services/solution/actions/dragDrop', () => ({ moveNodes: mockRecord('moveNodes') }));
-jest.mock('../../../../services/solution/actions/multiSelect', () => ({ handleMultiAction: mockRecord('handleMultiAction'), multiSelectActions: mockRecord('multiSelectActions') }));
+vi.mock('../../../../services/solution/actions/dragDrop', () => ({ moveNodes: mockRecord('moveNodes') }));
+vi.mock('../../../../services/solution/actions/multiSelect', () => ({ handleMultiAction: mockRecord('handleMultiAction'), multiSelectActions: mockRecord('multiSelectActions') }));
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SolutionActionService, solutionClipboard } from '../../../../services/solution/solutionActionService';
 import { initFeatures } from '../../../../features/loaders';
 
 // The panels' loaders need the context activate() hands over
-beforeAll(() => initFeatures({} as never));
+beforeAll(() => { initFeatures({} as never); });
 import { NodeId } from '../../../../services/solution/nodeIdService';
 import { ProjectActionCmd } from '../../../../types/commands/project-action';
 import { NodeIdString } from '../../../../types/nodeId';
@@ -157,14 +159,14 @@ const run = (action: string, node: NodeId, extra: object = {}) =>
     SolutionActionService.handleProjectAction({ action, nodeId: encode(node), ...extra } as ProjectActionCmd);
 
 beforeEach(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => { });
+    vi.spyOn(console, 'error').mockImplementation(() => { });
     mockCalls.length = 0;
     mockFileClipboard.current = null;
     solutionClipboard.current = [];
     Object.assign(mockUi, { errors: [], infos: [], terminals: [], clipboard: [], tasks: [], commands: [] });
     mockSolution.current = { solutionPath: sln };
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('each action reaches the handler that does it, with the node it was chosen on', () => {
     const solutionFolder: NodeId = { type: 'solutionFolder', name: 'src', path: sln, guid: 'G', parentGuid: undefined };

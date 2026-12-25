@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -77,9 +78,9 @@ vi.mock('../../../../services/debug/launch/targetFramework', async () => (await 
 
 // F5 on Windows builds an app the SDK makes x86 by itself for x64 (#134): what MSBuild would answer, set per test
 const x64Debug = { targetPath: undefined as string | undefined, calls: 0 };
-jest.mock('../../../../services/debug/launch/x64Debug', () => ({
-    ...jest.requireActual('../../../../services/debug/launch/x64Debug'),
-    x64DebugTargetPath: async () => { x64Debug.calls++; return x64Debug.targetPath; },
+vi.mock('../../../../services/debug/launch/x64Debug', async () => ({
+    ...(await vi.importActual('../../../../services/debug/launch/x64Debug')),
+    x64DebugTargetPath: async () => { x64Debug.calls++; return x64Debug.targetPath; }
 }));
 
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
@@ -290,7 +291,7 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
 
         it('Ctrl+F5 hands the startup project to dotnet watch instead of starting it', async () => {
             writeStartup();
-            const underWatch = jest.fn(async () => true);
+            const underWatch = vi.fn(async () => true);
             await DebugConfigService.startStartupProject(true, underWatch);
             expect(underWatch).toHaveBeenCalledWith(expect.stringMatching(/Api[\\/]Api\.csproj$/));
             expect(env.started).toEqual([]);
@@ -304,7 +305,7 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
 
         it('F5 and a startup profile with several projects start as before', async () => {
             writeStartup(true);
-            const underWatch = jest.fn(async () => true);
+            const underWatch = vi.fn(async () => true);
             await DebugConfigService.startStartupProject(false, underWatch);
             await DebugConfigService.startStartupProject(true, underWatch);
             expect(underWatch).not.toHaveBeenCalled();

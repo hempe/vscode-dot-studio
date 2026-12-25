@@ -2,7 +2,7 @@ const settings: Record<string, boolean> = {};
 const clipboard: string[] = [];
 const opened: string[] = [];
 const shown: { file: string; line: number; character: number }[] = [];
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     env: {
         clipboard: { writeText: async (text: string) => { clipboard.push(text); } },
         openExternal: async (uri: { toString(): string }) => { opened.push(uri.toString()); return true; },
@@ -21,8 +21,10 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async () => undefined },
     Uri: { joinPath: () => ({}), parse: (value: string) => ({ toString: () => value }), file: (fsPath: string) => ({ fsPath }) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/ErrorListWebview', () => ({ ErrorListWebview: { getHtmlForWebview: () => '' } }));
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../webview/providers/views/ErrorListWebview', () => ({ ErrorListWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { ErrorListViewProvider } from '../../../../webview/providers/ErrorListViewProvider';
 

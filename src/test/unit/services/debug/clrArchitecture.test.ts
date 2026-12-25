@@ -1,9 +1,11 @@
-const stopDebugging = jest.fn(() => Promise.resolve());
-const showErrorMessage = jest.fn();
-jest.mock('vscode', () => ({
+const stopDebugging = vi.fn(() => Promise.resolve());
+const showErrorMessage = vi.fn();
+vi.mock('vscode', () => ({
     debug: { stopDebugging: (...args: unknown[]) => stopDebugging(...(args as [])) },
     window: { showErrorMessage: (...args: unknown[]) => showErrorMessage(...(args as [])) },
 }), { virtual: true });
+
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -126,9 +128,11 @@ describe('ClrArchitectureTrackerFactory', () => {
         stopDebugging.mockClear();
         showErrorMessage.mockClear();
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-    const session = (configuration: Record<string, unknown>) => ({ configuration }) as any;
+    const session = (configuration: Record<string, unknown>) => (({
+        configuration
+    }) as any);
     const exe = (name: string, image: Buffer) => {
         const file = path.join(dir, name);
         fs.writeFileSync(file, image);
@@ -148,13 +152,13 @@ describe('ClrArchitectureTrackerFactory', () => {
     });
 
     describe('an x86 program of the Startup configuration (the SDK may have made it x86 since Startup was written)', () => {
-        const startup = (program: string) => ({
+        const startup = (program: string) => (({
             configuration: { name: 'Startup', type: 'clr', request: 'launch', program, preLaunchTask: 'StartupPreBuild' },
-            workspaceFolder: { uri: { fsPath: dir } },
-        }) as any;
+            workspaceFolder: { uri: { fsPath: dir } }
+        }) as any);
 
         it('writes Startup again and starts it for x64 without a message', async () => {
-            const retry = jest.fn(async () => true);
+            const retry = vi.fn(async () => true);
             const target = startup(exe('App.exe', peImage(I386, ILONLY | REQUIRED32)));
             new ClrArchitectureTrackerFactory(retry).createDebugAdapterTracker(target);
             await settled();
@@ -164,14 +168,14 @@ describe('ClrArchitectureTrackerFactory', () => {
         });
 
         it('says why when F5 does not build it for x64 (x86 is the user\'s)', async () => {
-            const retry = jest.fn(async () => false);
+            const retry = vi.fn(async () => false);
             new ClrArchitectureTrackerFactory(retry).createDebugAdapterTracker(startup(exe('App.exe', peImage(I386, ILONLY | REQUIRED32))));
             await settled();
             expect(showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^App\.exe runs as a 32-bit \(x86\) process/));
         });
 
         it('does not try again for Prefer32Bit, for an x64 build that is still x86, or for other configurations', async () => {
-            const retry = jest.fn(async () => true);
+            const retry = vi.fn(async () => true);
             const factory = new ClrArchitectureTrackerFactory(retry);
             factory.createDebugAdapterTracker(startup(exe('App.exe', peImage(I386, ILONLY | REQUIRED32 | PREFERRED32))));
             fs.mkdirSync(path.join(dir, 'win-x64'));
@@ -203,8 +207,12 @@ describe('ClrArchitectureTrackerFactory', () => {
 describe('ClrStartupProvider (Ctrl+F5 when F5 builds for x64)', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clr-startup-')); fs.mkdirSync(path.join(dir, '.vscode')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const folder = () => ({ uri: { fsPath: dir }, name: 'w', index: 0 }) as any;
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+    const folder = () => (({
+        uri: { fsPath: dir },
+        name: 'w',
+        index: 0
+    }) as any);
     const startup = { name: 'Startup', type: 'clr', request: 'launch', program: '${workspaceFolder}/App/bin/Debug/net48/win-x64/App.exe', preLaunchTask: 'StartupPreBuild' };
     const tasks = (labels: string[]) => fs.writeFileSync(path.join(dir, '.vscode', 'tasks.json'),
         `// comment\n${JSON.stringify({ version: '2.0.0', tasks: labels.map(label => ({ label })) })}`);
@@ -251,28 +259,32 @@ describe('chosenClrRefusal (an x86 or Prefer32Bit the user chose, from the evalu
 describe('ClrStartupProvider before the build (F5 on a process the debugger cannot debug: no session, no debugger error)', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clr-before-')); showErrorMessage.mockClear(); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const folder = () => ({ uri: { fsPath: dir }, name: 'w', index: 0 }) as any;
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+    const folder = () => (({
+        uri: { fsPath: dir },
+        name: 'w',
+        index: 0
+    }) as any);
     const build = { projectPath: '/s/App/App.csproj', configuration: 'Debug', framework: 'net48' };
     const startup = { name: 'Startup', type: 'clr', request: 'launch', program: '/s/App/bin/Debug/net48/App.exe', preLaunchTask: 'StartupPreBuild' };
-    const provider = (evaluate: jest.Mock, platform: NodeJS.Platform = 'win32') =>
+    const provider = (evaluate: Mock, platform: NodeJS.Platform = 'win32') =>
         new ClrStartupProvider({ startupBuild: () => build, evaluate, platform, host: () => 'x64' });
 
     it('evaluates the startup project and stops with our message, before the pre-launch build', async () => {
-        const evaluate = jest.fn(async () => 'x86' as const);
+        const evaluate = vi.fn(async () => 'x86' as const);
         await expect(provider(evaluate).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toBeUndefined();
         expect(evaluate).toHaveBeenCalledWith(build);
         expect(showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^App\.exe runs as a 32-bit \(x86\) process/));
     });
 
     it('starts what the evaluation lets through, and when it fails (the debug adapter tracker is the fallback)', async () => {
-        await expect(provider(jest.fn(async () => undefined)).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toEqual(startup);
-        await expect(provider(jest.fn(async () => { throw new Error('msbuild'); })).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toEqual(startup);
+        await expect(provider(vi.fn(async () => undefined)).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toEqual(startup);
+        await expect(provider(vi.fn(async () => { throw new Error('msbuild'); })).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...startup })).resolves.toEqual(startup);
         expect(showErrorMessage).not.toHaveBeenCalled();
     });
 
     it('leaves Ctrl+F5, the x64 build, other systems and configurations it cannot place alone', async () => {
-        const evaluate = jest.fn(async () => 'x86' as const);
+        const evaluate = vi.fn(async () => 'x86' as const);
         const configs = [
             { ...startup, noDebug: true },
             { ...startup, program: '/s/App/bin/Debug/net48/win-x64/App.exe' },
@@ -290,7 +302,7 @@ describe('ClrStartupProvider before the build (F5 on a process the debugger cann
     it('reads the program itself when nothing builds it before the start (Debug > Start New Instance built it already)', async () => {
         const program = path.join(dir, 'App.exe');
         fs.writeFileSync(program, peImage(I386, ILONLY | REQUIRED32 | PREFERRED32));
-        const evaluate = jest.fn();
+        const evaluate = vi.fn();
         const config = { name: 'App', type: 'clr', request: 'launch', program };
         await expect(provider(evaluate).resolveDebugConfigurationWithSubstitutedVariables(folder(), { ...config })).resolves.toBeUndefined();
         expect(showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/^App\.exe is built for Any CPU with Prefer32Bit/));

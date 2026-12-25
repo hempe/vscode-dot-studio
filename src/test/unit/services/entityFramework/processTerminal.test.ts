@@ -1,5 +1,5 @@
 // The task terminal that runs an Entity Framework command with a connection string and shows its command line masked
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class EventEmitter<T> {
         private listeners: ((value: T) => void)[] = [];
         event = (listener: (value: T) => void) => { this.listeners.push(listener); return { dispose: () => undefined }; };
@@ -7,6 +7,8 @@ jest.mock('vscode', () => {
     }
     return { EventEmitter };
 }, { virtual: true });
+
+import { describe, expect, it, vi } from "vitest";
 
 import { EventEmitter } from 'events';
 import { PassThrough } from 'stream';
@@ -23,8 +25,8 @@ function fakeChild() {
 
 function started() {
     const child = fakeChild();
-    const start = jest.fn(() => child as unknown as ChildProcess);
-    const stop = jest.fn();
+    const start = vi.fn(() => child as unknown as ChildProcess);
+    const stop = vi.fn();
     const exits: number[] = [];
     const terminal = processTerminal('dotnet', ['ef', '--connection', 'Server=.;Password=S3cret'], '/w', "dotnet ef --connection 'Server=.;Password=***'", { start, stop }, code => exits.push(code));
     const written: string[] = [];

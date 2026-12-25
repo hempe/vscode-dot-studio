@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -20,7 +21,7 @@ const env = {
     platform: 'Any CPU',
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         get terminals() { return env.terminals; },
         createTerminal: (options: any) => {
@@ -47,30 +48,30 @@ jest.mock('vscode', () => ({
     ThemeIcon: class { constructor(public id: string) { } },
 }), { virtual: true });
 
-jest.mock('../../../../../services/debug/debugConfigService', () => ({
+vi.mock('../../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: {
         startFramework: async () => env.framework,
         startLaunchProfile: () => env.profile,
     },
 }));
-jest.mock('../../../../../services/debug/startupState', () => ({ startupState: { project: () => env.startupProject } }));
+vi.mock('../../../../../services/debug/startupState', () => ({ startupState: { project: () => env.startupProject } }));
 
 // The shell that runs dotnet watch (its own tests: watchShell.spec.ts; sh on Linux and macOS, PowerShell on Windows; #66)
-jest.mock('../../../../../services/debug/hotReload/watchShell', () => ({
+vi.mock('../../../../../services/debug/hotReload/watchShell', () => ({
     watchShell: (platform: string, command: string, args: string[], message: string, runFolder: string) =>
         ({ shellPath: `shell of ${platform}`, shellArgs: [command, message, runFolder, '--', ...args] }),
 }));
 
-jest.mock('../../../../../services/build/activeBuild', () => ({
+vi.mock('../../../../../services/build/activeBuild', () => ({
     activeProjectBuild: () => ({ configuration: 'Debug', platform: env.platform }),
 }));
 
 const devCertChecks: any[][] = [];
-jest.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
+vi.mock('../../../../../services/debug/devCert/devCertCheck', () => ({
     checkDevCertificateBeforeStart: (profiles: any[]) => { devCertChecks.push(profiles); },
 }));
 
-jest.mock('../../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => ({
             solutionPath: path.resolve('Contoso.slnx'),
@@ -80,7 +81,7 @@ jest.mock('../../../../../services/solution/solutionService', () => ({
     },
 }));
 
-jest.mock('../../../../../services/solution/unloadedProjects', () => ({
+vi.mock('../../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { isUnloaded: (_solution: string, projectPath: string) => env.unloaded.includes(projectPath) },
 }));
 
@@ -268,13 +269,13 @@ describe('startWithHotReload', () => {
         };
         const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
-        beforeEach(() => { jest.useFakeTimers(); });
-        afterEach(() => { jest.useRealTimers(); });
+        beforeEach(() => { vi.useFakeTimers(); });
+        afterEach(() => { vi.useRealTimers(); });
 
         it('its crash on a file added under wwwroot: a notification names it, with Start Again', async () => {
             await startWithHotReload(web);
             ended(env.created[0], 1, ADDED_FILE_CRASH);
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
 
             expect(env.warnings).toEqual([
@@ -282,7 +283,7 @@ describe('startWithHotReload', () => {
             ]);
             expect(env.warningItems).toEqual([['Start Again']]);
             // Once
-            jest.advanceTimersByTime(5000);
+            vi.advanceTimersByTime(5000);
             await flush();
             expect(env.warnings).toHaveLength(1);
         });
@@ -295,7 +296,7 @@ describe('startWithHotReload', () => {
             env.platform = 'Any CPU';
             env.warningAnswer = 'Start Again';
             ended(first, 1, ADDED_FILE_CRASH);
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
 
             expect(env.created).toHaveLength(2);
@@ -310,7 +311,7 @@ describe('startWithHotReload', () => {
         it('other ends stay silent: the terminal says the exit code', async () => {
             await startWithHotReload(web);
             ended(env.created[0], 155, 'A compatible .NET SDK was not found.\nRequested SDK version: 99.0.100\n');
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             await flush();
 
             expect(env.warnings).toEqual([]);
@@ -320,10 +321,10 @@ describe('startWithHotReload', () => {
         it('the copy of stderr may come a moment after the exit code: looked at again before deciding', async () => {
             await startWithHotReload(web);
             ended(env.created[0], 1, '');
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
             fs.writeFileSync(path.join(runFolderOf(env.created[0]), 'stderr.txt'), ADDED_FILE_CRASH);
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
 
             expect(env.warnings).toHaveLength(1);
@@ -333,7 +334,7 @@ describe('startWithHotReload', () => {
             await startWithHotReload(web);
             const folder = runFolderOf(env.created[0]);
             env.created[0].dispose();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             await flush();
 
             expect(env.warnings).toEqual([]);
@@ -354,7 +355,7 @@ describe('startWithHotReload', () => {
             const first = env.created[0];
             await startWithHotReload(web);
             ended(env.created[1], 0, '');
-            jest.advanceTimersByTime(5000);
+            vi.advanceTimersByTime(5000);
             await flush();
 
             expect(fs.existsSync(runFolderOf(first))).toBe(false);

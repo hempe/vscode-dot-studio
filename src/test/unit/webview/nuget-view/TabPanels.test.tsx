@@ -9,6 +9,7 @@ vi.mock('vscrui', () => {
     };
 });
 import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as path from 'path';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -32,7 +33,7 @@ describe('TabPanels', () => {
     });
 
     it('Left/Right open the tab before or after (round), Home/End the first and last, and move the focus (#202)', () => {
-        const onTabChange = jest.fn();
+        const onTabChange = vi.fn();
         render(
             <TabPanels
                 tabs={[{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }, { id: 'c', label: 'Third' }]}

@@ -1,46 +1,48 @@
 // The NuGet manager's messages from its webview, the versions of feeds that answer late, Block Updates and opening a manager
 // (at a package): which handler gets a message, what the webview is sent, what the user is told when something fails
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
-        withProgress: jest.fn((_options: unknown, task: () => Promise<unknown>) => task()),
-        showErrorMessage: jest.fn(),
+        withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
+        showErrorMessage: vi.fn(),
     },
-    commands: { executeCommand: jest.fn() },
+    commands: { executeCommand: vi.fn() },
     ProgressLocation: { Notification: 15 },
     Uri: {
-        joinPath: jest.fn(() => ({})),
+        joinPath: vi.fn(() => ({})),
         from: ({ scheme, path, query }: { scheme: string; path: string; query: string }) => ({ scheme, path, query, toString: () => `${scheme}:${path}?${query}` }),
     },
 }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
-jest.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
-jest.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => ({
-    ensureActiveSolution: jest.fn(async () => undefined),
-    handleSources: jest.fn(async () => undefined),
-    handleSearchPackages: jest.fn(async () => undefined),
-    getNuGetData: jest.fn(),
-    handleGetConsolidatePackages: jest.fn(async () => undefined),
-    handleInstallPackage: jest.fn(async () => undefined),
-    handleUninstallPackage: jest.fn(async () => undefined),
-    handleBulkUpdatePackages: jest.fn(async () => undefined),
-    handleBulkConsolidatePackages: jest.fn(async () => undefined),
-    getPackageIcon: jest.fn(async () => undefined),
-    getPackageReadme: jest.fn(async () => undefined),
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
+vi.mock('../../../../webview/providers/views/NuGetWebview', () => ({ NuGetWebview: { getHtmlForWebview: () => '<html />' } }));
+vi.mock('../../../../webview/providers/nuget/nugetMessageHandlers', () => ({
+    ensureActiveSolution: vi.fn(async () => undefined),
+    handleSources: vi.fn(async () => undefined),
+    handleSearchPackages: vi.fn(async () => undefined),
+    getNuGetData: vi.fn(),
+    handleGetConsolidatePackages: vi.fn(async () => undefined),
+    handleInstallPackage: vi.fn(async () => undefined),
+    handleUninstallPackage: vi.fn(async () => undefined),
+    handleBulkUpdatePackages: vi.fn(async () => undefined),
+    handleBulkConsolidatePackages: vi.fn(async () => undefined),
+    getPackageIcon: vi.fn(async () => undefined),
+    getPackageReadme: vi.fn(async () => undefined),
 }));
-jest.mock('../../../../services/nuget/nugetManagerService', () => ({
-    NuGetManagerService: { getEnabledSources: jest.fn(async () => [{ name: 'nuget.org' }]), getCachedAdvisories: jest.fn(), getAdvisories: jest.fn(), transitiveDetails: jest.fn(), advisoryReadSettled: jest.fn(async () => undefined) },
+vi.mock('../../../../services/nuget/nugetManagerService', () => ({
+    NuGetManagerService: { getEnabledSources: vi.fn(async () => [{ name: 'nuget.org' }]), getCachedAdvisories: vi.fn(), getAdvisories: vi.fn(), transitiveDetails: vi.fn(), advisoryReadSettled: vi.fn(async () => undefined) },
 }));
-jest.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: jest.fn() } }));
-jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined), onNuGetCachesInvalidated: () => () => undefined }));
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: jest.fn(), getPackageDetails: jest.fn() } }));
-jest.mock('../../../../services/nuget/packageGraph', () => ({ readPackageGraphs: jest.fn(), dependencyPaths: jest.fn() }));
-jest.mock('../../../../services/project/items/projectItemsService', () => ({
-    ProjectItemsService: { instance: { onDidEvaluate: jest.fn(() => ({ dispose: () => undefined })), packagesVersion: jest.fn(() => 1) } },
+vi.mock('../../../../services/nuget/nugetV3Service', () => ({ NuGetV3Service: { onLateSources: vi.fn() } }));
+vi.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: vi.fn(async () => undefined), onNuGetCachesInvalidated: () => () => undefined }));
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { invalidateSources: vi.fn(), getPackageDetails: vi.fn() } }));
+vi.mock('../../../../services/nuget/packageGraph', () => ({ readPackageGraphs: vi.fn(), dependencyPaths: vi.fn() }));
+vi.mock('../../../../services/project/items/projectItemsService', () => ({
+    ProjectItemsService: { instance: { onDidEvaluate: vi.fn(() => ({ dispose: () => undefined })), packagesVersion: vi.fn(() => 1) } },
 }));
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({
-    setUpdatesBlocked: jest.fn(),
-    solutionProjectStates: jest.fn(async () => [{ name: 'A', path: '/repo/A/A.csproj' }]),
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({
+    setUpdatesBlocked: vi.fn(),
+    solutionProjectStates: vi.fn(async () => [{ name: 'A', path: '/repo/A/A.csproj' }]),
 }));
+
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import * as vscode from 'vscode';
 import { waitFor } from '@testing-library/react';
@@ -53,7 +55,7 @@ import { PackageBrowseService } from '../../../../services/nuget/packageBrowseSe
 import { dependencyPaths, readPackageGraphs } from '../../../../services/nuget/packageGraph';
 import { setUpdatesBlocked } from '../../../../services/nuget/centralPackageOperations';
 
-const mocked = (fn: unknown) => fn as jest.Mock;
+const mocked = (fn: unknown) => fn as Mock;
 const showErrorMessage = mocked(vscode.window.showErrorMessage);
 const executeCommand = mocked(vscode.commands.executeCommand);
 const data = (version: string) => ({ installedPackages: [{ id: 'Serilog', currentVersion: version }], outdatedPackages: [], transitivePackages: [], consolidatePackages: [], projects: [] });
@@ -61,7 +63,7 @@ const data = (version: string) => ({ installedPackages: [{ id: 'Serilog', curren
 let lateSources: (packageId: string) => void;
 let provider: NuGetCustomEditorProvider;
 
-interface Editor { webview: { postMessage: jest.Mock }; panel: { active: boolean }; send(message: unknown): Promise<void>; close(): void; sent(type?: string): any[] }
+interface Editor { webview: { postMessage: Mock }; panel: { active: boolean }; send(message: unknown): Promise<void>; close(): void; sent(type?: string): any[] }
 
 /** Opens a manager on the document URI (as VS Code does for openWith) and lets its first data go out */
 async function openEditor(uri: { toString(): string; query: string } = { toString: () => 'untitled:NuGet.nuget', query: 'context=solution&target=%2Frepo%2FApp.sln' }, active = true, waitForData = true): Promise<Editor> {
@@ -69,8 +71,8 @@ async function openEditor(uri: { toString(): string; query: string } = { toStrin
     let closed = () => { };
     // Each listener comes back as a disposable, as in VS Code: closing the editor disposes them
     const disposable = { dispose: () => undefined };
-    const webview = { options: {}, html: '', postMessage: jest.fn(), onDidReceiveMessage: jest.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; return disposable; }) };
-    const panel = { webview, active, onDidDispose: jest.fn((listener: () => void) => { closed = listener; return disposable; }), onDidChangeViewState: jest.fn(() => disposable) };
+    const webview = { options: {}, html: '', postMessage: vi.fn(), onDidReceiveMessage: vi.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; return disposable; }) };
+    const panel = { webview, active, onDidDispose: vi.fn((listener: () => void) => { closed = listener; return disposable; }), onDidChangeViewState: vi.fn(() => disposable) };
     await provider.resolveCustomTextEditor({ uri } as any, panel as any, {} as any);
     if (waitForData) {
         await waitFor(() => expect(webview.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'nugetData' })));
@@ -84,14 +86,14 @@ async function openEditor(uri: { toString(): string; query: string } = { toStrin
 }
 
 beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mocked(handlers.getNuGetData).mockImplementation(async () => data('1.0.0'));
     mocked(NuGetV3Service.onLateSources).mockImplementation((listener: (packageId: string) => void) => { lateSources = listener; return () => undefined; });
     provider = new NuGetCustomEditorProvider({} as any, {} as any);
 });
 afterEach(() => {
     provider.dispose();
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 describe('NuGet manager messages', () => {
@@ -229,8 +231,8 @@ describe('NuGet manager messages', () => {
             let finish: () => void = () => { };
             mocked(handlers.getNuGetData).mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(data('2.0.0')); }));
             let receive: (message: unknown) => Promise<void> = async () => { };
-            const webview = { options: {}, html: '', postMessage: jest.fn(), onDidReceiveMessage: jest.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }) };
-            await provider.resolveCustomTextEditor({ uri: uriOf(i) } as any, { webview, active: true, onDidDispose: jest.fn(), onDidChangeViewState: jest.fn() } as any, {} as any);
+            const webview = { options: {}, html: '', postMessage: vi.fn(), onDidReceiveMessage: vi.fn((listener: (message: unknown) => Promise<void>) => { receive = listener; }) };
+            await provider.resolveCustomTextEditor({ uri: uriOf(i) } as any, { webview, active: true, onDidDispose: vi.fn(), onDidChangeViewState: vi.fn() } as any, {} as any);
             const asked = receive({ type: 'getNuGetData', payload: { includePrerelease: false } });
             const staleSent = () => webview.postMessage.mock.calls.some(([message]) => message.type === 'nugetData' && message.payload.stale);
             if (stale) {
@@ -330,7 +332,7 @@ describe("the transitive packages' details", () => {
 
 describe('versions from feeds that answer late', () => {
     it('sends the open managers the sources and versions of the late packages, once per burst', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const first = await openEditor();
         const second = await openEditor({ toString: () => 'untitled:Other.nuget', query: 'context=project&target=%2Frepo%2FA%2FA.csproj' });
         mocked(PackageBrowseService.getPackageDetails).mockImplementation(async (id: string) => ({
@@ -342,10 +344,10 @@ describe('versions from feeds that answer late', () => {
         for (const id of ['Serilog', 'Unknown', 'NoSources', 'Broken']) {
             lateSources(id);
         }
-        jest.advanceTimersByTime(299);
+        vi.advanceTimersByTime(299);
         expect(PackageBrowseService.getPackageDetails).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(1);
-        jest.useRealTimers();
+        vi.advanceTimersByTime(1);
+        vi.useRealTimers();
 
         const expected = { type: 'packageSourceVersions', payload: { packages: [{ id: 'Serilog', sourceNames: ['nuget.org', 'company'], sourceVersions: { company: ['4.1.0'] } }] } };
         await waitFor(() => expect(first.sent('packageSourceVersions')).toEqual([expected]));
@@ -354,9 +356,9 @@ describe('versions from feeds that answer late', () => {
     });
 
     it('does not even look when no manager is open', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         lateSources('Serilog');
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(PackageBrowseService.getPackageDetails).not.toHaveBeenCalled();
     });
 });

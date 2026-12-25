@@ -1,4 +1,6 @@
 // Unloaded projects are not evaluated by MSBuild until they are reloaded
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import * as fs from 'fs';
@@ -96,8 +98,8 @@ describe('Solution with unloaded projects', () => {
         await solution.ready;
         await UnloadedProjects.setUnloadedMany(file, [api], true);
         const project = solution.projects.get(api)!;
-        const reload = jest.spyOn(project, 'reloadFileTree');
-        const invalidate = jest.spyOn(ProjectItemsService.instance, 'invalidate');
+        const reload = vi.spyOn(project, 'reloadFileTree');
+        const invalidate = vi.spyOn(ProjectItemsService.instance, 'invalidate');
 
         await UnloadedProjects.setUnloadedMany(file, [api], false);
         await waitFor(() => expect(reload).toHaveBeenCalled());

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -10,7 +11,7 @@ import * as path from 'path';
 const ui = { warnings: [] as string[], actions: [] as string[][], choices: [] as (string | undefined)[], opened: [] as string[] };
 const workspace = { dir: '' };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { get workspaceFolders() { return [{ uri: { fsPath: workspace.dir } }]; } },
     window: {
         showWarningMessage: async (message: string, ...items: unknown[]) => {
@@ -32,8 +33,8 @@ jest.mock('vscode', () => ({
 
 /** The environment and home the credentials are read with: never the real ones */
 const credentialEnv = { env: {} as NodeJS.ProcessEnv, home: '' };
-jest.mock('../../../../services/nuget/nugetCredentials', () => {
-    const actual = jest.requireActual('../../../../services/nuget/nugetCredentials');
+vi.mock('../../../../services/nuget/nugetCredentials', async () => {
+    const actual = await vi.importActual('../../../../services/nuget/nugetCredentials');
     return {
         ...actual,
         readSourceCredential: (sourceName: string, startDir: string) => actual.readSourceCredential(sourceName, startDir, credentialEnv.env, credentialEnv.home, 'linux'),
@@ -41,9 +42,9 @@ jest.mock('../../../../services/nuget/nugetCredentials', () => {
         userConfigDir: () => actual.userConfigDir(credentialEnv.home, credentialEnv.env),
     };
 });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-const dpapi = { decrypt: jest.fn(async (_value: string) => undefined as string | undefined) };
-jest.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+const dpapi = { decrypt: vi.fn(async (_value: string) => undefined as string | undefined) };
+vi.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));
 
 import { reportRejectedCredentials, reportRejectedInOutput, setFeedSources } from '../../../../services/nuget/feedAuth';
 import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
@@ -87,7 +88,7 @@ ${credentials ? `  <packageSourceCredentials>\n    <Plain>\n${credentials}    </
         dpapi.decrypt.mockResolvedValue('decrypted-pat');
         await invalidateNuGetCaches();
     });
-    afterEach(() => fs.rmSync(workspace.dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(workspace.dir, { recursive: true, force: true }); });
 
     it('a ClearTextPassword is not sent to an http:// feed, and the user is told, naming the feed', async () => {
         writeConfig(clearText);
@@ -194,9 +195,9 @@ ${credentials ? `  <packageSourceCredentials>\n    <Plain>\n${credentials}    </
     it('dotnet output with a 401 from an http:// feed gets the same message', async () => {
         writeConfig('');
         // The 401 message of the test before is not repeated within a minute
-        jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 61000);
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61000);
         await reportRejectedInOutput(`error NU1301: Unable to load the service index for source ${HTTP_FEED}.\n  Response status code does not indicate success: 401 (Unauthorized).`);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         expect(ui.warnings).toEqual([expect.stringContaining("but its URL is http://")]);
     });
 });

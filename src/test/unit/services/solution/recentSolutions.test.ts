@@ -1,4 +1,6 @@
 // Visual Studio's File > Recent Projects and Solutions: the list and opening an entry of it
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -11,7 +13,7 @@ const vs = {
     answer: undefined as string | undefined,
     pick: undefined as any,
 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getWorkspaceFolder: (uri: { fsPath: string }) => vs.folders.find(folder => uri.fsPath.startsWith(folder + require('path').sep))
             ? { uri: { fsPath: vs.folders[0] } } : undefined,
@@ -28,7 +30,7 @@ jest.mock('vscode', () => ({
                 onDidTriggerItemButton: (h: (e: unknown) => void) => { handlers.button = h; },
                 onDidAccept: (h: () => void) => { handlers.accept = h; },
                 onDidHide: (h: () => void) => { handlers.hide = h; },
-                show: jest.fn(), hide: () => handlers.hide?.(), dispose: jest.fn(),
+                show: vi.fn(), hide: () => handlers.hide?.(), dispose: vi.fn(),
             };
             return vs.pick;
         },
@@ -99,7 +101,7 @@ describe('RecentSolutions', () => {
     });
 
     it('takes a file off the list and tells the listeners', async () => {
-        const changed = jest.fn();
+        const changed = vi.fn();
         const listener = RecentSolutions.onDidChange(changed);
         await RecentSolutions.add('/a/A.sln');
         await RecentSolutions.add('/b/B.sln');
@@ -160,7 +162,7 @@ describe('opening a recent solution', () => {
         Object.assign(vs, { folders: [], executed: [], warnings: [], infos: [], answer: undefined, pick: undefined });
     });
 
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     it('in a folder of this window: opens it in the Solution Explorer, as Open Solution... does', async () => {
         const solution = write('repo/App.sln');

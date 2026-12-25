@@ -5,7 +5,7 @@ const env = {
     settings: {} as Record<string, unknown>,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Task {
         group: unknown;
         constructor(
@@ -29,13 +29,15 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => env.solution },
 }));
 
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; }, get activePlatform() { return env.platform; } },
 }));
+
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';

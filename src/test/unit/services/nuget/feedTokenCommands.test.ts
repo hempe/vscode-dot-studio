@@ -1,10 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 // #160: Move NuGet Feed Passwords to Secret Storage... and Remove NuGet Feed Tokens from Secret Storage...
 const ui = { infos: [] as string[], warnings: [] as string[], picks: [] as { label: string; description?: string; detail?: string; picked?: boolean }[][], choose: (items: any[]) => items as any };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showInformationMessage: async (message: string) => { ui.infos.push(message); },
         showWarningMessage: async (message: string) => { ui.warnings.push(message); },
@@ -17,12 +18,12 @@ jest.mock('vscode', () => ({
 }), { virtual: true });
 
 const where = { dir: '', home: '' };
-jest.mock('../../../../services/nuget/feedAuth', () => ({
-    ...jest.requireActual('../../../../services/nuget/feedAuth'),
-    configStartDir: () => where.dir,
+vi.mock('../../../../services/nuget/feedAuth', async () => ({
+    ...(await vi.importActual('../../../../services/nuget/feedAuth')),
+    configStartDir: () => where.dir
 }));
-jest.mock('../../../../services/nuget/nugetCredentials', () => {
-    const actual = jest.requireActual('../../../../services/nuget/nugetCredentials');
+vi.mock('../../../../services/nuget/nugetCredentials', async () => {
+    const actual = await vi.importActual('../../../../services/nuget/nugetCredentials');
     return {
         ...actual,
         nugetConfigFiles: (startDir: string) => actual.nugetConfigFiles(startDir, where.home, {}),
@@ -30,8 +31,8 @@ jest.mock('../../../../services/nuget/nugetCredentials', () => {
         machineWideConfigFiles: () => [],
     };
 });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: jest.fn(async () => undefined), onNuGetCachesInvalidated: () => () => undefined }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/nuget/nugetCaches', () => ({ invalidateNuGetCaches: vi.fn(async () => undefined), onNuGetCachesInvalidated: () => () => undefined }));
 
 import { forgetFeedTokens, movablePasswords, moveTokensToSecretStorage } from '../../../../services/nuget/feedTokenCommands';
 import { FeedSecrets } from '../../../../services/nuget/feedSecrets';

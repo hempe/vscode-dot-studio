@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,7 +13,7 @@ const env = {
     changeListeners: [] as ((event: any) => void)[],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getWorkspaceFolder: (uri: { fsPath: string }) => {
             const relative = path.relative(env.workspacePath, uri.fsPath);
@@ -52,7 +53,7 @@ describe('isFileBasedApp', () => {
         fs.mkdirSync(path.join(work, 'scripts'));
     });
 
-    afterEach(() => fs.rmSync(work, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(work, { recursive: true, force: true }); });
 
     it('is a program in a folder of no project', async () => {
         expect(await isFileBasedApp(document(path.join(work, 'scripts', 'tool.cs'), PROGRAM) as any, [])).toBe(true);
@@ -82,20 +83,20 @@ describe('registerFileBasedAppContext', () => {
     let work: string;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'file-app-ctx-')));
         Object.assign(env, { workspacePath: work, activeEditor: undefined, contexts: [], editorListeners: [], changeListeners: [] });
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         fs.rmSync(work, { recursive: true, force: true });
     });
 
     /** Lets the asynchronous checks (folder listings) finish */
     const settle = async () => {
         for (let i = 0; i < 20; i++) {
-            await jest.advanceTimersByTimeAsync(20);
+            await vi.advanceTimersByTimeAsync(20);
         }
     };
 
@@ -119,7 +120,7 @@ describe('registerFileBasedAppContext', () => {
         text.value = 'Console.WriteLine(1);\n';
         env.changeListeners.forEach(listener => listener({ document: doc }));
         await settle();
-        await jest.advanceTimersByTimeAsync(400);
+        await vi.advanceTimersByTimeAsync(400);
         await settle();
         expect(env.contexts[env.contexts.length - 1]).toEqual([FILE_BASED_APP_CONTEXT, true]);
 

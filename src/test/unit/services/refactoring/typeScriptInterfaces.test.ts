@@ -11,7 +11,7 @@ const mockUi = {
     config: { tabSize: 4, insertSpaces: true } as Record<string, unknown>,
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     ProgressLocation: { Window: 10 },
     window: {
         withProgress: (_options: unknown, task: () => Promise<unknown>) => task(),
@@ -32,9 +32,11 @@ jest.mock('vscode', () => ({
     env: { clipboard: { writeText: async (text: string) => { mockUi.clipboard.push(text); } } },
 }), { virtual: true });
 
-jest.mock('../../../../services/refactoring/applyResult', () => ({
+vi.mock('../../../../services/refactoring/applyResult', () => ({
     showRefactoringFailure: (title: string, error: Error) => mockUi.errors.push(`${title}: ${error.message}`),
 }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { generateTypeScript, namingNote } from '../../../../services/refactoring/typeScriptInterfaces';
 import { RefactoringRefusedError } from '../../../../services/refactoring/csharpServer';

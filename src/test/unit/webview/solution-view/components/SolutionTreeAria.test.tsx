@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from '@testing-library/react';
 import { SolutionTree } from '../../../../../webview/solution-view/components/SolutionTree';
 import { NodeIdString } from '../../../../../types/nodeId';
@@ -15,8 +16,8 @@ const projects: ProjectNode[] = [{
 }];
 
 describe('SolutionTree ARIA', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     const setup = (markers?: Record<string, { severity: 'error' | 'warning'; errors: number; warnings: number }>) => {
         const { container } = render(<SolutionTree projects={projects} onProjectAction={() => { }} markers={markers as never} />);

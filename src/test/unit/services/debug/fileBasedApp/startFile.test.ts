@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -21,7 +22,7 @@ const env = {
     written: '',
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const listeners = new Set<(event: any) => void>();
     class Uri {
         constructor(readonly fsPath: string, readonly scheme = 'file') { }
@@ -87,9 +88,9 @@ jest.mock('vscode', () => {
     };
 }, { virtual: true });
 
-jest.mock('child_process', () => ({
-    spawn: (command: string, args: string[], options: { cwd: string }) => {
-        const { EventEmitter } = jest.requireActual('events');
+vi.mock('child_process', () => ({
+    spawn: async (command: string, args: string[], options: { cwd: string }) => {
+        const { EventEmitter } = await vi.importActual('events');
         expect(command).toBe('dotnet');
         env.spawned.push({ args, cwd: options.cwd });
         const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), kill: () => true });
@@ -114,7 +115,7 @@ jest.mock('child_process', () => ({
     },
 }));
 
-jest.mock('../../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return env.configuration; } },
 }));
 
@@ -137,7 +138,7 @@ describe('startFile', () => {
         });
     });
 
-    afterEach(() => fs.rmSync(work, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(work, { recursive: true, force: true }); });
 
     it('F5 saves, builds the file in its folder, and debugs the program MSBuild names, started in that folder', async () => {
         await startFile(false);

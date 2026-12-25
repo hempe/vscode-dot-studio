@@ -1,10 +1,12 @@
 // #135: any project can be the startup project, as in Visual Studio; F5 and Ctrl+F5 on a class library say Visual Studio's message and build nothing
-const mockShowErrorMessage = jest.fn();
-jest.mock('vscode', () => ({
+const mockShowErrorMessage = vi.fn();
+vi.mock('vscode', () => ({
     window: { showErrorMessage: (...args: unknown[]) => mockShowErrorMessage(...args) },
 }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cannotStart, NotStartableStartupProvider, refusedAsStartup, refuseToStart } from '../../../../services/debug/notStartable';
 
@@ -19,7 +21,7 @@ const lookup = (projectPath: string) => projects[projectPath];
 const startup = { name: 'Startup', type: 'coreclr', request: 'launch', program: '${workspaceFolder}/Data/bin/Debug/net10.0/Data.dll', preLaunchTask: 'StartupPreBuild' };
 
 describe('a class library as startup project', () => {
-    beforeEach(() => mockShowErrorMessage.mockReset());
+    beforeEach(() => { mockShowErrorMessage.mockReset(); });
 
     it('cannot start: a .NET project without executable output; an application, an MTP test project (an exe) and unknown projects can', () => {
         expect(cannotStart(library)).toBe(true);
@@ -78,7 +80,7 @@ describe('a class library as startup project', () => {
 });
 
 describe('a Windows app (WPF, Windows Forms) as startup project on Linux and macOS', () => {
-    beforeEach(() => mockShowErrorMessage.mockReset());
+    beforeEach(() => { mockShowErrorMessage.mockReset(); });
     const wpf = { kind: 'dotnet', hasExecutableOutput: true, frameworks: ['net10.0-windows'], name: 'Shop.Wpf' };
     const both = { kind: 'dotnet', hasExecutableOutput: true, frameworks: ['net10.0', 'net10.0-windows'], name: 'Both' };
     const lookupWindows = (projectPath: string) => ({ '/s/Wpf/Shop.Wpf.csproj': wpf, '/s/Both/Both.csproj': both } as Record<string, typeof wpf>)[projectPath];

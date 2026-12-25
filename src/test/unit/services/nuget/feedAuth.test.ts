@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,7 +9,7 @@ const ui = {
 };
 const workspace = { dir: '' };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { get workspaceFolders() { return [{ uri: { fsPath: workspace.dir } }]; } },
     window: {
         showWarningMessage: async (message: string, ...items: unknown[]) => {
@@ -33,8 +34,8 @@ jest.mock('vscode', () => ({
 
 /** The environment and home the credentials are read with: never the real ones */
 const credentialEnv = { env: {} as NodeJS.ProcessEnv, home: '' };
-jest.mock('../../../../services/nuget/nugetCredentials', () => {
-    const actual = jest.requireActual('../../../../services/nuget/nugetCredentials');
+vi.mock('../../../../services/nuget/nugetCredentials', async () => {
+    const actual = await vi.importActual('../../../../services/nuget/nugetCredentials');
     return {
         ...actual,
         // With the variables the stored tokens set in this process (#160), as the extension reads them
@@ -47,9 +48,9 @@ jest.mock('../../../../services/nuget/nugetCredentials', () => {
     };
 });
 
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-const dpapi = { decrypt: jest.fn(async (_value: string) => undefined as string | undefined) };
-jest.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+const dpapi = { decrypt: vi.fn(async (_value: string) => undefined as string | undefined) };
+vi.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));
 
 import { basicAuth, reportRejectedAfterFailedBuild, reportRejectedCredentials, reportRejectedInOutput, restoreFeedErrors, setFeedSources } from '../../../../services/nuget/feedAuth';
 import { readSourceCredential } from '../../../../services/nuget/nugetCredentials';
@@ -125,7 +126,7 @@ describe('rejected feed credentials', () => {
     it('takes the old clear-text password out of the file when asked (#160)', async () => {
         ui.choices = ['Enter New Token...'];
         ui.inputs = ['me', 'fresh'];
-        const info = jest.spyOn(jest.requireMock('vscode').window, 'showInformationMessage').mockImplementationOnce(async (message: unknown) => {
+        const info = vi.spyOn((await vi.importMock('vscode')).window, 'showInformationMessage').mockImplementationOnce(async (message: unknown) => {
             ui.infos.push(message as string);
             return 'Remove It from NuGet.Config';
         });
@@ -173,10 +174,10 @@ describe('rejected feed credentials', () => {
         expect(ui.opened).toEqual([configFile]);
 
         const now = Date.now();
-        jest.spyOn(Date, 'now').mockReturnValue(now + 61000);
+        vi.spyOn(Date, 'now').mockReturnValue(now + 61000);
         await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
         expect(ui.warnings).toHaveLength(2);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('finds rejected feeds in dotnet output', async () => {

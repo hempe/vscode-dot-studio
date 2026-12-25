@@ -3,6 +3,8 @@
 // Problems), and a restart reopens the C# extension's own solution: only a new window drops projects.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -84,7 +86,7 @@ describe('projectsOfSolutionFile: what the server loads for a solution file', ()
 describe('serverStart: what the server opened at its start', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-start-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     // Windows CI run 51719489300: after Reload Window the server loaded the 4 projects of .vs/Contoso/Contoso.slnf; Unload Project of
     // Shop.Core rewrote that file before the first open was recorded, so the start was read as the 3 left and no Reload Window was offered
@@ -97,7 +99,7 @@ describe('serverStart: what the server opened at its start', () => {
     });
 
     it('no setting: the workspace\'s solution is looked for only when first needed', async () => {
-        const discover = jest.fn(async () => [web]);
+        const discover = vi.fn(async () => [web]);
         const start = serverStart(undefined, discover);
         expect(discover).not.toHaveBeenCalled();
         expect(await start()).toEqual([web]);

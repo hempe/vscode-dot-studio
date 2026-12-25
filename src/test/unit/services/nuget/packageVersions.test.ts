@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import * as path from 'path';
 
 vi.mock('vscode', () => ({}));
@@ -102,7 +103,7 @@ describe('NuGet data of a solution with Central Package Management', () => {
 
     test('#116: Updates looks at every framework\'s version of a package referenced per framework; a blocked one gets none', async () => {
         const versions = ['4.0.0', '3.1.1'];
-        jest.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
+        vi.spyOn(PackageInstalledService, 'getInstalledPackagesWithMetadata').mockResolvedValue([
             // The first framework has the newest version: the second one's older version is offered an update
             { id: 'Serilog', currentVersion: '4.0.0', projectPath: appPath, projectName: 'App', versions,
                 frameworkRows: [{ frameworks: ['net10.0'], version: '4.0.0' }, { frameworks: ['net8.0'], version: '3.1.1' }] },

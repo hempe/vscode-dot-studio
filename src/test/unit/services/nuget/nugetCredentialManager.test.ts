@@ -1,16 +1,17 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const workspace = { dir: '' };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: { get workspaceFolders() { return [{ uri: { fsPath: workspace.dir } }]; } },
     window: {},
     env: {},
 }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-const dpapi = { decrypt: jest.fn(async (_value: string) => undefined as string | undefined) };
-jest.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+const dpapi = { decrypt: vi.fn(async (_value: string) => undefined as string | undefined) };
+vi.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));
 
 import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
 import { setFeedSources } from '../../../../services/nuget/feedAuth';

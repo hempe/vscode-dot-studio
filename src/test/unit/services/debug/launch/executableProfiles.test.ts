@@ -1,10 +1,12 @@
 // launchSettings.json profiles with "commandName": "Executable": F5, Ctrl+F5 and the startup profiles start the profile's executable
 // (executablePath, commandLineArgs, workingDirectory, environmentVariables) under the project's debugger, as Visual Studio does.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}), { virtual: true });
 
 import { expandLaunchValue, LaunchInputs, launchConfigurationFor, launchTokens } from '../../../../../services/debug/launch/launchConfiguration';
 import { LaunchProfile, profileDescription, readLaunchProfiles } from '../../../../../services/debug/launch/launchProfiles';
@@ -30,7 +32,7 @@ describe('reading Executable profiles', () => {
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'executable-profiles-'));
         fs.mkdirSync(path.join(dir, 'Properties'));
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('lists them next to the Project ones, in the file\'s order, with their path and working directory; without executablePath they are left out', () => {
         fs.writeFileSync(path.join(dir, 'Properties', 'launchSettings.json'), JSON.stringify({

@@ -1,4 +1,6 @@
 // One Tab stop per list (#202): the keys' moves, type-to-find, and the roving tabindex over a rendered list
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import React, { useRef, useState } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { moveIndex, TypeAhead, useRovingTabIndex } from '../../../../webview/shared/rovingFocus';
@@ -24,15 +26,15 @@ describe('moveIndex', () => {
 });
 
 describe('TypeAhead', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
     const names = ['Console App', 'Class Library', 'Blazor Web App', 'Worker Service', 'xUnit Test Project'];
 
     it('letters typed within a second add up to a word; after a pause it starts again', () => {
         const find = new TypeAhead();
         expect(find.find({ key: 'w' }, names, 0)).toBe(3);
         expect(find.find({ key: 'o' }, names, 3)).toBe(3);
-        jest.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(1500);
         expect(find.find({ key: 'b' }, names, 3)).toBe(2);
     });
 

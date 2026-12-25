@@ -1,26 +1,42 @@
 // #210: on Windows the C# server keeps reporting on the editor of a file deleted from outside (its buffer, now a miscellaneous file),
 // and the Error List listed that error after the next build. Paths as on Windows: the build reports C:\, VS Code's tabs c:\.
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
 }), { virtual: true });
-jest.mock('path', () => jest.requireActual('path').win32);
+vi.mock('path', async () => (await vi.importActual('path')).win32);
+
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { LiveDiagnostics } from '../../../../services/diagnostics/liveDiagnostics';
 import { normalizePath } from '../../../../services/diagnostics/diagnosticsRollup';
 
 const realPlatform = process.platform;
-beforeAll(() => Object.defineProperty(process, 'platform', { value: 'win32' }));
-afterAll(() => Object.defineProperty(process, 'platform', { value: realPlatform }));
+beforeAll(() => { Object.defineProperty(process, 'platform', { value: 'win32' }); });
+afterAll(() => { Object.defineProperty(process, 'platform', { value: realPlatform }); });
 
 const Error = 0;
 const DOOMED_BUILD = 'C:\\Users\\runner\\Contoso\\src\\Shop.Core\\Orders\\Doomed.cs';
 const DOOMED_EDITOR = 'c:\\Users\\runner\\Contoso\\src\\Shop.Core\\Orders\\Doomed.cs';
 const BROKEN = 'c:\\Users\\runner\\Contoso\\src\\Shop.Core\\Orders\\Broken.cs';
-const uri = (fsPath: string) => ({ fsPath, scheme: 'file' }) as any;
+const uri = (fsPath: string) => (({
+    fsPath,
+    scheme: 'file'
+}) as any);
 const build = (message: string) =>
-    ({ severity: Error, message: `${message} [C:\\Users\\runner\\Contoso\\src\\Shop.Core\\Shop.Core.csproj]`, source: 'cpp', code: 'CS0029', range: { start: { line: 4, character: 22 } } }) as any;
+    (({
+        severity: Error,
+        message: `${message} [C:\\Users\\runner\\Contoso\\src\\Shop.Core\\Shop.Core.csproj]`,
+        source: 'cpp',
+        code: 'CS0029',
+        range: { start: { line: 4, character: 22 } }
+    }) as any);
 const live = (message: string) =>
-    ({ severity: Error, message, code: { value: 'CS0029' }, range: { start: { line: 4, character: 22 } } }) as any;
+    (({
+        severity: Error,
+        message,
+        code: { value: 'CS0029' },
+        range: { start: { line: 4, character: 22 } }
+    }) as any);
 const files = (...paths: string[]) => new Set(paths.map(p => normalizePath(p)));
 const listed = (entries: readonly (readonly [any, readonly any[]])[]) =>
     entries.filter(([, ds]) => ds.length).map(([u, ds]) => [normalizePath(u.fsPath), ds.length]);

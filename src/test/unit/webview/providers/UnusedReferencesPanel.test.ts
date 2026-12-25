@@ -1,4 +1,6 @@
 // The Remove Unused References tab on the host: the rows it sends, Apply editing the project file, Cancel closing it
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,9 +14,9 @@ interface FakePanel {
     receive(request: unknown): Promise<void>;
 }
 const mockPanels: FakePanel[] = [];
-const mockInfo = jest.fn();
+const mockInfo = vi.fn();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -23,7 +25,7 @@ jest.mock('vscode', () => ({
                 title,
                 posted: [] as any[],
                 disposed: false,
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -41,7 +43,7 @@ jest.mock('vscode', () => ({
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
 }), { virtual: true });
-jest.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
 
 import { UnusedReferencesPanel } from '../../../../webview/providers/UnusedReferencesPanel';
 import { UnusedReferenceRow, UnusedReferencesMessage, UnusedReferencesRequest } from '../../../../types/unusedReferences';
@@ -73,7 +75,7 @@ beforeEach(() => {
     mockPanels.length = 0;
     mockInfo.mockClear();
 });
-afterEach(() => fs.rmSync(folder, { recursive: true, force: true }));
+afterEach(() => { fs.rmSync(folder, { recursive: true, force: true }); });
 
 const rows = (): UnusedReferenceRow[] => [
     { id: 'package:Humanizer.Core', name: 'Humanizer.Core', kind: 'package', action: 'remove' },

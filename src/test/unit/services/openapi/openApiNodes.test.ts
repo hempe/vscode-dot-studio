@@ -1,13 +1,15 @@
-jest.mock('vscode', () => {
-    const watcher = () => ({ onDidCreate: jest.fn(), onDidChange: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
+vi.mock('vscode', () => {
+    const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
 }, { virtual: true });
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -23,7 +25,7 @@ import { registerTreeNodeContributors } from '../../../../activation/contributio
 // The features' nodes (gRPC and OpenAPI references under Connected Services), as the activation registers them
 let unregisterTreeNodes: () => void;
 beforeAll(() => { unregisterTreeNodes = registerTreeNodeContributors(); });
-afterAll(() => unregisterTreeNodes());
+afterAll(() => { unregisterTreeNodes(); });
 
 describe('OpenAPI references in the tree', () => {
     let root: string;
@@ -42,9 +44,9 @@ describe('OpenAPI references in the tree', () => {
         fs.writeFileSync(path.join(dir, 'Program.cs'), '');
         fs.writeFileSync(doc('petstore.json'), '{}');
         fs.writeFileSync(doc('local.json'), '{}');
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
-        jest.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(evaluation({
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'get').mockReturnValue(evaluation({
             Compile: [{ Identity: 'Program.cs', FullPath: path.join(dir, 'Program.cs') }],
             Protobuf: [{ Identity: 'Protos\\greet.proto', FullPath: path.join(dir, 'Protos', 'greet.proto'), GrpcServices: 'Client' }],
             // Visual Studio's item, evaluated: SourceUri, with the CodeGenerator the package's item definition gives
@@ -54,7 +56,7 @@ describe('OpenAPI references in the tree', () => {
             ],
         }));
     });
-    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     const newProject = async () => {
         const project = new Project(projectPath, { name: 'App', path: 'App.csproj', guid: 'g', typeGuid: 't' } as never);
@@ -85,7 +87,7 @@ describe('OpenAPI references in the tree', () => {
     });
 
     test('only OpenAPI references: the Connected Services node is there; a Connected Services folder lists them', async () => {
-        (ProjectItemsService.instance.get as jest.Mock).mockReturnValue(evaluation({
+        (ProjectItemsService.instance.get as Mock).mockReturnValue(evaluation({
             OpenApiReference: [{ Identity: 'OpenAPIs\\local.json', FullPath: doc('local.json') }],
         }));
         expect((await (await newProject()).getRootChildren())[0].type).toBe('connectedServices');
