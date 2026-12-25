@@ -157,12 +157,22 @@ export default {
                 doc: 'docs/solution-explorer.md',
             },
             run: async ctx => {
+                // the tree's frame found before (a lookup of the frame during the poll that failed read as an empty tree: Windows CI,
+                // run 51695117754), and an empty tree only when two reads in a row say so
+                const tree = await ctx.tree();
+                const count = () => tree.locator('.tree-node').count().catch(() => undefined);
                 rmSync(ctx.at(SLNX));
                 // the tree must not empty within the grace time: watched for 0.7 s
                 const graceEnd = Date.now() + 700;
                 let emptied = false;
-                await ctx.waitFor(async () => { if (await rowCount(ctx) === 0) emptied = true; return emptied || Date.now() >= graceEnd; }, 5, 100);
-                ctx.state.grace = !emptied;
+                let emptyReads = 0;
+                await ctx.waitFor(async () => {
+                    const rows = await count();
+                    emptyReads = rows === 0 ? emptyReads + 1 : rows === undefined ? emptyReads : 0;
+                    if (emptyReads >= 2) emptied = true;
+                    return emptied || Date.now() >= graceEnd;
+                }, 5, 100);
+                ctx.state.grace = !emptied && await count() > 0;
                 ctx.state.closed = await ctx.waitFor(async () => await rowCount(ctx) === 0, 15, 250);
                 writeFileSync(ctx.at(SLNX), withFolder(ctx, 'restored'));
                 ctx.state.reopened = await rowIs(ctx, 'restored', true, 20) && await shows(ctx, 'src');

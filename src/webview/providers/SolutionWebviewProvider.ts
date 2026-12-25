@@ -664,7 +664,9 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
         if (isSolutionFilter(filePath)) {
             this.solutionFilterChanged(filePath, changeType);
         } else if (sln(filePath)) {
-            if (changeType === 'deleted' && filePath === SolutionService.getActiveSolution()?.solutionPath) {
+            const active = SolutionService.getActiveSolution()?.solutionPath;
+            // (compared as the file system does: VS Code's watcher may spell a Windows path in another case than the solution's)
+            if (changeType === 'deleted' && active && pathKey(path.normalize(filePath)) === pathKey(path.normalize(active))) {
                 // The open solution's file was deleted: the tree stays as it is. A replaced file (git checkout, an editor's safe
                 // write) comes back at once and the Solution reloads; one that stays gone closes it (`onDidClose` above)
                 return;
