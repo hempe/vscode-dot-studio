@@ -7,9 +7,13 @@
 // The check's REST Client was a stand-in written into the extensions folder before VS Code started (a package.json only); the chain
 // installs the real one from the gallery (`launch.install`), so its own "Send Request" lenses are there too: the steps click the
 // extension's "Send request" lens by its exact text (helpers/p9.mjs sendRequestLenses).
+//
+// Steps 5 and 6 come from no old check (the 1.9 limits of send.ts had unit tests only): a body over 64 MB is cut (a local server streams
+// 80 MB), and the certificate exception holds for localhost only (a local HTTPS server with a self-signed certificate, reached once as
+// localhost and once by an address send.ts does not treat as localhost).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { recorded } from '../steps-lib.mjs';
-import { httpTestServer, sendRequestLenses, toastText } from '../helpers/p9.mjs';
+import { bigResponseServer, httpTestServer, openAndSend, responseTabText, selfSignedHttpsServer, sendRequestLenses, toastText } from '../helpers/p9.mjs';
 
 let server;
 
@@ -25,7 +29,7 @@ export default {
             'Api/Program.cs': 'var app = WebApplication.Create(args);\napp.MapGet("/ping", () => "pong");\napp.Run();\n',
         },
     },
-    leaves: 'calls.http sent once',
+    leaves: 'calls.http sent once; big.http, cert-localhost.http and cert-other.http sent once each (their servers stopped)',
     launch: { ownHome: true, install: ['humao.rest-client'] },
     steps: [
         {
@@ -81,6 +85,55 @@ export default {
             tour: { do: 'Stop the local server.', expect: 'Nothing listens on its port any more.' },
             run: async () => { server?.close(); server = undefined; },
             expect: [{ id: 'S-http-no-solution.4/stopped', check: async () => ({ ok: server === undefined }) }],
+        },
+        {
+            id: 'S-http-no-solution.5', title: 'A response larger than 64 MB is cut there, and the response tab says so', budget: 120,
+            tour: { do: 'Send big.http: a GET to a local server that streams 80 MB.', expect: 'The response tab shows 64 MB of it (67108864 bytes) and "Response larger than 64 MB, cut"; the rest is not read (the connection is closed).', doc: 'docs/http-files.md#sending-a-request' },
+            run: async ctx => {
+                const big = await bigResponseServer(80);
+                try {
+                    writeFileSync(ctx.at('big.http'), `GET ${big.url}/big\n`);
+                    await openAndSend(ctx, 'big.http');
+                    let text = '';
+                    const shown = await ctx.waitFor(async () => (text = await responseTabText(ctx.win, 'big.http')).includes('/big'), 60);
+                    const limit = 64 * 1024 * 1024;
+                    ctx.note(`server: ${JSON.stringify(big.stats())} of ${big.total} bytes`);
+                    ctx.record('a-body-over-64-mb-is-cut-and-the-tab-says-so', shown && text.includes('# Response larger than 64 MB, cut')
+                        && text.includes(`, ${limit} bytes`) && text.includes(`(${limit} bytes of application/octet-stream)`), text);
+                    // the client closes the connection at the limit instead of reading the rest
+                    ctx.record('the-rest-is-not-read', await ctx.waitFor(() => big.stats().closedEarly && !big.stats().finished, 20), JSON.stringify(big.stats()));
+                } finally {
+                    big.close();
+                }
+            },
+            expect: recorded(['a-body-over-64-mb-is-cut-and-the-tab-says-so', 'the-rest-is-not-read']),
+        },
+        {
+            id: 'S-http-no-solution.6', title: 'A self-signed certificate: accepted for localhost only; another HTTPS host with it fails', budget: 120,
+            tour: { do: 'Send cert-localhost.http (https://localhost with a self-signed certificate), then cert-other.http (the same server as https://[::ffff:127.0.0.1], an address the client does not treat as localhost).', expect: 'The localhost request is answered ("secure hello"); the other gets no answer: "No response: self-signed certificate".', doc: 'docs/http-files.md#sending-a-request' },
+            run: async ctx => {
+                const tls = await selfSignedHttpsServer();
+                try {
+                    // send.ts isLocalhost: localhost, 127.x.x.x and ::1 accept any certificate. An IPv4-mapped IPv6 loopback address
+                    // ([::ffff:127.0.0.1], which the URL writes [::ffff:7f00:1]) reaches the same server without a hosts entry but is
+                    // no such name: the request takes the strict path, as one to another host would.
+                    writeFileSync(ctx.at('cert-localhost.http'), `GET https://localhost:${tls.port}/local\n`);
+                    writeFileSync(ctx.at('cert-other.http'), `GET https://[::ffff:127.0.0.1]:${tls.port}/other\n`);
+                    await openAndSend(ctx, 'cert-localhost.http');
+                    let local = '';
+                    const answered = await ctx.waitFor(async () => (local = await responseTabText(ctx.win, 'cert-localhost.http')).includes('secure hello'), 30);
+                    ctx.record('localhost-accepts-a-self-signed-certificate', answered && /HTTP\/1\.1 200 OK/.test(local) && tls.received.includes('/local'), `${local}\nserver got: ${JSON.stringify(tls.received)}`);
+                    await openAndSend(ctx, 'cert-other.http');
+                    let other = '';
+                    const refused = await ctx.waitFor(async () => /# No response: /.test(other = await responseTabText(ctx.win, 'cert-other.http')), 30);
+                    ctx.record('another-host-refuses-the-self-signed-certificate', refused && /# GET https:\/\/\[::ffff:(127\.0\.0\.1|7f00:1)\]:\d+\/other/.test(other)
+                        && /No response: self[- ]signed certificate/.test(other) && !tls.received.includes('/other'),
+                    `${other}\nserver got: ${JSON.stringify(tls.received)}, TLS errors: ${JSON.stringify(tls.tlsErrors)}`);
+                } finally {
+                    tls.close();
+                }
+            },
+            expect: recorded(['localhost-accepts-a-self-signed-certificate', 'another-host-refuses-the-self-signed-certificate']),
         },
     ],
 };
