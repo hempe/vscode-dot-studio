@@ -61,6 +61,20 @@ On the first install VS Code opens the extension's walkthrough on its Welcome pa
 
 Every change is tested on **Linux and Windows**: the unit tests and every check that drives the real VS Code through its UI (about 150 of them, `src/test/e2e`).
 
+**Editors and C# extensions.** Tested:
+
+- **VS Code** (Microsoft's, the current release) **with Microsoft's C# extension**: every check, on Linux and Windows (GitHub's CI).
+- **VS Code with the Open VSX C# extension** (`muhammad-sammy.csharp`, netcoredbg): a job of its own on CI runs the checks for what differs with it: the solution loads, the Error List, our refactorings in its language server, F5 with breakpoints, the Debug Console and Exception Settings. On our machines most checks run in Code - OSS (Arch Linux's build of VS Code) with this extension.
+- **VSCodium** (the newest release) **with `muhammad-sammy.csharp`**: one check (`check-vscodium.mjs`), on Linux and Windows. It installs both from the `.vsix` as a user does, then: the warning when the C# extension is missing or turned off, the Solution Explorer, the NuGet manager, F5 stopping at a breakpoint, the live Error List.
+- **Positron**: the same check, on Linux, on our machines only (not on CI).
+
+Expected to work, not tested:
+
+- **Cursor and Windsurf** (with `muhammad-sammy.csharp`): they install from Open VSX like VSCodium, but both need an account, so no check can run in them. The extension loads behind their login screens (Cursor 3.29, Windsurf 3.12, November 2026); nothing further was tried.
+- Other editors that install from Open VSX.
+
+Microsoft's C# extension is not tested outside Microsoft's VS Code: its license allows it only there.
+
 On **macOS** (Apple silicon) the unit tests run too, and a set of those checks for what macOS does differently:
 
 - **the keys:** Cmd where VS Code has it, Cmd+Backspace for Delete in the Solution Explorer
