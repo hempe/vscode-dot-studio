@@ -12,7 +12,7 @@
 // (project and file names, setting keys) stay English. No image: the docs have no Chinese screenshot.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, debugOutput } from '../steps-lib.mjs';
+import { fresh, json, buildContoso } from '../steps-lib.mjs';
 
 /** lib-refactor.mjs (Ctrl+. and the forms), loaded when a step runs: a chapter imports no lib at the top level (list-ids.mjs) */
 const R = () => import('../../lib-refactor.mjs');
@@ -182,7 +182,7 @@ export default {
             ],
         },
         {
-            id: 'S-chinese.6', title: 'After a build a row\'s problems, its hint and the Error List are Chinese', budget: 600,
+            id: 'S-chinese.6', title: 'After a build a row\'s problems, its hint and the Error List are Chinese', budget: 1200,
             tour: {
                 do: 'Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.',
                 expect: 'Shop.Core says "2 个警告" to a screen reader (its name stays English), the hint links to the Error List in Chinese; the Error List\'s counts and columns are Chinese.',
@@ -190,9 +190,9 @@ export default {
             },
             run: async ctx => {
                 const { win, L } = ctx;
-                await win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
-                await win.keyboard.press('Control+Shift+b');
-                if (!await ctx.waitFor(() => existsSync(ctx.at(debugOutput('src/Shop.Core', 'Shop.Core'))), 420, 1000)) throw new Error('the build wrote no Shop.Core.dll');
+                // buildContoso waits for the C# server's own restore of the fresh copy first (Windows CI 51695117754: the build during
+                // it failed with 1 error, no project.assets.json, as 2.2 once did)
+                if (!await buildContoso(ctx, 600)) throw new Error('the build wrote not every project\'s output (Shop.Core.dll and the rest)');
                 const tree = await zhTree(ctx);
                 await L.expandPath(win, tree, ['Contoso', 'src']);
                 const row = L.rowByName(tree, 'Shop.Core');
