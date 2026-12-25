@@ -2,7 +2,10 @@
 // ctx.record; 5.1-5.7 have its first parts): a Description typed, confirmed and cleared at once ends cleared (#104); a post-build event
 // typed in the page runs when Shop.Web is built from its menu; with Shop.Web.csproj open in an editor a change from the tab lands there
 // unsaved, Ctrl+Z undoes it and after Ctrl+S MSBuild evaluates again; the Debug page's new, renamed and deleted profile in
-// launchSettings.json. Every step is a detour: the workspace is the sample again after each.
+// launchSettings.json; the Package page's Authors inherited from a Directory.Build.props (5.24: read only, Inherited, the file named;
+// Override here and Clear).
+// Every step is a detour: the workspace is the sample again after each.
+import { writeFileSync } from 'node:fs';
 import { fresh, json, openToSrc, recorded } from '../steps-lib.mjs';
 import { dirty, focusEditor, tab, text, command, freshP6 } from '../helpers/p6.mjs';
 
@@ -11,6 +14,8 @@ const LAUNCH = 'src/Shop.Web/Properties/launchSettings.json';
 const TAB = 'Shop.Web Properties';
 const csproj = ctx => text(ctx, CSPROJ);
 const launchSettings = ctx => text(ctx, LAUNCH);
+/** check-project-properties' Directory.Build.props: Authors for every project of the sample */
+const DIRECTORY_BUILD_PROPS_AUTHORS = '<Project>\n  <PropertyGroup>\n    <Authors>Contoso</Authors>\n  </PropertyGroup>\n</Project>\n';
 
 /** Shop.Web's Properties tab from its menu in the Solution Explorer, on `page` (Application, Build, Package, Debug) */
 async function propertiesOf(ctx, page) {
@@ -176,6 +181,31 @@ export default {
                 ctx.record('list-follows', await ctx.waitFor(async () => !(await options()).includes('Qa'), 20, 250), json(await options()));
             },
             expect: recorded(['lists-http-https', 'new-profile-written', 'new-selected', 'renamed-written', 'renamed-selected', 'delete-asks', 'deleted-written', 'list-follows']),
+        },
+        {
+            id: '5.24', title: 'Package page: Authors from a Directory.Build.props is read only, Inherited, with the file named; Override here and Clear', budget: 120, detour: true,
+            tour: {
+                do: 'Add a Directory.Build.props with `<Authors>Contoso</Authors>`; open Shop.Web\'s **Properties** > **Package**; click **Override here** at Authors, then **Clear**.',
+                expect: 'Authors shows "Contoso", read only, marked Inherited, with a button named Directory.Build.props; Override here adds `<Authors>Contoso</Authors>` to Shop.Web.csproj and the field becomes editable, Set here; Clear removes it and the field is Inherited again.',
+                doc: 'docs/project-properties.md',
+            },
+            run: async ctx => {
+                writeFileSync(ctx.at('Directory.Build.props'), DIRECTORY_BUILD_PROPS_AUTHORS);
+                const { frame } = await propertiesOf(ctx, 'Package');
+                const input = frame.locator('#property-Authors');
+                const authors = frame.locator('.pp-field').filter({ has: input });
+                const fieldText = () => authors.innerText({ timeout: 1000 }).then(t => t.replace(/\s+/g, ' '), () => '');
+                ctx.record('authors-inherited-value', await ctx.waitFor(async () => await input.inputValue({ timeout: 1000 }).catch(() => '') === 'Contoso', 30, 250), await input.inputValue().catch(() => ''));
+                ctx.record('authors-read-only-inherited', await ctx.waitFor(async () => await input.evaluate(e => e.readOnly, undefined, { timeout: 1000 }).catch(() => false) && /Inherited/.test(await fieldText()), 15, 250), await fieldText());
+                ctx.record('authors-file-named', await ctx.waitFor(async () => await authors.getByRole('button', { name: 'Directory.Build.props' }).count() === 1, 15, 250), await fieldText());
+                await authors.getByRole('button', { name: 'Override here' }).click();
+                ctx.record('authors-override-writes', (await ctx.file(CSPROJ, t => /<Authors>Contoso<\/Authors>/.test(t), 30)).ok, csproj(ctx));
+                ctx.record('authors-override-editable', await ctx.waitFor(async () => !await input.evaluate(e => e.readOnly, undefined, { timeout: 1000 }).catch(() => true) && /Set here/.test(await fieldText()), 30, 250), await fieldText());
+                await authors.getByRole('button', { name: 'Clear Authors' }).click();
+                ctx.record('authors-clear-removes', (await ctx.file(CSPROJ, t => !/<Authors>/.test(t), 30)).ok, csproj(ctx));
+                ctx.record('authors-inherited-again', await ctx.waitFor(async () => /Inherited/.test(await fieldText()), 30, 250), await fieldText());
+            },
+            expect: recorded(['authors-inherited-value', 'authors-read-only-inherited', 'authors-file-named', 'authors-override-writes', 'authors-override-editable', 'authors-clear-removes', 'authors-inherited-again']),
         },
     ],
 };
