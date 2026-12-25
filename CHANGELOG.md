@@ -80,7 +80,6 @@ Pre-release.
 - **Solution Explorer: a folder that comes back open after a restart shows the files made in it later**: it got no file watcher until it was closed and opened again.
 - **Solution Explorer on Windows: deleting the open solution's file keeps the tree** also when VS Code's watcher spells the path in another case; the tree emptied at once instead of waiting to see whether the file comes back.
 - **Test Explorer: Run Test or Debug Test on one test, a file or a folder no longer shows it skipped** when the run's build changed the test app: the tests were discovered again as new items and the run asked for the old ones, so nothing ran. The tests of the same id run now.
-- **On Windows, a C# or Razor file created on disk while the C# language server runs joins its project**: the server compared the drive letter's case and left the file out of its project (no references, no refactorings in it); the extension now tells the server that the owning project file changed.
 - **Refactorings with VS Code in Chinese keep working after the C# language server restarts**: the server's "no handler" and "already registered" errors were recognised only in English, so the extension's refactoring handlers were not registered again.
 - **NuGet manager: a package icon with an old `http://` address shows again** (WindowsAzure.Storage's): it is given to the page as `https://`, which the page's content security policy allows.
 
