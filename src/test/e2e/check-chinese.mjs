@@ -177,7 +177,7 @@ try {
             return label === expected;
         }, 90);
         check(`the row of Shop.Core says "${zh('{0} warnings', 2)}" (its name stays English)`, label === expected, label);
-        await row.hover();
+        await row.locator('.node-name').hover();
         const hint = tree.locator('.diagnostics-hint');
         await hint.waitFor({ timeout: 5000 }).catch(() => {});
         check(`its hint says "${zh('{0} warnings', 2)}" and links to the Error List in Chinese`, (await text(hint)).includes(zh('{0} warnings', 2))
