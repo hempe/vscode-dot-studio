@@ -13,6 +13,7 @@
 // - with .NET 11's template (the Gateway, no proxy): a message says so, F5 runs the app without stopping, Stop ends it (only where the
 //   template has the Gateway, as the old check)
 // - with the DevServer package: F5 turns csharp.wasm.debug.useVSDbg off in the workspace and stops in Counter.razor
+// Microsoft's debugger works only in Microsoft's VS Code (CODE_EXECUTABLE: CI): its steps need it, locally they are NOT RUN.
 // CI on Linux: Edge's sandbox helper set up, and how long the browser takes to open its DevTools port (the C# extension waits 30 s).
 import { execSync, spawn } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -242,7 +243,7 @@ export default {
             expect: recorded(['the-browser-starts-and-opens-its']),
         },
         {
-            id: 'S-blazor.3', title: "Microsoft's C# extension: Set as Startup Project on WasmApp with its profile \"other\" writes a blazorwasm entry", budget: 300,
+            id: 'S-blazor.3', title: "Microsoft's C# extension: Set as Startup Project on WasmApp with its profile \"other\" writes a blazorwasm entry", budget: 300, needs: ['env:CODE_EXECUTABLE'],
             tour: { do: 'Open Blazor with Microsoft\'s C# extension; right-click **WasmApp** > **Set as Startup Project**, pick **other**.', expect: 'launch.json\'s Startup: type blazorwasm, the profile other with http://localhost:5299/counter, a Chromium browser, WasmApp\'s project.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const { L } = ctx;
@@ -263,7 +264,7 @@ export default {
             expect: recorded(['launch-json-s-startup-is-a', 'with-the-profile-other-and-its', 'it-runs-the-profile-built-first', 'a-chromium-based-browser', 'the-webassembly-project-is-named']),
         },
         {
-            id: 'S-blazor.4', title: "F5 on WasmApp stops in the browser's Counter.razor and Greeter.cs; Stop ends the app", budget: 480,
+            id: 'S-blazor.4', title: "F5 on WasmApp stops in the browser's Counter.razor and Greeter.cs; Stop ends the app", budget: 480, needs: ['env:CODE_EXECUTABLE'],
             tour: { do: 'Breakpoints in Counter.razor (Greeter.Next) and Greeter.cs; **F5**; **F5** at the first stop; **Debug: Stop**.', expect: 'The debugger stops in both, in the browser\'s code; Stop frees port 5299.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 if (!MS) throw new Error('Microsoft\'s VS Code did not start');
@@ -283,7 +284,7 @@ export default {
             expect: recorded([...BREAKPOINT_SLUGS, ...STOP_SLUGS]),
         },
         {
-            id: 'S-blazor.5', title: 'Ctrl+F5 starts WasmApp without the debugger: port 5299, the page in the default browser, no stop', budget: 360,
+            id: 'S-blazor.5', title: 'Ctrl+F5 starts WasmApp without the debugger: port 5299, the page in the default browser, no stop', budget: 360, needs: ['env:CODE_EXECUTABLE'],
             tour: { do: 'Press **Ctrl+F5**; **Debug: Stop**.', expect: 'The app answers on 5299; the default browser gets http://localhost:5299/counter; the breakpoints do not stop it.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 if (!MS) throw new Error('Microsoft\'s VS Code did not start');
@@ -304,7 +305,7 @@ export default {
             expect: recorded(['ctrl-f5-the-app-answers-on', 'the-profile-s-page-opens-in', 'ctrl-f5-it-does-not-stop', 'stop-ends-the-debugging', 'the-app-is-gone-port-free']),
         },
         {
-            id: 'S-blazor.6', title: 'The Blazor Web App: a hosted blazorwasm entry; F5 stops in the server\'s Program.cs, then in the client\'s Counter.razor', budget: 600,
+            id: 'S-blazor.6', title: 'The Blazor Web App: a hosted blazorwasm entry; F5 stops in the server\'s Program.cs, then in the client\'s Counter.razor', budget: 600, needs: ['env:CODE_EXECUTABLE'],
             tour: { do: 'Right-click **WebApp** > **Set as Startup Project**; breakpoints in WebApp/Program.cs and WebApp.Client\'s Counter.razor; **F5**, **F5**.', expect: 'A hosted blazorwasm entry with the server\'s URL and the client project; the stops in the server, then in the browser.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 if (!MS) throw new Error('Microsoft\'s VS Code did not start');
