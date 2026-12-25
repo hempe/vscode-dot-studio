@@ -3772,6 +3772,67 @@ Each starts in a folder of its own (not this one).
   - Do: Stop serving the documents.
   - Expect: Nothing listens on the address any more.
 
+### VS Code in Brazilian Portuguese (S-portuguese)
+
+<a id="s-portuguese"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
+
+- **S-portuguese.1** The language pack is registered; the activity bar entry and the side bar's title are Brazilian Portuguese
+  - Do: Install the Brazilian Portuguese language pack, set the display language to **pt-br** and restart; open the Solution Explorer.
+  - Expect: Its activity bar entry and the side bar's title are Brazilian Portuguese; the tree shows Contoso.
+  - docs: [README.md](../../../docs/README.md)
+- **S-portuguese.2** The palette lists the commands with their Brazilian Portuguese titles, also when typed in English
+  - Do: Press **Ctrl+Shift+P**, type the Brazilian Portuguese title of Open NuGet Package Manager for Solution, then its English title.
+  - Expect: Both list **.NET: <the Brazilian Portuguese title>**.
+- **S-portuguese.3** A project's context menu is Brazilian Portuguese
+  - Do: Right-click **Shop.Web**.
+  - Expect: Build, Rebuild, Rename and Properties in Brazilian Portuguese; none of them in English.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-portuguese.4** The Settings editor describes a setting in Brazilian Portuguese
+  - Do: Press **Ctrl+,** and search for `shinobi.solutionExplorer.previewSelectedItems`.
+  - Expect: Its description is Brazilian Portuguese.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-portuguese.5** The tree's toolbar is Brazilian Portuguese
+  - Do: Look at the Solution Explorer's toolbar (hover its buttons).
+  - Expect: Show All Files, Collapse All and Sync with Active Document in Brazilian Portuguese.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-portuguese.6** After a build a row's problems, its hint and the Error List are Brazilian Portuguese
+  - Do: Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.
+  - Expect: Shop.Core says "2 warnings" in Brazilian Portuguese to a screen reader (its name stays English), the hint links to the Error List in Brazilian Portuguese; the Error List's counts and columns are Brazilian Portuguese.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-portuguese.7** The NuGet manager's tabs are Brazilian Portuguese
+  - Do: Run Open NuGet Package Manager for Solution (its Brazilian Portuguese title) from the palette.
+  - Expect: Browse, Installed, Updates, Consolidate and Include prerelease in Brazilian Portuguese.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-portuguese.8** Project Properties: the tab's title and its pages are Brazilian Portuguese
+  - Do: Right-click **Shop.Web** > Properties (its Brazilian Portuguese label).
+  - Expect: The tab "Shop.Web Properties" (as the translation has it) with Application, Build, Package and Debug in Brazilian Portuguese.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **S-portuguese.9** The Add New Item wizard is Brazilian Portuguese
+  - Do: Right-click **Shop.Web > Pages** > Add > New Item... (their Brazilian Portuguese labels).
+  - Expect: The wizard's title, search box and Add button are Brazilian Portuguese.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-portuguese.10** The Options tab: page names and descriptions Brazilian Portuguese, setting keys English
+  - Do: Run .NET: Options (its Brazilian Portuguese title); open Projects and Solutions > General.
+  - Expect: The page names and Preview Selected Items' description are Brazilian Portuguese; the setting key stays English.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-portuguese.11** Add Solution Folder asks in Brazilian Portuguese and refuses a taken name with a Brazilian Portuguese message
+  - Do: Right-click **Contoso** > Add > New Solution Folder (their Brazilian Portuguese labels); type **src**.
+  - Expect: The prompt and placeholder are Brazilian Portuguese; the taken name gets a Brazilian Portuguese error message.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-portuguese.12** Ctrl+. on an interface offers Convert interface to abstract class... in Brazilian Portuguese; its form is Brazilian Portuguese; Cancel changes nothing
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the Brazilian Portuguese "Convert interface to abstract class..."; click Cancel (its Brazilian Portuguese label).
+  - Expect: The entry and the form's heading and buttons are Brazilian Portuguese (the extension's own, not the server's English); the file is unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+- **S-portuguese.13** Ctrl+. on an abstract class offers Convert abstract class to interface... in Brazilian Portuguese; its form's heading, subtitle, buttons and hint are Brazilian Portuguese; Cancel changes nothing
+  - Do: Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the Brazilian Portuguese "Convert abstract class to interface..."; click Cancel (its Brazilian Portuguese label).
+  - Expect: Only the Brazilian Portuguese entry (not the English one); the form says "Shape" and "becomes an interface" in Brazilian Portuguese, with Brazilian Portuguese buttons and hint and no English; the files are unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-portuguese.14** F4 on Labels.resx: the Properties tab's header, groups, labels and badges are Brazilian Portuguese
+  - Do: Expand **Shop.Web > Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.
+  - Expect: The tab's header names Labels.resx and its project in Brazilian Portuguese; Advanced, Build Action, Copy to Output Directory and the Default badge are Brazilian Portuguese.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+
 ### The NuGet manager behind a proxy that wants a password (S-proxy)
 
 <a id="s-proxy"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Proxied (App with Proxy.Lib 1.0.0); the proxy and the feed stopped.
