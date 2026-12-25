@@ -11,7 +11,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fresh, json, recorded, runIn } from '../steps-lib.mjs';
-import { reloadWindow } from '../helpers/p1-paths.mjs';
+import { reloadWindow, treeWithRoot } from '../helpers/p1-paths.mjs';
 
 const ID = 'S-two-solutions';
 const DOC = 'docs/solution-explorer.md';
@@ -57,6 +57,9 @@ export default {
             },
             run: async ctx => {
                 const tfm = ctx.L.appFramework();
+                // the Solution Explorer has found Contoso.slnx (its first look at the folder) before Other.slnx comes: written earlier,
+                // the folder has two solutions at its first look, the Solution Explorer asks which one and the tree stays empty
+                await treeWithRoot(ctx, 'Contoso');
                 for (const [path, text] of Object.entries(files(tfm))) {
                     mkdirSync(dirname(ctx.at(path)), { recursive: true });
                     writeFileSync(ctx.at(path), text);
@@ -67,8 +70,8 @@ export default {
                     if (code !== 0) ctx.note(`dotnet restore ${solution} (exit ${code}): ${out.slice(-600)}`);
                 }
                 const before = (await loads(ctx)).length;
-                // two solutions in the folder: the Solution Explorer asks which one first (unless it keeps the one it had)
-                await reloadWindow(ctx, 'Contoso', { pick: /^Contoso\.slnx/ });
+                // two solutions in the folder now: the Solution Explorer keeps the one it had (Contoso), it does not ask
+                await reloadWindow(ctx, 'Contoso');
                 const loaded = await ctx.waitFor(async () => /Completed \(re\)load/.test((await csharpLog(ctx)).split(/Loading .*\/Contoso\.slnx/).slice(1).join(''))
                     && (await loads(ctx)).slice(before).some(p => p.endsWith('/Contoso.slnx')), 240, 1000);
                 ctx.record('server-loads-contoso', loaded, (await loads(ctx)).join(', '));

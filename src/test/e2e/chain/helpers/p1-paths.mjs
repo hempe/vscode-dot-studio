@@ -19,15 +19,9 @@ export async function treeWithRoot(ctx, root, seconds = 120) {
 
 /**
  * Developer: Reload Window (what an old check's new launch() did after it changed the folder), then the Solution Explorer with `root` at
- * its top; `pick`: a solution to choose when the Solution Explorer asks which one (two solutions in the folder)
+ * its top
  */
-export async function reloadWindow(ctx, root, { pick, seconds = 180 } = {}) {
-    // a pick left open (the extension's "Multiple Solution Files Found" after a solution file was written) would take the palette's
-    // text: answered first when it offers `pick`, else closed
-    if (await ctx.L.quickInput(ctx.win, 1).catch(() => undefined)) {
-        if (pick && (await ctx.L.quickItems(ctx.win)).some(i => pick.test(i))) await ctx.L.pickQuick(ctx.win, pick);
-        else await ctx.win.keyboard.press('Escape');
-    }
+export async function reloadWindow(ctx, root, { seconds = 180 } = {}) {
     await ctx.win.evaluate(() => { window.__shinobiBeforeReload = true; });
     const back = async () => await ctx.win.evaluate(() => window.__shinobiBeforeReload !== true)
         && await ctx.win.locator('.activitybar').first().isVisible();
@@ -38,10 +32,6 @@ export async function reloadWindow(ctx, root, { pick, seconds = 180 } = {}) {
         await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
     }
     if (!await ctx.waitFor(back, 90, 500)) throw new Error('Developer: Reload Window: the window did not come back');
-    if (pick) {
-        const asked = await ctx.waitFor(async () => (await ctx.L.quickItems(ctx.win)).some(i => pick.test(i)), 30, 500);
-        if (asked) await ctx.L.pickQuick(ctx.win, pick);
-    }
     return treeWithRoot(ctx, root, seconds);
 }
 
