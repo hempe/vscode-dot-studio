@@ -119,5 +119,21 @@
   "configuration-manager:the tab can be closed": "step:3.50/tab-closes",
   "configuration-manager:the solution's context menu > Configuration Manager... opens the tab": "step:3.50/from-context-menu",
   "configuration-manager:the tab can be closed#2": "step:3.50/tab-closes-again",
-  "configuration-manager:the toolbar's configuration menu (Debug) > Configuration Manager... opens the tab": "step:3.50/from-toolbar-menu"
+  "configuration-manager:the toolbar's configuration menu (Debug) > Configuration Manager... opens the tab": "step:3.50/from-toolbar-menu",
+  "unload-language-server:dotnet.defaultSolution names .vs/Contoso/Contoso.slnf": "step:3.52/default-solution",
+  "unload-language-server:the filter has the other projects, not the unloaded one": "step:3.52/filter-projects",
+  "unload-language-server:with a .gitignore of * next to it": "step:3.52/gitignore",
+  "unload-language-server:the running C# language server opens the filter": "step:3.52/server-opens-filter",
+  "unload-language-server:a notification offers Reload Window (the server keeps the projects it has loaded)": "step:3.52/reload-offered",
+  "unload-language-server:after Reload Window the new server loads the filter": "step:3.52/new-server-loads-filter",
+  "unload-language-server:without the unloaded project": "step:3.52/without-unloaded",
+  "unload-language-server:PriceCalculatorTests.cs (Shop.Core.Tests) is in no project of the language server": "step:3.52/file-in-no-project",
+  "unload-language-server:Reload Project takes the setting out again (one solution)": "step:3.53/setting-out",
+  "unload-language-server:the running server opens Contoso.slnx again": "step:3.53/server-opens-solution",
+  "unload-language-server:without the Reload Window notification": "step:3.53/nothing-offered",
+  "error-list-status-bar:the panel is closed before the click": "step:3.5/panel-closed-before",
+  "emit-generated:emit ? 'the generator has files to expand' : 'the generator has no files'": [
+    "step:4.2/generator-files",
+    "step:3.55/generator-no-files"
+  ]
 }
