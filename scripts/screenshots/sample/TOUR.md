@@ -1083,6 +1083,78 @@ Each starts in a folder of its own (not this one).
   - Expect: The message names Microsoft's C# extension and does not say "Start debugging again".
   - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
 
+### Start with dotnet watch (Hot Reload) (S-dotnet-watch)
+
+<a id="s-dotnet-watch"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with the edited page, nothing running.
+
+- **S-dotnet-watch.1** The page shows a Razor string, a C# string and its process id; the profiles on free ports; Shop.Web: http the startup project
+  - Do: (Index.cshtml and IndexModel get the three values; launchSettings.json the ports of the run, launchBrowser on)
+  - Expect: The status bar says Shop.Web: http.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.2** Debug > Start with dotnet watch (Hot Reload): the watch process with its command line, the terminal with the flame, the page
+  - Do: Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)**.
+  - Expect: A terminal "Shop.Web (watch)" with the flame icon runs `dotnet watch run --project ...Shop.Web.csproj --launch-profile http --non-interactive --configuration Debug --framework ...`; the page shows Razor one and Code one.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.3** The profile's launchBrowser opened the browser on its URL (Linux: the stand-in xdg-open)
+  - Do: (the stand-in browser's log)
+  - Expect: It was asked to open the http profile's URL.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.4** A Razor edit and a C# edit saved: applied while it runs, the same process
+  - Do: Change "Razor one" to "Razor two" in Index.cshtml, then "Code one" to "Code two" in Index.cshtml.cs, saving each.
+  - Expect: The terminal says each was applied; the page shows both; the same process serves it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.5** A rude edit (a parameter type changed) restarts the app; the same dotnet watch runs on
+  - Do: Change `Greeting(int n)` to `Greeting(long n)` and save.
+  - Expect: A new process serves the page with the edits; the same dotnet watch.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.6** Keys reach dotnet watch in its terminal: typed text changes nothing, Ctrl+R restarts the app
+  - Do: Click into the terminal; type `abc`, **Backspace**, **Enter**; press **Ctrl+R**.
+  - Expect: The same app answers after the typing; Ctrl+R starts a new process; dotnet watch runs on.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.7** Started again: the previous dotnet watch ends, a new app, one terminal
+  - Do: Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)** again.
+  - Expect: A new dotnet watch and app; one terminal "Shop.Web (watch)".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.8** Release in the configuration dropdown: dotnet watch runs the Release build
+  - Do: Pick **Release** in the Solution Explorer's configuration dropdown; start with dotnet watch again; then **Debug** again.
+  - Expect: `--configuration Release` and `-property:EnableHotReloadInRuntimeConfigDevFile=true` (#72); the app from bin/Release.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.9** Closing the terminal ends dotnet watch and the app, the port is free
+  - Do: Run **Terminal: Kill the Active Terminal Instance** on "Shop.Web (watch)".
+  - Expect: No "(watch)" terminal, no dotnet watch or Shop.Web process of this copy; the port is free.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.10** Ctrl+C in the terminal ends dotnet watch and the app and closes the terminal, without a failure message (#66, #152)
+  - Do: Start with dotnet watch; press **Ctrl+C** in its terminal.
+  - Expect: The terminal closes without "dotnet watch exited with code" or a crash notification; nothing is left; the port is free.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.11** A failed start (a global.json asking for a missing SDK) keeps its terminal with the reason; a key closes it (#66)
+  - Do: Put a global.json asking for SDK 99.0.100 into Shop.Worker; start Shop.Worker with dotnet watch; press **Enter** in its terminal.
+  - Expect: The terminal "Shop.Worker (watch)" stays with dotnet's reason and "dotnet watch exited with code N. Press any key to close the terminal."; no notification; the key closes it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.12** A file added to wwwroot: dotnet watch's crash is named, Start Again starts it again (#152)
+  - Do: Start with dotnet watch; change wwwroot/css/site.css, then add a new .css next to it; click **Start Again** in the notification.
+  - Expect: When dotnet watch crashes on the added file (dotnet/sdk#55335) a notification names the cause with Start Again, which starts the same run again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.13** .NET: Start with dotnet watch (Hot Reload) from the palette runs the startup project
+  - Do: Run **.NET: Start with dotnet watch (Hot Reload)**; close its terminal.
+  - Expect: dotnet watch runs Shop.Web with --launch-profile http in "Shop.Web (watch)".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.14** From the palette with the https profile: the HTTPS development certificate is checked
+  - Do: Make **https** the startup profile; run **.NET: Start with dotnet watch (Hot Reload)**.
+  - Expect: dotnet watch runs with --launch-profile https; the log says the certificate was checked (a missing or untrusted one brings Trust Certificate).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.15** From the palette without a startup project: a pick of the startable projects
+  - Do: Empty launch.json's configurations; run **.NET: Start with dotnet watch (Hot Reload)**, pick **Shop.Web**.
+  - Expect: No startup project in the status bar; the pick lists Shop.Web and Shop.Worker, not Shop.Core; Shop.Web runs with its first profile.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.16** A .NET Framework project (net48, in a VS Code of its own): dotnet watch cannot hot reload it
+  - Do: Open the net-framework fixture; right-click **Legacy.App** > **Debug** > **Start with dotnet watch (Hot Reload)**.
+  - Expect: "Legacy.App targets .NET Framework (net48), which dotnet watch cannot hot reload"; no watch terminal or process.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-dotnet-watch.17** Clean-up: nothing of this copy runs
+  - Do: (every terminal killed)
+  - Expect: No dotnet watch or Shop.Web process of this copy.
+
 ### Entity Framework 6 (S-ef6)
 
 <a id="s-ef6"></a>Starts from a copy of `src/__fixtures__/entity-framework-6` in a folder named `Shop6`. Leaves: Shop6 built, no migrations.
