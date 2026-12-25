@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { delimiter, join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, check, part, toasts, waitForToast, waitForNotification, modal, editorTabs, terminalText, startFeed, rowByName,
-    extensionsHome,
+    extensionsHome, runCommand,
 } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
@@ -200,10 +200,14 @@ await part('a feed that refuses the restore', async () => {
             const toast = await waitForToast(win, /NuGet feed 'Contoso Private' needs credentials \(401 Unauthorized\)/, 60);
             check('F5\'s failed restore: the message names the feed and its 401', !!toast, JSON.stringify(await toasts(win)));
             check('with Enter Token...', (await buttons(toast)).includes('Enter Token...'), JSON.stringify(await buttons(toast)));
-            // the terminal's rows in the page are its last screen: the NU1301 line can have scrolled out, its 401 is still there. Polled:
-            // on Windows CI the build ran again in the same terminal (its restore lines came later, run 51750909277)
-            await checkEventually('the build\'s output names the 401', () => terminalText(win).catch(() => ''), terminal => /NU1301|401 \(Unauthorized\)/.test(terminal),
-                { timeout: 120000, detail: terminal => terminal.slice(-1500) });
+            // The terminal's rows in the page are its last screen, and the build can run again in the same terminal (Windows CI and Linux,
+            // run 51750909277: its "Executing task" pushed the failed restore up): the screens above it too, paged up
+            let seen = await terminalText(win).catch(() => '');
+            for (let page = 0; page < 6 && !/NU1301|401 \(Unauthorized\)/.test(seen); page++) {
+                await runCommand(win, 'Terminal: Scroll Up (Page)');
+                seen += `\n${await terminalText(win).catch(() => '')}`;
+            }
+            check('the build\'s output names the 401', /NU1301|401 \(Unauthorized\)/.test(seen), seen.slice(-1500));
         });
     } finally { feed.close(); }
 });

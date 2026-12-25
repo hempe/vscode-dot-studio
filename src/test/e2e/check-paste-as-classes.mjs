@@ -31,13 +31,19 @@ const { app, win } = await launch({ work, folder });
 const setClipboard = text => app.evaluate(({ clipboard }, value) => clipboard.writeText(value), text);
 /** Opens a file of the folder by name (Quick Open) and waits for its tab */
 async function openFile(name) {
-    await win.keyboard.press('Control+p');
-    await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-    await win.keyboard.type(name);
-    await until(async () => (await win.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
-    await win.keyboard.press('Enter');
-    check(`${name} opens`, await until(async () => (await win.locator('.tabs-container .tab.active .label-name').textContent({ timeout: 1000 }))?.trim() === name, 15),
-        JSON.stringify(await editorTabs(win)));
+    const active = async () => (await win.locator('.tabs-container .tab.active .label-name').textContent({ timeout: 1000 }))?.trim() === name;
+    // Quick Open again when it opened nothing (right after the start the file search found no row yet: no tab, Linux 2026-12-25)
+    let opened = false;
+    for (let attempt = 0; attempt < 3 && !opened; attempt++) {
+        await win.keyboard.press('Escape');
+        await win.keyboard.press('Control+p');
+        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+        await win.keyboard.type(name);
+        await until(async () => (await win.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
+        await win.keyboard.press('Enter');
+        opened = await until(active, 15);
+    }
+    check(`${name} opens`, opened, JSON.stringify(await editorTabs(win)));
     // Its language is C# (the status bar's language mode), what the commands and the menu ask for
     await until(async () => /C#/.test(await win.locator('.statusbar-item[id="status.editor.mode"]').innerText({ timeout: 1000 })), 15);
 }
