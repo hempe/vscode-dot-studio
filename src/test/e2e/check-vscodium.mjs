@@ -69,6 +69,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
         'window.menuStyle': 'custom',
         'files.simpleDialog.enable': true,
         'terminal.integrated.gpuAcceleration': 'off',
+        'terminal.integrated.stickyScroll.enabled': false,
         'workbench.startupEditor': 'none',
         'extensions.autoUpdate': false,
         'extensions.autoCheckUpdates': false,

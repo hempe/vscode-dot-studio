@@ -200,8 +200,8 @@ await part('a feed that refuses the restore', async () => {
             const toast = await waitForToast(win, /NuGet feed 'Contoso Private' needs credentials \(401 Unauthorized\)/, 60);
             check('F5\'s failed restore: the message names the feed and its 401', !!toast, JSON.stringify(await toasts(win)));
             check('with Enter Token...', (await buttons(toast)).includes('Enter Token...'), JSON.stringify(await buttons(toast)));
-            // The terminal's rows in the page are its last screen, and the build can run again in the same terminal (Windows CI and Linux,
-            // run 51750909277: its "Executing task" pushed the failed restore up): the screens above it too, paged up
+            // The terminal's rows in the page are only its last screen: the failed restore's 401 lines can have scrolled out of view
+            // (run 51750909277), so the screens above it are read too, paged up
             let seen = await terminalText(win).catch(() => '');
             for (let page = 0; page < 6 && !/NU1301|401 \(Unauthorized\)/.test(seen); page++) {
                 await runCommand(win, 'Terminal: Scroll Up (Page)');
