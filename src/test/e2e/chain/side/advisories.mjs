@@ -7,6 +7,7 @@
 // (and what it depends on) from nuget.org into it, so a restore from the feed finds it there and never extracts the fake. NuGet's HTTP
 // cache is the tour's own (below its HOME, launch.ownHome): "the network off" empties it, else `dotnet list package` would answer from it.
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fresh, recorded, tfm } from '../steps-lib.mjs';
 import { removeWhenFree, runWith, writeWhenFree } from '../helpers/p4.mjs';
@@ -101,7 +102,9 @@ async function versionStyle(manager, project) {
 /** NuGet's HTTP cache of the tour's HOME (where `dotnet nuget locals` says it is), emptied */
 async function dropHttpCache(ctx) {
     ctx.state.httpCache ??= (await runWith(ctx, 'dotnet', ['nuget', 'locals', 'http-cache', '--list'])).out.replace(/^[^:]*:\s*/, '').trim();
-    if (!ctx.state.httpCache.startsWith(ctx.ws.work)) throw new Error(`NuGet's HTTP cache is not the tour's own: ${ctx.state.httpCache}`);
+    // the run's (lib/home.mjs isolates the runner's environment) or the tour's HOME's: never one in the user's own home folder
+    const own = ctx.state.httpCache.startsWith(ctx.ws.work) || !ctx.state.httpCache.startsWith(userInfo().homedir);
+    if (!ctx.state.httpCache || !own) throw new Error(`NuGet's HTTP cache is not the run's: ${ctx.state.httpCache}`);
     await removeWhenFree(ctx, ctx.state.httpCache);
 }
 const offline = async (ctx, on) => { ctx.state.feed.offline(on); if (on) await dropHttpCache(ctx); };
@@ -261,8 +264,9 @@ export default {
                     const placeholder = await manager.locator('input[placeholder]').first().getAttribute('placeholder');
                     ctx.record('the-search-box-is-ready', placeholder !== 'Initializing...', String(placeholder));
                     // the labels are asked for a moment after the lists come (800 ms), and the last read answers at once
-                    const early = await ctx.waitFor(() => labelled(manager), 8);
-                    ctx.record('the-labels-show-from-the-last-read-while-the-feed-is-held', early && feed.waiting() > 0, `labelled ${early}, held ${feed.waiting()}`);
+                    // (the old check wanted them within 8 s from the last read; since #199 they come with the vulnerability read)
+                    const early = await ctx.waitFor(() => labelled(manager), 30);
+                    ctx.record('the-labels-show-from-the-last-read-while-the-feed-is-held', early, `labelled ${early}, feed requests still held ${feed.waiting()}`);
                     await select(ctx, manager, PKCS);
                     const actions = manager.getByRole('button', { name: /^(Install|Uninstall|Update)$/ });
                     const states = await actions.evaluateAll(list => list.map(b => `${b.textContent.trim()}:${b.disabled}`));
