@@ -599,6 +599,7 @@
       {
         "command": "shinobi.solution.selectFramework",
         "title": "%command.shinobi.solution.selectFramework.title%",
+        "category": ".NET",
         "icon": "$(symbol-namespace)"
       },
       {
@@ -662,6 +663,7 @@
       {
         "command": "shinobi.solution.debug",
         "title": "%command.shinobi.solution.debug.title%",
+        "category": ".NET",
         "icon": "$(debug-start)"
       },
       {
@@ -2419,6 +2421,10 @@
         },
         {
           "command": "shinobi.endpoints.generateRequest",
+          "when": "false"
+        },
+        {
+          "command": "shinobi.endpoints.refresh",
           "when": "false"
         },
         {

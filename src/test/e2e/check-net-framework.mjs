@@ -65,7 +65,7 @@ try {
                 let items = [];
                 // The frameworks come once the projects are loaded: asked again until both are there
                 await until(win, async () => {
-                    await runCommand(win, 'Select Framework');
+                    await runCommand(win, '.NET: Select Framework');
                     items = await quickItems(win);
                     await win.keyboard.press('Escape');
                     return items.some(item => /\bnet48\b/.test(item)) && items.some(item => new RegExp(String.raw`\b${tfm.replace('.', '\\.')}\b`).test(item));

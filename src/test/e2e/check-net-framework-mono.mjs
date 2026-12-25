@@ -144,7 +144,7 @@ try {
     });
 
     await part('Select Framework > net48: F5 switches to Mono', async () => {
-        await runCommand(win, 'Select Framework');
+        await runCommand(win, '.NET: Select Framework');
         await pickQuick(win, /^net48\b/);
         await checkEventually('(Select Framework > net48 writes the net48 program into Startup)', startup, s => /net48/.test(s?.program ?? ''), { timeout: 15000 });
         const out = await run('F5');
