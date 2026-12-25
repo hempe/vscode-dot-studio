@@ -16,6 +16,7 @@ import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredenti
 import { setFeedSources } from '../../../../services/nuget/feedAuth';
 import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 import { CredentialPlugin } from '../../../../services/nuget/credentialPlugins';
+import { setSecretStorageVariables } from '../../../../services/nuget/nugetCredentials';
 
 const FAKE = path.resolve(__dirname, '../../../e2e/lib/fakeCredentialPlugin.mjs');
 const FEED = 'https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json';
@@ -132,6 +133,20 @@ describe('NuGet manager credentials: NuGet.Config, DPAPI and the credential plug
         expect(NuGetCredentialManager.hasCredentialPlugins()).toBe(false);
         await expect(NuGetCredentialManager.tokenAfterRejection(FEED, undefined)).resolves.toBeUndefined();
         expect(spawned).toBe(0);
+    });
+
+    it('a token in Secret Storage (#160) is sent like a ClearTextPassword, and the plugins are not asked when the feed rejects it', async () => {
+        const variable = 'NuGetPackageSourceCredentials_Contoso';
+        setSecretStorageVariables(new Map([[variable, { value: 'Username=me;Password=stored', url: FEED }]]));
+        process.env[variable] = 'Username=me;Password=stored';
+        try {
+            await expect(NuGetCredentialManager.getSourceToken(source)).resolves.toBe(basic('me', 'stored'));
+            await expect(NuGetCredentialManager.tokenAfterRejection(FEED, basic('me', 'stored'))).resolves.toBeUndefined();
+            expect(spawned).toBe(0);
+        } finally {
+            delete process.env[variable];
+            setSecretStorageVariables(new Map());
+        }
     });
 
     it('a URL of no configured source: nothing', async () => {

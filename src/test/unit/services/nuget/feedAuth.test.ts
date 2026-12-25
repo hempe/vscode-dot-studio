@@ -37,7 +37,11 @@ jest.mock('../../../../services/nuget/nugetCredentials', () => {
     const actual = jest.requireActual('../../../../services/nuget/nugetCredentials');
     return {
         ...actual,
-        readSourceCredential: (sourceName: string, startDir: string) => actual.readSourceCredential(sourceName, startDir, credentialEnv.env, credentialEnv.home, 'linux'),
+        // With the variables the stored tokens set in this process (#160), as the extension reads them
+        readSourceCredential: (sourceName: string, startDir: string) => actual.readSourceCredential(sourceName, startDir,
+            { ...credentialEnv.env, ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith('NuGetPackageSourceCredentials_'))) },
+            credentialEnv.home, 'linux'),
+        machineWideConfigFiles: () => [],
         nugetConfigFiles: (startDir: string) => actual.nugetConfigFiles(startDir, credentialEnv.home, credentialEnv.env),
         userConfigDir: () => actual.userConfigDir(credentialEnv.home, credentialEnv.env),
     };
@@ -50,6 +54,17 @@ jest.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (va
 import { basicAuth, reportRejectedAfterFailedBuild, reportRejectedCredentials, reportRejectedInOutput, restoreFeedErrors, setFeedSources } from '../../../../services/nuget/feedAuth';
 import { readSourceCredential } from '../../../../services/nuget/nugetCredentials';
 import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
+import { FeedSecrets, SECRET_KEY } from '../../../../services/nuget/feedSecrets';
+
+/** Secret Storage in memory */
+const secrets = {
+    values: new Map<string, string>(),
+    get: async (key: string) => secrets.values.get(key),
+    store: async (key: string, value: string) => { secrets.values.set(key, value); },
+    delete: async (key: string) => { secrets.values.delete(key); },
+    onDidChange: () => ({ dispose: () => undefined }),
+};
+const terminals = { persistent: true, replace: () => undefined, delete: () => undefined };
 
 describe('rejected feed credentials', () => {
     let configFile: string;
@@ -80,27 +95,74 @@ describe('rejected feed credentials', () => {
         NuGetCredentialManager.resetForTests(() => []);
         dpapi.decrypt.mockReset();
         dpapi.decrypt.mockResolvedValue(undefined);
+        FeedSecrets.resetForTests();
+        secrets.values.clear();
+        return FeedSecrets.init(secrets as any, terminals as any, { startDir: () => workspace.dir, projectDirs: () => [] });
     });
 
-    afterEach(() => fs.rmSync(workspace.dir, { recursive: true, force: true }));
-
-    it('names the feed and the file, and stores a new token there', async () => {
-        ui.choices = ['Enter New Token...', 'Save Here Anyway'];
-        ui.inputs = ['me', 'fresh'];
-        await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/query2?q=x', 401);
-
-        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized): the token in nuget.config has probably expired.");
-        expect(ui.warnings[1]).toMatch(/part of your workspace/);
-        expect(readSourceCredential('Contoso', workspace.dir)).toMatchObject({ kind: 'clearText', file: configFile, username: 'me', password: 'fresh' });
-        expect(ui.infos[0]).toMatch(/^Saved the token for 'Contoso'/);
+    afterEach(() => {
+        FeedSecrets.resetForTests();
+        fs.rmSync(workspace.dir, { recursive: true, force: true });
     });
 
-    it('saves nothing when the warning about a tracked config is dismissed', async () => {
+    it('names the feed and the file; a new token goes to Secret Storage, not into the file (#160)', async () => {
         ui.choices = ['Enter New Token...', undefined];
         ui.inputs = ['me', 'fresh'];
         await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/query2?q=x', 401);
 
-        expect(readSourceCredential('Contoso', workspace.dir)).toMatchObject({ password: `expired-${token}` });
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized): the token in nuget.config has probably expired.");
+        expect(JSON.parse(secrets.values.get(SECRET_KEY)!)).toEqual({
+            'https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json':
+                { url: 'https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', name: 'Contoso', username: 'me', password: 'fresh' },
+        });
+        expect(process.env.NuGetPackageSourceCredentials_Contoso).toBe('Username=me;Password=fresh');
+        expect(readSourceCredential('Contoso', workspace.dir)).toMatchObject({ kind: 'secretStorage', username: 'me', password: 'fresh' });
+        // The file keeps the old password until the user says otherwise
+        expect(fs.readFileSync(configFile, 'utf8')).toContain(`expired-${token}`);
+        expect(ui.infos[0]).toBe(`Saved the token for 'Contoso' in VS Code's Secret Storage. ${configFile} still has the old password in clear text.`);
+    });
+
+    it('takes the old clear-text password out of the file when asked (#160)', async () => {
+        ui.choices = ['Enter New Token...'];
+        ui.inputs = ['me', 'fresh'];
+        const info = jest.spyOn(jest.requireMock('vscode').window, 'showInformationMessage').mockImplementationOnce(async (message: unknown) => {
+            ui.infos.push(message as string);
+            return 'Remove It from NuGet.Config';
+        });
+        await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/query2?q=x', 401);
+        info.mockRestore();
+
+        const content = fs.readFileSync(configFile, 'utf8');
+        expect(content).not.toContain('expired-');
+        expect(content).not.toContain('packageSourceCredentials');
+        expect(content).toContain('<add key="Contoso"');
+    });
+
+    it('a stored token the feed rejects: says it is in Secret Storage and offers a new one there (#160)', async () => {
+        await FeedSecrets.store({ url: 'https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', name: 'Contoso', username: 'me', password: `stale-${token}` });
+        ui.choices = ['What to Do', 'Enter New Token...'];
+        ui.inputs = ['me', 'renewed'];
+        await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
+
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized): the token kept in VS Code's Secret Storage has probably expired.");
+        expect(ui.actions[0]).toEqual(['Enter New Token...', 'What to Do']);
+        expect(ui.details[0]).toContain("Credentials: VS Code's Secret Storage");
+        expect(process.env.NuGetPackageSourceCredentials_Contoso).toBe('Username=me;Password=renewed');
+        expect(ui.infos[0]).toBe("Saved the token for 'Contoso' in VS Code's Secret Storage. Search or install again.");
+    });
+
+    it('a source another NuGet.Config gives another URL: the token is stored but not handed out, and the user is told (#160)', async () => {
+        const project = path.join(workspace.dir, 'Other');
+        fs.mkdirSync(project);
+        fs.writeFileSync(path.join(project, 'nuget.config'), '<configuration><packageSources><add key="Contoso" value="https://other.example/v3/index.json" /></packageSources></configuration>');
+        FeedSecrets.resetForTests();
+        await FeedSecrets.init(secrets as any, terminals as any, { startDir: () => workspace.dir, projectDirs: () => [project] });
+        ui.choices = ['Enter New Token...'];
+        ui.inputs = ['me', 'fresh'];
+        await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
+
+        expect(process.env.NuGetPackageSourceCredentials_Contoso).toBeUndefined();
+        expect(ui.warnings[1]).toMatch(/gives 'Contoso' another URL/);
     });
 
     it('reports the same problem once a minute, and opens the config at the token', async () => {
@@ -160,7 +222,7 @@ describe('rejected feed credentials', () => {
         encrypt();
         ui.choices = [undefined];
         await reportRejectedCredentials('https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json', 401);
-        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' needs credentials (401 Unauthorized): its password in nuget.config is encrypted (Windows DPAPI), which only the Windows user who saved it can read. Enter New Token stores it as ClearTextPassword.");
+        expect(ui.warnings[0]).toBe("NuGet feed 'Contoso' needs credentials (401 Unauthorized): its password in nuget.config is encrypted (Windows DPAPI), which only the Windows user who saved it can read. Enter New Token keeps a new one in VS Code's Secret Storage.");
         expect(ui.actions[0]).toEqual(['Enter New Token...', 'Open NuGet.Config', 'What to Do']);
     });
 

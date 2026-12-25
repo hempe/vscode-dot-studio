@@ -59,6 +59,8 @@ export declare type RemoveSourceCmd = { readonly type: 'removeSource', readonly 
 export declare type SetSourceEnabledCmd = { readonly type: 'setSourceEnabled', readonly payload: { readonly name: string, readonly enabled: boolean } }
 /** Browse... next to the address: a folder picker on the host (answered with `sourceFolderPicked`) */
 export declare type PickSourceFolderCmd = { readonly type: 'pickSourceFolder' }
+/** Move Passwords to Secret Storage... (#160): runs the command of that name (it asks which passwords) */
+export declare type MoveTokensToSecretStorageCmd = { readonly type: 'moveTokensToSecretStorage' }
 
 /** Cancel while an install, update, uninstall or consolidation runs (#198): dotnet is stopped, the files are put back */
 export declare type CancelOperationCmd = { readonly type: 'cancelOperation' }
@@ -133,7 +135,8 @@ export declare type NuGetSourcesCmd =
     AddSourceCmd |
     RemoveSourceCmd |
     SetSourceEnabledCmd |
-    PickSourceFolderCmd;
+    PickSourceFolderCmd |
+    MoveTokensToSecretStorageCmd;
 
 /** What the NuGet manager's webview sends (`NuGetCustomEditorProvider` handles every type) */
 export declare type NuGetBackendCmd =
@@ -182,6 +185,7 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     removeSource: { payload: is.object<RemoveSourceCmd['payload']>({ name: is.string }) },
     setSourceEnabled: { payload: is.object<SetSourceEnabledCmd['payload']>({ name: is.string, enabled: is.boolean }) },
     pickSourceFolder: {},
+    moveTokensToSecretStorage: {},
 };
 
 // What the page is sent

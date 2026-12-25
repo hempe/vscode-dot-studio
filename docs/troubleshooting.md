@@ -161,9 +161,11 @@ Problems with reaching package feeds and signing in to them.
 
 See [NuGet](nuget.md#private-feeds).
 
-**A private feed says 401 / Unauthorized.** The message names the feed and where its credentials are; **Enter New Token...** stores a new one.
+**Restore works in VS Code but not in a terminal outside it.** A token kept in VS Code's Secret Storage (**Enter New Token...**, **Move NuGet Feed Passwords to Secret Storage...**) is handed only to the `dotnet` processes, terminals and tasks VS Code starts. Outside VS Code, `dotnet` reads `NuGet.Config`: keep a token there, in the variable `NuGetPackageSourceCredentials_<source name>`, or use the Azure Artifacts Credential Provider. See [NuGet](nuget.md#tokens-in-vs-codes-secret-storage).
 
-- **Encrypted passwords:** an encrypted `Password` (Windows DPAPI) is read on Windows only, by the Windows user who saved it; elsewhere use `ClearTextPassword`.
+**A private feed says 401 / Unauthorized.** The message names the feed and where its credentials are; **Enter New Token...** keeps a new one in VS Code's Secret Storage.
+
+- **Encrypted passwords:** an encrypted `Password` (Windows DPAPI) is read on Windows only, by the Windows user who saved it; elsewhere enter the token with **Enter New Token...**.
 - **Azure Artifacts:** with the Azure Artifacts Credential Provider and no saved sign-in, the message says to sign in. **Sign In** lets the provider ask you (browser, dialog or device code). Running `dotnet restore --interactive` in a terminal once does the same for restore and, after it, for the manager.
 - **Plain http feeds:** a feed whose URL is `http://` (on another machine) gets no credentials at all, also with `allowInsecureConnections`: the message says so; use the feed's `https://` URL.
 

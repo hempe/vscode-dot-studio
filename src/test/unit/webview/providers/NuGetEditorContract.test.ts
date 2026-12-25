@@ -12,6 +12,7 @@ const listening = (name: string) => (mockListeners[name] ?? []).length;
 
 jest.mock('vscode', () => ({
     window: { showWarningMessage: jest.fn(), showErrorMessage: jest.fn() },
+    commands: { executeCommand: jest.fn(async () => undefined) },
     Uri: { joinPath: jest.fn(() => ({})) },
 }), { virtual: true });
 jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
@@ -99,6 +100,7 @@ const contract: Contract<NuGetBackendCmd, unknown> = {
     removeSource: { message: { type: 'removeSource', payload: { name: 'feed' } }, reached: called(mockHandlers.handleSources) },
     setSourceEnabled: { message: { type: 'setSourceEnabled', payload: { name: 'feed', enabled: false } }, reached: called(mockHandlers.handleSources) },
     pickSourceFolder: { message: { type: 'pickSourceFolder' }, reached: called(mockHandlers.pickSourceFolder) },
+    moveTokensToSecretStorage: { message: { type: 'moveTokensToSecretStorage' }, reached: () => (jest.requireMock('vscode').commands.executeCommand as jest.Mock).mock.calls.some(([id]) => id === 'shinobi.nuget.moveTokensToSecretStorage') },
     getConsolidatePackages: { message: { type: 'getConsolidatePackages', payload: { includePrerelease: false } }, reached: called(mockHandlers.handleGetConsolidatePackages) },
     installPackage: {
         message: { type: 'installPackage', payload: { package: pkg, projects: ['/repo/A/A.csproj'], version: '2.0.0', includePrerelease: false } },

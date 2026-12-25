@@ -1093,6 +1093,7 @@ export const App: React.FC = () => {
             onRemove={name => sendToNuGetBackend({ type: 'removeSource', payload: { name } })}
             onSetEnabled={(name, enabled) => sendToNuGetBackend({ type: 'setSourceEnabled', payload: { name, enabled } })}
             onPickFolder={() => sendToNuGetBackend({ type: 'pickSourceFolder' })}
+            onMoveTokens={() => sendToNuGetBackend({ type: 'moveTokensToSecretStorage' })}
             pickedFolder={pickedFolder}
         />
     );

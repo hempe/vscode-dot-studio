@@ -5,7 +5,7 @@ import { logger } from '../../core/logger';
 import { SolutionService } from '../solution/solutionService';
 import { PackageSource } from '../../types/nuget';
 import { feedHelp } from './feedHelp';
-import { matchSource, nugetConfigFiles, readSourceCredential, setClearTextPassword, SourceCredential, userConfigDir } from './nugetCredentials';
+import { matchSource, nugetConfigFiles, readSourceCredential, removeSourceCredentials, SourceCredential } from './nugetCredentials';
 import { solutionWorkspaceFolder } from '../solution/workspaceFolders';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
@@ -13,6 +13,7 @@ import { NuGetCredentialManager } from './nugetCredentialManager';
 import { decryptNuGetPassword } from './dpapi';
 import { onNuGetCachesInvalidated } from './nugetCaches';
 import { isUnencrypted } from './httpGet';
+import { FeedSecrets } from './feedSecrets';
 
 const log = logger('FeedAuth');
 
@@ -24,7 +25,7 @@ export function configStartDir(): string {
 
 /** The value for `Authorization: Basic ...`, as NuGet sends the stored Username and ClearTextPassword */
 export function basicAuth(credential: SourceCredential): string | undefined {
-    return credential.kind === 'clearText' || credential.kind === 'environment' ? Buffer.from(`${credential.username ?? ''}:${credential.password}`).toString('base64') : undefined;
+    return credential.kind === 'clearText' || credential.kind === 'environment' || credential.kind === 'secretStorage' ? Buffer.from(`${credential.username ?? ''}:${credential.password}`).toString('base64') : undefined;
 }
 
 /** One search fires several requests: one message per source and credential and minute */
@@ -98,7 +99,7 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
         await showNotSent(t('NuGet feed \'{0}\' needs credentials ({1}), but its URL is http://: credentials are not sent over an unencrypted connection, also not with allowInsecureConnections. Change the source to the feed\'s https:// URL.', source.name, plainStatus(status)), credential);
         return;
     }
-    const key = `${source.name}|${credential.kind}|${credential.kind === 'clearText' || credential.kind === 'environment' ? credential.password : credential.kind === 'encrypted' ? credential.encrypted : ''}`;
+    const key = `${source.name}|${credential.kind}|${credential.kind === 'clearText' || credential.kind === 'environment' || credential.kind === 'secretStorage' ? credential.password : credential.kind === 'encrypted' ? credential.encrypted : ''}`;
     const last = reported.get(key);
     if (last !== undefined && Date.now() - last < REPEAT_AFTER_MS) {
         return;
@@ -109,6 +110,7 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
     const hasFile = credential.kind === 'clearText' || credential.kind === 'encrypted';
     const where = credential.kind === 'environment'
         ? t('Credentials: environment variable {0}', credential.variable)
+        : credential.kind === 'secretStorage' ? t('Credentials: VS Code\'s Secret Storage')
         : hasFile ? t('Credentials: {0}', `${credential.file}:${credential.line}`) : '';
     // A token kept in an environment variable is changed there: Enter New Token would replace the reference with the token
     const variables = credential.kind === 'clearText' ? credential.passwordVariables ?? [] : [];
@@ -123,10 +125,12 @@ export async function reportRejectedCredentials(requestUrl: string, status: numb
             ? t('NuGet feed \'{0}\' rejected its credentials ({1}): the password in {2} comes from the environment variable {3}, which is not set for VS Code. Set it and restart VS Code.', source.name, plainStatus(status), path.basename(credential.file), variables.filter(variable => !variable.set).map(variable => variable.name).join(', '))
             : credential.kind === 'clearText' && variables.length > 0
                 ? t('NuGet feed \'{0}\' rejected its credentials ({1}): the password in {2} comes from the environment variable {3}, whose token has probably expired. Set it to a new token and restart VS Code.', source.name, plainStatus(status), path.basename(credential.file), names)
+                : credential.kind === 'secretStorage'
+                    ? t('NuGet feed \'{0}\' rejected its credentials ({1}): the token kept in VS Code\'s Secret Storage has probably expired.', source.name, plainStatus(status))
                 : credential.kind === 'clearText' || (credential.kind === 'encrypted' && decrypted)
                     ? t('NuGet feed \'{0}\' rejected its credentials ({1}): the token in {2} has probably expired.', source.name, plainStatus(status), path.basename(credential.file))
                     : credential.kind === 'encrypted'
-                        ? t('NuGet feed \'{0}\' needs credentials ({1}): its password in {2} is encrypted (Windows DPAPI), which only the Windows user who saved it can read. Enter New Token stores it as ClearTextPassword.', source.name, plainStatus(status), path.basename(credential.file))
+                        ? t('NuGet feed \'{0}\' needs credentials ({1}): its password in {2} is encrypted (Windows DPAPI), which only the Windows user who saved it can read. Enter New Token keeps a new one in VS Code\'s Secret Storage.', source.name, plainStatus(status), path.basename(credential.file))
                         : canSignIn
                             ? t('NuGet feed \'{0}\' needs you to sign in ({1}): no NuGet.Config has credentials for it, and the credential provider has no saved sign-in.', source.name, plainStatus(status))
                             : t('NuGet feed \'{0}\' needs credentials ({1}), but no NuGet.Config has any for it.', source.name, plainStatus(status));
@@ -219,7 +223,11 @@ export function isInWorkspace(file: string): boolean {
     }
 }
 
-/** Asks for a token (and user name) and stores it as ClearTextPassword where NuGet will read it */
+/**
+ * Asks for a token (and user name) and keeps it in VS Code's Secret Storage (#160), never in a NuGet.Config: `dotnet` started from
+ * VS Code gets it as `NuGetPackageSourceCredentials_<name>`. The source's old ClearTextPassword is taken out of its file only when the
+ * user says so.
+ */
 async function enterNewToken(source: PackageSource, credential: Exclude<SourceCredential, { kind: 'environment' }>, provider: string | undefined): Promise<void> {
     const username = await vscode.window.showInputBox({
         prompt: provider === 'Azure DevOps' ? t("User name for '{0}' (any non-empty name works for Azure DevOps)", source.name) : t("User name for '{0}'", source.name),
@@ -234,29 +242,43 @@ async function enterNewToken(source: PackageSource, credential: Exclude<SourceCr
     if (!token) {
         return;
     }
-
-    // Credentials stay where they are; new ones go to the user config, not into a repository's NuGet.Config
-    let file = credential.kind !== 'none' ? credential.file : path.join(userConfigDir(), 'NuGet.Config');
-    if (credential.kind !== 'none' && isInWorkspace(file)) {
-        const userConfig = t('Save to user NuGet.Config');
-        const choice = await vscode.window.showWarningMessage(
-            t('The credentials for \'{0}\' are in {1}, which is part of your workspace. A token saved there can end up in source control.', source.name, file),
-            { modal: true }, userConfig, t('Save Here Anyway'));
-        if (!choice) {
-            return;
-        }
-        if (choice === userConfig) {
-            file = path.join(userConfigDir(), 'NuGet.Config');
-        }
-    }
     try {
-        const content = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, setClearTextPassword(content, source.name, username.trim(), token));
-        vscode.window.showInformationMessage(t('Saved the token for \'{0}\' in {1}. Search or install again.', source.name, file));
+        await FeedSecrets.store({ url: source.url, name: source.name, username: username.trim(), password: token });
     } catch (error) {
         log.error('Saving the token failed:', error);
-        vscode.window.showErrorMessage(t('Could not save the token in {0}: {1}', file, errorReason(error)));
+        vscode.window.showErrorMessage(t('Could not save the token for \'{0}\' in VS Code\'s Secret Storage: {1}', source.name, errorReason(error)));
+        return;
+    }
+    // A name defined with another URL in another NuGet.Config gets no variable: the token would go to that feed too
+    if (!FeedSecrets.handsOut(source.name)) {
+        vscode.window.showWarningMessage(t('Saved the token for \'{0}\' in VS Code\'s Secret Storage, but a NuGet.Config of the solution gives \'{0}\' another URL: dotnet does not get the token until the source has one URL.', source.name));
+        return;
+    }
+    if (credential.kind === 'clearText' && !credential.passwordVariables?.length) {
+        const remove = t('Remove It from NuGet.Config');
+        const choice = await vscode.window.showInformationMessage(
+            t('Saved the token for \'{0}\' in VS Code\'s Secret Storage. {1} still has the old password in clear text.', source.name, credential.file), remove);
+        if (choice === remove) {
+            await removeClearText(credential.file, source.name);
+        }
+        return;
+    }
+    vscode.window.showInformationMessage(t('Saved the token for \'{0}\' in VS Code\'s Secret Storage. Search or install again.', source.name));
+}
+
+/** Takes a source's credentials out of a NuGet.Config (they are in Secret Storage now); false when the file could not be written */
+export async function removeClearText(file: string, sourceName: string): Promise<boolean> {
+    try {
+        const content = await fs.promises.readFile(file, 'utf8');
+        const edited = removeSourceCredentials(content, sourceName);
+        if (edited !== content) {
+            await fs.promises.writeFile(file, edited);
+        }
+        return true;
+    } catch (error) {
+        log.error(`Removing the credentials of ${sourceName} from ${file} failed:`, error);
+        vscode.window.showErrorMessage(t('Could not remove the password from {0}: {1}', file, errorReason(error)));
+        return false;
     }
 }
 

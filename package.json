@@ -667,6 +667,16 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.nuget.moveTokensToSecretStorage",
+        "title": "%command.shinobi.nuget.moveTokensToSecretStorage.title%",
+        "category": ".NET"
+      },
+      {
+        "command": "shinobi.nuget.forgetFeedTokens",
+        "title": "%command.shinobi.nuget.forgetFeedTokens.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.dotnetTools.open",
         "title": "%command.shinobi.dotnetTools.open.title%",
         "category": ".NET"

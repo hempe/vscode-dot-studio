@@ -65,7 +65,7 @@ import { registerTreeNodeContributors } from './activation/contributions/treeNod
 import { registerWatchers } from './activation/watchers';
 import { registerSolutionExplorerLocation } from './activation/solutionExplorerLocation';
 import { registerStartup } from './activation/startup';
-import { registerNuGet } from './activation/nuget';
+import { registerFeedSecrets, registerNuGet } from './activation/nuget';
 import { BuildConfiguration } from './services/build/buildConfiguration';
 import { StartupChoice } from './services/debug/startupProfiles/startupChoice';
 
@@ -108,6 +108,8 @@ export function activate(context: vscode.ExtensionContext) {
     registerEndpointsExplorer(context);
     new EditorConfigHint().register(context);
     initAspireHints(context);
+    // Feed tokens kept in Secret Storage, for the dotnet processes, terminals and tasks of this window (#160)
+    registerFeedSecrets(context);
 
     // The workspace folder a file belongs to (multi-root workspaces)
     const rootOf = (filePath: string) => workspaceFolderOf(filePath)?.uri.fsPath;

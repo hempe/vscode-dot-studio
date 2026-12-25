@@ -24,6 +24,8 @@
   "command.shinobi.http.sendRequest.title": "Send Request",
   "command.shinobi.nuget.allowUpdates.title": "Allow Updates",
   "command.shinobi.nuget.blockUpdates.title": "Block Updates",
+  "command.shinobi.nuget.forgetFeedTokens.title": "Remove NuGet Feed Tokens from Secret Storage...",
+  "command.shinobi.nuget.moveTokensToSecretStorage.title": "Move NuGet Feed Passwords to Secret Storage...",
   "command.shinobi.openNuGetManager.title": "Open NuGet Package Manager",
   "command.shinobi.openNuGetManagerForSolution.title": "Open NuGet Package Manager for Solution",
   "command.shinobi.options.open.title": "Options...",

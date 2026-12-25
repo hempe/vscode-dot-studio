@@ -256,6 +256,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     await handleSources(message, webview);
                     break;
 
+                case 'moveTokensToSecretStorage':
+                    await vscode.commands.executeCommand('shinobi.nuget.moveTokensToSecretStorage');
+                    break;
+
                 case 'pickSourceFolder':
                     await pickSourceFolder(webview);
                     break;

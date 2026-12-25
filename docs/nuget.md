@@ -438,25 +438,37 @@ Credentials typed into VS Code's login are not passed on (VS Code keeps them to 
 
 ## Private feeds
 
-Feeds and credentials come from `NuGet.Config`, found like NuGet finds them: every `NuGet.Config` from the solution folder up, then your user configuration.
+Feeds and credentials come from `NuGet.Config`, found like NuGet finds them: every `NuGet.Config` from the solution folder up, then your user configuration. This works for Azure DevOps, GitHub Packages, GitLab, Artifactory, MyGet and others.
 
-Credentials go in `<packageSourceCredentials>` with `Username` and `ClearTextPassword`. This works for Azure DevOps, GitHub Packages, GitLab, Artifactory, MyGet and others.
+### Tokens in VS Code's Secret Storage
 
-### Credentials over https only
+A token you enter in VS Code is kept in VS Code's Secret Storage, not in a file. Secret Storage is the system's keychain: Windows Credential Manager, the macOS Keychain, or the Secret Service (GNOME Keyring, KWallet) on Linux. Visual Studio keeps feed passwords encrypted too; the extension never writes a new token into `NuGet.Config` as clear text.
 
-**Credentials go over `https://` only.** The manager never sends a feed's credentials (a `ClearTextPassword`, `NuGetPackageSourceCredentials_<name>`, a decrypted `Password`, a credential provider's token) over plain `http://` to another machine:
+**How you enter one:** when a feed rejects its credentials, the message offers **Enter Token...** or **Enter New Token...** (see below). It asks for the user name and the token and stores them for the feed's URL. It works at once, without restarting.
 
-- not to a source whose URL is `http://`;
-- not to an `http://` address its service index names;
-- not after a redirect to `http://`.
+**Who gets the token.** While VS Code runs, the extension hands the token to `dotnet` as NuGet's own variable `NuGetPackageSourceCredentials_<source name>`, which NuGet uses before any `NuGet.Config`:
 
-A feed with credentials whose URL is `http://` is still asked without them, and a message names it: its credentials are not sent over an unencrypted connection. Change the source to the feed's `https://` URL.
+- the NuGet manager's own requests (Browse, Installed, Updates, the details);
+- every `dotnet` the extension starts: Install, Update, Uninstall, **Restore NuGet Packages**, Build, Rebuild, Publish, F5, the tests;
+- the terminals and tasks VS Code opens, also your own tasks in `tasks.json` and a `dotnet restore` you type into VS Code's terminal. A terminal that was already open gets it after you restart it.
 
-This holds also when the source has `allowInsecureConnections="true"`. Since .NET 9 that lets NuGet use an `http://` source at all (without it restore fails with `NU1302`): the setting allows the connection, not the credentials.
+**Who does not get it:** a terminal outside VS Code, a CI build, and Visual Studio. They read `NuGet.Config` as before. Keep the token there (or in an environment variable, or use the Azure Artifacts Credential Provider) where those need it. The C# extension's own automatic restore gets it only when its language server starts after the extension has loaded the tokens.
 
-A credential provider is not asked for an `http://` feed, and a 401 from one offers no **Sign In** or **Enter Token...**.
+**Which source name:** the token is stored for the feed's URL. It is handed out under every source name your `NuGet.Config` files give that URL. A name that another `NuGet.Config` of the solution points to a different URL gets nothing (the token would go to that other feed); the message after **Enter New Token...** says so. A variable `NuGetPackageSourceCredentials_<name>` you set yourself stays yours: the stored token does not replace it.
 
-An `http://` feed without credentials works as before. So does one on your own machine (`localhost`, `127.0.0.1`, `[::1]`: a feed in a local container), with its credentials: they do not cross the network.
+**Passwords already in `NuGet.Config`** stay there until you move them. Nothing moves on its own:
+
+1. Run **.NET: Move NuGet Feed Passwords to Secret Storage...** (also a button on the manager's Sources tab).
+2. The list shows each `ClearTextPassword` of the solution's `NuGet.Config` files and your user config, with file and line. All are ticked; untick what should stay.
+3. Each ticked password goes to Secret Storage, and its source's credentials leave the file. The rest of the file stays as it was.
+
+A `ClearTextPassword` that names a variable (`%AZDO_PAT%`) is not offered: the token is not in the file. After **Enter New Token...** for a feed whose old password is in a file, the message offers **Remove It from NuGet.Config**.
+
+**Removing a stored token:** **.NET: Remove NuGet Feed Tokens from Secret Storage...** lists the stored tokens (feed, URL, user name). The ones you pick are forgotten; the next request to that feed asks for credentials again.
+
+### Credentials in NuGet.Config
+
+**In `NuGet.Config`,** credentials go in `<packageSourceCredentials>` with `Username` and `ClearTextPassword`, as NuGet reads them. A token in Secret Storage comes before them for everything VS Code starts.
 
 ### Tokens in environment variables
 
@@ -466,6 +478,22 @@ An `http://` feed without credentials works as before. So does one on your own m
 - **`NuGetPackageSourceCredentials_<source name>`:** the name as in `<packageSources>`, the value `Username=az;Password=<token>`, optionally `;ValidAuthenticationTypes=basic`. It is used before any `NuGet.Config`, as by NuGet.
 
 The extension sees the environment VS Code was started with: after changing a variable, restart VS Code.
+
+### Credentials over https only
+
+**Credentials go over `https://` only.** The manager never sends a feed's credentials (a stored token, a `ClearTextPassword`, `NuGetPackageSourceCredentials_<name>`, a decrypted `Password`, a credential provider's token) over plain `http://` to another machine:
+
+- not to a source whose URL is `http://`;
+- not to an `http://` address its service index names;
+- not after a redirect to `http://`.
+
+A feed with credentials whose URL is `http://` is still asked without them, and a message names it: its credentials are not sent over an unencrypted connection. Change the source to the feed's `https://` URL.
+
+This holds also when the source has `allowInsecureConnections="true"`. Since .NET 9 that lets NuGet use an `http://` source at all (without it restore fails with `NU1302`): the setting allows the connection, not the credentials. A stored token is not handed to `dotnet` for such a source either.
+
+A credential provider is not asked for an `http://` feed, and a 401 from one offers no **Sign In** or **Enter Token...**.
+
+An `http://` feed without credentials works as before. So does one on your own machine (`localhost`, `127.0.0.1`, `[::1]`: a feed in a local container), with its credentials: they do not cross the network.
 
 ### The .nuget folder
 
@@ -482,16 +510,20 @@ After a failed restore or build the same question comes once per session. Script
 
 ### A feed rejects its credentials
 
-**When a feed rejects its credentials** (an expired token), a message says which feed, where its credentials are (file and line), and what to do for that kind of feed. It offers **Enter New Token...**, which stores the new token as `ClearTextPassword`. It works without restarting.
+An expired token gets a message that says:
 
-A token kept in an environment variable is not overwritten. The message names the variable (a `%NAME%` in the file, or `NuGetPackageSourceCredentials_<name>`), says when it is not set, and has no **Enter New Token...**; set the variable to the new token and restart VS Code.
+- which feed it is;
+- where its credentials are: file and line, VS Code's Secret Storage, or an environment variable;
+- what to do for that kind of feed (**What to Do**, with a link to create a token for Azure DevOps, GitHub and others).
+
+It offers **Enter New Token...**, which keeps the new token in Secret Storage (see above). A token kept in an environment variable is not overwritten: the message names the variable (a `%NAME%` in the file, or `NuGetPackageSourceCredentials_<name>`), says when it is not set, and has no **Enter New Token...**. Set the variable to the new token and restart VS Code.
 
 ### Encrypted passwords
 
 **Encrypted passwords:** Visual Studio (and `dotnet nuget add source` on Windows, unless given `--store-password-in-clear-text`) stores a `Password` encrypted with Windows DPAPI.
 
 - **Windows:** the NuGet manager decrypts it as NuGet does, for the Windows user who saved it, through Windows PowerShell. The value goes in on its input, never on a command line, and the decrypted password stays in memory only.
-- **Linux and macOS:** nothing can decrypt it, NuGet included. Use `ClearTextPassword` or a credential provider there.
+- **Linux and macOS:** nothing can decrypt it, NuGet included. Enter the token with **Enter New Token...** (Secret Storage), or use a credential provider there.
 
 ### Credential providers
 

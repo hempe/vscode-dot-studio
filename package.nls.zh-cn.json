@@ -24,6 +24,8 @@
   "command.shinobi.http.sendRequest.title": "发送请求",
   "command.shinobi.nuget.allowUpdates.title": "允许更新",
   "command.shinobi.nuget.blockUpdates.title": "阻止更新",
+  "command.shinobi.nuget.forgetFeedTokens.title": "从机密存储中删除 NuGet 源令牌...",
+  "command.shinobi.nuget.moveTokensToSecretStorage.title": "将 NuGet 源密码移到机密存储...",
   "command.shinobi.openNuGetManager.title": "打开 NuGet 包管理器",
   "command.shinobi.openNuGetManagerForSolution.title": "打开解决方案的 NuGet 包管理器",
   "command.shinobi.options.open.title": "选项...",

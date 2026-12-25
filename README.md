@@ -350,6 +350,8 @@ File nesting, Track Active Item, where the Solution Explorer sits, which diagnos
 
 The extension sends no telemetry and has no server of its own. Everything not listed below runs the `dotnet` command on your machine; the .NET SDK has its own telemetry settings (`DOTNET_CLI_TELEMETRY_OPTOUT`).
 
+A feed token you enter in VS Code (**Enter New Token...**) is kept in VS Code's Secret Storage, which is the system's keychain, not in a file. While VS Code runs it is in the environment of the `dotnet` processes, terminals and tasks VS Code starts (as `NuGetPackageSourceCredentials_<source name>`), never in a log.
+
 What uses the network:
 
 - **NuGet Package Manager:** talks to the package sources NuGet would use (those in your `NuGet.Config` files: nuget.org by default, and private feeds with the credentials you configured there or a credential provider gives, never in clear over `http://` to another machine; no other source) to search, show details and update packages. As in NuGet, a feed's credentials go to the URLs its service index names. The same sources answer the completion of packages and the newer versions in project files. A package's icon and README come from the source it was found on, never from nuget.org for a private feed's package.

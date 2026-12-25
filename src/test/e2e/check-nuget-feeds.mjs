@@ -1,10 +1,14 @@
 // manual-testing.md, NuGet feeds and their configs, against local feeds (startFeed: packages packed with `dotnet pack` into a folder of the check's
 // temp copy) with a throwaway HOME; nothing of the real NuGet.Config, package cache or credentials is read. Each part starts its own VS Code:
 // - token: a feed that answers 401 without `Authorization: Basic me:a&b<c` (an expired token in the solution's NuGet.Config, an older one in an XML
-//   comment): the rejection offers Enter New Token..., the token with `&` and `<` is saved escaped and works (Browse, restore, Installed, Updates);
+//   comment): the rejection offers Enter New Token..., the token with `&` and `<` works (Browse, restore, Installed, Updates);
 //   the commented token is never sent; a second visit is answered from the cache (no request reaches the feed); the cache files in the
 //   extension's global storage are named by hashes only (mode 600 in a 700 folder on Linux), and neither they nor the log at debug level hold
 //   the token; nuget.org by its V2 address (`https://www.nuget.org/api/v2/`) still finds packages (needs the network)
+//   Enter New Token keeps the token in VS Code's Secret Storage (#160): NuGet.Config keeps the old password until Remove It from NuGet.Config,
+//   Restore NuGet Packages (a task) gets the token, no file of the profile or workspace holds it in clear
+// - secret-storage (#160): Move NuGet Feed Passwords to Secret Storage... takes a clear-text password out of the user NuGet.Config (only on
+//   the command), the restore VS Code starts and Browse use it, also after a restart; Remove NuGet Feed Tokens from Secret Storage... forgets it
 // - token-variables (#159): a ClearTextPassword of `%SHINOBI_TEST_PAT%` and `NuGetPackageSourceCredentials_EnvFeed` (which wins over the file's
 //   credentials), given to VS Code and dotnet only: dotnet restore and Browse send the variables' values; once the feeds want another token
 //   the messages name the variables, offer no Enter New Token... and the NuGet.Config keeps the reference
@@ -26,7 +30,7 @@
 //   text without them and posts nothing; a normal README keeps its image, table and code; Unload Project and Build write the solution filter
 //   into the private temp folder (mode 700)
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { userInfo } from 'node:os';
 import { createHash } from 'node:crypto';
 import { prepareWorkspace, isolateHome, sh, startFeed, startServer, check, part, openSolutionExplorer, openNuGetManager, settle, contextMenu,
@@ -118,17 +122,24 @@ await part('token', async () => {
         await answerInput(win, 'me');
         check('then for the token', await waitForInputPrompt(win, /Token or password for 'Secret'/), '');
         await answerInput(win, TOKEN);
-        const where = await modal(win);
-        check('a NuGet.Config in the workspace: asked where to save it', !!where && /part of your workspace/.test(where.text), where?.text);
-        await where?.press('Save Here Anyway');
-        const saved = await waitForFileContent(nugetConfig, /value="a&amp;b&lt;c"/);
-        check('saved, escaped, in place of the expired one', saved.ok && !/value="expired"/.test(saved.text) && /commented-token/.test(saved.text), saved.text);
+        // #160: the token goes to VS Code's Secret Storage; the old clear-text password leaves the file only when the user says so
+        const savedToast = await notification(win, /Saved the token for 'Secret' in VS Code's Secret Storage\..*still has the old password in clear text/);
+        check('saved in Secret Storage, and the old clear-text password named', !!savedToast);
+        check('NuGet.Config untouched until asked', /value="expired"/.test(readFileSync(nugetConfig, 'utf8')) && !readFileSync(nugetConfig, 'utf8').includes('a&amp;b'));
+        await savedToast?.getByRole('button', { name: 'Remove It from NuGet.Config' }).click();
+        const removed = await waitForFileContent(nugetConfig, text => !/value="expired"/.test(text) && /<add key="Secret"/.test(text));
+        check('Remove It from NuGet.Config: the source\'s credentials leave the file, the source stays', removed.ok && !/packageSourceCredentials/.test(removed.text), removed.text);
+        check('the new token was never written to it', !removed.text.includes('a&amp;b') && !removed.text.includes(TOKEN));
         await clearToasts(win);
         await search(win, manager, 'Secret.Lib');
         check('Browse lists the feed\'s package with the new token', await until(win, () => listed(manager, 'Secret.Lib'), 30), (await text(manager)).slice(0, 400));
         check('the feed got the token with & and <', feed.requests.some(r => r.authorization === basic('me', TOKEN)));
-        const restored = await sh(ws, 'dotnet restore Feeds.slnx --disable-build-servers');
-        check('dotnet restore reads the saved token', /Restored|up-to-date/i.test(restored) && !/error/i.test(restored), restored);
+        // A restore VS Code starts (a task, as Restore NuGet Packages) gets the token through NuGetPackageSourceCredentials_Secret
+        const assets = join(ws.folder, 'App', 'obj', 'project.assets.json');
+        await contextMenu(win, tree, 'Feeds', ['Restore NuGet Packages']);
+        const restoredAssets = await waitForFileContent(assets, /"Secret\.Lib\/1\.0\.0"/, { seconds: 120 });
+        check('Restore NuGet Packages (a task) restores from the feed with the stored token', restoredAssets.ok, restoredAssets.text?.slice(0, 300));
+        check('dotnet itself sent the token', feed.requests.some(r => /NuGet/i.test(r.agent ?? '') && r.authorization === basic('me', TOKEN)), JSON.stringify(feed.requests.filter(r => /NuGet/i.test(r.agent ?? '')).slice(0, 3)));
         await openTab(win, manager, 'Installed');
         await manager.locator('span[title="Refresh"] button').click();
         check('Installed lists Secret.Lib', await until(win, () => listed(manager, 'Secret.Lib'), 60), (await text(manager)).slice(0, 400));
@@ -176,7 +187,6 @@ await part('token', async () => {
         check('the extension\'s log is at debug level', ourLogs.length > 0 && /\[debug\]/.test(ourText), ourLogs.join(', '));
         const leaked = logs.filter(p => secrets.some(s => readFileSync(p, 'utf8').includes(s)));
         check('no log holds the token (in clear or as the Basic value)', leaked.length === 0, leaked.join(', '));
-
         // nuget.org by its V2 address: still finds packages (asks nuget.org)
         await browseSource(win, again, 'NuGetV2');
         await search(win, again, 'Newtonsoft.Json');
@@ -186,6 +196,27 @@ await part('token', async () => {
         await app.close();
         feed.close();
     }
+    // #160: Secret Storage keeps it encrypted, the terminals' variables are not saved: no file of the profile or the workspace has it in clear.
+    // Read after VS Code has closed: on Windows a file it still holds open can't be read (EBUSY); one still busy is waited for
+    const files = [];
+    const walkAll = dir => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); if (e.isDirectory()) walkAll(p); else if (e.isFile() && statSync(p).size < 32 * 1024 * 1024) files.push(p); } };
+    walkAll(join(ws.work, 'profile'));
+    walkAll(ws.folder);
+    const readWhenFree = async file => {
+        for (const end = Date.now() + 30000; ;) {
+            try { return readFileSync(file); } catch (error) {
+                if (error.code === 'ENOENT') return Buffer.alloc(0);
+                if (!['EBUSY', 'EPERM'].includes(error.code) || Date.now() > end) throw error;
+                await new Promise(resolve => setTimeout(resolve, 250));
+            }
+        }
+    };
+    const inClear = [];
+    for (const file of files) {
+        const content = await readWhenFree(file);
+        if (content.includes(TOKEN) || content.includes(Buffer.from(`me:${TOKEN}`).toString('base64')) || content.includes(`Password=${TOKEN}`)) inClear.push(file);
+    }
+    check('no file of the profile or the workspace holds the token in clear', inClear.length === 0, inClear.join(', '));
 });
 
 await part('token-variables', async () => {
@@ -253,6 +284,84 @@ await part('token-variables', async () => {
         await app.close();
         varFeed.close();
         envFeed.close();
+    }
+});
+
+await part('secret-storage', async () => {
+    // #160: a clear-text password moves to VS Code's Secret Storage only with the command; the restore VS Code starts and Browse use the
+    // stored token, also after a restart; Remove NuGet Feed Tokens from Secret Storage forgets it. The password is in the user's NuGet.Config
+    // (%AppData%\NuGet on Windows, ~/.nuget/NuGet elsewhere)
+    const ws = prepareWorkspace({ 'shinobi.nuget.offerV3Migration': false });
+    isolateHome(ws);
+    writeApp(emptied(ws), [['Secret.Lib', '1.0.0']]);
+    const feedDir = join(ws.work, 'feed');
+    await packInto(ws.work, feedDir, [['Secret.Lib', '1.0.0']]);
+    const TOKEN = 'pat-moved';
+    const feed = await startFeed(feedDir, { authorize: req => req.headers.authorization === basic('me', TOKEN) });
+    writeFileSync(join(ws.folder, 'NuGet.Config'), config(`    <add key="Secret" value="${feed.url}" allowInsecureConnections="true" />\n`));
+    const userConfig = userNuGetConfig(join(ws.work, 'home'));
+    mkdirSync(dirname(userConfig), { recursive: true });
+    writeFileSync(userConfig, `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSourceCredentials>\n    <Secret>\n      <add key="Username" value="me" />\n      <add key="ClearTextPassword" value="${TOKEN}" />\n    </Secret>\n  </packageSourceCredentials>\n</configuration>\n`);
+    let { app, win } = await launch(ws);
+    try {
+        let tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        check('nothing moves on its own: the user NuGet.Config keeps its password', readText(userConfig).includes(TOKEN));
+
+        await runCommand(win, '.NET: Move NuGet Feed Passwords to Secret Storage...');
+        const offered = await quickItems(win);
+        check('Move NuGet Feed Passwords lists the clear-text password of the user NuGet.Config, with its line',
+            offered.some(item => /^Secret\b/.test(item) && item.includes(feed.url) && /NuGet\.Config:6$/.test(item)), offered.join(' | '));
+        await win.keyboard.press('Enter');
+        const moved = await waitForFileContent(userConfig, text => !text.includes(TOKEN) && text.includes('</configuration>'));
+        check('the password left the user NuGet.Config', moved.ok && !/packageSourceCredentials/.test(moved.text), moved.text);
+        check('the message says what moved and where restore gets it', !!await notification(win, /Moved 1 password to VS Code's Secret Storage\. Restore and build started from VS Code get it/));
+
+        // A restore VS Code starts (a task) gets the token as NuGetPackageSourceCredentials_Secret
+        const assets = join(ws.folder, 'App', 'obj', 'project.assets.json');
+        await contextMenu(win, tree, 'Feeds', ['Restore NuGet Packages']);
+        const restored = await waitForFileContent(assets, /"Secret\.Lib\/1\.0\.0"/, { seconds: 120 });
+        check('Restore NuGet Packages restores from the feed with the moved token', restored.ok, restored.text?.slice(0, 300));
+        check('dotnet itself sent it', feed.requests.some(r => /NuGet/i.test(r.agent ?? '') && r.authorization === basic('me', TOKEN)));
+
+        let manager = await openNuGetManager(win);
+        await openTab(win, manager, 'Browse');
+        await browseSource(win, manager, 'Secret');
+        await search(win, manager, 'Secret.Lib');
+        check('Browse lists the feed\'s package with the moved token', await until(win, () => listed(manager, 'Secret.Lib'), 30), (await text(manager)).slice(0, 400));
+
+        // The token stays in Secret Storage across a restart
+        await app.close();
+        ({ app, win } = await launch(ws, { args: ['--log=shinobi.dotnet-studio:debug'] }));
+        tree = await openSolutionExplorer(win);
+        await settle(win, tree);
+        const before = feed.requests.length;
+        manager = await openNuGetManager(win);
+        await openTab(win, manager, 'Browse');
+        await browseSource(win, manager, 'Secret');
+        await search(win, manager, 'Secret.Lib');
+        // Refresh: the answers kept on disk from before the restart are dropped, so the feed is asked again
+        await manager.locator('span[title="Refresh"] button').click();
+        check('after a restart Browse still lists the package', await until(win, async () => await listed(manager, 'Secret.Lib') && feed.requests.length > before, 30), (await text(manager)).slice(0, 400));
+        check('with the stored token', feed.requests.slice(before).some(r => r.authorization === basic('me', TOKEN)), JSON.stringify(feed.requests.slice(before, before + 3)));
+
+        // Forgotten: the feed asks for credentials again
+        await runCommand(win, '.NET: Remove NuGet Feed Tokens from Secret Storage...');
+        const stored = await quickItems(win);
+        check('Remove NuGet Feed Tokens lists the stored token with its user name', stored.some(item => /^Secret\b/.test(item) && item.includes(feed.url) && /User name: me/.test(item)), stored.join(' | '));
+        // This feed's entry (a profile copied from an earlier run's may hold others)
+        await pickQuick(win, new RegExp(`^Secret\\b.*${feed.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+        await win.keyboard.press('Enter');
+        check('the message says it was removed', !!await notification(win, /Removed 1 token from VS Code's Secret Storage/));
+        await clearToasts(win);
+        const forgotten = feed.requests.length;
+        await search(win, manager, 'Secret');
+        check('then the feed\'s 401 says no NuGet.Config has credentials for it', !!await notification(win, /NuGet feed 'Secret' needs credentials \(401 Unauthorized\), but no NuGet\.Config has any for it/),
+            `${(await text(manager)).slice(0, 300)} | requests since: ${JSON.stringify(feed.requests.slice(forgotten).map(r => [r.path, r.authorization, r.agent]))}`);
+    } finally {
+        await screenshotFailure(win);
+        await app.close();
+        feed.close();
     }
 });
 

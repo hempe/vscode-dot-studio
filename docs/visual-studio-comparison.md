@@ -83,7 +83,7 @@ The NuGet package manager and package sources.
 | Vulnerable and deprecated packages | Labels with severity and advisory links, the replacement for a deprecated one, filters in Installed | ✅ |
 | Package source dropdown | All or one source, plus Refresh | ✅ |
 | Package Sources options page, Package Source Mapping | Opt-in (`shinobi.nuget.packageSources`): a Sources tab, mapping respected by Browse; the details show the mapping and are asked only from the mapped sources either way | ✅ |
-| Private feeds | The `NuGet.Config` files NuGet reads, tokens as `ClearTextPassword` (a token prompt when a feed rejects); the Azure Artifacts Credential Provider and other credential plugins, with Sign In when they have no saved sign-in; DPAPI-encrypted passwords on Windows | ≈ |
+| Private feeds | The `NuGet.Config` files NuGet reads; a token prompt when a feed rejects, the token kept in VS Code's Secret Storage (clear-text passwords move there on request); the Azure Artifacts Credential Provider and other credential plugins, with Sign In when they have no saved sign-in; DPAPI-encrypted passwords on Windows | ≈ |
 | Local folders as sources | Used by restore and browsed in the manager like a feed (`.nupkg` files directly in the folder or the `<id>/<version>/` layout, also `C:\` and UNC paths): Browse, Installed, Updates and Consolidate, with versions, description, icon and README from the package; Browse... on the Sources tab ([NuGet](nuget.md#local-folders-as-package-sources)) | ✅ |
 | Package Manager Console | The `dotnet` CLI in the terminal | ❌ |
 | Projects that target several frameworks, with different packages each | Only the first framework is evaluated; per-framework edits are on request ([#116](https://github.com/hempe/vscode-dot-studio/issues/116)) | ❌ |

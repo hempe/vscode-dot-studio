@@ -154,6 +154,8 @@ export const nugetManagerService = () => import(/* webpackChunkName: "nuget" */ 
 export const nugetEditor = () => import(/* webpackChunkName: "nuget" */ '../webview/providers/NuGetCustomEditorProvider');
 /** The configured package sources and the feeds' client */
 export const packageBrowse = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/packageBrowseService');
+/** Move NuGet Feed Passwords to Secret Storage..., Remove NuGet Feed Tokens from Secret Storage... (#160) */
+export const feedTokenCommands = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/feedTokenCommands');
 /** Install, update, uninstall (also Remove on a package in the tree) */
 export const centralPackageOperations = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/centralPackageOperations');
 /** Update to Latest Version on a package in the tree */
