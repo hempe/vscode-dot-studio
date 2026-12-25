@@ -1,0 +1,36 @@
+{
+  "refactorings-unavailable:the C# language server loaded the solution": "step:S-refactorings-unavailable.1/server-loaded",
+  "refactorings-unavailable:the Solution Explorer still shows the solution": "step:S-refactorings-unavailable.3/tree-shows-solution",
+  "lib-refactor:Ctrl+. still lists the server's own refactorings": [
+    "step:S-refactorings-unavailable.2/server-own-listed",
+    "step:S-chinese-unavailable.2/server-own-listed"
+  ],
+  "lib-refactor:and none of ours": [
+    "step:S-refactorings-unavailable.2/none-of-ours",
+    "step:S-chinese-unavailable.2/none-of-ours"
+  ],
+  "lib-refactor:the warning ${warning} shows": [
+    "step:S-refactorings-unavailable.2/warning-shows",
+    "step:S-chinese-unavailable.2/warning-shows"
+  ],
+  "lib-refactor:it names the C# extension and its version": [
+    "step:S-refactorings-unavailable.2/names-csharp-version",
+    "step:S-chinese-unavailable.2/names-csharp-version"
+  ],
+  "lib-refactor:its text is \"${full(installed)}\"": [
+    "step:S-refactorings-unavailable.2/full-text",
+    "step:S-chinese-unavailable.2/full-text"
+  ],
+  "lib-refactor:the warning shows once": [
+    "step:S-refactorings-unavailable.2/shows-once",
+    "step:S-chinese-unavailable.2/shows-once"
+  ],
+  "lib-refactor:${report} opens a new GitHub issue with the C# extension's version": [
+    "step:S-refactorings-unavailable.2/report-opens-issue",
+    "step:S-chinese-unavailable.2/report-opens-issue"
+  ],
+  "lib-refactor:VS Code's question before it opens the website names the new issue": [
+    "step:S-refactorings-unavailable.2/question-names-issue",
+    "step:S-chinese-unavailable.2/question-names-issue"
+  ]
+}

@@ -612,6 +612,8 @@
       "chain": [
         "9",
         "S-refactorings",
+        "S-refactorings-unavailable",
+        "S-chinese-unavailable",
         "S-microsoft-csharp",
         "S-open-vsx-csharp",
         "S-microsoft-csharp-prerelease",

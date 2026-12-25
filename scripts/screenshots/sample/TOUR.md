@@ -1074,6 +1074,19 @@ Each starts in a folder of its own (not this one).
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 
+### Refactorings that cannot load, in Chinese (S-chinese-unavailable)
+
+<a id="s-chinese-unavailable"></a>Starts from the fixture `fixture:refactorings`. Leaves: Refactor.slnx loaded in Chinese with the extension copy without its refactorings.
+
+- **S-chinese-unavailable.1** The C# language server loads Refactor.slnx (the copy without the assemblies)
+  - Do: Wait for the C# server.
+  - Expect: Its log says it loaded the projects (in Chinese).
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-chinese-unavailable.2** The warning, Report Issue and the Ctrl+. entries in Chinese
+  - Do: Open **Zoo.Core/Animals/Dog.cs**, Ctrl+. on **Dog**; then on **Cat** twice; in the notification centre click the Chinese **Report Issue**.
+  - Expect: The server's own 提取接口... but none of ours; the warning in Chinese once, naming the C# extension and its version; the new issue's address names it.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+
 ### Code coverage (S-code-coverage)
 
 <a id="s-code-coverage"></a>Starts from a copy of `src/__fixtures__/code-coverage` in a folder named `Coverage`. Leaves: Coverage built, no coverage shown.
@@ -1370,6 +1383,23 @@ Each starts in a folder of its own (not this one).
   - Do: Ctrl+. on PlainConverter (: JsonConverter), then on TaggedConverter (: JsonConverter, ITagged) > Pull members up...; Cancel.
   - Expect: No "Pull members up..." on PlainConverter; TaggedConverter's targets list ITagged and not JsonConverter.
   - docs: [enhanced-refactorings.md#pull-members-up](../../../docs/enhanced-refactorings.md#pull-members-up)
+
+### Refactorings that cannot load (S-refactorings-unavailable)
+
+<a id="s-refactorings-unavailable"></a>Starts from the fixture `fixture:refactorings`. Leaves: Refactor.slnx loaded with the extension copy without its refactorings.
+
+- **S-refactorings-unavailable.1** The C# language server loads Refactor.slnx (the extension without its refactoring assemblies)
+  - Do: Open the Solution Explorer and wait for the C# server.
+  - Expect: The server says it loaded the projects.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings-unavailable.2** Ctrl+. on a class: the server's own refactorings, none of ours, the warning once; Report Issue opens a GitHub issue with the C# version
+  - Do: Open **Zoo.Core/Animals/Dog.cs**, Ctrl+. on **Dog**; then on **Cat** twice; in the notification centre click **Report Issue**.
+  - Expect: Extract interface... and Extract base class... but none of ours; "The refactorings of Shinobi .NET Studio cannot run in the language server of ms-dotnettools.csharp ..." once; the new issue's address names the C# version.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+- **S-refactorings-unavailable.3** The Solution Explorer still shows the solution
+  - Do: Expand **Refactor** in the Solution Explorer.
+  - Expect: Zoo.Core and Zoo.App.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
 
 ### A folder without a solution (S-temporary-solution)
 

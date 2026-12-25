@@ -114,5 +114,6 @@
     "step:S-refactorings.14/push-down-change-nothing",
     "step:S-refactorings.21/to-interface-change-nothing",
     "step:S-refactorings.27/use-base-type-change-nothing"
-  ]
+  ],
+  "refactor-pull-up:Ctrl+. on a member (Dog.Bark) lists \"Pull members up...\"": "step:S-refactorings.3/on-member"
 }
