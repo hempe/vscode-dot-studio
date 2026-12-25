@@ -149,20 +149,21 @@ export default {
         {
             id: `${ID}.15`, title: '#212: two solutions, Escape on the pick: the empty state; a changed project or solution file does not bring the pick back, a new solution file asks again', budget: 300, detour: true,
             tour: {
-                do: 'A folder with Alpha.slnx and Beta.slnx: open it and press **Escape** on the pick; change Alpha.csproj and Beta.slnx from outside; add Gamma.slnx; pick **Gamma.slnx**.',
-                expect: 'Escape leaves the Solution Explorer empty; the changes refresh it without asking again; the new solution file brings the pick back with Gamma, which opens.',
+                do: 'A folder with One.slnx and Two.slnx: open it and press **Escape** on the pick; change Alpha.csproj and Two.slnx from outside; add Three.slnx; pick **Three.slnx**.',
+                expect: 'Escape leaves the Solution Explorer empty; the changes refresh it without asking again; the new solution file brings the pick back with Three, which opens.',
                 doc: DOC,
             },
             run: async ctx => {
                 const { win, L } = ctx;
                 project(ctx.ws.folder, 'Alpha');
                 project(ctx.ws.folder, 'Beta');
-                slnx(ctx.ws.folder, 'Alpha.slnx', ['Alpha/Alpha.csproj']);
-                slnx(ctx.ws.folder, 'Beta.slnx', ['Beta/Beta.csproj']);
+                // solutions of their own names: S-find.3 left Alpha.slnx remembered for this workspace, which would open without a pick
+                slnx(ctx.ws.folder, 'One.slnx', ['Alpha/Alpha.csproj']);
+                slnx(ctx.ws.folder, 'Two.slnx', ['Beta/Beta.csproj']);
                 await reloadWindow(ctx);
                 const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
                 await tab.waitFor({ timeout: 30000 });
-                const listed = async () => (await L.quickItems(win)).some(i => /Beta\.slnx/.test(i));
+                const listed = async () => (await L.quickItems(win)).some(i => /Two\.slnx/.test(i));
                 if (!await ctx.waitFor(listed, 15, 250) && (await tab.getAttribute('aria-expanded')) !== 'true') await tab.click();
                 ctx.record('pick-shows', await ctx.waitFor(listed, 30, 250), json(await L.quickItems(win)));
                 // Escape where the pick has the focus (Windows CI, run 51767686614: an Escape that went elsewhere left it open): pressed
@@ -178,18 +179,18 @@ export default {
                 // a project file and a solution file change: the tree refreshes; the pick must not come back
                 const alpha = join(ctx.ws.folder, 'Alpha/Alpha.csproj');
                 writeFileSync(alpha, readFileSync(alpha, 'utf8').replace('</Project>', '<!-- changed -->\n</Project>'));
-                slnx(ctx.ws.folder, 'Beta.slnx', ['Beta/Beta.csproj', 'Alpha/Alpha.csproj']);
+                slnx(ctx.ws.folder, 'Two.slnx', ['Beta/Beta.csproj', 'Alpha/Alpha.csproj']);
                 const back = await ctx.waitFor(pickShown, 10, 250);
                 ctx.record('change-no-pick', !back, json(await L.quickItems(win)));
                 if (back) await win.keyboard.press('Escape');
                 // a third solution appears: asked again, with it
-                slnx(ctx.ws.folder, 'Gamma.slnx', ['Alpha/Alpha.csproj']);
-                const again = await ctx.waitFor(async () => (await L.quickItems(win)).some(i => /^Gamma\.slnx/.test(i)), 30, 250);
+                slnx(ctx.ws.folder, 'Three.slnx', ['Alpha/Alpha.csproj']);
+                const again = await ctx.waitFor(async () => (await L.quickItems(win)).some(i => /^Three\.slnx/.test(i)), 30, 250);
                 ctx.record('new-solution-asks-again', again, json(await L.quickItems(win)));
-                if (again) await L.pickQuick(win, /^Gamma\.slnx/);
-                ctx.record('picking-gamma-opens-it', await waitForRoot(ctx, win, 'Gamma'));
+                if (again) await L.pickQuick(win, /^Three\.slnx/);
+                ctx.record('picking-three-opens-it', await waitForRoot(ctx, win, 'Three'));
             },
-            expect: recorded(['pick-shows', 'escape-empty-state', 'change-no-pick', 'new-solution-asks-again', 'picking-gamma-opens-it']),
+            expect: recorded(['pick-shows', 'escape-empty-state', 'change-no-pick', 'new-solution-asks-again', 'picking-three-opens-it']),
         },
         {
             id: `${ID}.4`, title: 'App.SLN (upper-case extension) loads', budget: 180, detour: true,

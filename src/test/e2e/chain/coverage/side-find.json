@@ -86,5 +86,5 @@
   "finding-solutions:Escape: the Solution Explorer shows its empty state": "step:S-find.15/escape-empty-state",
   "finding-solutions:a changed project or solution file does not bring the pick back": "step:S-find.15/change-no-pick",
   "finding-solutions:a new solution file in the folder: asked again, with it": "step:S-find.15/new-solution-asks-again",
-  "finding-solutions:picking Gamma opens it": "step:S-find.15/picking-gamma-opens-it"
+  "finding-solutions:picking Gamma opens it": "step:S-find.15/picking-three-opens-it"
 }
