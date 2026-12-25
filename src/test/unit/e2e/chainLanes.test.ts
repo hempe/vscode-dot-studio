@@ -111,10 +111,10 @@ describe('chain lanes: the report', () => {
         expect(r).toBe([
             '### The chain: 3 lane(s), 2 with failures',
             '',
-            '- **linux, lane 3-10**: 5 passed, 1 failed, 2 not run, 10 min',
+            '- **linux, lane 3-10**: 5 passed, 1 failed, 2 not run, 0 known issues (XFAIL), 10 min',
             '  - `3.4/rows` The Error List: no row second line',
             '- **windows, lane 8**: no summary.json (the run did not get that far)',
-            '- **windows, lane start**: 3 passed, 0 failed, 0 not run, 2 min',
+            '- **windows, lane start**: 3 passed, 0 failed, 0 not run, 0 known issues (XFAIL), 2 min',
             '',
         ].join('\n'));
     });

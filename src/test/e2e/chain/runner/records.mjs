@@ -23,12 +23,29 @@ export function addNotApplicable(records, slug, reason) {
     records.set(slug, r);
 }
 
-/** What was recorded for `slug`: { ok, detail } (recorded()'s checks read it; `notApplicable` when only ctx.notApplicable was), or a failure when the run never recorded it */
+/**
+ * `slug` fails here for a product bug with an open issue (ctx.knownIssue, called before or after its ctx.record, on the systems it
+ * concerns): when its record fails the result is XFAIL "#<issue> <why>: <detail>" (not passed, not failed, the run stays green); when
+ * it passes it stays a pass, noted, so a fixed bug shows.
+ */
+export function addKnownIssue(records, slug, issue, why) {
+    const r = records.get(slug) ?? { ok: true, details: [], count: 0 };
+    r.known = { issue: Number(issue), why: String(why ?? '') };
+    records.set(slug, r);
+}
+
+/**
+ * What was recorded for `slug`: { ok, detail } (recorded()'s checks read it; `notApplicable` when only ctx.notApplicable was,
+ * `knownIssue` when a failure is a known issue's), or a failure when the run never recorded it
+ */
 export function recordOf(records, slug) {
     const r = records.get(slug);
-    if (!r) return { ok: false, detail: `not recorded: the step's run never called ctx.record('${slug}', ...)` };
-    if (!r.count && r.notApplicable?.length) return { ok: true, notApplicable: true, detail: r.notApplicable.join('; ') };
-    return { ok: r.ok, detail: r.details.join('; ') || undefined };
+    if (!r || (!r.count && !r.notApplicable?.length)) return { ok: false, detail: `not recorded: the step's run never called ctx.record('${slug}', ...)` };
+    if (!r.count) return { ok: true, notApplicable: true, detail: r.notApplicable.join('; ') };
+    const detail = r.details.join('; ') || undefined;
+    if (r.known && !r.ok) return { ok: true, knownIssue: r.known.issue, detail: `#${r.known.issue} ${r.known.why}${detail ? `: ${detail}` : ''}` };
+    if (r.known) return { ok: true, detail: `${detail ? `${detail} ` : ''}(known issue #${r.known.issue} did not show)` };
+    return { ok: r.ok, detail };
 }
 
 const slugOf = (step, id) => String(id).slice(String(step.id).length + 1);
