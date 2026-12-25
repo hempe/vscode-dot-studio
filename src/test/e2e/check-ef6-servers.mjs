@@ -56,7 +56,14 @@ try {
     const until = async (fn, seconds = 30) => { const end = Date.now() + seconds * 1000; while (Date.now() < end) { if (await fn()) return true; await win.waitForTimeout(500); } return !!await fn(); };
     const formText = form => form.locator('body').innerText({ timeout: 2000 }).catch(() => '');
     const commandLine = form => form.locator('#command-line').innerText({ timeout: 2000 }).catch(() => '');
-    const runButton = form => form.getByRole('button', { name: 'Run', exact: true });
+    // Notifications (the keyring's, the C# extension's hint) can lie over the form's Run button at the bottom right: closed first (no
+    // Escape, which the form would get)
+    const runButton = form => ({
+        click: async () => {
+            for (const close of await win.locator('.notification-toast .codicon-notifications-clear, .notification-toast .codicon-close').all()) await close.click().catch(() => {});
+            await form.getByRole('button', { name: 'Run', exact: true }).click();
+        },
+    });
     const closed = async (title, seconds = 60) => until(async () => !(await findFrame(win, new RegExp(title), 1)), seconds);
     const taskEnded = async () => /Terminal will be reused|press any key to close/i.test(await terminalText(win));
     const openForm = async (project, item, title) => {
