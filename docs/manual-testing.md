@@ -65,7 +65,7 @@ What the Playwright checks cannot do: another operating system, Visual Studio, a
 
 ### Looks and feel: a person has to judge it
 
-- [ ] Solution Explorer hover on a large solution (Acme.Core, about 50 projects, expanded): moving the mouse over the tree feels no slower than on Contoso (the highlight itself, also leaving onto another webview with a real pointer, is automated in `check-hover.mjs` and `check-hover-real-mouse.mjs`)
+- [ ] Solution Explorer hover on a large solution (Acme.Core, about 50 projects, expanded): moving the mouse over the tree feels no slower than on Contoso (the highlight itself, also leaving onto another webview with a real pointer, is automated in the chain's side tour S-tree-review, steps 3 and 4)
 - [ ] `docs/images/project-properties.png` matches what the extension shows (Build page, an inherited Language version)
 - [ ] Solution Explorer icons: whether each node type has the icon a Visual Studio user expects (a person's judgement; that each is visible in a light and a high-contrast theme, at least 3:1 to the background, and that files and folders follow the file icon theme is automated in `check-tree-icons.mjs` and `check-ui-polish.mjs`)
 - [ ] Link badge of linked files (a project that links a file with `<Compile Include="..\Shared\x.cs" Link="x.cs" />`): the badge sits where Visual Studio's shortcut arrow does and is readable next to the file icon (its position was never seen on screen)

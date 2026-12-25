@@ -386,6 +386,11 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 writeFiles(ctx, SYNC_FILES);
+                // Shop.Core.csproj written again (the same text): the C# server reloads the project and takes the new files in. On Windows it
+                // never noticed the two new files by itself (CI 51688738663: Shipment.cs stayed a miscellaneous file of the server's
+                // FileBasedProgramsProjectSystem for 4 minutes, Shop.Core was not reloaded, so neither IDE0130 nor its fix came); a change of
+                // the project file itself it does notice (as the restore's project.assets.json). On Linux it reloads either way.
+                writeFileSync(ctx.at(CORE_PROJECT), readFileSync(ctx.at(CORE_PROJECT), 'utf8'));
                 await quickOpen(ctx, 'src/Shop.Core/Orders/Shipment.cs');
                 const tree = await ctx.tree();
                 await openToSrc(ctx, tree);
@@ -433,14 +438,15 @@ export default {
                 {
                     id: '2.13/namespace-changed',
                     check: async ctx => {
-                        const { ok, text } = await ctx.file('src/Shop.Core/Orders/Shipment.cs', /^namespace Shop\.Core\.Orders;$/m, 30);
+                        // (\r?: the server writes the file again with the system's line ends, CRLF on Windows)
+                        const { ok, text } = await ctx.file('src/Shop.Core/Orders/Shipment.cs', /^namespace Shop\.Core\.Orders;\r?$/m, 30);
                         return { ok, detail: text };
                     },
                 },
                 {
                     id: '2.13/using-follows',
                     check: async ctx => {
-                        const { ok, text } = await ctx.file('src/Shop.Core/Pricing/ShippingCost.cs', text => /^using Shop\.Core\.Orders;$/m.test(text) && !/Legacy/.test(text), 30);
+                        const { ok, text } = await ctx.file('src/Shop.Core/Pricing/ShippingCost.cs', text => /^using Shop\.Core\.Orders;\r?$/m.test(text) && !/Legacy/.test(text), 30);
                         return { ok, detail: text };
                     },
                 },

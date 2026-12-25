@@ -75,6 +75,12 @@ runs:
         Set-DisplayResolution -Width 1920 -Height 1080 -Force
         Get-CimInstance -ClassName Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
 
+    # S-tree-review.4 moves the X server's pointer with xdotool (Linux only; without it the step is NOT RUN, which counts as missing)
+    - name: Install xdotool
+      if: runner.os == 'Linux' && contains(inputs.chapters, 'S-tree-review')
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y xdotool
+
     # The lane's own environment (lanes.json: chapter 7's PW_TFM=net10.0)
     - name: The lane's environment
       shell: bash

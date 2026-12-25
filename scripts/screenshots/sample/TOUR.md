@@ -1113,7 +1113,7 @@ Each starts in a folder of its own (not this one).
 
 ### F# compile order (S-fsharp-order)
 
-<a id="s-fsharp-order"></a>Starts from a copy of `src/__fixtures__/fsharp-order` in a folder named `FsOrder`. Leaves: FsOrder with Shapes.fs below Types.fs.
+<a id="s-fsharp-order"></a>Starts from a copy of `src/__fixtures__/fsharp-order` in a folder named `FsOrder`. Leaves: FsOrder with Types.fs and README.md only (Report.fs and Geometry deleted).
 
 - **S-fsharp-order.1** FsOrder's files show in compile order; the project file open
   - Do: Build the solution once; expand **Order**, **FsOrder** and **Geometry**; open **FsOrder.fsproj**.
@@ -1123,6 +1123,18 @@ Each starts in a folder of its own (not this one).
   - Do: Right-click **Types.fs** > **Move Down**; **Ctrl+Shift+B**; select **Types.fs**, **Alt+Up**; right-click **Types.fs** > **Add Below** > **New Item...**, **Source File** "Shapes.fs", **Add**; back to the project file.
   - Expect: Move Down puts Geometry\Area.fs first and the build fails (Area.fs uses Shape); Alt+Up moves Types.fs back; Shapes.fs lands right below Types.fs, in the tree and in the project file.
   - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order), image: [fsharp-order.gif](../../../docs/images/fsharp-order.gif)
+- **S-fsharp-order.3** The compile-order entries in the menus: Add Above/Below and Move Up/Down where they apply
+  - Do: Right-click **Types.fs** (and point at **Add Above**), **Report.fs**, **README.md** and **Geometry**.
+  - Expect: Types.fs: Add Above, Add Below, Move Down, no Move Up; Add Above has New Item... and Existing Item...; Report.fs: Move Up, no Move Down; README.md (not compiled): none of them; Geometry: Move Up and Move Down.
+  - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order)
+- **S-fsharp-order.4** Cut Shapes.fs, Paste on Geometry: the file moves and keeps its place in the compile order (#26)
+  - Do: Select **Shapes.fs**, **Ctrl+X**; select **Geometry**, **Ctrl+V**.
+  - Expect: Shapes.fs moves into Geometry on disk; the .fsproj lists Geometry\Shapes.fs above Geometry\Area.fs; FsOrder shows Types.fs, Geometry, Report.fs, README.md.
+  - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order)
+- **S-fsharp-order.5** Report.fs and Geometry selected, Delete: one question, both gone, the .fsproj lists Types.fs only (#26)
+  - Do: Click **Report.fs**, Ctrl+click **Geometry**, press **Delete**, answer **Delete**.
+  - Expect: One question for the 2 items; Report.fs and Geometry are gone from disk, the .fsproj and the tree.
+  - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order)
 
 ### Microsoft's C# extension (S-microsoft-csharp)
 
@@ -1384,6 +1396,406 @@ Each starts in a folder of its own (not this one).
   - Do: Add net9.0 to MSTestMtp's TargetFrameworks (from outside VS Code); click **Refresh Tests**.
   - Expect: MSTestMtp (net9.0) comes as "not built yet"; after the refresh it says "net9.0: the .NET 9.0 runtime is not installed".
   - docs: [tests.md](../../../docs/tests.md), image: [tests-missing-runtime.png](../../../docs/images/tests-missing-runtime.png)
+
+### Solution Explorer basics: file nesting, Visual Studio basics, nested projects (S-tree-basics)
+
+<a id="s-tree-basics"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with the notes, Extra.cs, Indent.cs and the nested projects Outer and Inner (the side tour ends here).
+
+- **S-tree-basics.1** fileNesting off: Index.cshtml.cs and site.min.js sit next to their files
+  - Do: Set `shinobi.solutionExplorer.fileNesting` to `off`; open Shop.Web > Pages and wwwroot > js.
+  - Expect: Index.cshtml.cs next to Index.cshtml; site.min.js next to site.js.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-basics.2** fileNesting default: Index.cshtml.cs under Index.cshtml, site.min.js next to site.js
+  - Do: Set `shinobi.solutionExplorer.fileNesting` to `default`; open Pages and js; open **Index.cshtml**.
+  - Expect: Index.cshtml.cs is nested under Index.cshtml; site.min.js is not nested.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-basics.3** fileNesting web: site.min.js is nested under site.js too
+  - Do: Set `shinobi.solutionExplorer.fileNesting` to `web`; open Pages and js.
+  - Expect: Index.cshtml.cs under Index.cshtml, site.min.js under site.js.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-basics.4** fileNesting changed while the window runs: the open folders keep their children
+  - Do: With fileNesting `default` open Pages and wwwroot > js; set it to `off`.
+  - Expect: Index.cshtml.cs moves next to Index.cshtml; js still shows site.js, wwwroot css, js and favicon.ico.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-basics.5** Setup: notes, a badly indented C# file, two Extra.cs outside the solution
+  - Do: (Shop.Core/Notes/n1-n5.txt, Shop.Core/Indent.cs; extra/first/Extra.cs and extra/second/Extra.cs next to the workspace folder)
+  - Expect: The files are there.
+- **S-tree-basics.6** .NET: Show Log, then Developer: Set Log Level... > Trace
+  - Do: Run **.NET: Show Log**; then **Developer: Set Log Level...** > Shinobi .NET Studio > **Trace**, click **Refresh**.
+  - Expect: Output > Shinobi .NET Studio with [info] lines, no [debug]/[trace] until Trace adds them.
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+- **S-tree-basics.7** Collapse All; Sync with Active Document by Ctrl+[, S, the toolbar and the palette
+  - Do: Open Pages and Shop.Core.Tests, **Collapse All**; Ctrl+P **BulkDiscount.cs**, **Ctrl+Alt+L**, **Ctrl+[**, **S**; Collapse All, open Index.cshtml.cs, toolbar **Sync with Active Document**; Collapse All, open Worker.cs, **.NET: Sync with Active Document**.
+  - Expect: Collapse All leaves the solution and its top rows; each sync reveals and selects the open file (the nested Index.cshtml.cs too).
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-basics.8** Type-to-find, Home and End in the tree
+  - Do: Open Contoso > src; press **Home**, type **Sh**, press **End**; after a second **Home** and **t**.
+  - Expect: Home focuses Contoso, "Sh" Shop.Api, End the last row, "t" the tests folder.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-basics.9** Add Existing Item copies a file in; the same name again asks to replace it
+  - Do: Right-click **Catalog** > **Add** > **Existing Item...**, pick extra/first/Extra.cs; again with extra/second/Extra.cs: **Cancel**, then once more: **Replace**.
+  - Expect: Extra.cs copied into Catalog; the second asks "A file with the name 'Extra.cs' already exists..."; Cancel keeps the first, Replace overwrites it; one Extra.cs row.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-basics.10** Edit Project File opens the .csproj as text
+  - Do: Right-click **Shop.Core** > **Edit Project File**.
+  - Expect: Shop.Core.csproj opens in the text editor.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-tree-basics.11** Copy Full Path on a folder and on a file
+  - Do: Right-click **Catalog** > **Copy Full Path**; right-click **Product.cs** > **Copy Full Path**.
+  - Expect: The clipboard has the folder's, then the file's full path.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-tree-basics.12** Copy Full Path on Windows: the drive letter in upper case
+  - Do: (Windows) Right-click **Catalog** > **Copy Full Path**.
+  - Expect: The path starts with an upper-case drive letter (C:\...).
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-tree-basics.13** Open in Terminal opens a terminal in the folder
+  - Do: Right-click **Catalog** > **Open in Terminal**; type `pwd`.
+  - Expect: A terminal named Catalog whose working folder is src/Shop.Core/Catalog.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-tree-basics.14** Ctrl+[ in the terminal is Escape, no chord waits
+  - Do: In the Catalog terminal run `cat -v`, press **Ctrl+[**, Enter.
+  - Expect: cat shows ^[; the status bar waits for no second key.
+  - docs: [keyboard-shortcuts.md](../../../docs/keyboard-shortcuts.md)
+- **S-tree-basics.15** Ctrl+[ in a C# editor outdents the line
+  - Do: Open **Indent.cs**, go to line 6 (Ctrl+G), press **Ctrl+[**, save.
+  - Expect: The line is outdented by one level; no chord waits for a second key.
+  - docs: [keyboard-shortcuts.md](../../../docs/keyboard-shortcuts.md)
+- **S-tree-basics.16** Multi-select: Shift+click three files, Delete asks once and moves them to the trash
+  - Do: Open Shop.Core > Notes; click **n1.txt**, Shift+click **n3.txt**; press **Delete**, **Delete**.
+  - Expect: "Delete 3 items? They are moved to the trash."; n1-n3 gone, n4 and n5 stay.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-basics.17** The deleted files are in the trash
+  - Do: (Linux) Look in ~/.local/share/Trash/files.
+  - Expect: n1.txt, n2.txt and n3.txt are there.
+- **S-tree-basics.18** Multi-select: Ctrl+click two files, Cut, Paste on Catalog moves both
+  - Do: Click **n4.txt**, Ctrl+click **n5.txt**, **Ctrl+X**; right-click **Catalog** > **Paste**.
+  - Expect: n4.txt and n5.txt move from Notes into Catalog.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-basics.19** Multi-select: two projects, Build builds both
+  - Do: Ctrl+click **Shop.Web** and **Shop.Worker**; right-click > **Build**.
+  - Expect: Both projects build, one after the other in the task terminal.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-tree-basics.20** Setup: Outer and Inner (a project inside the other's folder) in the solution; Gen folders in Shop.Core and Shop.Worker
+  - Do: (nest/Outer/Outer.csproj and nest/Outer/Inner/Inner.csproj with Foo.cs and Sub/Bar.cs, added to the solution root with `dotnet sln add --in-root`; Gen/G1.cs, Gen/G2.cs; an empty src/Directory.Build.props)
+  - Expect: Outer and Inner show at the solution's top.
+- **S-tree-basics.21** Exclude and Include in a nested project's folder edit the right project; the two Sub rows open on their own
+  - Do: Open Outer > Inner and the Inner project; Exclude **Foo.cs** under Outer > Inner, Include it again (Show All Files); Exclude Foo.cs under the Inner project; open and close the two **Sub** rows.
+  - Expect: Outer.csproj gets and loses `<Compile Remove="Inner\Foo.cs" />`; Inner.csproj gets `<Compile Remove="Foo.cs" />`; each Sub opens and closes on its own.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-basics.22** Directory.Build.props and .targets change the trees of the projects below without a reload
+  - Do: Open Shop.Core and Shop.Worker; add `DefaultItemExcludes Gen\**` to src/Directory.Build.props, take it out; add src/Directory.Build.targets with `<Compile Remove="Gen\**" />`, delete it.
+  - Expect: Both Gen folders go and come back each time.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+
+### Where the Solution Explorer sits, Show All Files, Exclude and Include (S-tree-items)
+
+<a id="s-tree-items"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with the exclude-include files (the side tour ends there).
+
+- **S-tree-items.1** location sidebar (the default): the Solution Explorer in its own container, Endpoints Explorer below it
+  - Do: Press **Ctrl+Alt+L**.
+  - Expect: The Solution Explorer shows its rows in its own container of the side bar; Endpoints Explorer is a section below it.
+  - docs: [solution-explorer.md#moving-the-solution-explorer](../../../docs/solution-explorer.md#moving-the-solution-explorer)
+- **S-tree-items.2** location explorer: Endpoints Explorer moves with it into the Explorer
+  - Do: Set `"shinobi.solutionExplorer.location": "explorer"` in the workspace settings.
+  - Expect: The Solution Explorer and below it Endpoints Explorer are sections of VS Code's Explorer.
+  - docs: [solution-explorer.md#moving-the-solution-explorer](../../../docs/solution-explorer.md#moving-the-solution-explorer)
+- **S-tree-items.3** location sidebar after explorer: back in its own container, Endpoints Explorer too
+  - Do: Set the location to `"sidebar"`.
+  - Expect: The Solution Explorer is back in its own container, no section of VS Code's Explorer; Endpoints Explorer below it.
+  - docs: [solution-explorer.md#moving-the-solution-explorer](../../../docs/solution-explorer.md#moving-the-solution-explorer)
+- **S-tree-items.4** location secondary-sidebar: in the secondary side bar, our activity bar item gone
+  - Do: Set the location to `"secondary-sidebar"`.
+  - Expect: The Solution Explorer and Endpoints Explorer are in the secondary side bar; the activity bar has no Solution Explorer item.
+  - docs: [solution-explorer.md#moving-the-solution-explorer](../../../docs/solution-explorer.md#moving-the-solution-explorer)
+- **S-tree-items.5** location sidebar after secondary-sidebar: back in its own container
+  - Do: Set the location to `"sidebar"` again.
+  - Expect: The Solution Explorer is back in its own container of the side bar, Endpoints Explorer below it.
+  - docs: [solution-explorer.md#moving-the-solution-explorer](../../../docs/solution-explorer.md#moving-the-solution-explorer)
+- **S-tree-items.6** A narrow side bar: the toolbar stays one line, the buttons that do not fit are in its ... menu and work there (#141)
+  - Do: Drag the side bar to its minimum width; use **Preview Selected Items**, **Collapse All** and **Show All Files** from the toolbar's **...** menu; widen it to about 260 px, then wide.
+  - Expect: The toolbar stays one line; the buttons that do not fit move into the ... menu (Preview Selected Items first) and work from there; wide, every button is back in the row.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-items.7** Show All Files: a click presses it, a second click hides the removed files again; a linked file shows under Links
+  - Do: Add `<Compile Remove="Old/**" />` and a linked `..\Shared\x.cs` (Link `Links/x.cs`) to Shop.Core; expand **Shop.Core**; click **Show All Files** twice.
+  - Expect: Links shows; the button reads pressed after the first click, and after the second Old is hidden again.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.8** The linked file's link badge sits beside its name, not over it
+  - Do: Expand **Links**.
+  - Expect: x.cs has a link badge beside its name.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.9** Show All Files is remembered for the solution over a reload of the window
+  - Do: Click **Show All Files**; run **Developer: Reload Window**; expand **Shop.Core**.
+  - Expect: After the reload the button is still pressed and Old still shows greyed out.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.10** Show All Files is per solution: another solution opened with Open Solution... starts without it
+  - Do: Add Other.slnx (Shop.Core only) to the folder; **.NET: Open Solution...** > Other.slnx; then Contoso.slnx again.
+  - Expect: Show All Files is unpressed for Other and pressed again for Contoso.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.11** Clean-up: Show All Files off, Shop.Core as in the sample, Other.slnx gone
+  - Do: (Show All Files off; the files of the Show All Files part deleted, Shop.Core.csproj put back)
+  - Expect: Contoso as the sample, Show All Files unpressed.
+- **S-tree-items.12** Exclude/Include setup: Shop.Core with excluded, linked, explicit and block-form items; three more projects
+  - Do: Write the files of the Exclude/Include part (Shop.Core: Exclude/, Skipped/, Big/ (210 files), Linked.cs, Explicit.cs, FromTargets.cs, Block.cs; Shop.Web/Pages/Legacy; the projects Tools, Legacy (old style) and NewConsole) and add the three projects to the solution; expand **Shop.Core** > **Exclude**.
+  - Expect: The tree shows A.cs under Exclude.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.13** Exclude on a file keeps the rest of the project file; with Show All Files it shows greyed out; Include puts it back
+  - Do: Right-click **A.cs** > **Exclude From Project**; **Show All Files**; right-click **A.cs** > **Include In Project**.
+  - Expect: The Remove is written with the other lines kept; A.cs shows greyed out; Include gives the file as before.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.14** Exclude on a folder writes Remove="Exclude\**" (Compile and None); Include deletes them
+  - Do: Right-click **Exclude** > **Exclude From Project**, then > **Include In Project**.
+  - Expect: Compile and None Remove="Exclude\**" are written, then gone again.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.15** Include on a file DefaultItemExcludes leaves out writes an Include item
+  - Do: Expand **Skipped**; right-click **B.cs** > **Include In Project**.
+  - Expect: `<Compile Include="Skipped\B.cs" />` is written.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.16** No Exclude or Include on linked files, an empty folder, a folder of linked files, an old-style project
+  - Do: Open the context menus of **Linked.cs**, **Empty**, **Linked** and the old-style project's **Class1.cs**.
+  - Expect: None of them offers Exclude From Project (nor Include In Project for the files).
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.17** The project decides it elsewhere: Directory.Build.targets (a warning) and an explicit Include (the Remove after it)
+  - Do: Right-click **FromTargets.cs** > **Exclude From Project**; right-click **Explicit.cs** > **Exclude From Project**.
+  - Expect: Both get a Remove; the first warns that other items decide it; Explicit.cs shows greyed out.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.18** A block-form Remove: Include deletes it and its empty ItemGroup; Exclude writes one self-closing Remove
+  - Do: Right-click **Block.cs** > **Include In Project**, then > **Exclude From Project**.
+  - Expect: Block.cs starts greyed out; Include leaves no trace of it; Exclude writes `<Compile Remove="Block.cs" />` once.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.19** Include on a folder of 210 files asks first; Cancel writes nothing; Include skips .git, .vs, node_modules, bin, obj, .user
+  - Do: Right-click **Big** > **Include In Project**, **Cancel**; again, **Include**.
+  - Expect: "Include 210 files?"; Cancel leaves the project file; Include writes 210 Compile items and none for the tool folders.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.20** Include picks the item type (Content, Compile, EmbeddedResource, None); the Razor page answers; a console project gets None
+  - Do: Look at **Tools**' menu; right-click **Shop.Web/Pages/Legacy** > **Include In Project**; run Shop.Web and open /Legacy/Hello; right-click **NewConsole/Legacy** > **Include In Project**.
+  - Expect: The nested project folder has no Exclude; Hello.cshtml and data.json become Content (publish/output copy), the .cs Compile, the .resx EmbeddedResource, notes.txt None; the page answers; in NewConsole the .cshtml is None.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+- **S-tree-items.21** Excluding Index.cshtml.cs under Index.cshtml writes its Remove only and leaves the parent alone
+  - Do: Expand **Shop.Web** > **Pages** > **Index.cshtml**; right-click **Index.cshtml.cs** > **Exclude From Project**.
+  - Expect: Index.cshtml.cs is still nested under Index.cshtml; its Remove is written; Index.cshtml is not greyed out.
+  - docs: [solution-explorer.md#show-all-files](../../../docs/solution-explorer.md#show-all-files)
+
+### Solution Explorer menus, drops and linked files (S-tree-menus)
+
+<a id="s-tree-menus"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso as the sample (each step is a detour).
+
+- **S-tree-menus.1** Dependencies: frameworks, projects dropped onto Dependencies, a FrameworkReference written from outside
+  - Do: Add the libraries Old (net8.0) and Shop.Extra to the solution; open **Shop.Core** and **Shop.Web** > **Dependencies** > **Frameworks**; drag **Shop.Generators** onto Shop.Web's **Dependencies** (twice), **Shop.Web** onto Shop.Core's, **Shop.Extra** onto **Projects**, **Shop.Core** onto Old's; write a FrameworkReference into Shop.Core.csproj.
+  - Expect: The framework references show; a drop adds a ProjectReference with the link pointer, again says already referenced, a cycle and an older framework are refused; Microsoft.WindowsDesktop.App shows under Frameworks without a reload.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-menus.2** Menu entries on the .slnx: Existing Project, solution folders, solution items, assembly references, restore, load, copy and paste
+  - Do: With extra/Shop.Extra and lib/Legacy on disk: **tests** > **Add** > **Existing Project...** (Shop.Extra), the same again on the solution; **Add** > **New Solution Folder** "tools", rename it, **Cut** Shop.Extra and **Paste** it there, **Remove** the folder; rename README.md; Shop.Worker > **Dependencies** > **Add Assembly Reference...** (Legacy.dll, twice); **Restore Dependencies** on Shop.Core.Tests; unload Shop.Generators and Shop.Core, **Load Entire Dependency Tree** on Shop.Web; Ctrl+C/Ctrl+V of folders and files.
+  - Expect: Each edit lands in the .slnx or the project file and the tree; the duplicates are refused; a folder is not pasted into itself (#122); the key acts on the row just clicked (#121).
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-menus.3** A linked file: Remove Link, Delete, several selected, linked by two projects
+  - Do: Link ..\Shared\Shared.cs into Shop.Core as Linked\Shared.cs; right-click it > **Remove Link**; link it back, **Delete** > **Remove Link**; again, the Delete key > **Delete**; select it and PriceCalculator.cs, Delete, Escape; link it into Shop.Worker too, Delete > **Remove Link**.
+  - Expect: Remove Link takes the line out and leaves the file; Delete asks with the real path and the buttons Remove Link and Delete, Delete moves it to the trash; the question names the linked file; with two projects Remove Link asks which.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-menus.4** A linked file's build warning marks it, its folder and its project; the xUnit v2 project hides the package's links
+  - Do: Link ..\Shared\Util.cs (with a #warning) into Shop.Worker as Helpers\Util.cs; **Ctrl+Shift+B**; collapse **Helpers**; open **Shop.Core.XUnit2Tests**.
+  - Expect: Util.cs, Helpers (also collapsed) and Shop.Worker carry the warning marker; Shop.Core.XUnit2Tests lists no xunit.abstractions.dll or testadapter dll.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-menus.5** The solution-file entries again on a .sln
+  - Do: Replace Contoso.slnx with a Contoso.sln of the same projects; repeat the Existing Project, solution folder and solution item steps of S-tree-menus.2 (README.md added first with **Add** > **Existing Item...**).
+  - Expect: The same results in the .sln, which keeps its CRLF line ends; `dotnet sln list` reads the nine projects.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+
+### Project menus and tree basics (S-tree-port)
+
+<a id="s-tree-port"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with the port-tree-basics files, the tree on Core.slnx.
+
+- **S-tree-port.1** [slnx] Add Solution Folder or Rename to a name the folder next to it has: an error, the file unchanged; under another parent it works
+  - Do: (slnx) Right-click **Contoso** > **Add** > **New Solution Folder** "src", then "SRC"; rename **tests** to "src"; right-click **tests** > **Add** > **New Solution Folder** "src".
+  - Expect: The first three show an error and leave the solution file alone; tests/src is made.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-port.2** [slnx] Unload Project greys Shop.Worker out; Build on the solution skips it
+  - Do: (slnx) Right-click **Shop.Worker** > **Unload Project**; right-click **Contoso** > **Build**.
+  - Expect: Shop.Worker (unloaded), greyed out, without children; its menu offers Reload Project and no Build; the build makes every output but Shop.Worker's.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.3** [slnx] After Reload Window Shop.Worker is still unloaded; Reload Project brings it back
+  - Do: (slnx) **Developer: Reload Window**; right-click **Shop.Worker (unloaded)** > **Reload Project**.
+  - Expect: Still unloaded after the reload; Reload Project brings it back with its children.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.4** The workspace as a .sln (Contoso.sln instead of Contoso.slnx)
+  - Do: Replace Contoso.slnx with a Contoso.sln of the same projects; **Developer: Reload Window**.
+  - Expect: The tree shows Contoso from the .sln.
+- **S-tree-port.5** [sln] Add Solution Folder or Rename to a name the folder next to it has: an error, the file unchanged; under another parent it works
+  - Do: (sln) Right-click **Contoso** > **Add** > **New Solution Folder** "src", then "SRC"; rename **tests** to "src"; right-click **tests** > **Add** > **New Solution Folder** "src".
+  - Expect: The first three show an error and leave the solution file alone; tests/src is made.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-port.6** [sln] Unload Project greys Shop.Worker out; Build on the solution skips it
+  - Do: (sln) Right-click **Shop.Worker** > **Unload Project**; right-click **Contoso** > **Build**.
+  - Expect: Shop.Worker (unloaded), greyed out, without children; its menu offers Reload Project and no Build; the build makes every output but Shop.Worker's.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.7** [sln] After Reload Window Shop.Worker is still unloaded; Reload Project brings it back
+  - Do: (sln) **Developer: Reload Window**; right-click **Shop.Worker (unloaded)** > **Reload Project**.
+  - Expect: Still unloaded after the reload; Reload Project brings it back with its children.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.8** Back to Contoso.slnx
+  - Do: Delete Contoso.sln, put Contoso.slnx back; **Developer: Reload Window**.
+  - Expect: The tree shows Contoso from the .slnx.
+- **S-tree-port.9** Two new projects (NewConsole, NewWeb without launch settings) in src; Shop.Web answers /greeting from its configuration
+  - Do: `dotnet new console -n NewConsole`, `dotnet new web -n NewWeb` (its Properties folder deleted), both added to src in Contoso.slnx; Shop.Web maps /greeting to the configuration value Greeting.
+  - Expect: NewConsole and NewWeb show in src.
+- **S-tree-port.10** Pack only on the library: the message names the .nupkg; IsPackable false warns
+  - Do: Right-click the projects and look for **Pack**; right-click **Shop.Core** > **Pack**; set `<IsPackable>false</IsPackable>`, **Pack** again.
+  - Expect: Pack is only on Shop.Core; the message names the .nupkg with Reveal in Explorer and Copy Path; with IsPackable false it warns.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.11** Open Launch Settings: Shop.Web's file; new ones for NewConsole and NewWeb; Set as Startup Project offers them
+  - Do: Right-click **Shop.Web** > **Open Launch Settings**, then **NewConsole** and **NewWeb**; right-click **NewWeb** > **Set as Startup Project**.
+  - Expect: Not offered on Shop.Core and the tests; Shop.Web's launchSettings.json opens; NewConsole gets a profile named after it, NewWeb http and https, which Set as Startup Project offers.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.12** Manage User Secrets: <UserSecretsId>, an empty secrets.json in HOME; a value reaches the app; the second time the same
+  - Do: Right-click **Shop.Web** > **Manage User Secrets**; write `{ "Greeting": "hi" }`, run Shop.Web in Development and ask /greeting; **Manage User Secrets** again.
+  - Expect: The project gets a UserSecretsId, secrets.json opens empty; the app answers hi; the second time keeps the id and the file.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.13** Clean-up: the workspace as after the .slnx came back (NewConsole, NewWeb and the edits gone)
+  - Do: (the workspace as before the Pack steps)
+  - Expect: No NewConsole or NewWeb; Contoso.slnx, Shop.Core and Shop.Web as in the sample.
+- **S-tree-port.14** The tree-basics workspace: a missing project (Gone), a missing file (Deleted.cs), Shop.Shared referenced by Shop.Core, notes.txt
+  - Do: Add `src/Gone/Gone.csproj` (no such file) to Contoso.slnx; `<Compile Include="Deleted.cs" />`, a package and a reference to a new Shop.Shared in Shop.Core.csproj; `notes.txt` in Shop.Core; restore Shop.Web; expand **src** and **tests**.
+  - Expect: The tree shows Gone (unavailable).
+- **S-tree-port.15** Project icons by kind: web a globe, test a beaker, a library the code icon
+  - Do: Look at the project rows.
+  - Expect: Shop.Web: a globe; Shop.Core.Tests: a beaker; Shop.Core: the code icon.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.16** Dependencies > Projects > Shop.Core of Shop.Web shows the package and the project Shop.Core brings
+  - Do: Expand **Shop.Web** > **Dependencies** > **Projects** > **Shop.Core**.
+  - Expect: SQLitePCLRaw.core (with its version) and Shop.Shared.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.17** A project whose file is missing: "Gone (unavailable)" with only Remove from Solution and Copy Full Path
+  - Do: Right-click **Gone (unavailable)**.
+  - Expect: Its menu: Remove from Solution, Copy Full Path.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.18** A Compile item whose file is missing: Deleted.cs with a warning badge; Remove from Project takes it out
+  - Do: Expand **Shop.Core**; right-click **Deleted.cs** > **Remove from Project**.
+  - Expect: Deleted.cs with a warning badge, its menu Remove from Project and Copy Full Path; afterwards it is out of the project file and the tree.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.19** Rename by case only: notes.txt to NOTES.txt
+  - Do: Rename **notes.txt** to "NOTES.txt".
+  - Expect: Renamed, without an "already exists" or other error.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.20** Shop.Web starts with Dependencies, Properties, wwwroot (a globe), then its folders A-Z
+  - Do: Expand **Shop.Web**.
+  - Expect: Dependencies, Properties, wwwroot (a globe), Data, Migrations, Models, Pages.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.21** Preview Selected Items: a click shows the file in a preview tab, the focus stays in the tree; turned off, a click opens nothing
+  - Do: Click **Privacy.cshtml**; click **Preview Selected Items** in the toolbar, click **Error.cshtml**; the button again.
+  - Expect: Privacy.cshtml in an italic preview tab, the keyboard focus in the tree; turned off, Error.cshtml does not open.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.22** Ctrl+C, Ctrl+V on Index.cshtml makes "Index - Copy.cshtml" next to it, without a question
+  - Do: Select **Index.cshtml**, **Ctrl+C**, **Ctrl+V**.
+  - Expect: "Index - Copy.cshtml" next to it; no question about replacing.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-port.23** Ctrl+Shift+A on a project opens Add New Item
+  - Do: Select **Shop.Core**, press **Ctrl+Shift+A**.
+  - Expect: The Add New Item wizard opens.
+  - docs: [keyboard-shortcuts.md](../../../docs/keyboard-shortcuts.md)
+- **S-tree-port.24** Shift+Alt+A on a project opens the file picker of Add Existing Item
+  - Do: Select **Shop.Core**, press **Shift+Alt+A**.
+  - Expect: The file picker of Add Existing Item.
+  - docs: [keyboard-shortcuts.md](../../../docs/keyboard-shortcuts.md)
+- **S-tree-port.25** Add Existing Item As Link: a Compile item with a Link, the file stays, the tree shows it with the link badge
+  - Do: Right-click **Shop.Core** > **Add** > **Existing Item As Link...**, pick `shared/Version.cs`.
+  - Expect: Shop.Core.csproj gets `<Compile Include="..\..\shared\Version.cs" Link="Version.cs" />`; no copy; Version.cs in Shop.Core with the link badge.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.26** Refresh runs; the tree still shows the project with a file added outside VS Code
+  - Do: Add `Catalog/Refreshed.cs` to Shop.Core outside VS Code; click **Refresh**; expand **Catalog**.
+  - Expect: Refreshed.cs shows; no error message.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.27** Cut and Paste of a project: Ctrl+X / Ctrl+V into tests, the context menu back into src
+  - Do: Select **Shop.Worker**, **Ctrl+X**, select **tests**, **Ctrl+V**; right-click **Shop.Worker** > **Cut**, right-click **src** > **Paste**.
+  - Expect: Contoso.slnx has Shop.Worker in /tests/, then in /src/ again.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-port.28** Open in Solution Explorer on Core.slnx in VS Code's Explorer switches the tree to it
+  - Do: Add `Core.slnx` with Shop.Core; in the Explorer right-click **Core.slnx** > **Open in Solution Explorer**.
+  - Expect: The tree shows Core with its one project.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+
+### Solution Explorer review fixes: tracking, hover, names, references, Delete (S-tree-review)
+
+<a id="s-tree-review"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso with the projects App, Core and MyCore added under refs (references partly removed).
+
+- **S-tree-review.1** trackActiveItem off (the default): opening a file leaves the tree alone
+  - Do: Open **src/Shop.Web/Program.cs** with Quick Open.
+  - Expect: No row of the Solution Explorer is selected.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-tree-review.2** trackActiveItem on: the tree follows the editor without taking the focus; Ctrl+Alt+L focuses it
+  - Do: Set `shinobi.solutionExplorer.trackActiveItem` to true; open **Shop.Web/Program.cs**, then **Index.cshtml.cs**; press **Ctrl+Alt+L**.
+  - Expect: Each file is selected in the tree (Index.cshtml.cs revealed under Index.cshtml) while the editor keeps the focus; Ctrl+Alt+L moves the focus to the tree.
+  - docs: [settings.md](../../../docs/settings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-review.3** The hover highlight follows the mouse, leaves with it and after a drop
+  - Do: Expand **Shop.Web**; move the mouse over **Pages**, **wwwroot**, onto the activity bar, below the last row; drag **appsettings.json** onto **wwwroot**; move the mouse again.
+  - Expect: The row under the mouse is highlighted; nothing when the mouse is off the rows and right after the drop; the highlight returns when the mouse moves.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-review.4** The real X pointer: the highlight goes when the pointer moves onto the Options tab
+  - Do: Open **.NET: Options...**; move the mouse over **Pages**, **wwwroot**, straight onto the Options tab, back onto **Pages**.
+  - Expect: The row under the pointer is highlighted; the highlight goes on the Options tab and returns on a row.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-review.5** Side.sln: a solution item written with a backslash; Delete of a project next to the solution and of one in its own folder
+  - Do: Write Side.sln next to Contoso.slnx (Side.csproj beside it, Lib/Lib.csproj, the solution item `docs\readme.md`); **.NET: Open Solution...** > Side; open and **Remove from Solution** readme.md; **Delete** the project Side, then Lib; open Contoso again.
+  - Expect: readme.md shows, opens and leaves the .sln (the file stays); Delete of Side says only the project file goes to the trash (the folder holds the solution) and leaves Side.sln and Program.cs; Delete of Lib moves its folder to the trash.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-tree-review.6** Contoso gets a solution folder refs with App, Core and MyCore, and Shop.Generators compiles files in build, packages and coverage
+  - Do: Add the projects App (references to Core and MyCore, two assemblies, two packages, comments and CRLF), Core and MyCore to Contoso.slnx under `/refs/`; add build/, packages/ and coverage/ with a C# file each to Shop.Generators.
+  - Expect: The tree shows refs with App, Core and MyCore.
+- **S-tree-review.7** Add File... and Add Folder... with an existing name: "already exists", nothing changes
+  - Do: Right-click **Orders** > **Add** > **New File**, type **Order.cs**; right-click **Shop.Core** > **Add** > **New Folder**, type **Pricing**.
+  - Expect: Each time "... already exists"; Order.cs keeps its content; no row left over.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-review.8** Add File... and Add Folder... refuse names with /, \, .., :, *, a trailing dot or CON
+  - Do: On **Orders**: **Add** > **New File** and **New Folder** with `a/b`, `a\b`, `..`, `a:b`, `a*b`, `a.`, `CON`.
+  - Expect: Each is refused with its reason ("Cannot create ..."); nothing changes on disk.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-review.9** Rename refuses the same names for a file, a folder, a project and a solution item
+  - Do: Rename **Order.cs**, **Orders**, **Shop.Worker** and **README.md** to each of those names.
+  - Expect: Each is refused with its reason ("Cannot rename to ..."); nothing changes on disk or in Contoso.slnx.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-review.10** Remove of App's references: only the exact one goes, the file's comments, blank lines and CRLF stay
+  - Do: Expand **refs** > **App** > **Dependencies**: **Remove** the project reference Core; the assembly Legacy (1.2.0.0); MyCore and MyLegacy selected together; the package Humanizer.Core.
+  - Expect: One question each (one for the two); only the named reference leaves App.csproj (MyCore stays after Core goes, Humanizer.Core.de stays), the rest of the file byte for byte.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-review.11** Shop.Generators shows its folders build, packages and coverage, which hold compiled files
+  - Do: Expand **Shop.Generators**, then **build**, **packages** and **coverage**.
+  - Expect: Each folder shows with its C# file.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-tree-review.12** dotnet sln add / remove from a shell: the tree follows, open folders stay open
+  - Do: With **Shop.Core** > **Orders** open, run `dotnet sln Contoso.slnx add --solution-folder src src/Added/Added.csproj`, expand **Added**; then `dotnet sln Contoso.slnx remove src/Added/Added.csproj`.
+  - Expect: Added shows with its file and goes again; Orders stays open throughout.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+
+### Tabs follow Open Solution... (S-tree-solutions)
+
+<a id="s-tree-solutions"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Other.slnx open in the Solution Explorer, Contoso.slnx with a configuration OldOne, Other.slnx with NewOne.
+
+- **S-tree-solutions.1** Configuration Manager and Configure Startup Projects open on Contoso
+  - Do: Add `Other.slnx` (Shop.Core only) next to Contoso.slnx; run **.NET: Configuration Manager...** and **.NET: Configure Startup Projects...**.
+  - Expect: The Configuration Manager's grid lists Shop.Web; the startup projects tab shows the single and multiple startup choices.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-tree-solutions.2** .NET: Open Solution... Other: the tree and both tabs switch to Other
+  - Do: Run **.NET: Open Solution...** and pick **Other.slnx**.
+  - Expect: The Solution Explorer shows Other; the Configuration Manager's grid lists only Shop.Core; the startup projects tab no longer lists Contoso's projects.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
+- **S-tree-solutions.3** Edit Configurations... lists Other's configurations; an edit of Other.slnx shows, one of Contoso.slnx does not
+  - Do: Back on the Configuration Manager tab, click **Edit Configurations...**; add a configuration OldOne to Contoso.slnx and NewOne to Other.slnx outside VS Code.
+  - Expect: The list shows Debug and Release; NewOne appears in it, OldOne never does.
+  - docs: [configuration-manager.md](../../../docs/configuration-manager.md)
 
 ## Not in the chain yet
 
