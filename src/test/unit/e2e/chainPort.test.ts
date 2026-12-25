@@ -89,13 +89,13 @@ describe('chain:port', () => {
             fs.writeFileSync(join(dir, 'check-fake.mjs'), ${JSON.stringify(CHECK)});
             fs.writeFileSync(join(dir, 'expect.mjs'), ${JSON.stringify(EXPECT_MJS)});
             const p = P.portCheck(fs.readFileSync(join(dir, 'check-fake.mjs'), 'utf8'), { file: 'check-fake.mjs', chapter: 'S-fake', first: 1, shared: I.sharedWrappers(dir) });
-            // a stand-in for steps-lib.mjs's recorded(): the module imports ../steps-lib.mjs
+            // the module imports ../steps-lib.mjs: its recorded() as steps-lib.mjs has it (the validation prefixes the step's ID)
             fs.mkdirSync(join(dir, 'chain/side'), { recursive: true });
-            fs.writeFileSync(join(dir, 'chain/steps-lib.mjs'), 'export const recorded = slugs => slugs.map(slug => ({ id: slug, check: async () => ({ ok: true }) }));\\n');
+            fs.writeFileSync(join(dir, 'chain/steps-lib.mjs'), 'export const recorded = slugs => slugs.map(slug => ({ id: slug, recorded: true, check: async ctx => ctx.recorded(slug) }));\\n');
             fs.writeFileSync(join(dir, 'chain/side/fake.mjs'), p.module);
             const chapter = (await import(pathToFileURL(join(dir, 'chain/side/fake.mjs')).href)).default;
-            for (const step of chapter.steps) for (const e of step.expect) if (!e.id.includes('/')) e.id = step.id + '/' + e.id;
-            return scenario.validateScenario([{ file: 'side/fake.mjs', chapter }]).errors;`);
+            const v = scenario.validateScenario([{ file: 'side/fake.mjs', chapter }]);
+            return [...v.errors, ...v.chapters[0].steps.flatMap(s => s.expect.filter(e => !e.id.startsWith(s.id + '/')).map(e => 'not prefixed: ' + e.id))];`);
         expect(r).toEqual([]);
     });
 
