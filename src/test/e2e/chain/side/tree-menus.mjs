@@ -409,7 +409,7 @@ async function linkedFiles(ctx) {
         await ctx.L.expandPath(win, tree, ['Linked']);
         const sharedRow = (await ctx.L.rowsNamed(tree, 'Shared.cs'))[0].locator;
         await sharedRow.click();
-        await ctx.waitFor(async () => /\bselected\b/.test(await sharedRow.getAttribute('class').catch(() => '')), 10, 200);
+        await ctx.waitFor(async () => /\bselected\b/.test(await sharedRow.getAttribute('class', { timeout: 2000 }).catch(() => '')), 10, 200);
         await win.keyboard.press('Delete');
         const viaKey = await ctx.L.modal(win);
         check('delete-key-asks', !!viaKey && /Delete the linked file 'Shared\.cs'\?/.test(viaKey.text), viaKey?.text);
@@ -424,7 +424,7 @@ async function linkedFiles(ctx) {
         await ctx.L.settle(win, tree);
         const sharedRow = (await ctx.L.rowsNamed(tree, 'Shared.cs'))[0].locator;
         await sharedRow.click();
-        await ctx.waitFor(async () => /\bselected\b/.test(await sharedRow.getAttribute('class').catch(() => '')), 10, 200);
+        await ctx.waitFor(async () => /\bselected\b/.test(await sharedRow.getAttribute('class', { timeout: 2000 }).catch(() => '')), 10, 200);
         const other = tree.locator('.tree-node').filter({ has: tree.locator('xpath=.//*[normalize-space(.)="PriceCalculator.cs"]') }).first();
         await win.keyboard.down('ControlOrMeta');
         await other.click();
