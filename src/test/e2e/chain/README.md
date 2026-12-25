@@ -19,7 +19,7 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 
 | Variable | What it does |
 |---|---|
-| `CHAPTERS=2-4,S-chinese` | which chapters, in that order (default: every main chapter from 1; chapter 0 only when asked or when it is the only one) |
+| `CHAPTERS=2-4,S-chinese` | which chapters, in that order (default: every main chapter from 1; chapter 0 only when asked or when it is the only one). A lane name of `lanes.json` (`start`, `web`, `side`) stands for that lane's chapters; a number or range is always chapters (`3-10` is 3 to 10, not the lane `3-10`). A name that is neither ends the run with exit 1 and the valid names |
 | `START=3` | from chapter 3 on: restores `checkpoint-2` from `CHAIN_CHECKPOINTS`, or runs chapters 1-2 first when no tarball is saved |
 | `CAPTURE=compare` | steps with `capture` also write their image below `CHAIN_CAPTURE_DIR` (default `<out>/capture`) and diff it with the committed one (see "Captures") |
 | `CAPTURE=1` | the release run: the images replace the committed ones in `docs/images` and `site/assets/images` (diffed first) |
@@ -45,8 +45,12 @@ lane makes chapter 2 itself first. Every other lane runs on the SDK's framework 
 screen is 1920x1080 (at 1024x768 the Solution Explorer's toolbar hides buttons the steps click). Each lane keeps `CHAIN_OUT` as the
 artifact `chain-<os>-<lane>`; a last job lists the failed assertions per lane and runs `chain:status` over all summaries. By hand
 (`workflow_dispatch`, or from a branch before the file is on master: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
-os=windows-latest`) it runs the lanes for one system, or with `chapters` (`checks=chain:3,7`) one job with those. DEVELOPER.md, "CI",
-has the rest.
+os=windows-latest`) it runs the lanes for one system, or with `chapters` (`checks=chain:3,7`, `checks=chain:web`, or several entries
+`checks="chain:start chain:7"`, joined) one job with those. DEVELOPER.md, "CI", has the rest.
+
+A run of nothing is no pass: CHAPTERS with a name that is no chapter and no lane fails the plan job (and `run.mjs`) with the valid
+names, `chain` mixed with check files in `checks` fails the list job, and a run in which no assertion passed, failed or showed its known
+issue (`nothingRan` in `summary.json`) exits 1.
 
 The output has one line per event: `CHAPTER`, `STEP`, `PASS`/`FAIL`/`NOT RUN` per assertion, `RESET`, `RESTART`, `RESTORE`,
 `CHECKPOINT`, then `SUMMARY` and the path of `summary.json` (step, assertion, result, seconds, detail, screenshot). The exit code is 1

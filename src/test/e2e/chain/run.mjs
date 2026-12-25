@@ -1,7 +1,8 @@
 // The chain: one VS Code per run working through the chapters of scenario/ (and side/), each continuing from the state the one before
 // left. See README.md in this folder. Run it in its own display: `PW_DISPLAY=91 PW_BUDGET=60 ./run.sh chain/run.mjs` from src/test/e2e.
 //
-//   CHAPTERS=2-4,S-chinese  which chapters (default: every main chapter from 1; chapter 0, the smoke chapter, only when asked or alone)
+//   CHAPTERS=2-4,S-chinese  which chapters (default: every main chapter from 1; chapter 0, the smoke chapter, only when asked or alone);
+//                           lane names of lanes.json (web, start) stand for their chapters; an unknown name ends the run (exit 1)
 //   START=3                 from chapter 3 on: restores checkpoint-2 from CHAIN_CHECKPOINTS, or runs the chapters before it first
 //   CAPTURE=compare         steps with `capture` write their image below CHAIN_CAPTURE_DIR (default <out>/capture), diffed with the committed one
 //   CAPTURE=1               the release run: the images replace docs/images and site/assets/images (diffed first); both modes: window
@@ -16,7 +17,7 @@
 //   CHAIN_SCENARIO_DIR      another folder with scenario/ and side/ (default this one)
 //   UNTIL=4.7               stop after that step (passed or not; no checkpoint of its chapter is saved): work on one step
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const L = await import('../lib.mjs');
@@ -58,7 +59,17 @@ if (recordVideo) {
     const problems = tourProblems(TOUR_VIDEO, chapters.flatMap(c => c.steps.map(s => s.id)));
     if (problems.length) throw new Error(`the tour video's list:\n${problems.join('\n')}`);
 }
-const plan = planRun(chapters, { chapters: process.env.CHAPTERS ?? (recordVideo ? videoChapters(TOUR_VIDEO, chapters) : undefined), start: process.env.START, hasCheckpoint: id => existsSync(tarballOf(id)) });
+// CHAPTERS: chapter IDs, ranges and lane names of lanes.json (expanded to their chapters); a name that is none of them ends the run
+const { expandChapters, selectionError } = await import('./lanes.mjs');
+const lanesConfig = existsSync(join(import.meta.dirname, 'lanes.json')) ? JSON.parse(readFileSync(join(import.meta.dirname, 'lanes.json'), 'utf8')) : undefined;
+let asked = process.env.CHAPTERS?.trim() ? process.env.CHAPTERS : undefined;
+if (asked !== undefined) {
+    const chapterIds = chapters.map(c => c.id);
+    const expanded = expandChapters(asked, lanesConfig, chapterIds);
+    if (expanded.unknown.length) { console.log(`FAIL  ${selectionError(expanded.unknown, lanesConfig, chapterIds)}`); process.exit(1); }
+    asked = expanded.chapters;
+}
+const plan = planRun(chapters, { chapters: asked ?? (recordVideo ? videoChapters(TOUR_VIDEO, chapters) : undefined), start: process.env.START, hasCheckpoint: id => existsSync(tarballOf(id)) });
 const out = process.env.CHAIN_OUT ?? mkdtempSync(join(L.tempRoot, 'shinobi-chain-out-'));
 mkdirSync(out, { recursive: true });
 const mode = captureMode(process.env);
@@ -84,6 +95,7 @@ const sequence = [...plan.prefix, ...plan.run];
 const until = process.env.UNTIL || undefined;
 const untilError = untilProblem(sequence, until);
 if (untilError) { console.log(`FAIL  ${untilError}`); process.exit(1); }
+if (!plan.run.length) { console.log(`FAIL  no chapter to run (CHAPTERS=${process.env.CHAPTERS ?? ''}${process.env.START ? `, START=${process.env.START}` : ''})`); process.exit(1); }
 const missing = needsChecker();
 console.log(`CHAIN ${sequence.map(({ chapter }) => chapter.id).join(', ') || '(nothing to run)'}${plan.prefix.length ? ` (${plan.prefix.map(p => p.chapter.id).join(', ')} first: no saved checkpoint for the start)` : ''}${plan.restore !== null ? `, from the saved checkpoint-${plan.restore}` : ''}; output ${out}`);
 
@@ -243,6 +255,7 @@ writeFileSync(join(out, 'summary.json'), JSON.stringify({
 }, null, 2));
 console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${summary.counts.xfail} known issues (XFAIL), ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
 for (const line of summary.lines.filter(l => !l.startsWith('PASS'))) console.log(line);
+if (summary.json.nothingRan) console.log('FAIL  nothing ran: no assertion passed or failed (every step not run on this machine, or none planned)');
 if (captures.on) {
     console.log(`\nCAPTURES ${captures.report.length} image(s), ${changed.length} to look at (CHANGED, NEW, FAILED)`);
     for (const entry of captures.report) console.log(captureLine(entry));

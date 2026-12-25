@@ -270,6 +270,14 @@ describe('chain runner: summary', () => {
         expect(r.json.results[1]).toMatchObject({ step: '6.4', assertion: '6.4/covered-lines', result: 'fail', seconds: 3 });
     });
 
+    it('exit code 1 when nothing ran: no result at all, or every assertion not run', async () => {
+        const r = await run(`const none = summary.summarize([], { started: 0, ended: 1000 });
+            const skipped = summary.summarize([{ step: '0.1', assertion: '0.1/run', title: 't', result: 'not-run', detail: 'only on windows' }], { started: 0, ended: 1000 });
+            const known = summary.summarize([{ step: '0.1', assertion: '0.1/x', title: 't', result: 'xfail', detail: '#1' }], { started: 0, ended: 1000 });
+            return [none.exitCode, none.json.nothingRan, skipped.exitCode, known.exitCode, known.json.nothingRan];`);
+        expect(r).toEqual([1, true, 1, 0, false]);
+    });
+
     it('exit code 0 when all passed, also with notes about restarts', async () => {
         const r = await run(`const s = summary.summarize([{ step: '0.1', assertion: '0.1/run', title: 't', result: 'pass', seconds: 1 }], { started: 0, ended: 1000, events: [{ type: 'restart', step: '0.6', reason: 'hang' }] });
             return { exitCode: s.exitCode, events: s.json.events };`);

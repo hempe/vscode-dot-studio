@@ -19,7 +19,7 @@ on:
         options: [ubuntu-latest, windows-latest, macos-latest]
         default: ubuntu-latest
       chapters:
-        description: 'CHAPTERS for one job (empty: the lanes of chain/lanes.json, every main chapter and side tour)'
+        description: 'CHAPTERS for one job: chapter IDs, ranges, S-<side tour> or lane names of chain/lanes.json, comma-separated; an unknown name fails (empty: the lanes of chain/lanes.json, every main chapter and side tour)'
         required: false
         default: ''
       budget:
