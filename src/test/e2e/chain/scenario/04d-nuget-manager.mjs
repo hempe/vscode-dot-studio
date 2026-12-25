@@ -287,7 +287,7 @@ export default {
             expect: recorded(['the-list-is-longer-than-its-box', 'the-mouse-wheel-scrolls-the-list-the-page-stays']),
         },
         {
-            id: '4.33', title: 'Install and Uninstall on Browse follow the ticked projects (#150); no content security policy error while the tree and the manager are used', budget: 360,
+            id: '4.33', title: 'Install and Uninstall on Browse follow the ticked projects (#150); no content security policy error while the tree and the manager are used', budget: 540,
             tour: {
                 do: 'Search **Humanizer.Core** on **Browse**, tick **Shop.Core**, **Install**; tick **Shop.Worker** too.',
                 expect: 'Before: Install on, Uninstall off; installed: Update off, Uninstall on; with Shop.Worker: both on. No content security policy message in the console or the webviews (one made on purpose is heard).',
@@ -318,7 +318,12 @@ export default {
                     await armCsp();
                     // use both: the tree (a project's Dependencies), the manager (search, install a package)
                     await ctx.L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Dependencies']);
-                    await search(win, manager, 'Humanizer.Core');
+                    // (searched again when nuget.org did not answer within 30 s, up to three times)
+                    for (let attempt = 0; attempt < 3; attempt++) {
+                        await search(win, manager, 'Humanizer.Core');
+                        if (await ctx.waitFor(async () => await packageRow(manager, 'Humanizer.Core').count() > 0, 45)) break;
+                        ctx.note(`Browse found no Humanizer.Core (${attempt + 1}): ${(await bodyText(manager)).slice(0, 200)}`);
+                    }
                     await packageRow(manager, 'Humanizer.Core').click();
                     await manager.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 });
                     await tickProject(manager, 'Shop.Core');
