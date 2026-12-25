@@ -172,6 +172,7 @@
   "config.shinobi.debug.console.enumDescription.1": "程序拥有自己的控制台窗口，类似 Visual Studio 的控制台应用。",
   "config.shinobi.debug.console.enumDescription.2": "输出发送到调试控制台，它没有输入（Console.ReadLine 收不到任何内容）。",
   "config.shinobi.debug.console.markdownDescription": "由 F5、Ctrl+F5、启动新实例和启动配置文件启动的程序在何处读写控制台。下次启动时生效。",
+  "config.shinobi.debug.hotReloadOnStartWithoutDebugging.markdownDescription": "在不调试的情况下启动（Ctrl+F5、解决方案资源管理器的工具栏、项目的**调试**菜单）在 `dotnet watch` 下运行项目，如同 Visual Studio 对不带调试器的运行应用热重载：保存的编辑会应用到正在运行的应用，无法应用的编辑会重新启动它。终端“<项目> (watch)”显示其输出；关闭它即停止应用。不适用于包含多个项目的启动配置文件或 .NET Framework 项目，它们照常启动。关闭：Ctrl+F5 用 `dotnet run` 运行应用，**使用 dotnet watch 启动（热重载）** 仍是单独的命令。",
   "config.shinobi.debug.inlineValues.markdownDescription": "调试 C# 时，在已停止方法中直到停止行的各行末尾显示其局部变量和参数的值（`count = 42`），与 Rider 一样，适用于 Microsoft 的 C# 扩展和 Open VSX 的 C# 扩展。将 VS Code 的 `#debug.inlineValues#` 设为 `off` 会对所有语言关闭它们。关闭：只显示 C# 扩展自身显示的内容（Microsoft 的：无；Open VSX 的：在 `debug.inlineValues` 设为 `on` 时 VS Code 自己的推测）。",
   "config.shinobi.diagnostics.showErrors.description": "在错误列表中显示错误，并在解决方案资源管理器中标记它们（错误列表的“错误”开关）",
   "config.shinobi.diagnostics.showInfos.description": "在错误列表中显示信息和建议（编辑器中的 ··· 提示，Visual Studio 的“消息”），并在解决方案资源管理器中标记它们（错误列表的“消息”开关）",

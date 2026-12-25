@@ -54,7 +54,29 @@ export async function startWithHotReload(projectPath?: string): Promise<void> {
             t('{0} targets .NET Framework ({1}), which dotnet watch cannot hot reload. Use Start Without Debugging instead.', projectName, framework));
         return;
     }
+    await startUnderWatch(target, framework);
+}
 
+/**
+ * Start Without Debugging (Ctrl+F5, the toolbar, a project's Debug menu) with `shinobi.debug.hotReloadOnStartWithoutDebugging` on
+ * (#98): Visual Studio's Hot Reload for runs without the debugger. The project runs under `dotnet watch` as Start with dotnet watch
+ * runs it. False when dotnet watch cannot run it (.NET Framework): the caller then starts it as usual, as Visual Studio runs such an
+ * app without Hot Reload. A class library gets Visual Studio's message (true: nothing more to start).
+ */
+export async function startWithoutDebuggingUnderWatch(projectPath: string): Promise<boolean> {
+    if (refuseToStart(projectPath)) {
+        return true;
+    }
+    const framework = await DebugConfigService.startFramework(projectPath);
+    if (isNetFrameworkTarget(framework)) {
+        log.info(`${projectPath} targets .NET Framework (${framework}): started without dotnet watch`);
+        return false;
+    }
+    await startUnderWatch(projectPath, framework);
+    return true;
+}
+
+async function startUnderWatch(target: string, framework: string | null): Promise<void> {
     const profile = DebugConfigService.startLaunchProfile(target);
     checkDevCertificateBeforeStart([profile]);
 

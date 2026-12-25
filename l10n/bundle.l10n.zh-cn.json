@@ -515,6 +515,7 @@
   "Empty: the local Docker or Podman": "留空：本地的 Docker 或 Podman",
   "Empty: the root namespace of the project.": "留空：使用项目的根命名空间。",
   "Empty: the script opens in an unsaved editor.": "留空：脚本在未保存的编辑器中打开。",
+  "Enable Hot Reload when starting without debugging": "在不调试的情况下启动时启用热重载",
   "Enable Migrations": "启用迁移",
   "Enable Migrations ({0})": "启用迁移（{0}）",
   "Enable OpenAPI": "启用 OpenAPI",

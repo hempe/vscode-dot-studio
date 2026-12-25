@@ -7,6 +7,7 @@ import { trustDevCertificate } from '../../services/debug/devCert/devCertCheck';
 import { selectStartupProfile } from '../../services/debug/startupProfiles/startProfile';
 import { selectStartupProject } from '../../services/debug/startupStatusBar';
 import * as features from '../../features/loaders';
+import { Settings } from '../../services/shared/settings';
 import type { ExceptionRowContext } from '../../types/exceptionSettings';
 import type { CommandContributions, RegistryIds } from './types';
 import type { debugManifest } from './debug.manifest';
@@ -21,6 +22,13 @@ async function startDebugWithStartupProject(): Promise<void> {
         log.error('Error starting debug:', error);
         vscode.window.showErrorMessage(t('Error starting debug: {0}', error instanceof Error ? error.message : t('Unknown error')));
     }
+}
+
+/** Ctrl+F5 with Hot Reload (`shinobi.debug.hotReloadOnStartWithoutDebugging`, #98): the startup project runs under dotnet watch */
+function underWatch(): ((projectPath: string) => Promise<boolean>) | undefined {
+    return Settings.hotReloadOnStartWithoutDebugging()
+        ? async projectPath => (await features.hotReload()).startWithoutDebuggingUnderWatch(projectPath)
+        : undefined;
 }
 
 /** Starting, the startup project and profile, the framework, attaching, Exception Settings, Hot Reload, the development certificate */
@@ -42,6 +50,6 @@ export const debugCommands: CommandContributions<RegistryIds<typeof debugManifes
         selectStartupProject({ keepOpen: typeof options === 'object' && options !== null && (options as { keepOpen?: unknown }).keepOpen === true }),
     'shinobi.solution.selectStartupProfile': () => () => selectStartupProfile(),
     'shinobi.solution.debug': () => () => startDebugWithStartupProject(),
-    'shinobi.solution.startWithoutDebugging': () => () => DebugConfigService.startStartupProject(true),
+    'shinobi.solution.startWithoutDebugging': () => () => DebugConfigService.startStartupProject(true, underWatch()),
     'shinobi.startupProjects.open': () => async () => (await features.startupProjectsPanel()).show(),
 };

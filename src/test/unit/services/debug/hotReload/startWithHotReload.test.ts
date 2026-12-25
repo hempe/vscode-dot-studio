@@ -84,7 +84,7 @@ jest.mock('../../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { isUnloaded: (_solution: string, projectPath: string) => env.unloaded.includes(projectPath) },
 }));
 
-import { startWithHotReload } from '../../../../../services/debug/hotReload/startWithHotReload';
+import { startWithHotReload, startWithoutDebuggingUnderWatch } from '../../../../../services/debug/hotReload/startWithHotReload';
 
 /** dotnet's arguments in the terminal's shell (the stand-in above) */
 const dotnetArgs = (options: any): string[] => options.shellArgs.slice(4);
@@ -187,6 +187,28 @@ describe('startWithHotReload', () => {
         expect(env.created).toHaveLength(0);
         expect(env.warnings).toEqual([expect.stringContaining('targets .NET Framework (net48)')]);
         expect(devCertChecks).toHaveLength(0);
+    });
+
+    describe('Start Without Debugging with Hot Reload (#98)', () => {
+        it('runs the project under dotnet watch, in its "(watch)" terminal', async () => {
+            expect(await startWithoutDebuggingUnderWatch(web)).toBe(true);
+            expect(env.created.map(terminal => terminal.options.name)).toEqual(['Shop.Web (watch)']);
+            expect(dotnetArgs(env.created[0].options)).toEqual(expect.arrayContaining(['watch', 'run']));
+        });
+
+        it('leaves a .NET Framework project to the usual start, without a message', async () => {
+            env.framework = 'net48';
+            expect(await startWithoutDebuggingUnderWatch(web)).toBe(false);
+            expect(env.created).toHaveLength(0);
+            expect(env.warnings).toEqual([]);
+        });
+
+        it('a class library: Visual Studio\'s message, and nothing else starts', async () => {
+            env.projects = [{ name: 'Shop.Core', projectPath: library, isExecutable: false, kind: 'dotnet', hasExecutableOutput: false }];
+            expect(await startWithoutDebuggingUnderWatch(library)).toBe(true);
+            expect(env.created).toHaveLength(0);
+            expect(env.errors).toEqual(['A project with an Output Type of Class Library cannot be started directly.']);
+        });
     });
 
     it('from the command palette runs the startup project', async () => {

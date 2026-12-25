@@ -12,6 +12,8 @@ export const Settings = {
         const value = vscode.workspace.getConfiguration('shinobi.debug').get<string>('console', 'integratedTerminal');
         return value === 'externalTerminal' || value === 'internalConsole' ? value : 'integratedTerminal';
     },
+    /** Start Without Debugging (Ctrl+F5) runs under dotnet watch: Visual Studio's Hot Reload without the debugger (#98) */
+    hotReloadOnStartWithoutDebugging: () => vscode.workspace.getConfiguration('shinobi.debug').get<boolean>('hotReloadOnStartWithoutDebugging', false),
     /** Visual Studio's File Nesting button: off, default or web */
     fileNesting: () => vscode.workspace.getConfiguration('shinobi.solutionExplorer').get<FileNestingMode>('fileNesting', 'default'),
     /** Visual Studio's "Track Active Item in Solution Explorer" */

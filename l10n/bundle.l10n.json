@@ -515,6 +515,7 @@
   "Empty: the local Docker or Podman": "Empty: the local Docker or Podman",
   "Empty: the root namespace of the project.": "Empty: the root namespace of the project.",
   "Empty: the script opens in an unsaved editor.": "Empty: the script opens in an unsaved editor.",
+  "Enable Hot Reload when starting without debugging": "Enable Hot Reload when starting without debugging",
   "Enable Migrations": "Enable Migrations",
   "Enable Migrations ({0})": "Enable Migrations ({0})",
   "Enable OpenAPI": "Enable OpenAPI",

@@ -276,6 +276,42 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
         expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: true } }]);
     });
 
+    describe('with Hot Reload on Start Without Debugging (#98)', () => {
+        const writeStartup = (compound = false) => {
+            fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
+            fs.writeFileSync(path.join(env.workspacePath, '.vscode', 'launch.json'), JSON.stringify({
+                configurations: [{ name: 'Startup', type: 'coreclr', request: 'launch' }, { name: 'P: Api', type: 'coreclr', request: 'launch' }],
+                ...(compound ? { compounds: [{ name: 'Startup', configurations: ['P: Api'], stopAll: true }] } : {}),
+            }));
+            fs.writeFileSync(path.join(env.workspacePath, '.vscode', 'tasks.json'), JSON.stringify({
+                tasks: [{ label: 'StartupPreBuild', args: ['build', 'Api/Api.csproj'] }],
+            }));
+        };
+
+        it('Ctrl+F5 hands the startup project to dotnet watch instead of starting it', async () => {
+            writeStartup();
+            const underWatch = jest.fn(async () => true);
+            await DebugConfigService.startStartupProject(true, underWatch);
+            expect(underWatch).toHaveBeenCalledWith(expect.stringMatching(/Api[\\/]Api\.csproj$/));
+            expect(env.started).toEqual([]);
+        });
+
+        it('runs it as usual when dotnet watch cannot (a .NET Framework project)', async () => {
+            writeStartup();
+            await DebugConfigService.startStartupProject(true, async () => false);
+            expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: true } }]);
+        });
+
+        it('F5 and a startup profile with several projects start as before', async () => {
+            writeStartup(true);
+            const underWatch = jest.fn(async () => true);
+            await DebugConfigService.startStartupProject(false, underWatch);
+            await DebugConfigService.startStartupProject(true, underWatch);
+            expect(underWatch).not.toHaveBeenCalled();
+            expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: false } }, { config: 'Startup', options: { noDebug: true } }]);
+        });
+    });
+
     it('asks for a startup project when there is none', async () => {
         await DebugConfigService.startStartupProject(true);
 

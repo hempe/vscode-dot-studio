@@ -112,7 +112,7 @@ These are the ways to start a project, with or without the debugger.
 | | |
 |---|---|
 | **F5** | Debugs the configuration selected in VS Code's Run and Debug view, the `Startup` configuration by default. Also ▷ in the Solution Explorer's toolbar |
-| **Ctrl+F5** | Runs the startup project without the debugger. Also in the Solution Explorer's toolbar |
+| **Ctrl+F5** | Runs the startup project without the debugger. Also in the Solution Explorer's toolbar. With Hot Reload on, under `dotnet watch` (see [Hot Reload on Ctrl+F5](#hot-reload-on-ctrlf5)) |
 | **Debug > Start New Instance** | On any project that can be started: builds it and starts it in the debugger next to what already runs, without making it the startup project |
 | **Debug > Start Without Debugging** | The same without the debugger |
 | **Debug > Start with dotnet watch (Hot Reload)** | Runs the project with `dotnet watch`: code changes apply while it runs, see [Hot Reload](#hot-reload) |
@@ -412,6 +412,23 @@ in a terminal named `<project> (watch)`, with the same launch profile and framew
 - **No debugger.** Breakpoints do not hit in an app started this way.
 - .NET Framework projects (`net48`, also with Mono) are not supported by `dotnet watch`: a message says so; use Start Without Debugging.
 - The HTTPS development certificate is checked as with the other ways of starting (see below).
+
+### Hot Reload on Ctrl+F5
+
+Visual Studio applies Hot Reload to runs without the debugger too: Ctrl+F5 starts the app, and saved edits reach it. Turn on the setting `shinobi.debug.hotReloadOnStartWithoutDebugging` (Options > Debugging > General: *Enable Hot Reload when starting without debugging*) to get the same here. It is off by default, because it changes what Ctrl+F5 does.
+
+With the setting on, Start Without Debugging runs the project as **Start with dotnet watch (Hot Reload)** does:
+
+- **Ctrl+F5**, the toolbar's **Start Without Debugging** and a project's **Debug > Start Without Debugging** run it under `dotnet watch`, in the terminal `<project> (watch)`.
+- Saved edits are applied to the running app; an edit it cannot apply restarts it (see the list above).
+- Stop it by closing the terminal. Shift+F5 does not stop it: no debug session runs.
+- Pressing Ctrl+F5 again restarts it.
+
+What still starts as before:
+
+- **A startup profile with several projects** (Configure Startup Projects): Ctrl+F5 starts the profile's projects without the debugger, as without the setting.
+- **.NET Framework projects**, which `dotnet watch` cannot run: they start with Start Without Debugging as usual, without a message.
+- **F5** always debugs.
 
 ### When dotnet watch fails
 

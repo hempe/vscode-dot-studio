@@ -27,6 +27,7 @@ import { NodeIdString } from '../../types/nodeId';
 import { upperCaseDrive } from '../../core/windowsPath';
 // The rarely used actions load their code when first used (src/features/loaders.ts)
 import * as features from '../../features/loaders';
+import { Settings } from '../shared/settings';
 
 const log = logger('SolutionActionService');
 
@@ -95,8 +96,14 @@ export class SolutionActionService {
                 break;
 
             case 'startNewInstance':
+                await DebugConfigService.startProject(nodeId.path, false);
+                break;
+
             case 'startWithoutDebugging':
-                await DebugConfigService.startProject(nodeId.path, cmd.action === 'startWithoutDebugging');
+                // With Hot Reload on Start Without Debugging (#98) it runs under dotnet watch, unless dotnet watch cannot run it
+                if (!Settings.hotReloadOnStartWithoutDebugging() || !await (await features.hotReload()).startWithoutDebuggingUnderWatch(nodeId.path)) {
+                    await DebugConfigService.startProject(nodeId.path, true);
+                }
                 break;
 
             case 'startWithHotReload':

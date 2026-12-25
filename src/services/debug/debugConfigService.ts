@@ -468,15 +468,20 @@ export class DebugConfigService {
 
     /**
      * Starts the startup project through its "Startup" configuration (F5 / Ctrl+F5), which builds it first,
-     * or the startup profile through the "Startup" compound (see updateStartupProfileConfiguration)
+     * or the startup profile through the "Startup" compound (see updateStartupProfileConfiguration).
+     * `underWatch`: Ctrl+F5 with Hot Reload (`shinobi.debug.hotReloadOnStartWithoutDebugging`, #98) hands the startup project to it
+     * (not a startup profile's projects); false when dotnet watch cannot run it (.NET Framework), which then starts as usual.
      */
-    static async startStartupProject(noDebug: boolean): Promise<void> {
+    static async startStartupProject(noDebug: boolean, underWatch?: (projectPath: string) => Promise<boolean>): Promise<void> {
         const workspaceFolder = solutionWorkspaceFolder();
         if (workspaceFolder && await this.startStartupProfile(workspaceFolder, noDebug)) {
             return;
         }
         if (!workspaceFolder || !startupState.project()) {
             vscode.window.showInformationMessage(t('There is no startup project. Right-click a project in the Solution Explorer and choose "Set as Startup Project".'));
+            return;
+        }
+        if (noDebug && underWatch && await underWatch(startupState.project()!)) {
             return;
         }
         const startupConfig = readStartupConfig(path.join(workspaceFolder.uri.fsPath, '.vscode', 'launch.json'));

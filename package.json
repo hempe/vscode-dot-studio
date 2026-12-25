@@ -250,6 +250,11 @@
             "default": "integratedTerminal",
             "markdownDescription": "%config.shinobi.debug.console.markdownDescription%"
           },
+          "shinobi.debug.hotReloadOnStartWithoutDebugging": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%config.shinobi.debug.hotReloadOnStartWithoutDebugging.markdownDescription%"
+          },
           "shinobi.debug.checkDevCertificate": {
             "type": "boolean",
             "default": true,

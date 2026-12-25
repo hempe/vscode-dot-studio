@@ -11,12 +11,16 @@ function mockRecordWithContext(name: string) {
     return (_context: unknown, ...args: unknown[]) => mockRecord(name)(...args);
 }
 const mockSolution = { current: undefined as { isTemporary?: boolean; solutionPath: string } | undefined };
+/** Settings the tests set, by full key */
+const mockSettings: Record<string, unknown> = {};
+/** What dotnet watch answers for Start Without Debugging with Hot Reload (#98): false for a .NET Framework project */
+const mockWatch = { runs: true };
 const mockUi = { errors: [] as string[], infos: [] as string[], terminals: [] as any[], clipboard: [] as string[], tasks: [] as any[], commands: [] as unknown[][] };
 
 jest.mock('vscode', () => ({
     Uri: { file: (p: string) => ({ fsPath: p }) },
     EventEmitter: class { event = () => ({ dispose: () => { } }); fire() { } dispose() { } },
-    workspace: { workspaceFolders: undefined, getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+    workspace: { workspaceFolders: undefined, getConfiguration: (section?: string) => ({ get: (key: string, fallback: unknown) => mockSettings[`${section}.${key}`] ?? fallback }) },
     window: {
         showErrorMessage: async (message: string) => { mockUi.errors.push(message); },
         showInformationMessage: async (message: string) => { mockUi.infos.push(message); },
@@ -69,7 +73,10 @@ jest.mock('../../../../services/templates/templateService', () => ({
 jest.mock('../../../../services/debug/debugConfigService', () => ({
     DebugConfigService: { startProject: mockRecord('startProject'), chooseLaunchProfile: mockRecord('chooseLaunchProfile') },
 }));
-jest.mock('../../../../services/debug/hotReload/startWithHotReload', () => ({ startWithHotReload: mockRecord('startWithHotReload') }));
+jest.mock('../../../../services/debug/hotReload/startWithHotReload', () => ({
+    startWithHotReload: mockRecord('startWithHotReload'),
+    startWithoutDebuggingUnderWatch: async (projectPath: string) => { mockCalls.push(['startWithoutDebuggingUnderWatch', projectPath]); return mockWatch.runs; },
+}));
 jest.mock('../../../../services/serviceReferences/serviceReferenceService', () => ({
     addServiceReference: mockRecord('addServiceReference'),
     updateServiceReference: mockRecord('updateServiceReference'),
@@ -278,6 +285,24 @@ describe('project actions with the project path', () => {
     it.each(byPath)('%s', async (action, handler, args) => {
         await run(action, projectNode);
         expect(mockCalls).toEqual([[handler, ...args]]);
+    });
+
+    it('Start Without Debugging with Hot Reload on runs the project under dotnet watch, or as usual when dotnet watch cannot (#98)', async () => {
+        mockSettings['shinobi.debug.hotReloadOnStartWithoutDebugging'] = true;
+        try {
+            await run('startWithoutDebugging', projectNode);
+            mockWatch.runs = false;
+            await run('startWithoutDebugging', projectNode);
+            await run('startNewInstance', projectNode);
+        } finally {
+            delete mockSettings['shinobi.debug.hotReloadOnStartWithoutDebugging'];
+            mockWatch.runs = true;
+        }
+        expect(mockCalls).toEqual([
+            ['startWithoutDebuggingUnderWatch', project],
+            ['startWithoutDebuggingUnderWatch', project], ['startProject', project, true],
+            ['startProject', project, false],
+        ]);
     });
 
     it('Update and Remove of a service reference act on its folder', async () => {

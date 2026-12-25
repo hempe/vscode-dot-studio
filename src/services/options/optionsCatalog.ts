@@ -50,6 +50,7 @@ const TITLES: Readonly<Record<string, string>> = {
     'shinobi.nuget.packageSources': 'Manage package sources in the NuGet Package Manager',
     'shinobi.diagnostics.showInfos': 'Show messages',
     'shinobi.errorList.statusBar': 'Show the errors and warnings in the status bar',
+    'shinobi.debug.hotReloadOnStartWithoutDebugging': 'Enable Hot Reload when starting without debugging',
     'shinobi.debug.checkDevCertificate': 'Check the HTTPS development certificate',
     'shinobi.debug.inlineValues': 'Show variable values in the editor',
     'shinobi.build.emitGeneratedFiles': 'Write source generator output',
