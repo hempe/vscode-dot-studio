@@ -51,6 +51,8 @@ const key = (d: vscode.Diagnostic) =>
  * - A language server that reports on closed files too (C# with `compilerDiagnosticsScope` fullSolution) keeps reporting the
  *   saved errors: each is listed once. Once it reports other errors or warnings for the closed file, its results replace the saved
  *   ones (also when it then reports nothing) until the next build. A server that clears a closed file's diagnostics changes nothing.
+ * - A file deleted from outside lists no live results (#210): its editor stays open and the C# server can keep reporting on the buffer
+ *   (on Windows it does), which the build no longer sees. Its build entries stay until the next build, as for any file.
  */
 export class LiveDiagnostics {
     private readonly _live = new Map<string, Entry>();
@@ -61,8 +63,14 @@ export class LiveDiagnostics {
     /** Open files edited since they were opened: the build's entries may no longer describe them, any report of the server counts */
     private readonly _edited = new Set<string>();
 
-    /** `liveFile`: whether a language server reports on an open file (by default every file of LIVE_EXTENSIONS) */
-    constructor(private readonly _liveFile: (file: string) => boolean = file => LIVE_EXTENSIONS.test(file)) {}
+    /**
+     * `liveFile`: whether a language server reports on an open file (by default every file of LIVE_EXTENSIONS);
+     * `exists`: whether a file (its `fsPath`) is on disk, asked only for files with live results
+     */
+    constructor(
+        private readonly _liveFile: (file: string) => boolean = file => LIVE_EXTENSIONS.test(file),
+        private readonly _exists: (fsPath: string) => boolean = () => true
+    ) {}
 
     /**
      * The diagnostics to list, from all of VS Code's: `open` are the files open in an editor, `changed` those
@@ -92,6 +100,17 @@ export class LiveDiagnostics {
             if (buildChanged) {
                 this._closed.delete(file);
                 this._reported.delete(file);
+            }
+
+            if (live.length && !this._exists(uri.fsPath)) {
+                // Deleted from outside while open: the server's results of its buffer are not the solution's (#210)
+                this._live.delete(file);
+                this._closed.delete(file);
+                this._reported.delete(file);
+                if (build.length) {
+                    result.push([uri, build]);
+                }
+                continue;
             }
 
             const isOpen = open.has(file) && this._liveFile(file);
@@ -126,7 +145,7 @@ export class LiveDiagnostics {
         }
         // Closed live files the language server no longer reports on and the build has nothing for
         for (const [file, closed] of this._closed) {
-            if (!present.has(file) && closed[1].length && !this._reported.has(file)) {
+            if (!present.has(file) && closed[1].length && !this._reported.has(file) && this._exists(closed[0].fsPath)) {
                 result.push(closed);
             }
         }
