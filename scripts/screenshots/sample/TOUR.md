@@ -549,7 +549,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [tests.md](../../../docs/tests.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **6.10** xUnit v3 theory rows: each [InlineData] row its own result; a [MemberData] theory one test that fails with its row's message
-  - Do: Add the project Rows.Tests (xUnit v3, a theory with three [InlineData] rows, one failing, and a [MemberData] theory) to Contoso.slnx; **Refresh Tests**; **Run Test** on Rows.Tests.
+  - Do: Add the project Rows.Tests (xUnit v3, a theory with three [InlineData] rows, one failing, and a [MemberData] theory) to Contoso.slnx; **Refresh Tests**; **Test: Run All Tests**.
   - Expect: IsPositive lists its three rows: 1 and 2 passed, -3 failed with "-3 is not positive"; HasArea is one test, failed with "HasArea(shape: Shape -1): Shape -1 has no area".
   - docs: [tests.md](../../../docs/tests.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
