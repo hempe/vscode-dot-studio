@@ -595,7 +595,7 @@ const FORMS = [
     ['Use Base Type', SHAPES, 'public class Circle', 'Circle', /^Use base type where possible\.\.\./, /Use Base Type/],
     ['Convert to Interface', SHAPES, 'public abstract class Shape', 'Shape', /^Convert abstract class to interface\.\.\./, /Convert to Interface/],
     ['Change Signature', CALCULATOR, 'public decimal Total(', 'Total', /^Change signature\.\.\./, /Change Signature/],
-    ['Move Type to Namespace', ORDER, 'public class Order', 'Order', /^Move type to namespace\.\.\./, /Move Type to Namespace/],
+    ['Move Type to Namespace', 'src/Shop.Core/Pricing/Discounts/BulkDiscount.cs', 'public class BulkDiscount', 'BulkDiscount', /^Move type to namespace\.\.\./, /Move Type to Namespace/],
 ];
 const R = () => import('../../lib-refactor.mjs');
 const H = () => import('../helpers/p12.mjs');
@@ -712,15 +712,15 @@ const MORE = [
     }),
     polishStep({
         n: 23, view: 'Endpoints Explorer', base: '--vscode-sideBar-background', budget: 300,
-        tour: { do: 'Open the **Endpoints Explorer** pane under the Solution Explorer (the Solution Explorer collapsed for room); switch through the four colour themes.', expect: 'Shop.Api\'s endpoints with no contrast problem; afterwards the Solution Explorer is open again.', doc: 'docs/http-files.md' },
+        tour: { do: 'Open the **Endpoints Explorer** pane under the Solution Explorer; switch through the four colour themes.', expect: 'Shop.Api\'s endpoints with no contrast problem; afterwards the Solution Explorer is open again.', doc: 'docs/http-files.md' },
         open: async ctx => {
             const { win } = ctx;
             // as check-http-client.mjs opens it: the pane under the Solution Explorer, which is collapsed to give it room
             const header = win.locator('.pane-header', { hasText: 'Endpoints Explorer' }).first();
             await header.waitFor({ timeout: 30000 });
             if (await header.getAttribute('aria-expanded') !== 'true') await header.click();
-            const solutionHeader = win.locator('.pane-header', { hasText: /^\s*Solution Explorer/i }).first();
-            if (await solutionHeader.getAttribute('aria-expanded') === 'true') await solutionHeader.click();
+            // the Solution Explorer stays open (the old check collapsed it for room): a webview hidden and shown again leaves the
+            // steps after this one with a frame that no longer answers (11.100-11.106 failed after it on 2026-12-25)
             const pane = win.locator('.pane', { has: header });
             await pane.locator('.monaco-list-row', { hasText: 'GET' }).first().waitFor({ timeout: 120000 });
             // ours in VS Code's tree: the rows' texts and icons

@@ -915,7 +915,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [entity-framework.md](../../../docs/entity-framework.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **11.23** Endpoints Explorer: polish in four themes
-  - Do: Open the **Endpoints Explorer** pane under the Solution Explorer (the Solution Explorer collapsed for room); switch through the four colour themes.
+  - Do: Open the **Endpoints Explorer** pane under the Solution Explorer; switch through the four colour themes.
   - Expect: Shop.Api's endpoints with no contrast problem; afterwards the Solution Explorer is open again.
   - docs: [http-files.md](../../../docs/http-files.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
