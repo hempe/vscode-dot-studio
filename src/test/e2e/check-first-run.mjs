@@ -196,7 +196,9 @@ await part('a feed that refuses the restore', async () => {
         await withVsCode(ws, { csharp: true, env: ownHome(ws, { NUGET_PACKAGES: join(ws.work, 'packages') }) }, async win => {
             await win.keyboard.press('F5');
             const ask = await modal(win, 120);
+            console.log(`PROBE dialog at ${new Date().toISOString()}: ${JSON.stringify(ask && { text: ask.text, buttons: ask.buttons })}`);
             if (ask && /preLaunchTask/.test(ask.text)) await ask.press('Abort');
+            console.log(`PROBE after abort ${new Date().toISOString()}`);
             const toast = await waitForToast(win, /NuGet feed 'Contoso Private' needs credentials \(401 Unauthorized\)/, 60);
             check('F5\'s failed restore: the message names the feed and its 401', !!toast, JSON.stringify(await toasts(win)));
             check('with Enter Token...', (await buttons(toast)).includes('Enter Token...'), JSON.stringify(await buttons(toast)));
