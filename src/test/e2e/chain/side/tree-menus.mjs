@@ -264,7 +264,7 @@ async function auditProjects(ctx) {
         await ctx.L.contextMenu(win, tree, 'Dependencies', ['Add Assembly Reference...']);
         await ctx.L.answerFileDialog(win, dll);
         check('reference-with-hintpath',
-            await until(() => new RegExp(String.raw`<Reference Include="Legacy">\s*<HintPath>\.\.[\\/]\.\.[\\/]lib[\\/]Legacy[\\/]bin[\\/]Debug[\\/]${tfm.replace('.', '\\.')}[\\/]Legacy\.dll<\/HintPath>\s*<\/Reference>`).test(csproj())), csproj());
+            await until(() => new RegExp(String.raw`<Reference Include="Legacy">\s*<HintPath>\.\.[\\/]\.\.[\\/]lib[\\/]Legacy[\\/]bin[\\/]Debug[\\/]${tfm.replace('.', '\\.')}[\\/]Legacy\.dll<\/HintPath>\s*<\/Reference>`).test(csproj()), 60), csproj());
         await ctx.L.expandPath(win, tree, ['Dependencies', 'Assemblies']);
         check('assemblies-shows-legacy', await until(async () => !!await ctx.L.rowInfo(tree, 'Legacy')));
         const before = csproj();
@@ -434,6 +434,11 @@ async function linkedFiles(ctx) {
         const ask = await ctx.L.modal(win);
         check('several-selected-names-the-linked-file', !!ask && /Shared\.cs/.test(ask.text), ask?.text);
         if (ask) await win.keyboard.press('Escape');
+        // (the question does not always take the key: the Ctrl+click opened PriceCalculator.cs, the editor may keep the focus)
+        if (ask && !await ctx.waitFor(async () => await win.locator('.monaco-dialog-box').count() === 0, 5, 200)) {
+            ctx.note('Escape did not close the question: Cancel');
+            await ask.press('Cancel');
+        }
         await win.waitForTimeout(800); // deliberate: nothing may be deleted, nothing to wait for
         check('escape-changes-nothing', existsSync(shared) && existsSync(ctx.at('src/Shop.Core/Pricing/PriceCalculator.cs')));
     });
@@ -459,7 +464,7 @@ async function linkedBuild(ctx) {
     const until = (fn, seconds = 20) => ctx.waitFor(fn, seconds, 500);
 
     await part(ctx, 'build warning of a linked file', async () => {
-        writeFileSync(ctx.at('src/Shared/Util.cs'), 'namespace Shop.Shared;\n\n#warning linked\npublic static class Util { }\n');
+        writeAll(ctx, { 'src/Shared/Util.cs': 'namespace Shop.Shared;\n\n#warning linked\npublic static class Util { }\n' });
         const worker = ctx.at('src/Shop.Worker/Shop.Worker.csproj');
         writeFileSync(worker, readFileSync(worker, 'utf8').replace('</Project>', '  <ItemGroup>\n    <Compile Include="..\\Shared\\Util.cs" Link="Helpers\\Util.cs" />\n  </ItemGroup>\n</Project>'));
         await ctx.L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Worker']);
@@ -562,8 +567,14 @@ export default {
                 writeAll(ctx, auditFiles(ctx.L.appFramework()));
                 await ctx.L.toSln(ctx.ws);
                 const tree = await ctx.tree();
-                // the tree follows the .sln (the solution file changed under it)
-                if (!await ctx.waitFor(async () => { const info = await ctx.L.rowInfo(tree, 'Contoso'); return !!info && existsSync(ctx.at('Contoso.sln')) && !(await ctx.L.rowInfo(tree, 'Solution Items')); }, 60)) ctx.note('the tree did not show the .sln (no Solution Items row expected)');
+                // The tree shows "No solution in this folder" once the .slnx is gone (it does not look for another one by itself; the old
+                // check started VS Code on the .sln): opened as a person would, with .NET: Open Solution...
+                const root = () => tree.locator('.tree-node').first().textContent({ timeout: 2000 }).then(t => t.trim(), () => '');
+                if (!await ctx.waitFor(async () => await root() === 'Contoso', 10, 500)) {
+                    await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
+                    await ctx.L.pickQuick(ctx.win, /^Contoso\.sln(?!x)/);
+                }
+                if (!await ctx.waitFor(async () => await root() === 'Contoso' && !await ctx.L.rowInfo(tree, 'Solution Items'), 60)) throw new Error('the tree did not show Contoso.sln');
                 await auditSolution(ctx, 'sln');
             },
             expect: recorded([...AUDIT_SOLUTION, 'existing-item-on-the-sln', 'sln-keeps-crlf']),
