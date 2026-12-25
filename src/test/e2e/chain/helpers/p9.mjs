@@ -3,6 +3,7 @@
 // steps. No lib.mjs or Playwright at the top level (list-ids.mjs imports the side tours under jest): lib.mjs is ctx.L.
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { createServer as createNetServer } from 'node:net';
 import { gzipSync } from 'node:zlib';
 import { git } from '../runner/checkpoints.mjs';
@@ -123,4 +124,91 @@ export async function firstLensRound(ctx, names, lensLocator) {
         await ctx.L.runCommand(ctx.win, 'View: Close All Editors');
         await ctx.win.locator('.tabs-container .tab').first().waitFor({ state: 'detached', timeout: 10000 });
     }
+}
+
+/**
+ * A server that answers every GET with `totalMB` MB of application/octet-stream (more than the client's 64 MB limit, send.ts
+ * MAX_RESPONSE_BYTES), streamed in 1 MB chunks as the socket takes them (never held in memory). `stats()`: the requests, the bytes
+ * written, whether the client closed the connection before the end (`closedEarly`) and whether the whole body went out (`finished`).
+ */
+export async function bigResponseServer(totalMB = 80) {
+    const chunk = Buffer.alloc(1024 * 1024, 0x61);
+    const state = { requests: 0, written: 0, closedEarly: false, finished: false };
+    const server = await startServer((req, res) => {
+        state.requests++;
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(totalMB * chunk.length) });
+        let sent = 0;
+        res.on('close', () => { if (!state.finished) state.closedEarly = true; });
+        const pump = () => {
+            while (sent < totalMB && !res.destroyed) {
+                sent++;
+                state.written += chunk.length;
+                if (sent === totalMB) { res.end(chunk, () => { state.finished = true; }); return; }
+                if (!res.write(chunk)) { res.once('drain', pump); return; }
+            }
+        };
+        pump();
+    });
+    return { ...server, total: totalMB * chunk.length, stats: () => ({ ...state }) };
+}
+
+// A self-signed certificate (EC P-256, valid until 2126) for localhost, 127.0.0.1, ::1 and ::ffff:127.0.0.1, made with `openssl req
+// -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 36500 -subj /CN=localhost -addext subjectAltName=...`. A test key
+// trusted nowhere: a client refuses it unless it accepts any certificate (send.ts does for a localhost URL only). Its names cover both
+// addresses the side tour uses, so that a refusal is about trust, not about the name.
+const selfSignedCert = `-----BEGIN CERTIFICATE-----
+MIIBnTCCAUSgAwIBAgIUaDvDY3t92lMpUFxvrvVRPLnnkA4wCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIyNTA0NTAxNVoYDzIxMjYxMjAx
+MDQ1MDE1WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO
+PQMBBwNCAAR7rkYGpCaVwm8s1m46tNSUyrpOPCfBEWpJb97WPUtxbeH/yGp374xk
+E0gD1i7nxqavIla/i7m46Jp5+qw9Oi3jo3IwcDAdBgNVHQ4EFgQU1BzimFVPuyWg
+8oWB5BYDHh6O5dkwDwYDVR0TAQH/BAUwAwEB/zA+BgNVHREENzA1gglsb2NhbGhv
+c3SHBH8AAAGHEAAAAAAAAAAAAAAAAAAAAAGHEAAAAAAAAAAAAAD//38AAAEwCgYI
+KoZIzj0EAwIDRwAwRAIgYKAjH5aKLF9nFV3UoCLe3/xoIABaK9ZCULgemSCKZXgC
+IH46UNNzKI6Y4wH9SeolMpNPAolT26lkJFp11rX07ghW
+-----END CERTIFICATE-----
+`;
+const selfSignedKey = `-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgJWe+PGVyv8ni6OGT
+HWqf/MHclqpBxc4Cbe6vHBYRZ4GhRANCAAR7rkYGpCaVwm8s1m46tNSUyrpOPCfB
+EWpJb97WPUtxbeH/yGp374xkE0gD1i7nxqavIla/i7m46Jp5+qw9Oi3j
+-----END PRIVATE KEY-----
+`;
+
+/**
+ * An HTTPS server with the self-signed certificate above on every address (`::`, dual stack: localhost as ::1 or 127.0.0.1, and
+ * ::ffff:127.0.0.1): `received` the paths of the requests that got through TLS, `tlsErrors` the handshakes that failed. Answers
+ * text/plain "secure hello". Unref'd like startServer.
+ */
+export async function selfSignedHttpsServer() {
+    const received = [];
+    const tlsErrors = [];
+    const server = createHttpsServer({ cert: selfSignedCert, key: selfSignedKey }, (req, res) => {
+        received.push(req.url);
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('secure hello');
+    });
+    server.on('tlsClientError', error => tlsErrors.push(error.code ?? error.message));
+    await new Promise(resolve => server.listen(0, '::', resolve));
+    server.unref();
+    return { port: server.address().port, received, tlsErrors, close: () => { server.closeAllConnections?.(); server.close(); } };
+}
+
+/** The text of the response tab "Response <source>" (the editor group whose active tab it is) */
+export const responseTabText = async (win, source) => (await win.locator('.editor-group-container')
+    .filter({ has: win.locator('.tab.active', { hasText: `Response ${source}` }) })
+    .locator('.monaco-editor .view-lines').allInnerTexts().catch(() => [])).join('\n').replace(/\u00a0/g, ' ');
+
+/** Opens `name` by Quick Open and clicks its first "Send request" lens */
+export async function openAndSend(ctx, name) {
+    const { win, L } = ctx;
+    await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
+    await win.keyboard.press('Control+p');
+    if (!await L.quickInput(win)) throw new Error('Quick Open did not open');
+    await win.keyboard.type(name);
+    await L.pickQuick(win, new RegExp(`^${name.replace(/\./g, '\\.')}\\b`));
+    await win.locator('.tab.active', { hasText: name }).waitFor({ timeout: 15000 });
+    const lens = sendRequestLenses(win);
+    if (!await ctx.waitFor(async () => await lens.count() > 0, 20)) throw new Error(`${name}: no "Send request" lens`);
+    await lens.first().click();
 }

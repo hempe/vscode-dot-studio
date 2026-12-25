@@ -2128,7 +2128,7 @@ Each starts in a folder of its own (not this one).
 
 ### A folder without a solution: the .http client and Endpoints Explorer; REST Client installed too (S-http-no-solution)
 
-<a id="s-http-no-solution"></a>Starts from the fixture `fixture:endpoints`. Leaves: calls.http sent once.
+<a id="s-http-no-solution"></a>Starts from the fixture `fixture:endpoints`. Leaves: calls.http sent once; big.http, cert-localhost.http and cert-other.http sent once each (their servers stopped).
 
 - **S-http-no-solution.1** The test server; calls.http with its address
   - Do: Serve requests locally; write calls.http with one request to it.
@@ -2145,6 +2145,14 @@ Each starts in a folder of its own (not this one).
 - **S-http-no-solution.4** Clean-up: the test server stopped
   - Do: Stop the local server.
   - Expect: Nothing listens on its port any more.
+- **S-http-no-solution.5** A response larger than 64 MB is cut there, and the response tab says so
+  - Do: Send big.http: a GET to a local server that streams 80 MB.
+  - Expect: The response tab shows 64 MB of it (67108864 bytes) and "Response larger than 64 MB, cut"; the rest is not read (the connection is closed).
+  - docs: [http-files.md#sending-a-request](../../../docs/http-files.md#sending-a-request)
+- **S-http-no-solution.6** A self-signed certificate: accepted for localhost only; another HTTPS host with it fails
+  - Do: Send cert-localhost.http (https://localhost with a self-signed certificate), then cert-other.http (the same server as https://[::ffff:127.0.0.1], an address the client does not treat as localhost).
+  - Expect: The localhost request is answered ("secure hello"); the other gets no answer: "No response: self-signed certificate".
+  - docs: [http-files.md#sending-a-request](../../../docs/http-files.md#sending-a-request)
 
 ### Inline values while debugging (the Open VSX C# extension) (S-inline-values)
 
