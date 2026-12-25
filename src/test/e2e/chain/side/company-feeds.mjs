@@ -89,6 +89,19 @@ async function browseSource(ctx, manager, name) {
     await ctx.win.waitForTimeout(500); // deliberate: the dropdown's choice searches again (the check's pace)
 }
 const listed = async (lib, manager, id) => await lib.packageRow(manager, id).count() > 0;
+/**
+ * A search on Browse until `id` is listed: again (after Refresh) when nuget.org did not answer in time, as P4's 4.33 does (a slow answer
+ * of nuget.org once marked it down for the search: "Search failed: nuget.org did not answer within 30 s")
+ */
+async function searchUntilListed(ctx, lib, manager, query, id, tries = 3) {
+    for (let i = 0; i < tries; i++) {
+        await lib.search(ctx.win, manager, query);
+        if (await ctx.waitFor(() => listed(lib, manager, id), 40)) return true;
+        ctx.note(`${query}: ${id} not listed (${(await lib.text(manager)).slice(0, 160).replace(/\s+/g, ' ')}), searched again`);
+        await manager.locator('span[title="Refresh"] button').click().catch(() => {});
+    }
+    return false;
+}
 const detailsText = async (lib, manager) => (await lib.text(manager)).split(/Package Details/).slice(1).join(' ');
 /** The log files of the window's session (the newest folder of the profile's logs) */
 function sessionLogs(ctx) {
@@ -113,7 +126,7 @@ const README = {
     run: async ctx => {
         const { win, L } = ctx;
         const lib = await cpmLib();
-        const { search, selectPackage, text, until, closeEditors } = lib;
+        const { selectPackage, text, until, closeEditors } = lib;
         await fresh(ctx);
         // the plugin NUGET_PLUGIN_PATHS names, answering NotFound until the credential plugin's parts
         setPlugin(ctx, { FAKE_PLUGIN_MODE: 'none' });
@@ -136,7 +149,7 @@ const README = {
         try {
             const tree = await ctx.tree();
             const manager = await L.openNuGetManager(win);
-            await search(win, manager, 'Newtonsoft.Json');
+            await searchUntilListed(ctx, lib, manager, 'Newtonsoft.Json', 'Newtonsoft.Json');
             await selectPackage(win, manager, 'Newtonsoft.Json');
             await manager.getByRole('button', { name: 'README', exact: true }).click();
             ctx.record('the-readme-tab-shows-the-text', await until(win, async () => /Text before the form[\s\S]*Text after the overlay/.test(await text(manager)), 30), `${readmes.join(', ')} ${(await detailsText(lib, manager)).slice(0, 300)}`);
@@ -153,7 +166,7 @@ const README = {
             await win.waitForTimeout(1500); // deliberate: nothing may be posted; there is no state to wait for
             ctx.record('nothing-was-posted', posts.length === 0, posts.join(', '));
 
-            await search(win, manager, 'Serilog');
+            await searchUntilListed(ctx, lib, manager, 'Serilog', 'Serilog');
             await selectPackage(win, manager, 'Serilog');
             await manager.getByRole('button', { name: 'README', exact: true }).click();
             await until(win, async () => /Normal package/.test(await text(manager)), 30);
@@ -308,8 +321,7 @@ const TOKEN_STEP = {
 
         // nuget.org by its V2 address: still finds packages (asks nuget.org)
         await browseSource(ctx, again, 'NuGetV2');
-        await search(win, again, 'Newtonsoft.Json');
-        ctx.record('a-source-with-nuget-org-s', await until(win, () => listed(lib, again, 'Newtonsoft.Json'), 60), (await text(again)).slice(0, 400));
+        ctx.record('a-source-with-nuget-org-s', await searchUntilListed(ctx, lib, again, 'Newtonsoft.Json', 'Newtonsoft.Json'), (await text(again)).slice(0, 400));
         closeFeeds(ctx);
     },
     expect: recorded(['an-expired-token-the-feed-s', 'the-expired-token-was-sent', 'the-token-in-the-xml-comment', 'enter-new-token-asks-for-the', 'then-for-the-token', 'a-nuget-config-in-the-workspace', 'saved-escaped-in-place-of-the', 'browse-lists-the-feed-s-package', 'the-feed-got-the-token-with', 'dotnet-restore-reads-the-saved-token', 'installed-lists-secret-lib', 'updates-offers-secret-lib-2-0', 'the-second-visit-shows-secret-lib', 'and-the-extension-asks-the-feed', 'the-commented-token-was-still-never', 'the-cache-files-are-named-by', 'no-feed-address-or-token-in', 'the-cache-folder-is-mode-700', 'its-files-are-mode-600', 'the-extension-s-log-is-at', 'no-log-holds-the-token-in', 'a-source-with-nuget-org-s']),

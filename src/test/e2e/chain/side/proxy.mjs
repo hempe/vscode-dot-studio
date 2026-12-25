@@ -13,7 +13,8 @@
 // - S-proxy.4 (cleared, #188): the NuGet.Config clears nuget.org and lists the feed: nothing goes to nuget.org (the proxy's log, a
 //   Playwright route on the window); with no source left Browse says there is none to search;
 // - S-proxy.5 (asked, Linux): http.proxy without credentials, the https feed: VS Code asks for them (its proxy login), then the lists work.
-import { existsSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync } from 'node:fs';
+import { chainNuGetPackages } from '../runner/fixtures.mjs';
 import { join } from 'node:path';
 import { fresh, recorded } from '../steps-lib.mjs';
 import {
@@ -90,6 +91,10 @@ export default {
                 // a packages folder of its own (the check's HOME had an empty one): Proxy.Lib is in the shared folder since S-proxy.1, and a
                 // restore that finds it there asks no feed
                 const packages = { NUGET_PACKAGES: join(workDir(ctx), `packages-${Date.now()}`) };
+                // with the framework packs the SDK lacks (an isolated HOME gets them seeded too: lib/home.mjs), from the shared folder
+                for (const name of readdirSync(chainNuGetPackages()).filter(n => /^microsoft\.[a-z]+\.app\.(ref|host\.)/.test(n))) {
+                    cpSync(join(chainNuGetPackages(), name), join(packages.NUGET_PACKAGES, name), { recursive: true });
+                }
                 const without = await restore(ctx, { ...packages, ...proxyEnv(proxyUrl(PORT, false)) }, ['--force-evaluate', '--no-cache']);
                 ctx.record('dotnet-restore-without-the-proxy-s', without.code !== 0 && /error/i.test(without.out) && !proxy.log.slice(before).some(r => r.ok), without.out.slice(0, 600));
                 const withCredentials = await restore(ctx, { ...packages, ...proxyEnv(proxyUrl(PORT)) }, ['--force-evaluate', '--no-cache']);
