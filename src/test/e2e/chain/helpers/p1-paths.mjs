@@ -22,10 +22,22 @@ export async function treeWithRoot(ctx, root, seconds = 120) {
  * its top; `pick`: a solution to choose when the Solution Explorer asks which one (two solutions in the folder)
  */
 export async function reloadWindow(ctx, root, { pick, seconds = 180 } = {}) {
+    // a pick left open (the extension's "Multiple Solution Files Found" after a solution file was written) would take the palette's
+    // text: answered first when it offers `pick`, else closed
+    if (await ctx.L.quickInput(ctx.win, 1).catch(() => undefined)) {
+        if (pick && (await ctx.L.quickItems(ctx.win)).some(i => pick.test(i))) await ctx.L.pickQuick(ctx.win, pick);
+        else await ctx.win.keyboard.press('Escape');
+    }
+    await ctx.win.evaluate(() => { window.__shinobiBeforeReload = true; });
+    const back = async () => await ctx.win.evaluate(() => window.__shinobiBeforeReload !== true)
+        && await ctx.win.locator('.activitybar').first().isVisible();
     await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
-    // the old window's workbench goes away first: wait until the reloaded one shows its activity bar again
-    await ctx.win.waitForTimeout(2000); // deliberate: the reload starts after the command returns; nothing to wait for until it did
-    await ctx.win.locator('.activitybar').first().waitFor({ timeout: 60000 });
+    // the old window's workbench goes away first: wait until the page is a new one with its activity bar; once more when it is not
+    if (!await ctx.waitFor(back, 20, 500)) {
+        await ctx.win.keyboard.press('Escape');
+        await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
+    }
+    if (!await ctx.waitFor(back, 90, 500)) throw new Error('Developer: Reload Window: the window did not come back');
     if (pick) {
         const asked = await ctx.waitFor(async () => (await ctx.L.quickItems(ctx.win)).some(i => pick.test(i)), 30, 500);
         if (asked) await ctx.L.pickQuick(ctx.win, pick);
