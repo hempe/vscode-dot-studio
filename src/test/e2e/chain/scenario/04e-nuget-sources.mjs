@@ -118,12 +118,16 @@ export default {
                 await tab('Sources').click();
                 ctx.record('the-sources-tab-lists-nuget-org-with-its-file', await until(async () => /nuget\.org[\s\S]*NuGet[\\/]NuGet\.Config/.test(await body())), (await body()).slice(0, 500));
 
-                // disable and enable
+                // disable and enable; each click once the row shows the state it toggles (the tab reads the sources again when it opens,
+                // and the Sources tab now comes with the last lists at once, #213: a click on the old row toggles the wrong way)
+                const ticked = async () => row('nuget.org').getByRole('checkbox').isChecked({ timeout: 1000 });
+                await until(ticked, 15);
                 await row('nuget.org').getByRole('checkbox').evaluate(e => e.click());
                 ctx.record('disabling-nuget-org-shows-in-dotnet-nuget-list-source', await until(async () => /\[Disabled\]/.test(await sources(ctx))), await sources(ctx));
                 await tab('Browse').click();
                 ctx.record('browse-dropdown-loses-it', await until(async () => !(await options('Package source')).includes('nuget.org'), 10), JSON.stringify(await options('Package source')));
                 await tab('Sources').click();
+                await until(async () => !await ticked(), 15);
                 await row('nuget.org').getByRole('checkbox').evaluate(e => e.click());
                 ctx.record('enabling-it-again-shows-too', await until(async () => !/\[Disabled\]/.test(await sources(ctx))), await sources(ctx));
 
