@@ -152,7 +152,7 @@ const LOCAL_PACKAGES = [
 ];
 const packageProject = ({ id, description }) => `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>${tfm()}</TargetFramework>
     <PackageId>${id}</PackageId>
     <Authors>Contoso Platform Team</Authors>
     <Description>${description}</Description>

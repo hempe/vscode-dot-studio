@@ -183,7 +183,7 @@ process.once('exit', stopOpenApi);
 
 /** A WCF reference as Visual Studio makes it (check-service-reference-config's WSDL): Connected Services/CatalogService of Shop.Web */
 const SERVICE_REFERENCE = 'src/Shop.Web/Connected Services/CatalogService';
-const CONNECTED_SERVICE_JSON = `{
+const connectedServiceJson = () => `{
   "ProviderId": "Microsoft.VisualStudio.ConnectedService.Wcf",
   "Version": "15.0.40203.910",
   "GettingStartedDocument": {
@@ -201,7 +201,7 @@ const CONNECTED_SERVICE_JSON = `{
       "*, Shop.Web.CatalogService"
     ],
     "outputFile": "Reference.cs",
-    "targetFramework": "net10.0",
+    "targetFramework": "${tfm()}",
     "typeReuseMode": "All"
   }
 }
@@ -822,7 +822,7 @@ export default {
                 await fresh(ctx);
                 mkdirSync(ctx.at(SERVICE_REFERENCE), { recursive: true });
                 copyFileSync(join(ctx.L.repo, 'src/__fixtures__/service-reference-config/Client/Connected Services/Catalog/Catalog.wsdl'), ctx.at(SERVICE_REFERENCE, 'Catalog.wsdl'));
-                writeFileSync(ctx.at(SERVICE_REFERENCE, 'ConnectedService.json'), CONNECTED_SERVICE_JSON);
+                writeFileSync(ctx.at(SERVICE_REFERENCE, 'ConnectedService.json'), connectedServiceJson());
                 const tree = await ctx.tree();
                 await collapseAll(ctx, tree);
                 await expandUnder(ctx, tree, ['Contoso', 'src', 'Shop.Web', 'Connected Services']);
