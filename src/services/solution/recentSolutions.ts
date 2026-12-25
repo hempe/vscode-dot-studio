@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { upperCaseDrive } from '../../core/windowsPath';
 import { pathKey } from '../project/items/projectItems';
 
 interface Memento {
@@ -35,14 +36,17 @@ export class RecentSolutions {
         this.limit = limit;
     }
 
-    /** The entries as shown: the pinned ones first, then the others newest first, at most the setting's number of those */
+    /**
+     * The entries as shown: the pinned ones first, then the others newest first, at most the setting's number of those. A Windows path
+     * with its drive letter in upper case as Visual Studio shows it (VS Code's `fsPath`, where most come from, has `c:\...`)
+     */
     static entries(): RecentEntry[] {
         if (this.limit() <= 0) {
             return [];
         }
         const pinned = this.pinned();
         const recent = this.recent().filter(file => !pinned.some(other => same(other, file))).slice(0, Math.max(0, this.limit()));
-        return [...pinned.map(file => ({ file, pinned: true })), ...recent.map(file => ({ file, pinned: false }))];
+        return [...pinned.map(file => ({ file: upperCaseDrive(file), pinned: true })), ...recent.map(file => ({ file: upperCaseDrive(file), pinned: false }))];
     }
 
     /** The files as shown (pinned first) */

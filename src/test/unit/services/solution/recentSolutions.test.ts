@@ -78,6 +78,12 @@ describe('RecentSolutions', () => {
         expect(RecentSolutions.list()).toEqual(['/b/B.slnx', '/c/Web.slnf', '/a/A.sln']);
     });
 
+    it('shows a Windows path with the drive letter in upper case, as Explorer and Visual Studio write it (VS Code gives c:\\...)', async () => {
+        await RecentSolutions.add('c:\\Users\\me\\Beta\\Beta.slnx');
+        await RecentSolutions.setPinned('d:\\Work\\Alpha.sln', true);
+        expect(RecentSolutions.list()).toEqual(['D:\\Work\\Alpha.sln', 'C:\\Users\\me\\Beta\\Beta.slnx']);
+    });
+
     it('keeps at most the setting\'s number; 0 keeps none', async () => {
         limit = 3;
         for (const name of ['A', 'B', 'C', 'D', 'E']) {
