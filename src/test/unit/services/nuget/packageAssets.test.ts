@@ -143,6 +143,14 @@ describe('the global packages folder (restored packages)', () => {
         expect(asked.filter(entry => entry.startsWith('download'))).toEqual([]);
     });
 
+    it('a restored package without an icon or README has none: the feed is not asked for its .nupkg (Windows CI 51681752444)', async () => {
+        restore('Secret.Lib', '1.0.0', '<description>Secret.Lib from the private feed</description>', {});
+        const d = deps({ globalPackagesFolder: () => root, found: { 'Secret.Lib': fromAll(['Company']) } });
+        expect(await packageIcon('Secret.Lib', '1.0.0', undefined, d)).toBeNull();
+        expect(await packageReadme('Secret.Lib', '1.0.0', undefined, d)).toBeNull();
+        expect(asked.filter(entry => !entry.startsWith('details'))).toEqual([]);
+    });
+
     it('is the only place asked for a package no source has', async () => {
         restore('Gone.Pkg', '2.0.0', '<icon>icon.png</icon>', { 'icon.png': PNG });
         const d = deps({ globalPackagesFolder: () => root });
