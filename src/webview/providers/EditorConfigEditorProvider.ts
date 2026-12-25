@@ -159,7 +159,8 @@ class EditorConfigSession {
         const { rules } = await this.analyzerRules();
         const state: EditorConfigState = {
             file: this.label(this.document.uri.fsPath),
-            whitespace: settingRows(catalog.whitespace, layers, this.language, true),
+            // Without end_of_line VS Code (files.eol auto) and Visual Studio write the system's line end
+            whitespace: settingRows(catalog.whitespace, layers, this.language, true, { end_of_line: process.platform === 'win32' ? 'crlf' : 'lf' }),
             codeStyle: settingRows(catalog.codeStyle, layers, this.language, false),
             naming: naming.rows,
             namingStyles: naming.styles,

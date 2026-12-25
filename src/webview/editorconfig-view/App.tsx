@@ -58,7 +58,7 @@ const SeveritySelect: React.FC<{
     </select>
 );
 
-/** Rows in their groups, as Visual Studio's grid shows them: a group header with its count, collapsible */
+/** Rows in their groups, as Visual Studio's grid shows them: a group header with its count, collapsible (the groups sorted by name) */
 function grouped<T>(rows: readonly T[], groupOf: (row: T) => string): Array<[string, T[]]> {
     const groups = new Map<string, T[]>();
     for (const row of rows) {
@@ -100,7 +100,7 @@ const SettingsGrid: React.FC<{ rows: EditorConfigSettingRow[]; severities: boole
                 </tr>
             </thead>
             <tbody>
-                {grouped(rows, row => row.group).map(([group, items]) => (
+                {grouped(rows, row => row.group).sort(([a], [b]) => a.localeCompare(b, document.documentElement.lang || undefined)).map(([group, items]) => (
                     <React.Fragment key={group}>
                         <GroupHeader name={group} count={items.length} span={span} open={!closed.has(group)}
                             toggle={() => setClosed(current => {

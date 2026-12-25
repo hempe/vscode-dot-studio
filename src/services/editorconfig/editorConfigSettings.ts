@@ -114,12 +114,14 @@ function currentFlags(catalog: readonly CatalogSetting[], key: string, values: M
         : flags.filter(flag => flag.default === 'true').flatMap(flagWords);
 }
 
-/** The rows of one tab */
-export function settingRows(catalog: readonly CatalogSetting[], layers: readonly EditorConfigLayer[], language: CatalogLanguage, checkboxes: boolean): EditorConfigSettingRow[] {
+/** The rows of one tab; `defaults` replaces the catalog's default of a key (end_of_line: the system's line end, as Visual Studio's) */
+export function settingRows(
+    catalog: readonly CatalogSetting[], layers: readonly EditorConfigLayer[], language: CatalogLanguage, checkboxes: boolean, defaults: Readonly<Record<string, string>> = {},
+): EditorConfigSettingRow[] {
     const values = effectiveValues(layers);
     return catalog.map(setting => {
         const set = values.get(setting.key.toLowerCase());
-        const { value: rawValue, severity } = set ? splitSeverity(set.value) : { value: setting.default, severity: undefined };
+        const { value: rawValue, severity } = set ? splitSeverity(set.value) : { value: defaults[setting.key] ?? setting.default, severity: undefined };
         const row: EditorConfigSettingRow = {
             id: settingId(setting),
             key: setting.key,

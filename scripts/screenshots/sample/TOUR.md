@@ -2704,7 +2704,7 @@ Each starts in a folder of its own (not this one).
   - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
 - **S-editorconfig.7** Open in Text Editor shows the file as text
   - Do: Click **Open in Text Editor**.
-  - Expect: VS Code's text editor shows .editorconfig with all the entries written so far.
+  - Expect: VS Code's text editor shows .editorconfig: its comment, `root = true` and the naming rules written in S-editorconfig.5.
   - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
 
 ### Entity Framework: a library as the startup project (S-ef-library-startup)

@@ -88,13 +88,14 @@ export default {
             },
             run: async ctx => {
                 const frame = await open(ctx);
-                await frame.getByTestId('value-indent_style').check();
+                // The box shows what the file says: it is ticked once the change is in the text
+                await frame.getByTestId('value-indent_style').click();
                 ctx.record('dirty-until-saved', await ctx.waitFor(async () => await dirtyTabs(ctx) > 0, 10, 200));
                 await save(ctx);
                 const { ok, text } = await saved(ctx, text => /^indent_style = tab$/m.test(text));
                 ctx.record('writes-indent-style', ok, text);
                 ctx.record('keeps-the-rest', text.includes('# Team settings: keep this comment') && text.includes('my_team_flag = keep-me') && text.includes('# discussed'), text);
-                ctx.record('box-ticked', await frame.getByTestId('value-indent_style').isChecked());
+                ctx.record('box-ticked', await ctx.waitFor(() => frame.getByTestId('value-indent_style').isChecked(), 10, 200));
             },
             expect: recorded(['dirty-until-saved', 'writes-indent-style', 'keeps-the-rest', 'box-ticked']),
         },
@@ -196,13 +197,17 @@ export default {
             id: `${ID}.7`, title: 'Open in Text Editor shows the file as text', budget: 90,
             tour: {
                 do: 'Click **Open in Text Editor**.',
-                expect: 'VS Code\'s text editor shows .editorconfig with all the entries written so far.',
+                expect: 'VS Code\'s text editor shows .editorconfig: its comment, `root = true` and the naming rules written in S-editorconfig.5.',
                 doc: DOC,
             },
             run: async ctx => {
                 const frame = await open(ctx);
                 await frame.getByText('Open in Text Editor').click();
-                const shown = await ctx.waitFor(async () => /csharp_style_var_elsewhere = false:error/.test(await editorText(ctx)), 20, 250);
+                // Monaco shows only the lines in view: the top of the file
+                const shown = await ctx.waitFor(async () => {
+                    const text = await editorText(ctx);
+                    return text.includes('# Team settings: keep this comment') && text.includes('root = true') && text.includes('#### Naming styles ####');
+                }, 20, 250);
                 ctx.record('text-editor', shown, (await editorText(ctx)).slice(0, 300));
             },
             expect: recorded(['text-editor']),

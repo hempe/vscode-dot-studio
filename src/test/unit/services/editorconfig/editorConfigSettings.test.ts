@@ -79,6 +79,11 @@ describe('settingRows', () => {
         expect(rows[0].severity).toBeUndefined();
     });
 
+    test('a default can be given for the system (end_of_line)', () => {
+        const [row] = settingRows([SIZE], [layer('.editorconfig', '')], 'en', true, { indent_size: '8' });
+        expect(row).toMatchObject({ value: '8', location: '' });
+    });
+
     test('list options: one checkbox per item; `all` and the defaults', () => {
         const none = settingRows(BRACE_FLAGS, [layer('.editorconfig', '')], 'en', true);
         expect(none.map(row => [row.id, row.value])).toEqual([
