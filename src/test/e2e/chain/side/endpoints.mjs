@@ -478,6 +478,7 @@ export default {
             tour: { do: "Open the Problems panel.", expect: "One problem: undefinedThing is not defined in the .http file.", doc: 'docs/http-files.md' },
             run: async ctx => {
                 const { win, app, ws, until, activeLenses, responseText, responseShows, envStatus, envStatusText, openFile, focusTab, goToLine, sendAt, paletteItems, cursorLine, header, pane, rows, row, generate, fileText, lineOf, appPort, closedPort, myApiHttp, received, last, quickItems, pickQuick, runCommand, waitForToast, clearToasts } = await scope(ctx);
+                await focusTab('requests.http');
                 await win.keyboard.press('Control+Shift+m');
                 const problems = win.locator('.markers-panel');
                 ctx.record('the-problems-panel-names-undefinedthing', await until(async () => (await problems.innerText({ timeout: 1000 }).catch(() => '')).includes('undefinedThing')), await problems.innerText().catch(() => ''));
