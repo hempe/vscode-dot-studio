@@ -9,7 +9,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { collapseAll, fresh, json, recorded, tfm } from '../steps-lib.mjs';
-import { dirty, editorTabs, focusEditor, scene, tab, text } from '../helpers/p6.mjs';
+import { dirty, editorTabs, focusEditor, scene, tab, text, command, freshP6 } from '../helpers/p6.mjs';
 
 const CORE = 'src/Shop.Core/Shop.Core.csproj';
 const WEB = 'src/Shop.Web/Shop.Web.csproj';
@@ -44,7 +44,7 @@ const shown = (page, id) => page.locator(`#${id}`).innerText({ timeout: 1000 }).
 const fieldOf = (page, id) => page.locator('.pp-field').filter({ has: page.locator(`#${id}`) });
 /** Every editor closed, the tree collapsed and opened down to `path` */
 async function at(ctx, path) {
-    await fresh(ctx);
+    await freshP6(ctx, fresh);
     const tree = await ctx.tree();
     await collapseAll(ctx, tree);
     await ctx.L.expandPath(ctx.win, tree, path);
@@ -292,7 +292,7 @@ export default {
                 doc: 'docs/file-properties.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const coreBin = ctx.at('src', 'Shop.Core', 'bin', 'Debug', tfm());
                 const webBin = ctx.at('src', 'Shop.Web', 'bin', 'Debug', tfm());
                 // an earlier build of the chain copied appsettings.json: the build of this step decides
@@ -311,7 +311,7 @@ export default {
             id: '5.59', title: 'Clean-up: Shop.Core and Shop.Web as the sample has them', budget: 60,
             tour: { do: '(the files of 5.50 taken out, the project files as before)', expect: 'Shop.Core shows no data.json.' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 files.restore(ctx, ['src/Shop.Core/Resources', 'shared']);
             },
             expect: [{

@@ -6,7 +6,7 @@
 // the first framework's values of a multi-targeted project; WPF's Build Actions. 5.68 puts the sample back. Not here: the tab in Chinese
 // (another VS Code start: S-chinese).
 import { collapseAll, fresh, json, recorded, tfm } from '../steps-lib.mjs';
-import { editorTabs, scene, tab, text } from '../helpers/p6.mjs';
+import { editorTabs, scene, tab, text, command, freshP6 } from '../helpers/p6.mjs';
 
 const CORE = 'src/Shop.Core/Shop.Core.csproj';
 const files = scene('filePropertiesMore');
@@ -38,7 +38,7 @@ async function f4(ctx, tree, name) {
 }
 /** Every editor closed, the tree collapsed and opened down to `path` */
 async function at(ctx, path) {
-    await fresh(ctx);
+    await freshP6(ctx, fresh);
     const tree = await ctx.tree();
     await collapseAll(ctx, tree);
     await ctx.L.expandPath(ctx.win, tree, path);
@@ -57,7 +57,7 @@ export default {
                 doc: 'docs/file-properties.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const t = tfm();
                 files.write(ctx, {
                     'src/Shop.Core/Resources/Named.txt': 'named\n',
@@ -267,7 +267,7 @@ export default {
             id: '5.68', title: 'Clean-up: Contoso.slnx and Shop.Core as the sample has them', budget: 60,
             tour: { do: '(the projects and files of 5.60 taken out)', expect: 'src shows no Shop.Multi and no Shop.Wpf.' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 files.restore(ctx, ['src/Shop.Wpf', 'src/Shop.Multi', 'src/Shop.Core/Resources']);
             },
             expect: [{

@@ -4,7 +4,7 @@
 // unsaved, Ctrl+Z undoes it and after Ctrl+S MSBuild evaluates again; the Debug page's new, renamed and deleted profile in
 // launchSettings.json. Every step is a detour: the workspace is the sample again after each.
 import { fresh, json, openToSrc, recorded } from '../steps-lib.mjs';
-import { dirty, focusEditor, tab, text } from '../helpers/p6.mjs';
+import { dirty, focusEditor, tab, text, command, freshP6 } from '../helpers/p6.mjs';
 
 const CSPROJ = 'src/Shop.Web/Shop.Web.csproj';
 const LAUNCH = 'src/Shop.Web/Properties/launchSettings.json';
@@ -14,7 +14,7 @@ const launchSettings = ctx => text(ctx, LAUNCH);
 
 /** Shop.Web's Properties tab from its menu in the Solution Explorer, on `page` (Application, Build, Package, Debug) */
 async function propertiesOf(ctx, page) {
-    await fresh(ctx);
+    await freshP6(ctx, fresh);
     const tree = await ctx.tree();
     await openToSrc(ctx, tree);
     await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Properties']);
@@ -79,8 +79,8 @@ export default {
                 ctx.record('build-task-ends', ended, (await ctx.L.terminalText(ctx.win)).slice(-400));
                 let output = '';
                 const ran = await ctx.waitFor(async () => {
-                    await ctx.L.runCommand(ctx.win, 'Terminal: Select All');
-                    await ctx.L.runCommand(ctx.win, 'Terminal: Copy Selection');
+                    await command(ctx, 'Terminal: Select All');
+                    await command(ctx, 'Terminal: Copy Selection');
                     output = await ctx.app.evaluate(({ clipboard }) => clipboard.readText());
                     return /^\s*shinobi-post-build\s*$/m.test(output);
                 }, 20, 1000);

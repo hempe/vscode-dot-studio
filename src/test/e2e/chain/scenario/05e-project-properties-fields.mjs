@@ -10,7 +10,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fresh, json, recorded, tfm } from '../steps-lib.mjs';
-import { editorTabs, scene, text } from '../helpers/p6.mjs';
+import { editorTabs, scene, text, command, freshP6 } from '../helpers/p6.mjs';
 
 const files = scene('projectPropertiesFields');
 const crlf = lines => lines.join('\r\n') + '\r\n';
@@ -115,7 +115,7 @@ export default {
                 doc: 'docs/project-properties.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const t = tfm();
                 files.write(ctx, {
                     'Fields/Fields.slnx': '<Solution>\n  <Project Path="Lib/Lib.csproj" />\n  <Project Path="App/App.csproj" />\n</Solution>\n',
@@ -126,7 +126,7 @@ export default {
                     'Fields/App/Program.cs': 'System.Console.WriteLine($"args=[{string.Join("|", args)}] MARK=[{System.Environment.GetEnvironmentVariable("MARK")}]");\n',
                     [LAUNCH]: launchJson,
                 });
-                await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
+                await command(ctx, '.NET: Open Solution...');
                 await ctx.L.pickQuick(ctx.win, /^Fields\b/);
                 if (!await ctx.waitFor(async () => await root(ctx) === 'Fields', 60, 250)) throw new Error(`the tree shows ${await root(ctx)}, not Fields`);
                 const tree = await ctx.tree();
@@ -142,7 +142,7 @@ export default {
             },
             run: async ctx => {
                 const t = tfm();
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const page = await properties(ctx, 'Lib');
                 ctx.record('lib-tab-opens', !!page);
                 const { field, editable, fill, setText, pick } = fields(ctx, page);
@@ -242,7 +242,7 @@ export default {
                 doc: 'docs/project-properties.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const t = tfm();
                 const now = lib(ctx);
                 const old = libLines(t);
@@ -270,7 +270,7 @@ export default {
                 doc: 'docs/project-properties.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const page = await properties(ctx, 'App');
                 ctx.record('app-tab-opens', !!page);
                 await page.getByRole('tab', { name: 'Debug' }).click();
@@ -350,9 +350,9 @@ export default {
             id: '5.46', title: 'Clean-up: Contoso.slnx opened again; no Fields folder', budget: 120,
             tour: { do: '(**.NET: Open Solution...** > Contoso; the Fields folder deleted)', expect: 'The tree shows Contoso.' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 if (await root(ctx) !== 'Contoso') {
-                    await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
+                    await command(ctx, '.NET: Open Solution...');
                     await ctx.L.pickQuick(ctx.win, /^Contoso\b/);
                 }
                 await ctx.waitFor(async () => await root(ctx) === 'Contoso', 60, 250);

@@ -8,7 +8,7 @@
 // it does not have. 5.38 opens Contoso.slnx again and puts the files back.
 import { realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { collapseAll, fresh, json, quickOpen, recorded, tfm } from '../steps-lib.mjs';
-import { editorTabs, scene, text, userSettings, userSettingsPath } from '../helpers/p6.mjs';
+import { editorTabs, scene, text, userSettings, userSettingsPath, command, freshP6 } from '../helpers/p6.mjs';
 
 const files = scene('projectPropertiesMore');
 const TYPING = { 'editor.autoClosingBrackets': 'never', 'editor.autoClosingQuotes': 'never', 'editor.autoIndent': 'none' };
@@ -20,14 +20,14 @@ const propertiesFrame = (ctx, project) => ctx.L.findFrame(ctx.win, new RegExp(`(
 const evaluated = (ctx, frame) => ctx.waitFor(async () => await frame.getByText('Asking MSBuild', { exact: false }).count() === 0, 60, 250);
 /** Every editor closed, the tree collapsed and opened down to Contoso > src */
 async function src(ctx) {
-    await fresh(ctx);
+    await freshP6(ctx, fresh);
     const tree = await ctx.tree();
     await collapseAll(ctx, tree);
     await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
     return tree;
 }
 const closeEditors = async ctx => {
-    await ctx.L.runCommand(ctx.win, 'View: Close All Editors');
+    await command(ctx, 'View: Close All Editors');
     await ctx.waitFor(async () => (await editorTabs(ctx)).length === 0, 10, 250);
 };
 
@@ -42,7 +42,7 @@ export default {
                 doc: 'docs/project-properties.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const t = tfm();
                 files.write(ctx, {
                     'Contoso.slnx': old => old.replace('<Project Path="src/Shop.Core/Shop.Core.csproj" />', '<Project Path="src/Multi/Multi.csproj" />\n    <Project Path="src/Pinned/Pinned.csproj" />\n    <Project Path="src/Shop.Core/Shop.Core.csproj" />'),
@@ -68,11 +68,11 @@ export default {
             run: async ctx => {
                 await src(ctx);
                 await quickOpen(ctx, 'src/Shop.Core/Catalog/Product.cs');
-                await ctx.L.runCommand(ctx.win, '.NET: Project Properties');
+                await command(ctx, '.NET: Project Properties');
                 ctx.record('editor-project', await ctx.waitFor(hasTab(ctx, 'Shop.Core Properties'), 20, 250), await tabsText(ctx));
                 ctx.record('only-that-one', (await editorTabs(ctx)).filter(name => name.endsWith(' Properties')).length === 1, await tabsText(ctx));
                 await closeEditors(ctx);
-                await ctx.L.runCommand(ctx.win, '.NET: Project Properties');
+                await command(ctx, '.NET: Project Properties');
                 let items = [];
                 await ctx.waitFor(async () => (items = await ctx.L.quickItems(ctx.win)).length > 0, 10, 250);
                 const names = items.map(item => item.split(' ')[0]);
@@ -275,7 +275,7 @@ export default {
                 await ctx.waitFor(hasTab(ctx, 'Shop.Web Properties'), 20, 250);
                 await ctx.L.contextMenu(ctx.win, tree, 'Shop.Core', ['Properties']);
                 ctx.record('both-tabs', await ctx.waitFor(async () => await hasTab(ctx, 'Shop.Web Properties')() && await hasTab(ctx, 'Shop.Core Properties')(), 20, 250), await tabsText(ctx));
-                await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
+                await command(ctx, '.NET: Open Solution...');
                 await ctx.L.pickQuick(ctx.win, /^Other\b/);
                 const other = await ctx.tree();
                 const root = () => other.locator('.tree-node').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
@@ -293,11 +293,11 @@ export default {
             id: '5.38', title: 'Clean-up: Contoso.slnx opened again, without Multi and Pinned; no Other.slnx', budget: 120,
             tour: { do: '(**.NET: Open Solution...** > Contoso; the files of 5.30 and Other.slnx taken out, the editor settings of 5.36 too)', expect: 'The tree shows Contoso with its projects as the sample has them.' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const tree = await ctx.tree();
                 const root = () => tree.locator('.tree-node').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
                 if (await root() !== 'Contoso') {
-                    await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
+                    await command(ctx, '.NET: Open Solution...');
                     await ctx.L.pickQuick(ctx.win, /^Contoso\b/);
                     await ctx.waitFor(async () => await root() === 'Contoso', 30, 250);
                 }

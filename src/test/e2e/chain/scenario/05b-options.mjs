@@ -5,7 +5,7 @@
 // Solution Explorer's toolbar. The last step leaves the settings as the sample has them (no user or workspace value of these settings).
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fresh, json, recorded } from '../steps-lib.mjs';
-import { editorTabs, frameWhere, readJson, userSettings, userSettingsPath, workspaceSettingsPath } from '../helpers/p6.mjs';
+import { editorTabs, frameWhere, readJson, userSettings, userSettingsPath, workspaceSettingsPath, command, freshP6 } from '../helpers/p6.mjs';
 
 const KEY = 'shinobi.solutionExplorer.previewSelectedItems';
 const NESTING = 'shinobi.solutionExplorer.fileNesting';
@@ -16,7 +16,7 @@ const isOptions = frame => frame.getByRole('tree', { name: 'Options pages' }).co
 async function options(ctx) {
     let frame = await frameWhere(ctx, isOptions, 2);
     if (!frame) {
-        await ctx.L.runCommand(ctx.win, '.NET: Options...');
+        await command(ctx, '.NET: Options...');
         frame = await frameWhere(ctx, isOptions, 30);
     }
     if (!frame) throw new Error('the Options tab did not open');
@@ -38,7 +38,7 @@ export default {
                 doc: 'docs/settings.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 await ctx.pose({ sidebarWidth: 423 });
                 const frame = await options(ctx);
                 await general(frame);
@@ -191,7 +191,7 @@ export default {
                 doc: 'docs/settings.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const tree = await ctx.tree();
                 await tree.getByRole('button', { name: 'More', exact: true }).click();
                 await tree.getByRole('menuitem', { name: 'Options...' }).click();
@@ -208,7 +208,7 @@ export default {
                 const user = userSettings(ctx);
                 for (const key of [KEY, NESTING, COUNT]) delete user[key];
                 writeFileSync(userSettingsPath(ctx), JSON.stringify(user, null, 2));
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
             },
             expect: recorded(['more-options-opens']),
         },

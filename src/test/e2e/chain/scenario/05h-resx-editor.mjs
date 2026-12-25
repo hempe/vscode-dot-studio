@@ -10,7 +10,7 @@
 import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { collapseAll, fresh, json, recorded, tfm } from '../steps-lib.mjs';
-import { editorTabs, scene } from '../helpers/p6.mjs';
+import { editorTabs, scene, command, freshP6 } from '../helpers/p6.mjs';
 
 const neutral = `<?xml version="1.0" encoding="utf-8"?>
 <root>
@@ -73,7 +73,7 @@ const read = (ctx, name) => { try { return readFileSync(ctx.at(...path(name).spl
 const saved = async (ctx, name, has) => (await ctx.file(path(name), t => has(t.replace(/\r\n/g, '\n')), 30)).ok;
 const dirty = ctx => ctx.win.locator('.tabs-container .tab.dirty').count();
 async function save(ctx) {
-    await ctx.L.runCommand(ctx.win, 'File: Save');
+    await command(ctx, 'File: Save');
     await ctx.waitFor(async () => await dirty(ctx) === 0, 10, 250);
 }
 const headersOf = async frame => (await frame.locator('thead th').allInnerTexts()).map(t => t.split('\n')[0].trim()).filter(Boolean);
@@ -124,7 +124,7 @@ export default {
                 doc: 'docs/resx-editor.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 files.write(ctx, {
                     [path('Strings.resx')]: neutral, [path('Strings.de.resx')]: de, [path('Strings.fr.resx')]: fr, [path('logo.png')]: 'not really a png',
                     [path('Messages.resx')]: messages, [path('Messages.fr.resx')]: messages.replace('Hello', 'Bonjour'), [path('Messages.Web.resx')]: messages,
@@ -141,7 +141,7 @@ export default {
                 doc: 'docs/resx-editor.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const tree = await resources(ctx);
                 await ctx.L.rowByName(tree, 'Messages.resx').dblclick();
                 const messagesEditor = await editorFor(ctx, 'Messages.resx');
@@ -159,7 +159,7 @@ export default {
             id: '5.72', title: 'Resource editor: a culture file opens the whole table (tab Strings.de.resx)', budget: 90,
             tour: { do: 'Double-click **Strings.de.resx**.', expect: 'The table of Strings.resx opens in a tab Strings.de.resx, with the columns de and fr.', doc: 'docs/resx-editor.md' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const tree = await resources(ctx);
                 await ctx.L.rowByName(tree, 'Strings.de.resx').dblclick();
                 const deEditor = await editorFor(ctx, 'Strings.resx');
@@ -177,7 +177,7 @@ export default {
                 doc: 'docs/resx-editor.md',
             },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const editor = await strings(ctx);
                 ctx.record('tab', (await editorTabs(ctx)).includes('Strings.resx'), json(await editorTabs(ctx)));
                 const headers = (await editor.locator('thead th').allInnerTexts()).map(t => t.split('\n')[0].trim());
@@ -337,7 +337,7 @@ export default {
                 await name.fill('Salute');
                 await name.press('Enter');
                 ctx.record('renamed', await ctx.waitFor(async () => await editor.getByTestId('row-Salute').count() === 1, 10, 250));
-                await ctx.L.runCommand(ctx.win, 'Undo');
+                await command(ctx, 'Undo');
                 ctx.record('undo-row', await ctx.waitFor(async () => await editor.getByTestId('row-Greeting').count() === 1 && await editor.getByTestId('row-Salute').count() === 0, 10, 250),
                     json(await editor.locator('tbody tr').evaluateAll(rows => rows.map(row => row.getAttribute('data-testid')))));
                 await save(ctx);
@@ -373,12 +373,12 @@ export default {
                 const second = async () => (await editorTabs(ctx)).includes('Strings.de.resx');
                 await ctx.waitFor(second, 2.5, 250);
                 ctx.record('no-second-tab', await ctx.waitFor(async () => !await second(), 5, 250), json(await editorTabs(ctx)));
-                await ctx.L.runCommand(ctx.win, 'Undo');
+                await command(ctx, 'Undo');
                 ctx.record('undo-cell', await ctx.waitFor(async () => await cell().inputValue({ timeout: 1000 }) === shown, 10, 250), await cell().inputValue());
                 ctx.record('undo-clean', await ctx.waitFor(async () => await dirty(ctx) === 0, 10, 250));
 
                 ctx.record('changed-again', await change());
-                await ctx.L.runCommand(ctx.win, 'File: Revert File');
+                await command(ctx, 'File: Revert File');
                 ctx.record('revert-cell', await ctx.waitFor(async () => await cell().inputValue({ timeout: 1000 }) === shown, 10, 250), await cell().inputValue());
                 ctx.record('revert-clean', await ctx.waitFor(async () => await dirty(ctx) === 0 && read(ctx, 'Strings.de.resx') === deBefore, 10, 250), read(ctx, 'Strings.de.resx'));
 
@@ -549,7 +549,7 @@ export default {
                     await cell.fill('Salut');
                     await cell.press('Enter');
                     await ctx.waitFor(async () => await dirty(ctx) > 0, 10, 250);
-                    await ctx.L.runCommand(ctx.win, 'File: Save');
+                    await command(ctx, 'File: Save');
                     const toast = ctx.win.locator('.notification-toast').filter({ hasText: "Failed to save 'Strings.fr.resx'" });
                     ctx.record('read-only-message', await ctx.waitFor(async () => await toast.count() > 0, 15, 250), json(await ctx.win.locator('.notification-toast').allInnerTexts()));
                     ctx.record('disk-unchanged', read(ctx, 'Strings.fr.resx') === before, read(ctx, 'Strings.fr.resx'));
@@ -593,7 +593,7 @@ export default {
             id: '5.92', title: 'Resource editor: dotnet build of Shop.Web makes satellite assemblies of de, fr and it, none of Web', budget: 420,
             tour: { do: 'Run `dotnet build src/Shop.Web/Shop.Web.csproj`.', expect: 'It passes with the files the editor wrote; bin has de, fr and it with Shop.Web.resources.dll, no web.', doc: 'docs/resx-editor.md' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const out = await ctx.L.sh(ctx.ws, 'dotnet build src/Shop.Web/Shop.Web.csproj 2>&1');
                 ctx.record('build-passes', /Build succeeded/.test(out) && !/\berror\b/i.test(out.replace(/0 Error\(s\)/, '')), out.slice(-1500));
                 const bin = ctx.at('src', 'Shop.Web', 'bin', 'Debug', tfm());
@@ -606,7 +606,7 @@ export default {
             id: '5.93', title: 'Clean-up: Shop.Web/Resources as the sample has it', budget: 60,
             tour: { do: '(the files of 5.70 and Strings.it.resx taken out)', expect: 'Resources shows Labels.resx and Texts.cs again, no Strings.resx.' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 files.restore(ctx, [path('Strings.it.resx')]);
             },
             expect: [{
@@ -622,7 +622,7 @@ export default {
             id: '5.94', title: 'Resource editor, a large file: Strings.resx with 3000 entries shows all rows within 15 s of the double-click', budget: 180,
             tour: { do: '(Strings.resx with 3000 entries, Strings.de.resx complete, Strings.fr.resx every third) Double-click **Strings.resx**.', expect: 'The table has all 3000 rows within 15 s.', doc: 'docs/resx-editor.md' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 const file = entries => `<?xml version="1.0" encoding="utf-8"?>\n<root>\n  <resheader name="resmimetype">\n    <value>text/microsoft-resx</value>\n  </resheader>\n${entries}</root>\n`;
                 scene(large).write(ctx, {
                     [path('Strings.resx')]: file(names.map((n, i) => entry(n, `Text number ${i} of the application`)).join('')),
@@ -691,7 +691,7 @@ export default {
                 ctx.record('keys-in-time', perKey < 100, `${perKey.toFixed(0)} ms`);
                 ctx.record('no-long-task', longest < 250, `${Math.round(longest)} ms`);
                 await cell.press('Enter');
-                await ctx.L.runCommand(ctx.win, 'File: Save');
+                await command(ctx, 'File: Save');
                 ctx.record('typed-saved', await saved(ctx, 'Strings.de.resx', t => t.includes(`<value>${expected}</value>`)));
             },
             expect: recorded(['keys-in-time', 'no-long-task', 'typed-saved']),
@@ -700,7 +700,7 @@ export default {
             id: '5.97', title: 'Clean-up: no large Strings.resx', budget: 60,
             tour: { do: '(the large files taken out)', expect: 'Resources shows no Strings.resx.' },
             run: async ctx => {
-                await fresh(ctx);
+                await freshP6(ctx, fresh);
                 scene(large).restore(ctx);
             },
             expect: [{

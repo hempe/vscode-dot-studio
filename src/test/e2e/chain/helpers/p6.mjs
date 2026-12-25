@@ -32,6 +32,37 @@ export async function focusEditor(ctx, name) {
 /** Whether the editor tab has unsaved changes */
 export const dirty = async (ctx, name) => /\bdirty\b/.test(await tab(ctx, name).first().getAttribute('class', { timeout: 1000 }).catch(() => '') ?? '');
 
+/**
+ * Keys reach the workbench again: with the focus in a webview (a Properties tab opened from the tree's menu) or on the page's body,
+ * Ctrl+Shift+P reaches nothing (the old checks' palette helper clicked the active tab then); the active tab takes it
+ */
+export async function unstick(ctx) {
+    const lost = () => ctx.win.evaluate(() => document.activeElement === document.body || document.activeElement?.tagName === 'IFRAME' || !!document.activeElement?.closest('.webview')).catch(() => true);
+    if (!await lost()) return;
+    const active = ctx.win.locator('.tabs-container .tab.active').first();
+    if (await active.count()) await active.click().catch(() => {});
+    else await ctx.win.locator('.part.statusbar').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+}
+/** A palette command, the focus brought back to the workbench first (unstick), tried again when the palette did not open */
+export async function command(ctx, title) {
+    for (let attempt = 1; ; attempt++) {
+        await unstick(ctx);
+        try { return await ctx.L.runCommand(ctx.win, title); } catch (error) {
+            if (attempt >= 3) throw error;
+            await ctx.win.keyboard.press('Escape');
+            await ctx.win.locator('.tabs-container .tab.active').first().click().catch(() => {});
+        }
+    }
+}
+/** steps-lib's fresh (Escape, every editor closed, the toasts cleared) with the focus back in the workbench first */
+export async function freshP6(ctx, fresh) {
+    await unstick(ctx);
+    try { await fresh(ctx); } catch {
+        await ctx.win.locator('.tabs-container .tab.active').first().click().catch(() => {});
+        await fresh(ctx);
+    }
+}
+
 /** The first webview frame (fake.html) for which `has(frame)` holds, or undefined after `seconds` */
 export async function frameWhere(ctx, has, seconds = 30) {
     let found;
