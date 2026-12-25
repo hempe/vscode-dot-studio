@@ -122,7 +122,7 @@ public class SettingsTests
 };
 
 describe('Test Explorer with a run settings file and dotnet', () => {
-    vi.setConfig({ testTimeout: 600000 });
+    vi.setConfig({ testTimeout: 600000, hookTimeout: 600000 });
     let dir: string;
 
     beforeAll(() => {

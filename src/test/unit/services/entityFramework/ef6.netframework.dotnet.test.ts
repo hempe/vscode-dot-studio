@@ -19,7 +19,7 @@ import { ef6InvocationFor } from '../../../../services/entityFramework/efCommand
 import { ef6Args } from '../../../../services/entityFramework/efCommandLine';
 import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
-vi.setConfig({ testTimeout: 900_000 });
+vi.setConfig({ testTimeout: 900_000, hookTimeout: 900_000 });
 
 const PROJECT = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>

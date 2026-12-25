@@ -26,8 +26,8 @@ mapfile -t required < <(python3 -I "$here/requires.py" "${files[@]}")
 [ ${#required[@]} -gt 0 ] && { node "$here/make-async.cjs" "${required[@]}" || exit 1; }
 python3 -I "$here/isolate.py" "${files[@]}" || exit 1
 node "$here/hook-blocks.cjs" "${files[@]}" || exit 1
-# what the codemod did not see; jest.setTimeout -> the file's test timeout
-sed -i -E 's/\b(jest|vi)\.setTimeout\(([^)]*)\)/vi.setConfig({ testTimeout: \2 })/g' "${files[@]}"
+# what the codemod did not see; jest.setTimeout -> the file's test and hook timeout (Jest's hooks had the test timeout, Vitest's have their own)
+sed -i -E 's/\b(jest|vi)\.setTimeout\(([^)]*)\)/vi.setConfig({ testTimeout: \2, hookTimeout: \2 })/g' "${files[@]}"
 sed -i -E 's/\bjest\.(fn|spyOn|mock|unmock|doMock|clearAllMocks|resetAllMocks|restoreAllMocks|useFakeTimers|useRealTimers|advanceTimersByTime|advanceTimersByTimeAsync|runAllTimers|runOnlyPendingTimers|runAllTicks|setSystemTime|resetModules|mocked)\b/vi.\1/g' "${files[@]}"
 python3 -I "$here/drop-virtual.py" "${files[@]}"
 python3 -I "$here/dedupe-imports.py" "${files[@]}"

@@ -63,7 +63,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 const fixture = path.join(__dirname, '..', '..', '..', '..', '__fixtures__', 'solution-hierarchy');
 
 describe.each(['TestHierarchy.sln', 'TestHierarchy.slnx'])('Add New Item on the solution (%s)', fileName => {
-    vi.setConfig({ testTimeout: 120000 });
+    vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
     let dir: string;
     let solutionFile: string;
     let solution: Solution;

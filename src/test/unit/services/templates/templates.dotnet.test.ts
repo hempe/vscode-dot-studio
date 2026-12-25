@@ -60,7 +60,7 @@ const sdkVersion = spawnSync('dotnet', ['--version'], { encoding: 'utf8' }).stdo
 const siblingFramework = `net${sdkVersion.split('.')[0] || '8'}.0`;
 
 describe('templates with dotnet new', () => {
-    vi.setConfig({ testTimeout: 180000 });
+    vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
     let dir: string;
     let solution: Solution;
     let libProject: string;

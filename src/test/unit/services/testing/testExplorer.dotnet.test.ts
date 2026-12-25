@@ -178,7 +178,7 @@ public class MultiTests
 };
 
 describe('Test Explorer with dotnet', () => {
-    vi.setConfig({ testTimeout: 600000 });
+    vi.setConfig({ testTimeout: 600000, hookTimeout: 600000 });
     let dir: string;
 
     beforeAll(() => {
