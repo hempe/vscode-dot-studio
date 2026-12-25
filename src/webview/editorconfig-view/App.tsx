@@ -72,7 +72,7 @@ const GroupHeader: React.FC<{ name: string; count: number; span: number; open: b
     <tr>
         <td colSpan={span}>
             <button className="ec-group" aria-expanded={open} onClick={toggle}>
-                <span className={`codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true">{open ? '▾' : '▸'}</span>
+                <span aria-hidden="true">{open ? '▾' : '▸'}</span>
                 <span>{name}</span>
                 <span className="ec-count">({count})</span>
             </button>
@@ -151,7 +151,7 @@ const NamingGrid: React.FC<{ rows: EditorConfigNamingRow[]; styles: string[]; po
         <thead>
             <tr>
                 <th>{t('Type')}</th>
-                <th>{t('Style')}</th>
+                <th>{t('Naming Style')}</th>
                 <th>{t('Severity')}</th>
                 <th>{t('Location')}</th>
             </tr>
