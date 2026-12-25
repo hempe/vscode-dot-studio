@@ -6,7 +6,7 @@
 // packages/ and other/: the linked file shows without a reload. Every step is a detour: the workspace goes back to the sample afterwards.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { debugOutput, editorText, fresh, json, recorded, tfm } from '../steps-lib.mjs';
+import { collapseAll, debugOutput, editorText, fresh, json, recorded, tfm } from '../steps-lib.mjs';
 
 const BURST = Number(process.env.BURST ?? 40);
 const classText = (name, body = '') => `namespace Shop.Core.Orders;\n\npublic class ${name}\n{\n${body}}\n`;
@@ -111,7 +111,7 @@ export default {
                 // evaluated anew: the collapse below)
                 writeFileSync(join(apiCatalog, 'Temp.cs'), 'namespace Shop.Api.Catalog;\n\npublic class Temp { }\n');
                 const tree = await ctx.tree();
-                await tree.getByRole('button', { name: 'Collapse All' }).click();
+                await collapseAll(ctx, tree);
                 await ctx.L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Orders']);
                 await ctx.L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Pricing', 'Discounts']);
                 await treeMatchesDisk(ctx, 'tree-matches-disk', 'before: Orders shows its files', ['Shop.Core', 'Orders'], orders);

@@ -20,6 +20,25 @@ async function openSolution(ctx, name) {
 
 /** One kind's run of check-configuration-grid.mjs's configurations part */
 async function configurations(ctx, kind) {
+    try {
+        await configurationsOf(ctx, kind);
+    } finally {
+        // Debug active again whatever happened: the active configuration is kept in the workspace's state, past a reset and into the
+        // chapters after this one (a Release left active made chapter 10's builds write bin/Release)
+        await debugActive(ctx).catch(error => ctx.note(`Debug could not be made active again: ${error.message}`));
+    }
+}
+/** The tree's configuration menu > Debug, unless Debug is active */
+async function debugActive(ctx) {
+    const tree = await ctx.tree();
+    const button = tree.getByRole('button', { name: 'Solution Configuration' });
+    await button.click({ timeout: 5000 });
+    const debug = tree.getByRole('menuitemradio', { name: 'Debug', exact: true });
+    await debug.waitFor({ timeout: 5000 });
+    if (await debug.getAttribute('aria-checked') === 'true') await ctx.win.keyboard.press('Escape');
+    else await debug.click();
+}
+async function configurationsOf(ctx, kind) {
     const solution = `Contoso.${kind}`;
     const text = () => readFileSync(ctx.at(solution), 'utf8');
     const built = (project, configuration) => existsSync(ctx.at('src', project, 'bin', configuration));
