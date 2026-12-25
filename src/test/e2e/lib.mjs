@@ -18,6 +18,8 @@ export { check, part, samePath, screenshotFailure } from './lib/report.mjs';
 export { prepareFixture, prepareWorkspace, toSln, writeSln } from './lib/workspace.mjs';
 // Starting VS Code with a throwaway profile, the C# and Mono Debug extensions, installing extensions
 export { editorCli, extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
+// VS Code's IPC socket in the profile folder, too long on macOS for a long work folder name
+export { checkIpcHandleLength, mainSocketPath } from './lib/ipcHandle.mjs';
 // VS Code and the extension in Chinese
 export { chinese, zh } from './lib/chinese.mjs';
 // Commands and servers outside VS Code
