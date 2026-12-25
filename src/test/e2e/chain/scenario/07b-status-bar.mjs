@@ -2,9 +2,9 @@
 // picked in the status bar with Shop.Web's second launch profile (https), and #135: as in Visual Studio any project can be the startup
 // project; a class library as startup project says Visual Studio's "cannot be started directly" at F5 and Ctrl+F5 and builds nothing.
 // Leaves the chapter as 7.22 did: Shop.Web: http the startup project, launch.json and tasks.json as in the sample, Shop.Core built.
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { collapseAll, fresh, json, recorded, sampleText } from '../steps-lib.mjs';
+import { collapseAll, debugOutput, fresh, json, recorded, sampleText } from '../steps-lib.mjs';
 
 const startupItem = ctx => ctx.win.locator('.statusbar-item[id$="shinobi.startupProject"]');
 const startupText = async ctx => (await startupItem(ctx).innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ').trim();
@@ -81,8 +81,12 @@ export default {
                 const { win, L } = ctx;
                 // Shop.Core's build output out of the way: a build would make bin again
                 const bin = ctx.at('src', 'Shop.Core', 'bin');
-                rmSync(keptBin(ctx), { recursive: true, force: true });
-                if (existsSync(bin)) renameSync(bin, keptBin(ctx));
+                rmSync(keptBin(ctx), { recursive: true, force: true, maxRetries: 5 });
+                // (Windows: a file of bin that a process still holds keeps the folder in place; then "nothing built" is its dll unchanged)
+                const dll = ctx.at(debugOutput('src/Shop.Core', 'Shop.Core'));
+                ctx.state.coreDll = existsSync(dll) ? statSync(dll).mtimeMs : undefined;
+                if (existsSync(bin)) try { renameSync(bin, keptBin(ctx)); } catch (error) { ctx.note(`Shop.Core's bin stays (${error.code}): the dll's time is compared`); }
+                const built = () => existsSync(bin) && (ctx.state.coreDll === undefined || !existsSync(dll) || statSync(dll).mtimeMs !== ctx.state.coreDll);
                 for (const [key, name] of [['F5', 'F5'], ['Control+F5', 'Ctrl+F5']]) {
                     // The editor area has the focus, not the webview: F5 is VS Code's own key
                     await win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } }).catch(() => undefined);
@@ -93,8 +97,8 @@ export default {
                     if (asked) await asked.press(asked.buttons.find(label => /^OK$/i.test(label)) ?? asked.buttons[0]);
                     // nothing may be built or started: a few seconds in which neither shows (ends early when one does)
                     const debugging = () => win.locator('.debug-toolbar').isVisible().catch(() => false);
-                    await ctx.waitFor(async () => existsSync(bin) || await debugging(), 4, 250);
-                    ctx.record('nothing-built-no-bin-of-shop', !existsSync(bin), `${name}: ${bin}`);
+                    await ctx.waitFor(async () => built() || await debugging(), 4, 250);
+                    ctx.record('nothing-built-no-bin-of-shop', !built(), `${name}: ${bin}`);
                     const panel = await win.locator('.part.panel').innerText({ timeout: 2000 }).catch(() => '');
                     ctx.record('the-startupprebuild-task-did-not-run', !/StartupPreBuild/.test(panel), `${name}: ${panel.slice(0, 300)}`);
                     ctx.record('no-debug-session', await debugging() === false, name);
@@ -110,7 +114,7 @@ export default {
                 await fresh(ctx);
                 const bin = ctx.at('src', 'Shop.Core', 'bin');
                 if (existsSync(keptBin(ctx))) {
-                    rmSync(bin, { recursive: true, force: true });
+                    rmSync(bin, { recursive: true, force: true, maxRetries: 5 });
                     renameSync(keptBin(ctx), bin);
                 }
                 await startupItem(ctx).click();

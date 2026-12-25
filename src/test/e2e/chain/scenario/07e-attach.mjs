@@ -85,7 +85,7 @@ export default {
                 const apphost = join(out, windows ? 'Shop.Web.exe' : 'Shop.Web');
                 // a .NET program that is not the solution's: Shop.Web's output under another name, outside the solution's folder
                 const other = join(ctx.ws.work, 'attach-other');
-                rmSync(other, { recursive: true, force: true });
+                rmSync(other, { recursive: true, force: true, maxRetries: 5 });
                 cpSync(out, other, { recursive: true });
                 for (const name of readdirSync(other).filter(n => /^Shop\.Web\.(dll|runtimeconfig\.json|deps\.json|pdb)$/.test(n))) renameSync(join(other, name), join(other, name.replace('Shop.Web', 'Aaa.Other')));
                 copyFileSync(join(other, 'Aaa.Other.dll'), join(other, 'Shop.Web.dll')); // the assembly loads itself by its own name
@@ -226,7 +226,7 @@ export default {
                 stopPrograms();
                 await ctx.L.runCommand(ctx.win, 'Debug: Remove All Breakpoints');
                 await fresh(ctx);
-                rmSync(join(ctx.ws.work, 'attach-other'), { recursive: true, force: true });
+                try { rmSync(join(ctx.ws.work, 'attach-other'), { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows: a program still ending holds it; the run's folder goes at the end */ }
             },
             expect: [{
                 id: '7.76/stopped',
