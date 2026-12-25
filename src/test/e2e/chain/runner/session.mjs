@@ -91,8 +91,9 @@ export class Session {
             await L.installExtension(this.ws, this.capture.vsix);
             writeFileSync(installed, this.capture.vsix);
         }
-        // locale: VS Code in another display language (the Chinese side tour): the language pack installed into the run's extensions
-        // folder and VS Code started once to register it (lib/chinese.mjs), the first time only; every start then gets --locale
+        // locale: VS Code in another display language (the language tours, S-chinese, S-german...): the language pack installed into the
+        // run's extensions folder and VS Code started once to register it (lib/language.mjs), the first time only; every start then gets
+        // --locale
         if (options.locale) await this.setUpLocale(options);
         // install: extensions from the gallery in the run's extensions folder (chapter 11's third-party colour theme), the first time only
         if (options.install?.length) await this.setUpExtensions(options);
@@ -156,10 +157,10 @@ export class Session {
 
     /** The language pack of `options.locale` in the run's profile, once per workspace copy (a marker in its extensions folder) */
     async setUpLocale(options) {
-        if (options.locale !== 'zh-cn') throw new Error(`launch.locale ${options.locale}: only zh-cn has a language pack set-up (lib/chinese.mjs)`);
+        L.uiLanguage(options.locale); // throws for a code scripts/languages.js does not know
         const marker = join(this.ws.work, 'extensions', '.shinobi-locale');
         if (existsSync(marker)) return;
-        await L.chinese(this.ws, { csharp: options.csharp ?? false });
+        await L.displayLanguage(this.ws, options.locale, { csharp: options.csharp ?? false });
         writeFileSync(marker, options.locale);
     }
 

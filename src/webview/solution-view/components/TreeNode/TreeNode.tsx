@@ -317,12 +317,12 @@ const TreeNodeRow: React.FC<TreeNodeProps> = ({
 
             case 'dependencies': return { icon: 'references', color: iconColor('neutral') };
             case 'dependencyCategory':
-                // Use different icons for different dependency categories
-                if (node.name === 'Analyzers') return { icon: 'search', color: iconColor('neutral') };
-                if (node.name === 'Packages') return { icon: 'package', color: iconColor('neutral') };
-                if (node.name === 'Projects') return { icon: 'project', color: iconColor('neutral') };
-                if (node.name === 'Assemblies') return { icon: 'library', color: iconColor('neutral') };
-                if (node.name === 'Frameworks') return { icon: 'server-environment', color: iconColor('neutral') };
+                // An icon per category, by its kind (contextValue): the name is in VS Code's language
+                if (node.contextValue === 'analyzers') return { icon: 'search', color: iconColor('neutral') };
+                if (node.contextValue === 'packages') return { icon: 'package', color: iconColor('neutral') };
+                if (node.contextValue === 'projects') return { icon: 'project', color: iconColor('neutral') };
+                if (node.contextValue === 'assemblies') return { icon: 'library', color: iconColor('neutral') };
+                if (node.contextValue === 'frameworks') return { icon: 'server-environment', color: iconColor('neutral') };
                 return { icon: 'folder', color: iconColor('folder') };
             case 'dependency':
             case 'transitivePackage': return { icon: 'package', color: iconColor('neutral') };

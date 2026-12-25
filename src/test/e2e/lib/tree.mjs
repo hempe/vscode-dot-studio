@@ -50,7 +50,7 @@ export async function openSolutionExplorer(win) {
  */
 export function solutionToolbar(win, frame) {
     const row = frame.locator('[role=toolbar]');
-    // By place, not by name: the names are translated (check-chinese.mjs), and "More" also matched "More ways to start" (Windows CI run
+    // By place, not by name: the names are translated (the language tours, chain/language-tour.mjs), and "More" also matched "More ways to start" (Windows CI run
     // 51431289004). The `...` button always stays in the row; Start's arrow is the button with a menu in Start's place
     const more = row.locator('[data-overflow=more] button');
     const startArrow = row.locator('[data-overflow=start] button[aria-haspopup]');

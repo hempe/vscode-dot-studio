@@ -182,7 +182,8 @@
         "DEVELOPER.md",
         "CLAUDE.md",
         "src/core/i18n.ts",
-        "src/webview/shared/i18n.ts"
+        "src/webview/shared/i18n.ts",
+        "scripts/languages.js"
       ],
       "unit": [
         "src/test/unit/core/**",
@@ -192,7 +193,10 @@
       ],
       "checks": [],
       "chain": [
-        "S-chinese"
+        "S-chinese",
+        "S-german",
+        "S-spanish",
+        "S-portuguese"
       ]
     },
     "solution-explorer": {

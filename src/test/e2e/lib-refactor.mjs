@@ -33,10 +33,12 @@ export function logText(ws, namePart, { latest = false } = {}) {
 /** Waits until the C# language server of this start of VS Code has loaded the solution (its log says so); true when it did */
 export async function waitForCSharp(ws, win, seconds = 240) {
     for (let i = 0; i < seconds; i++) {
-        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载".
+        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载",
+        // German "(Neu-)Laden von ... abgeschlossen", Spanish "Carga completada (re)de", Brazilian Portuguese "(Re)carregamento concluído"
+        // (Microsoft.CodeAnalysis.LanguageServer.resources.dll of each language).
         // Only this start's log: a start before in the same profile (chinese() starts VS Code once to register the language pack, the
         // second start of check-refactorings-chinese.mjs) has the line already, and the check went on before the server had loaded
-        if (/Completed \(re\)load|项目的\(重新\)加载/.test(logText(ws, 'C#', { latest: true }))) return true;
+        if (/Completed \(re\)load|项目的\(重新\)加载|\(Neu-\)Laden von .* abgeschlossen|Carga completada \(re\)de|\(Re\)carregamento concluído/.test(logText(ws, 'C#', { latest: true }))) return true;
         await win.waitForTimeout(1000);
     }
     return false;

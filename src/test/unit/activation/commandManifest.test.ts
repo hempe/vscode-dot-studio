@@ -22,12 +22,15 @@ describe('the command manifest', () => {
         expect(applyCommandContributions(packageJson)).toEqual(packageJson);
     });
 
-    it('package.nls.json has every title in English (run `npm run generate:manifest`) and package.nls.zh-cn.json in Chinese', () => {
+    it('package.nls.json has every title in English (run `npm run generate:manifest`) and each package.nls.<language>.json in its language', () => {
         const nls = readJson('package.nls.json');
-        const zh = readJson('package.nls.zh-cn.json');
         const generated = buildCommandNls();
         expect(Object.fromEntries(Object.keys(generated).map(key => [key, nls[key]]))).toEqual(generated);
-        expect(Object.keys(generated).filter(key => !zh[key])).toEqual([]);
+        const { LANGUAGES } = require(path.join(root, 'scripts/languages.js')) as { LANGUAGES: { code: string }[] };
+        for (const { code } of LANGUAGES) {
+            const translated = readJson(`package.nls.${code}.json`);
+            expect(Object.keys(generated).filter(key => !translated[key]).map(key => `${code}: ${key}`)).toEqual([]);
+        }
     });
 
     it('writes the title as an nls key and the rest as declared, the Solution Explorer\'s commands kept', () => {

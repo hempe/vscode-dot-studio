@@ -104,7 +104,7 @@ runner's own:
 | Key | What it does |
 |---|---|
 | `ownHome: true` | a HOME of the run's own (`ownHomeEnv`): the user's NuGet.Config is never read; the packages folder is shared |
-| `locale: 'zh-cn'` | VS Code in that display language (the language pack set up first, `lib/chinese.mjs`) |
+| `locale: 'zh-cn'` | VS Code in that display language, a code of `scripts/languages.js` (the language pack set up first, `lib/language.mjs`) |
 | `install: [ids]` | extensions from the gallery in the run's extensions folder, once |
 | `vsix: true` or a path | the extension installed from a `.vsix` as a user installs it, not the development copy (`true`: the build under test, packed once per run with `vsce package`, about a minute) |
 | `executable: 'env:VSCODIUM_EXECUTABLE'` or a path | another editor built like VS Code (VSCodium) instead of `CODE_EXECUTABLE` / Code - OSS; its CLI (`bin/codium`) installs a `vsix`. Pair `env:<NAME>` with `needs: ['env:<NAME>']` |
@@ -486,9 +486,13 @@ check's own extra files, then one step per part of the old check. `side/refactor
 server's own entries only. Chapter 9 took check-code-cleanup.mjs (9.27-9.39),
 check-refactorings-load.mjs (9.40), check-rename-symbol-file.mjs (9.41) and check-refactor-real-solution.mjs's Contoso part (9.42).
 
-`side/chinese.mjs` (S-chinese) starts VS Code in Chinese (`launch.locale: 'zh-cn'`: the language pack MS-CEINTL.vscode-language-pack-zh-hans
-in the run's extensions folder, VS Code started once to register it, `lib/chinese.mjs`) and walks check-chinese.mjs's parts and the
-interface half of check-refactorings-chinese.mjs, the expected texts read from the Chinese files by their keys. `side/microsoft-csharp.mjs`
+The language tours, one per language of `scripts/languages.js` (`side/chinese.mjs` S-chinese, `side/german.mjs` S-german...), are one
+tour (`language-tour.mjs`, `languageTour(code)`) that starts VS Code in that language (`launch.locale`: its language pack, for Chinese
+MS-CEINTL.vscode-language-pack-zh-hans, in the run's extensions folder, VS Code started once to register it, `lib/language.mjs`) and walks
+check-chinese.mjs's parts and the interface half of check-refactorings-chinese.mjs, the expected texts read from the language's files by
+their keys (a text left English fails, except the language's `sameAsEnglish`). `PW_LANG_SHOTS=<folder>` keeps a screenshot of each screen
+for a person who reads the language. A new language adds its file in `side/` and its tour to the `languages` lane (`i18nCoverage.test.ts`
+checks both). `side/microsoft-csharp.mjs`
 (S-microsoft-csharp) and `side/open-vsx-csharp.mjs` (S-open-vsx-csharp) are one tour (`csharp-tour.mjs`) with one C# extension each:
 the solution loads, the Error List is live for open files (lib-error-list-live.mjs's first half), the enhanced refactorings load into the
 server. Locally Microsoft's C# extension comes from `PW_MS_EXTENSIONS` (a folder with ms-dotnettools.csharp and its runtime extension)

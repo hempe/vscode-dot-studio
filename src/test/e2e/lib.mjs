@@ -20,8 +20,8 @@ export { prepareFixture, prepareWorkspace, toSln, writeSln } from './lib/workspa
 export { editorCli, extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
 // VS Code's IPC socket in the profile folder, too long on macOS for a long work folder name
 export { checkIpcHandleLength, mainSocketPath } from './lib/ipcHandle.mjs';
-// VS Code and the extension in Chinese
-export { chinese, zh } from './lib/chinese.mjs';
+// VS Code and the extension in another display language (Chinese, German...)
+export { chinese, displayLanguage, translations, uiLanguage, zh } from './lib/language.mjs';
 // Commands and servers outside VS Code
 export { runAndFetch, sh, startServer } from './lib/processes.mjs';
 // NuGet: a local feed, the package manager's page

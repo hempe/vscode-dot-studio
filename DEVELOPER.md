@@ -128,7 +128,7 @@ The rules that keep it that way:
   1. Add it, with its handler made from the activation's `CommandDeps`, to its feature's file in `src/activation/contributions/`.
   2. Declare it (English title, category, icon, `toggled`) in the feature's `*.manifest.ts` next to it.
   3. Run `npm run generate:manifest`; it writes `package.json`'s `contributes.commands` and `package.nls.json`.
-  4. Add the Chinese title to `package.nls.zh-cn.json`.
+  4. Add its translated title to each `package.nls.<language>.json` (the languages of `scripts/languages.js`).
 
   The contribution's type (`CommandContributions<RegistryIds<typeof ...Manifest>>`) makes the compiler insist on a handler for each declared command and refuse one that is not declared (except `shinobi.internal.*`). A command another file registers (a lazy feature's entry) is declared with `registeredIn`.
 

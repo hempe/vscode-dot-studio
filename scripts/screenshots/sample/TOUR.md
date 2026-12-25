@@ -1980,65 +1980,65 @@ Each starts in a folder of its own (not this one).
   - Expect: The workspace gets "csharp.wasm.debug.useVSDbg": false; the debugger stops in Counter.razor in the browser's code.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 
-### VS Code in Chinese (S-chinese)
+### VS Code in Simplified Chinese (S-chinese)
 
 <a id="s-chinese"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
 
-- **S-chinese.1** The language pack is registered; the activity bar entry and the side bar's title are Chinese
-  - Do: Install the Chinese (Simplified) language pack, set the display language to **zh-cn** and restart; open the Solution Explorer.
-  - Expect: Its activity bar entry and the side bar's title are Chinese; the tree shows Contoso.
+- **S-chinese.1** The language pack is registered; the activity bar entry and the side bar's title are Simplified Chinese
+  - Do: Install the Simplified Chinese language pack, set the display language to **zh-cn** and restart; open the Solution Explorer.
+  - Expect: Its activity bar entry and the side bar's title are Simplified Chinese; the tree shows Contoso.
   - docs: [README.md](../../../docs/README.md)
-- **S-chinese.2** The palette lists the commands with their Chinese titles, also when typed in English
-  - Do: Press **Ctrl+Shift+P**, type the Chinese title of Open NuGet Package Manager for Solution, then its English title.
-  - Expect: Both list **.NET: <the Chinese title>**.
-- **S-chinese.3** A project's context menu is Chinese
+- **S-chinese.2** The palette lists the commands with their Simplified Chinese titles, also when typed in English
+  - Do: Press **Ctrl+Shift+P**, type the Simplified Chinese title of Open NuGet Package Manager for Solution, then its English title.
+  - Expect: Both list **.NET: <the Simplified Chinese title>**.
+- **S-chinese.3** A project's context menu is Simplified Chinese
   - Do: Right-click **Shop.Web**.
-  - Expect: Build, Rebuild, Rename and Properties in Chinese; none of them in English.
+  - Expect: Build, Rebuild, Rename and Properties in Simplified Chinese; none of them in English.
   - docs: [context-menus.md](../../../docs/context-menus.md)
-- **S-chinese.4** The Settings editor describes a setting in Chinese
+- **S-chinese.4** The Settings editor describes a setting in Simplified Chinese
   - Do: Press **Ctrl+,** and search for `shinobi.solutionExplorer.previewSelectedItems`.
-  - Expect: Its description is Chinese.
+  - Expect: Its description is Simplified Chinese.
   - docs: [settings.md](../../../docs/settings.md)
-- **S-chinese.5** The tree's toolbar is Chinese
+- **S-chinese.5** The tree's toolbar is Simplified Chinese
   - Do: Look at the Solution Explorer's toolbar (hover its buttons).
-  - Expect: Show All Files, Collapse All and Sync with Active Document in Chinese.
+  - Expect: Show All Files, Collapse All and Sync with Active Document in Simplified Chinese.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
-- **S-chinese.6** After a build a row's problems, its hint and the Error List are Chinese
+- **S-chinese.6** After a build a row's problems, its hint and the Error List are Simplified Chinese
   - Do: Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.
-  - Expect: Shop.Core says "2 个警告" to a screen reader (its name stays English), the hint links to the Error List in Chinese; the Error List's counts and columns are Chinese.
+  - Expect: Shop.Core says "2 warnings" in Simplified Chinese to a screen reader (its name stays English), the hint links to the Error List in Simplified Chinese; the Error List's counts and columns are Simplified Chinese.
   - docs: [error-list.md](../../../docs/error-list.md)
-- **S-chinese.7** The NuGet manager's tabs are Chinese
-  - Do: Run Open NuGet Package Manager for Solution (its Chinese title) from the palette.
-  - Expect: Browse, Installed, Updates, Consolidate and Include prerelease in Chinese.
+- **S-chinese.7** The NuGet manager's tabs are Simplified Chinese
+  - Do: Run Open NuGet Package Manager for Solution (its Simplified Chinese title) from the palette.
+  - Expect: Browse, Installed, Updates, Consolidate and Include prerelease in Simplified Chinese.
   - docs: [nuget.md](../../../docs/nuget.md)
-- **S-chinese.8** Project Properties: the tab's title and its pages are Chinese
-  - Do: Right-click **Shop.Web** > Properties (its Chinese label).
-  - Expect: The tab "Shop.Web 属性" (as the translation has it) with Application, Build, Package and Debug in Chinese.
+- **S-chinese.8** Project Properties: the tab's title and its pages are Simplified Chinese
+  - Do: Right-click **Shop.Web** > Properties (its Simplified Chinese label).
+  - Expect: The tab "Shop.Web Properties" (as the translation has it) with Application, Build, Package and Debug in Simplified Chinese.
   - docs: [project-properties.md](../../../docs/project-properties.md)
-- **S-chinese.9** The Add New Item wizard is Chinese
-  - Do: Right-click **Shop.Web > Pages** > Add > New Item... (their Chinese labels).
-  - Expect: The wizard's title, search box and Add button are Chinese.
+- **S-chinese.9** The Add New Item wizard is Simplified Chinese
+  - Do: Right-click **Shop.Web > Pages** > Add > New Item... (their Simplified Chinese labels).
+  - Expect: The wizard's title, search box and Add button are Simplified Chinese.
   - docs: [templates.md](../../../docs/templates.md)
-- **S-chinese.10** The Options tab: page names and descriptions Chinese, setting keys English
-  - Do: Run .NET: Options (its Chinese title); open Projects and Solutions > General.
-  - Expect: The page names and Preview Selected Items' description are Chinese; the setting key stays English.
+- **S-chinese.10** The Options tab: page names and descriptions Simplified Chinese, setting keys English
+  - Do: Run .NET: Options (its Simplified Chinese title); open Projects and Solutions > General.
+  - Expect: The page names and Preview Selected Items' description are Simplified Chinese; the setting key stays English.
   - docs: [settings.md](../../../docs/settings.md)
-- **S-chinese.11** Add Solution Folder asks in Chinese and refuses a taken name with a Chinese message
-  - Do: Right-click **Contoso** > Add > New Solution Folder (their Chinese labels); type **src**.
-  - Expect: The prompt and placeholder are Chinese; the taken name gets a Chinese error message.
+- **S-chinese.11** Add Solution Folder asks in Simplified Chinese and refuses a taken name with a Simplified Chinese message
+  - Do: Right-click **Contoso** > Add > New Solution Folder (their Simplified Chinese labels); type **src**.
+  - Expect: The prompt and placeholder are Simplified Chinese; the taken name gets a Simplified Chinese error message.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
-- **S-chinese.12** Ctrl+. on an interface offers Convert interface to abstract class... in Chinese; its form is Chinese; Cancel changes nothing
-  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the Chinese "Convert interface to abstract class..."; click Cancel (its Chinese label).
-  - Expect: The entry and the form's heading and buttons are Chinese (the extension's own, not the server's English); the file is unchanged.
+- **S-chinese.12** Ctrl+. on an interface offers Convert interface to abstract class... in Simplified Chinese; its form is Simplified Chinese; Cancel changes nothing
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the Simplified Chinese "Convert interface to abstract class..."; click Cancel (its Simplified Chinese label).
+  - Expect: The entry and the form's heading and buttons are Simplified Chinese (the extension's own, not the server's English); the file is unchanged.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
-- **S-chinese.13** Ctrl+. on an abstract class offers Convert abstract class to interface... in Chinese; its form's heading, subtitle, buttons and hint are Chinese; Cancel changes nothing
-  - Do: Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the Chinese "Convert abstract class to interface..."; click Cancel (its Chinese label).
-  - Expect: Only the Chinese entry (not the English one); the form says "Shape" and "becomes an interface" in Chinese, with Chinese buttons and hint and no English; the files are unchanged.
+- **S-chinese.13** Ctrl+. on an abstract class offers Convert abstract class to interface... in Simplified Chinese; its form's heading, subtitle, buttons and hint are Simplified Chinese; Cancel changes nothing
+  - Do: Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the Simplified Chinese "Convert abstract class to interface..."; click Cancel (its Simplified Chinese label).
+  - Expect: Only the Simplified Chinese entry (not the English one); the form says "Shape" and "becomes an interface" in Simplified Chinese, with Simplified Chinese buttons and hint and no English; the files are unchanged.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
-- **S-chinese.14** F4 on Labels.resx: the Properties tab's header, groups, labels and badges are Chinese
+- **S-chinese.14** F4 on Labels.resx: the Properties tab's header, groups, labels and badges are Simplified Chinese
   - Do: Expand **Shop.Web > Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.
-  - Expect: The tab's header names Labels.resx and its project in Chinese; Advanced, Build Action, Copy to Output Directory and the Default badge are Chinese.
+  - Expect: The tab's header names Labels.resx and its project in Simplified Chinese; Advanced, Build Action, Copy to Output Directory and the Default badge are Simplified Chinese.
   - docs: [file-properties.md](../../../docs/file-properties.md)
 
 ### Refactorings that cannot load, in Chinese (S-chinese-unavailable)
@@ -3204,6 +3204,67 @@ Each starts in a folder of its own (not this one).
   - Expect: One question for the 2 items; Report.fs and Geometry are gone from disk, the .fsproj and the tree.
   - docs: [solution-explorer.md#f-compile-order](../../../docs/solution-explorer.md#f-compile-order)
 
+### VS Code in German (S-german)
+
+<a id="s-german"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
+
+- **S-german.1** The language pack is registered; the activity bar entry and the side bar's title are German
+  - Do: Install the German language pack, set the display language to **de** and restart; open the Solution Explorer.
+  - Expect: Its activity bar entry and the side bar's title are German; the tree shows Contoso.
+  - docs: [README.md](../../../docs/README.md)
+- **S-german.2** The palette lists the commands with their German titles, also when typed in English
+  - Do: Press **Ctrl+Shift+P**, type the German title of Open NuGet Package Manager for Solution, then its English title.
+  - Expect: Both list **.NET: <the German title>**.
+- **S-german.3** A project's context menu is German
+  - Do: Right-click **Shop.Web**.
+  - Expect: Build, Rebuild, Rename and Properties in German; none of them in English.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-german.4** The Settings editor describes a setting in German
+  - Do: Press **Ctrl+,** and search for `shinobi.solutionExplorer.previewSelectedItems`.
+  - Expect: Its description is German.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-german.5** The tree's toolbar is German
+  - Do: Look at the Solution Explorer's toolbar (hover its buttons).
+  - Expect: Show All Files, Collapse All and Sync with Active Document in German.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-german.6** After a build a row's problems, its hint and the Error List are German
+  - Do: Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.
+  - Expect: Shop.Core says "2 warnings" in German to a screen reader (its name stays English), the hint links to the Error List in German; the Error List's counts and columns are German.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-german.7** The NuGet manager's tabs are German
+  - Do: Run Open NuGet Package Manager for Solution (its German title) from the palette.
+  - Expect: Browse, Installed, Updates, Consolidate and Include prerelease in German.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-german.8** Project Properties: the tab's title and its pages are German
+  - Do: Right-click **Shop.Web** > Properties (its German label).
+  - Expect: The tab "Shop.Web Properties" (as the translation has it) with Application, Build, Package and Debug in German.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **S-german.9** The Add New Item wizard is German
+  - Do: Right-click **Shop.Web > Pages** > Add > New Item... (their German labels).
+  - Expect: The wizard's title, search box and Add button are German.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-german.10** The Options tab: page names and descriptions German, setting keys English
+  - Do: Run .NET: Options (its German title); open Projects and Solutions > General.
+  - Expect: The page names and Preview Selected Items' description are German; the setting key stays English.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-german.11** Add Solution Folder asks in German and refuses a taken name with a German message
+  - Do: Right-click **Contoso** > Add > New Solution Folder (their German labels); type **src**.
+  - Expect: The prompt and placeholder are German; the taken name gets a German error message.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-german.12** Ctrl+. on an interface offers Convert interface to abstract class... in German; its form is German; Cancel changes nothing
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the German "Convert interface to abstract class..."; click Cancel (its German label).
+  - Expect: The entry and the form's heading and buttons are German (the extension's own, not the server's English); the file is unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+- **S-german.13** Ctrl+. on an abstract class offers Convert abstract class to interface... in German; its form's heading, subtitle, buttons and hint are German; Cancel changes nothing
+  - Do: Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the German "Convert abstract class to interface..."; click Cancel (its German label).
+  - Expect: Only the German entry (not the English one); the form says "Shape" and "becomes an interface" in German, with German buttons and hint and no English; the files are unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-german.14** F4 on Labels.resx: the Properties tab's header, groups, labels and badges are German
+  - Do: Expand **Shop.Web > Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.
+  - Expect: The tab's header names Labels.resx and its project in German; Advanced, Build Action, Copy to Output Directory and the Default badge are German.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+
 ### A global.json pinning an older SDK (S-global-json)
 
 <a id="s-global-json"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso without global.json.
@@ -3711,6 +3772,67 @@ Each starts in a folder of its own (not this one).
   - Do: Stop serving the documents.
   - Expect: Nothing listens on the address any more.
 
+### VS Code in Brazilian Portuguese (S-portuguese)
+
+<a id="s-portuguese"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
+
+- **S-portuguese.1** The language pack is registered; the activity bar entry and the side bar's title are Brazilian Portuguese
+  - Do: Install the Brazilian Portuguese language pack, set the display language to **pt-br** and restart; open the Solution Explorer.
+  - Expect: Its activity bar entry and the side bar's title are Brazilian Portuguese; the tree shows Contoso.
+  - docs: [README.md](../../../docs/README.md)
+- **S-portuguese.2** The palette lists the commands with their Brazilian Portuguese titles, also when typed in English
+  - Do: Press **Ctrl+Shift+P**, type the Brazilian Portuguese title of Open NuGet Package Manager for Solution, then its English title.
+  - Expect: Both list **.NET: <the Brazilian Portuguese title>**.
+- **S-portuguese.3** A project's context menu is Brazilian Portuguese
+  - Do: Right-click **Shop.Web**.
+  - Expect: Build, Rebuild, Rename and Properties in Brazilian Portuguese; none of them in English.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-portuguese.4** The Settings editor describes a setting in Brazilian Portuguese
+  - Do: Press **Ctrl+,** and search for `shinobi.solutionExplorer.previewSelectedItems`.
+  - Expect: Its description is Brazilian Portuguese.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-portuguese.5** The tree's toolbar is Brazilian Portuguese
+  - Do: Look at the Solution Explorer's toolbar (hover its buttons).
+  - Expect: Show All Files, Collapse All and Sync with Active Document in Brazilian Portuguese.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-portuguese.6** After a build a row's problems, its hint and the Error List are Brazilian Portuguese
+  - Do: Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.
+  - Expect: Shop.Core says "2 warnings" in Brazilian Portuguese to a screen reader (its name stays English), the hint links to the Error List in Brazilian Portuguese; the Error List's counts and columns are Brazilian Portuguese.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-portuguese.7** The NuGet manager's tabs are Brazilian Portuguese
+  - Do: Run Open NuGet Package Manager for Solution (its Brazilian Portuguese title) from the palette.
+  - Expect: Browse, Installed, Updates, Consolidate and Include prerelease in Brazilian Portuguese.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-portuguese.8** Project Properties: the tab's title and its pages are Brazilian Portuguese
+  - Do: Right-click **Shop.Web** > Properties (its Brazilian Portuguese label).
+  - Expect: The tab "Shop.Web Properties" (as the translation has it) with Application, Build, Package and Debug in Brazilian Portuguese.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **S-portuguese.9** The Add New Item wizard is Brazilian Portuguese
+  - Do: Right-click **Shop.Web > Pages** > Add > New Item... (their Brazilian Portuguese labels).
+  - Expect: The wizard's title, search box and Add button are Brazilian Portuguese.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-portuguese.10** The Options tab: page names and descriptions Brazilian Portuguese, setting keys English
+  - Do: Run .NET: Options (its Brazilian Portuguese title); open Projects and Solutions > General.
+  - Expect: The page names and Preview Selected Items' description are Brazilian Portuguese; the setting key stays English.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-portuguese.11** Add Solution Folder asks in Brazilian Portuguese and refuses a taken name with a Brazilian Portuguese message
+  - Do: Right-click **Contoso** > Add > New Solution Folder (their Brazilian Portuguese labels); type **src**.
+  - Expect: The prompt and placeholder are Brazilian Portuguese; the taken name gets a Brazilian Portuguese error message.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-portuguese.12** Ctrl+. on an interface offers Convert interface to abstract class... in Brazilian Portuguese; its form is Brazilian Portuguese; Cancel changes nothing
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the Brazilian Portuguese "Convert interface to abstract class..."; click Cancel (its Brazilian Portuguese label).
+  - Expect: The entry and the form's heading and buttons are Brazilian Portuguese (the extension's own, not the server's English); the file is unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+- **S-portuguese.13** Ctrl+. on an abstract class offers Convert abstract class to interface... in Brazilian Portuguese; its form's heading, subtitle, buttons and hint are Brazilian Portuguese; Cancel changes nothing
+  - Do: Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the Brazilian Portuguese "Convert abstract class to interface..."; click Cancel (its Brazilian Portuguese label).
+  - Expect: Only the Brazilian Portuguese entry (not the English one); the form says "Shape" and "becomes an interface" in Brazilian Portuguese, with Brazilian Portuguese buttons and hint and no English; the files are unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-portuguese.14** F4 on Labels.resx: the Properties tab's header, groups, labels and badges are Brazilian Portuguese
+  - Do: Expand **Shop.Web > Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.
+  - Expect: The tab's header names Labels.resx and its project in Brazilian Portuguese; Advanced, Build Action, Copy to Output Directory and the Default badge are Brazilian Portuguese.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
+
 ### The NuGet manager behind a proxy that wants a password (S-proxy)
 
 <a id="s-proxy"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Proxied (App with Proxy.Lib 1.0.0); the proxy and the feed stopped.
@@ -4203,6 +4325,67 @@ Each starts in a folder of its own (not this one).
   - Do: **Remove Service Reference** on CardsXsd, then on CardsApi.
   - Expect: Each folder goes; after the last one Connected Services and WCFMetadata go, the System.ServiceModel packages stay.
   - docs: [connected-services.md#wcf-update-and-remove](../../../docs/connected-services.md#wcf-update-and-remove)
+
+### VS Code in Spanish (S-spanish)
+
+<a id="s-spanish"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
+
+- **S-spanish.1** The language pack is registered; the activity bar entry and the side bar's title are Spanish
+  - Do: Install the Spanish language pack, set the display language to **es** and restart; open the Solution Explorer.
+  - Expect: Its activity bar entry and the side bar's title are Spanish; the tree shows Contoso.
+  - docs: [README.md](../../../docs/README.md)
+- **S-spanish.2** The palette lists the commands with their Spanish titles, also when typed in English
+  - Do: Press **Ctrl+Shift+P**, type the Spanish title of Open NuGet Package Manager for Solution, then its English title.
+  - Expect: Both list **.NET: <the Spanish title>**.
+- **S-spanish.3** A project's context menu is Spanish
+  - Do: Right-click **Shop.Web**.
+  - Expect: Build, Rebuild, Rename and Properties in Spanish; none of them in English.
+  - docs: [context-menus.md](../../../docs/context-menus.md)
+- **S-spanish.4** The Settings editor describes a setting in Spanish
+  - Do: Press **Ctrl+,** and search for `shinobi.solutionExplorer.previewSelectedItems`.
+  - Expect: Its description is Spanish.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-spanish.5** The tree's toolbar is Spanish
+  - Do: Look at the Solution Explorer's toolbar (hover its buttons).
+  - Expect: Show All Files, Collapse All and Sync with Active Document in Spanish.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-spanish.6** After a build a row's problems, its hint and the Error List are Spanish
+  - Do: Press **Ctrl+Shift+B**; rest the mouse on **Shop.Core**; open the Error List from the palette.
+  - Expect: Shop.Core says "2 warnings" in Spanish to a screen reader (its name stays English), the hint links to the Error List in Spanish; the Error List's counts and columns are Spanish.
+  - docs: [error-list.md](../../../docs/error-list.md)
+- **S-spanish.7** The NuGet manager's tabs are Spanish
+  - Do: Run Open NuGet Package Manager for Solution (its Spanish title) from the palette.
+  - Expect: Browse, Installed, Updates, Consolidate and Include prerelease in Spanish.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-spanish.8** Project Properties: the tab's title and its pages are Spanish
+  - Do: Right-click **Shop.Web** > Properties (its Spanish label).
+  - Expect: The tab "Shop.Web Properties" (as the translation has it) with Application, Build, Package and Debug in Spanish.
+  - docs: [project-properties.md](../../../docs/project-properties.md)
+- **S-spanish.9** The Add New Item wizard is Spanish
+  - Do: Right-click **Shop.Web > Pages** > Add > New Item... (their Spanish labels).
+  - Expect: The wizard's title, search box and Add button are Spanish.
+  - docs: [templates.md](../../../docs/templates.md)
+- **S-spanish.10** The Options tab: page names and descriptions Spanish, setting keys English
+  - Do: Run .NET: Options (its Spanish title); open Projects and Solutions > General.
+  - Expect: The page names and Preview Selected Items' description are Spanish; the setting key stays English.
+  - docs: [settings.md](../../../docs/settings.md)
+- **S-spanish.11** Add Solution Folder asks in Spanish and refuses a taken name with a Spanish message
+  - Do: Right-click **Contoso** > Add > New Solution Folder (their Spanish labels); type **src**.
+  - Expect: The prompt and placeholder are Spanish; the taken name gets a Spanish error message.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-spanish.12** Ctrl+. on an interface offers Convert interface to abstract class... in Spanish; its form is Spanish; Cancel changes nothing
+  - Do: Open **IDiscount.cs**, put the cursor on **IDiscount**, press **Ctrl+.** and pick the Spanish "Convert interface to abstract class..."; click Cancel (its Spanish label).
+  - Expect: The entry and the form's heading and buttons are Spanish (the extension's own, not the server's English); the file is unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+- **S-spanish.13** Ctrl+. on an abstract class offers Convert abstract class to interface... in Spanish; its form's heading, subtitle, buttons and hint are Spanish; Cancel changes nothing
+  - Do: Add **Shop.Core/Pricing/Shape.cs** with an abstract class Shape; put the cursor on **Shape**, press **Ctrl+.** and pick the Spanish "Convert abstract class to interface..."; click Cancel (its Spanish label).
+  - Expect: Only the Spanish entry (not the English one); the form says "Shape" and "becomes an interface" in Spanish, with Spanish buttons and hint and no English; the files are unchanged.
+  - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-spanish.14** F4 on Labels.resx: the Properties tab's header, groups, labels and badges are Spanish
+  - Do: Expand **Shop.Web > Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.
+  - Expect: The tab's header names Labels.resx and its project in Spanish; Advanced, Build Action, Copy to Output Directory and the Default badge are Spanish.
+  - docs: [file-properties.md](../../../docs/file-properties.md)
 
 ### Startup profiles: several startup projects, F5 and Ctrl+F5, switching, without .vscode (S-startup-profiles)
 

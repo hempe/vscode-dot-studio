@@ -38,7 +38,7 @@ export function buildCommandContributions(): Array<Record<string, unknown>> {
     }));
 }
 
-/** The English titles for package.nls.json (the Chinese ones are in package.nls.zh-cn.json, written by hand) */
+/** The English titles for package.nls.json (the translations are in package.nls.<language>.json, written by hand; scripts/languages.js lists the languages) */
 export function buildCommandNls(): Record<string, string> {
     return Object.fromEntries(Object.values(commandManifest).flatMap(commands =>
         Object.entries(commands).map(([command, declaration]) => [titleNlsKey(command), declaration.title])));

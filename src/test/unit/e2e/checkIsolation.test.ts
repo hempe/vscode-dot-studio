@@ -271,10 +271,10 @@ process.stdout.write('RESULT ' + JSON.stringify({ home: process.env.HOME, homedi
         expect(isolationOffenders(files)).toEqual([]);
     });
 
-    it('the checks in Chinese get the isolation too', () => {
+    it('the checks in other languages get the isolation too', () => {
         const isolated = importsLib(files);
-        // the checks still there (they move into the chain one by one); lib/chinese.mjs always
-        for (const name of ['check-chinese.mjs', 'check-refactorings-chinese.mjs', 'lib/chinese.mjs'].filter(name => name === 'lib/chinese.mjs' || files.has(name))) {
+        // the checks still there (they move into the chain one by one); lib/language.mjs always
+        for (const name of ['check-chinese.mjs', 'check-refactorings-chinese.mjs', 'lib/language.mjs'].filter(name => name === 'lib/language.mjs' || files.has(name))) {
             expect([name, isolated.has(name)]).toEqual([name, true]);
         }
     });
