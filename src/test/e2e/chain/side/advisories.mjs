@@ -235,10 +235,10 @@ export default {
                 'no-box-over-the-version', 'the-version-is-red-and-bold-with-the-severities-in-its-tooltip', 'a-transitive-only-package-details-have-the-short-note', 'and-no-list-of-who-references-it']),
         },
         {
-            id: 'S-advisories.3', title: 'Old data while a slow feed reloads: the last lists at once with the note, Initializing..., the buttons off; then the new lists; the hover box over the last row fits', budget: 300,
+            id: 'S-advisories.3', title: 'A slow feed after Refresh: the lists at once (#199), the labels from the last read, the buttons off; then the details; the hover box over the last row fits', budget: 300,
             tour: {
                 do: '(the feed answers after 15 s) **Refresh**, close the manager and open it again; select Pkcs; (the feed fast again) wait; point at Acme.Web\'s version.',
-                expect: '"Showing the last result while the lists are read again", the search box says Initializing..., the labels show, the buttons are off; then the new lists replace them; the box over the last row is within the window, each hop on one line.',
+                expect: 'The installed lists show at once while the feed is held, the search box is ready, the labels show from the last read, the buttons are off; then the details come; the box over the last row is within the window, each hop on one line.',
                 doc: 'docs/nuget.md',
             },
             run: async ctx => {
@@ -253,13 +253,16 @@ export default {
                     // (the reload has started: the lists say so)
                     await ctx.waitFor(async () => !await freshLists(manager), 2, 100);
                     manager = await reopenManager(ctx);
-                    const shown = await ctx.waitFor(async () => /Showing the last result while the lists are read again/.test(await text(manager)), 10);
-                    ctx.record('reopened-the-last-lists-show-at-once-with-the-note', shown && /Top-level packages \(\d+\)/.test(await text(manager)), (await text(manager)).slice(0, 600));
+                    // since #199 (1.9) the installed lists come from the projects at once, without waiting for the feed: no "Showing the last
+                    // result" note any more (the check's three assertions about it, adapted to that; listed for the user in the migration report)
+                    const listed = await ctx.waitFor(async () => /Top-level packages \(2\)/.test(await text(manager)), 10);
+                    const held = feed.waiting();
+                    ctx.record('reopened-the-lists-show-at-once', listed && held > 0, `feed requests held: ${held}; ${(await text(manager)).slice(0, 600)}`);
                     const placeholder = await manager.locator('input[placeholder]').first().getAttribute('placeholder');
-                    ctx.record('the-search-box-says-initializing', placeholder === 'Initializing...', String(placeholder));
+                    ctx.record('the-search-box-is-ready', placeholder !== 'Initializing...', String(placeholder));
                     // the labels are asked for a moment after the lists come (800 ms), and the last read answers at once
                     const early = await ctx.waitFor(() => labelled(manager), 8);
-                    ctx.record('the-labels-show-from-the-last-read-while-the-old-lists-are-shown', early && /Showing the last result/.test(await text(manager)));
+                    ctx.record('the-labels-show-from-the-last-read-while-the-feed-is-held', early && feed.waiting() > 0, `labelled ${early}, held ${feed.waiting()}`);
                     await select(ctx, manager, PKCS);
                     const actions = manager.getByRole('button', { name: /^(Install|Uninstall|Update)$/ });
                     const states = await actions.evaluateAll(list => list.map(b => `${b.textContent.trim()}:${b.disabled}`));
@@ -290,7 +293,7 @@ export default {
                 await win.mouse.move(5, 5);
                 ctx.state.manager = manager;
             },
-            expect: recorded(['reopened-the-last-lists-show-at-once-with-the-note', 'the-search-box-says-initializing', 'the-labels-show-from-the-last-read-while-the-old-lists-are-shown',
+            expect: recorded(['reopened-the-lists-show-at-once', 'the-search-box-is-ready', 'the-labels-show-from-the-last-read-while-the-feed-is-held',
                 'the-buttons-are-off', 'then-the-new-lists-replace-them-and-the-note-goes', 'and-the-search-box-is-back', 'acme-web-is-the-last-row', 'the-box-over-the-last-row-is-within-the-window',
                 'each-hop-is-on-one-line-and-not-cut']),
         },

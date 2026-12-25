@@ -1013,9 +1013,9 @@ Each starts in a folder of its own (not this one).
   - Do: Open the solution's NuGet manager, **Installed**; tick **Vulnerable**, untick it; select **System.Security.Cryptography.Pkcs**, point at each project's version; open **Transitive packages**, select **Microsoft.NETCore.Platforms**.
   - Expect: Pkcs "vulnerable: high"; the filter leaves Pkcs only; Acme.App, Acme.Core and Acme.Web say "9.0.11 (transitive)", Acme.Direct v9.0.11, Acme.Other Not installed; the hover says Loading... first, then the hops per framework; the versions red and bold with both severities; a transitive-only package has the short note.
   - docs: [nuget.md](../../../docs/nuget.md)
-- **S-advisories.3** Old data while a slow feed reloads: the last lists at once with the note, Initializing..., the buttons off; then the new lists; the hover box over the last row fits
+- **S-advisories.3** A slow feed after Refresh: the lists at once (#199), the labels from the last read, the buttons off; then the details; the hover box over the last row fits
   - Do: (the feed answers after 15 s) **Refresh**, close the manager and open it again; select Pkcs; (the feed fast again) wait; point at Acme.Web's version.
-  - Expect: "Showing the last result while the lists are read again", the search box says Initializing..., the labels show, the buttons are off; then the new lists replace them; the box over the last row is within the window, each hop on one line.
+  - Expect: The installed lists show at once while the feed is held, the search box is ready, the labels show from the last read, the buttons are off; then the details come; the box over the last row is within the window, each hop on one line.
   - docs: [nuget.md](../../../docs/nuget.md)
 - **S-advisories.4** The vulnerabilities after a change: the labels and the filter from the last read while the new one runs; with the network off Refresh and reopening keep them
   - Do: (dotnet's vulnerability read held by the feed) reopen the manager, tick **Vulnerable**; (the network off) **Refresh**; reopen the manager.
