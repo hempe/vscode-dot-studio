@@ -1,0 +1,14 @@
+{
+  "started": "2026-12-25T00:59:17.302Z",
+  "extensions": {
+    "muhammad-sammy.csharp": "11.10.5-ga83ff0cc93"
+  },
+  "tests": {
+    "bareDotnet": {
+      "stopped": true,
+      "line": 25,
+      "out": []
+    }
+  },
+  "done": true
+}

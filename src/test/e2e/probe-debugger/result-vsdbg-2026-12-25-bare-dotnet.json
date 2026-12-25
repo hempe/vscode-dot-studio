@@ -1,0 +1,14 @@
+{
+  "started": "2026-12-25T01:00:14.422Z",
+  "extensions": {
+    "ms-dotnettools.csharp": "11.10.7"
+  },
+  "tests": {
+    "bareDotnet": {
+      "stopped": true,
+      "line": 25,
+      "out": []
+    }
+  },
+  "done": true
+}

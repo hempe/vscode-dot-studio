@@ -194,6 +194,13 @@ function activate() {
             const frame = await top(session, stop.body.threadId);
             return { stopped: true, targets: targets.targets.length, jumped, lineAfter: frame.line, expected: L.RESULT };
         });
+        await test('bareDotnet', async use => {
+            // An Executable launch profile with "executablePath": "dotnet": the program as a name on PATH, the app's dll as its argument
+            const session = use(await start('bareDotnet', [bp(L.LOOP, { condition: 'i == 3' })], { program: 'dotnet', args: [probe.program] }));
+            const stop = await stopped(session);
+            const out = output(session).split('\n').filter(line => /error|not found|ENOENT/i.test(line)).slice(0, 3);
+            return { stopped: !!stop, line: stop ? (await top(session, stop.body.threadId)).line : undefined, out };
+        });
         await test('jumpToCursor', async use => {
             // VS Code's Jump to Cursor (Set Next Statement): gotoTargets for the cursor's line, then goto
             const session = use(await start('jumpToCursor', [bp(L.LOOP, { condition: 'i == 3' })]));
