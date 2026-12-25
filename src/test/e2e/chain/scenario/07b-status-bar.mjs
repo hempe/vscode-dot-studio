@@ -65,9 +65,10 @@ export default {
                 await startupItem(ctx).click();
                 await ctx.waitFor(async () => (await L.quickItems(win)).length > 0, 15);
                 const items = await L.quickItems(win);
-                // a row can still carry the detail line of an earlier quick pick (Attach to Process's command line, hidden but in its
-                // textContent): Shop.Web is matched by its label
-                ctx.record('the-picker-marks-shop-core-current', items.includes('Shop.Core (current)') && items.some(item => /^Shop\.Web(\s|$)/.test(item)), json(items));
+                // any row can still carry the detail line of an earlier quick pick (Attach to Process's command line, hidden but in its
+                // textContent, seen on Shop.Web and on Shop.Core): the rows are matched by their label and description at the start
+                const row = pattern => items.some(item => pattern.test(item));
+                ctx.record('the-picker-marks-shop-core-current', row(/^Shop\.Core \(current\)(\s|$)/) && row(/^Shop\.Web(\s|$)/) && !row(/^Shop\.Web \(current\)/), json(items));
                 await win.keyboard.press('Escape');
             },
             expect: recorded(['the-test-project-offers-set-as', 'the-library-offers-set-as-startup', 'and-keeps-pack-without-launch-settings', 'the-item-says-shop-core', 'the-startup-library-no-set-as', 'the-picker-marks-shop-core-current']),
