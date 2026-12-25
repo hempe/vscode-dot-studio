@@ -1,4 +1,4 @@
-import { SourceHealth, describeSourceFailure, failureKind, sourceProblemsFor } from '../../../../services/nuget/sourceHealth';
+import { LOOKUP_FAILURES_FOR_DOWN, SourceHealth, describeSourceFailure, failureKind, sourceProblemsFor } from '../../../../services/nuget/sourceHealth';
 
 // A feed that is down (no answer, refused, a proxy's TLS, 500) is remembered for a while: the lookups after the first fail at once with the
 // same reason instead of each waiting for its own timeout (a manager with 30 packages on a hanging feed initialised for minutes)
@@ -18,6 +18,31 @@ describe('SourceHealth', () => {
         health.failed(feed, 'connect ECONNREFUSED 127.0.0.1:443');
         health.succeeded(feed);
         expect(health.down(feed)).toBeUndefined();
+    });
+
+    // Reconciled with #209's counting: the lookups count only in a row (three) and only when the source answered nothing within 35 s
+    it('timed-out lookups of a source that answered within the last 35 s do not put it down (nuget.org with 273 lookups at once, check-nuget-manager)', () => {
+        let now = 0;
+        const health = new SourceHealth(() => now, 60_000);
+        const lookups = () => { for (let i = 0; i < LOOKUP_FAILURES_FOR_DOWN; i++) health.failed(feed, 'No answer within 30 s', { lookup: true }); };
+        health.succeeded(feed);
+        now = 30_000;
+        lookups();
+        expect(health.down(feed)).toBeUndefined();
+        expect(health.problems()).toEqual([]);
+        // no answer for longer than a request waits: down
+        now = 70_000;
+        lookups();
+        expect(health.down(feed)).toBe('No answer within 30 s');
+    });
+
+    it('a failed service index puts the source down at once, also right after an answer', () => {
+        let now = 0;
+        const health = new SourceHealth(() => now, 60_000);
+        health.succeeded(feed);
+        now = 1_000;
+        health.failed(feed, 'No answer within 30 s');
+        expect(health.down(feed)).toBe('No answer within 30 s');
     });
 
     it('does not mark a source down for answers about the package or the credentials, or a quick 5xx', () => {

@@ -83,6 +83,9 @@ const iconData = (file: string, bytes: Buffer | undefined) => {
 };
 const readmeData = (text: string) => `data:text/markdown;charset=utf-8;base64,${Buffer.from(text, 'utf8').toString('base64')}`;
 const httpUrl = (url: string | undefined) => url && /^https?:\/\//i.test(url) ? url : undefined;
+/** An address the page loads: https, as its content security policy allows https and data: images only (an old `http://` icon address
+ *  is asked over https, as browsers upgrade such images) */
+const pageUrl = (url: string | undefined) => httpUrl(url)?.replace(/^http:\/\//i, 'https://');
 
 /** What a package has, read from its nuspec and files: the icon (data: URL, or the old `<iconUrl>`) and the README */
 interface Assets {
@@ -96,7 +99,7 @@ function assetsOf(spec: Nuspec | undefined, read: (file: string, maxBytes: numbe
     }
     const icon = spec.icon ? iconData(spec.icon, read(spec.icon, ICON_MAX)) : undefined;
     const readme = spec.readme ? read(spec.readme, README_MAX)?.toString('utf8') : undefined;
-    return { icon: icon ?? httpUrl(spec.iconUrl), readme };
+    return { icon: icon ?? pageUrl(spec.iconUrl), readme };
 }
 
 /** The package as restore extracted it into the global packages folder (`<id>/<version>/<id>.nuspec` and its files); undefined when it
@@ -177,7 +180,7 @@ export async function packageIcon(packageId: string, version: string, sourceName
     if (iconUrl) {
         if (!sameOrigin(iconUrl, source.url)) {
             // The package's own address for its icon (the old `<iconUrl>`), as Visual Studio shows it
-            return iconUrl;
+            return pageUrl(iconUrl)!;
         }
         // The feed's address (Azure Artifacts and others serve it): with the feed's credentials, which the page does not have
         const bytes = await deps.fetchFromSource(source, iconUrl, ICON_MAX).catch(() => undefined);

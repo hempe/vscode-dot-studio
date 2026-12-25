@@ -47,14 +47,18 @@ export const LOOKUP_FAILURES_FOR_DOWN = 3;
 /**
  * The sources that failed lately, by service index URL. One that is down (no answer, unreachable, TLS) is not asked again for
  * `downMs`: the manager's lookups (one per package, three tries each) would otherwise each wait for their own timeout. A source is
- * down after its service index failed, or after LOOKUP_FAILURES_FOR_DOWN lookups (`{ lookup: true }`: a package's registration, a
- * search) failed in a row. A success forgets the failures; Refresh clears everything (`invalidateNuGetCaches`). The failures are what
- * the manager shows above its lists (lookups only once they put the source down).
+ * down at once after its service index failed. Lookups (`{ lookup: true }`: a package's registration, a search) put it down only after
+ * LOOKUP_FAILURES_FOR_DOWN of them failed in a row (no success between) and the source answered nothing within `answeredMs` (a request's
+ * longest wait) before the last of them: one request that failed in a burst is not the source failing (#209: ETIMEDOUT, ENETUNREACH on a
+ * machine without an IPv6 route; nuget.org with ~270 lookups at once leaving one unanswered put it down for a minute, empty Updates).
+ * A success forgets the failures; Refresh clears everything (`invalidateNuGetCaches`). The failures are what the manager shows above
+ * its lists (lookups only once they put the source down).
  */
 export class SourceHealth {
     private readonly failures = new Map<string, { reason: string; at: number; lookups: number }>();
+    private readonly answered = new Map<string, number>();
 
-    constructor(private readonly now: () => number = () => Date.now(), private readonly downMs = 60_000) { }
+    constructor(private readonly now: () => number = () => Date.now(), private readonly downMs = 60_000, private readonly answeredMs = 35_000) { }
 
     /** A request to the source failed: its service index (the source itself), or with `lookup` one request of a lookup */
     failed(url: string, reason: string, { lookup = false }: { lookup?: boolean } = {}): void {
@@ -73,26 +77,32 @@ export class SourceHealth {
 
     succeeded(url: string): void {
         this.failures.delete(url);
+        this.answered.set(url, this.now());
     }
 
-    /** Whether the failure is the source's: its own request, or enough lookups in a row */
-    private counts(failure: { lookups: number }): boolean {
-        return failure.lookups === 0 || failure.lookups >= LOOKUP_FAILURES_FOR_DOWN;
+    /** Whether the failure is the source's: its own request, or enough lookups in a row with no answer from it meanwhile */
+    private counts(url: string, failure: { at: number; lookups: number }): boolean {
+        if (failure.lookups === 0) {
+            return true;
+        }
+        const answered = this.answered.get(url);
+        return failure.lookups >= LOOKUP_FAILURES_FOR_DOWN && (answered === undefined || failure.at - answered > this.answeredMs);
     }
 
     /** The reason the source is down, while it counts as down */
     down(url: string): string | undefined {
         const failure = this.failures.get(url);
-        return failure && this.counts(failure) && DOWN.includes(failureKind(failure.reason)) && this.now() - failure.at < this.downMs ? failure.reason : undefined;
+        return failure && this.counts(url, failure) && DOWN.includes(failureKind(failure.reason)) && this.now() - failure.at < this.downMs ? failure.reason : undefined;
     }
 
     /** Every source whose last request failed, with the reason (a lookup's failure once enough of them came in a row) */
     problems(): { url: string; reason: string }[] {
-        return [...this.failures].filter(([, failure]) => this.counts(failure)).map(([url, { reason }]) => ({ url, reason }));
+        return [...this.failures].filter(([url, failure]) => this.counts(url, failure)).map(([url, { reason }]) => ({ url, reason }));
     }
 
     clear(): void {
         this.failures.clear();
+        this.answered.clear();
     }
 }
 
