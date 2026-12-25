@@ -1,5 +1,5 @@
 // docs/run-and-debug.md, "Configure Startup Projects", driven through the tab (1.6 audit; check-startup-profiles.mjs writes its .slnLaunch
-// by hand and starts it, check-tabs-follow-solution.mjs only opens the tab). On the Contoso sample, without the C# extension (nothing starts):
+// by hand and starts it, the side tour S-tree-solutions only opens the tab). On the Contoso sample, without the C# extension (nothing starts):
 // - the solution's context menu > Configure Startup Projects... opens the tab
 // - Single startup project: picking Shop.Worker in the dropdown writes the Startup configuration for it into .vscode/launch.json and the
 //   status bar says Shop.Worker

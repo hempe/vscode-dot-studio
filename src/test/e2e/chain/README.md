@@ -251,6 +251,14 @@ CAPTURE=1 CHAPTERS=1-2,S-any-project-types,S-temporary-solution,S-fsharp-order P
 `src/test/unit/build/docsImagesCaptured.test.ts` checks that every image of the README, the docs and the site has exactly one source:
 one step's `capture.file` (the smoke chapter does not count).
 
+The Solution Explorer's old checks (migration package P2) are side tours on a fresh Contoso without the C# extension, as the checks
+ran, so they run in a lane of their own instead of lengthening chapter 2, which every lane waits for: `side/tree-review.mjs` (review
+fixes, hover, the real X pointer's hover as a Linux step, trackActiveItem), `side/tree-basics.mjs` (Visual Studio basics, file nesting,
+nested projects), `side/tree-port.mjs` (the ported tree basics and project menus, .slnx and .sln), `side/tree-menus.mjs` (the menus
+audit, Dependencies, linked files), `side/tree-items.mjs` (Exclude/Include, Show All Files, the Explorer location) and
+`side/tree-solutions.mjs` (the Configuration Manager and startup tabs follow Open Solution... to a second solution). A second VS Code
+start of an old check is a **Developer: Reload Window** there (the state it checks is kept in the workspace's storage either way).
+
 ## Chapters 3 and 7 (CM2)
 
 `scenario/03-building.mjs` and `scenario/07-run-and-debug.mjs` start from chapter 2's checkpoint (Contoso as the sample) with the C#
