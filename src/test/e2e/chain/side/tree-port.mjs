@@ -96,7 +96,8 @@ const unloadProject = (id, kind) => ({
         ctx.record('greyed-out', await tree.locator('.tree-node.unloaded').count() === 1, `${await tree.locator('.tree-node.unloaded').count()} unloaded rows`);
         const menu = await ctx.L.menuLabels(ctx.win, tree, 'Shop.Worker (unloaded)');
         ctx.record('menu-reload-no-build', menu.includes('Reload Project') && !menu.includes('Build'), json(menu));
-        for (const p of ['Shop.Worker', 'Shop.Core']) rmSync(ctx.at('src', p, 'bin'), { recursive: true, force: true });
+        // every project's bin deleted (the old check: Shop.Worker's and Shop.Core's): the outputs that come back are this build's
+        for (const dir of ['src', 'tests']) for (const p of readdirSync(ctx.at(dir))) rmSync(ctx.at(dir, p, 'bin'), { recursive: true, force: true });
         await ctx.L.contextMenu(ctx.win, tree, 'Contoso', ['Build']);
         // every other project's output written: the build is through, and Shop.Worker's would have come with them
         const others = contosoOutputs().filter(p => !p.includes('Shop.Worker'));
