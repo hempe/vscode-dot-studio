@@ -188,7 +188,8 @@ async function windowState(win) {
 /** The rows of the tree as { name, depth }, from the DOM. */
 export async function rows(frame) {
     return frame.locator('[data-vscode-context]').evaluateAll(list => list.map(e => ({
-        name: e.textContent.trim(),
+        // the row's text without what is there for a screen reader only (", 2 warnings" after a build, #94)
+        name: (() => { const copy = e.cloneNode(true); copy.querySelectorAll('.visually-hidden').forEach(hidden => hidden.remove()); return copy.textContent.trim(); })(),
         depth: Math.round(parseFloat(getComputedStyle(e).paddingLeft) || parseFloat(e.style.paddingLeft) || 0),
         html: e.outerHTML.slice(0, 200),
     })));
