@@ -4,12 +4,27 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OVERLAYS } from './capture-rules.mjs';
-import { FIXTURE_NAMES } from './fixtures.mjs';
+import { FIXTURE_NAMES, GENERIC_FIXTURE, fixtureProblems } from './fixtures.mjs';
+import { gateProblems } from './needs.mjs';
 
-const CHAPTER_KEYS = new Set(['id', 'title', 'from', 'leaves', 'steps', 'launch', 'editors']);
-const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour']);
+const CHAPTER_KEYS = new Set(['id', 'title', 'from', 'fixture', 'leaves', 'steps', 'launch', 'editors', 'only', 'needs']);
+const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour', 'only', 'needs']);
 const TOUR_KEYS = new Set(['do', 'expect', 'doc']);
-const EXPECT_KEYS = new Set(['id', 'check']);
+// recorded: an assertion recorded from inside `run` (ctx.record), declared with steps-lib.mjs's recorded([...slugs])
+const EXPECT_KEYS = new Set(['id', 'check', 'recorded']);
+/**
+ * A chapter's `launch` (lib.mjs launch()'s options and the runner's own):
+ *   csharp, microsoftOnly, monoDebug, userSettings, args, env, workspaceTrust   launch()'s
+ *   ownHome      a HOME of the run's own (fixtures.mjs ownHomeEnv)
+ *   locale       VS Code in another display language ('zh-cn')
+ *   install      extensions from the gallery, installed into the run's extensions folder
+ *   vsix         the extension installed from a .vsix instead of the development copy: true (the build under test, packed once per
+ *                run) or a path
+ *   executable   another editor's executable (a path, or env:<NAME>: the path in that variable; VSCodium), instead of CODE_EXECUTABLE
+ *   noFolder     an empty window (no folder opened)
+ *   offline      the window's network off: every host but localhost resolves to nothing (--host-resolver-rules, as check-tree-icons)
+ */
+export const LAUNCH_KEYS = new Set(['csharp', 'microsoftOnly', 'monoDebug', 'userSettings', 'args', 'env', 'workspaceTrust', 'ownHome', 'locale', 'install', 'vsix', 'executable', 'noFolder', 'offline']);
 const CAPTURE_KEYS = new Set(['file', 'crop', 'box', 'gif', 'shows', 'volatile', 'allow', 'panel', 'scale']);
 const GIF_KEYS = new Set(['until']);
 /** The crop regions a capture can name (capture.mjs maps them to parts of the window); joined with + for their union */
@@ -43,6 +58,18 @@ export function validateScenario(parts) {
         if (!Array.isArray(chapter.steps)) { errors.push(`${where}: steps must be a list`); continue; }
         if (chapter.editors !== undefined && !(Array.isArray(chapter.editors) && chapter.editors.every(e => typeof e === 'string'))) errors.push(`${where}: editors must be a list of paths in the workspace`);
         if (chapter.launch !== undefined && (typeof chapter.launch !== 'object' || chapter.launch === null)) errors.push(`${where}: launch must be launch()'s options`);
+        else for (const key of unknownKeys(chapter.launch, LAUNCH_KEYS)) errors.push(`${where}: launch: unknown key "${key}"`);
+        if (chapter.launch?.env !== undefined && !(typeof chapter.launch.env === 'object' && chapter.launch.env !== null && Object.values(chapter.launch.env).every(v => typeof v === 'string'))) errors.push(`${where}: launch: env maps names to strings`);
+        if (chapter.launch?.vsix !== undefined && chapter.launch.vsix !== true && typeof chapter.launch.vsix !== 'string') errors.push(`${where}: launch: vsix is true (the build under test) or a .vsix path`);
+        if (chapter.launch?.executable !== undefined && (typeof chapter.launch.executable !== 'string' || !chapter.launch.executable)) errors.push(`${where}: launch: executable is a path or env:<NAME>`);
+        for (const e of gateProblems(chapter)) errors.push(`${where}: ${e}`);
+        if (chapter.fixture !== undefined && !GENERIC_FIXTURE.test(String(chapter.from))) errors.push(`${where}: fixture options only with from: 'fixture:<path>'`);
+        // recorded assertions are declared by their slug (steps-lib.mjs recorded()): their ID is the step's
+        for (const step of Array.isArray(chapter.steps) ? chapter.steps : []) {
+            for (const assertion of Array.isArray(step?.expect) ? step.expect : []) {
+                if (assertion?.recorded === true && typeof assertion.id === 'string' && !assertion.id.includes('/')) assertion.id = `${step.id}/${assertion.id}`;
+            }
+        }
         const joined = byId.get(chapter.id);
         if (joined) {
             if (chapter.from !== joined.from) errors.push(`${where}: from ${JSON.stringify(chapter.from)} differs from ${JSON.stringify(joined.from)} of ${joined.files[0]}`);
@@ -51,7 +78,7 @@ export function validateScenario(parts) {
             if (chapter.leaves) joined.leaves = chapter.leaves;
             if (chapter.editors) joined.editors = chapter.editors;
         } else {
-            byId.set(chapter.id, { id: chapter.id, title: chapter.title, from: chapter.from, leaves: chapter.leaves, launch: chapter.launch, editors: chapter.editors ?? [], steps: [...chapter.steps], files: [file] });
+            byId.set(chapter.id, { id: chapter.id, title: chapter.title, from: chapter.from, fixture: chapter.fixture, only: chapter.only, needs: chapter.needs, leaves: chapter.leaves, launch: chapter.launch, editors: chapter.editors ?? [], steps: [...chapter.steps], files: [file] });
         }
     }
     const chapters = [...byId.values()].sort((a, b) => isMain(a.id) && isMain(b.id) ? a.id - b.id : isMain(a.id) ? -1 : isMain(b.id) ? 1 : String(a.id).localeCompare(String(b.id)));
@@ -65,8 +92,10 @@ export function validateScenario(parts) {
         if (checkpoint) {
             const earlier = chapters.find(c => String(c.id) === checkpoint[1]);
             if (!earlier || !isMain(earlier.id) || (isMain(chapter.id) && earlier.id >= chapter.id)) errors.push(`${where}: from ${from}, but no earlier chapter ${checkpoint[1]}`);
+        } else if (from.startsWith('fixture:')) {
+            for (const e of fixtureProblems(from, chapter.fixture)) errors.push(`${where}: ${e}`);
         } else if (!FIXTURES.includes(from)) {
-            errors.push(`${where}: from ${JSON.stringify(chapter.from)} is not ${FIXTURES.join(', ')} or checkpoint-<id>`);
+            errors.push(`${where}: from ${JSON.stringify(chapter.from)} is not ${FIXTURES.join(', ')}, fixture:<path> or checkpoint-<id>`);
         }
         chapter.steps.forEach((step, index) => {
             const id = step?.id;
@@ -81,6 +110,7 @@ export function validateScenario(parts) {
             if (step.expect !== undefined && !Array.isArray(step.expect)) errors.push(`${at}: expect must be a list`);
             if (!step.run && !(step.expect?.length)) errors.push(`${at}: has neither run nor expect`);
             if (step.detour !== undefined && typeof step.detour !== 'boolean') errors.push(`${at}: detour must be true or false`);
+            for (const e of gateProblems(step)) errors.push(`${at}: ${e}`);
             if (step.tour !== undefined) {
                 for (const key of unknownKeys(step.tour, TOUR_KEYS)) errors.push(`${at}: tour: unknown key "${key}"`);
                 for (const key of ['do', 'expect']) if (typeof step.tour?.[key] !== 'string') errors.push(`${at}: tour: ${key} must be Markdown text`);
@@ -94,6 +124,7 @@ export function validateScenario(parts) {
                 if (assertionIds.has(aid)) errors.push(`duplicate assertion ID ${aid}`);
                 assertionIds.add(aid);
                 if (typeof assertion?.check !== 'function') errors.push(`assertion ${aid}: check must be a function`);
+                if (assertion?.recorded !== undefined && assertion.recorded !== true) errors.push(`assertion ${aid}: recorded is true (steps-lib.mjs recorded())`);
             }
             if (step.capture !== undefined) {
                 const capture = step.capture;
@@ -168,6 +199,16 @@ export function planRun(chapters, { chapters: spec, start, hasCheckpoint = () =>
         else prefix = chainTo(chapters, needed);
     }
     return { restore, prefix: prefix.map(chapter => ({ chapter })), run: selected.map(chapter => ({ chapter })) };
+}
+
+/**
+ * UNTIL=<step>: the run stops after that step (whether it passed or not; no checkpoint of the chapter is saved). Returns the problem
+ * when the step is not in the run's chapters (`sequence`: the planned chapters, prefix and run), else undefined.
+ */
+export function untilProblem(sequence, until) {
+    if (until === undefined || until === null || until === '') return undefined;
+    const steps = sequence.flatMap(({ chapter }) => chapter.steps.map(s => String(s.id)));
+    return steps.includes(String(until)) ? undefined : `UNTIL=${until}: no such step in the chapters of this run (${sequence.map(({ chapter }) => chapter.id).join(', ') || 'none'})`;
 }
 
 /** The scenario's files: scenario/*.mjs and side/*.mjs below `dir`, by name */

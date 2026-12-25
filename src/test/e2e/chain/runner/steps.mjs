@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { checkPose, pose } from './capture.mjs';
 import { firstLine, guard } from './session.mjs';
+import { addRecord, earlyRecord, recordOf, undeclaredRecords } from './records.mjs';
 
 /**
  * The context a step's `run` and `check` get:
@@ -18,9 +19,12 @@ import { firstLine, guard } from './session.mjs';
  *   state           an object the chapter's steps share (a feed's URL, a value read in one step and checked in another)
  *   pose(options)   arranges a capture's view by locators: { pointer: 'away', hover, menu: { row, path }, panel: 'closed', sidebarWidth }
  *   hold(s)         a pause for the viewer of a GIF (a result to read): its full time while a GIF is recorded, nothing otherwise
+ *   record(slug, ok, detail)  an assertion recorded from inside `run` (`<step>/<slug>`, declared with steps-lib.mjs recorded([...]));
+ *                   recorded again (a loop), it passes only when every record passed
+ *   recorded(slug)  what was recorded for the slug: { ok, detail } (recorded()'s checks read it)
  * While a GIF is recorded, a waitFor or file wait longer than 4 s is cut out of it (but its last 0.2 s).
  */
-export function makeContext(session, guardState, state, { step, chapter, captures }) {
+export function makeContext(session, guardState, state, { step, chapter, captures, records = new Map() }) {
     const win = guard(session.win, guardState);
     const at = (...parts) => join(session.ws.folder, ...parts);
     /** a wait noted for the dead-time cut of the GIF being recorded */
@@ -52,6 +56,8 @@ export function makeContext(session, guardState, state, { step, chapter, capture
         file: (path, expected, seconds = 30) => timed(L.waitForFileContent(at(path), expected, { seconds })),
         pose: options => pose(ctx, options),
         hold: async seconds => { await captures?.recorder?.hold(seconds); },
+        record: (slug, ok, detail) => { addRecord(records, slug, ok, detail); },
+        recorded: slug => recordOf(records, slug),
     };
     return ctx;
 }
@@ -64,7 +70,8 @@ export function makeContext(session, guardState, state, { step, chapter, capture
 export async function runStep(session, { step, chapter, state, budgetScale = 1, out, captures }) {
     const started = Date.now();
     const guardState = { revoked: false, step: step.id };
-    const ctx = makeContext(session, guardState, state, { step, chapter, captures });
+    const records = new Map();
+    const ctx = makeContext(session, guardState, state, { step, chapter, captures, records });
     let recordingError;
     if (step.capture) await captures?.beforeStep(session, step).catch(error => { recordingError = error; });
     const budgetMs = step.budget * budgetScale * 1000;
@@ -111,11 +118,17 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
     results.push({ step: step.id, assertion: `${step.id}/run`, title, result: runDetail ? 'fail' : 'pass', seconds, ...(runDetail ? { detail: runDetail } : {}) });
     const done = new Map(checks.map(c => [c.assertion, c]));
     for (const assertion of [...step.expect ?? [], ...(step.capture ? [{ id: `${step.id}/pose` }] : [])]) {
-        const c = done.get(assertion.id);
+        let c = done.get(assertion.id);
+        // a recorded assertion the run recorded before it failed or ran out of its budget: its own result, not "not run"
+        c ??= earlyRecord(records, step, assertion);
         if (!c) { results.push({ step: step.id, assertion: assertion.id, title, result: 'not-run', seconds: 0, detail: runDetail ? 'the step failed before' : 'not reached' }); continue; }
         if (!c.ok) failed = true;
         results.push({ step: step.id, assertion: assertion.id, title, result: c.ok ? 'pass' : 'fail', seconds: c.seconds, ...(c.detail !== undefined && !c.ok ? { detail: String(c.detail) } : {}) });
     }
+
+    // a record of a slug the step does not declare (a typo, or recorded() not updated): fails, so that no result goes unseen
+    const undeclared = undeclaredRecords(records, step);
+    if (undeclared.length) { failed = true; results.push(...undeclared); }
 
     if (recordingError) {
         failed = true;

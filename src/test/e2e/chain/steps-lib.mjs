@@ -297,3 +297,12 @@ export async function expandTests(ctx, names) {
         }
     }
 }
+
+/**
+ * The assertions a step records from inside its `run` (a check moved in nearly as it was: its `check(label, ok, detail)` calls become
+ * `ctx.record('<slug>', ok, detail)`), declared as the step's `expect` so that list-ids.mjs sees their IDs without VS Code:
+ * `expect: recorded(['tab-opens', 'saved'])` gives `<step>/tab-opens` and `<step>/saved`. A slug recorded more than once (a loop over
+ * .sln and .slnx) passes only when every record passed; one `run` did not reach fails ("not recorded"), or is NOT RUN when the step
+ * failed before it. Plain `expect` entries can stand beside them.
+ */
+export const recorded = slugs => slugs.map(slug => ({ id: slug, recorded: true, check: async ctx => ctx.recorded(slug) }));

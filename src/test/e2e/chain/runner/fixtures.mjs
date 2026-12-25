@@ -1,9 +1,9 @@
 // The fixtures a chapter or side tour can start from (`from: '<name>'`): a fresh workspace each, in a new folder below the temp folder.
 // The folder's name is what the window's title and the images show (Contoso, AnyProjectTypes, FsOrder, Shop), as capture.sh named
 // them. No Playwright and no lib.mjs here (scenario.mjs and its jest test load the names); `prepare` gets lib.mjs from run.mjs.
-import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, normalize, resolve } from 'node:path';
 
 /**
  * name -> { folder, source, prepare(L) -> { work, folder } }. `source`: the folder in the repository the fixture is made of (its hash keys
@@ -93,6 +93,72 @@ export const FIXTURES = {
 };
 
 export const FIXTURE_NAMES = Object.keys(FIXTURES);
+
+/**
+ * Any fixture by its path (`from: 'fixture:central-packages/cpm'`): a copy of `src/__fixtures__/<path>` (lib.mjs prepareFixture: without
+ * bin and obj, retargeted to appFramework()), shaped by the chapter's `fixture` options, so a package never edits this file:
+ *   folder    the copy's folder name (default the fixture's last path part); may have parts, `R&D/John's Projects` (what the title shows)
+ *   settings  the workspace's .vscode/settings.json
+ *   files     extra files: path below the folder -> text
+ *   rename    files of the copy renamed (path -> new path) or deleted (path -> null), before VS Code starts
+ */
+export const GENERIC_FIXTURE = /^fixture:([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*)$/;
+export const FIXTURE_OPTION_KEYS = ['folder', 'settings', 'files', 'rename'];
+const repoRoot = resolve(import.meta.dirname, '../../../../..');
+/** A path below a folder that stays below it (no absolute path, no ..) */
+export const insidePath = path => typeof path === 'string' && path !== '' && !isAbsolute(path) && !/^[A-Za-z]:/.test(path)
+    && !normalize(path).split(/[\\/]/).includes('..');
+
+/** The problems of a chapter's `from: 'fixture:<path>'` and its `fixture` options ([] when fine); `root`: the repository (tests) */
+export function fixtureProblems(from, options, root = repoRoot) {
+    const errors = [];
+    const m = GENERIC_FIXTURE.exec(String(from));
+    if (!m) return [`from ${JSON.stringify(from)} is not fixture:<path below src/__fixtures__>`];
+    if (m[1].split('/').includes('..') || !existsSync(join(root, 'src/__fixtures__', m[1]))) errors.push(`from ${from}: no folder src/__fixtures__/${m[1]}`);
+    if (options === undefined) return errors;
+    if (typeof options !== 'object' || options === null) return [...errors, 'fixture must be { folder, settings, files, rename }'];
+    for (const key of Object.keys(options)) if (!FIXTURE_OPTION_KEYS.includes(key)) errors.push(`fixture: unknown key "${key}"`);
+    if (options.folder !== undefined && !insidePath(options.folder)) errors.push('fixture: folder is a relative folder name (no .., not absolute)');
+    if (options.settings !== undefined && (typeof options.settings !== 'object' || options.settings === null)) errors.push('fixture: settings is an object');
+    for (const key of ['files', 'rename']) {
+        if (options[key] === undefined) continue;
+        if (typeof options[key] !== 'object' || options[key] === null) { errors.push(`fixture: ${key} maps paths in the copy`); continue; }
+        for (const [path, value] of Object.entries(options[key])) {
+            if (!insidePath(path)) errors.push(`fixture: ${key}: ${path} is no path below the folder`);
+            if (key === 'files' && typeof value !== 'string') errors.push(`fixture: files: ${path} needs its text`);
+            if (key === 'rename' && value !== null && !insidePath(value)) errors.push(`fixture: rename: ${path} -> ${value} is no path below the folder (null deletes)`);
+        }
+    }
+    return errors;
+}
+
+/** The fixture a chapter starts from: a named one of FIXTURES, or `fixture:<path>` with the chapter's `fixture` options */
+export function fixtureOf(chapter) {
+    const named = FIXTURES[chapter.from];
+    if (named) return named;
+    const m = GENERIC_FIXTURE.exec(String(chapter.from));
+    if (!m) throw new Error(`chapter ${chapter.id}: no fixture ${chapter.from}`);
+    const path = m[1];
+    const options = chapter.fixture ?? {};
+    const folderName = options.folder ?? path.split('/').pop();
+    return {
+        folder: folderName, source: `src/__fixtures__/${path}`, options,
+        prepare: L => {
+            const ws = L.prepareFixture(path, options.settings ?? {}, options.files ?? {});
+            const folder = join(ws.work, folderName);
+            if (folder !== ws.folder) {
+                mkdirSync(dirname(folder), { recursive: true });
+                renameSync(ws.folder, folder);
+            }
+            for (const [from, to] of Object.entries(options.rename ?? {})) {
+                if (to === null) { rmSync(join(folder, from), { recursive: true, force: true }); continue; }
+                mkdirSync(dirname(join(folder, to)), { recursive: true });
+                renameSync(join(folder, from), join(folder, to));
+            }
+            return { work: ws.work, folder };
+        },
+    };
+}
 
 /**
  * A chapter's own HOME (`launch: { ownHome: true }`): VS Code, its terminals and the commands a step runs (steps-lib.mjs `homeEnv`)
