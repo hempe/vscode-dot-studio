@@ -389,7 +389,8 @@
         "5",
         "S-fsharp-order",
         "S-tree-menus",
-        "S-tree-items"
+        "S-tree-items",
+        "S-failed-evaluation"
       ]
     },
     "build": {

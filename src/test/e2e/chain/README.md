@@ -272,6 +272,17 @@ apps are net10.0 (netcoredbg cannot debug a .NET 11 app here). A release run of 
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=3,7 PW_DISPLAY=97 PW_BUDGET=60 ./run.sh chain/run.mjs
 ```
 
+The old build checks (migration package P3) continue chapter 3 in parts after it, each moved in nearly as the check was:
+`scenario/03b-error-list.mjs` (the rest of the Error List), `scenario/03c-solution-filters.mjs` (the rest of the solution filters, with the
+C# server's side), `scenario/03d-configuration-manager.mjs` (the rest of the Configuration Manager), `scenario/03e-unload-language-server.mjs`
+(an unloaded project gone for the C# server too), `scenario/03f-emit-generated.mjs` (`shinobi.build.emitGeneratedFiles` off),
+`scenario/03g-configuration-grid.mjs` (the grid against `dotnet build`, on the .slnx and a .sln) and `scenario/03h-error-list-tasks.mjs`
+(build tasks of your own in tasks.json count as builds for the Error List); chapter 10 goes on in `scenario/10b-external-changes.mjs`
+(files, folders and Directory.Build.props changed outside VS Code). The side tour `side/configurations.mjs` (S-configurations) has
+solution configurations, platforms and a project's frameworks on solutions of its own (a copy of `src/__fixtures__/configurations`); it
+runs in its lane `configurations`. A side tour for a project whose evaluation fails (a global.json pinning a missing SDK, two starts with
+`launch.env`) is planned as `side/failed-evaluation.mjs` (S-failed-evaluation), in the project feature's `chain` (where check-failed-evaluation.mjs is).
+
 ## Chapters 4 and 8 (CM3)
 
 `scenario/04-nuget.mjs` and `scenario/08-web-and-data.mjs` start from chapter 2's checkpoint with the C# extension and nuget.org, each
