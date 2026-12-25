@@ -97,7 +97,7 @@ export default {
                     let text = '';
                     const shown = await ctx.waitFor(async () => (text = await responseTabText(ctx.win, 'big.http')).includes('/big'), 60);
                     const limit = 64 * 1024 * 1024;
-                    ctx.note(`server: ${JSON.stringify(big.stats())} of ${big.total} bytes`);
+                    ctx.note(`server: ${JSON.stringify(big.stats())} of ${big.total} bytes; tab: ${text.split('\n').slice(0, 4).join(' | ')}`);
                     ctx.record('a-body-over-64-mb-is-cut-and-the-tab-says-so', shown && text.includes('# Response larger than 64 MB, cut')
                         && text.includes(`, ${limit} bytes`) && text.includes(`(${limit} bytes of application/octet-stream)`), text);
                     // the client closes the connection at the limit instead of reading the rest
@@ -126,6 +126,7 @@ export default {
                     await openAndSend(ctx, 'cert-other.http');
                     let other = '';
                     const refused = await ctx.waitFor(async () => /# No response: /.test(other = await responseTabText(ctx.win, 'cert-other.http')), 30);
+                    ctx.note(`localhost tab: ${local.split('\n').slice(0, 3).join(' | ')}; other tab: ${other.split('\n').slice(0, 2).join(' | ')}`);
                     ctx.record('another-host-refuses-the-self-signed-certificate', refused && /# GET https:\/\/\[::ffff:(127\.0\.0\.1|7f00:1)\]:\d+\/other/.test(other)
                         && /No response: self[- ]signed certificate/.test(other) && !tls.received.includes('/other'),
                     `${other}\nserver got: ${JSON.stringify(tls.received)}, TLS errors: ${JSON.stringify(tls.tlsErrors)}`);
