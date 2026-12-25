@@ -5,7 +5,7 @@
 // gets the underline (Serilog 3.1.1 and Newtonsoft.Json 13.0.1, not the newest SourceLink 8.0.0) and the hover, its quick fix opens the
 // solution's manager on Updates at Serilog; with `shinobi.nuget.checkForUpdates` turned off the underlines go (Legacy.csproj's Polly 8.0.0
 // too), a file opened afterwards gets none and the hover has no newer version.
-// Not covered: private feeds with credentials (the same sources and authentication as the NuGet manager: check-nuget-feeds.mjs covers an
+// Not covered: private feeds with credentials (the same sources and authentication as the NuGet manager: the chain's side tour S-company-feeds covers an
 // authenticating feed), and without the network (the first part asks nuget.org).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

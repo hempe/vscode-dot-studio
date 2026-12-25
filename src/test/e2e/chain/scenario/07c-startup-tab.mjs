@@ -176,6 +176,19 @@ export default {
                 // the status bar can show it before the extension has written launch.json for it: the sample goes in after that write
                 await ctx.waitFor(() => /Shop\.Web\.dll/.test(read(ctx, LAUNCH)) && /"launchSettingsProfile":\s*"http"/.test(read(ctx, LAUNCH))
                     && !/"compounds"\s*:\s*\[\s*\{/.test(read(ctx, LAUNCH)), 30);
+                // the pick may write twice: its own write, then the startup state's rewrite for the profile files deleted above (on
+                // Windows each takes over a second; the second rewrote the sample's tasks.json in CI 51733374569): the sample goes in
+                // once launch.json and tasks.json stayed as they are for 3 s
+                let last = '';
+                let since = Date.now();
+                await ctx.waitFor(() => {
+                    const now = read(ctx, LAUNCH) + read(ctx, '.vscode/tasks.json');
+                    if (now !== last) {
+                        last = now;
+                        since = Date.now();
+                    }
+                    return Date.now() - since >= 3000;
+                }, 30, 250);
                 writeFileSync(ctx.at(LAUNCH), sampleText(ctx, LAUNCH));
                 writeFileSync(ctx.at('.vscode/tasks.json'), sampleText(ctx, '.vscode/tasks.json'));
             },

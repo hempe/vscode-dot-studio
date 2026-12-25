@@ -120,8 +120,14 @@ const listDir = (dir: string): string[] => {
     }
 };
 
-/** Windows only (see above): C# files created or deleted in a workspace folder have the server load their project again */
-export function registerNewSourceFilesForLanguageServer(context: vscode.ExtensionContext, platform: NodeJS.Platform = process.platform): void {
+/**
+ * Windows only (see above): C# files created or deleted in a workspace folder have the server load their project again. Only the server
+ * hears of it: nothing is written, touched or opened, so the extension's own watchers of project files (the tree, launch.json's Startup
+ * configuration, the Properties tabs) see no change. `SHINOBI_TEST_LS_NEW_FILES=1` turns it on elsewhere too (a chain run on Linux
+ * that shows the extra reloads change nothing on our side).
+ */
+export function registerNewSourceFilesForLanguageServer(context: vscode.ExtensionContext,
+    platform: NodeJS.Platform = process.env.SHINOBI_TEST_LS_NEW_FILES === '1' ? 'win32' : process.platform): void {
     if (platform !== 'win32') {
         return;
     }

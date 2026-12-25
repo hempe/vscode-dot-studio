@@ -17,7 +17,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { recorded } from '../steps-lib.mjs';
-import { dotnet, readIn, toastText as toasts } from '../helpers/p9.mjs';
+import { dotnet, menuQuickPick, readIn, toastText as toasts } from '../helpers/p9.mjs';
 
 const refDir = 'SoapClient/Connected Services/CardsApi';
 /** SoapClient's project: written for net10.0, retargeted like every copy (prepareFixture: appFramework()) */
@@ -95,7 +95,7 @@ export default {
             tour: { do: "On **SoapClient**: **Add > Service Reference...**, **WCF Web Service**, **Browse for WSDL File** (CardOperations.wsdl), name CardsApi, namespace SoapClient.CardsApi; answer **Install for this Repository**.", expect: "dotnet-tools.json gets dotnet-svcutil; Connected Services/CardsApi has Reference.cs and ConnectedService.json; the project gets WCFMetadata and the System.ServiceModel packages; it builds.", doc: 'docs/connected-services.md#wcf-add' },
             run: async ctx => {
                 const { win, tree, ws, until, toastText, read, readWhileWritten, build: dotnetBuild, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
-                await contextMenu(win, tree, 'SoapClient', ['Add', 'Service Reference...']);
+                await menuQuickPick(ctx.L, win, ctx.L.rowByName(tree, 'SoapClient'), ['Add', 'Service Reference...'], /^WCF Web Service/);
                 await pickQuick(win, /^WCF Web Service/);
                 await pickQuick(win, /Browse for WSDL File/);
                 await answerFileDialog(win, join(wsdlDir, 'CardOperations.wsdl'));
@@ -149,7 +149,7 @@ export default {
             run: async ctx => {
                 const { win, tree, ws, until, toastText, read, readWhileWritten, build: dotnetBuild, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
                 const xsdRef = 'SoapClient/Connected Services/CardsXsd';
-                await contextMenu(win, tree, 'SoapClient', ['Add', 'Service Reference...']);
+                await menuQuickPick(ctx.L, win, ctx.L.rowByName(tree, 'SoapClient'), ['Add', 'Service Reference...'], /^WCF Web Service/);
                 await pickQuick(win, /^WCF Web Service/);
                 await pickQuick(win, /Browse for WSDL File/);
                 await answerFileDialog(win, join(xsdDir, 'CardOperationsXsd.wsdl'));
