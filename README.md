@@ -321,7 +321,7 @@ Choices are asked in a form in the editor area; Esc or Cancel changes nothing, a
 
 What the extension needs to run:
 
-- VS Code 1.106 or later, or VSCodium, Positron or another Open VSX editor (Cursor and Windsurf should work, see above)
+- VS Code 1.106 or later, or VSCodium, Positron or another Open VSX editor (Cursor and Windsurf should work, see above; [which editors and C# extensions are tested](docs/README.md#tested-systems))
 - The .NET SDK 8.0 or later; `.slnx` solutions need 9.0.200 or later
 - Linux, Windows and macOS: the unit tests run on all three; the checks in the real VS Code all run on Linux and Windows, and on macOS (Apple silicon) a set for what differs there: keys, paths, the keychain, the debugger ([which ones](docs/README.md#tested-systems))
 - A C# extension, for editing C# and debugging:
