@@ -39,9 +39,14 @@ try {
     await win.mouse.up();
     await checkEventually('the drop moved the file into wwwroot', () => existsSync(join(ws.folder, 'src/Shop.Web/wwwroot/appsettings.json')), Boolean, { timeout: 15000 });
     await checkEventually('after the drop nothing is highlighted', hovered, names => names.length === 0);
-    // The mouse moves again: the highlight returns
-    const p = await centre('Pages');
-    await win.mouse.move(p.x + 2, p.y, { steps: 3 });
-    await win.mouse.move(p.x + 6, p.y + 1, { steps: 3 });
-    await checkEventually('and returns when the mouse moves again', hovered, names => JSON.stringify(names) === '["Pages"]');
+    // The mouse moves again: the highlight returns. The tree may still change after the drop (Windows CI: wwwroot's new child moved the
+    // rows, the mouse landed on favicon.ico, run 51750909277): each try finds Pages where it is now and moves onto it
+    let nudge = 0;
+    await checkEventually('and returns when the mouse moves again', async () => {
+        const p = await centre('Pages');
+        nudge = (nudge + 1) % 4;
+        await win.mouse.move(p.x + 2 + nudge, p.y, { steps: 3 });
+        await win.mouse.move(p.x + 6 + nudge, p.y + 1, { steps: 3 });
+        return hovered();
+    }, names => JSON.stringify(names) === '["Pages"]');
 } finally { await app.close(); }
