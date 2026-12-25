@@ -1,6 +1,8 @@
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../services/shared/csharpExtensionCheck', () => ({ startCSharpExtension: () => Promise.resolve(undefined) }));
-jest.mock('../../../../services/shared/dotnetPresence', () => ({ whenDotnet: () => ({ dispose: () => undefined }) }));
+vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/shared/csharpExtensionCheck', () => ({ startCSharpExtension: () => Promise.resolve(undefined) }));
+vi.mock('../../../../services/shared/dotnetPresence', () => ({ whenDotnet: () => ({ dispose: () => undefined }) }));
+
+import { describe, expect, test, vi } from "vitest";
 
 import { DEFAULT_WAIT, isRestoreCommand, RestoreWaitDeps, ServerWatch, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
 
@@ -138,7 +140,7 @@ describe('ServerWatch', () => {
     }
 
     test('Windows: one process query as soon as the server runs (PowerShell\'s first Get-CimInstance is slow; the first build must not pay for it)', () => {
-        const query = jest.fn(() => Promise.resolve<string[]>([]));
+        const query = vi.fn(() => Promise.resolve<string[]>([]));
         const { api, fire } = fakeApi(42);
         new ServerWatch('win32', query).attach(api as never);
         fire(1);
@@ -148,7 +150,7 @@ describe('ServerWatch', () => {
     });
 
     test('Windows: no query before the server has a process', () => {
-        const query = jest.fn(() => Promise.resolve<string[]>([]));
+        const query = vi.fn(() => Promise.resolve<string[]>([]));
         const { api, fire } = fakeApi(undefined);
         new ServerWatch('win32', query).attach(api as never);
         fire(0);
@@ -156,7 +158,7 @@ describe('ServerWatch', () => {
     });
 
     test('Linux and macOS: no query ahead (ps is quick)', () => {
-        const query = jest.fn(() => Promise.resolve<string[]>([]));
+        const query = vi.fn(() => Promise.resolve<string[]>([]));
         const { api, fire } = fakeApi(42);
         new ServerWatch('linux', query).attach(api as never);
         fire(1);
@@ -164,7 +166,7 @@ describe('ServerWatch', () => {
     });
 
     test('the wait uses the same process query', async () => {
-        const query = jest.fn(() => Promise.resolve(['"C:\\Program Files\\dotnet\\dotnet.exe" restore C:\\work\\Contoso.slnx']));
+        const query = vi.fn(() => Promise.resolve(['"C:\\Program Files\\dotnet\\dotnet.exe" restore C:\\work\\Contoso.slnx']));
         const watch = new ServerWatch('win32', query);
         watch.attach(fakeApi(42).api as never);
         expect(await watch.deps().childCommandLines(42)).toHaveLength(1);
