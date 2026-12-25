@@ -112,7 +112,7 @@ export default {
                 ctx.record('choices', json(choices) === '["off","default","web"]', json(choices));
                 await list.getByRole('option', { name: 'web', exact: true }).click();
                 ctx.record('web-written', await ctx.waitFor(() => userSettings(ctx)[NESTING] === 'web', 10, 250), json(userSettings(ctx)));
-                ctx.record('list-closes', await ctx.waitFor(async () => await list.count() === 0 && (await dropdown.innerText()).trim() === 'web', 5, 250), await dropdown.innerText());
+                ctx.record('list-closes', await ctx.waitFor(async () => await list.count() === 0 && (await dropdown.innerText({ timeout: 1000 })).trim() === 'web', 5, 250), await dropdown.innerText());
                 ctx.record('nesting-origin-user', await ctx.waitFor(async () => await origin(frame, NESTING) === 'User', 10, 250), await origin(frame, NESTING));
                 // the keyboard: Up on the closed dropdown picks the value before
                 await dropdown.focus();

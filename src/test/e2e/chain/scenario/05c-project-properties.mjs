@@ -4,7 +4,7 @@
 // unsaved, Ctrl+Z undoes it and after Ctrl+S MSBuild evaluates again; the Debug page's new, renamed and deleted profile in
 // launchSettings.json. Every step is a detour: the workspace is the sample again after each.
 import { fresh, json, openToSrc, recorded } from '../steps-lib.mjs';
-import { dirty, tab, text } from '../helpers/p6.mjs';
+import { dirty, focusEditor, tab, text } from '../helpers/p6.mjs';
 
 const CSPROJ = 'src/Shop.Web/Shop.Web.csproj';
 const LAUNCH = 'src/Shop.Web/Properties/launchSettings.json';
@@ -115,8 +115,7 @@ export default {
                 ctx.record('field-new-value', await nullableShown(frame) === 'warnings', await nullableShown(frame));
 
                 // Ctrl+Z in the editor undoes it
-                await tab(ctx, 'Shop.Web.csproj').click();
-                await ctx.win.locator('.editor-group-container.active .monaco-editor textarea').first().focus().catch(() => {});
+                await focusEditor(ctx, 'Shop.Web.csproj');
                 await ctx.win.keyboard.press('Control+z');
                 ctx.record('undo-not-dirty', await ctx.waitFor(async () => !await dirty(ctx, 'Shop.Web.csproj'), 10, 250), await tab(ctx, 'Shop.Web.csproj').getAttribute('class').catch(() => ''));
                 await tab(ctx, TAB).click();
@@ -133,8 +132,7 @@ export default {
                     const look = () => { if (document.body.innerText.includes('Asking MSBuild')) window.__askedMsbuild = true; };
                     new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
                 });
-                await tab(ctx, 'Shop.Web.csproj').click();
-                await ctx.win.locator('.editor-group-container.active .monaco-editor textarea').first().focus().catch(() => {});
+                await focusEditor(ctx, 'Shop.Web.csproj');
                 await ctx.win.keyboard.press('Control+s');
                 ctx.record('ctrl-s-writes', (await ctx.file(CSPROJ, t => /<Nullable>warnings<\/Nullable>/.test(t), 20)).ok, csproj(ctx));
                 await tab(ctx, TAB).click();

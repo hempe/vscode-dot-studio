@@ -20,6 +20,15 @@ export const text = (ctx, path, lf = false) => {
 export const editorTabs = async ctx => (await ctx.win.locator('.tabs-container .tab .label-name').allTextContents()).map(t => t.trim());
 /** An editor tab by its name (exact) */
 export const tab = (ctx, name) => ctx.win.locator('.tabs-container .tab').filter({ has: ctx.win.locator('.label-name', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) });
+/** The text editor of tab `name` active and focused (its text clicked), so that keys (Ctrl+Z, Ctrl+S) reach it */
+export async function focusEditor(ctx, name) {
+    await tab(ctx, name).first().click();
+    await ctx.waitFor(async () => /\bactive\b/.test(await tab(ctx, name).first().getAttribute('class', { timeout: 1000 }).catch(() => '') ?? ''), 10, 200);
+    const lines = ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first();
+    await lines.waitFor({ timeout: 10000 });
+    await lines.click({ position: { x: 5, y: 5 } });
+    await ctx.waitFor(() => ctx.win.evaluate(() => !!document.activeElement?.closest('.monaco-editor')), 5, 200);
+}
 /** Whether the editor tab has unsaved changes */
 export const dirty = async (ctx, name) => /\bdirty\b/.test(await tab(ctx, name).first().getAttribute('class', { timeout: 1000 }).catch(() => '') ?? '');
 
