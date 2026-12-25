@@ -114,9 +114,9 @@ describe('npm run affected', () => {
     });
 
     it('a changed test file or check selects itself', () => {
-        const result = select('src/test/unit/services/resx/resxErrors.test.ts', 'src/test/e2e/check-error-list.mjs');
+        const result = select('src/test/unit/services/resx/resxErrors.test.ts', 'src/test/e2e/check-error-list-live-fsharp.mjs');
         expect(result.jest).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/services/resx/resxErrors.test.ts']);
-        expect(result.checks).toEqual(['src/test/e2e/check-error-list.mjs']);
+        expect(result.checks).toEqual(['src/test/e2e/check-error-list-live-fsharp.mjs']);
     });
 
     it('a helper of the checks selects the checks of its feature', () => {

@@ -4,7 +4,7 @@
 // name and the chip); then a build with an error and a #warning with a URL (Broken.cs): the panel tab's badge, the Errors toggle, the
 // rows' own context menu (#137), Tab stops (#202), the help pages and links (#138), Go To Location. Websites are recorded in VS Code's
 // main process (Electron's shell.openExternal replaced) instead of a browser starting. The last step takes Broken.cs out and builds again.
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fresh, json, recorded } from '../steps-lib.mjs';
 import { build, codes, errorList, openedAt, openedUrls, recordOpenedUrls, statusBarText, statusText, toggles } from '../helpers/p3.mjs';
@@ -25,6 +25,39 @@ const marked = async ctx => (await ctx.tree()).locator('.node-name.diagnostic-wa
 const rowOf = (list, code) => list.locator('tbody tr.row', { hasText: code });
 /** VS Code's question before it opens a website that is not trusted (in the page: window.dialogStyle custom): Open */
 const pressOpen = async ctx => { const ask = await ctx.L.modal(ctx.win, 5); if (ask) await ask.press('Open'); return ask; };
+/**
+ * What the page shows of context menus, for a row menu that came up empty (3.29 on Windows CI, run 51729166862: labels [] while the
+ * Copy through the same menu worked): every `.context-view` and `.monaco-menu` (also in shadow roots) with its labels and HTML, and
+ * where the focus is; "no menu element" when there is none
+ */
+const menuDom = ctx => ctx.win.evaluate(() => {
+    const all = [];
+    const walk = root => {
+        for (const element of root.querySelectorAll('*')) {
+            if (element.matches('.context-view, .monaco-menu')) all.push(element);
+            if (element.shadowRoot) walk(element.shadowRoot);
+        }
+    };
+    walk(document);
+    const shown = element => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== 'hidden'; };
+    const active = document.activeElement;
+    const lines = [`focus: ${active ? `${active.tagName.toLowerCase()}.${String(active.className).replace(/\s+/g, '.')}` : '(none)'}; window focused: ${document.hasFocus()}`];
+    if (!all.length) lines.push('no menu element');
+    for (const element of all) {
+        const labels = [...element.querySelectorAll('.action-label')].map(label => label.textContent.trim()).filter(Boolean);
+        lines.push(`${element.className} shown=${shown(element)} labels=${JSON.stringify(labels)}`, element.outerHTML.slice(0, 6000));
+    }
+    return lines.join('\n');
+}).catch(error => `(the page did not answer: ${String(error).split('\n')[0]})`);
+/** Saves a screenshot and the menus' DOM next to the chain's failure screenshots (CHAIN_OUT; PW_SHOTS or the temp folder locally) */
+async function saveMenuState(ctx, name) {
+    const dir = process.env.CHAIN_OUT ?? ctx.L.shotsDir;
+    mkdirSync(dir, { recursive: true });
+    const dom = await menuDom(ctx);
+    writeFileSync(join(dir, `${name}.txt`), dom);
+    await ctx.win.screenshot({ path: join(dir, `${name}.png`), timeout: 15000 }).catch(() => {});
+    return dom.split('\n')[0] + (dom.includes('\nno menu element') ? '; no menu element' : '');
+}
 const clipboardText = ctx => ctx.app.evaluate(({ clipboard }) => clipboard.readText());
 const clearClipboard = ctx => ctx.app.evaluate(({ clipboard }) => clipboard.writeText('nothing yet'));
 
@@ -204,10 +237,25 @@ export default {
                 // 51719489300: the labels were [], while the Copy below, through the same helper, worked); then until its items are drawn
                 const shownMenu = win.locator('.context-view .monaco-menu:visible');
                 const menuItems = async () => (await shownMenu.last().locator('.action-label').allTextContents().catch(() => [])).map(label => label.trim()).filter(Boolean);
-                await ctx.L.openContextMenu(win, rowOf(el, 'CS0168').locator('td:nth-child(6)')).catch(() => {});
-                await ctx.waitFor(async () => (await menuItems()).length > 0, 5, 200);
-                const labels = await menuItems();
-                ctx.record('row-menu', json(labels) === json(['Copy', 'Show Error Help', 'Go To Location']), json(labels));
+                // Windows CI (run 51729166862) still read [] after that: the step took 10 s, so a menu showed (openContextMenu returned)
+                // but had no labels for 5 s. Each empty try saves a screenshot and the menus' DOM (rowmenu-3.29-<try>.png/.txt in the
+                // run's artifact) and is noted; the menu is opened again, once more (the note tells a menu that closed at once, say
+                // when the focus came late into the list, from one that never fills)
+                const row = rowOf(el, 'CS0168').locator('td:nth-child(6)');
+                let labels = [];
+                const tries = [];
+                for (let attempt = 1; attempt <= 2 && !labels.length; attempt++) {
+                    if (attempt > 1) {
+                        await win.keyboard.press('Escape');
+                        await shownMenu.first().waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+                    }
+                    const opened = await ctx.L.openContextMenu(win, row).then(() => 'opened', error => `not opened (${String(error).split('\n')[0]})`);
+                    await ctx.waitFor(async () => (await menuItems()).length > 0, 5, 200);
+                    labels = await menuItems();
+                    if (!labels.length) tries.push(`try ${attempt}: ${opened}, ${await shownMenu.count()} shown, ${await saveMenuState(ctx, `rowmenu-3.29-${attempt}`)}`);
+                }
+                if (tries.length) ctx.note(`row menu empty: ${tries.join(' | ')}`);
+                ctx.record('row-menu', json(labels) === json(['Copy', 'Show Error Help', 'Go To Location']), `${json(labels)}${tries.length ? ` after ${tries.join(' | ')}` : ''}`);
                 await win.keyboard.press('Escape');
                 await shownMenu.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
                 // Copy of the menu: the row with the column names, tab-separated, the file with its full path
