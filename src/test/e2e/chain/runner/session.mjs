@@ -254,8 +254,7 @@ export class Session {
     /** Opens the files (paths in the workspace) with Quick Open */
     async reopen(editors) {
         for (const file of editors ?? []) {
-            await this.win.keyboard.press('Control+p');
-            await this.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+            await L.openQuickInput(this.win, 'Control+p');
             await this.win.keyboard.type(file);
             await L.pickQuick(this.win, new RegExp(file.split('/').pop().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 15);
         }

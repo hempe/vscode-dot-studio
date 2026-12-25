@@ -232,8 +232,7 @@ export default {
                 const options = () => page.getByRole('listbox', { name: 'Launch profiles' }).getByRole('option').allTextContents();
                 ctx.record('lists-http-https', await ctx.waitFor(async () => (await options()).includes('https'), 20, 250), json(await options()));
                 // the file beside the tab, so both are visible (Ctrl+Enter in Quick Open)
-                await ctx.win.keyboard.press('Control+p');
-                await ctx.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+                await ctx.L.openQuickInput(ctx.win, 'Control+p');
                 await ctx.win.keyboard.type('Shop.Web/Properties/launchSettings.json');
                 ctx.record('quick-open-finds', await ctx.waitFor(async () => { const items = await ctx.L.quickItems(ctx.win); return items.length === 1 && /Shop\.Web/.test(items[0]); }, 10, 250), json(await ctx.L.quickItems(ctx.win)));
                 await ctx.win.keyboard.press('Control+Enter');
