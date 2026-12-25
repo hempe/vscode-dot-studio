@@ -94,7 +94,7 @@ export default {
             id: 'S-service-references.2', title: "Add > Service Reference... > WCF Web Service on SoapClient from a WSDL file: the dotnet-svcutil install question, the reference generated, the project builds", budget: 900,
             tour: { do: "On **SoapClient**: **Add > Service Reference...**, **WCF Web Service**, **Browse for WSDL File** (CardOperations.wsdl), name CardsApi, namespace SoapClient.CardsApi; answer **Install for this Repository**.", expect: "dotnet-tools.json gets dotnet-svcutil; Connected Services/CardsApi has Reference.cs and ConnectedService.json; the project gets WCFMetadata and the System.ServiceModel packages; it builds.", doc: 'docs/connected-services.md#wcf-add' },
             run: async ctx => {
-                const { win, tree, ws, until, toastText, read, readWhileWritten, build, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
+                const { win, tree, ws, until, toastText, read, readWhileWritten, build: dotnetBuild, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
                 await contextMenu(win, tree, 'SoapClient', ['Add', 'Service Reference...']);
                 await pickQuick(win, /^WCF Web Service/);
                 await pickQuick(win, /Browse for WSDL File/);
@@ -123,7 +123,7 @@ export default {
                 ctx.record('the-project-gets-wcfmetadata-and-the', /<WCFMetadata Include="Connected Services"/.test(project) && /System\.ServiceModel\.Http/.test(project) && /System\.ServiceModel\.Primitives/.test(project) && !/Version="4\.10/.test(project), project);
                 await expandPath(win, tree, ['Services', 'SoapClient', 'Connected Services']);
                 ctx.record('the-tree-shows-connected-services-cardsapi', await until(async () => !!await rowInfo(tree, 'CardsApi'), 20));
-                const build = await build();
+                const build = await dotnetBuild();
                 // its summary says "0 Error(s)" when it succeeds
                 ctx.record('dotnet-build-of-soapclient-succeeds', /Build succeeded/.test(build) && !/\b[1-9]\d* Error\(s\)/.test(build), build.slice(-1500));
                 await clearToasts(win);
@@ -134,7 +134,7 @@ export default {
             id: 'S-service-references.3', title: "Update Service Reference on CardsApi: Reference.cs written again, the message says so", budget: 420,
             tour: { do: "**Update Service Reference** on CardsApi.", expect: "\"Service reference CardsApi updated\"; Reference.cs is newer.", doc: 'docs/connected-services.md#wcf-update-and-remove' },
             run: async ctx => {
-                const { win, tree, ws, until, toastText, read, readWhileWritten, build, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
+                const { win, tree, ws, until, toastText, read, readWhileWritten, build: dotnetBuild, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
                 const before = statSync(join(ws.folder, refDir, 'Reference.cs')).mtimeMs;
                 await contextMenu(win, tree, 'CardsApi', ['Update Service Reference']);
                 ctx.record('update-service-reference-says-it-is', await waitForToast(win, /Service reference CardsApi updated/, 300), await toastText());
@@ -147,7 +147,7 @@ export default {
             id: 'S-service-references.4', title: "A WSDL that imports .xsd files (next to it and in a subfolder): added, the schemas copied in their layout, builds, updates", budget: 900,
             tour: { do: "Add CardOperationsXsd.wsdl (its types in Messages.xsd, which imports types/Codes.xsd) as CardsXsd, then **Update Service Reference** on it.", expect: "The client has the operations and the Reference type; the schemas are in the reference folder as laid out; the project builds; the update works.", doc: 'docs/connected-services.md#wcf-add' },
             run: async ctx => {
-                const { win, tree, ws, until, toastText, read, readWhileWritten, build, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
+                const { win, tree, ws, until, toastText, read, readWhileWritten, build: dotnetBuild, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
                 const xsdRef = 'SoapClient/Connected Services/CardsXsd';
                 await contextMenu(win, tree, 'SoapClient', ['Add', 'Service Reference...']);
                 await pickQuick(win, /^WCF Web Service/);
@@ -166,7 +166,7 @@ export default {
                     ['CardOperationsXsd.wsdl', 'Messages.xsd', 'types/Codes.xsd'].every(f => existsSync(join(ws.folder, xsdRef, f))),
                     JSON.stringify(existsSync(join(ws.folder, xsdRef)) ? readdirSync(join(ws.folder, xsdRef), { recursive: true }) : []));
                 await clearToasts(win);
-                const build = await build();
+                const build = await dotnetBuild();
                 ctx.record('dotnet-build-of-soapclient-succeeds-with', /Build succeeded/.test(build) && !/\b[1-9]\d* Error\(s\)/.test(build), build.slice(-1500));
 
                 // Update reads the copies in the reference folder: the WSDL there imports the schemas next to it
@@ -184,7 +184,7 @@ export default {
             id: 'S-service-references.5', title: "The reference Visual Studio made (CardService, net471): Update with and without the .NET Framework <Reference>", budget: 800,
             tour: { do: "**Update Service Reference** on CardService's CardOperations; then remove `<Reference Include=\"System.ServiceModel\" />` from CardService.csproj and update again.", expect: "The first update works or says why in the Output; without the <Reference> it works, ConnectedService.json keeps Visual Studio's format and messageContract.", doc: 'docs/connected-services.md#wcf-update-and-remove' },
             run: async ctx => {
-                const { win, tree, ws, until, toastText, read, readWhileWritten, build, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
+                const { win, tree, ws, until, toastText, read, readWhileWritten, build: dotnetBuild, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
                 const vsRef = 'CardService/Connected Services/CardOperations';
                 await expandPath(win, tree, ['Services', 'CardService', 'Connected Services']);
                 await contextMenu(win, tree, 'CardOperations', ['Update Service Reference']);
@@ -217,7 +217,7 @@ export default {
             id: 'S-service-references.6', title: "Remove Service Reference: CardsXsd (not the last one), then CardsApi (Connected Services and WCFMetadata go, the packages stay)", budget: 240,
             tour: { do: "**Remove Service Reference** on CardsXsd, then on CardsApi.", expect: "Each folder goes; after the last one Connected Services and WCFMetadata go, the System.ServiceModel packages stay.", doc: 'docs/connected-services.md#wcf-update-and-remove' },
             run: async ctx => {
-                const { win, tree, ws, until, toastText, read, readWhileWritten, build, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
+                const { win, tree, ws, until, toastText, read, readWhileWritten, build: dotnetBuild, wsdlDir, xsdDir, expandPath, rowInfo, contextMenu, pickQuick, answerFileDialog, answerInputBox, waitForInputPrompt, modal, waitForToast, clearToasts } = await scope(ctx);
                 // CardsXsd first (when its part ran): not the last one, Connected Services and WCFMetadata stay
                 if (!existsSync(join(ws.folder, 'SoapClient/Connected Services/CardsXsd'))) for (const slug of ['removing-a-reference-that-is-not', 'connected-services-and-wcfmetadata-stay-for']) ctx.notApplicable(slug, 'CardsXsd was not added (its step failed)');
                 if (existsSync(join(ws.folder, 'SoapClient/Connected Services/CardsXsd'))) {
