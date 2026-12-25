@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Demo App",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${workspaceFolder}/App/bin/Debug/net10.0/App.dll",
+      "cwd": "${workspaceFolder}/App",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    }
+  ]
+}
