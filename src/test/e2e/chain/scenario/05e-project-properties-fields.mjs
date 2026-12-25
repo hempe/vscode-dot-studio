@@ -51,7 +51,7 @@ const LIB = 'Fields/Lib/Lib.csproj';
 const LAUNCH = 'Fields/App/Properties/launchSettings.json';
 const lib = ctx => text(ctx, LIB);
 const launchSettings = ctx => text(ctx, LAUNCH);
-const root = async ctx => (await ctx.tree()).locator('.tree-node').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
+const root = async ctx => (await ctx.tree()).locator('.tree-node .node-name').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The Properties tab of a project of Fields: its frame names the project and the configuration (opened from its menu when needed) */

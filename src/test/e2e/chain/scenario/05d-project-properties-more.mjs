@@ -278,7 +278,7 @@ export default {
                 await command(ctx, '.NET: Open Solution...');
                 await ctx.L.pickQuick(ctx.win, /^Other\b/);
                 const other = await ctx.tree();
-                const root = () => other.locator('.tree-node').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
+                const root = () => other.locator('.tree-node .node-name').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
                 ctx.record('tree-other', await ctx.waitFor(async () => await root() === 'Other', 30, 250), await root());
                 ctx.record('web-tab-closes', await ctx.waitFor(async () => !(await editorTabs(ctx)).includes('Shop.Web Properties'), 20, 250), await tabsText(ctx));
                 // opening Other first disposes the solution before (no active solution for a moment): Shop.Core's tab waits for Other, which
@@ -295,7 +295,7 @@ export default {
             run: async ctx => {
                 await freshP6(ctx, fresh);
                 const tree = await ctx.tree();
-                const root = () => tree.locator('.tree-node').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
+                const root = () => tree.locator('.tree-node .node-name').first().innerText({ timeout: 1000 }).then(t => t.trim(), () => '');
                 if (await root() !== 'Contoso') {
                     await command(ctx, '.NET: Open Solution...');
                     await ctx.L.pickQuick(ctx.win, /^Contoso\b/);
