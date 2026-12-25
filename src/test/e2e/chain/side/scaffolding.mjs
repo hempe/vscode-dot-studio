@@ -6,18 +6,22 @@
 //
 // Fixtures -> how they enter the chain: `fixture:entity-framework` with the check's extra files (`fixture.files`; net10.0 is retargeted
 // to the run's framework as every copy); a HOME of its own (`ownHome`: the tool goes into the copy's tool manifest, nothing global).
-// Without the C# extension, as the check ran. The net8.0 part needs the ASP.NET Core 8 runtime (`needs: ['runtime:8']`; CI installs .NET 8).
+// Without the C# extension, as the check ran. The net8.0 part needs the ASP.NET Core 8 runtime (CI installs .NET 8; without it, as the old check, the part fails and says so).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { homeEnv } from '../steps-lib.mjs';
-import { labels, read, rec, sh, tools } from '../helpers/p10.mjs';
+import { labels, na, read, rec, sh, tools } from '../helpers/p10.mjs';
 
 const ID = 'S-scaffolding';
 const NAMESPACE = /^\s*namespace\s+([\w.]+)/m;
 const namespaceOf = file => NAMESPACE.exec(read(file))?.[1];
 const WRITTEN = '${scaffolder}: ${files.join(\', \')} written';
 const IN_NAMESPACE = '${scaffolder}: namespace ${namespace}';
+const NET8_PACKAGES = "net8.0: the packages question names CodeGeneration.Design 8.x (the project's framework), not 10.x";
+const NET8_WRITES = 'net8.0: the 10.0 generator writes ValuesController.cs with the namespace Shop.Web8';
+const NET8_PACKAGE = 'net8.0: CodeGeneration.Design 8.x is in Shop.Web8.csproj';
+const NET8_BUILDS = 'dotnet build of Shop.Web8 succeeds';
 const NO_QUESTION = '${scaffolder}: no question (tool and packages are there)';
 /** Every .cs and .cshtml of Shop.Web outside bin and obj */
 const sources = dir => readdirSync(dir).flatMap(entry => {
@@ -395,7 +399,11 @@ export default {
                 const runtimes = (() => { try { return execFileSync('dotnet', ['--list-runtimes'], { encoding: 'utf8', env: homeEnv(ctx) }); } catch { return ''; } })();
                 const aspNetCore8 = /Microsoft\.AspNetCore\.App 8\./.test(runtimes);
                 rec(ctx, 'the ASP.NET Core 8 runtime is installed (dotnet --list-runtimes; DOTNET_ROOT can name a .NET that has it)', aspNetCore8, runtimes);
-                if (!aspNetCore8) return;
+                if (!aspNetCore8) {
+                    // as the old check: that assertion fails here; the rest of the part cannot run (CI installs .NET 8)
+                    for (const label of [NET8_PACKAGES, NET8_WRITES, NET8_PACKAGE, NET8_BUILDS]) na(ctx, label, "no ASP.NET Core 8 runtime on this machine");
+                    return;
+                }
                 const web8 = ctx.at('Shop.Web8');
                 const wiz = await w.openScaffolder('Shop.Web8', 'API Controller - Empty');
                 await wiz.getByRole('button', { name: 'Add', exact: true }).click();
@@ -412,7 +420,7 @@ export default {
                 rec(ctx, 'dotnet build of Shop.Web8 succeeds', /Build succeeded/.test(build) && /\b0 Error\(s\)/.test(build), build.slice(-1500));
             }, ['the ASP.NET Core 8 runtime is installed (dotnet --list-runtimes; DOTNET_ROOT can name a .NET that has it)',
                 "net8.0: the packages question names CodeGeneration.Design 8.x (the project's framework), not 10.x", 'net8.0: the 10.0 generator writes ValuesController.cs with the namespace Shop.Web8',
-                'net8.0: CodeGeneration.Design 8.x is in Shop.Web8.csproj', 'dotnet build of Shop.Web8 succeeds'], { needs: ['runtime:8'] }),
+                'net8.0: CodeGeneration.Design 8.x is in Shop.Web8.csproj', 'dotnet build of Shop.Web8 succeeds']),
 
         step(19, 'No generated file has the placeholder MyApp.Namespace; Shop.Web builds with every generated file', 420,
             { do: 'Look for MyApp.Namespace in Shop.Web; run `dotnet build Shop.Web/Shop.Web.csproj`.', expect: 'None; Build succeeded.' },
