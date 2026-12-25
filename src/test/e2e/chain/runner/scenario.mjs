@@ -24,7 +24,9 @@ const EXPECT_KEYS = new Set(['id', 'check', 'recorded']);
  *   noFolder     an empty window (no folder opened)
  *   offline      the window's network off: every host but localhost resolves to nothing (--host-resolver-rules, as check-tree-icons)
  */
-export const LAUNCH_KEYS = new Set(['csharp', 'microsoftOnly', 'monoDebug', 'userSettings', 'args', 'env', 'workspaceTrust', 'ownHome', 'locale', 'install', 'vsix', 'executable', 'noFolder', 'offline']);
+export const LAUNCH_KEYS = new Set(['csharp', 'microsoftOnly', 'monoDebug', 'userSettings', 'args', 'env', 'workspaceTrust', 'ownHome', 'locale', 'install', 'vsix', 'executable', 'noFolder', 'offline', 'extensionCopy']);
+/** launch.extensionCopy: the extension started from a copy of the repository changed so (session.mjs) */
+export const EXTENSION_COPIES = ['without-refactorings'];
 const CAPTURE_KEYS = new Set(['file', 'crop', 'box', 'gif', 'shows', 'volatile', 'allow', 'panel', 'scale']);
 const GIF_KEYS = new Set(['until']);
 /** The crop regions a capture can name (capture.mjs maps them to parts of the window); joined with + for their union */
@@ -62,6 +64,7 @@ export function validateScenario(parts) {
         if (chapter.launch?.env !== undefined && !(typeof chapter.launch.env === 'object' && chapter.launch.env !== null && Object.values(chapter.launch.env).every(v => typeof v === 'string'))) errors.push(`${where}: launch: env maps names to strings`);
         if (chapter.launch?.vsix !== undefined && chapter.launch.vsix !== true && typeof chapter.launch.vsix !== 'string') errors.push(`${where}: launch: vsix is true (the build under test) or a .vsix path`);
         if (chapter.launch?.executable !== undefined && (typeof chapter.launch.executable !== 'string' || !chapter.launch.executable)) errors.push(`${where}: launch: executable is a path or env:<NAME>`);
+        if (chapter.launch?.extensionCopy !== undefined && !EXTENSION_COPIES.includes(chapter.launch.extensionCopy)) errors.push(`${where}: launch: extensionCopy is ${EXTENSION_COPIES.map(c => `'${c}'`).join(' or ')}`);
         for (const e of gateProblems(chapter)) errors.push(`${where}: ${e}`);
         if (chapter.fixture !== undefined && !GENERIC_FIXTURE.test(String(chapter.from))) errors.push(`${where}: fixture options only with from: 'fixture:<path>'`);
         // recorded assertions are declared by their slug (steps-lib.mjs recorded()): their ID is the step's
