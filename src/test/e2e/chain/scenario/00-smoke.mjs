@@ -5,11 +5,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processTable } from '../runner/processes.mjs';
-import { debugOutput } from '../steps-lib.mjs';
+import { debugOutput, names } from '../steps-lib.mjs';
 
 const selftest = process.env.CHAIN_SELFTEST === '1';
 const SLEEPER = 'chain-selftest-sleeper';
-const names = async tree => (await tree.locator('[data-vscode-context]').allTextContents()).map(t => t.trim());
 const readme = ctx => ctx.at('README.md');
 
 const failOnPurpose = {
