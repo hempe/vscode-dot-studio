@@ -279,9 +279,12 @@ export default {
                     await setWindowSize(ctx, 1200, 520);
                     await ctx.waitFor(async () => (await windowSize(ctx))[1] === 520, 5, 200);
                     // nuget.org not answering within 30 s now and then ("Search failed", Browse (0)): searched again, up to three times
+                    // (a manager that was open already may still be reading its lists again: the tab it shows can change under the click on
+                    // Browse, and the search box was gone; 4.32 on Linux 2026-12-25 found Updates. Until it has settled, and each try again)
+                    await ctx.waitFor(async () => { const body = await bodyText(manager); return !/Showing the last result|Initializing/.test(body) && /Browse/.test(body); }, 90, 1000);
                     for (let attempt = 0; attempt < 3; attempt++) {
-                        await search(win, manager, 'json');
-                        if (await ctx.waitFor(async () => await manager.locator('[role=option]').count() > 0, 45)) break;
+                        const searched = await search(win, manager, 'json').then(() => true, error => { ctx.note(`the search for json (${attempt + 1}): ${error.message.split('\n')[0]}`); return false; });
+                        if (searched && await ctx.waitFor(async () => await manager.locator('[role=option]').count() > 0, 45)) break;
                         ctx.note(`Browse found nothing for json (${attempt + 1}): ${(await bodyText(manager)).slice(0, 200)}`);
                     }
                     for (const tab of ['Browse', 'Installed', 'Updates', 'Consolidate']) {
