@@ -49,3 +49,61 @@ export function backToStart(ctx) {
     git(ctx.ws.folder, ['read-tree', '--reset', '-u', 'refs/tags/start']);
     git(ctx.ws.folder, ['clean', '-q', '-fd']);
 }
+
+const OURS = /^(Extract superclass|Extract class|Extract members to partial class|Pull members up|Use base type where possible)/;
+const SERVER_OWN = /^Extract (interface|base class)\.\.\./;
+
+/** The slugs unavailableWarning records (the IDs of lib-refactor.mjs's checkUnavailableWarning) */
+export const UNAVAILABLE_SLUGS = ['server-own-listed', 'none-of-ours', 'warning-shows', 'names-csharp-version', 'full-text', 'shows-once', 'report-opens-issue', 'question-names-issue'];
+
+/**
+ * lib-refactor.mjs's checkUnavailableWarning, recorded (a side tour with `launch.extensionCopy: 'without-refactorings'`): the first
+ * Ctrl+. on a class lists the server's own refactorings and none of ours, the warning `warning` shows once, naming the C# extension and
+ * its version (`full(version)` its whole text), and its button `report` opens a new GitHub issue with that version (the URL recorded in
+ * VS Code's main process: no browser starts). `serverOwn` and `ours` match the entries in the display language (default English).
+ */
+export async function unavailableWarning(ctx, { warning, report, full, serverOwn = SERVER_OWN, ours = OURS }) {
+    const { win, ws, app, L } = ctx;
+    const r = await R();
+    await r.recordOpenedUrls(app);
+    await r.cursorOnName(win, ws, 'Zoo.Core/Animals/Dog.cs', 'public class Dog', 'Dog');
+    const items = await r.codeActions(win, serverOwn, 15);
+    await win.keyboard.press('Escape');
+    ctx.record('server-own-listed', items.some(item => serverOwn.test(item)), JSON.stringify(items));
+    ctx.record('none-of-ours', !items.some(item => ours.test(item)), JSON.stringify(items));
+    // as a toast or in the notification centre (the light bulb of a restored editor may ask first; a toast goes after 12 s)
+    const text = await r.notificationText(win, warning, 20);
+    ctx.record('warning-shows', !!text, JSON.stringify(await L.toasts(win)));
+    if (!text) return;
+    ctx.record('names-csharp-version', /(ms-dotnettools|muhammad-sammy)\.csharp \d+\.\d+/.test(text), text);
+    const installed = /(?:ms-dotnettools|muhammad-sammy)\.csharp \d[\w.-]*/.exec(text)?.[0];
+    if (installed) ctx.record('full-text', text.includes(full(installed)), text);
+    else ctx.notApplicable('full-text', 'the warning names no C# extension version (names-csharp-version fails)');
+    // more Ctrl+. on another class: no second warning (counted in the notification centre, which lists the toasts too)
+    await r.cursorOnName(win, ws, 'Zoo.Core/Animals/Cat.cs', 'public class Cat', 'Cat');
+    await r.codeActionsOnce(win);
+    await r.codeActionsOnce(win);
+    await win.keyboard.press('Escape');
+    await L.runCommand(win, 'Notifications: Show Notifications');
+    const centre = win.locator('.notifications-center .notification-list-item').filter({ hasText: warning });
+    await centre.first().waitFor({ timeout: 10000 }).catch(() => {});
+    const warnings = (await centre.allInnerTexts().catch(() => [])).map(line => line.replace(/\s+/g, ' ').trim());
+    ctx.record('shows-once', warnings.length === 1, JSON.stringify(warnings));
+    if (warnings.length > 0) {
+        await centre.first().hover();
+        await centre.first().getByRole('button', { name: report }).click();
+        // VS Code asks before it opens a website that is not a trusted domain: the question names the address
+        const ask = await L.modal(win, 10);
+        const asked = ask ? decodeURIComponent(ask.text) : '';
+        if (ask) await ask.press(ask.buttons.find(label => /^(Open|打开)$/.test(label)) ?? 'Open');
+        let url = '';
+        await ctx.waitFor(async () => { url = (await r.openedUrls(app)).map(u => decodeURIComponent(u)).at(-1) ?? ''; return !!url; }, 10, 500);
+        ctx.record('report-opens-issue', /github\.com\/hempe\/vscode-dot-studio\/issues\/new/.test(url) && /csharp \d+\.\d+/.test(url), url || asked);
+        if (ask) ctx.record('question-names-issue', /issues\/new/.test(asked), asked);
+        else ctx.notApplicable('question-names-issue', 'VS Code opened the address without asking (the old check asserted it only when it asked)');
+    } else {
+        ctx.notApplicable('report-opens-issue', 'no warning in the notification centre to click (shows-once fails)');
+        ctx.notApplicable('question-names-issue', 'no warning in the notification centre to click (shows-once fails)');
+    }
+    await L.runCommand(win, 'Notifications: Hide Notifications');
+}

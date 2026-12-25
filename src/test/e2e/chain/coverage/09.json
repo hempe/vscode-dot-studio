@@ -27,7 +27,6 @@
   "refactor-convert-type:EnglishGreeter loses override": "step:9.23/interface-with-default-member",
   "refactor-convert-type:Square (same file) loses override": "step:9.23/interface-with-default-member",
   "refactor-pull-up:the C# language server loaded the solution": "step:9.1/server-loaded",
-  "refactor-pull-up:Ctrl+. on a member (Dog.Bark) lists \"Pull members up...\"": "step:9.13/run",
   "refactor-pull-up:the member under the cursor is checked (Wag)": "step:9.13/target-and-cursor-member",
   "refactor-pull-up:the interface gets the signature": "step:9.13/interface-gets-them",
   "refactor-push-down:the C# language server loaded the solution": "step:9.1/server-loaded",

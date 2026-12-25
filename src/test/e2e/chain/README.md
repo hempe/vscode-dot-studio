@@ -366,7 +366,10 @@ window on a broken Contoso.slnx and runs last).
 
 `side/refactorings.mjs` (S-refactorings) starts from `fixture:refactorings` (Zoo.*) and runs the refactor-* checks one after another:
 each check's first step closes the editors and puts the fixture back as at the start (`backToStart` in `helpers/p12.mjs`) with the
-check's own extra files, then one step per part of the old check. Chapter 9 took check-code-cleanup.mjs (9.27-9.39),
+check's own extra files, then one step per part of the old check. `side/refactorings-unavailable.mjs` (S-refactorings-unavailable) and
+`side/chinese-unavailable.mjs` (S-chinese-unavailable, in Chinese) start the extension from a copy without its refactoring assemblies
+(`launch.extensionCopy: 'without-refactorings'`): the warning that the refactorings cannot run, its Report Issue, Ctrl+. with the
+server's own entries only. Chapter 9 took check-code-cleanup.mjs (9.27-9.39),
 check-refactorings-load.mjs (9.40), check-rename-symbol-file.mjs (9.41) and check-refactor-real-solution.mjs's Contoso part (9.42).
 
 `side/chinese.mjs` (S-chinese) starts VS Code in Chinese (`launch.locale: 'zh-cn'`: the language pack MS-CEINTL.vscode-language-pack-zh-hans

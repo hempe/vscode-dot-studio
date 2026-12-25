@@ -191,7 +191,7 @@ const LIST_KEYS = {
             ctx.record('rows-one-stop', await stopsOf(frame, 'tbody tr.row') === Math.min(rows, 1), `${rows} rows`);
             if (rows < 2) {
                 // as the check: with fewer than two rows the arrow keys are the unit tests' (after 11.1's build the list has its warnings)
-                for (const slug of ['down-next-row', 'still-one-row-stop', 'home-first-row']) ctx.record(slug, true, `${rows} row(s): the arrow keys are covered by the unit tests`);
+                for (const slug of ['down-next-row', 'still-one-row-stop', 'home-first-row']) ctx.notApplicable(slug, `${rows} row(s): the arrow keys need two (the old check's NOTE; the unit tests cover them)`);
                 return;
             }
             await frame.locator('tbody tr.row').first().click();
@@ -258,6 +258,9 @@ async function polish(ctx, view, target, { pages = [['main', async () => {}]], b
                 await enter(target);
                 // the page lays out after the theme's colours and the page's change (no event to wait for: two animation frames)
                 if (!target.main) await target.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => {});
+                // VS Code's own parts (the Endpoints Explorer's tree) take the theme's colours with a moment's delay: the old check's 400 ms
+                // (11.23 saw Light Modern's rows at #858585 right after the switch, 2026-12-25)
+                else await ctx.win.waitForTimeout(400); // deliberate: no event says the workbench has repainted its lists in the new theme
                 const frame = target.main ? ctx.win : target;
                 const { violations, layout, buttons, audited } = await frame.evaluate(auditPage, { base, scope: target.main, contrastOnly: !!target.main });
                 const key = page === 'main' ? view : `${view} / ${page}`;
@@ -554,7 +557,9 @@ function highContrastStep(n, theme) {
             { id: `${id}/axe`, check: async ctx => ({ ok: s(ctx).treeAxe.length === 0 && s(ctx).wizardAxe.length === 0, detail: `tree: ${s(ctx).treeAxe.join(', ')}; wizard: ${s(ctx).wizardAxe.join(', ')}` }) },
             { id: `${id}/template-outline`, check: async ctx => ({ ok: s(ctx).template !== 'none' && s(ctx).template !== 'no selected template', detail: s(ctx).template }) },
             { id: `${id}/button-border`, check: async ctx => ({ ok: !/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(s(ctx).border), detail: s(ctx).border }) },
-            ...(theme.name === 'Default High Contrast' ? [{ id: `${id}/forced-colours`, check: async ctx => ({ ok: !s(ctx).forced || shown(s(ctx).forcedOutline), detail: `${s(ctx).forced ? 'emulated' : 'not reached'} ${json(s(ctx).forcedOutline)}` }) }] : []),
+            ...(theme.name === 'Default High Contrast' ? [{ id: `${id}/forced-colours`, check: async ctx => s(ctx).forced
+                ? { ok: shown(s(ctx).forcedOutline), detail: `emulated ${json(s(ctx).forcedOutline)}` }
+                : { notApplicable: true, detail: 'the forced-colors emulation did not reach the webview (the old check asserted it only when it did)' } }] : []),
         ],
     };
 }
