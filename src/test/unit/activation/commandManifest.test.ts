@@ -68,3 +68,18 @@ describe('the command manifest', () => {
         expect(unregistered.map(entry => entry.command)).toEqual([]);
     });
 });
+
+describe('the Command Palette', () => {
+    // A palette entry reads "<category>: <title>": without one, Start Debugging stood next to VS Code's own "Debug: Start Debugging" and
+    // the Endpoints Explorer's "Refresh" said nothing about whose it is. A command left out on purpose goes here with the reason.
+    const withoutCategoryOnPurpose: Record<string, string> = {};
+
+    it('every command it shows has a category (the generated ones and those of the manifests)', () => {
+        const hidden = new Set((packageJson.contributes.menus.commandPalette as { command: string; when?: string }[])
+            .filter(entry => entry.when === 'false').map(entry => entry.command));
+        const withoutCategory = (packageJson.contributes.commands as { command: string; category?: string }[])
+            .filter(entry => !hidden.has(entry.command) && !entry.category && !(entry.command in withoutCategoryOnPurpose))
+            .map(entry => entry.command);
+        expect(withoutCategory).toEqual([]);
+    });
+});

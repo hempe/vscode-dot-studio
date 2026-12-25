@@ -85,7 +85,7 @@ async function netFramework(ctx, format) {
         let items = [];
         const both = () => items.some(item => /\bnet48\b/.test(item)) && items.some(item => new RegExp(String.raw`\b${tfm().replace('.', '\\.')}\b`).test(item));
         await ctx.waitFor(async () => {
-            await L.runCommand(win, 'Select Framework');
+            await L.runCommand(win, '.NET: Select Framework');
             items = await L.quickItems(win);
             await win.keyboard.press('Escape');
             return both();
@@ -444,7 +444,7 @@ export default {
                 ctx.record('multi-dotnet', !out?.mono && new RegExp(`\\.NET ${appMajor()}\\b`).test(out?.framework ?? ''), json(out));
                 ctx.record('multi-debugger', out?.debuggerAttached === true, json(out));
 
-                await L.runCommand(win, 'Select Framework');
+                await L.runCommand(win, '.NET: Select Framework');
                 await L.pickQuick(win, /^net48\b/);
                 ctx.record('net48-written', await ctx.waitFor(() => /net48/.test(startupOf(ctx)?.program ?? ''), 15), json(startupOf(ctx)));
                 out = await run('F5');
