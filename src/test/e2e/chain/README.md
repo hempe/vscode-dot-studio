@@ -427,8 +427,8 @@ solution and brought back by a git checkout of Contoso.slnx (10.1-10.2), a branc
 copy is the runner's git repository; the step makes a branch of its own and is back on the runner's before it ends), Contoso.slnx
 replaced by `sed -i`, by a temp file renamed over it, deleted and written again 0.4 s later (10.4), deleted for good and back (10.5),
 .vscode/launch.json written from outside moving the startup mark (10.6) and a name wider than the view (10.7). It covers every assertion of
-check-solution-file-replaced.mjs and check-long-name.mjs (both kept until the old checks go); check-watchers-paths.mjs's glob-character folders and .sln edits,
-check-attach-non-ascii.mjs, check-failed-evaluation.mjs and check-unload-language-server.mjs need a workspace or starts of their own.
+check-solution-file-replaced.mjs and check-long-name.mjs (both kept until the old checks go); the old check-watchers-paths.mjs's folders and .sln edits
+(S-odd-paths.13-.18), check-attach-non-ascii.mjs, check-failed-evaluation.mjs and check-unload-language-server.mjs need a workspace or starts of their own.
 
 `scenario/11-ui-sweep.mjs` (from chapter 2's checkpoint) opens every view once and looks at it the way check-accessibility.mjs and
 check-ui-polish.mjs do: axe, Tab without a trap and with the focus shown, a dropdown by its keys, the tree's ARIA and keys, High Contrast

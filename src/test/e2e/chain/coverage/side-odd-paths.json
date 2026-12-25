@@ -48,42 +48,52 @@
   "attach-non-ascii:${how}: its command line shows \"${folderName}\" intact": "step:S-odd-paths.12/command-line-shows-folder-intact",
   "watchers-paths:${label}: no tools folder at the start": [
     "step:S-odd-paths.13/no-tools-folder-at-the-start",
-    "step:S-odd-paths.15/no-tools-folder-at-the-start"
+    "step:S-odd-paths.15/no-tools-folder-at-the-start",
+    "step:S-odd-paths.17/no-tools-folder-at-the-start"
   ],
   "watchers-paths:${label}: a solution folder written into ${slnFile} shows in the tree": [
     "step:S-odd-paths.13/folder-written-shows",
-    "step:S-odd-paths.15/folder-written-shows"
+    "step:S-odd-paths.15/folder-written-shows",
+    "step:S-odd-paths.17/folder-written-shows"
   ],
   "watchers-paths:${label}: src stays open": [
     "step:S-odd-paths.13/src-stays-open",
-    "step:S-odd-paths.15/src-stays-open"
+    "step:S-odd-paths.15/src-stays-open",
+    "step:S-odd-paths.17/src-stays-open"
   ],
   "watchers-paths:${label}: taken out again, it goes": [
     "step:S-odd-paths.13/taken-out-again-it-goes",
-    "step:S-odd-paths.15/taken-out-again-it-goes"
+    "step:S-odd-paths.15/taken-out-again-it-goes",
+    "step:S-odd-paths.17/taken-out-again-it-goes"
   ],
   "watchers-paths:${label}: Set as Startup Project marks Shop.Worker": [
     "step:S-odd-paths.14/set-as-startup-marks-worker",
-    "step:S-odd-paths.16/set-as-startup-marks-worker"
+    "step:S-odd-paths.16/set-as-startup-marks-worker",
+    "step:S-odd-paths.18/set-as-startup-marks-worker"
   ],
   "watchers-paths:${label}: it wrote launch.json and tasks.json": [
     "step:S-odd-paths.14/wrote-launch-and-tasks",
-    "step:S-odd-paths.16/wrote-launch-and-tasks"
+    "step:S-odd-paths.16/wrote-launch-and-tasks",
+    "step:S-odd-paths.18/wrote-launch-and-tasks"
   ],
   "watchers-paths:${label}: they still name Shop.Worker": [
     "step:S-odd-paths.14/still-name-worker",
-    "step:S-odd-paths.16/still-name-worker"
+    "step:S-odd-paths.16/still-name-worker",
+    "step:S-odd-paths.18/still-name-worker"
   ],
   "watchers-paths:${label}: launch.json written outside for Shop.Web: the mark moves there": [
     "step:S-odd-paths.14/written-for-web-mark-moves",
-    "step:S-odd-paths.16/written-for-web-mark-moves"
+    "step:S-odd-paths.16/written-for-web-mark-moves",
+    "step:S-odd-paths.18/written-for-web-mark-moves"
   ],
   "watchers-paths:${label}: written back for Shop.Worker: the mark moves back": [
     "step:S-odd-paths.14/written-back-mark-moves-back",
-    "step:S-odd-paths.16/written-back-mark-moves-back"
+    "step:S-odd-paths.16/written-back-mark-moves-back",
+    "step:S-odd-paths.18/written-back-mark-moves-back"
   ],
   "watchers-paths:${label}: launch.json deleted: no project is marked": [
     "step:S-odd-paths.14/deleted-no-project-marked",
-    "step:S-odd-paths.16/deleted-no-project-marked"
+    "step:S-odd-paths.16/deleted-no-project-marked",
+    "step:S-odd-paths.18/deleted-no-project-marked"
   ]
 }

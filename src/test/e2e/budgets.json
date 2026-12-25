@@ -26,6 +26,5 @@
   "check-restricted-mode.mjs": 5,
   "check-service-references.mjs": 4,
   "check-update-path.mjs": 10,
-  "check-vscodium.mjs": 5,
-  "check-watchers-paths.mjs": 4
+  "check-vscodium.mjs": 5
 }

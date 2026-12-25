@@ -245,8 +245,7 @@
         "src/test/unit/activation/commandManifest.test.ts"
       ],
       "checks": [
-        "src/test/e2e/probe-big-solution.mjs",
-        "src/test/e2e/check-watchers-paths.mjs"
+        "src/test/e2e/probe-big-solution.mjs"
       ],
       "chain": [
         "1",

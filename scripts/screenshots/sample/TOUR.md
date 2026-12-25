@@ -3472,7 +3472,7 @@ Each starts in a folder of its own (not this one).
 
 ### Odd characters in the workspace's path (S-odd-paths)
 
-<a id="s-odd-paths"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Contoso as "Contoso[old] {copy}.sln" in R&D/John's Projects/Prüfung-测试 [v2] {copy}.
+<a id="s-odd-paths"></a>Starts from the fixture `fixture:dotnet-new`. Leaves: Contoso as "Contoso[old] {copy}.sln" in R&D/John's Projects/Prüfung-测试 [v2] {copy} (the window on it), a plain copy of Contoso in Contoso beside R&D.
 
 - **S-odd-paths.1** A solution Quoting with the project folders Shop(2) and Evil$(touch PWNED), a package on a local feed
   - Do: In `R&D/John's Projects/Prüfung-测试 [v2] {copy}` write Quoting.slnx (App, Shop(2)/Shop.Lib, Tool, Evil$(touch PWNED)/Evil, an empty solution folder Empty) and a nuget.config with only a local feed; reload the window.
@@ -3536,6 +3536,14 @@ Each starts in a folder of its own (not this one).
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
 - **S-odd-paths.16** glob characters in the solution file name: launch.json written outside moves the startup mark; deleted, no project is marked
   - Do: Right-click **Shop.Worker** > **Set as Startup Project**; write launch.json and tasks.json for Shop.Web from outside, then Shop.Worker's back; delete launch.json.
+  - Expect: The mark goes to Shop.Worker, Shop.Web, back to Shop.Worker; without launch.json no project is marked.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-odd-paths.17** plain folder: Contoso.sln edited outside: a solution folder added shows in the tree, removed it goes
+  - Do: Copy the sample to a plain folder **Contoso** beside R&D, make it a Contoso.sln and open that folder (**File: Open Folder...**; on Windows typed with a lower-case drive letter, `c:\...`). Write a solution folder **tools** into Contoso.sln from outside, then take it out again.
+  - Expect: tools shows in the tree and src stays open; taken out, it goes.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-odd-paths.18** plain folder: launch.json written outside moves the startup mark; deleted, no project is marked
+  - Do: Right-click **Shop.Worker** > **Set as Startup Project**; write launch.json and tasks.json for Shop.Web from outside, then Shop.Worker's back; delete launch.json. Then open the odd folder again.
   - Expect: The mark goes to Shop.Worker, Shop.Web, back to Shop.Worker; without launch.json no project is marked.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 

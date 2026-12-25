@@ -132,7 +132,7 @@ describe('npm run affected', () => {
         expect(nuget.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-offline-feeds.mjs', 'src/test/e2e/check-nuget-advisories.mjs']));
         expect(nuget.checks).not.toContain('src/test/e2e/check-drag-drop.mjs');
         // probe-big-solution.mjs uses startFeed but is no helper library (nothing imports it): not the Solution Explorer's checks
-        expect(nuget.checks).not.toContain('src/test/e2e/check-watchers-paths.mjs');
+        expect(nuget.checks).not.toContain('src/test/e2e/probe-big-solution.mjs');
         expect(nuget.checks.length).toBeLessThan(checks.length / 2);
         expect(nuget.smoke).toBe(false);
         expect(nuget.unmapped).toEqual([]);

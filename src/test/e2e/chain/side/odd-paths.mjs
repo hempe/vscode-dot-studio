@@ -9,8 +9,9 @@
 //   build's two warnings in the Error List under Shop.Core by the linked path, a double-click opens the linked file, the test glyphs show
 // - check-attach-non-ascii.mjs (S-odd-paths.12): Shop.Web started twice from the folder; Attach to Process lists both, with the folder's
 //   name intact
-// - check-watchers-paths.mjs (S-odd-paths.13-.16): Contoso.sln edited outside shows in the tree; launch.json written outside moves the
-//   startup mark; then the same with a solution file named `Contoso[old] {copy}.sln`
+// - check-watchers-paths.mjs (S-odd-paths.13-.18): Contoso.sln edited outside shows in the tree; launch.json written outside moves the
+//   startup mark; then the same with a solution file named `Contoso[old] {copy}.sln`; then both in a plain folder `Contoso` beside the
+//   odd one (.17-.18; on Windows opened with a lower-case drive letter, as VS Code spells it, while node writes C:), and back
 //
 // Fixtures -> how they enter the chain: the side tour starts in that folder with nothing in it (a copy of src/__fixtures__/dotnet-new
 // without its one file); step 1 writes the Quoting solution and the local feed, step 9 replaces them by a copy of Contoso. Each old check
@@ -22,7 +23,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { csharpSettled, fresh, homeEnv, json, recorded } from '../steps-lib.mjs';
-import { firstRow, openFolderInWindow, reloadWindow, removeWhenFree, runAt } from '../helpers/p1-paths.mjs';
+import { firstRow, openFolderInWindow, reloadWindow, removeWhenFree, runAt, treeWithRoot } from '../helpers/p1-paths.mjs';
 
 const ID = 'S-odd-paths';
 const FOLDER = "R&D/John's Projects/Prüfung-测试 [v2] {copy}";
@@ -93,8 +94,8 @@ const FOLDERS = {
 };
 const startupMarks = async tree => (await tree.locator('.node-name.startup-project').allTextContents().catch(() => [])).map(t => t.trim());
 
-/** A .sln edited outside (a solution folder added, then removed) shows in the tree */
-const slnEdited = (id, label, solutionName, setup) => ({
+/** A .sln edited outside (a solution folder added, then removed) shows in the tree; `at` is the folder (default the workspace), `open` shows it */
+const slnEdited = (id, label, solutionName, setup, { at = ctx => ctx.ws, open = (ctx, root) => reloadWindow(ctx, root) } = {}) => ({
     id, title: `${label}: ${solutionName}.sln edited outside: a solution folder added shows in the tree, removed it goes`, budget: 240,
     tour: {
         do: `${setup} Write a solution folder **tools** into ${solutionName}.sln from outside, then take it out again.`,
@@ -102,74 +103,105 @@ const slnEdited = (id, label, solutionName, setup) => ({
         doc: DOC,
     },
     run: async ctx => {
+        const ws = await at(ctx);
         const slnFile = `${solutionName}.sln`;
         if (solutionName === 'Contoso') {
-            if (existsSync(ctx.at('Contoso.slnx'))) await ctx.L.toSln(ctx.ws);
+            if (existsSync(join(ws.folder, 'Contoso.slnx'))) await ctx.L.toSln(ws);
         } else {
-            const from = readdirSync(ctx.ws.folder).find(f => f.endsWith('.sln'));
+            const from = readdirSync(ws.folder).find(f => f.endsWith('.sln'));
             if (from && from !== slnFile) {
-                writeFileSync(ctx.at(slnFile), readFileSync(ctx.at(from), 'utf8'));
-                rmSync(ctx.at(from));
+                writeFileSync(join(ws.folder, slnFile), readFileSync(join(ws.folder, from), 'utf8'));
+                rmSync(join(ws.folder, from));
             }
         }
-        const tree = await reloadWindow(ctx, solutionName);
+        const tree = await open(ctx, solutionName);
         await ctx.L.settle(ctx.win, tree);
         const shows = name => ctx.L.rowByName(tree, name).count().then(n => n > 0);
         await ctx.L.expandPath(ctx.win, tree, [solutionName, 'src']);
         ctx.record('no-tools-folder-at-the-start', !await shows('tools'), label);
-        ctx.L.writeSln(ctx.ws, slnFile, { ...FOLDERS, tools: [] });
+        ctx.L.writeSln(ws, slnFile, { ...FOLDERS, tools: [] });
         ctx.record('folder-written-shows', await ctx.waitFor(() => shows('tools'), 15, 250), label);
         ctx.record('src-stays-open', await shows('Shop.Core'), label);
-        ctx.L.writeSln(ctx.ws, slnFile, FOLDERS);
+        ctx.L.writeSln(ws, slnFile, FOLDERS);
         ctx.record('taken-out-again-it-goes', await ctx.waitFor(async () => !await shows('tools'), 15, 250), label);
     },
     expect: recorded(['no-tools-folder-at-the-start', 'folder-written-shows', 'src-stays-open', 'taken-out-again-it-goes']),
 });
 
 /** launch.json written outside moves the startup project's mark; deleted, no project is marked */
-const launchJsonOutside = (id, label, solutionName) => ({
+const launchJsonOutside = (id, label, solutionName, { at = ctx => ctx.ws, open = async () => {}, close = async () => {}, then = '' } = {}) => ({
     id, title: `${label}: launch.json written outside moves the startup mark; deleted, no project is marked`, budget: 180,
     tour: {
-        do: 'Right-click **Shop.Worker** > **Set as Startup Project**; write launch.json and tasks.json for Shop.Web from outside, then Shop.Worker\'s back; delete launch.json.',
+        do: `Right-click **Shop.Worker** > **Set as Startup Project**; write launch.json and tasks.json for Shop.Web from outside, then Shop.Worker's back; delete launch.json.${then}`,
         expect: 'The mark goes to Shop.Worker, Shop.Web, back to Shop.Worker; without launch.json no project is marked.',
         doc: 'docs/run-and-debug.md',
     },
     run: async ctx => {
         await fresh(ctx);
-        const tree = await ctx.tree();
-        await ctx.L.expandPath(ctx.win, tree, [solutionName, 'src']);
-        const read = file => existsSync(ctx.at('.vscode', file)) ? readFileSync(ctx.at('.vscode', file), 'utf8') : undefined;
-        const onlyMarked = name => async () => { const marked = await startupMarks(tree); return marked.length === 1 && marked[0] === name; };
-        await ctx.L.contextMenu(ctx.win, tree, 'Shop.Worker', ['Set as Startup Project']);
-        ctx.record('set-as-startup-marks-worker', await ctx.waitFor(async () => (await startupMarks(tree)).includes('Shop.Worker'), 20, 250), `${label}: ${json(await startupMarks(tree))}`);
-        await ctx.waitFor(() => !!read('launch.json') && !!read('tasks.json'), 15, 250);
-        // a refresh that read the old project would write Shop.Web's files back within 1.5 s; the records below are that none did
-        await ctx.waitFor(() => /Shop\.Web\b/.test(read('tasks.json') ?? ''), 1.5, 250);
-        const worker = { launch: read('launch.json'), tasks: read('tasks.json') };
-        ctx.record('wrote-launch-and-tasks', !!worker.launch && !!worker.tasks, `${label}: ${json(Object.keys(worker).filter(k => worker[k]))}`);
-        ctx.record('still-name-worker', /Shop\.Worker/.test(worker.tasks ?? '') && !/Shop\.Web\b/.test(worker.tasks ?? ''), `${label}: ${worker.tasks}`);
-        // the same files pointing at Shop.Web, written from outside (a git checkout, another editor): tasks.json first, launch.json last
-        const toWeb = text => (text ?? '').replace(/Shop\.Worker/g, 'Shop.Web');
-        writeFileSync(ctx.at('.vscode', 'tasks.json'), toWeb(worker.tasks));
-        writeFileSync(ctx.at('.vscode', 'launch.json'), toWeb(worker.launch));
-        const toWebMoved = await ctx.waitFor(onlyMarked('Shop.Web'), 20, 250);
-        if (!toWebMoved) ctx.note(`tasks.json now: ${read('tasks.json')?.slice(0, 200)}\n${(await logText(ctx, 'Shinobi')).split('\n').slice(-40).join('\n')}`);
-        ctx.record('written-for-web-mark-moves', toWebMoved, `${label}: ${json(await startupMarks(tree))}`);
-        // Shop.Worker's files written back from outside
-        writeFileSync(ctx.at('.vscode', 'tasks.json'), worker.tasks ?? '');
-        writeFileSync(ctx.at('.vscode', 'launch.json'), worker.launch ?? '');
-        ctx.record('written-back-mark-moves-back', await ctx.waitFor(onlyMarked('Shop.Worker'), 20, 250), `${label}: ${json(await startupMarks(tree))}`);
-        rmSync(ctx.at('.vscode', 'launch.json'));
-        ctx.record('deleted-no-project-marked', await ctx.waitFor(async () => (await startupMarks(tree)).length === 0, 20, 250), `${label}: ${json(await startupMarks(tree))}`);
+        const vscodeDir = join((await at(ctx)).folder, '.vscode');
+        try {
+            await open(ctx);
+            const tree = await ctx.tree();
+            await ctx.L.expandPath(ctx.win, tree, [solutionName, 'src']);
+            const read = file => existsSync(join(vscodeDir, file)) ? readFileSync(join(vscodeDir, file), 'utf8') : undefined;
+            const onlyMarked = name => async () => { const marked = await startupMarks(tree); return marked.length === 1 && marked[0] === name; };
+            await ctx.L.contextMenu(ctx.win, tree, 'Shop.Worker', ['Set as Startup Project']);
+            ctx.record('set-as-startup-marks-worker', await ctx.waitFor(async () => (await startupMarks(tree)).includes('Shop.Worker'), 20, 250), `${label}: ${json(await startupMarks(tree))}`);
+            await ctx.waitFor(() => !!read('launch.json') && !!read('tasks.json'), 15, 250);
+            // a refresh that read the old project would write Shop.Web's files back within 1.5 s; the records below are that none did
+            await ctx.waitFor(() => /Shop\.Web\b/.test(read('tasks.json') ?? ''), 1.5, 250);
+            const worker = { launch: read('launch.json'), tasks: read('tasks.json') };
+            ctx.record('wrote-launch-and-tasks', !!worker.launch && !!worker.tasks, `${label}: ${json(Object.keys(worker).filter(k => worker[k]))}`);
+            ctx.record('still-name-worker', /Shop\.Worker/.test(worker.tasks ?? '') && !/Shop\.Web\b/.test(worker.tasks ?? ''), `${label}: ${worker.tasks}`);
+            // the same files pointing at Shop.Web, written from outside (a git checkout, another editor): tasks.json first, launch.json last
+            const toWeb = text => (text ?? '').replace(/Shop\.Worker/g, 'Shop.Web');
+            writeFileSync(join(vscodeDir, 'tasks.json'), toWeb(worker.tasks));
+            writeFileSync(join(vscodeDir, 'launch.json'), toWeb(worker.launch));
+            const toWebMoved = await ctx.waitFor(onlyMarked('Shop.Web'), 20, 250);
+            if (!toWebMoved) ctx.note(`tasks.json now: ${read('tasks.json')?.slice(0, 200)}\n${(await logText(ctx, 'Shinobi')).split('\n').slice(-40).join('\n')}`);
+            ctx.record('written-for-web-mark-moves', toWebMoved, `${label}: ${json(await startupMarks(tree))}`);
+            // Shop.Worker's files written back from outside
+            writeFileSync(join(vscodeDir, 'tasks.json'), worker.tasks ?? '');
+            writeFileSync(join(vscodeDir, 'launch.json'), worker.launch ?? '');
+            ctx.record('written-back-mark-moves-back', await ctx.waitFor(onlyMarked('Shop.Worker'), 20, 250), `${label}: ${json(await startupMarks(tree))}`);
+            rmSync(join(vscodeDir, 'launch.json'));
+            ctx.record('deleted-no-project-marked', await ctx.waitFor(async () => (await startupMarks(tree)).length === 0, 20, 250), `${label}: ${json(await startupMarks(tree))}`);
+        } finally {
+            await close(ctx);
+        }
     },
     expect: recorded(['set-as-startup-marks-worker', 'wrote-launch-and-tasks', 'still-name-worker', 'written-for-web-mark-moves', 'written-back-mark-moves-back', 'deleted-no-project-marked']),
 });
+
+/** The old check's plain folder: a copy of the sample in `Contoso` beside R&D (made once) */
+function plainWs(ctx) {
+    const folder = join(ctx.ws.work, 'Contoso');
+    if (!existsSync(folder)) {
+        cpSync(join(ctx.L.repo, 'scripts/screenshots/sample'), folder, { recursive: true, filter: src => !/[\\/](bin|obj)$/.test(src) && !/[\\/]\.vscode([\\/]settings\.json)?$/.test(src) });
+        ctx.L.retarget(folder);
+    }
+    return { work: ctx.ws.work, folder };
+}
+/** The plain folder opened in this window (File: Open Folder...); on Windows by a lower-case drive letter (c:\...), as VS Code spells it */
+async function openPlain(ctx) {
+    const { folder } = plainWs(ctx);
+    const opened = process.platform === 'win32' ? folder.replace(/^[A-Z]:/, d => d.toLowerCase()) : folder;
+    ctx.note(`plain folder: ${opened}`);
+    await openFolderInWindow(ctx, opened, 'Contoso');
+    return treeWithRoot(ctx, 'Contoso');
+}
+/** The window back on the odd folder, its solution at the top */
+async function backFromPlain(ctx) {
+    await backToRealFolder(ctx);
+    await treeWithRoot(ctx, 'Contoso[old] {copy}');
+}
+const PLAIN = 'plain folder';
 
 export default {
     id: ID, title: 'Odd characters in the workspace\'s path', from: 'fixture:dotnet-new',
     fixture: { folder: FOLDER, rename: { 'templatecache.json': null } },
     launch: { csharp: true, ownHome: true },
-    leaves: `Contoso as "Contoso[old] {copy}.sln" in ${FOLDER}`,
+    leaves: `Contoso as "Contoso[old] {copy}.sln" in ${FOLDER} (the window on it), a plain copy of Contoso in Contoso beside R&D`,
     steps: [
         {
             id: `${ID}.1`, title: 'A solution Quoting with the project folders Shop(2) and Evil$(touch PWNED), a package on a local feed', budget: 300,
@@ -544,5 +576,7 @@ export default {
         launchJsonOutside(`${ID}.14`, 'glob characters in the folder', 'Contoso'),
         slnEdited(`${ID}.15`, 'glob characters in the solution file name', 'Contoso[old] {copy}', 'Rename Contoso.sln to **Contoso[old] {copy}.sln** and reload the window.'),
         launchJsonOutside(`${ID}.16`, 'glob characters in the solution file name', 'Contoso[old] {copy}'),
+        slnEdited(`${ID}.17`, PLAIN, 'Contoso', 'Copy the sample to a plain folder **Contoso** beside R&D, make it a Contoso.sln and open that folder (**File: Open Folder...**; on Windows typed with a lower-case drive letter, `c:\\...`).', { at: plainWs, open: openPlain }),
+        launchJsonOutside(`${ID}.18`, PLAIN, 'Contoso', { at: plainWs, open: openPlain, close: backFromPlain, then: ' Then open the odd folder again.' }),
     ],
 };

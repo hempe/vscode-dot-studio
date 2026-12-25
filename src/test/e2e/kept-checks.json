@@ -25,6 +25,5 @@
   "check-restricted-mode.mjs": "not migrated in 1.9 (P11)",
   "check-service-references.mjs": "not migrated in 1.9 (P9): all 29 IDs pass, but \"Show Output explains to remove the <Reference>\" never applies on SDK 10 (proposed for dropping, the user decides on 12-27)",
   "check-update-path.mjs": "stays: installs an older released .vsix into an isolated VS Code and updates it (two extension versions and user data across an update); the chain always runs the build under test",
-  "check-vscodium.mjs": "not migrated in 1.9 (P11)",
-  "check-watchers-paths.mjs": "not migrated in 1.9 (P1): all IDs pass, but the old plain-folder value (lower-case drive letter on Windows) is not covered: waits for the user"
+  "check-vscodium.mjs": "not migrated in 1.9 (P11)"
 }

@@ -2,14 +2,14 @@
 // work itself. A project removed from the solution and brought back by a git checkout of the solution file; a branch switch that changes
 // Contoso.slnx (check-solution-file-replaced.mjs: the tree reloads with the open rows kept); the file replaced by sed -i, by an editor's
 // safe write (a temp file renamed over it), deleted and written again a moment later, deleted for good (the solution closes) and back;
-// .vscode/launch.json written from outside (a checkout, another editor: check-watchers-paths.mjs's plain folder) moves the startup
+// .vscode/launch.json written from outside (a checkout, another editor; the old check-watchers-paths.mjs) moves the startup
 // project's mark; a file name wider than the view (check-long-name.mjs).
 //
 // Fixtures -> how they enter the chain: chapter 2's checkpoint (Contoso as the sample). The workspace copy is the runner's git repository:
 // the branch switch makes a branch of its own there and goes back to the runner's branch (and deletes it) before the step ends; the steps
 // that change the sample end with it as it was, or are detours.
-// Not here (they need a workspace of their own, which a main chapter does not have): check-watchers-paths.mjs's folders with glob
-// characters and its .sln edits, check-attach-non-ascii.mjs (a folder with non-ASCII characters), check-failed-evaluation.mjs (a global.json
+// Not here (they need a workspace of their own, which a main chapter does not have): the old check-watchers-paths.mjs's folders
+// (S-odd-paths.13-.18) and its .sln edits, check-attach-non-ascii.mjs (a folder with non-ASCII characters), check-failed-evaluation.mjs (a global.json
 // that pins a missing SDK from the start, and VS Code started twice), check-unload-language-server.mjs (Reload Window).
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
