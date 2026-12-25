@@ -1122,6 +1122,64 @@ Each starts in a folder of its own (not this one).
   - Expect: The entry is listed and opens its form; Cancel changes nothing.
   - docs: [enhanced-refactorings.md#convert-abstract-class--interface](../../../docs/enhanced-refactorings.md#convert-abstract-class--interface)
 
+### .NET Framework projects (S-netfx)
+
+<a id="s-netfx"></a>Starts from the fixture `fixture:net-framework`. Leaves: NetFramework as the fixture (.slnx); the last step leaves NetFramework.sln open.
+
+- **S-netfx.1** net48 on the .slnx: the tree, Build, Select Framework, the NuGet manager installing and removing a package
+  - Do: Open Legacy.App > Dependencies > Packages and Multi.Lib; **Build** on the solution; **Select Framework**; **Manage NuGet Packages...** on Legacy.App: install Fx.Pkg from the local feed, then uninstall it.
+  - Expect: Program.cs, Newtonsoft.Json (13.0.3), Greeter.cs; the build writes Legacy.App.exe (net48) and Multi.Lib.dll for both frameworks; Select Framework lists net48 and netN.0; "Successfully installed Fx.Pkg" and "Successfully uninstalled", the PackageReference comes and goes.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.2** Outside Windows Set as Startup Project on net48 writes a Startup of the type mono
+  - Do: Right-click Legacy.App, **Set as Startup Project**.
+  - Expect: launch.json's Startup has the type mono and the program Legacy.App.exe.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.3** Windows: F5 on net48 with the clr debugger (Any CPU, x64, native packages; Prefer32Bit and x86 refused with our message)
+  - Do: Set Legacy.App as the startup project; a breakpoint in Program.cs; **F5** as it is, with PlatformTarget x64, with Microsoft.Data.Sqlite (native files), **Ctrl+F5**; then Prefer32Bit true and PlatformTarget x86.
+  - Expect: Startup has the type clr; F5 stops at the breakpoint in a 64-bit process each time (the native packages through bin/Debug/net48/win-x64); Ctrl+F5 runs the normal 32-bit build; Prefer32Bit and x86 say why instead of the debugger's "can only debug x64 processes".
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.4** Linux: F5 and Ctrl+F5 on net48 under Mono with the profile; net48;netN.0 debugs netN.0; Select Framework > net48 back to Mono
+  - Do: Legacy.App (it writes started.json) with a launch profile (args, MARKER) as the startup project: **F5**, **Ctrl+F5**; write `<TargetFrameworks>net48;netN.0</TargetFrameworks>` into the open project, **F5**; **Select Framework** > net48, **F5**.
+  - Expect: F5 runs it under Mono in the debugger (Startup type mono) with the profile's args and MARKER, Ctrl+F5 without a debugger; with netN.0 Startup is coreclr and it runs on .NET N in the debugger; after Select Framework > net48 it is Mono again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.5** Windows: net472 test projects discovered, run, and debugged with the clr debugger
+  - Do: Add Fx/Fx.XUnit2 (xUnit v2) and Fx/Fx.XUnit3 (xUnit v3, net472) to the solution; **Refresh Tests**; **Run Tests**; a breakpoint in Fx2Adds and Fx3Adds, **Debug Test** on each.
+  - Expect: Every test is listed; the passing ones pass, the two FailsOnPurpose fail; the debugger stops at each breakpoint and the test passes after Continue.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.6** Linux and macOS with Mono: net472 test projects run through the Mono runner copy; Debug Test is refused
+  - Do: Add Fx/Fx.XUnit2 and Fx/Fx.XUnit3 (net472) to the solution; **Refresh Tests**; **Run Tests**; **Debug Test** on Fx2Adds and Fx3Adds.
+  - Expect: Every test is listed and run (FailsOnPurpose failed); vstest-mono-18.0.1 is in the extension's global storage, not in the shared temp folder; Debug Test says "Debugging .NET Framework tests is not supported outside Windows" and starts no session.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.7** A test project on net8.0;net9.0;net472: one item per framework, Run Test and Debug Test on one framework's test
+  - Do: Add Multi/UnitTests (xUnit v2, net8.0;net9.0;net472) to the solution; **Refresh Tests**; **Run Test** on Adds of net8.0; a breakpoint in it, **Debug Test**.
+  - Expect: UnitTests (net8.0), (net9.0) and (net472); a framework without its runtime says why; only Adds (net8.0) gets a result; the debugger stops at the breakpoint, Adds passed after Continue.
+  - docs: [tests.md](../../../docs/tests.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-netfx.8** net48 on the .sln: the tree, Build, Select Framework, the NuGet manager (NetFramework.sln instead of the .slnx)
+  - Do: Replace NetFramework.slnx with NetFramework.sln; **Developer: Reload Window**; then as on the .slnx.
+  - Expect: The same as on the .slnx.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+
+### .NET Framework without Mono Debug (S-netfx-no-mono)
+
+<a id="s-netfx-no-mono"></a>Starts from the fixture `fixture:net-framework`. Leaves: NetFramework with Mono Debug installed into the run's extensions folder.
+
+- **S-netfx-no-mono.1** Ctrl+F5 on net48 offers Mono Debug; Install downloads 0.16.3 from Open VSX and the program starts under Mono
+  - Do: Legacy.App as the startup project; **Ctrl+F5** in Program.cs; click **Install ms-vscode.mono-debug**.
+  - Expect: The offer "needs the Mono Debug extension (ms-vscode.mono-debug)"; "Downloading Mono Debug 0.16.3 from Open VSX..."; the extension is installed and the program runs under Mono without a debugger.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-netfx-no-mono.2** The Extensions view lists Mono Debug as installed
+  - Do: **Extensions: Show Installed Extensions**; search `@installed mono-debug`.
+  - Expect: Mono Debug is listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
 ### The Open VSX C# extension (S-open-vsx-csharp)
 
 <a id="s-open-vsx-csharp"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built with the Open VSX C# extension, Order.cs as in the sample.
