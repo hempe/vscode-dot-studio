@@ -81,6 +81,8 @@ export default {
                 const now = new Date();
                 for (const file of [ORDER, 'src/Shop.Core/Pricing/PriceCalculator.cs']) utimesSync(ctx.at(file), now, now);
                 ctx.record('ctrl-shift-b-builds', await build(firstBuild), 'Shop.Core.dll not written');
+                // (what the task's terminal showed: the warnings $msCompile should have read)
+                ctx.note(`after "my build": ${(await ctx.L.terminalText(win)).split('\n').filter(line => /warning|error|Build succeeded|Shop\.Core ->/.test(line)).slice(-6).join(' | ').slice(0, 600)}`);
                 ctx.record('default-task-my-build', existsSync(ctx.at('my-build-ran.txt')), 'my-build-ran.txt missing');
                 await ctx.L.runCommand(win, 'Show Error List');
                 let el;
