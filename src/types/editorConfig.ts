@@ -54,7 +54,9 @@ export interface EditorConfigState {
     /** The naming styles a rule can use */
     namingStyles: string[];
     analyzers: EditorConfigAnalyzerRow[];
-    /** Why the Analyzers tab is empty (no .NET SDK found) */
+    /** The SDK's rules are still being read (`dotnet` runs): the other tabs show at once */
+    analyzersLoading?: boolean;
+    /** Why the Analyzers tab is empty (no .NET SDK found), or which SDK's rules it shows when not the one global.json asks for */
     analyzersNote?: string;
 }
 
@@ -65,7 +67,8 @@ export type EditorConfigRequest =
     | { type: 'setSeverity'; id: string; severity: EditorConfigSeverity }
     | { type: 'setNamingStyle'; rule: string; style: string }
     | { type: 'setNamingSeverity'; rule: string; severity: EditorConfigSeverity }
-    | { type: 'setAnalyzerSeverity'; id: string; severity: EditorConfigSeverity }
+    /** `default`: the rule's own severity (its entry taken out) */
+    | { type: 'setAnalyzerSeverity'; id: string; severity: EditorConfigSeverity | 'default' }
     | { type: 'openText' };
 
 /** Extension -> webview */
@@ -82,6 +85,6 @@ export const editorConfigRequests: MessageSchema<EditorConfigRequest> = {
     setSeverity: { id: is.string, severity },
     setNamingStyle: { rule: is.string, style: is.string },
     setNamingSeverity: { rule: is.string, severity },
-    setAnalyzerSeverity: { id: is.string, severity },
+    setAnalyzerSeverity: { id: is.string, severity: is.literal<EditorConfigSeverity | 'default'>('none', 'silent', 'suggestion', 'warning', 'error', 'default') },
     openText: {},
 };

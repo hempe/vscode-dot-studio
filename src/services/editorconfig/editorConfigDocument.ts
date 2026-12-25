@@ -25,6 +25,8 @@ export interface EditorConfigEntry {
     /** Offsets of the value in the text */
     valueStart: number;
     valueEnd: number;
+    /** Offset of the start of the entry's line */
+    lineStart: number;
     /** Offset of the end of the entry's line (before its line end) */
     lineEnd: number;
 }
@@ -85,7 +87,7 @@ export function parseEditorConfig(text: string): EditorConfigFile {
                 file.sections.push({ header: header[1], entries: [], headerEnd: lineEnd });
             } else if (entry) {
                 const valueStart = offset + entry[1].length + entry[2].length + entry[3].length;
-                const parsed: EditorConfigEntry = { key: entry[2].toLowerCase(), value: entry[4], valueStart, valueEnd: valueStart + entry[4].length, lineEnd };
+                const parsed: EditorConfigEntry = { key: entry[2].toLowerCase(), value: entry[4], valueStart, valueEnd: valueStart + entry[4].length, lineStart: offset, lineEnd };
                 const section = file.sections[file.sections.length - 1];
                 if (section) {
                     section.entries.push(parsed);
@@ -153,14 +155,16 @@ function escapeRegExp(text: string): string {
 
 /**
  * Whether a section holds the folder's settings for files like `fileName`: a header for all files (`*`) or by extension (`*.cs`,
- * `*.{cs,vb}`, `**.cs`) that matches. Sections for one path (`src/Generated/*.cs`) or one file name are left out, as in Visual Studio's
- * designer, which shows and writes the settings of the folder.
+ * `*.{cs,vb}`, `{*.cs,*.vb}`, `**.cs`) that matches. Sections for one path (`src/Generated/*.cs`) or one file name are left out, as in
+ * Visual Studio's designer, which shows and writes the settings of the folder: a header counts when it matches every name with the
+ * file's extension (tried with a second name).
  */
 export function sectionAppliesTo(header: string, fileName: string): boolean {
-    if (header.includes('/') || !header.startsWith('*')) {
+    if (header.includes('/')) {
         return false;
     }
-    return globToRegExp(header).test(fileName);
+    const glob = globToRegExp(header);
+    return glob.test(fileName) && glob.test(`Zq9_${fileName}`);
 }
 
 const CS_FILE = 'Program.cs';
@@ -198,7 +202,8 @@ export function writableSection(file: EditorConfigFile, language: OptionLanguage
     if (language === 'csharp') {
         return last(writable.filter(section => !sectionAppliesTo(section.header, VB_FILE))) ?? last(writable);
     }
-    if (language === 'dotnet') {
+    // Visual Studio writes the options of every language (indent_size, ...) as it writes .NET ones: into [*] or [*.{cs,vb}]
+    if (language === 'dotnet' || language === 'any') {
         return last(writable.filter(section => sectionAppliesTo(section.header, VB_FILE))) ?? last(writable);
     }
     return last(writable);
@@ -212,6 +217,18 @@ export function setOptionEdits(text: string, key: string, value: string, languag
         return existing.value === value ? [] : [{ start: existing.valueStart, end: existing.valueEnd, text: value }];
     }
     return addEntriesEdits(text, file, [`${key} = ${value}`], language);
+}
+
+/** The edits that take `key` out of the sections for C# files (each of its lines with its line end) */
+export function removeOptionEdits(text: string, key: string): EditorConfigTextEdit[] {
+    const file = parseEditorConfig(text);
+    const lower = key.toLowerCase();
+    return file.sections.filter(section => sectionAppliesTo(section.header, CS_FILE)).flatMap(section => section.entries)
+        .filter(entry => entry.key === lower)
+        .map(entry => {
+            const end = text.startsWith('\r\n', entry.lineEnd) ? entry.lineEnd + 2 : text.startsWith('\n', entry.lineEnd) ? entry.lineEnd + 1 : entry.lineEnd;
+            return { start: entry.lineStart, end, text: '' };
+        });
 }
 
 /** Lines added to the section `language`'s options go to (or a new one at the end) */

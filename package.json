@@ -307,6 +307,11 @@
       {
         "title": "%configuration.4.title%",
         "properties": {
+          "shinobi.editorConfig.openInDesigner": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.shinobi.editorConfig.openInDesigner.markdownDescription%"
+          },
           "shinobi.codeCleanup.severity": {
             "type": "string",
             "enum": [
@@ -489,7 +494,7 @@
       {
         "viewType": "shinobi.editorConfigEditor",
         "displayName": "%customEditor.shinobi.editorConfigEditor.displayName%",
-        "priority": "default",
+        "priority": "option",
         "selector": [
           {
             "filenamePattern": ".editorconfig"

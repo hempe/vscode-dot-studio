@@ -1,5 +1,5 @@
 import {
-    applyEdits, effectiveEntries, parseEditorConfig, sectionAppliesTo, setOptionEdits, splitSeverity, writableSection,
+    applyEdits, effectiveEntries, parseEditorConfig, removeOptionEdits, sectionAppliesTo, setOptionEdits, splitSeverity, writableSection,
 } from '../../../../services/editorconfig/editorConfigDocument';
 
 const lines = (...text: string[]) => text.join('\n');
@@ -51,6 +51,9 @@ describe('sectionAppliesTo', () => {
         ['**.cs', 'Program.cs', true],
         ['*.md', 'Program.cs', false],
         ['*.[cC][sS]', 'Program.cs', true],
+        ['{*.cs,*.vb}', 'Program.cs', true],
+        ['{*.cs,*.vb}', 'Module.vb', true],
+        ['{*.cs,*.md}', 'Module.vb', false],
     ])('[%s] applies to %s: %s', (header, file, expected) => {
         expect(sectionAppliesTo(header, file)).toBe(expected);
     });
@@ -88,6 +91,18 @@ describe('setOptionEdits (as Visual Studio\'s settings editor writes the file)',
         expect(result).toBe(lines('[*.cs]', '  csharp_style_var_elsewhere   =  true:warning   # team choice', 'other = 1', ''));
     });
 
+    test('a section like [{*.cs,*.vb}] is a section for C# files: its entry changes in place', () => {
+        const text = lines('[{*.cs,*.vb}]', 'dotnet_style_readonly_field = false:silent', '');
+        expect(applyEdits(text, setOptionEdits(text, 'dotnet_style_readonly_field', 'true:warning', 'dotnet'))).toBe(lines('[{*.cs,*.vb}]', 'dotnet_style_readonly_field = true:warning', ''));
+        const other = lines('[{*.cs,*.vb}]', 'a = 1', '');
+        expect(applyEdits(other, setOptionEdits(other, 'csharp_prefer_braces', 'true', 'csharp'))).toBe(lines('[{*.cs,*.vb}]', 'a = 1', 'csharp_prefer_braces = true', ''));
+    });
+
+    test('an option of all files (indent_size) set in [*] changes there, as Visual Studio does (all file types get it)', () => {
+        const text = lines('[*]', 'indent_size = 2', '', '[*.cs]', 'a = 1', '');
+        expect(applyEdits(text, setOptionEdits(text, 'indent_size', '4', 'any'))).toBe(lines('[*]', 'indent_size = 4', '', '[*.cs]', 'a = 1', ''));
+    });
+
     test('the key is found ignoring case', () => {
         const text = lines('[*.cs]', 'CSHARP_STYLE_VAR_ELSEWHERE = false', '');
         expect(applyEdits(text, setOptionEdits(text, 'csharp_style_var_elsewhere', 'true', 'csharp'))).toBe(lines('[*.cs]', 'CSHARP_STYLE_VAR_ELSEWHERE = true', ''));
@@ -115,6 +130,11 @@ describe('setOptionEdits (as Visual Studio\'s settings editor writes the file)',
             .toBe(lines('[*.cs]', 'a = 1', 'csharp_prefer_braces = true:warning', '', '[*.{cs,vb}]', 'b = 2', ''));
         expect(applyEdits(text, setOptionEdits(text, 'dotnet_style_readonly_field', 'true:suggestion', 'dotnet')))
             .toBe(lines('[*.cs]', 'a = 1', '', '[*.{cs,vb}]', 'b = 2', 'dotnet_style_readonly_field = true:suggestion', ''));
+    });
+
+    test('a missing option of all files goes where Visual Studio puts it: the last [*] or [*.{cs,vb}] section', () => {
+        const text = lines('[*]', 'charset = utf-8', '', '[*.cs]', 'a = 1', '');
+        expect(applyEdits(text, setOptionEdits(text, 'indent_size', '4', 'any'))).toBe(lines('[*]', 'charset = utf-8', 'indent_size = 4', '', '[*.cs]', 'a = 1', ''));
     });
 
     test('a .NET option goes into the C# section when there is none for both languages', () => {
@@ -150,5 +170,14 @@ describe('writableSection', () => {
     test('only sections for all files or by extension are written to', () => {
         const file = parseEditorConfig(lines('[src/**.cs]', 'a = 1', '[*.cs]', 'b = 2'));
         expect(writableSection(file, 'csharp')?.header).toBe('*.cs');
+    });
+});
+
+describe('removeOptionEdits', () => {
+    test('takes the option\'s lines out of the C# sections (any case, CRLF), other sections and lines stay', () => {
+        const text = '[*.md]\r\ndotnet_diagnostic.CA1000.severity = error\r\n[*.cs]\r\na = 1\r\nDOTNET_DIAGNOSTIC.ca1000.severity = warning\r\nb = 2\r\n';
+        expect(applyEdits(text, removeOptionEdits(text, 'dotnet_diagnostic.CA1000.severity'))).toBe('[*.md]\r\ndotnet_diagnostic.CA1000.severity = error\r\n[*.cs]\r\na = 1\r\nb = 2\r\n');
+        expect(applyEdits('[*.cs]\nx = 1', removeOptionEdits('[*.cs]\nx = 1', 'x'))).toBe('[*.cs]\n');
+        expect(removeOptionEdits('[*.cs]\na = 1\n', 'x')).toEqual([]);
     });
 });

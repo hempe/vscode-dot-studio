@@ -49,12 +49,16 @@ const CODE_STYLE_SEVERITIES = SEVERITIES.filter(severity => severity.value !== '
 
 const locationText = (location: string) => location || t('Default');
 
+/**
+ * A severity drop-down. Code Style has no Disabled (Visual Studio turns a style off by its value), but a file that says `none` shows it
+ * as it is rather than as Refactoring Only, so a change of the value keeps it. Analyzers offer Default: the rule's own severity.
+ */
 const SeveritySelect: React.FC<{
-    value?: EditorConfigSeverity; label: string; testId: string; withDisabled: boolean; onChange(severity: EditorConfigSeverity): void;
-}> = ({ value, label, testId, withDisabled, onChange }) => (
-    <select aria-label={label} data-testid={testId} value={value ?? ''} onChange={event => onChange(event.target.value as EditorConfigSeverity)}>
-        {value === undefined && <option value="" disabled>{t('Default')}</option>}
-        {(withDisabled ? SEVERITIES : CODE_STYLE_SEVERITIES).map(severity => <option key={severity.value} value={severity.value}>{severity.label()}</option>)}
+    value?: EditorConfigSeverity; label: string; testId: string; withDisabled: boolean; withDefault?: boolean; onChange(severity: EditorConfigSeverity | 'default'): void;
+}> = ({ value, label, testId, withDisabled, withDefault = false, onChange }) => (
+    <select aria-label={label} data-testid={testId} value={value ?? 'default'} onChange={event => onChange(event.target.value as EditorConfigSeverity | 'default')}>
+        {withDefault && <option value="default">{t('Default')}</option>}
+        {(withDisabled || value === 'none' ? SEVERITIES : CODE_STYLE_SEVERITIES).map(severity => <option key={severity.value} value={severity.value}>{severity.label()}</option>)}
     </select>
 );
 
@@ -127,7 +131,7 @@ const SettingsGrid: React.FC<{ rows: EditorConfigSettingRow[]; severities: boole
                                 {severities && (
                                     <td>
                                         {row.severity && <SeveritySelect value={row.severity} withDisabled={false} label={t('Severity of {0}', row.description)} testId={`severity-${row.id}`}
-                                            onChange={severity => post({ type: 'setSeverity', id: row.id, severity })} />}
+                                            onChange={severity => severity !== 'default' && post({ type: 'setSeverity', id: row.id, severity })} />}
                                     </td>
                                 )}
                                 <td className="ec-location" title={locationText(row.location)}>{locationText(row.location)}</td>
@@ -168,7 +172,7 @@ const NamingGrid: React.FC<{ rows: EditorConfigNamingRow[]; styles: string[]; po
                     </td>
                     <td>
                         <SeveritySelect value={row.severity} withDisabled label={t('Severity of {0}', row.symbols)} testId={`severity-${row.rule}`}
-                            onChange={severity => post({ type: 'setNamingSeverity', rule: row.rule, severity })} />
+                            onChange={severity => severity !== 'default' && post({ type: 'setNamingSeverity', rule: row.rule, severity })} />
                     </td>
                     <td className="ec-location" title={locationText(row.location)}>{locationText(row.location)}</td>
                 </tr>
@@ -211,7 +215,7 @@ const AnalyzerGrid: React.FC<{ rows: EditorConfigAnalyzerRow[]; post(request: Ed
                                 <td className="ec-description">{row.id}</td>
                                 <td title={row.title}>{row.title}</td>
                                 <td>
-                                    <SeveritySelect value={row.severity} withDisabled label={t('Severity of {0}', row.id)} testId={`severity-${row.id}`}
+                                    <SeveritySelect value={row.severity} withDisabled withDefault label={t('Severity of {0}', row.id)} testId={`severity-${row.id}`}
                                         onChange={severity => post({ type: 'setAnalyzerSeverity', id: row.id, severity })} />
                                 </td>
                                 <td className="ec-location" title={locationText(row.location)}>{locationText(row.location)}</td>
@@ -267,6 +271,7 @@ export const App: React.FC<{ api: EditorConfigApi }> = ({ api }) => {
             case 'analyzers':
                 return (
                     <>
+                        {state.analyzersLoading && <p className="ec-note" role="status">{t('Reading the analyzer rules of the .NET SDK...')}</p>}
                         {state.analyzersNote && <p className="ec-note">{state.analyzersNote}</p>}
                         <AnalyzerGrid rows={state.analyzers.filter(row => matches(needle, row.id, row.title, row.category))} post={post} />
                     </>

@@ -12,10 +12,12 @@ export type RunDotnet = (args: string[], cwd: string) => Promise<string | undefi
  * files, a `# CA1000: Title` comment above each rule. Visual Studio lists the rules of the analyzers the projects reference; the SDK's are
  * the ones every SDK-style project has.
  */
-export async function loadSdkAnalyzerRules(folder: string, run: RunDotnet): Promise<{ rules: AnalyzerRule[]; sdk?: string }> {
+export async function loadSdkAnalyzerRules(folder: string, run: RunDotnet): Promise<{ rules: AnalyzerRule[]; sdk?: string; fallback?: boolean }> {
     const [version, list] = await Promise.all([run(['--version'], folder), run(['--list-sdks'], folder)]);
+    // Newest first; `dotnet --version` fails when global.json pins an SDK that is not installed (and no roll-forward finds one): then the newest
     const sdks = parseListSdks(list ?? '');
-    const sdk = sdks.find(candidate => candidate.version === version?.trim()) ?? sdks[0];
+    const pinned = sdks.find(candidate => candidate.version === version?.trim());
+    const sdk = pinned ?? sdks[0];
     if (!sdk) {
         return { rules: [] };
     }
@@ -40,5 +42,5 @@ export async function loadSdkAnalyzerRules(folder: string, run: RunDotnet): Prom
     }
     const style = await fs.readFile(path.join(base, 'codestyle', 'cs', 'build', 'config', 'analysislevelstyle_all.globalconfig'), 'utf8').catch(() => '');
     rules.push(...parseGlobalConfigRules(style, 'Style'));
-    return { rules, sdk: sdk.version };
+    return { rules, sdk: sdk.version, fallback: pinned ? undefined : true };
 }

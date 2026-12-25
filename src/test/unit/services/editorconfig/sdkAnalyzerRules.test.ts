@@ -37,6 +37,15 @@ describe('loadSdkAnalyzerRules', () => {
         expect(rules.some(found => found.title === 'Old title' || found.title === 'not this file')).toBe(false);
     });
 
+    test('dotnet --version fails (global.json pins an SDK that is not installed): the newest SDK, and it says so', async () => {
+        write('sdk/9.0.100/Sdks/Microsoft.NET.Sdk/codestyle/cs/build/config/analysislevelstyle_all.globalconfig', rule('IDE0001', 'Old'));
+        const run = async (args: string[]) => args[0] === '--version' ? undefined : `9.0.100 [${path.join(root, 'sdk')}]\n10.0.100 [${path.join(root, 'sdk')}]\n`;
+        const result = await loadSdkAnalyzerRules('/work', run);
+        expect(result.sdk).toBe('10.0.100');
+        expect(result.fallback).toBe(true);
+        expect(result.rules.some(found => found.id === 'IDE0007')).toBe(true);
+    });
+
     test('no SDK: no rules', async () => {
         expect(await loadSdkAnalyzerRules('/work', async () => undefined)).toEqual({ rules: [] });
     });

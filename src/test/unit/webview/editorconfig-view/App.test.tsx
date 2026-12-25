@@ -72,6 +72,12 @@ describe('EditorConfig designer page', () => {
         ]);
     });
 
+    it('Code Style: a severity `none` in the file shows as Disabled (not as Refactoring Only)', () => {
+        open({ ...STATE, codeStyle: [{ ...STATE.codeStyle[0], severity: 'none' }] });
+        fireEvent.click(screen.getByTestId('tab-codeStyle'));
+        expect((screen.getByTestId('severity-csharp_style_var_elsewhere') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Disabled');
+    });
+
     it('Naming Style: the rule\'s style and severity', () => {
         const sent = open();
         fireEvent.click(screen.getByTestId('tab-naming'));
@@ -89,8 +95,16 @@ describe('EditorConfig designer page', () => {
         expect((screen.getByTestId('severity-CA1000') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Default');
         fireEvent.change(screen.getByTestId('severity-CA1000'), { target: { value: 'error' } });
         expect(sent[sent.length - 1]).toEqual({ type: 'setAnalyzerSeverity', id: 'CA1000', severity: 'error' });
+        fireEvent.change(screen.getByTestId('severity-CA2000'), { target: { value: 'default' } });
+        expect(sent[sent.length - 1]).toEqual({ type: 'setAnalyzerSeverity', id: 'CA2000', severity: 'default' });
         expect(screen.getByText('Design')).toBeTruthy();
         expect(screen.getByText('Reliability')).toBeTruthy();
+    });
+
+    it('Analyzers: while the SDK\'s rules are read, it says so', () => {
+        open({ ...STATE, analyzers: [], analyzersLoading: true });
+        fireEvent.click(screen.getByTestId('tab-analyzers'));
+        expect(screen.getByRole('status').textContent).toBe('Reading the analyzer rules of the .NET SDK...');
     });
 
     it('Search Settings filters by description, group, key and value texts; a group collapses', () => {
@@ -117,7 +131,7 @@ describe('EditorConfig designer page', () => {
         setSeverity: { type: 'setSeverity', id: 'csharp_style_var_elsewhere', severity: 'warning' },
         setNamingStyle: { type: 'setNamingStyle', rule: 'types_should_be_pascal_case', style: 'begins_with_i' },
         setNamingSeverity: { type: 'setNamingSeverity', rule: 'types_should_be_pascal_case', severity: 'error' },
-        setAnalyzerSeverity: { type: 'setAnalyzerSeverity', id: 'CA1000', severity: 'none' },
+        setAnalyzerSeverity: { type: 'setAnalyzerSeverity', id: 'CA1000', severity: 'default' },
         openText: { type: 'openText' },
     });
     pageContract<EditorConfigMessage>({

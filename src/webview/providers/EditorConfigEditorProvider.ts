@@ -8,10 +8,11 @@ import { errorReason } from '../../core/errorReason';
 import { assertNever } from '../../core/assertNever';
 import { parseEditorConfig, setOptionEdits, type EditorConfigTextEdit } from '../../services/editorconfig/editorConfigDocument';
 import {
-    analyzerRows, catalogLanguage, namingChangeEdits, namingRows, settingChange, settingRows,
+    analyzerRows, catalogLanguage, effectiveValues, namingChangeEdits, namingRows, settingChange, settingRows,
     type AnalyzerRule, type EditorConfigCatalog, type EditorConfigLayer,
 } from '../../services/editorconfig/editorConfigSettings';
 import { loadSdkAnalyzerRules, type RunDotnet } from '../../services/editorconfig/sdkAnalyzerRules';
+import { removeOptionEdits } from '../../services/editorconfig/editorConfigDocument';
 import catalogJson from '../../services/editorconfig/editorConfigCatalog.json';
 import type { EditorConfigMessage, EditorConfigRequest, EditorConfigState } from '../../types/editorConfig';
 import { editorConfigRequests } from '../../types/editorConfig';
@@ -22,12 +23,14 @@ const log = logger('EditorConfigEditorProvider');
 const catalog = catalogJson as unknown as EditorConfigCatalog;
 
 const runDotnet: RunDotnet = (args, cwd) => new Promise(resolve => {
-    execFile('dotnet', args, { cwd, timeout: 20000, env: { ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1' } },
+    execFile('dotnet', args, { cwd, timeout: 20000, windowsHide: true, env: { ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1' } },
         (error, stdout) => resolve(error ? undefined : stdout));
 });
 
-/** The SDK's analyzer rules, per folder (read once: the files of an installed SDK do not change) */
-const sdkRules = new Map<string, Promise<{ rules: AnalyzerRule[]; sdk?: string }>>();
+type SdkRules = { rules: AnalyzerRule[]; sdk?: string; fallback?: boolean };
+
+/** The SDK's analyzer rules, per folder (kept once found: the files of an installed SDK do not change; a failed lookup is tried again) */
+const sdkRules = new Map<string, Promise<SdkRules>>();
 
 /**
  * Visual Studio's EditorConfig designer for `.editorconfig` files: the tabs Whitespace, Code Style, Naming Style and Analyzers, a
@@ -55,7 +58,8 @@ class EditorConfigSession {
     private disposed = false;
     /** Requests run one after another: each edit is computed from the text the one before left */
     private queue: Promise<void> = Promise.resolve();
-    private analyzers?: { rules: AnalyzerRule[]; sdk?: string };
+    private analyzers?: SdkRules;
+    private analyzersLoading = false;
 
     constructor(private readonly document: vscode.TextDocument, private readonly panel: vscode.WebviewPanel, private readonly run: RunDotnet) {
         // The parent folders' .editorconfig files give the values this one does not set
@@ -137,35 +141,60 @@ class EditorConfigSession {
         return layers;
     }
 
-    private async analyzerRules(): Promise<{ rules: AnalyzerRule[]; sdk?: string }> {
-        if (!this.analyzers) {
-            const folder = path.dirname(this.document.uri.fsPath);
-            let loading = sdkRules.get(folder);
-            if (!loading) {
-                loading = loadSdkAnalyzerRules(folder, this.run).catch(error => {
-                    log.warn('Reading the SDK\'s analyzer rules failed:', error);
-                    return { rules: [] };
-                });
-                sdkRules.set(folder, loading);
-            }
-            this.analyzers = await loading;
+    /** Reads the SDK's rules once, off the page's first state: the page shows at once and gets the Analyzers rows when they are read */
+    private loadAnalyzers(): void {
+        if (this.analyzers || this.analyzersLoading) {
+            return;
         }
-        return this.analyzers;
+        this.analyzersLoading = true;
+        const folder = path.dirname(this.document.uri.fsPath);
+        let loading = sdkRules.get(folder);
+        if (!loading) {
+            loading = loadSdkAnalyzerRules(folder, this.run).catch((error): SdkRules => {
+                log.warn('Reading the SDK\'s analyzer rules failed:', error);
+                return { rules: [] };
+            });
+            sdkRules.set(folder, loading);
+        }
+        void loading.then(result => {
+            if (!result.rules.length) {
+                sdkRules.delete(folder);
+            }
+            this.analyzers = result;
+            this.analyzersLoading = false;
+            this.scheduleRefresh();
+        });
+    }
+
+    private rows(layers: EditorConfigLayer[]) {
+        return {
+            // Without end_of_line VS Code (files.eol auto) and Visual Studio write the system's line end
+            whitespace: settingRows(catalog.whitespace, layers, this.language, true, { end_of_line: process.platform === 'win32' ? 'crlf' : 'lf' }),
+            codeStyle: settingRows(catalog.codeStyle, layers, this.language, false),
+            naming: namingRows(layers, catalog.namingDefaults),
+        };
     }
 
     private async postState(): Promise<void> {
         const layers = this.layers();
-        const naming = namingRows(layers, catalog.namingDefaults);
-        const { rules } = await this.analyzerRules();
+        const { whitespace, codeStyle, naming } = this.rows(layers);
+        this.loadAnalyzers();
+        const analyzers = this.analyzers;
+        let analyzersNote: string | undefined;
+        if (analyzers && !analyzers.rules.length) {
+            analyzersNote = t('No .NET SDK was found, so its analyzer rules cannot be listed.');
+        } else if (analyzers?.fallback && analyzers.sdk) {
+            analyzersNote = t('The .NET SDK that global.json asks for is not installed: these are the rules of SDK {0}, the newest installed.', analyzers.sdk);
+        }
         const state: EditorConfigState = {
             file: this.label(this.document.uri.fsPath),
-            // Without end_of_line VS Code (files.eol auto) and Visual Studio write the system's line end
-            whitespace: settingRows(catalog.whitespace, layers, this.language, true, { end_of_line: process.platform === 'win32' ? 'crlf' : 'lf' }),
-            codeStyle: settingRows(catalog.codeStyle, layers, this.language, false),
+            whitespace,
+            codeStyle,
             naming: naming.rows,
             namingStyles: naming.styles,
-            analyzers: analyzerRows(rules, layers),
-            analyzersNote: rules.length ? undefined : t('No .NET SDK was found, so its analyzer rules cannot be listed.'),
+            analyzers: analyzerRows(analyzers?.rules ?? [], layers),
+            analyzersLoading: !analyzers,
+            analyzersNote,
         };
         await this.post({ type: 'state', state });
     }
@@ -190,10 +219,30 @@ class EditorConfigSession {
         }
     }
 
+    /** Whether a request names a row the designer shows and a value it offers (what the page sends goes into the file) */
+    private allowed(request: EditorConfigRequest, layers: EditorConfigLayer[]): boolean {
+        const { whitespace, codeStyle, naming } = this.rows(layers);
+        const row = 'id' in request ? [...whitespace, ...codeStyle].find(candidate => candidate.id === request.id) : undefined;
+        switch (request.type) {
+            case 'setValue':
+                return !!row && (row.control === 'checkbox' ? request.value === 'true' || request.value === 'false' : row.options.some(option => option.value === request.value));
+            case 'setSeverity':
+                return !!row?.severity;
+            case 'setNamingStyle':
+                return naming.rows.some(rule => rule.rule === request.rule) && naming.styles.includes(request.style);
+            case 'setNamingSeverity':
+                return naming.rows.some(rule => rule.rule === request.rule);
+            case 'setAnalyzerSeverity':
+                return /^[A-Za-z]+\d+$/.test(request.id) && (!this.analyzers?.rules.length || this.analyzers.rules.some(rule => rule.id === request.id));
+            default:
+                return true;
+        }
+    }
+
     private async handle(request: EditorConfigRequest): Promise<void> {
-        // What the page sends goes into the file as an entry's value: one line, no comment
-        if (Object.values(request).some(field => typeof field === 'string' && /[\r\n#;]/.test(field))) {
-            log.warn('A request with a line break or comment character was ignored:', request.type);
+        const layers = this.layers();
+        if (!this.allowed(request, layers)) {
+            log.warn('A request for a row or value the designer does not offer was ignored:', request.type);
             return;
         }
         switch (request.type) {
@@ -204,24 +253,31 @@ class EditorConfigSession {
                 return;
             case 'setValue': {
                 const list = catalog.whitespace.some(setting => request.id.split('#')[0] === setting.key) ? catalog.whitespace : catalog.codeStyle;
-                await this.setEntry(settingChange(list, this.layers(), request.id, { value: request.value }));
+                await this.setEntry(settingChange(list, layers, request.id, { value: request.value }));
                 break;
             }
             case 'setSeverity':
-                await this.setEntry(settingChange(catalog.codeStyle, this.layers(), request.id, { severity: request.severity }));
+                await this.setEntry(settingChange(catalog.codeStyle, layers, request.id, { severity: request.severity }));
                 break;
             case 'setNamingStyle':
-                await this.apply(namingChangeEdits(this.document.getText(), this.layers(), catalog.namingDefaults, request.rule, 'style', request.style));
+                await this.apply(namingChangeEdits(this.document.getText(), layers, catalog.namingDefaults, request.rule, 'style', request.style));
                 break;
             case 'setNamingSeverity':
-                await this.apply(namingChangeEdits(this.document.getText(), this.layers(), catalog.namingDefaults, request.rule, 'severity', request.severity));
+                await this.apply(namingChangeEdits(this.document.getText(), layers, catalog.namingDefaults, request.rule, 'severity', request.severity));
                 break;
-            case 'setAnalyzerSeverity':
-                if (!/^[A-Za-z]+\d+$/.test(request.id)) {
-                    return;
+            case 'setAnalyzerSeverity': {
+                const key = `dotnet_diagnostic.${request.id}.severity`;
+                if (request.severity !== 'default') {
+                    await this.setEntry({ key, value: request.severity, language: 'dotnet' });
+                    break;
                 }
-                await this.setEntry({ key: `dotnet_diagnostic.${request.id}.severity`, value: request.severity, language: 'dotnet' });
+                // Back to the rule's own severity: its entry out of this file; one a parent file sets is overridden with `default`
+                await this.apply(removeOptionEdits(this.document.getText(), key));
+                if (effectiveValues(this.layers()).has(key.toLowerCase())) {
+                    await this.setEntry({ key, value: 'default', language: 'dotnet' });
+                }
                 break;
+            }
             default:
                 // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
                 assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));

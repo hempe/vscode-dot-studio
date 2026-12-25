@@ -80,10 +80,10 @@ export default {
             expect: recorded(['four-tabs', 'value-from-the-file', 'default-location']),
         },
         {
-            id: `${ID}.2`, title: 'Whitespace: Use Tabs writes indent_style = tab; the tab is dirty until saved; the comment and the unknown entry stay', budget: 120,
+            id: `${ID}.2`, title: 'Whitespace: Use Tabs writes indent_style = tab; the tab is dirty until saved; the comment and the unknown entry stay; a list item unticked', budget: 120,
             tour: {
-                do: 'Tick **Use Tabs**; save.',
-                expect: 'The tab shows unsaved changes, then .editorconfig has `indent_style = tab` and still its comment and `my_team_flag = keep-me`.',
+                do: 'Tick **Use Tabs**; save. Untick **Place open brace on new line for types**; save.',
+                expect: 'The tab shows unsaved changes, then .editorconfig has `indent_style = tab` and still its comment and `my_team_flag = keep-me`; then `csharp_new_line_before_open_brace` lists every item but `types`.',
                 doc: DOC,
             },
             run: async ctx => {
@@ -96,8 +96,15 @@ export default {
                 ctx.record('writes-indent-style', ok, text);
                 ctx.record('keeps-the-rest', text.includes('# Team settings: keep this comment') && text.includes('my_team_flag = keep-me') && text.includes('# discussed'), text);
                 ctx.record('box-ticked', await ctx.waitFor(() => frame.getByTestId('value-indent_style').isChecked({ timeout: 1000 }), 10, 200));
+                // One item of a list option: the brace placement for types off writes the list without it
+                const types = frame.getByTestId('value-csharp_new_line_before_open_brace#types');
+                await types.click();
+                ctx.record('list-item-unticked', await ctx.waitFor(async () => !await types.isChecked({ timeout: 1000 }), 10, 200));
+                await save(ctx);
+                const list = await saved(ctx, text => /^csharp_new_line_before_open_brace = methods,/m.test(text));
+                ctx.record('list-option-written', list.ok && !/csharp_new_line_before_open_brace = [^\n]*types/.test(list.text), list.text);
             },
-            expect: recorded(['dirty-until-saved', 'writes-indent-style', 'keeps-the-rest', 'box-ticked']),
+            expect: recorded(['dirty-until-saved', 'writes-indent-style', 'keeps-the-rest', 'box-ticked', 'list-item-unticked', 'list-option-written']),
         },
         {
             id: `${ID}.3`, title: 'Code Style: a value keeps its severity, written in place; a severity adds the option with its value (value:severity)', budget: 150,

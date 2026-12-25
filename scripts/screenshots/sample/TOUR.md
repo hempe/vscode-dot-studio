@@ -2682,9 +2682,9 @@ Each starts in a folder of its own (not this one).
   - Do: Open **.editorconfig** (Quick Open or the Solution Explorer).
   - Expect: The designer with the tabs Whitespace, Code Style, Naming Style, Analyzers; Whitespace shows Indentation Size 2 from .editorconfig, Use Tabs unticked with the location Default.
   - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
-- **S-editorconfig.2** Whitespace: Use Tabs writes indent_style = tab; the tab is dirty until saved; the comment and the unknown entry stay
-  - Do: Tick **Use Tabs**; save.
-  - Expect: The tab shows unsaved changes, then .editorconfig has `indent_style = tab` and still its comment and `my_team_flag = keep-me`.
+- **S-editorconfig.2** Whitespace: Use Tabs writes indent_style = tab; the tab is dirty until saved; the comment and the unknown entry stay; a list item unticked
+  - Do: Tick **Use Tabs**; save. Untick **Place open brace on new line for types**; save.
+  - Expect: The tab shows unsaved changes, then .editorconfig has `indent_style = tab` and still its comment and `my_team_flag = keep-me`; then `csharp_new_line_before_open_brace` lists every item but `types`.
   - docs: [editorconfig-designer.md](../../../docs/editorconfig-designer.md)
 - **S-editorconfig.3** Code Style: a value keeps its severity, written in place; a severity adds the option with its value (value:severity)
   - Do: Open **Code Style**; set **Prefer braces** to *When on multiple lines*; set the severity of **Elsewhere** ('var' preferences) to *Error*; save.
