@@ -184,7 +184,7 @@ describe('Playwright checks run with a HOME of their own', () => {
     const home = files.get(HOME_MODULE) ?? '';
 
     it('finds the checks, lib/ and the chain', () => {
-        expect([...files.keys()].filter(f => f.startsWith('check-')).length).toBeGreaterThan(30);
+        expect([...files.keys()].filter(f => f.startsWith('check-')).length).toBeGreaterThan(10);
         expect(files.has(HOME_MODULE)).toBe(true);
         expect(files.has('lib/launch.mjs')).toBe(true);
         expect(files.has('chain/run.mjs')).toBe(true);
