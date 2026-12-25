@@ -7,7 +7,7 @@
 // entries) are in the side tour S-configurations. The last step opens Contoso.slnx as in the sample again.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, recorded, sampleText, tfm } from '../steps-lib.mjs';
+import { fresh, json, recorded, removeWhenFree, sampleText, tfm } from '../steps-lib.mjs';
 import { configurationManager } from '../helpers/p3.mjs';
 
 const SAMPLE = 'scripts/screenshots/sample';
@@ -48,9 +48,9 @@ async function configurationsOf(ctx, kind) {
         const dll = ctx.at('src', project, 'bin', configuration, tfm(), `${project}.dll`);
         return existsSync(dll) && statSync(dll).mtimeMs >= cleaned;
     };
-    const clean = () => {
+    const clean = async () => {
         cleaned = Date.now() - 1000;
-        for (const p of ['Shop.Core', 'Shop.Web']) for (const d of ['bin', 'obj']) rmSync(ctx.at('src', p, d), { recursive: true, force: true, maxRetries: 5 });
+        for (const p of ['Shop.Core', 'Shop.Web']) for (const d of ['bin', 'obj']) await removeWhenFree(ctx, ctx.at('src', p, d));
     };
     await ctx.L.runCommand(ctx.win, '.NET: Configuration Manager...');
     const cm = await configurationManager(ctx, 30);
@@ -72,7 +72,7 @@ async function configurationsOf(ctx, kind) {
 
     // The grid's Configuration against dotnet build
     await pick('Shop.Core configuration', 'Release', t => coreRelease.test(t));
-    clean();
+    await clean();
     await ctx.L.sh(ctx.ws, `dotnet build ${solution} -c Debug -nologo`);
     ctx.record('grid-configuration-builds', built('Shop.Core', 'Release') && !built('Shop.Core', 'Debug') && built('Shop.Web', 'Debug'),
         `${kind}: Core Release ${built('Shop.Core', 'Release')} Debug ${built('Shop.Core', 'Debug')}; Web Debug ${built('Shop.Web', 'Debug')}`);
@@ -92,7 +92,7 @@ async function configurationsOf(ctx, kind) {
     ctx.record('renamed-qa', await ctx.waitFor(async () => await cm.getByLabel('Rename Qa').count() === 1, 15, 250), `${kind}: ${text().slice(-500)}`);
     // the file written before dotnet build reads it
     await ctx.waitFor(() => /Qa/.test(text()) && !/Staging/.test(text()), 15, 250);
-    clean();
+    await clean();
     const qaBuild = await ctx.L.sh(ctx.ws, `dotnet build ${solution} -c Qa -nologo`);
     ctx.record('qa-builds-release', built('Shop.Core', 'Release') && built('Shop.Web', 'Release') && !built('Shop.Core', 'Qa'),
         `${kind}: Core Release ${built('Shop.Core', 'Release')} Qa ${built('Shop.Core', 'Qa')}; Web Release ${built('Shop.Web', 'Release')}\n${qaBuild.slice(-700)}\n${text().slice(0, 1500)}`);
@@ -100,7 +100,7 @@ async function configurationsOf(ctx, kind) {
     // The active configuration chosen in the tab is what Ctrl+Shift+B builds
     await pick('Active solution configuration', 'Release');
     await ctx.waitFor(async () => /Release/.test(await cm.getByLabel('Active solution configuration', { exact: true }).innerText({ timeout: 1000 }).catch(() => '')), 10, 250);
-    clean();
+    await clean();
     // (the key from the tab, as the check pressed it: the editor part is under the tab's webview, a click there does not reach it)
     await ctx.win.keyboard.press('Control+Shift+b');
     await ctx.waitFor(() => built('Shop.Web', 'Release'), 180, 1000);

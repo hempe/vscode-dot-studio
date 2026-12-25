@@ -59,14 +59,8 @@ export async function writeWhenFree(ctx, path, text, seconds = 30) {
     if (!ok) throw new Error(`${path} could not be written in ${seconds} s: ${error?.message}`);
 }
 
-/** Deletes a file or folder of the workspace (or a path given whole), again while Windows says it is busy */
-export async function removeWhenFree(ctx, path, seconds = 30) {
-    let error;
-    const ok = await ctx.waitFor(() => {
-        try { rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 200 }); return !existsSync(path); } catch (e) { error = e; return false; }
-    }, seconds, 500);
-    if (!ok) throw new Error(`${path} could not be deleted in ${seconds} s: ${error?.message}`);
-}
+/** Deletes a file or folder, again while Windows holds it: steps-lib.mjs removeWhenFree (re-exported for the steps that import it from here) */
+export { removeWhenFree } from '../steps-lib.mjs';
 
 /**
  * A command in the workspace with the chapter's environment (steps-lib.mjs homeEnv) and `env` added: { code, out } once it ended (at most

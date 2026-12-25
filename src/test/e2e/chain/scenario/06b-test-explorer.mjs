@@ -9,7 +9,7 @@
 // workspace setting) and are detours, so the workspace is Contoso again after each; a test project "restored only" is one whose bin
 // folder the step deleted (bin is no part of a mark, so it stays deleted: the next run or refresh builds it again).
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { json, recorded, runIn, tfm } from '../steps-lib.mjs';
+import { json, recorded, removeWhenFree, runIn, tfm } from '../steps-lib.mjs';
 import { brief, collectRun, fromTree, hasResult, notRun, processes, testing, writeFiles, writeWhenFree } from '../helpers/p7.mjs';
 
 const DONE = ['passed', 'failed', 'errored', 'error', 'skipped'];
@@ -41,11 +41,12 @@ function workspaceSettings(ctx, values) {
 
 /**
  * The test projects "restored only": their bin folders deleted and their project files saved again (an edit from outside: the Test
- * Explorer evaluates them again without a build and finds no output). On Windows a file a test host still holds is retried
+ * Explorer evaluates them again without a build and finds no output). On Windows a file a test host still holds is retried: up to 2
+ * minutes (Windows CI 51822019723, 6.15 right after 6.14's discovery: ENOTEMPTY on NUnitTests/bin/Debug after rmSync's own retries)
  */
 async function unbuild(ctx) {
     for (const project of PROJECTS) {
-        rmSync(ctx.at('tests', project, 'bin'), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+        await removeWhenFree(ctx, ctx.at('tests', project, 'bin'), 120);
         const file = ctx.at('tests', project, `${project}.csproj`);
         await writeWhenFree(ctx, file, `${readFileSync(file, 'utf8')}\n`);
     }

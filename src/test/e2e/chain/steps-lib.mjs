@@ -173,12 +173,25 @@ export const contosoOutputs = () => [
 ];
 
 /**
+ * Deletes a file or folder (absolute path), again while Windows says it is busy: EBUSY/EPERM, or ENOTEMPTY when a file in it is
+ * deleted but still held open (a test host, the C# server or a build node that has not let go yet: Windows CI 51822019723, 6.15, bin/Debug
+ * of an NUnit project after rmSync's own 10 retries). Waits up to `seconds` for the path to be gone, then throws with the last error.
+ */
+export async function removeWhenFree(ctx, path, seconds = 60) {
+    let error;
+    const ok = await ctx.waitFor(() => {
+        try { rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 200 }); return !existsSync(path); } catch (e) { error = e; return false; }
+    }, seconds, 500);
+    if (!ok) throw new Error(`${path} could not be deleted in ${seconds} s: ${error?.message}`);
+}
+
+/**
  * Build Solution (Ctrl+Shift+B, the default build task) of Contoso with the projects' bin folders deleted first: a chapter that goes on
  * from chapter 2 in the same run has its outputs already, and only new ones show that this build ran. True once every output is there.
  */
 export async function buildContoso(ctx, seconds = 780) {
     for (const dir of ['src', 'tests']) {
-        for (const project of existsSync(ctx.at(dir)) ? readdirSync(ctx.at(dir)) : []) rmSync(ctx.at(dir, project, 'bin'), { recursive: true, force: true });
+        for (const project of existsSync(ctx.at(dir)) ? readdirSync(ctx.at(dir)) : []) await removeWhenFree(ctx, ctx.at(dir, project, 'bin'));
     }
     // not during the C# server's own restore of a copy without obj (a build then failed: no project.assets.json)
     if (!await csharpSettled(ctx, 480)) ctx.note('the C# server did not finish loading and restoring the solution');

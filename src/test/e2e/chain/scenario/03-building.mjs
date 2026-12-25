@@ -11,7 +11,7 @@
 // the chapters after this one see the plain sample.
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames, debugOutput, sampleText } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames, debugOutput, removeWhenFree, sampleText } from '../steps-lib.mjs';
 
 /** A file of the sample as the repository has it (what a clean-up step puts back) */
 const SAMPLE = 'scripts/screenshots/sample';
@@ -758,7 +758,7 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 if (ctx.state.settings !== undefined) writeFileSync(ctx.at('.vscode/settings.json'), ctx.state.settings);
-                rmSync(ctx.at('.vs'), { recursive: true, force: true });
+                await removeWhenFree(ctx, ctx.at('.vs'));
             },
             expect: [{
                 id: '3.16/settings-back',

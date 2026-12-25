@@ -199,27 +199,39 @@ export const responseTabText = async (win, source) => (await win.locator('.edito
     .filter({ has: win.locator('.tab.active', { hasText: `Response ${source}` }) })
     .locator('.monaco-editor .view-lines').allInnerTexts().catch(() => [])).join('\n').replace(/\u00a0/g, ' ');
 
-/** Opens the workspace file `name` by its full path in Quick Open and clicks its first "Send request" lens */
-export async function openAndSend(ctx, name) {
+/**
+ * Opens the workspace file `name` by its full path in Quick Open; true once its tab is the active one. A file written just before: Quick
+ * Open's file search may not know it yet ("No matching results" for big.http in the full web lane on Linux, P9-fix run 1, and for big.http
+ * and cert-localhost.http on Windows), so its full path is typed: Quick Open looks an absolute path up on disk, not in its index. And Quick
+ * Open may not open or close again: in a window just started the Solution Explorer's webview takes the focus once it has loaded, and
+ * Ctrl+P then goes into the webview (web lane on Linux, CI 51822019723 and locally, S-http-no-solution.2: its row focused, no Quick Open,
+ * locator.click waited 30 s). So it is opened by lib openQuickInput (the focus freed by a real click first), the row is clicked with a
+ * short timeout, and the whole is tried again (at most `attempts` times) until the file's tab is active.
+ */
+export async function openFile(ctx, name, attempts = 3) {
     const { win, L } = ctx;
-    // A file written just before: Quick Open's file search may not know it yet ("No matching results" for big.http in the full web
-    // lane on Linux, P9-fix run 1, and for big.http and cert-localhost.http on Windows). Its full path is typed: Quick Open looks an
-    // absolute path up on disk, not in its index. And Quick Open is closed and opened again, which searches again (at most 3 times)
-    for (let attempt = 1; ; attempt++) {
-        await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
-        await win.keyboard.press('Control+p');
-        if (!await L.quickInput(win)) throw new Error('Quick Open did not open');
-        await win.keyboard.type(ctx.at(name));
-        try {
-            await L.pickQuick(win, new RegExp(`^${name.replace(/\./g, '\\.')}\\b`), attempt < 3 ? 10 : 15);
-            break;
-        } catch (e) {
-            if (attempt >= 3) throw e;
-            await win.keyboard.press('Escape');
-            await win.locator('.quick-input-widget').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    const pattern = new RegExp(`^${name.replace(/\./g, '\\.')}\\b`);
+    const active = () => win.locator('.tab.active', { hasText: name }).count().then(n => n > 0, () => false);
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+        // lib openQuickInput: the focus out of a webview first, by a real click (the key went into the Solution Explorer otherwise)
+        const widget = await L.openQuickInput(win, 'Control+p').catch(() => undefined);
+        if (widget) {
+            await win.keyboard.type(ctx.at(name));
+            let index = -1;
+            await ctx.waitFor(async () => (index = (await L.quickItems(win)).findIndex(item => pattern.test(item))) >= 0 || !await widget.isVisible().catch(() => false), attempt < attempts ? 10 : 15, 250);
+            if (index >= 0) await widget.locator('.quick-input-list .monaco-list-row').nth(index).click({ timeout: 3000 }).catch(() => {});
         }
+        if (await ctx.waitFor(active, 10, 250)) return true;
+        await win.keyboard.press('Escape');
+        await win.locator('.quick-input-widget').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     }
-    await win.locator('.tab.active', { hasText: name }).waitFor({ timeout: 15000 });
+    return false;
+}
+
+/** Opens the workspace file `name` (openFile) and clicks its first "Send request" lens */
+export async function openAndSend(ctx, name) {
+    const { win } = ctx;
+    if (!await openFile(ctx, name)) throw new Error(`${name} did not open from Quick Open`);
     const lens = sendRequestLenses(win);
     if (!await ctx.waitFor(async () => await lens.count() > 0, 20)) throw new Error(`${name}: no "Send request" lens`);
     await lens.first().click();

@@ -1,20 +1,10 @@
 // Helpers of P1's side tours on paths and SDKs (S-odd-paths, S-two-solutions, S-global-json, S-sdk8). Through `ctx` only: no lib.mjs or
 // Playwright at the top level (list-ids.mjs imports the side tours under Vitest).
 import { spawn } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
 import { homeEnv } from '../steps-lib.mjs';
 
-/**
- * Deletes a file or folder (absolute path), again while Windows says it is busy (EBUSY/EPERM: the extension's `dotnet list` or a watcher
- * still has it open, Windows CI 51734078654, S-odd-paths.9); waits up to `seconds`, then throws with the last error
- */
-export async function removeWhenFree(ctx, path, seconds = 60) {
-    let error;
-    const ok = await ctx.waitFor(() => {
-        try { rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 200 }); return !existsSync(path); } catch (e) { error = e; return false; }
-    }, seconds, 500);
-    if (!ok) throw new Error(`${path} could not be deleted in ${seconds} s: ${error?.message}`);
-}
+/** Deletes a file or folder, again while Windows holds it: steps-lib.mjs removeWhenFree (re-exported for the steps that import it from here) */
+export { removeWhenFree } from '../steps-lib.mjs';
 
 /** The tree's first row (the solution) */
 export const firstRow = tree => tree.locator('.tree-node .node-name').first().textContent({ timeout: 2000 }).then(t => t.trim(), () => '');

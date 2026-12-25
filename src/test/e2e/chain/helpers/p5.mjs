@@ -1,7 +1,7 @@
 // P5's helpers (the side tours S-cpm, S-proxy, S-offline and the part 04b): what the steps need beside steps-lib.mjs (frozen since P0).
 // No Playwright and no lib.mjs at the top level (list-ids.mjs imports the chapters under Vitest): reach them through ctx, and cpm-lib.mjs
 // (the old CPM checks' helpers, which import lib.mjs) through cpmLib().
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -26,14 +26,8 @@ export async function writeWhenFree(ctx, path, text, seconds = 30) {
     if (!ok) throw new Error(`${path} could not be written in ${seconds} s: ${error?.message}`);
 }
 
-/** Deletes a file or folder (a path given whole), again while Windows says it is busy */
-export async function removeWhenFree(ctx, path, seconds = 30) {
-    let error;
-    const ok = await ctx.waitFor(() => {
-        try { rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 200 }); return !existsSync(path); } catch (e) { error = e; return false; }
-    }, seconds, 500);
-    if (!ok) throw new Error(`${path} could not be deleted in ${seconds} s: ${error?.message}`);
-}
+/** Deletes a file or folder, again while Windows holds it: steps-lib.mjs removeWhenFree (re-exported for the steps that import it from here) */
+export { removeWhenFree } from '../steps-lib.mjs';
 
 /**
  * A command with the chapter's environment (steps-lib.mjs homeEnv: its own HOME, no display) and `env` added: { code, out } once it

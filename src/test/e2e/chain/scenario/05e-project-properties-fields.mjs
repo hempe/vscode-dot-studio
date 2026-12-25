@@ -9,7 +9,7 @@
 // Delete, the file's comment and indentation kept, `dotnet run --launch-profile App`.
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { fresh, json, recorded, tfm } from '../steps-lib.mjs';
+import { fresh, json, recorded, removeWhenFree, tfm } from '../steps-lib.mjs';
 import { editorTabs, scene, text, command, commandPick, freshP6 } from '../helpers/p6.mjs';
 
 const files = scene('projectPropertiesFields');
@@ -357,7 +357,7 @@ export default {
                 }
                 await ctx.waitFor(async () => await root(ctx) === 'Contoso', 60, 250);
                 files.restore(ctx);
-                rmSync(ctx.at('Fields'), { recursive: true, force: true });
+                await removeWhenFree(ctx, ctx.at('Fields'));
                 rmSync(ctx.at('Fields.slnx'), { force: true });
             },
             expect: [{
