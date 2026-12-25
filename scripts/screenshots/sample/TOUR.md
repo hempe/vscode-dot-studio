@@ -555,9 +555,9 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: The list has http and https; Staging lands in launchSettings.json and is selected; renamed, the file has Qa and no Staging; deleted after the page asks, Qa is gone from the file and the list, http and https stay.
   - docs: [project-properties.md](../../../docs/project-properties.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
-- **5.24** Package page: Authors from a Directory.Build.props is read only, Inherited, with the file named
-  - Do: Add a Directory.Build.props with `<Authors>Contoso</Authors>`; open Shop.Web's **Properties** > **Package**.
-  - Expect: Authors shows "Contoso", read only, marked Inherited, with a button named Directory.Build.props.
+- **5.24** Package page: Authors from a Directory.Build.props is read only, Inherited, with the file named; Override here and Clear
+  - Do: Add a Directory.Build.props with `<Authors>Contoso</Authors>`; open Shop.Web's **Properties** > **Package**; click **Override here** at Authors, then **Clear**.
+  - Expect: Authors shows "Contoso", read only, marked Inherited, with a button named Directory.Build.props; Override here adds `<Authors>Contoso</Authors>` to Shop.Web.csproj and the field becomes editable, Set here; Clear removes it and the field is Inherited again.
   - docs: [project-properties.md](../../../docs/project-properties.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **5.30** Setup for Project Properties: Multi (two frameworks) and Pinned (an SDK that is not installed) in Contoso.slnx

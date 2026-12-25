@@ -2,7 +2,8 @@
 // ctx.record; 5.1-5.7 have its first parts): a Description typed, confirmed and cleared at once ends cleared (#104); a post-build event
 // typed in the page runs when Shop.Web is built from its menu; with Shop.Web.csproj open in an editor a change from the tab lands there
 // unsaved, Ctrl+Z undoes it and after Ctrl+S MSBuild evaluates again; the Debug page's new, renamed and deleted profile in
-// launchSettings.json; the Package page's Authors inherited from a Directory.Build.props (5.24: read only, Inherited, the file named).
+// launchSettings.json; the Package page's Authors inherited from a Directory.Build.props (5.24: read only, Inherited, the file named;
+// Override here and Clear).
 // Every step is a detour: the workspace is the sample again after each.
 import { writeFileSync } from 'node:fs';
 import { fresh, json, openToSrc, recorded } from '../steps-lib.mjs';
@@ -182,10 +183,10 @@ export default {
             expect: recorded(['lists-http-https', 'new-profile-written', 'new-selected', 'renamed-written', 'renamed-selected', 'delete-asks', 'deleted-written', 'list-follows']),
         },
         {
-            id: '5.24', title: 'Package page: Authors from a Directory.Build.props is read only, Inherited, with the file named', budget: 120, detour: true,
+            id: '5.24', title: 'Package page: Authors from a Directory.Build.props is read only, Inherited, with the file named; Override here and Clear', budget: 120, detour: true,
             tour: {
-                do: 'Add a Directory.Build.props with `<Authors>Contoso</Authors>`; open Shop.Web\'s **Properties** > **Package**.',
-                expect: 'Authors shows "Contoso", read only, marked Inherited, with a button named Directory.Build.props.',
+                do: 'Add a Directory.Build.props with `<Authors>Contoso</Authors>`; open Shop.Web\'s **Properties** > **Package**; click **Override here** at Authors, then **Clear**.',
+                expect: 'Authors shows "Contoso", read only, marked Inherited, with a button named Directory.Build.props; Override here adds `<Authors>Contoso</Authors>` to Shop.Web.csproj and the field becomes editable, Set here; Clear removes it and the field is Inherited again.',
                 doc: 'docs/project-properties.md',
             },
             run: async ctx => {
@@ -197,8 +198,14 @@ export default {
                 ctx.record('authors-inherited-value', await ctx.waitFor(async () => await input.inputValue({ timeout: 1000 }).catch(() => '') === 'Contoso', 30, 250), await input.inputValue().catch(() => ''));
                 ctx.record('authors-read-only-inherited', await ctx.waitFor(async () => await input.evaluate(e => e.readOnly, undefined, { timeout: 1000 }).catch(() => false) && /Inherited/.test(await fieldText()), 15, 250), await fieldText());
                 ctx.record('authors-file-named', await ctx.waitFor(async () => await authors.getByRole('button', { name: 'Directory.Build.props' }).count() === 1, 15, 250), await fieldText());
+                await authors.getByRole('button', { name: 'Override here' }).click();
+                ctx.record('authors-override-writes', (await ctx.file(CSPROJ, t => /<Authors>Contoso<\/Authors>/.test(t), 30)).ok, csproj(ctx));
+                ctx.record('authors-override-editable', await ctx.waitFor(async () => !await input.evaluate(e => e.readOnly, undefined, { timeout: 1000 }).catch(() => true) && /Set here/.test(await fieldText()), 30, 250), await fieldText());
+                await authors.getByRole('button', { name: 'Clear Authors' }).click();
+                ctx.record('authors-clear-removes', (await ctx.file(CSPROJ, t => !/<Authors>/.test(t), 30)).ok, csproj(ctx));
+                ctx.record('authors-inherited-again', await ctx.waitFor(async () => /Inherited/.test(await fieldText()), 30, 250), await fieldText());
             },
-            expect: recorded(['authors-inherited-value', 'authors-read-only-inherited', 'authors-file-named']),
+            expect: recorded(['authors-inherited-value', 'authors-read-only-inherited', 'authors-file-named', 'authors-override-writes', 'authors-override-editable', 'authors-clear-removes', 'authors-inherited-again']),
         },
     ],
 };
