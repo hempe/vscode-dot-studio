@@ -95,7 +95,10 @@ export function computeStatus(inventory, coverage = {}, summaries = {}, { exists
         if (!list?.length) return { status: 'unmapped', detail: `${id} has no target` };
         const next = new Set(seen).add(id);
         const each = list.map(target => ({ target, ...targetStatus(target, merged[system], resolveId, next) }));
-        const status = worst(each.map(e => e.status));
+        // a list split by system (S-netfx.2 on Linux, S-netfx.3 on Windows): the targets that do not run on this system (only) do not
+        // pull a real pass down to "only"; otherwise every target counts (a loop's values)
+        const real = each.filter(e => e.status !== 'only');
+        const status = real.length ? worst(real.map(e => e.status)) : 'only';
         return { status, detail: each.filter(e => e.status !== 'pass').map(e => `${e.target} → ${e.status} (${e.detail})`).join('; ') };
     };
     const resolvers = Object.fromEntries(SYSTEMS.map(system => [system, resolveOn(system)]));

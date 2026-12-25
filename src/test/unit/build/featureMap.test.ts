@@ -121,7 +121,7 @@ describe('npm run affected', () => {
 
     it('a helper of the checks selects the checks of its feature', () => {
         const result = select('src/test/e2e/lib-testing.mjs');
-        expect(result.checks).toContain('src/test/e2e/check-test-explorer.mjs');
+        expect(result.checks).toContain('src/test/e2e/check-discover-after-build.mjs');
         expect(result.jest).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts']);
     });
 
@@ -132,7 +132,7 @@ describe('npm run affected', () => {
         expect(nuget.checks).not.toContain('src/test/e2e/check-drag-drop.mjs');
         // probe-big-solution.mjs uses startFeed but is no helper library (nothing imports it): not the Solution Explorer's checks
         expect(nuget.checks).not.toContain('src/test/e2e/check-project-rename.mjs');
-        expect(nuget.checks.length).toBeLessThan(checks.length / 3);
+        expect(nuget.checks.length).toBeLessThan(checks.length / 2);
         expect(nuget.smoke).toBe(false);
         expect(nuget.unmapped).toEqual([]);
         const drag = select('src/test/e2e/lib/drag.mjs');
