@@ -126,3 +126,14 @@ Sources:
 - Sign in "Entrar", signed in "Conectado" (Microsoft's pt-br); credential provider "provedor de credenciais" in running text, the product "Azure Artifacts Credential Provider" stays English.
 - Fix It "Corrigir"; Start Again "Iniciar Novamente"; Learn More "Saiba Mais"; Browser "Navegador".
 - Language of code generation and of templates: "linguagem" (programming language), not "idioma".
+
+## Added with 2.0 (2026-12-25), doubts for the review
+
+- VS Code's Secret Storage: "Secret Storage do VS Code" (kept as a name; VS Code's UI has no pt-BR word for it, "armazenamento de segredos" would also do).
+- NuGet update badges Major / Minor / Patch: "Principal" / "Secundária" / "Patch"; Update Minor / Update Patch "Atualizar Secundárias" / "Atualizar Patches".
+- SDK pinning (global.json): pin "fixar", No pin "Sem fixação", feature band "banda de recursos" (Microsoft's pt-br docs may keep "feature band"), Roll forward "Avançar"; `rollForward` stays code.
+- Recent Projects and Solutions "Projetos e Soluções Recentes", Pin to Top "Fixar na Parte Superior", Unpin "Desafixar", Items shown in recently used lists "Itens mostrados em listas usadas recentemente" (VS's Options, from memory).
+- Paste Special / Paste JSON As Classes "Colar Especial" / "Colar JSON como Classes" (VS's Edit menu, from memory).
+- Remove Unused References "Remover Referências Não Utilizadas", Check Pending Model Changes "Verificar Alterações de Modelo Pendentes", DbContext Info "Informações do DbContext".
+- Fast up-to-date check "Verificação rápida de atualização"; Enable Windows Targeting "Habilitar Windows Targeting" (named after the MSBuild property, half English).
+- Report Issue: issue "problema" (as VS Code's "Relatar Problema"), home folder "pasta pessoal", Getting Started "Introdução" (VS Code's walkthrough word), the Testing view "modo de exibição Teste".
