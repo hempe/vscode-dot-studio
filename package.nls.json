@@ -1,6 +1,7 @@
 {
   "capabilities.untrustedWorkspaces.description": "Shinobi .NET Studio builds and runs the .NET projects of the folder (dotnet, MSBuild, tests), which executes code from the workspace.",
   "capabilities.virtualWorkspaces.description": "Shinobi .NET Studio needs the files of the solution on a disk where the dotnet CLI can read them.",
+  "command.shinobi.build.runBuildTask.title": "Run Build Task",
   "command.shinobi.codeCleanup.file.title": "Code Cleanup",
   "command.shinobi.configurationManager.open.title": "Configuration Manager...",
   "command.shinobi.debug.attachToProcess.title": "Attach to Process...",

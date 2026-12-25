@@ -106,6 +106,10 @@ function isDotnetTaskDefinition(definition: vscode.TaskDefinition): definition i
 
 /** Build, rebuild, clean and restore for the active solution and each of its projects */
 export class DotnetTaskProvider implements vscode.TaskProvider {
+    /**
+     * Answers at once: VS Code drops a provider's tasks that take longer than 5 s (Ctrl+Shift+B then found no build task), so the wait
+     * for the C# extension's restore is in the command Ctrl+Shift+B runs (shinobi.build.runBuildTask), not here
+     */
     provideTasks(): vscode.Task[] {
         const solution = SolutionService.getActiveSolution();
         if (!solution) {

@@ -8,6 +8,7 @@ import { Settings } from '../../shared/settings';
 import { SolutionService } from '../../solution/solutionService';
 import { STARTUP_PREBUILD_NO_DEBUG, withoutDebuggingStartup } from '../../debug/launch/x64Debug';
 import { runTask } from '../runTask';
+import { waitForLanguageServerRestore } from '../languageServerRestore';
 import { BuildScan, DotnetBuild, dotnetBuildOf, recordStamp, scanBuild, Stamp, verdict } from './upToDateCheck';
 
 const log = logger('UpToDate');
@@ -136,7 +137,11 @@ export class FastUpToDate {
 
     /** Runs a build task unless it is up to date; the exit code (0 when skipped) */
     async runBuild(task: vscode.Task): Promise<number | undefined> {
-        return await this.skip(task) ? 0 : runTask(task);
+        if (await this.skip(task)) {
+            return 0;
+        }
+        await waitForLanguageServerRestore();
+        return runTask(task);
     }
 
     /** Whether a build task can be skipped (said in the status bar); other tasks never are */
@@ -202,6 +207,10 @@ export function registerFastUpToDate(context: Pick<vscode.ExtensionContext, 'wor
 }
 
 /** Runs a build task, or skips it when the check says it is up to date (before activation: always runs) */
-export function runBuildTask(task: vscode.Task): Promise<number | undefined> {
-    return instance ? instance.runBuild(task) : runTask(task);
+export async function runBuildTask(task: vscode.Task): Promise<number | undefined> {
+    if (instance) {
+        return instance.runBuild(task);
+    }
+    await waitForLanguageServerRestore();
+    return runTask(task);
 }

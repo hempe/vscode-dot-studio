@@ -189,6 +189,22 @@ Fast up-to-date check of Shop.Web.csproj (12 ms): building
 
 To turn it off, set `shinobi.build.fastUpToDateCheck` to `false` (see [Settings](settings.md#build)); Visual Studio's switch is *Don't call MSBuild if a project appears to be up to date*.
 
+## Builds wait for the C# extension's restore
+
+Right after a solution opens, the C# extension loads it and restores its NuGet packages (`dotnet restore`). A build started during that restore restores the same projects at the same time. On Windows, with packages not downloaded yet, that can fail with *Cannot create a file when that file already exists* (see [Troubleshooting](troubleshooting.md#build-errors)).
+
+Visual Studio does not build while it restores, and neither does the extension (since 1.9.0):
+
+- **What waits:** F5 and Ctrl+F5, Ctrl+Shift+B, **Build**, **Rebuild** and **Restore** in the Solution Explorer, **Debug > Start New Instance** and **Start Without Debugging**.
+- **What you see:** *Waiting for the C# extension to load the solution…*, then *Waiting for the C# extension's restore…* in the status bar.
+- **When the build starts:** when the restore is done and the C# extension has loaded the projects again after it (a few seconds; at most a minute). That reload writes files in the `obj` folders, and on Windows a build running at the same time can fail.
+- **Not waiting:** click the status bar item and the build starts at once. After 5 minutes the build starts anyway.
+- **Nothing running:** the build starts right away; there is no wait.
+
+Ctrl+Shift+B is the extension's key in a .NET workspace for that: it waits, then runs VS Code's Run Build Task as before. **Terminal > Run Build Task...** and **Tasks: Run Task** don't wait.
+
+It needs the C# extension's Roslyn language server (Microsoft's or the Open VSX one); OmniSharp does not restore by itself. A startup profile with several projects does not wait either: VS Code runs its build before the extension is asked.
+
 ## A single .cs file (file-based apps)
 
 Since .NET 10 a single C# file runs without a project: `dotnet run app.cs`. Packages, the SDK and MSBuild properties come from `#:` lines at its top (`#:package Humanizer@2.14.1`, `#:sdk Microsoft.NET.Sdk.Web`, `#:property LangVersion=preview`). The extension starts such a file from its editor:
