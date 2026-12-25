@@ -362,7 +362,8 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
     private _showLastData(webview: vscode.Webview, context: { type: 'project' | 'solution', target: string }, includePrerelease: boolean) {
         const previous = this._lastData.get(`${context.type}|${context.target}|${includePrerelease}`);
         if (previous && this._listening.has(webview) && !this._showedData.has(webview)) {
-            sendToNuGetUi(webview, { type: 'nugetData', payload: { ...previous, stale: true } });
+            // The Sources tab as the setting is now, not as it was when these lists were read
+            sendToNuGetUi(webview, { type: 'nugetData', payload: { ...previous, manageSources: Settings.nugetPackageSources(), stale: true } });
             this._showedData.add(webview);
         }
     }
