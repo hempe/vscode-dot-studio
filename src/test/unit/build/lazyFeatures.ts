@@ -13,6 +13,9 @@ export const lazyFeatures: string[] = [
     'webview/providers/ConfigurationManagerPanel.ts',
     'webview/providers/StartupProjectsPanel.ts',
     'webview/providers/DotnetToolsPanel.ts',
+    // Select .NET SDK (#176)
+    'services/build/sdk/selectSdk.ts',
+    'services/build/sdk/globalJson.ts',
     'webview/providers/ScaffoldWizardPanel.ts',
     'services/aspire/orchestrationCommand.ts',
     'features/httpClient/httpClientFeature.ts',

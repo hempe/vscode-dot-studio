@@ -59,6 +59,7 @@
   "command.shinobi.solution.selectConfiguration.title": "Select Solution Configuration...",
   "command.shinobi.solution.selectFramework.title": "Select Framework",
   "command.shinobi.solution.selectPlatform.title": "Select Solution Platform...",
+  "command.shinobi.solution.selectSdk.title": "Select .NET SDK...",
   "command.shinobi.solution.selectStartupProfile.title": "Select Startup Profile...",
   "command.shinobi.solution.selectStartupProject.title": "Set Startup Project...",
   "command.shinobi.solution.showAllFiles.title": "Show All Files",

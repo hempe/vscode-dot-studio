@@ -145,6 +145,8 @@ export const issueReporter = feature(async ctx => {
     return { report: (options?: { title?: string; description?: string }) => reportIssue(ctx.extension, options ?? {}) };
 });
 export const hotReload = () => import(/* webpackChunkName: "hot-reload" */ '../services/debug/hotReload/startWithHotReload');
+/** Select .NET SDK...: the solution's global.json (#176) */
+export const selectSdk = () => import(/* webpackChunkName: "select-sdk" */ '../services/build/sdk/selectSdk');
 
 /** The NuGet services behind the manager (also the tree's "newer version" notes) */
 export const nugetManagerService = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/nugetManagerService');

@@ -10,4 +10,5 @@ export const buildManifest = {
     'shinobi.solution.selectConfiguration': { title: 'Select Solution Configuration...', category: '.NET' },
     'shinobi.solution.selectPlatform': { title: 'Select Solution Platform...', category: '.NET' },
     'shinobi.configurationManager.open': { title: 'Configuration Manager...', category: '.NET' },
+    'shinobi.solution.selectSdk': { title: 'Select .NET SDK...', category: '.NET' },
 } as const satisfies CommandManifest;

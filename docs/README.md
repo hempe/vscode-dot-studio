@@ -21,7 +21,7 @@ One page per area:
 | [NuGet](nuget.md) | Browse, Installed (with transitive packages), Updates, Consolidate, private feeds |
 | [.NET Tools](dotnet-tools.md) | Manage .NET Tools: Browse, Installed and Updates for the repository's tool manifest (`dotnet-tools.json`) and your global tools; Restore Tools after a clone |
 | [Templates](templates.md) | Add New Project and Add New Item |
-| [Configuration Manager](configuration-manager.md) | Solution configurations and platforms, and what each project builds in |
+| [Configuration Manager](configuration-manager.md) | Solution configurations and platforms, and what each project builds in; the .NET SDK the solution builds with (`global.json`) |
 | [Code Cleanup](code-cleanup.md) | Format, remove unused usings and apply `.editorconfig` fixes on a file, folder, project or solution |
 | [Enhanced refactorings](enhanced-refactorings.md) | Extract Interface, Extract Members to Partial Class, Extract Superclass, Extract Class, Pull Members Up, Push Members Down, Use Base Type, Convert Abstract Class ↔ Interface, Move Type to Namespace and checked Extract Method, added to the C# language server's refactorings; hide the ones you never use |
 | [Sync Namespaces](sync-namespaces.md) | Change the namespaces of a project's or folder's C# files to match their folders |

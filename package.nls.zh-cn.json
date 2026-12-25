@@ -59,6 +59,7 @@
   "command.shinobi.solution.selectConfiguration.title": "选择解决方案配置...",
   "command.shinobi.solution.selectFramework.title": "选择目标框架",
   "command.shinobi.solution.selectPlatform.title": "选择解决方案平台...",
+  "command.shinobi.solution.selectSdk.title": "选择 .NET SDK...",
   "command.shinobi.solution.selectStartupProfile.title": "选择启动配置文件...",
   "command.shinobi.solution.selectStartupProject.title": "设置启动项目...",
   "command.shinobi.solution.showAllFiles.title": "显示所有文件",

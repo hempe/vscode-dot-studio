@@ -568,6 +568,11 @@
         "category": ".NET"
       },
       {
+        "command": "shinobi.solution.selectSdk",
+        "title": "%command.shinobi.solution.selectSdk.title%",
+        "category": ".NET"
+      },
+      {
         "command": "shinobi.solution.selectFramework",
         "title": "%command.shinobi.solution.selectFramework.title%",
         "icon": "$(symbol-namespace)"

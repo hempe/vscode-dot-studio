@@ -12,6 +12,8 @@ export const buildCommands: CommandContributions<RegistryIds<typeof buildManifes
     // The checked entries of the configuration menu; choosing the active configuration again does nothing
     'shinobi.solution.configuration.debug.active': () => () => { },
     'shinobi.solution.configuration.release.active': () => () => { },
+    // The SDK the solution builds with: global.json (#176)
+    'shinobi.solution.selectSdk': () => async () => (await features.selectSdk()).selectSdk(),
     'shinobi.solution.selectConfiguration': () => async () => {
         const active = BuildConfiguration.active;
         const picked = await vscode.window.showQuickPick(

@@ -133,6 +133,26 @@ Every build the extension starts follows the mapping:
 - **Solution builds** (Ctrl+Shift+B, Rebuild, Clean) run with `--configuration <configuration>` and `-property:Platform=<platform>` (left out for **Any CPU**, MSBuild's default). MSBuild skips projects with Build unchecked and builds the others in their own configuration and platform.
 - **Single-project builds,** the build before F5, **Pack**, the analyzers and the Test Explorer (its build, discovery and runs) use the configuration and platform the grid maps the project to.
 
+## The .NET SDK (global.json)
+
+With several .NET SDKs installed (say 10 and 11), `dotnet` builds with the newest one unless a `global.json` pins another. **.NET: Select .NET SDK...** in the command palette picks the SDK for the solution and writes the pin for you. Visual Studio has no such command; it follows `global.json` like `dotnet` does.
+
+1. The first list shows the installed SDKs (`dotnet --list-sdks`), newest first. The one `global.json` pins and the one in use are marked; the top line says which `global.json` pins what.
+2. Pick a version. The second list asks how far `dotnet` may roll forward from it (global.json's `rollForward`):
+   - **latestFeature**: the newest installed feature band and patch of this major and minor version (picked to start with)
+   - **latestPatch**: the newest installed patch of this feature band
+   - **patch**: this version, or its newest patch when it is not installed (`dotnet`'s default)
+   - **latestMinor** / **latestMajor**: the newest installed minor version, or the newest SDK at all
+   - **disable**: exactly this version
+3. A message names the file. Reload the window (its button) so that the C# extension's language server uses the SDK too; builds, tests and the other `dotnet` commands use it at once.
+
+Which file is written:
+
+- The `global.json` `dotnet` uses for the solution: the first one in the solution's folder or a folder above it (a repository root's). Its other settings (`allowPrerelease`, `msbuild-sdks`, `test`) and comments stay.
+- Without one, a new `global.json` next to the solution.
+
+**No pin** (in the first list when something is pinned) takes `sdk.version` and `rollForward` out again. A `global.json` that held nothing else is deleted.
+
 ## Limits
 
 What the Configuration Manager does not cover:

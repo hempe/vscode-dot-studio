@@ -4009,6 +4009,27 @@
         "sdk8:Updates lists Newtonsoft.Json (13.0.1 is old)"
       ]
     },
+    "select-sdk": {
+      "file": "src/test/e2e/check-select-sdk.mjs",
+      "ids": [
+        "select-sdk:(dotnet lists at least one SDK)",
+        "select-sdk:the installed SDKs, newest first",
+        "select-sdk:${inUse} is marked \"in use\"",
+        "select-sdk:the top line says no global.json pins one",
+        "select-sdk:no \"No pin\" while nothing is pinned",
+        "select-sdk:the roll-forward policies, latestFeature first",
+        "select-sdk:global.json next to the solution: { \"sdk\": { \"version\": \"${picked}\", \"rollForward\": \"latestPatch\" } }",
+        "select-sdk:the message: global.json pins the .NET SDK ${picked} (rollForward: latestPatch), with Reload Window",
+        "select-sdk:dotnet in the folder now uses ${majorMinor(picked)}",
+        "select-sdk:the top line says what global.json pins",
+        "select-sdk:${picked} is marked pinned",
+        "select-sdk:the roll-forward list starts on the current policy, latestPatch",
+        "select-sdk:Escape changes nothing",
+        "select-sdk:No pin removes global.json (it held only the pin)",
+        "select-sdk:and says so",
+        "select-sdk:the pin is added with rollForward disable, test.runner stays"
+      ]
+    },
     "service-reference-config": {
       "file": "src/test/e2e/check-service-reference-config.mjs",
       "ids": [
