@@ -1178,7 +1178,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: The terminal says the change was applied; the page in VS Code's browser refreshes by itself and its heading starts with "Hot Reload:".
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md), image: [hotreload.gif](../../../site/assets/images/hotreload.gif)
 - **7.20** Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib
-  - Do: Run **Terminal: Kill the Active Terminal Instance**; close the editors.
+  - Do: Run **Terminal: Kill All Terminals**; close the editors.
   - Expect: dotnet watch and the app end; port 5184 is free; the sample as it was.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 - **7.15** Debug > Start New Instance on Shop.Api, a breakpoint in Quote.For: the editor shows net, off and total
