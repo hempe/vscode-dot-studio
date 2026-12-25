@@ -117,7 +117,8 @@ export function launchConfigurationFor(inputs: LaunchInputs): LaunchDecision {
     const program = workspacePathVariable(inputs.targetPath ?? projectPath, workspacePath);
     const debugType = debugTypeFor(framework, inputs.os);
     const projectDir = path.dirname(projectPath);
-    const cwd = `\${workspaceFolder}/${path.relative(workspacePath, projectDir)}`;
+    // "/" also on Windows, like program: a launch.json in the repository reads the same on every system
+    const cwd = `\${workspaceFolder}/${path.relative(workspacePath, projectDir).split(path.sep).join('/')}`;
     const kind = debugType === 'coreclr' ? blazor?.kind : undefined;
 
     if (kind && blazor && debugsBrowser(blazor)) {
