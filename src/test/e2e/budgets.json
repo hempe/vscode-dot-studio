@@ -62,6 +62,7 @@
   "check-failed-evaluation.mjs": 4,
   "check-file-nesting.mjs": 4,
   "check-finding-solutions.mjs": 7,
+  "check-first-run.mjs": 25,
   "check-framework-context.mjs": 10,
   "check-fsharp-order.mjs": 3,
   "check-global-json.mjs": 4,

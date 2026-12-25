@@ -139,6 +139,29 @@ export async function waitForToast(win, pattern, seconds = 30) {
     return undefined;
 }
 
+/** Waits for a notification whose text matches: its toast, or its row in the notification center, where a toast goes when it hides
+ *  (an information toast after some seconds) or when more than three come at once (a cold start: the C# extension's own messages).
+ *  The center is looked at every 10 s and at the end, and closed again when the notification is not there. Returns the toast or row (its
+ *  buttons are `.monaco-button` in both), or undefined. */
+export async function waitForNotification(win, pattern, seconds = 60) {
+    const deadline = Date.now() + seconds * 1000;
+    let nextCenter = Date.now() + 10000;
+    for (;;) {
+        const toast = win.locator('.notification-toast').filter({ hasText: pattern }).first();
+        if (await toast.count()) return toast;
+        const last = Date.now() >= deadline;
+        if (last || Date.now() >= nextCenter) {
+            nextCenter = Date.now() + 10000;
+            await runCommand(win, 'Notifications: Show Notifications');
+            const item = win.locator('.notifications-center .notification-list-item').filter({ hasText: pattern }).first();
+            if (await item.waitFor({ timeout: 2000 }).then(() => true, () => false)) return item;
+            await runCommand(win, 'Notifications: Hide Notifications').catch(() => win.keyboard.press('Escape'));
+        }
+        if (last) return undefined;
+        await win.waitForTimeout(500);
+    }
+}
+
 /** Closes every notification toast */
 export async function clearToasts(win) {
     await win.keyboard.press('Escape');

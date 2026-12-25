@@ -271,3 +271,39 @@ export async function reportRejectedInOutput(output: string): Promise<void> {
         await reportRejectedCredentials(url.replace(/[.,;:)\]]+$/, ''), status);
     }
 }
+
+/**
+ * The NU1301 errors ("Unable to load the service index for source <url>" with the feed's status) of a restore, from the `logs` of its
+ * `project.assets.json`. NuGet writes them there whole; the build's output splits them over lines (dotnet's terminal logger), which the
+ * task's problem matcher cannot read.
+ */
+export function restoreFeedErrors(assetsJson: string): string[] {
+    try {
+        const logs: unknown = JSON.parse(assetsJson)?.logs;
+        return Array.isArray(logs)
+            ? logs.filter(entry => entry?.code === 'NU1301' && typeof entry.message === 'string').map(entry => entry.message as string)
+            : [];
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * A build failed (F5's too): when the restore of one of the projects was refused by a feed (401/403), the message with Enter Token...,
+ * as the NuGet manager shows it. Read from each project's `obj/project.assets.json`, which the restore has written before the build
+ * ended.
+ */
+export async function reportRejectedAfterFailedBuild(projectPaths: readonly string[]): Promise<void> {
+    const messages = new Set<string>();
+    for (const projectPath of projectPaths) {
+        try {
+            const text = await fs.promises.readFile(path.join(path.dirname(projectPath), 'obj', 'project.assets.json'), 'utf8');
+            restoreFeedErrors(text).forEach(message => messages.add(message));
+        } catch {
+            // not restored (yet), or elsewhere (BaseIntermediateOutputPath)
+        }
+    }
+    for (const message of messages) {
+        await reportRejectedInOutput(message);
+    }
+}

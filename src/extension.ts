@@ -17,9 +17,13 @@ import { registerNativeContextMenuCommands } from './webview/providers/nativeCon
 import { CentralPackageWatchers, reevaluateProjectsUsing } from './services/nuget/centralPackageWatchers';
 import { OwnWrites } from './services/shared/ownWrites';
 import { logger as loggerFn } from './core/logger';
+import { checkDotnetSdk, SdkDebugConfigurationProvider } from './services/shared/dotnetSdkCheck';
+import { STARTUP_DEBUG_TYPES } from './services/debug/launch/startupBuild';
+import { NoCSharpDebugConfigurationProvider } from './services/debug/run/noCSharpDebugger';
 import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
 import { registerNetcoredbgCheck } from './services/debug/run/netcoredbgCheck';
 import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
+import { reportRejectedAfterFailedBuild } from './services/nuget/feedAuth';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { reportPacked } from './services/build/pack';
@@ -129,6 +133,15 @@ export function activate(context: vscode.ExtensionContext) {
         solutionParseListener?.dispose();
         solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
+    // A solution opened: say when its folder has no usable .NET SDK (none in PATH, or not the one its global.json asks for)
+    let sdkCheckedFor: string | undefined;
+    context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
+        const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+        if (solutionPath && solutionPath !== sdkCheckedFor) {
+            sdkCheckedFor = solutionPath;
+            checkDotnetSdk(path.dirname(solutionPath)).catch(error => logger.error('Checking the .NET SDK failed:', error));
+        }
+    }));
 
     const frameworkDropdownService = new FrameworkDropdownService();
 
@@ -266,6 +279,10 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
+        // Without a C# extension: F5 says which one to install (or enable), Ctrl+F5 runs without a debugger
+        vscode.debug.registerDebugConfigurationProvider('coreclr', new NoCSharpDebugConfigurationProvider(context.globalStorageUri)),
+        // Not started without a usable .NET SDK (the one global.json asks for): says what is missing instead of a build that fails
+        ...STARTUP_DEBUG_TYPES.map(type => vscode.debug.registerDebugConfigurationProvider(type, new SdkDebugConfigurationProvider())),
         // A class library as startup project (#135): F5 and Ctrl+F5 say Visual Studio's message before anything is built (any debug type: clr, mono too)
         vscode.debug.registerDebugConfigurationProvider('*', new NotStartableStartupProvider()),
         vscode.debug.registerDebugAdapterDescriptorFactory(RUN_DEBUG_TYPE, new RunAdapterFactory()),
@@ -307,6 +324,8 @@ export function activate(context: vscode.ExtensionContext) {
             if (solutionPath && event.exitCode !== undefined && event.exitCode !== 0
                 && ((task.definition.type === DOTNET_TASK_TYPE && ['build', 'rebuild', 'restore'].includes(task.definition.action)) || task.name === 'StartupPreBuild' || task.name === STARTUP_PREBUILD_NO_DEBUG)) {
                 void offerLegacyConfigMove(solutionPath, 'restoreFailed');
+                // A feed that refused the restore (401/403): the message with Enter Token..., as in the NuGet manager
+                void reportRejectedAfterFailedBuild([...SolutionService.getActiveSolution()?.projects.keys() ?? []]);
             }
             // F5 on an Aspire 17 AppHost without the Aspire CLI: the build fails with ASPIRE009, say what to install
             const startupProject = task.name === 'StartupPreBuild' && event.exitCode ? startupState.project() : null;

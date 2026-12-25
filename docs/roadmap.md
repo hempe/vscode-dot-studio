@@ -142,8 +142,8 @@ Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and it
 
 **First run, on its own**
 
-- [ ] **Someone new gets to F5 without the docs**: install the extension, open a folder with a solution and press F5. Each missing piece says what's missing and offers the fix: no .NET SDK (and which version the `global.json` asks for), no C# extension or a turned-off one, an untrusted dev certificate, a solution that doesn't restore (feed credentials). A check per case, on a clean profile and a machine without .NET
-- [ ] **Open a folder without a solution**: the Solution Explorer offers to create one or open the project files it finds (today: what does it say?)
+- [x] **Someone new gets to F5 without the docs**: install the extension, open a folder with a solution and press F5. Each missing piece says what's missing and offers the fix: no .NET SDK (and which version the `global.json` asks for), no C# extension or a turned-off one, an untrusted dev certificate, a solution that doesn't restore (feed credentials). A check per case, on a clean profile and a machine without .NET. Done 2026-12-24 (`check-first-run.mjs`, docs/troubleshooting.md "A new machine: what's missing"): the SDK check at open and on F5 (none in PATH, or not the one global.json asks for, with its download page), F5 without a C# extension names the one to install or enable and Ctrl+F5 runs without one, a feed that refuses F5's restore gets Enter Token...; the certificate was there (check-dev-cert.mjs)
+- [x] **Open a folder without a solution**: the Solution Explorer offers to create one or open the project files it finds. Walked 2026-12-24: already so (projects: Visual Studio's temporary solution "Folder (not saved)", F5/Ctrl+F5 start it; nothing .NET: Create New Project... / Open Solution... in the view and a notification); `check-first-run.mjs` covers both
 - [ ] **A short walkthrough** (VS Code's Getting Started walkthrough contribution): Solution Explorer, F5, NuGet, Test Explorer, the Visual Studio keys, in every language we ship
 
 **Docs and website**

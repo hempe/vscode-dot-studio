@@ -1778,6 +1778,34 @@
         "finding-solutions:no question on the way"
       ]
     },
+    "first-run": {
+      "file": "src/test/e2e/check-first-run.mjs",
+      "ids": [
+        "first-run:at open: \"The .NET SDK was not found\" with Download .NET SDK",
+        "first-run:Download .NET SDK opens dotnet.microsoft.com/download",
+        "first-run:F5 says it again in a dialog",
+        "first-run:and does not start",
+        "first-run:at open: the message names 9.0.999 and the installed SDKs",
+        "first-run:with Download .NET SDK 9.0.999 and Open global.json",
+        "first-run:Open global.json opens the file",
+        "first-run:F5 does not start and says it in a dialog with the download",
+        "first-run:Download .NET SDK 9.0.999 opens the .NET 9.0 page",
+        "first-run:global.json fixed: F5 starts (the build runs or the debugger is there), no dialog",
+        "first-run:at open: \"A C# extension is needed\" with Install",
+        "first-run:F5 says which extension the debugger needs, with Install",
+        "first-run:not VS Code's \"Configured debug type 'coreclr' is not supported\"",
+        "first-run:Ctrl+F5 runs the app without a debugger",
+        "first-run:at open: ${id} is installed but turned off, with Show",
+        "first-run:F5 says it is turned off, with Show (not Install)",
+        "first-run:F5's failed restore: the message names the feed and its 401",
+        "first-run:with Enter Token...",
+        "first-run:the build's output names the 401",
+        "first-run:the Solution Explorer opens the projects as \"Contoso (not saved)\"",
+        "first-run:Ctrl+F5 builds and runs its startup project",
+        "first-run:the Solution Explorer says there is no solution",
+        "first-run:and offers Create New Project... and Open Solution..."
+      ]
+    },
     "framework-context": {
       "file": "src/test/e2e/check-framework-context.mjs",
       "ids": [

@@ -47,7 +47,7 @@ jest.mock('../../../../services/solution/solutionService', () => ({ SolutionServ
 const dpapi = { decrypt: jest.fn(async (_value: string) => undefined as string | undefined) };
 jest.mock('../../../../services/nuget/dpapi', () => ({ decryptNuGetPassword: (value: string) => dpapi.decrypt(value) }));
 
-import { basicAuth, reportRejectedCredentials, reportRejectedInOutput, setFeedSources } from '../../../../services/nuget/feedAuth';
+import { basicAuth, reportRejectedAfterFailedBuild, reportRejectedCredentials, reportRejectedInOutput, restoreFeedErrors, setFeedSources } from '../../../../services/nuget/feedAuth';
 import { readSourceCredential } from '../../../../services/nuget/nugetCredentials';
 import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
 
@@ -121,6 +121,37 @@ describe('rejected feed credentials', () => {
         fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8'));
         await reportRejectedInOutput('error NU1301: Unable to load the service index for source https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json.\n  Response status code does not indicate success: 401 (Unauthorized).');
         expect(ui.warnings).toEqual([expect.stringContaining("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized)")]);
+    });
+
+    it('reads the NU1301 errors of a restore from project.assets.json, whole', () => {
+        const assets = JSON.stringify({ version: 3, logs: [
+            { code: 'NU1301', level: 'Error', message: 'Unable to load the service index for source http://127.0.0.1:5397/v3/index.json.\n  Response status code does not indicate success: 401 (Unauthorized).' },
+            { code: 'NU1900', level: 'Warning', message: 'Error occurred while getting package vulnerability data' },
+        ] });
+        expect(restoreFeedErrors(assets)).toEqual(['Unable to load the service index for source http://127.0.0.1:5397/v3/index.json.\n  Response status code does not indicate success: 401 (Unauthorized).']);
+        expect(restoreFeedErrors(JSON.stringify({ version: 3 }))).toEqual([]);
+        expect(restoreFeedErrors('')).toEqual([]);
+    });
+
+    it('after a failed build: a feed that refused a project\'s restore gets the message, once; a project without a restore is skipped', async () => {
+        const project = (name: string) => path.join(workspace.dir, name, `${name}.csproj`);
+        const message = 'Unable to load the service index for source https://pkgs.dev.azure.com/contoso/_packaging/main/nuget/v3/index.json.\n  Response status code does not indicate success: 401 (Unauthorized).';
+        for (const name of ['Web', 'Core']) {
+            fs.mkdirSync(path.join(workspace.dir, name, 'obj'), { recursive: true });
+            fs.writeFileSync(path.join(workspace.dir, name, 'obj', 'project.assets.json'), JSON.stringify({ logs: [{ code: 'NU1301', level: 'Error', message }] }));
+        }
+        await reportRejectedAfterFailedBuild([project('Web'), project('Core'), project('NotRestored')]);
+        expect(ui.warnings).toEqual([expect.stringContaining("NuGet feed 'Contoso' rejected its credentials (401 Unauthorized)")]);
+    });
+
+    it('after a failed build without a refused feed: says nothing', async () => {
+        fs.mkdirSync(path.join(workspace.dir, 'Web', 'obj'), { recursive: true });
+        fs.writeFileSync(path.join(workspace.dir, 'Web', 'obj', 'project.assets.json'), JSON.stringify({ logs: [
+            { code: 'NU1301', level: 'Error', message: 'Unable to load the service index for source http://127.0.0.1:9/v3/index.json.\n  Connection refused (127.0.0.1:9)' },
+            { code: 'NU1101', level: 'Error', message: 'Unable to find package Contoso.Missing.' },
+        ] }));
+        await reportRejectedAfterFailedBuild([path.join(workspace.dir, 'Web', 'Web.csproj')]);
+        expect(ui.warnings).toEqual([]);
     });
 
     const encrypt = () => fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/<add key="ClearTextPassword" value="[^"]*" \/>/, `<add key="Password" value="AQAAANCMnd8BFdERjHoAwE${token}" />`));
