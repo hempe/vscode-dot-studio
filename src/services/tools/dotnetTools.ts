@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { ChildProcess, execFile } from 'child_process';
 import { t } from '../../core/i18n';
+import { stoppedAtTimeout } from '../../core/processTree';
 import { parseJsonc } from '../../core/jsonc';
 import { VersionUtils } from '../shared/versionUtils';
 import type { ToolScope } from '../../types/dotnetTools';
@@ -44,7 +45,8 @@ export function runProcess(file: string, args: string[], cwd: string, env: Recor
         const started: { child?: ChildProcess } = {};
         started.child = execFile(file, args, { cwd, env: { ...process.env, ...env }, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, ...(signal && { signal }) }, (error, stdout, stderr) => {
             // Stopped at the time limit: a failure, also when the process exits with 0 on SIGTERM (dotnet cancels a restore cleanly)
-            const stopped = !error && !!started.child?.killed && !signal?.aborted;
+            // (read from the child, not the exit: on Windows the kill ends the process at once with exit code 1, #219)
+            const stopped = !signal?.aborted && stoppedAtTimeout(started.child, error);
             const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? (error as { code: number }).code : 1) : stopped ? 1 : 0;
             const why = stopped ? `\n${t('{0} did not finish in time and was stopped; a package source may not be answering.', [file, ...args.slice(0, 2)].join(' '))}` : '';
             resolve({ code, output: `${stdout}${stderr}${error && !stdout && !stderr ? error.message : ''}${why}`, ...(signal?.aborted && { cancelled: true }) });

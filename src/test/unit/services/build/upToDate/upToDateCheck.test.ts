@@ -149,7 +149,7 @@ describe('sdkStamp', () => {
         fs.mkdirSync(path.join(root, 'dotnet/sdk/10.0.100'), { recursive: true });
         fs.mkdirSync(path.join(root, 'dotnet/sdk/8.0.400'), { recursive: true });
         const stamp = await sdkStamp([path.join(root, 'empty'), path.join(root, 'dotnet')].join(path.delimiter), 'linux');
-        expect(stamp.path).toBe(`${path.join(fs.realpathSync(root), 'dotnet', 'sdk')}:10.0.100,8.0.400`);
+        expect(stamp.path).toBe(`${path.join(fs.realpathSync.native(root), 'dotnet', 'sdk')}:10.0.100,8.0.400`);
         expect((await sdkStamp(path.join(root, 'empty'), 'linux')).size).toBe(-1);
     });
 });
