@@ -116,7 +116,7 @@ Not here, with the reason and what to use instead in the [Visual Studio comparis
 - The Package Manager Console (the `dotnet` command in the terminal; Entity Framework's commands are in the menu)
 - Old-style (non-SDK) projects and `packages.config`; WinForms and WPF designers; running .NET Framework projects natively off Windows (SDK-style `net4x` projects run under Mono there)
 - On macOS, breakpoints don't stop after Attach to Process or in Debug Test (seen on GitHub's macOS runners, F5 stops there; [#196](https://github.com/hempe/vscode-dot-studio/issues/196))
-- Per-framework package edits in the NuGet manager for multi-targeted projects ([#116](https://github.com/hempe/vscode-dot-studio/issues/116))
+- Per-framework packages, partly: since 1.9 the NuGet manager shows and edits a line per target framework for packages in the project file with conditional `ItemGroup`s; not yet under Central Package Management, in `Choose` blocks or with versions written as properties ([Packages per target framework](nuget.md#packages-per-target-framework), [#116](https://github.com/hempe/vscode-dot-studio/issues/116))
 - Search in the Solution Explorer, Task List, the Settings designer and T4 templates
 
 Something you use every day missing from this page? [Open an issue](https://github.com/hempe/vscode-dot-studio/issues) and say what Visual Studio does.

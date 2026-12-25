@@ -87,7 +87,7 @@ The NuGet package manager and package sources.
 | Private feeds | The `NuGet.Config` files NuGet reads; a token prompt when a feed rejects, the token kept in VS Code's Secret Storage (clear-text passwords move there on request); the Azure Artifacts Credential Provider and other credential plugins, with Sign In when they have no saved sign-in; DPAPI-encrypted passwords on Windows | ≈ |
 | Local folders as sources | Used by restore and browsed in the manager like a feed (`.nupkg` files directly in the folder or the `<id>/<version>/` layout, also `C:\` and UNC paths): Browse, Installed, Updates and Consolidate, with versions, description, icon and README from the package; Browse... on the Sources tab ([NuGet](nuget.md#local-folders-as-package-sources)) | ✅ |
 | Package Manager Console | The `dotnet` CLI in the terminal | ❌ |
-| Projects that target several frameworks, with different packages each | Only the first framework is evaluated; per-framework edits are on request ([#116](https://github.com/hempe/vscode-dot-studio/issues/116)) | ❌ |
+| Projects that target several frameworks, with different packages each | Partly, since 1.9: the NuGet manager shows a line per target framework for packages in the project file with conditional `ItemGroup`s and edits each one. Not yet under Central Package Management, in `Choose` blocks or with versions written as properties. See [Packages per target framework](nuget.md#packages-per-target-framework) | ≈ |
 | `packages.config` | Not supported | ❌ |
 
 ## Tests
@@ -146,7 +146,7 @@ Service references, Entity Framework, scaffolding and databases.
 What may still come, and what decides it.
 
 - **Planned** (after 2.0, [the roadmap](roadmap.md#23-and-later-features-on-the-cleaner-base)): Docker launch profiles; Publish with IIS Web Deploy and FTP; the Diagnostic Tools window.
-- **To be built when someone opens an issue:** per-framework packages for multi-targeted projects ([#116](https://github.com/hempe/vscode-dot-studio/issues/116)), Solution Explorer search, refactorings the Roslyn server lacks, accessibility of the views.
+- **To be built when someone opens an issue:** the rest of per-framework packages for multi-targeted projects ([#116](https://github.com/hempe/vscode-dot-studio/issues/116): Central Package Management, `Choose` blocks, versions as properties), Solution Explorer search, refactorings the Roslyn server lacks, accessibility of the views.
 - **Not possible today:**
   - Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it);
   - running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
