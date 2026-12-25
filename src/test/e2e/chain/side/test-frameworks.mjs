@@ -18,7 +18,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, uti
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collapseTests, expandTests, json, recorded, runIn, testRow, testRows, tfm } from '../steps-lib.mjs';
-import { collectRun, testing } from '../helpers/p7.mjs';
+import { collectRun, testing, writeWhenFree } from '../helpers/p7.mjs';
 
 const MTP = 'MSTestMtp/MSTestMtp.csproj';
 const rows = testRows;
@@ -260,7 +260,7 @@ export default {
                 const withFrameworks = frameworks => original.replace(`<TargetFramework>${tfm()}</TargetFramework>`, `<TargetFrameworks>${frameworks}</TargetFrameworks>`);
                 const t = await testing(ctx);
                 await t.show();
-                writeFileSync(ctx.at(MTP), withFrameworks(`net8.0;${tfm()}`));
+                await writeWhenFree(ctx, MTP, withFrameworks(`net8.0;${tfm()}`));
                 const added = await ctx.waitFor(async () => (await projectRow(ctx, 'MSTestMtp (net8.0)'))?.includes('not built yet') && !!await projectRow(ctx, `MSTestMtp (${tfm()})`), 60);
                 ctx.record('net8-not-built', added, json(await rowTexts(ctx)));
                 ctx.record('built-framework', !(await projectRow(ctx, `MSTestMtp (${tfm()})`))?.includes('not built yet'), json(await rowTexts(ctx)));
@@ -268,7 +268,7 @@ export default {
                 let seen = [];
                 await ctx.waitFor(async () => { seen = await walkTexts(ctx); return seen.includes('MtpAdds'); }, 60, 5000);
                 ctx.record('tests-kept', seen.includes('MtpAdds'), json(seen));
-                writeFileSync(ctx.at(MTP), original);
+                await writeWhenFree(ctx, MTP, original);
                 const removed = await ctx.waitFor(async () => !await projectRow(ctx, 'MSTestMtp (net8.0)') && !await projectRow(ctx, `MSTestMtp (${tfm()})`) && !!await projectRow(ctx, 'MSTestMtp'), 60);
                 ctx.record('taken-out', removed, json(await rowTexts(ctx)));
                 const net8 = ctx.at('MSTestMtp', 'bin', 'Debug', 'net8.0');
@@ -290,12 +290,12 @@ export default {
                 const row = async () => (await rowTexts(ctx)).find(text => text.startsWith('MSTestMtp') && text.includes(unreadable));
                 const t = await testing(ctx);
                 await t.show();
-                writeFileSync(ctx.at(MTP), original.replace('</PropertyGroup>', '</PropertyGrup>'));
+                await writeWhenFree(ctx, MTP, original.replace('</PropertyGroup>', '</PropertyGrup>'));
                 ctx.record('cannot-be-read', await ctx.waitFor(async () => !!await row(), 60), json(await rowTexts(ctx)));
                 ctx.record('msb4025', !!(await row())?.includes('MSB4025'), json(await rowTexts(ctx)));
                 const seen = await walkTexts(ctx);
                 ctx.record('tests-stay', seen.includes('MtpAdds'), json(seen));
-                writeFileSync(ctx.at(MTP), original);
+                await writeWhenFree(ctx, MTP, original);
                 ctx.record('message-goes', await ctx.waitFor(async () => !!await projectRow(ctx, 'MSTestMtp') && !(await rowTexts(ctx)).some(text => text.includes(unreadable)), 60), json(await rowTexts(ctx)));
                 const after = await walkTexts(ctx);
                 ctx.record('tests-still-there', after.includes('MtpAdds'), json(after));
@@ -318,7 +318,7 @@ export default {
                 const plain = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
                 writeFileSync(join(dir, 'Extra.csproj'), plain);
                 writeFileSync(join(dir, 'Greeter.cs'), 'namespace Extra;\n\npublic static class Greeter\n{\n    public static string Hello() => "Hello";\n}\n');
-                writeFileSync(slnx, slnxOriginal.replace('</Solution>', '  <Project Path="Extra/Extra.csproj" />\n</Solution>'));
+                await writeWhenFree(ctx, slnx, slnxOriginal.replace('</Solution>', '  <Project Path="Extra/Extra.csproj" />\n</Solution>'));
                 const t = await testing(ctx);
                 await t.show();
                 const dll = join(dir, 'bin', 'Debug', 'net8.0', 'Extra.dll');
@@ -330,7 +330,7 @@ export default {
                 ctx.record('builds-with-extra', await ctx.waitFor(() => existsSync(dll), 120, 1000));
                 await win.waitForTimeout(8000); // deliberate: a library must NOT be listed; it would be within this
                 ctx.record('library-not-listed', !await projectRow(ctx, 'Extra'), json(await rowTexts(ctx)));
-                writeFileSync(join(dir, 'Extra.csproj'), plain.replace('</Project>', '  <ItemGroup>\n    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />\n    <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />\n    <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />\n  </ItemGroup>\n</Project>'));
+                await writeWhenFree(ctx, join(dir, 'Extra.csproj'), plain.replace('</Project>', '  <ItemGroup>\n    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />\n    <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />\n    <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />\n  </ItemGroup>\n</Project>'));
                 writeFileSync(join(dir, 'GreeterTests.cs'), 'using Microsoft.VisualStudio.TestTools.UnitTesting;\n\nnamespace Extra;\n\n[TestClass]\npublic class GreeterTests\n{\n    [TestMethod]\n    public void ExtraSaysHello() => Assert.AreEqual("Hello", Greeter.Hello());\n}\n');
                 ctx.record('listed-not-built', await ctx.waitFor(async () => (await projectRow(ctx, 'Extra'))?.includes('not built yet'), 60), json(await rowTexts(ctx)));
                 await win.keyboard.press('Control+Shift+b');
@@ -338,7 +338,7 @@ export default {
                 let seen = [];
                 await ctx.waitFor(async () => { seen = await walkTexts(ctx); return seen.includes('ExtraSaysHello'); }, 60, 5000);
                 ctx.record('test-listed', seen.includes('ExtraSaysHello'), json(seen));
-                writeFileSync(slnx, slnxOriginal);
+                await writeWhenFree(ctx, slnx, slnxOriginal);
                 ctx.record('taken-out', await ctx.waitFor(async () => !await projectRow(ctx, 'Extra'), 60), json(await rowTexts(ctx)));
             },
             expect: recorded(['builds-with-extra', 'library-not-listed', 'listed-not-built', 'discovered-after-build', 'test-listed', 'taken-out']),
@@ -353,7 +353,7 @@ export default {
             run: async ctx => {
                 copyBuildProps(ctx.at('BuildProps'));
                 const slnx = ctx.at('TestFrameworks.slnx');
-                writeFileSync(slnx, readFileSync(slnx, 'utf8').replace('</Solution>', '  <Project Path="BuildProps/src/Calc/Calc.csproj" />\n  <Project Path="BuildProps/tests/Calc.Tests/Calc.Tests.csproj" />\n</Solution>'));
+                await writeWhenFree(ctx, slnx, readFileSync(slnx, 'utf8').replace('</Solution>', '  <Project Path="BuildProps/src/Calc/Calc.csproj" />\n  <Project Path="BuildProps/tests/Calc.Tests/Calc.Tests.csproj" />\n</Solution>'));
                 const t = await testing(ctx);
                 await t.show();
                 const listed = await ctx.waitFor(async () => (await t.rowTexts()).some(text => /Calc\.Tests/.test(text)), 90);
@@ -381,7 +381,7 @@ export default {
                 if (net9Missing()) {
                     ctx.state.item = 'MSTestMtp (net9.0)';
                     ctx.state.expected = 'net9.0: the .NET 9.0 runtime is not installed';
-                    writeFileSync(ctx.at(MTP), original.replace(`<TargetFramework>${tfm()}</TargetFramework>`, `<TargetFrameworks>${tfm()};net9.0</TargetFrameworks>`));
+                    await writeWhenFree(ctx, MTP, original.replace(`<TargetFramework>${tfm()}</TargetFramework>`, `<TargetFrameworks>${tfm()};net9.0</TargetFrameworks>`));
                     ctx.state.notBuilt = await ctx.waitFor(async () => (await rowTexts(ctx)).some(t => t.startsWith(ctx.state.item) && t.includes('not built yet')), 90);
                     await ctx.win.getByRole('button', { name: /Refresh Tests/i }).first().click();
                 } else {
@@ -394,7 +394,7 @@ export default {
                     writeFileSync(config, readFileSync(config, 'utf8').replace(new RegExp(`"version":\\s*"${tfm().replace(/^net(\d+)\..*$/, '$1')}\\.[^"]*"`), '"version": "99.0.0"'));
                     const later = new Date(Date.now() + 5000);
                     utimesSync(join(output, 'MSTestMtp.dll'), later, later);
-                    writeFileSync(ctx.at(MTP), `${original}\n`);
+                    await writeWhenFree(ctx, MTP, `${original}\n`);
                 }
                 ctx.state.shown = await ctx.waitFor(async () => (await rowTexts(ctx)).some(t => t.includes(ctx.state.expected)), 300, 1000);
                 // as the docs show it: the item at the top with the focus, the built framework opened down to its first test. With net9.0

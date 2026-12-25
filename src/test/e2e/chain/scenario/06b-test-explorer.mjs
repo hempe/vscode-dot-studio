@@ -8,9 +8,9 @@
 // Fixtures -> how they enter the chain: the steps write what they need into the workspace (Rows.Tests, Broken.cs, a slow target, the
 // workspace setting) and are detours, so the workspace is Contoso again after each; a test project "restored only" is one whose bin
 // folder the step deleted (bin is no part of a mark, so it stays deleted: the next run or refresh builds it again).
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { json, recorded, runIn, tfm } from '../steps-lib.mjs';
-import { brief, collectRun, fromTree, hasResult, notRun, processes, testing, writeFiles } from '../helpers/p7.mjs';
+import { brief, collectRun, fromTree, hasResult, notRun, processes, testing, writeFiles, writeWhenFree } from '../helpers/p7.mjs';
 
 const DONE = ['passed', 'failed', 'errored', 'error', 'skipped'];
 const PROJECTS = ['Shop.Core.Tests', 'Shop.Core.XUnit2Tests', 'Shop.Core.NUnitTests'];
@@ -43,11 +43,11 @@ function workspaceSettings(ctx, values) {
  * The test projects "restored only": their bin folders deleted and their project files saved again (an edit from outside: the Test
  * Explorer evaluates them again without a build and finds no output). On Windows a file a test host still holds is retried
  */
-function unbuild(ctx) {
+async function unbuild(ctx) {
     for (const project of PROJECTS) {
         rmSync(ctx.at('tests', project, 'bin'), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
         const file = ctx.at('tests', project, `${project}.csproj`);
-        writeFileSync(file, `${readFileSync(file, 'utf8')}\n`);
+        await writeWhenFree(ctx, file, `${readFileSync(file, 'utf8')}\n`);
     }
 }
 
@@ -84,10 +84,10 @@ public class Shape(int side)
 const windows = process.platform === 'win32';
 const sleeps = () => processes().filter(line => windows ? /ping(\.exe)?\s+-n 98 127\.0\.0\.1/.test(line) : /(^|\s|\/)sleep 97\b/.test(line));
 /** Shop.Core.XUnit2Tests with a target that sleeps 97 s before its build (found in the process list by its own command line) */
-function slowProject(ctx) {
+async function slowProject(ctx) {
     const csproj = ctx.at('tests/Shop.Core.XUnit2Tests/Shop.Core.XUnit2Tests.csproj');
     const slow = windows ? 'ping -n 98 127.0.0.1 &gt; nul' : 'sleep 97';
-    writeFileSync(csproj, readFileSync(csproj, 'utf8').replace('</Project>', `  <Target Name="SlowOnPurpose" BeforeTargets="Build">\n    <Exec Command="${slow}" />\n  </Target>\n</Project>`));
+    await writeWhenFree(ctx, csproj, readFileSync(csproj, 'utf8').replace('</Project>', `  <Target Name="SlowOnPurpose" BeforeTargets="Build">\n    <Exec Command="${slow}" />\n  </Target>\n</Project>`));
 }
 const builds = ctx => processes().filter(line => /dotnet(\.exe)?["]?\s+build\b/.test(line) && (line.includes(ctx.ws.folder) || line.includes('Shop.Core.XUnit2Tests')));
 const cancelButton = ctx => ctx.win.locator('.part.sidebar .pane-header .action-label[aria-label^="Cancel Test Run"], .part.sidebar .codicon-testing-cancel-icon').first();
@@ -214,7 +214,7 @@ export default {
                 const restored = await runIn(ctx, 'dotnet', ['restore', 'tests/Rows.Tests/Rows.Tests.csproj'], { seconds: 240 });
                 if (restored.code !== 0) throw new Error(`dotnet restore Rows.Tests: ${restored.out.slice(-800)}`);
                 const slnx = readFileSync(ctx.at('Contoso.slnx'), 'utf8');
-                writeFileSync(ctx.at('Contoso.slnx'), slnx.replace('</Solution>', '  <Project Path="tests/Rows.Tests/Rows.Tests.csproj" />\n</Solution>'));
+                await writeWhenFree(ctx, 'Contoso.slnx', slnx.replace('</Solution>', '  <Project Path="tests/Rows.Tests/Rows.Tests.csproj" />\n</Solution>'));
                 const t = await testing(ctx);
                 await t.show();
                 await ctx.waitFor(async () => (await t.rowTexts()).some(text => text.startsWith('Rows.Tests')), 90);
@@ -293,7 +293,7 @@ export default {
                 const { win } = ctx;
                 const t = await testing(ctx);
                 await t.show();
-                slowProject(ctx);
+                await slowProject(ctx);
                 await t.clearResults();
                 const tools = () => processes().filter(line => /\.exec\.cmd|nodemode/i.test(line));
                 ctx.record('no-earlier-sleep', sleeps().length === 0, json(sleeps()));
@@ -335,7 +335,7 @@ export default {
             run: async ctx => {
                 const { win } = ctx;
                 const t = await testing(ctx);
-                slowProject(ctx);
+                await slowProject(ctx);
                 ctx.record('no-earlier-sleep', await ctx.waitFor(async () => sleeps().length === 0, 15), json(sleeps()));
                 await t.show();
                 await t.clearResults();
@@ -368,7 +368,7 @@ export default {
                 const t = await testing(ctx);
                 await t.show();
                 workspaceSettings(ctx, { 'shinobi.tests.discoverAfterBuild': true });
-                unbuild(ctx);
+                await unbuild(ctx);
                 ctx.record('not-built-yet', await ctx.waitFor(async () => await t.notBuilt() === 3, 60), json(await t.rowTexts()));
                 await ctx.L.runCommand(ctx.win, 'View: Focus Active Editor Group').catch(() => {});
                 await ctx.win.keyboard.press('Control+Shift+b');
@@ -389,7 +389,7 @@ export default {
                 const t = await testing(ctx);
                 await t.show();
                 workspaceSettings(ctx, { 'shinobi.tests.discoverAfterBuild': false });
-                unbuild(ctx);
+                await unbuild(ctx);
                 ctx.record('not-built-yet', await ctx.waitFor(async () => await t.notBuilt() === 3, 60), json(await t.rowTexts()));
                 await ctx.L.runCommand(ctx.win, 'View: Focus Active Editor Group').catch(() => {});
                 await ctx.win.keyboard.press('Control+Shift+b');
@@ -413,7 +413,7 @@ export default {
                 const t = await testing(ctx);
                 await t.show();
                 await t.clearResults();
-                unbuild(ctx);
+                await unbuild(ctx);
                 // a window that starts on them (as after a clone): Reload Window, so the Test Explorer knows no tests of an earlier build
                 await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
                 await ctx.waitFor(async () => !!await ctx.L.openSolutionExplorer(ctx.win).catch(() => undefined), 120, 1000);

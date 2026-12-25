@@ -3,7 +3,7 @@
 // process list. Everything through `ctx`: a chapter imports no lib at the top level (list-ids.mjs imports the chapters under jest).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, isAbsolute } from 'node:path';
 import { json } from '../steps-lib.mjs';
 
 /** lib-testing.mjs's view of the Testing view */
@@ -18,6 +18,28 @@ export function writeFiles(ctx, files) {
         mkdirSync(dirname(ctx.at(path)), { recursive: true });
         writeFileSync(ctx.at(path), text);
     }
+}
+
+/**
+ * writeFileSync of a project or solution file (a path below the workspace, or an absolute one), again until it can be written (at most
+ * `seconds`): on Windows a file the C# server or an MSBuild node has open is busy a while (EBUSY, EPERM: 6.15 on Shop.Core.Tests.csproj,
+ * S-test-frameworks.8 on MSTestMtp.csproj). Another error is thrown at once; the last EBUSY/EPERM when it is still busy at the end.
+ */
+export async function writeWhenFree(ctx, path, text, seconds = 60) {
+    const full = isAbsolute(path) ? path : ctx.at(path);
+    let busy, failed;
+    const written = await ctx.waitFor(() => {
+        try {
+            writeFileSync(full, text);
+            return true;
+        } catch (error) {
+            if (error?.code === 'EBUSY' || error?.code === 'EPERM') busy = error;
+            else failed = error;
+            return !!failed;
+        }
+    }, seconds);
+    if (failed) throw failed;
+    if (!written) throw busy;
 }
 
 /** The run's time estimate in the status bar (VS Code gives the item the id <extension id>.<item id>) */
