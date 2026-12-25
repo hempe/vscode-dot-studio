@@ -4,7 +4,7 @@
 // - the manifest (package.nls.zh-cn.json): the activity bar entry and the side bar's title, a command in the palette, the tree's context
 //   menu, a setting's description in the Settings editor;
 // - the webviews (l10n/bundle.l10n.zh-cn.json, handed into the page): the tree's toolbar, a row's problems and its hint, the Error List,
-//   the NuGet manager's tabs, the Project Properties pages, the Add New Item wizard, the Options tab;
+//   the NuGet manager's tabs, the Project Properties pages, the Add New Item wizard, the Options tab, a file's Properties tab (F4);
 // - the extension host (t()): Add Solution Folder's input box and the error for a taken name; the Ctrl+. entry of an enhanced
 //   refactoring and its form.
 // The steps of check-chinese.mjs and the first part of check-refactorings-chinese.mjs (on Contoso's IDiscount instead of the refactorings
@@ -411,6 +411,40 @@ export default {
                 await fresh(ctx);
             },
             expect: recorded(['server-loaded', 'entry-chinese', 'not-english', 'form-heading', 'form-subtitle', 'form-buttons', 'form-hint', 'no-english', 'cancel-closes', 'cancel-changes-nothing']),
+        },
+        {
+            id: 'S-chinese.14', title: 'F4 on Labels.resx: the Properties tab\'s header, groups, labels and badges are Chinese', budget: 180,
+            tour: {
+                do: 'Expand **Shop.Web > Resources**; select **Labels.resx** (it opens in the resource editor) and press **F4**.',
+                expect: 'The tab\'s header names Labels.resx and its project in Chinese; Advanced, Build Action, Copy to Output Directory and the Default badge are Chinese.',
+                doc: 'docs/file-properties.md',
+            },
+            // check-file-properties-more.mjs's last part (there on a Labels.resx it wrote into Shop.Core; here Contoso's own in Shop.Web)
+            run: async ctx => {
+                const { win, L } = ctx;
+                await fresh(ctx);
+                const tree = await zhTree(ctx);
+                await L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Web', 'Resources']);
+                const row = L.rowByName(tree, 'Labels.resx').locator('.node-name').first();
+                await row.click();
+                // the selection opens it in the resource editor (Preview Selected Items); F4 then opens the Properties beside it
+                const tabs = async () => (await win.locator('.tabs-container .tab .label-name').allTextContents()).map(t => t.trim());
+                if (!await ctx.waitFor(async () => (await tabs()).includes('Labels.resx'), 30)) ctx.note('Labels.resx did not open in the resource editor');
+                await row.click();
+                await win.keyboard.press('F4');
+                const project = escapeRegExp(zh(ctx, 'Project: {0}', 'Shop.Web')).replace(/ /g, '\\s*');
+                const page = await L.findFrame(win, new RegExp(`Labels\\.resx\\s+${project}`), 60);
+                ctx.record('header-chinese', !!page, json(await tabs()));
+                if (page) {
+                    // MSBuild's answer enables the Build Action
+                    await ctx.waitFor(async () => await page.locator('#item-type').isEnabled({ timeout: 1000 }).catch(() => false), 90);
+                    const body = await text(page.locator('body'));
+                    const wanted = ['Advanced', 'Build Action', 'Copy to Output Directory', 'Default'].map(key => zh(ctx, key));
+                    ctx.record('groups-labels-badges', wanted.every(s => body.includes(s)), `${json(wanted)}: ${body.slice(0, 600)}`);
+                }
+                await fresh(ctx);
+            },
+            expect: recorded(['header-chinese', 'groups-labels-badges']),
         },
     ],
 };

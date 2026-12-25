@@ -54,5 +54,7 @@
   "refactorings-chinese:its hint is \"${zh('Enter converts, Esc cancels')}\"": "step:S-chinese.13/form-hint",
   "refactorings-chinese:no English heading or button": "step:S-chinese.13/no-english",
   "refactorings-chinese:${zh('Cancel')} closes the form": "step:S-chinese.13/cancel-closes",
-  "refactorings-chinese:and changes nothing": "step:S-chinese.13/cancel-changes-nothing"
+  "refactorings-chinese:and changes nothing": "step:S-chinese.13/cancel-changes-nothing",
+  "file-properties-more:the tab opens with its header in Chinese": "step:S-chinese.14/header-chinese",
+  "file-properties-more:the groups, labels and badges are Chinese": "step:S-chinese.14/groups-labels-badges"
 }
