@@ -103,13 +103,13 @@
     },
     {
       "name": "chinese-refactorings",
-      "chapters": "S-chinese,S-refactorings",
+      "chapters": "S-chinese,S-refactorings,S-refactorings-unavailable,S-chinese-unavailable",
       "budget": {
         "linux": 35,
         "windows": 55,
         "macos": 65
       },
-      "why": "P12's S-chinese (all of check-chinese, 9.8 step minutes on Linux) and S-refactorings (the refactor-* checks, 5.7): together they would have doubled the side lane"
+      "why": "P12's S-chinese (all of check-chinese, 9.8 step minutes on Linux) and S-refactorings (the refactor-* checks, 5.7): together they would have doubled the side lane; S-refactorings-unavailable and S-chinese-unavailable (launch.extensionCopy, 1-2 min each) with them"
     },
     {
       "name": "open-vsx-csharp",
