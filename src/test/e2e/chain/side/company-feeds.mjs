@@ -497,7 +497,10 @@ const SECRET_STORAGE = {
             await L.clearToasts(win);
             const forgotten = feed.requests.length;
             await search(win, manager, 'Secret');
-            ctx.record('then-the-401-says-no-credentials', !!await notification(ctx, /NuGet feed 'Secret' needs credentials \(401 Unauthorized\), but no NuGet\.Config has any for it/),
+            // the side tour's VS Code has the fake credential plugin (NUGET_PLUGIN_PATHS, for S-company-feeds.8-.9), so the message offers
+            // Sign In ("needs you to sign in ... no NuGet.Config has credentials for it"); the old check's VS Code had none
+            ctx.record('then-the-401-says-no-credentials', !!await notification(ctx,
+                /NuGet feed 'Secret' (needs credentials \(401 Unauthorized\), but no NuGet\.Config has any for it|needs you to sign in \(401 Unauthorized\): no NuGet\.Config has credentials for it)/),
                 `${(await text(manager)).slice(0, 300)} | requests since: ${JSON.stringify(feed.requests.slice(forgotten).map(r => [r.path, r.authorization, r.agent]))}`);
         } finally {
             if (userBefore === undefined) await removeWhenFree(ctx, userConfig).catch(() => {});
