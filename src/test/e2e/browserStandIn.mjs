@@ -1,7 +1,10 @@
 // The folder of a check's own browser stand-in (an xdg-open that records the URL the browser would get), which launch() (lib/launch.mjs) puts in front
 // of its catch-all stand-in. No Playwright here, so the unit tests can load it (src/test/unit/e2e/browserStandIn.test.ts).
 import { existsSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+// POSIX paths: the stand-ins are for Linux only (launch() uses them there; PATH is split at ':')
+import { posix } from 'node:path';
+
+const { dirname, isAbsolute, join } = posix;
 
 /**
  * BROWSER's folder when BROWSER names a stand-in file (the side tour S-startup-profiles sets it), else the first PATH folder when it has an

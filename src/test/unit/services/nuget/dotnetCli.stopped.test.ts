@@ -17,6 +17,14 @@ describe('execFileStoppable', () => {
         expect(failed.cmd).toContain(node);
     });
 
+    // #219: on Windows the kill ends every process at once (no SIGTERM handler runs) and it exits with an error, as a process without a
+    // handler does here
+    it('rejects a command stopped at its timeout that dies of the kill, saying it was stopped', async () => {
+        const failed = await execFileStoppable(node, ['-e', 'setTimeout(() => {}, 30000)'], { encoding: 'utf8', timeout: 500 }).catch(error => error);
+        expect(failed).toMatchObject({ killed: true });
+        expect(failed.message).toContain('stopped after 500 ms');
+    });
+
     it('rejects a command that fails, with its output', async () => {
         const failed = await execFileStoppable(node, ['-e', 'console.log("error: no"); process.exit(3)'], { encoding: 'utf8' }).catch(error => error);
         expect(failed).toMatchObject({ code: 3, stdout: 'error: no\n' });

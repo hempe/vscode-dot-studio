@@ -244,6 +244,13 @@ describe('dotnet tools', () => {
             expect(result.output).toContain('did not finish in time and was stopped');
         });
 
+        // #219: on Windows the kill ends every process at once and it exits with an error, as a process without a SIGTERM handler does here
+        it('a process stopped at its time limit that dies of the kill says it was stopped', async () => {
+            const result = await runProcess(node, ['-e', 'setTimeout(() => {}, 30000)'], os.tmpdir(), {}, undefined, 500);
+            expect(result.code).not.toBe(0);
+            expect(result.output).toContain('did not finish in time and was stopped');
+        });
+
         it('an update passes the signal to the command that reaches the feed', async () => {
             const signals: (AbortSignal | undefined)[] = [];
             const run: ToolRunner = async (_args, _cwd, signal) => { signals.push(signal); return { code: 0, output: '' }; };

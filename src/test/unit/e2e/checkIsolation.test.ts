@@ -10,7 +10,7 @@
  * - macOS: that HOME gets the login keychain (~/Library/Keychains, the search list's plist) as links, only on CI; nothing else of ~/Library.
  */
 import { spawnSync } from 'child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'fs';
 import { tmpdir, userInfo } from 'os';
 import { delimiter, join, posix, relative, resolve, sep } from 'path';
 import { pathToFileURL } from 'url';
@@ -252,7 +252,8 @@ process.stdout.write('RESULT ' + JSON.stringify({ home: process.env.HOME, homedi
         expect(r.home).toBe(r.processHome);
         expect(r.homedir).toBe(r.processHome);
         expect(r.cli).toBe(r.processHome);
-        expect(r.processHome.startsWith(tmp)).toBe(true);
+        // lib.mjs takes the long name of the temp folder on Windows (realpathSync.native), not the short RUNNER~1 of TEMP
+        expect(r.processHome.startsWith(realpathSync.native(tmp))).toBe(true);
         expect(r.packages).toBe(join(dir, 'nuget', 'packages'));
         expect(r.http).toBe(join(dir, 'nuget', 'http-cache'));
         expect(r.vss).toBeNull();

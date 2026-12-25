@@ -1,4 +1,4 @@
-import { ChildProcess, execFile, spawn, SpawnOptions } from 'child_process';
+import { ChildProcess, execFile, ExecFileException, spawn, SpawnOptions } from 'child_process';
 
 /**
  * Ends a process and the processes it started (the tools of a build: an `Exec` task, MSBuild's nodes), as Ctrl+C in a terminal
@@ -88,4 +88,13 @@ export function execFileInTree(
         : Object.assign(new Error(cancelled ? `${file} was cancelled` : `${file} exited with ${code ?? signalName}`),
             { code: code ?? undefined, ended: cancelled })));
     return child;
+}
+
+/**
+ * Whether execFile ended the child at its `timeout`: it killed the child (execFile does that at the timeout, for too much output and on
+ * an abort signal, which the callers check themselves) and not for too much output. Read from the child, not from the exit: a process that handles SIGTERM can exit with 0, and on Windows the kill ends the
+ * process at once with an exit code of its own, so the error looks like any other failure (#219)
+ */
+export function stoppedAtTimeout(child: ChildProcess | undefined, error: ExecFileException | null): boolean {
+    return !!child?.killed && error?.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
 }
