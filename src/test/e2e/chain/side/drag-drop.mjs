@@ -16,6 +16,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, st
 import { tmpdir, userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
 import { collapseAll, fresh, json, quickOpen, recorded, runIn, sampleText } from '../steps-lib.mjs';
+// namespace-after-move's and sync-namespaces' parts without a C# extension (S-namespaces runs with one)
+import { withoutCSharpSteps } from './namespaces.mjs';
 
 const ID = 'S-drag-drop';
 const DOC = 'docs/solution-explorer.md';
@@ -833,5 +835,7 @@ export default {
                 check: async ctx => ({ ok: !existsSync(ctx.at('Contoso.sln')) && read(ctx, 'Contoso.slnx') === sampleText(ctx, 'Contoso.slnx') && await firstRow(await ctx.tree()) === 'Contoso', detail: (read(ctx, 'Contoso.slnx') ?? '').slice(0, 300) }),
             }],
         },
+        // namespace-after-move.mjs and sync-namespaces.mjs without a C# extension (this side tour has none): their steps from side/namespaces.mjs
+        ...withoutCSharpSteps([`${ID}.21`, `${ID}.22`]),
     ],
 };

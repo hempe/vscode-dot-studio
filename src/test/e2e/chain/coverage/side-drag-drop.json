@@ -180,5 +180,9 @@
   "solution-filter-paths:${format}: MSBuild accepts Web.slnf (dotnet restore, no MSB5028)": [
     "step:S-drag-drop.11/msbuild-accepts-web-slnf",
     "step:S-drag-drop.19/msbuild-accepts-web-slnf"
-  ]
+  ],
+  "namespace-after-move:a warning says the references were not updated (3 files)": "step:S-drag-drop.21/warning-references-not-updated",
+  "namespace-after-move:the declarations changed (the text fallback)": "step:S-drag-drop.21/declarations-changed-text-fallback",
+  "namespace-after-move:the using of the file that uses them did not": "step:S-drag-drop.21/using-did-not-follow",
+  "sync-namespaces:without a C# extension it asks to install one": "step:S-drag-drop.22/asks-to-install"
 }
