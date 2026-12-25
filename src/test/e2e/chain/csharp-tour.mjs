@@ -14,7 +14,7 @@
 // Not a chapter itself (side/microsoft-csharp.mjs and side/open-vsx-csharp.mjs are): no lib.mjs at the top level all the same (list-ids.mjs).
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { debugOutput, fresh, json, quickOpen } from './steps-lib.mjs';
+import { csharpSettled, debugOutput, fresh, json, quickOpen } from './steps-lib.mjs';
 
 const R = () => import('../lib-refactor.mjs');
 
@@ -114,6 +114,10 @@ export function csharpTour(kind) {
                 id: `${S}.2`, title: 'After a build the Error List lists CS0168 and CS8602; the tree marks Order.cs', budget: 600,
                 tour: { do: 'Press **Ctrl+Shift+B**; run **Show Error List**.', expect: 'CS0168 (Order.cs) and CS8602 (PriceCalculator.cs); Order.cs marked in the tree.', doc: 'docs/error-list.md' },
                 run: async ctx => {
+                    // the server's own restore first: on a cold package folder (Contoso's packages not extracted yet: the side lane on Windows)
+                    // a build during it failed in NuGet.targets, "Cannot create a file when that file already exists" (two restores extracting
+                    // the same package), and wrote no Shop.Core.dll (runs 51715702485, 51752703118)
+                    if (!await csharpSettled(ctx, 300)) ctx.note('the C# server did not finish loading and restoring the solution');
                     await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
                     await ctx.win.keyboard.press('Control+Shift+b');
                     if (!await ctx.waitFor(() => existsSync(ctx.at(dll())), 420, 1000)) throw new Error('the build wrote no Shop.Core.dll');
