@@ -63,8 +63,10 @@ export default {
                 ctx.record('the-app-s-port-is-free', await ctx.waitFor(async () => await portFree(5184) && await portFree(5000), 30));
                 for (const port of [5184, 5000]) killListener(port, ctx.ws.folder);
                 await fresh(ctx);
-                for (const path of ['.vscode/launch.json', '.vscode/tasks.json']) writeFileSync(ctx.at(path), sampleText(ctx, path));
+                // the setting back first: the extension rewrites "console" of launch.json for it; then the sample's files
                 if (ctx.state.settingsBefore !== undefined) writeFileSync(ctx.at(SETTINGS), ctx.state.settingsBefore);
+                await ctx.file('.vscode/launch.json', text => /"console":\s*"integratedTerminal"/.test(text), 30);
+                for (const path of ['.vscode/launch.json', '.vscode/tasks.json']) writeFileSync(ctx.at(path), sampleText(ctx, path));
             },
             expect: [
                 ...recorded(['the-app-s-port-is-free']),
