@@ -102,7 +102,8 @@ export default {
                 ctx.record('list-item-unticked', await ctx.waitFor(async () => !await types.isChecked({ timeout: 1000 }), 10, 200));
                 await save(ctx);
                 const list = await saved(ctx, text => /^csharp_new_line_before_open_brace = methods,/m.test(text));
-                ctx.record('list-option-written', list.ok && !/csharp_new_line_before_open_brace = [^\n]*types/.test(list.text), list.text);
+                const items = (/^csharp_new_line_before_open_brace = (.*)$/m.exec(list.text)?.[1] ?? '').split(',').map(item => item.trim());
+                ctx.record('list-option-written', list.ok && !items.includes('types') && items.includes('lambdas'), list.text);
             },
             expect: recorded(['dirty-until-saved', 'writes-indent-style', 'keeps-the-rest', 'box-ticked', 'list-item-unticked', 'list-option-written']),
         },
