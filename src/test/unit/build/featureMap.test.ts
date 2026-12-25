@@ -121,7 +121,8 @@ describe('npm run affected', () => {
 
     it('a helper of the checks selects the checks of its feature', () => {
         const result = select('src/test/e2e/lib-testing.mjs');
-        expect(result.checks).toContain('src/test/e2e/check-discover-after-build.mjs');
+        expect(result.checks).toContain('src/test/e2e/check-net472-tests.mjs');
+        expect(result.chain).toContain('S-test-frameworks');
         expect(result.jest).toEqual(['src/test/unit/build/e2eAssertionCoverage.test.ts']);
     });
 
@@ -131,12 +132,12 @@ describe('npm run affected', () => {
         expect(nuget.checks).toEqual(expect.arrayContaining(['src/test/e2e/check-nuget-sources.mjs', 'src/test/e2e/check-nuget-block-updates.mjs']));
         expect(nuget.checks).not.toContain('src/test/e2e/check-drag-drop.mjs');
         // probe-big-solution.mjs uses startFeed but is no helper library (nothing imports it): not the Solution Explorer's checks
-        expect(nuget.checks).not.toContain('src/test/e2e/check-project-rename.mjs');
+        expect(nuget.checks).not.toContain('src/test/e2e/check-watchers-paths.mjs');
         expect(nuget.checks.length).toBeLessThan(checks.length / 2);
         expect(nuget.smoke).toBe(false);
         expect(nuget.unmapped).toEqual([]);
         const drag = select('src/test/e2e/lib/drag.mjs');
-        expect(drag.checks).toContain('src/test/e2e/check-drag-drop.mjs');
+        // the drag and drop checks moved into the chain (S-drag-drop); no check left uses drag.mjs
         expect(drag.checks).not.toContain('src/test/e2e/check-nuget-sources.mjs');
         expect(drag.jest).toEqual(expect.arrayContaining(['src/test/unit/build/e2eAssertionCoverage.test.ts', 'src/test/unit/e2e/lib.test.ts']));
         // through a helper library: cpm-lib.mjs uses startFeed, check-cpm-global-uninstall.mjs only imports cpm-lib.mjs's helpers
@@ -185,8 +186,7 @@ describe('npm run affected', () => {
             expect({ file, features: result.features }).toEqual({ file, features: ['solution-file-edits'] });
             expect(result.jest).toEqual(expect.arrayContaining(['src/test/unit/handlers/solutionEditor.contract.test.ts', 'src/parsers/solutionFileEditor.spec.ts']));
             expect(result.jest.length).toBeLessThan(40);
-            expect(result.checks).toContain('src/test/e2e/check-project-rename.mjs');
-            expect(result.chain).toContain('2');
+            expect(result.chain).toEqual(expect.arrayContaining(['2', 'S-drag-drop']));
             expect(result.checks.length).toBeLessThan(15);
         }
     });
