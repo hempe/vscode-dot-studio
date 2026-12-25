@@ -16,7 +16,7 @@
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput, sampleText } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput, sampleText, unstick } from '../steps-lib.mjs';
 import { browserEnv, browserStandIn } from '../helpers/p8.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
@@ -606,31 +606,31 @@ export default {
         },
         {
             id: '7.20', title: 'Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib', budget: 90,
-            tour: { do: 'Run **Terminal: Kill the Active Terminal Instance**; close the editors.', expect: 'dotnet watch and the app end; port 5184 is free; the sample as it was.', doc: 'docs/run-and-debug.md' },
+            tour: { do: 'Run **Terminal: Kill All Terminals**; close the editors.', expect: 'dotnet watch and the app end; port 5184 is free; the sample as it was.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
-                // the workbench gets the keyboard back from the browser's page (its own web contents) through a tab of the window
+                // the browser's page (its own web contents) keeps the window's keyboard focus after 7.19 (a click on a tab does not take it
+                // back): the workbench's web contents focused first, then the palette
                 await ctx.win.locator('.tabs-container .tab', { hasText: 'Index.cshtml' }).first().click({ timeout: 5000 }).catch(() => {});
+                await ctx.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => /workbench/.test(w.webContents.getURL()))?.webContents.focus()).catch(() => {});
                 await ctx.L.clearToasts(ctx.win);
-                const DBG = async what => console.log('DBG7.20', what, JSON.stringify({
-                    active: await ctx.win.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName}.${e.className}`.slice(0, 120) : null; }).catch(e => String(e)),
-                    focusedWc: await ctx.app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL()?.slice(0, 80)).catch(e => String(e)),
-                    palette: await ctx.win.locator('.quick-input-widget').isVisible().catch(() => 'err'),
-                    input: await ctx.win.locator('.quick-input-box input').first().inputValue({ timeout: 500 }).catch(() => 'n/a'),
-                    rows: await ctx.win.locator('.quick-input-list .monaco-list-row .label-name').allInnerTexts().then(r => r.slice(0, 5)).catch(() => []),
-                    tabs: await terminalTabs(ctx),
-                    modal: await ctx.win.locator('.monaco-dialog-box').count(),
-                }));
-                await DBG('before');
-                // (the panel may be closed: then the watch terminal's tab is not on the screen, and all terminals go)
-                let spying = true;
-                const spy = (async () => { while (spying) { await DBG('during'); await new Promise(r => setTimeout(r, 300)); } })();
-                await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
-                spying = false; await spy;
-                await DBG('after');
-                await ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined, 10, 250);
-                await DBG('after10s');
+                // every terminal (the panel may be closed: then the watch terminal's tab is not on the screen), and nothing else before they
+                // are gone (as 7.14); a question about it answered, not cancelled by fresh() below; once more when the app still answers
+                // (the 1.9 gate's runs: the terminals stayed and fresh() then closed only the editors)
+                const stopped = () => ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined && await ctx.win.locator('.terminal-wrapper').count() === 0, 30);
+                for (let attempt = 1; attempt <= 2; attempt++) {
+                    await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                    const question = await ctx.L.modal(ctx.win, 2);
+                    if (question) {
+                        ctx.note(`Kill All Terminals asked: ${question.text} [${question.buttons.join(', ')}]`);
+                        const go = question.buttons.find(label => /terminate|kill|yes|ok/i.test(label));
+                        if (go) await question.press(go);
+                    }
+                    if (await stopped()) break;
+                    ctx.note(`attempt ${attempt}: the app still answers on 5184; terminals ${json(await terminalTabs(ctx))}`);
+                    await ctx.win.keyboard.press('Escape');
+                    await unstick(ctx);
+                }
                 await fresh(ctx);
-                await DBG('afterfresh');
                 writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
                 rmSync(ctx.at(LIB), { recursive: true, force: true });
                 rmSync(join(ctx.ws.work, 'webapp-template'), { recursive: true, force: true });
