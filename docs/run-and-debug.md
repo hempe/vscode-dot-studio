@@ -187,6 +187,43 @@ Fast up-to-date check of Shop.Web.csproj (12 ms): building
 
 To turn it off, set `shinobi.build.fastUpToDateCheck` to `false` (see [Settings](settings.md#build)); Visual Studio's switch is *Don't call MSBuild if a project appears to be up to date*.
 
+## A single .cs file (file-based apps)
+
+Since .NET 10 a single C# file runs without a project: `dotnet run app.cs`. Packages, the SDK and MSBuild properties come from `#:` lines at its top (`#:package Humanizer@2.14.1`, `#:sdk Microsoft.NET.Sdk.Web`, `#:property LangVersion=preview`). The extension starts such a file from its editor:
+
+| | |
+|---|---|
+| **F5** | Builds the file (`dotnet build app.cs`) and starts it in the C# extension's debugger. Breakpoints in the file stop. |
+| **Ctrl+F5** | Runs `dotnet run app.cs` in a terminal of its own, without the debugger. The program can read input there. |
+
+Both are also in the editor title's Run menu (▷): **Run C# File** and **Debug C# File**. Visual Studio has nothing like it (Microsoft documents only the command line).
+
+**Which files.** A `.cs` file is started this way when both hold:
+- it is a program: a `#!` first line, a `#:` line, or statements before its first class or namespace (top-level statements);
+- no project owns it: no `.csproj`, `.fsproj` or `.vbproj` in its folder or a folder above it (up to the workspace folder), and it is not in the folder of a project of the open solution.
+
+Everywhere else, F5 and Ctrl+F5 start the startup project as before. That includes other editors and the Solution Explorer: the keys go to the file only while its editor has the focus. It works with a solution open (a `tools/report.cs` next to your projects), in a folder with no solution or project at all, and for a file opened on its own (`code app.cs`, a window without a folder).
+
+**How it runs.**
+- The program starts in the file's folder, as `dotnet run app.cs` there would.
+- Open files are saved first.
+- It builds in Debug, or in Release when the solution's configuration is Release.
+- Build errors go to the Problems panel and the Error List, and nothing starts.
+- The program and its build stay where the .NET SDK keeps file-based apps, outside your folder. MSBuild names the program for F5 (`TargetPath`); the extension does not guess the path.
+- F5 passes no arguments. For arguments run `dotnet run app.cs -- first second` in a terminal.
+- Where F5's console goes follows `shinobi.debug.console`, as for projects (see [Starting](#starting)).
+
+**What it needs.**
+- The .NET 10 SDK or later in the file's folder. A `global.json` there or above can choose an older SDK; then F5 and Ctrl+F5 start nothing and say so, naming the SDK and the `global.json`: *Running app.cs on its own needs the .NET 10 SDK or later; its folder uses the .NET SDK 8.0.134, chosen by /src/global.json.*
+- For F5, a C# extension. Either one debugs the file:
+
+| C# extension | F5 | Ctrl+F5 |
+|---|---|---|
+| Microsoft's (`ms-dotnettools.csharp`, debugger vsdbg; in Microsoft's VS Code) | Stops at breakpoints; input and output where `shinobi.debug.console` says | Runs in a terminal |
+| Open VSX (`muhammad-sammy.csharp`, debugger netcoredbg; VSCodium and other editors) | Stops at breakpoints; output in the Debug Console, without input | Runs in a terminal, with input |
+
+Ctrl+F5 needs no C# extension, only the SDK.
+
 ## Blazor WebAssembly
 
 As in Visual Studio, F5 on a Blazor WebAssembly app starts the app, opens a browser and debugs the app's code that runs in the browser: breakpoints in the `@code` of `.razor` components and in the client's `.cs` files hit, with the call stack and variables, next to the server's.

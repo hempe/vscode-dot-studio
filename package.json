@@ -77,6 +77,7 @@
     "onLanguage:slnf",
     "onLanguage:xml",
     "onLanguage:http",
+    "onLanguage:csharp",
     "onDebugResolve:coreclr",
     "onDebugResolve:dotnet-run",
     "onView:shinobi-solution-webview",
@@ -661,6 +662,18 @@
       {
         "command": "shinobi.solution.startWithoutDebugging",
         "title": "%command.shinobi.solution.startWithoutDebugging.title%",
+        "category": ".NET",
+        "icon": "$(run)"
+      },
+      {
+        "command": "shinobi.debug.debugFile",
+        "title": "%command.shinobi.debug.debugFile.title%",
+        "category": ".NET",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "shinobi.debug.runFile",
+        "title": "%command.shinobi.debug.runFile.title%",
         "category": ".NET",
         "icon": "$(run)"
       },
@@ -2265,6 +2278,18 @@
           "when": "editorLangId == csharp && !editorReadonly"
         }
       ],
+      "editor/title/run": [
+        {
+          "command": "shinobi.debug.runFile",
+          "when": "shinobi.fileBasedApp && resourceScheme == file",
+          "group": "navigation@1"
+        },
+        {
+          "command": "shinobi.debug.debugFile",
+          "when": "shinobi.fileBasedApp && resourceScheme == file",
+          "group": "navigation@2"
+        }
+      ],
       "commandPalette": [
         {
           "command": "shinobi.debug.breakWhenThrown",
@@ -2389,6 +2414,14 @@
         {
           "command": "shinobi.generateTypeScriptInterface",
           "when": "editorLangId == csharp"
+        },
+        {
+          "command": "shinobi.debug.debugFile",
+          "when": "shinobi.fileBasedApp"
+        },
+        {
+          "command": "shinobi.debug.runFile",
+          "when": "shinobi.fileBasedApp"
         },
         {
           "command": "shinobi.solutionExplorer.openFile",
@@ -3073,7 +3106,18 @@
         "command": "shinobi.solution.startWithoutDebugging",
         "key": "ctrl+f5",
         "mac": "ctrl+f5",
-        "when": "shinobi.workspaceHasDotnetFiles && !inDebugMode"
+        "when": "shinobi.workspaceHasDotnetFiles && !inDebugMode && !(shinobi.fileBasedApp && editorTextFocus)"
+      },
+      {
+        "command": "shinobi.debug.debugFile",
+        "key": "f5",
+        "when": "shinobi.fileBasedApp && editorTextFocus && !inDebugMode"
+      },
+      {
+        "command": "shinobi.debug.runFile",
+        "key": "ctrl+f5",
+        "mac": "ctrl+f5",
+        "when": "shinobi.fileBasedApp && editorTextFocus && !inDebugMode"
       },
       {
         "command": "shinobi.solution.syncWithActiveDocument",

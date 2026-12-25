@@ -164,6 +164,8 @@ export const issueReporter = feature(async ctx => {
 export const hotReload = () => import(/* webpackChunkName: "hot-reload" */ '../services/debug/hotReload/startWithHotReload');
 /** Select .NET SDK...: the solution's global.json (#176) */
 export const selectSdk = () => import(/* webpackChunkName: "select-sdk" */ '../services/build/sdk/selectSdk');
+/** F5 and Ctrl+F5 on a single .cs file, a file-based app (#170) */
+export const fileBasedApp = () => import(/* webpackChunkName: "file-based-app" */ '../services/debug/fileBasedApp/startFile');
 
 /** The NuGet services behind the manager (also the tree's "newer version" notes) */
 export const nugetManagerService = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/nugetManagerService');

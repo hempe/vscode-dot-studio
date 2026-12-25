@@ -10,6 +10,7 @@ What the Playwright checks cannot do: another operating system, Visual Studio, a
 
 ### Needs Windows or macOS
 
+- [ ] F5 and Ctrl+F5 on a single .cs file ([#170](https://github.com/hempe/vscode-dot-studio/issues/170), 1.9) on Windows and macOS, and with Microsoft's C# extension: `check-file-based-app.mjs` passes on Linux with the Open VSX debugger (netcoredbg); with Microsoft's (vsdbg, which runs only in Microsoft's VS Code) and on Windows (drive letters, `dotnet.exe`, the SDK's own folder for the build) it has not run yet. A CI dispatch of the check with `os=windows-latest` covers both
 - [ ] Entity Framework forms and EF6 (1.7) on Windows: `check-entity-framework.mjs`, `check-ef-library-startup.mjs`, `check-ef6.mjs` and `check-ef6-servers.mjs` pass on Linux and Windows (Windows run 51655558431, 2026-12-24 for the EF Core ones); still to do on Windows: an x86 `net48` project (`ef6.exe` of `tools/net45/win-x86`), and paste the form's copied command line (Copy) into a PowerShell terminal: it runs as shown, also with a path with spaces and a connection string with `'` and `$`
 
 - [ ] Manage .NET Tools (1.5) on Windows: `check-dotnet-tools.mjs` passes on Linux and Windows (Windows run 51655558431, 2026-12-24: a global install under Installed, the Restore Tools message of a manifest that is not restored, with the tool cache under the check's own `%USERPROFILE%`), and Entity Framework's Install for this Repository in `check-entity-framework.mjs`; left: after Restore Tools, the next window shows no Restore Tools message (no check reopens the window)

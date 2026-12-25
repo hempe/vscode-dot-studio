@@ -148,6 +148,7 @@ The extension activates where .NET is:
 
 - `workspaceContains` for solution and project files;
 - the language of a solution or project file opened without a folder (`sln`, our `slnf` for solution filters, VS Code's `xml` for `.slnx` and project files);
+- a C# file's editor (`onLanguage:csharp`), so F5 and Ctrl+F5 work on a single `.cs` file (a file-based app, #170) also in a folder without a solution or project, or with no folder open;
 - a `coreclr` or `dotnet-run` launch;
 - VS Code's implicit events for our commands, views, editors and task type.
 

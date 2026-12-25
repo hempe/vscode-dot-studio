@@ -180,6 +180,8 @@ The profiles are stored in a `.slnLaunch` file next to the solution, the one Vis
 
 **Blazor WebAssembly** as in Visual Studio: F5 on a standalone WebAssembly app or on a Blazor Web App's server opens a Chromium-based browser (Edge, Chrome, Brave, ...). Breakpoints in the `.razor` and `.cs` code that runs in the browser hit, with either C# extension.
 
+A single `.cs` file with no project (.NET 10's `dotnet run app.cs`): F5 in its editor debugs it, Ctrl+F5 runs it, with or without a solution open ([how](docs/run-and-debug.md#a-single-cs-file-file-based-apps)).
+
 **While stopped,** the values of the method's local variables show at the end of the lines (`count = 42`), with both C# extensions. To stop on one exception type only, VS Code's Breakpoints section takes a condition on All Exceptions ([how](docs/run-and-debug.md#break-on-specific-exceptions)).
 
 **Attach to Process** (command palette) lists the running .NET programs with their project and ports and attaches the debugger to the one you pick.

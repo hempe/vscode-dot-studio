@@ -51,5 +51,8 @@ export const debugCommands: CommandContributions<RegistryIds<typeof debugManifes
     'shinobi.solution.selectStartupProfile': () => () => selectStartupProfile(),
     'shinobi.solution.debug': () => () => startDebugWithStartupProject(),
     'shinobi.solution.startWithoutDebugging': () => () => DebugConfigService.startStartupProject(true, underWatch()),
+    // A file-based app (#170): F5 and Ctrl+F5 in its editor, the editor title's Run menu (which passes the file)
+    'shinobi.debug.debugFile': () => async (uri?: vscode.Uri) => (await features.fileBasedApp()).startFile(false, uri),
+    'shinobi.debug.runFile': () => async (uri?: vscode.Uri) => (await features.fileBasedApp()).startFile(true, uri),
     'shinobi.startupProjects.open': () => async () => (await features.startupProjectsPanel()).show(),
 };

@@ -55,6 +55,7 @@ export const lazyFeatures: string[] = [
     'services/nuget/sharedPackagesCommand.ts',
     'services/debug/attach/attachToProcess.ts',
     'services/debug/hotReload/startWithHotReload.ts',
+    'services/debug/fileBasedApp/startFile.ts',
     'webview/providers/ExceptionSettingsPanel.ts',
     'services/debug/exceptionSettings/exceptionSettingsCommands.ts',
     'services/debug/exceptionSettings/exceptionCatalog.ts',

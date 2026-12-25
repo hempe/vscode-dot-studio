@@ -421,7 +421,7 @@
       "$comment": "Startup project, launch configurations and starting (F5, Ctrl+F5, Start New Instance, dotnet watch); the debugger's own tools (attach, exception settings, inline values) are debug-tools",
       "files": [
         "src/services/debug/*.ts",
-        "src/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
+        "src/services/debug/{aspire,blazor,devCert,fileBasedApp,hotReload,launch,run,startupProfiles}/**",
         "src/webview/startup-view/**",
         "src/webview/providers/StartupProjectsPanel.ts",
         "src/types/startupProjects.ts",
@@ -431,7 +431,7 @@
       ],
       "jest": [
         "src/test/unit/services/debug/*.test.ts",
-        "src/test/unit/services/debug/{aspire,blazor,devCert,hotReload,launch,run,startupProfiles}/**",
+        "src/test/unit/services/debug/{aspire,blazor,devCert,fileBasedApp,hotReload,launch,run,startupProfiles}/**",
         "src/test/unit/webview/startup-view/**",
         "src/test/unit/webview/providers/StartupProjectsPanel.test.ts",
         "src/test/unit/activation/contributions.test.ts",
@@ -447,6 +447,7 @@
         "src/test/e2e/check-dotnet-watch.mjs",
         "src/test/e2e/check-netcoredbg-exec.mjs",
         "src/test/e2e/check-f5-web-profile.mjs",
+        "src/test/e2e/check-file-based-app.mjs",
         "src/test/e2e/check-startup-profiles.mjs",
         "src/test/e2e/check-startup-projects-tab.mjs",
         "src/test/e2e/check-status-bar-startup.mjs",

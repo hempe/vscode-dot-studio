@@ -1684,6 +1684,36 @@
         "fast-up-to-date:with the setting off F5 builds and the check says nothing"
       ]
     },
+    "file-based-app": {
+      "file": "src/test/e2e/check-file-based-app.mjs",
+      "ids": [
+        "file-based-app:${which}: the editor title's Run menu offers Run C# File for hello.cs",
+        "file-based-app:${which}: F5 in hello.cs stops at its breakpoint",
+        "file-based-app:${which}: after Continue the program ran on, under the debugger",
+        "file-based-app:${which}: in the file's folder",
+        "file-based-app:${which}: and the session ends with the program",
+        "file-based-app:${which}: Ctrl+F5 runs hello.cs without the debugger",
+        "file-based-app:${which}: in the file's folder too",
+        "file-based-app:${which}: and starts no debug session",
+        "file-based-app:${which}: with global.json on SDK ${old}, F5 says hello.cs needs the .NET 10 SDK, with the SDK and the global.json",
+        "file-based-app:${which}: and starts nothing",
+        "file-based-app:the file alone (as `code single.cs` opens it): Run C# File",
+        "file-based-app:Ctrl+F5 runs it in its folder",
+        "file-based-app:${which}: the cursor is on count++; (line 5)",
+        "file-based-app:${which}: F5 there stops at its breakpoint",
+        "file-based-app:${which}: and runs on under the debugger, in its folder",
+        "file-based-app:tools/report.cs (no project): Run C# File",
+        "file-based-app:Order.cs (a class of Shop.Core): no Run C# File",
+        "file-based-app:back in report.cs: Run C# File again",
+        "file-based-app:Shop.Web's Program.cs (top-level statements in a project): no Run C# File",
+        "file-based-app:report.cs once more before Ctrl+F5",
+        "file-based-app:Ctrl+F5 in report.cs runs report.cs, not the startup project",
+        "file-based-app:in its own folder",
+        "file-based-app:and starts no debug session",
+        "file-based-app:F5 on a file that does not build says so and starts nothing",
+        "file-based-app:and the Problems panel lists its syntax error"
+      ]
+    },
     "file-nesting": {
       "file": "src/test/e2e/check-file-nesting.mjs",
       "ids": [

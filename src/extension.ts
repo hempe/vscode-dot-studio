@@ -38,6 +38,7 @@ import { dotnetFound } from './services/shared/dotnetPresence';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
+import { registerFileBasedAppContext } from './services/debug/fileBasedApp/fileBasedAppContext';
 import { ExceptionBreakpoints } from './services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import { EditorConfigHint } from './services/code/editorConfigHint';
 import { initAspireHints, showMissingCliAfterFailedBuild } from './services/debug/aspire/aspireHints';
@@ -102,6 +103,8 @@ export function activate(context: vscode.ExtensionContext) {
     registerNetcoredbgCheck(context);
     initDevCertCheck(context);
     registerInlineValues(context);
+    // F5 and Ctrl+F5 in the editor of a file-based app (a .cs file of no project, #170) start that file
+    registerFileBasedAppContext(context, () => SolutionService.getActiveSolution()?.projects.keys() ?? [], listener => SolutionService.onDidChangeActiveSolution(listener));
     // Exception Settings: applied to every .NET debug session; the window loads on first use (features.exceptionSettings)
     ExceptionBreakpoints.register(context);
     // .http files and Endpoints Explorer: their code loads with the first .http file or when the view opens (import() in entry.ts)

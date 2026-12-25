@@ -18,4 +18,6 @@ export const debugManifest = {
     'shinobi.debug.dontBreakOnType': { title: 'Don\'t Break on This Exception Type', category: '.NET' },
     'shinobi.solution.debug': { title: 'Start Debugging', icon: '$(debug-start)' },
     'shinobi.solution.startWithoutDebugging': { title: 'Start Without Debugging', category: '.NET', icon: '$(run)' },
+    'shinobi.debug.debugFile': { title: 'Debug C# File', category: '.NET', icon: '$(debug-alt)' },
+    'shinobi.debug.runFile': { title: 'Run C# File', category: '.NET', icon: '$(run)' },
 } as const satisfies CommandManifest;
