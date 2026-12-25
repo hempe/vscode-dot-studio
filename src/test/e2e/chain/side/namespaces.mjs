@@ -572,7 +572,9 @@ const syncOffStep = {
         const probe = await syncWhenLoaded(ctx, tree, 'Probe', summary => /Synced namespaces/.test(summary));
         ctx.record('the-server-has-loaded-the-projects', /Synced namespaces in 1 of 1 files/.test(probe?.summary ?? ''), probe?.summary);
         await L.clearToasts(win);
-        const result = await sync(ctx, tree, 'Billing');
+        // Billing's files were written with this step: the server may have the probe and not them yet ("offered no fix" for both, as
+        // while it loads): again until it answers otherwise (an answer without a fix changes no file)
+        const result = await syncWhenLoaded(ctx, tree, 'Billing', summary => !/offered no fix/.test(summary));
         ctx.record('without-ide0130-in-editorconfig-the-2', /Synced namespaces in 2 of 3 files/.test(result.summary), result.summary);
         ctx.record('and-the-summary-does-not-ask', !/IDE0130/.test(result.summary), result.summary);
         const invoice = await ctx.file('src/Shop.Core/Billing/Invoice.cs', /^namespace Shop\.Core\.Billing;/m, 30);
