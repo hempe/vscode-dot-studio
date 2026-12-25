@@ -53,7 +53,6 @@
   "check-finding-solutions.mjs": 7,
   "check-global-json.mjs": 4,
   "check-grpc.mjs": 12,
-  "check-openapi.mjs": 8,
   "check-http-client.mjs": 3,
   "check-include-prerelease.mjs": 3,
   "check-language-server-follows.mjs": 8,

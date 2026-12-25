@@ -11,7 +11,8 @@
     "windowsLaneWall and the Windows step minutes of the main chapters and side tours: run 51705131348 (commit 85b1fc48).",
     "P8's side tours and chapter 7 with its parts b-e: Linux step minutes of P8's run 82f53931 (the vsdbg tours did not run there).",
     "Chapters 3 and 10 with P3's parts and S-configurations: Linux b508c9bd / 5f3807cb, Windows run 51709236308 (P3's own dispatch).",
-    "Chapters 3 and 10 with P3's parts and S-configurations: Windows step minutes of run 51719489300 (6837d2ff)."
+    "Chapters 3 and 10 with P3's parts and S-configurations: Windows step minutes of run 51719489300 (6837d2ff).",
+    "P9 side tours: Windows step minutes of run 51722674491 (12.8 min in all)."
   ],
   "start": {
     "name": "start",
@@ -215,7 +216,14 @@
       "S-debug-console-open-vsx": 1.7,
       "S-exceptions-netcoredbg": 5.4,
       "S-exceptions-chinese": 0.1,
-      "S-configurations": 12.3
+      "S-configurations": 12.3,
+      "S-endpoints": 1.8,
+      "S-grpc": 4.2,
+      "S-http-no-dotnet": 0.1,
+      "S-http-no-solution": 0.1,
+      "S-openapi": 1.1,
+      "S-service-references": 1.3,
+      "S-service-reference-config": 2.6
     },
     "windowsLaneWall": {
       "3-10": 6.9,
