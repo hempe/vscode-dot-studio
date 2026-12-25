@@ -185,5 +185,7 @@ export const addPackage = () => import(/* webpackChunkName: "nuget" */ '../servi
 export const projectFileNuGet = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/projectFileNuGet');
 /** The .resx editor */
 export const resxEditor = () => import(/* webpackChunkName: "resx-editor" */ '../webview/providers/ResxEditorProvider');
+/** The EditorConfig designer (.editorconfig) */
+export const editorConfigEditor = () => import(/* webpackChunkName: "editorconfig-editor" */ '../webview/providers/EditorConfigEditorProvider');
 /** The Test Explorer (loaded right after the activation in a .NET workspace, off the activation's path) */
 export const testing = () => import(/* webpackChunkName: "testing" */ '../services/testing/testExplorerFeature');

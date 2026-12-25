@@ -244,6 +244,7 @@
   "configuration.4.title": "Code Cleanup",
   "configuration.5.title": "Tests",
   "configuration.6.title": "NuGet",
+  "customEditor.shinobi.editorConfigEditor.displayName": "EditorConfig Designer",
   "customEditor.shinobi.nugetPackageManager.displayName": "NuGet Package Manager",
   "customEditor.shinobi.resxEditor.displayName": "Resource Editor (.resx)",
   "debugger.dotnet-run.label": ".NET (start without debugging)",

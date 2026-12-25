@@ -77,6 +77,8 @@ const logger = loggerFn('Extensions');
 
 // The resource editor's view type (package.json), here so that registering it does not need its code
 const RESX_EDITOR_VIEW_TYPE = 'shinobi.resxEditor';
+// The EditorConfig designer's view type (package.json)
+const EDITORCONFIG_EDITOR_VIEW_TYPE = 'shinobi.editorConfigEditor';
 // The kinds of the refactorings' code actions (Refactorings.metadata in the refactoring chunk)
 const REFACTORING_METADATA: vscode.CodeActionProviderMetadata = {
     providedCodeActionKinds: [vscode.CodeActionKind.RefactorExtract, vscode.CodeActionKind.RefactorRewrite, vscode.CodeActionKind.RefactorMove],
@@ -276,6 +278,13 @@ export function activate(context: vscode.ExtensionContext) {
             resolveCustomTextEditor: async (document, panel) => {
                 const { ResxEditorProvider } = await features.resxEditor();
                 return new ResxEditorProvider(context.extensionUri).resolveCustomTextEditor(document, panel);
+            },
+        }),
+        // .editorconfig files open in the EditorConfig designer, as in Visual Studio (Reopen Editor With... > Text Editor for the text)
+        vscode.window.registerCustomEditorProvider(EDITORCONFIG_EDITOR_VIEW_TYPE, {
+            resolveCustomTextEditor: async (document, panel) => {
+                const { EditorConfigEditorProvider } = await features.editorConfigEditor();
+                return new EditorConfigEditorProvider(context.extensionUri).resolveCustomTextEditor(document, panel);
             },
         })
     );

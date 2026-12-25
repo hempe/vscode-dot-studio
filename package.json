@@ -485,6 +485,16 @@
             "filenamePattern": "*.resx"
           }
         ]
+      },
+      {
+        "viewType": "shinobi.editorConfigEditor",
+        "displayName": "%customEditor.shinobi.editorConfigEditor.displayName%",
+        "priority": "default",
+        "selector": [
+          {
+            "filenamePattern": ".editorconfig"
+          }
+        ]
       }
     ],
     "commands": [
