@@ -29,7 +29,6 @@
   "check-error-list-live-open-vsx.mjs": "not migrated in 1.9 (P3)",
   "check-error-list-live-tasks.mjs": "not migrated in 1.9 (P3)",
   "check-error-list-live.mjs": "not migrated in 1.9 (P3)",
-  "check-error-list.mjs": "not migrated in 1.9 (P3): all 48 IDs mapped; 3.29/row-menu (the Error List row menu) still fails on Windows after the P3 fix (CI 51729166862)",
   "check-external-wwwroot.mjs": "not migrated in 1.9 (P3)",
   "check-failed-evaluation.mjs": "not migrated in 1.9 (P3)",
   "check-file-properties-more.mjs": "not migrated in 1.9 (P6, P12): its two Chinese IDs need a step in S-chinese (F4 on Labels.resx)",
