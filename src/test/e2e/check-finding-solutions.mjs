@@ -5,6 +5,8 @@
 // - #142: projects only in subfolders and no solution anywhere: the temporary solution with them; an empty folder: no notification
 // - two solutions: the pick "Multiple Solution Files Found"; the choice is remembered at the next start of the same workspace; .NET: Open
 //   Solution... switches to the other, and its Browse... opens a solution outside the folder
+// - #212: two solutions, Escape on the pick: the empty state; a changed project or solution file does not bring the pick back; a new
+//   solution file in the folder asks again
 // - .NET: Create New Project... in an open folder without a solution (both layouts: a solution folder with the project folder in it, and
 //   "Place solution and project in the same directory") opens the new solution in this window (no "No solution found" notification
 //   since #142; the first from the empty state's button); in an empty window it opens the new solution's folder
@@ -178,6 +180,37 @@ await part('two solutions: the pick, remembered, Open Solution... and Browse...'
             check('Browse... opens a solution outside the folder (Gamma)', await waitForRoot(win, 'Gamma'));
         } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
     }
+});
+
+// #212: Escape on the pick left the tree empty (right), but the pick came back whenever a project or solution file changed
+await part('two solutions: Escape on the pick, not asked again on a refresh', async () => {
+    const ws = workspace('escape');
+    project(ws.folder, 'Alpha');
+    project(ws.folder, 'Beta');
+    slnx(ws.folder, 'Alpha.slnx', ['Alpha/Alpha.csproj']);
+    slnx(ws.folder, 'Beta.slnx', ['Beta/Beta.csproj']);
+    const { app, win } = await launch(ws);
+    try {
+        const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
+        await tab.waitFor({ timeout: 30000 });
+        const listed = async () => (await quickItems(win)).some(i => /Beta\.slnx/.test(i));
+        if (!await until(listed, 15) && (await tab.getAttribute('aria-expanded')) !== 'true') await tab.click();
+        check('two solutions: the pick shows', await until(listed, 30));
+        await win.keyboard.press('Escape');
+        check('Escape: the Solution Explorer shows its empty state', !!await emptySolutionExplorer(win));
+        // a project file and a solution file change: the tree refreshes; the pick must not come back
+        writeFileSync(join(ws.folder, 'Alpha/Alpha.csproj'), readFileSync(join(ws.folder, 'Alpha/Alpha.csproj'), 'utf8').replace('</Project>', '<!-- changed -->\n</Project>'));
+        slnx(ws.folder, 'Beta.slnx', ['Beta/Beta.csproj', 'Alpha/Alpha.csproj']);
+        const back = await until(() => win.locator('.quick-input-widget').isVisible(), 10);
+        check('a changed project or solution file does not bring the pick back', !back, JSON.stringify(await quickItems(win)));
+        if (back) await win.keyboard.press('Escape');
+        // a third solution appears: asked again, with it
+        slnx(ws.folder, 'Gamma.slnx', ['Alpha/Alpha.csproj']);
+        const again = await until(async () => (await quickItems(win)).some(i => /^Gamma\.slnx/.test(i)), 30);
+        check('a new solution file in the folder: asked again, with it', again, JSON.stringify(await quickItems(win)));
+        if (again) await pickQuick(win, /^Gamma\.slnx/);
+        check('picking Gamma opens it', await waitForRoot(win, 'Gamma'));
+    } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
 
 /** Creates a solution with the wizard of .NET: Create New Project... (Console App); `sameDirectory` ticks the layout box. Returns the location shown */

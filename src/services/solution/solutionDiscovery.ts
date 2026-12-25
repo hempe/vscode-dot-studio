@@ -18,11 +18,17 @@ const SELECTED_KEY = 'shinobi.solution.selected';
 export class SolutionDiscovery {
     private static state: vscode.Memento | undefined;
     private static globalState: vscode.Memento | undefined;
+    /**
+     * The solutions offered when the pick was closed without a choice (#212): not asked again for the same ones in this window (each
+     * tree refresh discovers again), only when the solution files change or with Open Solution...
+     */
+    private static dismissed: string | undefined;
 
     /** Workspace state, where the chosen solution is remembered; global state, where a file opened without a folder waits for its window */
     static initialize(state: vscode.Memento, globalState?: vscode.Memento): void {
         this.state = state;
         this.globalState = globalState;
+        this.dismissed = undefined;
     }
 
     /**
@@ -135,7 +141,8 @@ export class SolutionDiscovery {
 
     /**
      * The solution to open: the one chosen before (from several, or with Open Solution...) while it exists, else the solutions directly
-     * in the opened folders (all folders of a multi-root workspace): one opens, several are asked for once and remembered. Solutions in
+     * in the opened folders (all folders of a multi-root workspace): one opens, several are asked for once and remembered (the pick closed
+     * without a choice: not asked again until the solution files change, #212). Solutions in
      * subfolders do not count (#142); `onNone` runs when no folder has one directly in it.
      */
     static async discoverAndSelectSolution(workspaceRoots: string | readonly string[], onNone: () => void = () => undefined): Promise<string | null> {
@@ -152,9 +159,15 @@ export class SolutionDiscovery {
         if (found.length === 1) {
             return found[0];
         }
+        const offered = found.join('\n');
+        if (offered === this.dismissed) {
+            return null;
+        }
         const selected = await this.selectSolution(found);
         if (selected) {
             await this.remember(selected);
+        } else {
+            this.dismissed = offered;
         }
         return selected;
     }

@@ -2,10 +2,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const ui = { picks: 0 };
+const ui = { picks: 0, escape: false };
 jest.mock('vscode', () => ({
     window: {
-        showQuickPick: async (items: any[]) => { ui.picks++; return items[1]; },
+        showQuickPick: async (items: any[]) => { ui.picks++; return ui.escape ? undefined : items[1]; },
     },
 }), { virtual: true });
 
@@ -97,6 +97,7 @@ describe('SolutionDiscovery.discoverAndSelectSolution', () => {
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'discovery-')));
         state.clear();
         ui.picks = 0;
+        ui.escape = false;
         SolutionDiscovery.initialize({ get: (key: string) => state.get(key), update: async (key: string, value: unknown) => { state.set(key, value); } } as any);
     });
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -108,6 +109,23 @@ describe('SolutionDiscovery.discoverAndSelectSolution', () => {
         expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBe(b);
         expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBe(b);
         expect(ui.picks).toBe(1);
+    });
+
+    // #212: closed with Escape, the pick came back at every refresh of the tree (a project or solution file changed)
+    it('does not ask again after the pick was closed, until the solution files change', async () => {
+        touch('A.sln');
+        const b = touch('B.slnx');
+        ui.escape = true;
+
+        expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBeNull();
+        expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBeNull();
+        expect(ui.picks).toBe(1);
+
+        // another solution file: asked again
+        touch('C.sln');
+        ui.escape = false;
+        expect(await SolutionDiscovery.discoverAndSelectSolution(root)).toBe(b);
+        expect(ui.picks).toBe(2);
     });
 
     // #142: the user opened a folder, not one of the solutions below it

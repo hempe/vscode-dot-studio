@@ -277,6 +277,8 @@ The markers come from the same place as the Error List's entries: the last build
 
 The extension opens the solution of the folder you opened: a `.sln` or `.slnx` directly in it. With several there, you pick one, and the choice is remembered for the workspace.
 
+Close the pick without choosing and the Solution Explorer stays empty: it does not ask again until a solution file is added or removed there, or you use **Open Solution...**.
+
 A folder whose solutions are all in its subfolders (a repository root with `src/App.sln`, or several solutions side by side) opens as a plain folder: no solution opens, nothing is asked, and the Solution Explorer shows **Open Solution...** and **Create New Project...**. The solution you open from there is the one that opens next time.
 
 Such a folder still counts as a .NET folder: the Error List, the Endpoints Explorer and the extension's Ctrl+F5 are on (in a folder with neither solutions nor projects they are not).
