@@ -32,6 +32,13 @@ import {
 } from './lib.mjs';
 import { testingView } from './lib-testing.mjs';
 
+// The samples read /proc (memory, processes, file descriptors, inotify watches): Linux only. Windows CI ran it and failed on
+// D:\proc\meminfo (run 51750909277); the leaks it looks for are in the extension's own code, the same on every system
+if (process.platform !== 'linux') {
+    console.log(`SKIP  a developer's day: its samples read /proc, which ${process.platform} does not have (Linux only)`);
+    process.exit(0);
+}
+
 const LONG = process.env.LONG === '1';
 const minutes = Number(process.env.LONG_DAY_MINUTES || (LONG ? 90 : 10));
 const sampleSeconds = Number(process.env.LONG_DAY_SAMPLE || (LONG ? 300 : 60));
