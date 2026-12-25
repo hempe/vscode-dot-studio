@@ -611,9 +611,30 @@ export default {
                 // the workbench gets the keyboard back from the browser's page (its own web contents) through a tab of the window
                 await ctx.win.locator('.tabs-container .tab', { hasText: 'Index.cshtml' }).first().click({ timeout: 5000 }).catch(() => {});
                 await ctx.L.clearToasts(ctx.win);
+                const DBG = async what => console.log('DBG7.20', what, JSON.stringify({
+                    active: await ctx.win.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName}.${e.className}`.slice(0, 120) : null; }).catch(e => String(e)),
+                    focusedWc: await ctx.app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL()?.slice(0, 80)).catch(e => String(e)),
+                    palette: await ctx.win.locator('.quick-input-widget').isVisible().catch(() => 'err'),
+                    input: await ctx.win.locator('.quick-input-box input').first().inputValue({ timeout: 500 }).catch(() => 'n/a'),
+                    rows: await ctx.win.locator('.quick-input-list .monaco-list-row .label-name').allInnerTexts().then(r => r.slice(0, 5)).catch(() => []),
+                    tabs: await terminalTabs(ctx),
+                    modal: await ctx.win.locator('.monaco-dialog-box').count(),
+                }));
+                await DBG('before');
+                await ctx.win.keyboard.press('Control+Shift+p');
+                await ctx.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+                await DBG('palette');
+                await ctx.win.keyboard.type('Terminal: Kill All Terminals');
+                await ctx.waitFor(async () => (await ctx.win.locator('.quick-input-list .monaco-list-row').count()) > 0, 5, 200);
+                await DBG('typed');
+                await ctx.win.keyboard.press('Escape');
                 // (the panel may be closed: then the watch terminal's tab is not on the screen, and all terminals go)
                 await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                await DBG('after');
+                await ctx.waitFor(async () => (await terminalTabs(ctx)).length === 0, 10, 250);
+                await DBG('after10s');
                 await fresh(ctx);
+                await DBG('afterfresh');
                 writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
                 rmSync(ctx.at(LIB), { recursive: true, force: true });
                 rmSync(join(ctx.ws.work, 'webapp-template'), { recursive: true, force: true });
