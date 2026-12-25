@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fresh, json, recorded } from '../steps-lib.mjs';
 import { alive, debugConsoleText, runOutside } from './p8.mjs';
-import { netcoredbgExecStep } from './p8-netcoredbg.mjs';
+import { netcoredbgExecStep, netcoredbgMacStep } from './p8-netcoredbg.mjs';
 
 const BREAKPOINT_LINE = 28;
 const PROJECT = 'Hello';
@@ -360,7 +360,7 @@ export function debugConsoleTour(kind) {
                 expect: recorded(['changing-the-setting-rewrites-console-internalconsole', ...START_SLUGS, 'internalconsole-the-app-s-output-is', 'internalconsole-the-app-s-input-is',
                     'internalconsole-console-readline-gets-nothing-null']),
             },
-            ...(kind === 'open-vsx' ? [netcoredbgExecStep(s(10))] : []),
+            ...(kind === 'open-vsx' ? [netcoredbgExecStep(s(10)), netcoredbgMacStep(s(11))] : []),
         ],
     };
 }

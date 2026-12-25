@@ -464,11 +464,13 @@ export default {
         },
         {
             id: '7.14', title: 'Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample', budget: 90,
-            tour: { do: 'Run **Terminal: Kill the Active Terminal Instance**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
+            tour: { do: 'Run **Terminal: Kill All Terminals**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 await ctx.L.clearToasts(ctx.win);
-                await ctx.win.locator('.terminal-tabs-entry').filter({ hasText: 'Shop.Web (watch)' }).first().click().catch(() => {});
-                await ctx.L.runCommand(ctx.win, 'Terminal: Kill the Active Terminal Instance');
+                // every terminal (the watch terminal's tab may not be on the screen), and nothing typed before they are gone: a terminal
+                // that closes gives the focus back to the editor, and the next command's keys went into Index.cshtml (Windows CI run 51695117754)
+                await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                await ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined && await ctx.win.locator('.terminal-wrapper').count() === 0, 30);
                 await fresh(ctx);
                 writeFileSync(ctx.at(INDEX), sampleFile(ctx, INDEX));
             },
@@ -762,7 +764,12 @@ export default {
             id: '7.22', title: 'Clean-up: System.ArgumentNullException unticked again (the choice is kept for the workspace), the search empty', budget: 60,
             tour: { do: '(untick **System.ArgumentNullException**, empty **Search**, close the tab)', expect: 'No exception type is checked.' },
             run: async ctx => {
-                const frame = ctx.state.exceptions ?? await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+                // the tab of 7.21 (gone after a reset: a failed step's reset closes the editors, and its frame with them; Windows CI run 51695117754)
+                let frame = ctx.state.exceptions;
+                if (!frame || await frame.locator('body').count().catch(() => -1) < 1) {
+                    await ctx.L.runCommand(ctx.win, '.NET: Exception Settings');
+                    frame = await ctx.L.findFrame(ctx.win, /Common Language Runtime Exceptions/, 30);
+                }
                 ctx.state.exceptions = frame;
                 const box = frame.getByLabel(`${ARGUMENT_NULL}: Break When Thrown`, { exact: true });
                 if (await box.count() === 0) await frame.getByLabel('Search', { exact: true }).fill('Argument');

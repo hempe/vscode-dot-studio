@@ -1,8 +1,8 @@
 {
-  "exception-settings:Chinese: the Solution Explorer shows its rows": "step:chinese-the-solution-explorer-shows-its",
-  "exception-settings:Chinese: Ctrl+Alt+E opens the tab with its Chinese texts": "step:chinese-ctrl-alt-e-opens-the",
-  "exception-settings:Chinese: the column headers": "step:chinese-the-column-headers",
-  "exception-settings:Chinese: the tab's title": "step:chinese-the-tab-s-title",
-  "exception-settings:Chinese: the buttons": "step:chinese-the-buttons",
-  "exception-settings:Chinese: the row's context menu": "step:chinese-the-row-s-context-menu"
+  "exception-settings:Chinese: the Solution Explorer shows its rows": "step:S-exceptions-chinese.1/chinese-the-solution-explorer-shows-its",
+  "exception-settings:Chinese: Ctrl+Alt+E opens the tab with its Chinese texts": "step:S-exceptions-chinese.1/chinese-ctrl-alt-e-opens-the",
+  "exception-settings:Chinese: the column headers": "step:S-exceptions-chinese.1/chinese-the-column-headers",
+  "exception-settings:Chinese: the tab's title": "step:S-exceptions-chinese.1/chinese-the-tab-s-title",
+  "exception-settings:Chinese: the buttons": "step:S-exceptions-chinese.1/chinese-the-buttons",
+  "exception-settings:Chinese: the row's context menu": "step:S-exceptions-chinese.1/chinese-the-row-s-context-menu"
 }

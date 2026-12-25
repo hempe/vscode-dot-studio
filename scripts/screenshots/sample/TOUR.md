@@ -438,7 +438,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: A terminal "Shop.Web (watch)" with the flame icon; the app answers on its http profile's port 5184; after the save the terminal says the change was applied and the page shows the new line, without a restart.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md), image: [hot-reload.gif](../../../docs/images/hot-reload.gif)
 - **7.14** Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample
-  - Do: Run **Terminal: Kill the Active Terminal Instance**.
+  - Do: Run **Terminal: Kill All Terminals**.
   - Expect: dotnet watch and the app end; port 5184 is free.
   - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
 - **7.18** Shop.Web with dotnet watch again, its page in VS Code's browser beside Index.cshtml (the site's hotreload image)
@@ -1001,6 +1001,88 @@ Each starts in a folder of its own (not this one).
   - Expect: The Test Coverage view lists Calculator.cs with its percentage; Add, Subtract and Multiply covered, Divide missed.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage), image: [coverage.png](../../../site/assets/images/coverage.png)
 
+### Where the console goes, with Microsoft's debugger (vsdbg) (S-debug-console)
+
+<a id="s-debug-console"></a>Starts from the fixture `fixture:debug-console`. Leaves: Hello, nothing running, shinobi.debug.console internalConsole.
+
+- **S-debug-console.1** Hello the startup project: launch.json's Startup configuration has "console": "integratedTerminal"; a breakpoint in its loop
+  - Do: Right-click **Hello** > **Set as Startup Project**; open **Program.cs**, **F9** on the `// breakpoint` line.
+  - Expect: launch.json's Startup configuration has "console": "integratedTerminal"; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.2** integratedTerminal (the default): F5 stops at the breakpoint; the output is in a VS Code terminal; Stop ends it
+  - Do: Press **F5**; look at the Variables view and the terminal (or the Debug Console); **Debug: Stop**.
+  - Expect: The debugger stops at the breakpoint (counter in Variables); HELLO-CONSOLE-MARKER in a VS Code terminal; Stop ends the app.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.3** externalTerminal: the setting rewrites launch.json; F5: the output is in no VS Code terminal
+  - Do: Set **shinobi.debug.console** to **externalTerminal**; **Terminal: Kill All Terminals**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "externalTerminal"; the marker is in no VS Code terminal (an external one has the app).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.4** externalTerminal on Linux: VS Code started terminal.external.linuxExec
+  - Do: (the external terminal stand-in's log)
+  - Expect: It was called with bash -c and vsdbg's launcher.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.5** externalTerminal on Windows: the app has a console window of its own, no shell on it, input not redirected
+  - Do: (started.json of the externalTerminal run, the process table)
+  - Expect: GetConsoleWindow is not 0; no pwsh, cmd or bash on the app's console; input and output not redirected.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.6** externalTerminal with Ctrl+F5, Debug > Start New Instance and a startup profile: Hello starts each way, the output in no VS Code terminal
+  - Do: Press **Ctrl+F5**, then **Debug** > **Start New Instance** on Hello, then select the startup profile "Hello only" and **F5**; stop each.
+  - Expect: Each start runs Hello (the debugged ones stop at the breakpoint, Ctrl+F5 does not); the marker is in no VS Code terminal.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.7** The three ways on Linux: the external terminal is started each time
+  - Do: (the external terminal stand-in's log)
+  - Expect: One call per start.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.8** The three ways on Windows: the app has a console window of its own each time
+  - Do: (started.json of each start)
+  - Expect: GetConsoleWindow is not 0.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console.9** internalConsole: the output in the Debug Console, the input redirected, Console.ReadLine gets nothing
+  - Do: Set **shinobi.debug.console** to **internalConsole**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "internalConsole"; HELLO-CONSOLE-MARKER in the Debug Console; ReadLine returns null or keeps waiting.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
+### Where the console goes, with the Open VSX debugger (netcoredbg) (S-debug-console-open-vsx)
+
+<a id="s-debug-console-open-vsx"></a>Starts from the fixture `fixture:debug-console`. Leaves: Hello, nothing running, shinobi.debug.console internalConsole.
+
+- **S-debug-console-open-vsx.1** Hello the startup project: launch.json's Startup configuration has "console": "integratedTerminal"; a breakpoint in its loop
+  - Do: Right-click **Hello** > **Set as Startup Project**; open **Program.cs**, **F9** on the `// breakpoint` line.
+  - Expect: launch.json's Startup configuration has "console": "integratedTerminal"; the breakpoint is set.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.2** integratedTerminal (the default): F5 stops at the breakpoint; netcoredbg puts the output in the Debug Console; Stop ends it
+  - Do: Press **F5**; look at the Variables view and the terminal (or the Debug Console); **Debug: Stop**.
+  - Expect: The debugger stops at the breakpoint; HELLO-CONSOLE-MARKER in the Debug Console (netcoredbg ignores "console"), input and output redirected; Stop ends the app.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.3** externalTerminal: the setting rewrites launch.json; F5: the output is in no VS Code terminal
+  - Do: Set **shinobi.debug.console** to **externalTerminal**; **Terminal: Kill All Terminals**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "externalTerminal"; the marker is in no VS Code terminal but in the Debug Console (netcoredbg).
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.4** externalTerminal on Linux: netcoredbg starts no external terminal
+  - Do: (the external terminal stand-in's log)
+  - Expect: It was never called.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.6** externalTerminal with Ctrl+F5, Debug > Start New Instance and a startup profile: Hello starts each way, the output in no VS Code terminal
+  - Do: Press **Ctrl+F5**, then **Debug** > **Start New Instance** on Hello, then select the startup profile "Hello only" and **F5**; stop each.
+  - Expect: Each start runs Hello (the debugged ones stop at the breakpoint, Ctrl+F5 does not); the marker is in no VS Code terminal.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.7** The three ways on Linux: netcoredbg starts no external terminal
+  - Do: (the external terminal stand-in's log)
+  - Expect: No call.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.9** internalConsole: the output in the Debug Console, the input redirected, Console.ReadLine gets nothing
+  - Do: Set **shinobi.debug.console** to **internalConsole**; **F5**; **Debug: Stop**.
+  - Expect: launch.json says "internalConsole"; HELLO-CONSOLE-MARKER in the Debug Console; ReadLine returns null or keeps waiting.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-debug-console-open-vsx.10** #192: netcoredbg without the execute permission (a copy of the extension, in a VS Code of its own): the message, Fix It, F5 starts the app
+  - Do: Start VS Code with a copy of the Open VSX C# extension whose netcoredbg is not executable; click **Fix It**; press **F5**.
+  - Expect: At the activation: "... (netcoredbg) is not executable", naming the file, with Fix It and Learn More; Fix It makes only that file executable and says so; F5 starts the app.
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+- **S-debug-console-open-vsx.11** #192 on macOS: the installed netcoredbg lacks the execute permission; after Fix It the message says F5 may still start nothing
+  - Do: (the step before, on macOS)
+  - Expect: The message names Microsoft's C# extension and does not say "Start debugging again".
+  - docs: [troubleshooting.md](../../../docs/troubleshooting.md)
+
 ### Entity Framework 6 (S-ef6)
 
 <a id="s-ef6"></a>Starts from a copy of `src/__fixtures__/entity-framework-6` in a folder named `Shop6`. Leaves: Shop6 built, no migrations.
@@ -1013,6 +1095,91 @@ Each starts in a folder of its own (not this one).
   - Do: Expand **Shop6**; right-click **Shop.Ef6** > **Entity Framework** > **Enable Migrations...**.
   - Expect: The form finds Shop.Ef6.ShopContext; the command line runs `dotnet exec ... ef6.dll migrations enable` of the EntityFramework package.
   - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6), image: [entity-framework-6-enable-migrations.png](../../../docs/images/entity-framework-6-enable-migrations.png)
+
+### Exception Settings in Chinese (S-exceptions-chinese)
+
+<a id="s-exceptions-chinese"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app in Chinese, the tab closed.
+
+- **S-exceptions-chinese.1** Ctrl+Alt+E opens the tab with its Chinese texts; the row's context menu in Chinese
+  - Do: In VS Code in Chinese press **Ctrl+Alt+E**; right-click **System.InvalidOperationException**.
+  - Expect: The tab, its columns and buttons in Chinese; the row's menu in Chinese.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
+### Exception Settings with the Open VSX debugger (netcoredbg) (S-exceptions-netcoredbg)
+
+<a id="s-exceptions-netcoredbg"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app, nothing running, the exception settings as they came.
+
+- **S-exceptions-netcoredbg.1** Demo built; Ctrl+Alt+E and .NET: Exception Settings open the tab, a second call the same tab; Visual Studio's columns, the note names the debugger
+  - Do: Build **Demo.slnx**; press **Ctrl+Alt+E**, close the tab; run **.NET: Exception Settings** twice more.
+  - Expect: One tab Exception Settings: Break When Thrown, Exception, Additional Actions; the note names netcoredbg.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.2** Every type continuing when user-unhandled: F5 runs without a stop; Break When Thrown set while it runs stops from the next throw
+  - Do: Right-click **Common Language Runtime Exceptions** > **Continue When Unhandled in User Code**; **F5**; tick **System.InvalidOperationException**.
+  - Expect: The app runs without a stop; from the next throw it stops on InvalidOperationException only; the root row shows a dash.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.3** User-unhandled per type: every type breaking, all but Demo.OrderException ("!" condition), only Demo.OrderException (a list)
+  - Do: Stop; untick InvalidOperationException; **Add** Demo.OrderException and untick it; set the category back to breaking; F5 each time after switching **Continue When Unhandled in User Code** on Demo.OrderException, then on the others.
+  - Expect: Both swallowed exceptions stop, the caught one not; then only NotSupportedException; then only Demo.OrderException.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.4** The next F5 applies the window from the first throw; All Exceptions in the Breakpoints section during the session
+  - Do: Tick InvalidOperationException; **F5**; while stopped tick **All Exceptions** in the Breakpoints section, continue; then clear it again.
+  - Expect: The first stop is InvalidOperationException, Demo.OrderException stops as user-unhandled; with All Exceptions every type stops; cleared, the window's choices again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.5** From an exception stop: the Call Stack's Don't Break on This Exception Type and Break When This Exception Type Is Thrown
+  - Do: Stopped on InvalidOperationException: right-click the top frame in **Call Stack** > **Don't Break on This Exception Type**; stopped on Demo.OrderException: **Break When This Exception Type Is Thrown**, later **Don't Break** again.
+  - Expect: The window follows each choice (and selects the stopped type's row); the next stops follow the window.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.6** Reload Window keeps the settings
+  - Do: Tick InvalidOperationException; run **Developer: Reload Window**; open the tab again.
+  - Expect: InvalidOperationException still checked, Demo.OrderException still listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.7** Add (a name with a space refused, a nested type added checked), Delete in the row's menu, Restore to Default (Cancel keeps, Restore clears)
+  - Do: **Add** `not a type`, then `My.Other+Nested`; right-click it > **Delete**; right-click NotSupportedException; **Restore to Default**, **Cancel**; again, **Restore**.
+  - Expect: The name with a space is refused; the nested type comes checked and goes with Delete; a type of the list has no Delete; Restore clears the choices and the added types.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-netcoredbg.9** Clean-up: no debug session, the tab closed
+  - Do: (debugging stopped, the editors closed)
+  - Expect: Nothing runs.
+
+### Exception Settings with Microsoft's debugger (vsdbg) (S-exceptions-vsdbg)
+
+<a id="s-exceptions-vsdbg"></a>Starts from the fixture `fixture:exception-settings`. Leaves: the Demo app, nothing running, the exception settings as they came.
+
+- **S-exceptions-vsdbg.1** Demo built; Ctrl+Alt+E and .NET: Exception Settings open the tab, a second call the same tab; Visual Studio's columns, the note names the debugger
+  - Do: Build **Demo.slnx**; press **Ctrl+Alt+E**, close the tab; run **.NET: Exception Settings** twice more.
+  - Expect: One tab Exception Settings: Break When Thrown, Exception, Additional Actions; the note names vsdbg.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.2** Every type continuing when user-unhandled: F5 runs without a stop; Break When Thrown set while it runs stops from the next throw
+  - Do: Right-click **Common Language Runtime Exceptions** > **Continue When Unhandled in User Code**; **F5**; tick **System.InvalidOperationException**.
+  - Expect: The app runs without a stop; from the next throw it stops on InvalidOperationException only; the root row shows a dash.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.3** User-unhandled per type: every type breaking, all but Demo.OrderException ("!" condition), only Demo.OrderException (a list)
+  - Do: Stop; untick InvalidOperationException; **Add** Demo.OrderException and untick it; set the category back to breaking; F5 each time after switching **Continue When Unhandled in User Code** on Demo.OrderException, then on the others.
+  - Expect: Both swallowed exceptions stop, the caught one not; then only NotSupportedException; then only Demo.OrderException.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.4** The next F5 applies the window from the first throw; All Exceptions in the Breakpoints section during the session
+  - Do: Tick InvalidOperationException; **F5**; while stopped tick **All Exceptions** in the Breakpoints section, continue; then clear it again.
+  - Expect: The first stop is InvalidOperationException, Demo.OrderException stops as user-unhandled; with All Exceptions every type stops; cleared, the window's choices again.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.5** From an exception stop: the Call Stack's Don't Break on This Exception Type and Break When This Exception Type Is Thrown
+  - Do: Stopped on InvalidOperationException: right-click the top frame in **Call Stack** > **Don't Break on This Exception Type**; stopped on Demo.OrderException: **Break When This Exception Type Is Thrown**, later **Don't Break** again.
+  - Expect: The window follows each choice (and selects the stopped type's row); the next stops follow the window.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.6** Reload Window keeps the settings
+  - Do: Tick InvalidOperationException; run **Developer: Reload Window**; open the tab again.
+  - Expect: InvalidOperationException still checked, Demo.OrderException still listed.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.7** Add (a name with a space refused, a nested type added checked), Delete in the row's menu, Restore to Default (Cancel keeps, Restore clears)
+  - Do: **Add** `not a type`, then `My.Other+Nested`; right-click it > **Delete**; right-click NotSupportedException; **Restore to Default**, **Cancel**; again, **Restore**.
+  - Expect: The name with a space is refused; the nested type comes checked and goes with Delete; a type of the list has no Delete; Restore clears the choices and the added types.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-exceptions-vsdbg.8** Ctrl+Alt+E in VS Code's own key bindings (Microsoft's VS Code)
+  - Do: Run **Preferences: Open Keyboard Shortcuts**, search `"ctrl+alt+e"`.
+  - Expect: Only .NET: Exception Settings is bound to it.
+  - docs: [keyboard-shortcuts.md](../../../docs/keyboard-shortcuts.md)
+- **S-exceptions-vsdbg.9** Clean-up: no debug session, the tab closed
+  - Do: (debugging stopped, the editors closed)
+  - Expect: Nothing runs.
 
 ### F# compile order (S-fsharp-order)
 
