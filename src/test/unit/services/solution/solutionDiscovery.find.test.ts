@@ -161,7 +161,7 @@ describe('SolutionDiscovery.discoverAndSelectSolution', () => {
         // the second refresh has found the same solutions while the pick is open
         const second = SolutionDiscovery.discoverAndSelectSolution(root);
         await until(() => searched === 2);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0)); // deliberate: the second call past its search reaches the pick (no timer, no I/O)
         close();
         expect(await Promise.all([first, second])).toEqual([null, null]);
         spy.mockRestore();
