@@ -68,6 +68,7 @@ jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({ openNewP
 jest.mock('../../../../services/code/codeCleanup/codeCleanup', () => ({ runCodeCleanup: mockRecord('runCodeCleanup') }));
 jest.mock('../../../../services/code/namespaceSync/runSyncNamespaces', () => ({ runSyncNamespaces: mockRecord('runSyncNamespaces') }));
 jest.mock('../../../../services/nuget/updateToLatest', () => ({ updateToLatest: mockRecord('updateToLatest') }));
+jest.mock('../../../../services/nuget/addPackage', () => ({ addPackage: mockRecord('addPackage') }));
 jest.mock('../../../../services/templates/templateService', () => ({
     projectForPath: (p: string) => p.startsWith('/repo/App/') ? '/repo/App/App.csproj' : undefined,
 }));
@@ -244,6 +245,11 @@ describe('each action reaches the handler that does it, with the node it was cho
         await run('updateToLatestVersion', dependency);
         expect(mockCalls).toEqual([['updateToLatest', project, 'Serilog']]);
         expect(mockUi.commands).toEqual([]);
+    });
+
+    it("Add Package... on a project's Packages node opens the search for that project (#91)", async () => {
+        await run('addPackage', { type: 'dependencyCategory', path: project, name: 'packages' });
+        expect(mockCalls).toEqual([['addPackage', project]]);
     });
 
     it('Exclude From Project and Include In Project change the membership the right way round', async () => {

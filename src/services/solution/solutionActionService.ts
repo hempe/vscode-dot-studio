@@ -315,6 +315,13 @@ export class SolutionActionService {
                 await handleRemoveDependency(nodeId);
                 break;
 
+            case 'addPackage':
+                // #91: the search quick pick on a project's Packages node
+                if (nodeId.type === 'dependencyCategory' && nodeId.path) {
+                    await (await features.addPackage()).addPackage(nodeId.path);
+                }
+                break;
+
             case 'updatePackage':
                 // Visual Studio's Update... on a package: the NuGet manager of the project, at that package
                 if (nodeId.type === 'dependency') {

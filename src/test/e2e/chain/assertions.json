@@ -2449,6 +2449,21 @@
         "netcoredbg-exec:no second message about netcoredbg at F5"
       ]
     },
+    "nuget-add-package": {
+      "file": "src/test/e2e/check-nuget-add-package.mjs",
+      "ids": [
+        "nuget-add-package:the search opens, titled for the project",
+        "nuget-add-package:a text that matches nothing: the list says so",
+        "nuget-add-package:\"Humani\" finds Humanizer.Core with its newest version",
+        "nuget-add-package:the versions start with 2.14.1, Latest stable; the prerelease is marked",
+        "nuget-add-package:Legacy.csproj gets Humanizer.Core 2.14.1",
+        "nuget-add-package:a notification says so",
+        "nuget-add-package:the tree shows Humanizer.Core (2.14.1)",
+        "nuget-add-package:GlobalOnly.csproj gets a PackageReference without a version",
+        "nuget-add-package:Directory.Packages.props gets PackageVersion Humanizer.Core 2.14.1",
+        "nuget-add-package:a notification says so#2"
+      ]
+    },
     "nuget-advisories": {
       "file": "src/test/e2e/check-nuget-advisories.mjs",
       "ids": [

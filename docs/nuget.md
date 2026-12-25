@@ -6,6 +6,7 @@ Visual Studio's NuGet Package Manager, in an editor tab.
 - Right-click the **solution** > **Manage NuGet Packages...**: packages of all projects, with the Consolidate tab.
 - Right-click a **package** under Dependencies > Packages > **Update...**: the project's manager on the Updates tab with that package selected (on Installed when it has no update), as in Visual Studio. A manager that is already open goes to the package.
 - Right-click a **package** > **Update to Latest Version**: updates it in one step, without opening the manager. See [Update to Latest Version](#update-to-latest-version).
+- Right-click a project's **Packages** node > **Add Package...**: search and install a package from a quick pick, without opening the manager. See [Add Package...](#add-package).
 - .NET tools (`dotnet ef`, `dotnet csharpier`) have their own tab with the same lists: right-click the solution > **Manage .NET Tools...**, see [.NET Tools](dotnet-tools.md).
 
 ## Tabs
@@ -121,6 +122,21 @@ It installs that version the way the manager's Update does:
 - With [Central Package Management](#central-package-management) the version in `Directory.Packages.props` (or a `VersionOverride`) changes. When that central version is shared by other projects, it asks first and names them, with **Set for This Project Only** as the alternative.
 
 A notification shows the progress, with **Cancel**, and then says what it did: *Updated Serilog to 4.0.0 in Api.* When the package is already at its newest version, it says so and changes nothing.
+
+## Add Package...
+
+Right-click a project's Dependencies > **Packages** > **Add Package...** to add a package without opening the manager ([#91](https://github.com/hempe/vscode-dot-studio/issues/91)).
+
+1. Type part of the package's name. The configured package sources are searched as you type, the same sources as the manager's Browse tab (with Package Source Mapping, a result counts only from a source mapped to it).
+2. Pick the package: each row shows its newest version and its description.
+3. Pick the version. The list starts with the newest stable version, marked *Latest stable*; the others follow, newest first, prereleases marked.
+
+It installs the package the way the manager's Install does:
+
+- A project without Central Package Management gets `dotnet add package` with that version.
+- With [Central Package Management](#central-package-management) the project gets a `PackageReference` without a version, and the version goes into `Directory.Packages.props`. When that central version is already shared by other projects, it asks first and names them.
+
+A notification shows the progress, with **Cancel**, and then says *Installed Serilog 4.0.0 in Api.* When a search fails (a feed that does not answer), the list says *Search failed:* with the reason.
 
 ## In project files
 

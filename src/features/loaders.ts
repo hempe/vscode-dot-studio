@@ -158,6 +158,8 @@ export const packageBrowse = () => import(/* webpackChunkName: "nuget" */ '../se
 export const centralPackageOperations = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/centralPackageOperations');
 /** Update to Latest Version on a package in the tree */
 export const updateToLatest = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/updateToLatest');
+/** Add Package... on a project's Packages node */
+export const addPackage = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/addPackage');
 /** NuGet in project files (completion, hover, outdated versions underlined): loaded with the first project file in an editor */
 export const projectFileNuGet = () => import(/* webpackChunkName: "nuget" */ '../services/nuget/projectFileNuGet');
 /** The .resx editor */

@@ -79,6 +79,7 @@
   "command.shinobi.solutionExplorer.addNewItemAbove.title": "New Item...",
   "command.shinobi.solutionExplorer.addNewItemBelow.title": "New Item...",
   "command.shinobi.solutionExplorer.addNewProject.title": "New Project...",
+  "command.shinobi.solutionExplorer.addPackage.title": "Add Package...",
   "command.shinobi.solutionExplorer.addProjectReference.title": "Add Project Reference...",
   "command.shinobi.solutionExplorer.addScaffoldedItem.title": "New Scaffolded Item...",
   "command.shinobi.solutionExplorer.addServiceReference.title": "Add Service Reference...",

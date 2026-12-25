@@ -79,6 +79,7 @@
   "command.shinobi.solutionExplorer.addNewItemAbove.title": "新建项...",
   "command.shinobi.solutionExplorer.addNewItemBelow.title": "新建项...",
   "command.shinobi.solutionExplorer.addNewProject.title": "新建项目...",
+  "command.shinobi.solutionExplorer.addPackage.title": "添加包...",
   "command.shinobi.solutionExplorer.addProjectReference.title": "添加项目引用...",
   "command.shinobi.solutionExplorer.addScaffoldedItem.title": "新搭建基架的项...",
   "command.shinobi.solutionExplorer.addServiceReference.title": "添加服务引用...",

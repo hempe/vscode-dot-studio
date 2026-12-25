@@ -293,6 +293,12 @@ export declare type RemoveFromProjectActionCmd = {
     readonly nodeId: NodeIdString;
 }
 
+/** Add Package... on a project's Packages node (#91): the search quick pick */
+export declare type AddPackageActionCmd = {
+    readonly action: 'addPackage';
+    readonly nodeId: NodeIdString;
+}
+
 export declare type UpdatePackageActionCmd = {
     readonly action: 'updatePackage' | 'updateToLatestVersion';
     readonly nodeId: NodeIdString;
@@ -555,6 +561,7 @@ export type ProjectActionCmd =
     | AddExistingItemActionCmd
     | AddExistingItemAsLinkActionCmd
     | UpdatePackageActionCmd
+    | AddPackageActionCmd
     | RemoveFromProjectActionCmd
     | CompileOrderActionCmd
     | StartNewInstanceActionCmd
@@ -664,6 +671,7 @@ export const isProjectAction: Check<ProjectActionCmd> = is.variants<ProjectActio
     removeFromProject: onNode,
     updatePackage: onNode,
     updateToLatestVersion: onNode,
+    addPackage: onNode,
     addExistingItemAsLink: onNode,
     startNewInstance: onNode,
     startWithoutDebugging: onNode,

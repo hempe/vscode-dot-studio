@@ -145,6 +145,7 @@ describe('contextMenus', () => {
 
         expect(categoryEntries).toEqual([
             'packages: shinobi.solutionExplorer.manageNuGetPackages',
+            'packages: shinobi.solutionExplorer.addPackage',
             'packages: shinobi.solutionExplorer.restoreDependencies',
             'projects: shinobi.solutionExplorer.addProjectReference',
             'assemblies: shinobi.solutionExplorer.addAssemblyReference',

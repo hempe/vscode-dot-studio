@@ -134,6 +134,7 @@ Browse, Installed (with transitive packages), Updates and Consolidate, per proje
 - **Central Package Management:** works with `Directory.Packages.props`, overrides and global packages. Convert to Central Package Management... on the solution moves a solution's versions into `Directory.Packages.props`, after a preview.
 - **Private feeds** work. When a token expires, it says which feed and where its credentials are, and takes a new one.
 - **Update...** on a package in the Solution Explorer opens the manager right at it, as in Visual Studio; **Update to Latest Version** updates it in one step.
+- **Add Package...** on a project's Packages node searches your feeds from a quick pick.
 - **Block Updates** on a package writes its version as an exact one (`[4.1.0]`), which Visual Studio reads too: no more update offers for it, for the whole team.
 - **Project files:** editing a `.csproj` or `Directory.Packages.props` by hand, package ids and versions complete from your feeds. An outdated version is underlined, with the newer one in its hover and a quick fix to the manager.
 

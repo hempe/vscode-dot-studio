@@ -186,6 +186,7 @@ export const menuCommands = {
     removeProject: { title: 'Remove from Solution', description: 'Removes the project from the solution; its files stay on disk.' },
     removeSolutionFolder: { title: 'Remove', description: 'Removes the solution folder from the solution, with the projects and folders in it; files on disk stay.', key: 'delete', mac: 'cmd+backspace' },
     removeSolutionItem: { title: 'Remove from Solution', description: 'Removes the file from the solution; it stays on disk.', key: 'delete', mac: 'cmd+backspace' },
+    addPackage: { title: 'Add Package...', description: "Adds a NuGet package to the project without opening the NuGet Package Manager: a quick pick searches the configured package sources as you type, then lists the package's versions (the newest stable one first). Installs it as the manager does: `dotnet add package`, or with Central Package Management a `PackageVersion` in `Directory.Packages.props`." },
     updatePackage: { title: 'Update...', description: "Opens the NuGet Package Manager at the package: on Updates with it selected, or on Installed when it has no update (Visual Studio's Update... on a package)." },
     updateToLatestVersion: { title: 'Update to Latest Version', description: "Updates the package to its newest version on the package sources without opening the NuGet Package Manager: the newest stable one, or the newest prerelease when the project uses a prerelease of it, inside a version range the project writes. With Central Package Management it changes the version in `Directory.Packages.props` (asking first when that changes other projects too). An exact version (Block Updates) is left alone." },
     removeDependency: { title: 'Remove', description: 'Removes the package, project or assembly reference from the project file, after asking.', key: 'delete', mac: 'cmd+backspace' },
@@ -458,7 +459,7 @@ export const contextMenus: Readonly<Record<NodeType, Menu>> & Readonly<Partial<R
     ],
     dependencyCategory: [],
     'dependencyCategory.packages': [
-        ['manageNuGetPackages'],
+        ['manageNuGetPackages', 'addPackage'],
         ['restoreDependencies'],
     ],
     'dependencyCategory.projects': [

@@ -423,6 +423,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 | Command | Key | What it does |
 |---|---|---|
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for the project. |
+| Add Package... |  | Adds a NuGet package to the project without opening the NuGet Package Manager: a quick pick searches the configured package sources as you type, then lists the package's versions (the newest stable one first). Installs it as the manager does: `dotnet add package`, or with Central Package Management a `PackageVersion` in `Directory.Packages.props`. |
 | Restore Dependencies |  | Restores the NuGet packages of the project (`dotnet restore`). |
 
 **On Projects**
