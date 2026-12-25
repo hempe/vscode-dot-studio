@@ -10,7 +10,7 @@ let hasCSharp = true;
 let confirm: string | undefined = 'Sync';
 
 // the document of each file: with unsaved changes, so the sync leaves its text alone (the tests of a stale document give their own)
-const UNSAVED = { isDirty: true };
+const { UNSAVED } = vi.hoisted(() => ({ UNSAVED: { isDirty: true } }));
 vi.mock('vscode', () => ({
     window: {
         showInformationMessage: (...a: unknown[]) => showInformationMessage(...a),
