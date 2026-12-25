@@ -1,0 +1,206 @@
+{
+  "started": "2026-12-25T00:24:40.526Z",
+  "extensions": {
+    "ms-dotnettools.csharp": "11.10.7"
+  },
+  "tests": {
+    "capabilities": {
+      "supportsConfigurationDoneRequest": true,
+      "supportsFunctionBreakpoints": true,
+      "supportsConditionalBreakpoints": true,
+      "supportsHitConditionalBreakpoints": true,
+      "supportsEvaluateForHovers": true,
+      "exceptionBreakpointFilters": [
+        {
+          "filter": "all",
+          "label": "All Exceptions",
+          "description": "Break when an exception is thrown. For more information about exception settings, see: https://aka.ms/VSCode-CS-ExceptionSettings",
+          "default": false,
+          "supportsCondition": true,
+          "conditionDescription": "Comma-separated list of exception types to break on, or if the list starts with '!', a list of exception types to ignore. \nExample 1: System.NullReferenceException -- this will break on just null reference exceptions. \nExample 2: !System.Threading.Tasks.TaskCanceledException -- this will break on all exceptions except for task canceled.\n\nFor more information about exception settings, see: https://aka.ms/VSCode-CS-ExceptionSettings"
+        },
+        {
+          "filter": "user-unhandled",
+          "label": "User-Unhandled Exceptions",
+          "description": "Break when an exception is caught in non-user code (system code) after having passed through user code. For more information about exception settings, see: https://aka.ms/VSCode-CS-ExceptionSettings",
+          "default": true,
+          "supportsCondition": true,
+          "conditionDescription": "Comma-separated list of exception types to break on, or if the list starts with '!', a list of exception types to ignore. \nExample 1: System.NullReferenceException -- this will break on just null reference exceptions. \nExample 2: !System.Threading.Tasks.TaskCanceledException -- this will break on all exceptions except for task canceled.\n\nFor more information about exception settings, see: https://aka.ms/VSCode-CS-ExceptionSettings"
+        }
+      ],
+      "supportsSetVariable": true,
+      "supportsGotoTargetsRequest": true,
+      "supportsModulesRequest": true,
+      "supportedChecksumAlgorithms": [
+        "MD5",
+        "SHA1",
+        "SHA256",
+        "SHA384",
+        "SHA512"
+      ],
+      "supportsExceptionOptions": true,
+      "supportsValueFormattingOptions": true,
+      "supportsExceptionInfoRequest": true,
+      "supportTerminateDebuggee": true,
+      "supportsLogPoints": true,
+      "supportsSetExpression": true,
+      "supportsReadMemoryRequest": true,
+      "supportsCancelRequest": true,
+      "supportsClipboardContext": true,
+      "supportsExceptionFilterOptions": true,
+      "supportsAttachCompleteEvent": true,
+      "supportsWriteStdin": true,
+      "supportsExceptionConditions": true,
+      "supportsLoadSymbolsRequest": true,
+      "supportsModuleSymbolSearchLog": true,
+      "supportsDebuggerProperties": true,
+      "supportsSetJMCProjectList": true,
+      "supportsSetSymbolOptions": true,
+      "supportsCancelableEvaluate": true,
+      "supportsHitBreakpointIds": true,
+      "supportsVsIndividualBreakpointOperations": true,
+      "supportsVsBreakpointLanguage": true,
+      "supportsSetHitCount": true,
+      "supportsVsCustomMessages": true,
+      "supportsDecompilation": true,
+      "isDumpDebugging": false,
+      "supportsEvaluationOptions": true,
+      "supportsExceptionStackTrace": true,
+      "memoryReferencesAreAddresses": true,
+      "supportsObjectFavorites": true,
+      "supportsObjectId": true,
+      "supportsVariableEnumerators": false
+    },
+    "conditional": {
+      "stopped": true,
+      "line": 25,
+      "i": "3",
+      "breakpoints": [
+        {
+          "verified": false,
+          "line": 25,
+          "message": "The breakpoint is pending and will be resolved when debugging starts."
+        }
+      ]
+    },
+    "hitCount": {
+      "stopped": true,
+      "line": 25,
+      "i": "3",
+      "sentHitCondition": "[[{\"line\":25,\"hitCondition\":\"4\"}]]",
+      "breakpoints": [
+        {
+          "verified": false,
+          "line": 25,
+          "message": "The breakpoint is pending and will be resolved when debugging starts."
+        }
+      ]
+    },
+    "logpoint": {
+      "stoppedInstead": false,
+      "logLines": [
+        "VS/Diagnostics/Debugger/vsdbg/LaunchLOGPOINT i=0",
+        "LOGPOINT i=1",
+        "LOGPOINT i=2"
+      ],
+      "sent": "[[{\"line\":25,\"logMessage\":\"LOGPOINT i={i}\"}]]",
+      "breakpoints": [
+        {
+          "verified": false,
+          "line": 25,
+          "message": "The breakpoint is pending and will be resolved when debugging starts."
+        }
+      ]
+    },
+    "functionBreakpoint": {
+      "stopped": true,
+      "line": 7,
+      "name": "App.dll!Program.Square(int x) Line 7",
+      "breakpoints": [
+        {
+          "verified": false,
+          "message": "The breakpoint is pending and will be resolved when debugging starts."
+        }
+      ]
+    },
+    "exceptionAll": {
+      "set": {},
+      "stopped": true,
+      "reason": "exception",
+      "line": 31,
+      "exceptionId": "CLR/System.InvalidOperationException"
+    },
+    "exceptionByType": {
+      "condition": "System.InvalidOperationException",
+      "expectStop": true,
+      "set": {
+        "breakpoints": [
+          {
+            "verified": true
+          }
+        ]
+      },
+      "stopped": true,
+      "reason": "exception",
+      "line": 31
+    },
+    "exceptionByOtherType": {
+      "condition": "System.ArgumentException",
+      "expectStop": false,
+      "set": {
+        "breakpoints": [
+          {
+            "verified": true
+          }
+        ]
+      },
+      "stopped": false
+    },
+    "exceptionOptions": {
+      "options": "ok",
+      "stopped": true,
+      "reason": "exception"
+    },
+    "dataBreakpoint": {
+      "stopped": true,
+      "info": {
+        "error": "Error processing 'dataBreakpointInfo' request. Unknown Error: 0x89720013"
+      }
+    },
+    "setNextStatement": {
+      "stopped": true,
+      "targets": {
+        "error": "No executable code of the debugger's target code type is associated with this line. Possible causes include: conditional compilation, compiler optimizations, or the target architecture of this line is not supported by the current debugger code type."
+      }
+    },
+    "runToCursor": {
+      "stopped": true,
+      "nextReason": "breakpoint",
+      "line": 33,
+      "expected": 33
+    },
+    "stepInTargets": {
+      "stopped": true,
+      "targets": {
+        "error": "Error: Unknown command 'stepInTargets'."
+      }
+    },
+    "inlineValues": {
+      "stopped": true,
+      "looked": "[\"total = 5\",\"i = 3\",\"i = 3\"]"
+    },
+    "attach": {
+      "started": true,
+      "stopped": true,
+      "line": 18,
+      "expected": 18
+    },
+    "changeWhileDebugging": {
+      "printed": [
+        "RESULT before"
+      ],
+      "notices": []
+    }
+  },
+  "done": true
+}

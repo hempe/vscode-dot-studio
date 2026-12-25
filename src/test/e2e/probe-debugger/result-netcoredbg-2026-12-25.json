@@ -1,0 +1,131 @@
+{
+  "started": "2026-12-25T00:22:15.525Z",
+  "extensions": {
+    "muhammad-sammy.csharp": "11.10.5-ga83ff0cc93"
+  },
+  "tests": {
+    "capabilities": {
+      "exceptionBreakpointFilters": [
+        {
+          "filter": "user-unhandled",
+          "label": "user-unhandled"
+        },
+        {
+          "filter": "all",
+          "label": "all"
+        }
+      ],
+      "supportTerminateDebuggee": true,
+      "supportsCancelRequest": true,
+      "supportsConditionalBreakpoints": true,
+      "supportsConfigurationDoneRequest": true,
+      "supportsExceptionFilterOptions": true,
+      "supportsExceptionInfoRequest": true,
+      "supportsExceptionOptions": false,
+      "supportsFunctionBreakpoints": true,
+      "supportsSetExpression": true,
+      "supportsSetVariable": true,
+      "supportsTerminateRequest": true
+    },
+    "conditional": {
+      "stopped": true,
+      "line": 25,
+      "i": "3",
+      "breakpoints": [
+        {
+          "verified": false,
+          "line": 25,
+          "message": "The breakpoint is pending and will be resolved when debugging starts."
+        }
+      ]
+    },
+    "hitCount": {
+      "stopped": true,
+      "line": 25,
+      "i": "0",
+      "sentHitCondition": "[[{\"line\":25,\"hitCondition\":\"4\"}]]",
+      "breakpoints": [
+        {
+          "verified": false,
+          "line": 25,
+          "message": "The breakpoint is pending and will be resolved when debugging starts."
+        }
+      ]
+    },
+    "logpoint": {
+      "stoppedInstead": true,
+      "logLines": [],
+      "sent": "[[{\"line\":25,\"logMessage\":\"LOGPOINT i={i}\"}]]",
+      "breakpoints": [
+        {
+          "verified": false,
+          "line": 25,
+          "message": "The breakpoint is pending and will be resolved when debugging starts."
+        }
+      ]
+    },
+    "functionBreakpoint": {
+      "stopped": true,
+      "line": 7,
+      "name": "Program.Square()",
+      "breakpoints": [
+        {
+          "verified": false,
+          "line": 0
+        }
+      ]
+    },
+    "exceptionAll": {
+      "set": {},
+      "stopped": true,
+      "reason": "exception",
+      "line": 31,
+      "exceptionId": "CLR/System.InvalidOperationException"
+    },
+    "exceptionOptions": {
+      "options": {},
+      "stopped": false
+    },
+    "dataBreakpoint": {
+      "stopped": true,
+      "info": {
+        "error": "Failed command 'dataBreakpointInfo' : 0x80004001"
+      }
+    },
+    "setNextStatement": {
+      "stopped": true,
+      "targets": {
+        "error": "Failed command 'gotoTargets' : 0x80004001"
+      }
+    },
+    "runToCursor": {
+      "stopped": true,
+      "nextReason": "breakpoint",
+      "line": 33,
+      "expected": 33
+    },
+    "stepInTargets": {
+      "stopped": true,
+      "targets": {
+        "error": "Failed command 'stepInTargets' : 0x80004001"
+      }
+    },
+    "inlineValues": {
+      "stopped": true,
+      "looked": "[\"total = 5\",\"i = 3\",\"i = 3\",\"args = {string[0]}\"]"
+    },
+    "attach": {
+      "started": true,
+      "stopped": true,
+      "line": 18,
+      "expected": 18
+    },
+    "changeWhileDebugging": {
+      "printed": [
+        "RESULT before"
+      ],
+      "notices": []
+    }
+  },
+  "done": true
+}

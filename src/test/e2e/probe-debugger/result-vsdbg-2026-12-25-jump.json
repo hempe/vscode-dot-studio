@@ -1,0 +1,47 @@
+{
+  "started": "2026-12-25T00:25:59.262Z",
+  "extensions": {
+    "ms-dotnettools.csharp": "11.10.7"
+  },
+  "tests": {
+    "exceptionByType": {
+      "condition": "System.InvalidOperationException",
+      "expectStop": true,
+      "set": {
+        "breakpoints": [
+          {
+            "verified": true
+          }
+        ]
+      },
+      "stopped": true,
+      "reason": "exception",
+      "line": 31
+    },
+    "exceptionByOtherType": {
+      "condition": "System.ArgumentException",
+      "expectStop": false,
+      "set": {
+        "breakpoints": [
+          {
+            "verified": true
+          }
+        ]
+      },
+      "stopped": false
+    },
+    "jumpToCursor": {
+      "stopped": true,
+      "attempts": {
+        "nextLine": "error: No executable code of the debugger's target code type is associated with this line. Possible causes include: conditional compilation, compiler optimizations, or the target architecture of this line is not supported by the current debugger code type.",
+        "nextLineColumn": 1,
+        "result": 1
+      },
+      "command": "ok",
+      "lineAfter": 32,
+      "expected": 32,
+      "gotoSent": true
+    }
+  },
+  "done": true
+}

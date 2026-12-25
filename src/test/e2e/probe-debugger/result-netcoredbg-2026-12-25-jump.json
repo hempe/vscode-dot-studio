@@ -1,0 +1,37 @@
+{
+  "started": "2026-12-25T00:26:19.154Z",
+  "extensions": {
+    "muhammad-sammy.csharp": "11.10.5-ga83ff0cc93"
+  },
+  "tests": {
+    "exceptionByType": {
+      "condition": "System.InvalidOperationException",
+      "expectStop": true,
+      "set": {},
+      "stopped": true,
+      "reason": "exception",
+      "line": 31
+    },
+    "exceptionByOtherType": {
+      "condition": "System.ArgumentException",
+      "expectStop": false,
+      "set": {},
+      "stopped": true,
+      "reason": "exception",
+      "line": 0
+    },
+    "jumpToCursor": {
+      "stopped": true,
+      "attempts": {
+        "nextLine": "error: Failed command 'gotoTargets' : 0x80004001",
+        "nextLineColumn": "error: Failed command 'gotoTargets' : 0x80004001",
+        "result": "error: Failed command 'gotoTargets' : 0x80004001"
+      },
+      "command": "error: gotoTargets is not supported",
+      "lineAfter": 25,
+      "expected": 32,
+      "gotoSent": false
+    }
+  },
+  "done": true
+}
