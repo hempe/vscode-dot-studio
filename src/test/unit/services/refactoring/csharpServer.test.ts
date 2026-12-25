@@ -52,6 +52,18 @@ describe('CSharpServer', () => {
         expect(send.mock.calls.filter(call => call[0].method.includes('activate'))).toHaveLength(2);
     });
 
+    it('a server in another language (VS Code in Chinese): its "no handler" names the handler, and the handler is registered again', async () => {
+        let dispatches = 0;
+        send.mockImplementation(async (type: { method: string }) => {
+            if (type.method.includes('activate')) { return {}; }
+            // Roslyn's own text in a Chinese VS Code (C# extension 11.10.7), seen on Windows CI 2026-12-25
+            if (dispatches++ === 0) { throw new Error('找不到消息 Shinobi.Refactorings.PullUpInfoHandler 的处理程序。'); }
+            return { response: '{"value":{"ok":4}}' };
+        });
+        expect(await new CSharpServer(['/x.dll']).document(uri, 'Shinobi.Refactorings.PullUpInfoHandler', {})).toEqual({ ok: 4 });
+        expect(send.mock.calls.filter(call => call[0].method.includes('activate'))).toHaveLength(2);
+    });
+
     it('passes other errors on', async () => {
         send.mockImplementation(async (type: { method: string }) => { if (type.method.includes('dispatch')) { throw new Error('boom'); } return {}; });
         await expect(new CSharpServer(['/x.dll']).document(uri, 'H', {})).rejects.toThrow('boom');

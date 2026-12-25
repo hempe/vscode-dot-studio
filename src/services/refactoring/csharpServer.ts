@@ -33,6 +33,12 @@ const NO_HANDLER = /No handler found/i;
 
 const ALREADY_REGISTERED = /already registered/i;
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
+/**
+ * The server could not find our handler: "No handler found for message <name>." in English; in another language (Roslyn translates its
+ * messages: "找不到消息 <name> 的处理程序。" in a Chinese VS Code) the text differs, but it names the handler, which no other error of a
+ * dispatch does (a handler that throws answers with extensionException instead)
+ */
+const isNoHandler = (error: unknown, handler: string): boolean => NO_HANDLER.test(messageOf(error)) || messageOf(error).includes(handler);
 
 function csharpExtension(): vscode.Extension<CSharpApi> | undefined {
     return csharpExtensionInUse<CSharpApi>();
@@ -253,7 +259,7 @@ export class CSharpServer {
                 }
                 return reply;
             } catch (error) {
-                if (!NO_HANDLER.test(messageOf(error))) {
+                if (!isNoHandler(error, handler)) {
                     throw error;
                 }
                 lastError = error;
@@ -318,7 +324,7 @@ export class CSharpServer {
         try {
             reply = await dispatch();
         } catch (error) {
-            if (!NO_HANDLER.test(messageOf(error))) {
+            if (!isNoHandler(error, handler)) {
                 throw error;
             }
             // The server restarted since: it has to be told about our assembly again
@@ -327,7 +333,7 @@ export class CSharpServer {
             try {
                 reply = await dispatch();
             } catch (second) {
-                if (!NO_HANDLER.test(messageOf(second))) {
+                if (!isNoHandler(second, handler)) {
                     throw second;
                 }
                 // The server took our handlers and still does not find them for this document: it is not in a loaded project yet (it
