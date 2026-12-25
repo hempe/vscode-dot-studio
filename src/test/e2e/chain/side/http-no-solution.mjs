@@ -13,7 +13,7 @@
 // localhost and once by an address send.ts does not treat as localhost).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { recorded } from '../steps-lib.mjs';
-import { bigResponseServer, httpTestServer, openAndSend, responseTabText, selfSignedHttpsServer, sendRequestLenses, toastText } from '../helpers/p9.mjs';
+import { bigResponseServer, httpTestServer, openAndSend, openFile, responseTabText, selfSignedHttpsServer, sendRequestLenses, toastText } from '../helpers/p9.mjs';
 
 let server;
 
@@ -46,11 +46,7 @@ export default {
             tour: { do: 'With REST Client installed, open calls.http; click **Show REST Client**.', expect: 'A hint says REST Client is installed too and how to turn it off (Disable (Workspace)); its page opens; the hint is gone.', doc: 'docs/http-files.md#differences-from-visual-studio' },
             run: async ctx => {
                 const { win, L } = ctx;
-                await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
-                await win.keyboard.press('Control+p');
-                await L.quickInput(win);
-                await win.keyboard.type('calls.http');
-                await L.pickQuick(win, /^calls\.http\b/);
+                if (!await openFile(ctx, 'calls.http')) throw new Error('calls.http did not open from Quick Open');
                 const hint = await L.waitForToast(win, /REST Client extension is installed too/, 30);
                 ctx.record('the-hint-says-rest-client-is', !!hint && /Disable \(Workspace\)/.test(await hint.innerText()), hint ? await hint.innerText() : await toastText(ctx));
                 await hint?.getByRole('button', { name: 'Show REST Client' }).click();
@@ -64,7 +60,10 @@ export default {
             tour: { do: 'In calls.http click **Send request**; run **Endpoints Explorer: Focus on Endpoints Explorer View**.', expect: 'The request reaches the server; Endpoints Explorer lists Api with /ping GET.', doc: 'docs/http-files.md#endpoints-explorer' },
             run: async ctx => {
                 const { win: w, L } = ctx;
-                await w.locator('.tab', { hasText: 'calls.http' }).first().click();
+                // calls.http is open after step 2; after a reset (step 2 failed) it is opened here
+                const tab = w.locator('.tab', { hasText: 'calls.http' }).first();
+                if (await tab.count() > 0) await tab.click({ timeout: 10000 });
+                else if (!await openFile(ctx, 'calls.http')) throw new Error('calls.http did not open from Quick Open');
                 const lens = sendRequestLenses(w);
                 await ctx.waitFor(async () => await lens.count() > 0, 20);
                 await lens.first().click();
