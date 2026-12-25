@@ -315,11 +315,17 @@ await part('multi-root workspace: the solution in the second folder', async () =
         check('with the Startup configuration of Tool', existsSync(launchJson) && /"Startup"/.test(readFileSync(launchJson, 'utf8')) && /Tool/.test(readFileSync(launchJson, 'utf8')), existsSync(launchJson) ? readFileSync(launchJson, 'utf8').slice(0, 300) : '');
         check('and tasks.json next to it', existsSync(join(code, '.vscode', 'tasks.json')));
         check('nothing in the first folder or next to the workspace file', !existsSync(join(docs, '.vscode')) && !existsSync(join(ws.folder, '.vscode')));
-        // F5: no C# extension here, so the debugger itself does not start; the build before it runs with the task of the second folder
+        // No C# extension here: F5 asks for one and starts nothing (since the first-run work); Ctrl+F5 runs without it and builds
+        // with the task of the second folder
         await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
         await win.keyboard.press('F5');
+        const ask = await modal(win, 30);
+        check('F5 without a C# extension asks for one', /C# extension/.test(ask?.text ?? ''), ask?.text);
+        if (ask) await ask.press('Cancel');
+        await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
+        await win.keyboard.press('Control+F5');
         const dll = join(code, 'Tool', 'bin', 'Debug', tfm, 'Tool.dll');
-        check('F5 builds the startup project with the task of the second folder', await until(() => existsSync(dll), 240));
+        check('Ctrl+F5 builds the startup project with the task of the second folder', await until(() => existsSync(dll), 240));
     } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
 });
 
