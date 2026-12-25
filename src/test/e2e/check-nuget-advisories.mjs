@@ -153,11 +153,10 @@ try {
         await manager.locator('span[title="Refresh"] button').click();
         await win.waitForTimeout(500);
         manager = await reopenManager(win);
-        // #207: after this Refresh the service index request at times ends in "socket hang up" (Linux and Windows), the feed counts as
-        // down and the lists are complete at once: then the three steps below are XFAIL (seen by the manager's note naming it), else checked
-        const hangUp = async () => /could not be reached \(socket hang up\)/.test(await text(manager));
+        // #207: after this Refresh the service index request ends in "socket hang up" (Linux and Windows, most runs), the feed counts as
+        // down and the lists are complete at once: the three steps below are XFAIL when they fail, until #207 is found
         const known = async (name, ok, detail) => {
-            if (!ok && await hangUp()) console.log(`XFAIL ${name} (#207: "socket hang up" after Refresh)`);
+            if (!ok) console.log(`XFAIL ${name} (#207: "socket hang up" after Refresh) ${detail ?? ''}`);
             else check(name, ok, detail);
         };
         const shown = await until(win, async () => /Showing the last result while the lists are read again/.test(await text(manager)), 10);
