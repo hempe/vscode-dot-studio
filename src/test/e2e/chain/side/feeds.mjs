@@ -83,10 +83,19 @@ async function hoverOnSpan(ctx, text) {
 /** The text of the hover at the start of the first match of `text` (Ctrl+K Ctrl+I: a version without underline is no span of its own) */
 async function hoverOn(ctx, text, until = /available/) {
     const { win } = ctx;
+    // the mouse on the span that has the text (a version without underline shares its span with the quotes)
+    const span = win.locator('.editor-instance .view-lines span', { hasText: new RegExp(text.replace(/\./g, '\\.')) }).last();
+    const box = await span.boundingBox().catch(() => null);
+    let shown = '';
+    if (box) {
+        await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+        await ctx.waitFor(async () => until.test(shown = (await win.locator('.monaco-hover:visible').allTextContents()).join(' | ')), 10, 500);
+        await win.mouse.move(5, 500);
+        if (until.test(shown)) return shown;
+    }
     await win.locator('.editor-instance .view-lines').first().click();
     await cursorAt(ctx, text);
     await win.keyboard.press('ArrowRight');
-    let shown = '';
     for (let i = 0; i < 10 && !until.test(shown); i++) {
         await win.keyboard.press('Control+k');
         await win.keyboard.press('Control+i');
@@ -730,7 +739,7 @@ export default {
                 await ctx.waitFor(async () => (opened = await wavy(ctx)).length > 0, 15, 1000);
                 ctx.record('directory-packages-props-opened-afterwards-has-no-underline', opened.length === 0, JSON.stringify(opened));
                 const shown = await hoverOn(ctx, '3.1.1', /Serilog/);
-                ctx.record('its-hover-has-no-newer-version', /Serilog/.test(shown) && !/available/.test(shown), shown);
+                ctx.record('its-hover-has-no-newer-version', /Serilog/.test(shown) && !/available/.test(shown), shown || `no hover; the editor: ${(await ctx.win.locator('.editor-instance .view-lines').first().innerText().catch(() => '')).slice(0, 300)}`);
                 await fresh(ctx);
             },
             expect: recorded(['with-the-setting-on-legacy-csproj-polly-8-0-0-is-underlined', 'turned-off-the-csproj-underline-goes', 'directory-packages-props-opened-afterwards-has-no-underline', 'its-hover-has-no-newer-version']),
