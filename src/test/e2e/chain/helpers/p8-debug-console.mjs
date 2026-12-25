@@ -37,7 +37,7 @@ function terminalStandIn() {
 const terminalCalls = () => (existsSync(TERMINAL_LOG) ? readFileSync(TERMINAL_LOG, 'utf8') : '').split('\n').filter(Boolean).length;
 
 const KINDS = {
-    microsoft: { id: 'S-debug-console', title: "Where the console goes, with Microsoft's debugger (vsdbg)", launch: { csharp: true }, needs: ['env:CODE_EXECUTABLE'] },
+    microsoft: { id: 'S-debug-console', title: "Where the console goes, with Microsoft's debugger (vsdbg)", launch: { csharp: true, microsoftOnly: true }, needs: ['env:CODE_EXECUTABLE'] },
     'open-vsx': { id: 'S-debug-console-open-vsx', title: 'Where the console goes, with the Open VSX debugger (netcoredbg)', launch: { csharp: 'open-vsx' } },
 };
 

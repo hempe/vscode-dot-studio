@@ -123,7 +123,7 @@ async function start(ws) {
     process.env.BROWSER = join(ws.bin, 'xdg-open');
     process.env.DBUS_SESSION_BUS_ADDRESS = 'disabled:';
     let launched;
-    try { launched = await L.launch(ws, { csharp, args: ['--password-store=basic'] }); } finally {
+    try { launched = await L.launch(ws, { csharp, ...(csharp === true ? { microsoftOnly: true } : {}), args: ['--password-store=basic'] }); } finally {
         for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
     const { app, win } = launched;
