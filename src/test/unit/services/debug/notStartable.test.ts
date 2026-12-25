@@ -6,7 +6,7 @@ jest.mock('vscode', () => ({
 jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { getStartupProject: () => null } }));
 
-import { cannotStart, NotStartableStartupProvider, refuseToStart } from '../../../../services/debug/notStartable';
+import { cannotStart, NotStartableStartupProvider, refusedAsStartup, refuseToStart } from '../../../../services/debug/notStartable';
 
 const library = { kind: 'dotnet', hasExecutableOutput: false };
 const app = { kind: 'dotnet', hasExecutableOutput: true };
@@ -60,6 +60,14 @@ describe('a class library as startup project', () => {
     it('without a startup project nothing is refused', () => {
         expect(new NotStartableStartupProvider(() => null, lookup).resolveDebugConfiguration(undefined, startup)).toBe(startup);
         expect(refuseToStart(undefined, lookup)).toBe(false);
+    });
+
+    it('refusedAsStartup tells, without a word, whether the Startup configuration will be refused (left to it by the provider without a C# extension)', () => {
+        expect(refusedAsStartup(startup, () => '/s/Data/Data.csproj', lookup)).toBe(true);
+        expect(refusedAsStartup(startup, () => '/s/Web/Web.csproj', lookup)).toBe(false);
+        expect(refusedAsStartup({ ...startup, name: 'Data' }, () => '/s/Data/Data.csproj', lookup)).toBe(false);
+        expect(refusedAsStartup(startup, () => null, lookup)).toBe(false);
+        expect(mockShowErrorMessage).not.toHaveBeenCalled();
     });
 
     it('refuseToStart (Start with Hot Reload) says it for a library and lets an application go', () => {

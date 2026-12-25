@@ -19,6 +19,9 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async (...args: unknown[]) => { env.commands.push(args); } },
 }), { virtual: true });
 
+const refused = { startup: false };
+jest.mock('../../../../../services/debug/notStartable', () => ({ refusedAsStartup: () => refused.startup }));
+
 jest.mock('../../../../../services/shared/csharpExtensionCheck', () => {
     const actual = jest.requireActual('../../../../../services/shared/csharpExtensionCheck');
     return { ...actual, turnedOffCSharpExtension: () => env.turnedOff };
@@ -34,6 +37,15 @@ describe('NoCSharpDebugConfigurationProvider', () => {
 
     beforeEach(() => {
         Object.assign(env, { enabled: [], turnedOff: undefined, uriScheme: 'vscode', answer: undefined, warnings: [], commands: [] });
+        refused.startup = false;
+    });
+
+    // Windows CI without a C# extension (run 51750909277): F5 on a class library as startup project asked to install the C# extension
+    it('F5 on a startup project that cannot start (a class library): left to Visual Studio\'s message, no question about the C# extension', async () => {
+        refused.startup = true;
+        expect(provider.resolveDebugConfiguration(undefined, startup as any)).toBe(startup);
+        await flush();
+        expect(env.warnings).toEqual([]);
     });
 
     it('leaves the start alone with a C# extension (either one) or ReSharper', () => {

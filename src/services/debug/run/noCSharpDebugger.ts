@@ -5,6 +5,7 @@ import { logger } from '../../../core/logger';
 import {
     hasCSharpExtension, recommendedCSharpExtension, RESHARPER_EXTENSION, turnedOffCSharpExtension,
 } from '../../shared/csharpExtensionCheck';
+import { refusedAsStartup } from '../notStartable';
 import { RUN_DEBUG_TYPE } from './runWithoutDebugger';
 
 const log = logger('NoCSharpDebugger');
@@ -21,6 +22,11 @@ export class NoCSharpDebugConfigurationProvider implements vscode.DebugConfigura
 
     resolveDebugConfiguration(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration | undefined {
         if (config.request !== 'launch' || hasCSharpExtension() || vscode.extensions.getExtension(RESHARPER_EXTENSION)) {
+            return config;
+        }
+        // A startup project that cannot start (a class library): Visual Studio's message from NotStartableStartupProvider, which runs after
+        // the providers of the debug type; a C# extension would not start it either
+        if (refusedAsStartup(config)) {
             return config;
         }
         if (config.noDebug) {
