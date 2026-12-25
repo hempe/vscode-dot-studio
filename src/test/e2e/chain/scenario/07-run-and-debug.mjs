@@ -621,17 +621,13 @@ export default {
                     modal: await ctx.win.locator('.monaco-dialog-box').count(),
                 }));
                 await DBG('before');
-                await ctx.win.keyboard.press('Control+Shift+p');
-                await ctx.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
-                await DBG('palette');
-                await ctx.win.keyboard.type('Terminal: Kill All Terminals');
-                await ctx.waitFor(async () => (await ctx.win.locator('.quick-input-list .monaco-list-row').count()) > 0, 5, 200);
-                await DBG('typed');
-                await ctx.win.keyboard.press('Escape');
                 // (the panel may be closed: then the watch terminal's tab is not on the screen, and all terminals go)
+                let spying = true;
+                const spy = (async () => { while (spying) { await DBG('during'); await new Promise(r => setTimeout(r, 300)); } })();
                 await ctx.L.runCommand(ctx.win, 'Terminal: Kill All Terminals');
+                spying = false; await spy;
                 await DBG('after');
-                await ctx.waitFor(async () => (await terminalTabs(ctx)).length === 0, 10, 250);
+                await ctx.waitFor(async () => await fetchText('http://localhost:5184/') === undefined, 10, 250);
                 await DBG('after10s');
                 await fresh(ctx);
                 await DBG('afterfresh');
