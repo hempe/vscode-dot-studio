@@ -32,7 +32,7 @@ const chapter = (overrides = '', step = '') => `({
     id: 2, title: 'Solution Explorer', from: 'checkpoint-1', leaves: 'Contoso built',
     steps: [{
         id: '2.4', title: 'Show All Files shows excluded files', budget: 60,
-        tour: { do: 'Click **Show All Files**.', expect: 'Old/Old.cs appears greyed.', doc: 'docs/solution-explorer.md#show-all-files' },
+        tour: { do: 'Click **Show All Files**.', expect: 'Old/Old.cs appears greyed.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
         run: async () => {},
         expect: [{ id: '2.4/excluded-greyed', check: async () => ({ ok: true }) }],
         capture: { file: 'docs/images/show-all-files.gif', crop: 'tree', gif: { until: '2.6' } },

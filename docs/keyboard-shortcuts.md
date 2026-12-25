@@ -1,8 +1,12 @@
 # Keyboard Shortcuts
 
-Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does (Delete in the tree is Cmd+Backspace). Change any of them in VS Code's Keyboard Shortcuts editor (Ctrl+K Ctrl+S).
+Keys for Windows and Linux; on macOS use Cmd instead of Ctrl where VS Code does (Delete in the tree is Cmd+Backspace).
+
+Change any of them in VS Code's Keyboard Shortcuts editor (Ctrl+K Ctrl+S).
 
 ## This extension
+
+The keys this extension adds:
 
 | Key | Command | Where |
 |---|---|---|
@@ -29,6 +33,8 @@ Keys in the Solution Explorer act on the node that has focus. Which commands eac
 
 ### Moving around the tree
 
+The Solution Explorer moves like VS Code's own trees:
+
 | Key | |
 |---|---|
 | Up / Down | Previous / next node |
@@ -43,7 +49,9 @@ Keys in the Solution Explorer act on the node that has focus. Which commands eac
 
 ### Error List
 
-Double-click a row or press Enter on it to open the file at the line. The rows are one Tab stop: Up/Down, Home/End and Page Up/Page Down move between them. Tab moves on to the links in the focused row (the code's help page, addresses in the description); Enter on a link opens it.
+Double-click a row or press Enter on it to open the file at the line.
+
+The rows are one Tab stop: Up/Down, Home/End and Page Up/Page Down move between them. Tab moves on to the links in the focused row (the code's help page, addresses in the description); Enter on a link opens it.
 
 | Key | Action |
 |---|---|
@@ -90,7 +98,13 @@ What a Visual Studio user reaches for, and what it is in VS Code (with the C# ex
 
 ## Changing keys
 
-Open VS Code's **Keyboard Shortcuts** (Ctrl+K Ctrl+S) and search for `shinobi` or `.NET`: every command of this extension is there, including the Solution Explorer's menu commands, which the command palette hides. Change a key, remove it, or give a key to a command that has none, e.g. **.NET: Show Error List**. Your changes are kept in your `keybindings.json` and survive updates.
+Every key can be changed in VS Code:
+
+1. Open VS Code's **Keyboard Shortcuts** (Ctrl+K Ctrl+S).
+2. Search for `shinobi` or `.NET`: every command of this extension is there, including the Solution Explorer's menu commands, which the command palette hides.
+3. Change a key, remove it, or give a key to a command that has none, e.g. **.NET: Show Error List**.
+
+Your changes are kept in your `keybindings.json` and survive updates.
 
 The Solution Explorer keys have a condition (`shinobi.solutionExplorer.focusedNodeType =~ ...`) so they only act on the tree; keep it when you change their key, or Ctrl+C would copy tree nodes everywhere.
 

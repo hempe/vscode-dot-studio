@@ -51,7 +51,7 @@ export default {
     editors: ['src/Shop.Core/Order.cs'],              // optional: reopened after a reset
     steps: [{
         id: '2.4', title: 'Show All Files shows excluded files', budget: 60,       // seconds
-        tour: { do: 'Click **Show All Files**.', expect: 'Old/Old.cs appears greyed.', doc: 'docs/solution-explorer.md#show-all-files' },
+        tour: { do: 'Click **Show All Files**.', expect: 'Old/Old.cs appears greyed.', doc: 'docs/solution-explorer.md#show-all-files-and-linked-files' },
         run: async ctx => { /* ... */ },
         expect: [{ id: '2.4/excluded-greyed', check: async ctx => ({ ok: true, detail: '...' }) }],
         capture: { file: 'docs/images/show-all-files.png', crop: 'tree', shows: ctx => [/* locators */] },   // optional, see "Captures"

@@ -1,10 +1,22 @@
 # Visual Studio comparison
 
-What this extension does compared with Visual Studio 2022, feature by feature: what is supported, what works differently, what is not planned (and why), and what is still to come. The goal is the daily work of a team that builds modern .NET (SDK-style projects, web apps, libraries, tests, NuGet feeds) without Windows or Visual Studio; Visual Studio features that VS Code or the C# extension already cover are not rebuilt here. Where each window and menu entry is: [Coming from Visual Studio](coming-from-visual-studio.md).
+What this extension does compared with Visual Studio 2022, feature by feature: what is supported, what works differently, what is not planned (and why), and what is still to come. Where each window and menu entry is: [Coming from Visual Studio](coming-from-visual-studio.md).
 
-**Status:** ✅ supported · ≈ works differently (see the note) · ➖ the editor or the C# extension does it · ❌ not planned (a GitHub issue changes that where it says so) · 🔜 planned
+The goal is the daily work of a team that builds modern .NET (SDK-style projects, web apps, libraries, tests, NuGet feeds) without Windows or Visual Studio. Visual Studio features that VS Code or the C# extension already cover are not rebuilt here.
+
+**Status** (the last column of each table):
+
+| Mark | Meaning |
+|---|---|
+| ✅ | supported |
+| ≈ | works differently (see the note) |
+| ➖ | the editor or the C# extension does it |
+| ❌ | not planned (a GitHub issue changes that where it says so) |
+| 🔜 | planned |
 
 ## Solution and projects
+
+The Solution Explorer, project files, references and the project-level dialogs.
 
 | Visual Studio | Here | |
 |---|---|---|
@@ -34,6 +46,8 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 ## Build, run and debug
 
+Building, starting, debugging and publishing.
+
 | Visual Studio | Here | |
 |---|---|---|
 | Build, Rebuild, Clean, Ctrl+Shift+B | The same, from the tree, the toolbar and the keys; unloaded projects left out | ✅ |
@@ -59,6 +73,8 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 ## NuGet
 
+The NuGet package manager and package sources.
+
 | Visual Studio | Here | |
 |---|---|---|
 | Browse, Installed, Updates, Consolidate | All four, for a project or for the solution; Install, Update and Uninstall for several projects at once | ✅ |
@@ -75,6 +91,8 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 ## Tests
 
+Test Explorer, run settings and coverage.
+
 | Visual Studio | Here | |
 |---|---|---|
 | Test Explorer | VS Code's Testing view for xUnit, NUnit, MSTest and TUnit on Microsoft.Testing.Platform and VSTest; run and debug from the gutter and from the tree; follows edits of the test project files before a build, names a missing .NET runtime | ≈ |
@@ -84,6 +102,8 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 | Live Unit Testing | Visual Studio Enterprise only; `dotnet watch test` in a terminal reruns a project's tests on every save | ❌ |
 
 ## Editing and refactoring
+
+The code editor, refactorings and file editors.
 
 | Visual Studio | Here | |
 |---|---|---|
@@ -105,6 +125,8 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 ## Connected services and data
 
+Service references, Entity Framework, scaffolding and databases.
+
 | Visual Studio | Here | |
 |---|---|---|
 | Connected Services: WCF Web Service | Add, Update and Remove a service reference with `dotnet-svcutil`, files in `Connected Services/` | ✅ |
@@ -118,9 +140,13 @@ What this extension does compared with Visual Studio 2022, feature by feature: w
 
 ## Planned, and what changes it
 
+What may still come, and what decides it.
+
 - **Planned** (after 2.0, [the roadmap](roadmap.md#23-and-later-features-on-the-cleaner-base)): Docker launch profiles; Publish with IIS Web Deploy and FTP; the Diagnostic Tools window.
 - **To be built when someone opens an issue:** per-framework packages for multi-targeted projects ([#116](https://github.com/hempe/vscode-dot-studio/issues/116)), Solution Explorer search, refactorings the Roslyn server lacks, accessibility of the views.
-- **Not possible today:** Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it); running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
+- **Not possible today:**
+  - Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it);
+  - running Windows-only workloads (WinForms and WPF designers, IIS Web Deploy) off Windows.
 
 ## How the pieces fit together
 

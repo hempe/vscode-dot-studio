@@ -472,7 +472,7 @@ export default {
             tour: {
                 do: 'Add `Legacy/Old.cs` to Shop.Core and `<Compile Remove="Legacy\\Old.cs" />` to Shop.Core.csproj; expand **Shop.Core**.',
                 expect: 'Show All Files is off: Legacy, bin and obj are not shown.',
-                doc: 'docs/solution-explorer.md#show-all-files',
+                doc: 'docs/solution-explorer.md#show-all-files-and-linked-files',
             },
             run: async ctx => {
                 await fresh(ctx);
@@ -499,7 +499,7 @@ export default {
             tour: {
                 do: 'Click **Show All Files**, open **Legacy**, select **Old.cs**, right-click > **Include In Project**; **Show All Files** off; right-click **Old.cs** > **Exclude From Project**.',
                 expect: 'Legacy, bin and obj appear greyed; Include deletes the `<Compile Remove>`, Old.cs stays when Show All Files goes off; Exclude writes it again and Old.cs leaves the tree.',
-                doc: 'docs/solution-explorer.md#show-all-files',
+                doc: 'docs/solution-explorer.md#show-all-files-and-linked-files',
             },
             run: async ctx => {
                 const tree = await ctx.tree();

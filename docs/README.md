@@ -2,6 +2,8 @@
 
 A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, templates and Publish for .NET.
 
+One page per area:
+
 | Page | What it covers |
 |---|---|
 | [Getting started](#getting-started) | Install, the walkthrough, open a solution, build, run, test |
@@ -35,10 +37,17 @@ A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visu
 
 ## Getting started
 
+From installing to the first build, run and test.
+
 ### What you need
+
+The extension runs on top of an editor, the .NET SDK and a C# extension:
+
 - **VS Code** 1.106 or later, or **VSCodium**, **Positron** / another Open VSX editor (Cursor and Windsurf should work; not tried past their login screens)
 - The **.NET SDK** 8.0 or later; .slnx solutions need 9.0.200 or later
-- A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium, Cursor and Windsurf (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio). It provides C# editing (IntelliSense, live errors, navigation, refactorings) and the debugger; this extension provides the Visual Studio parts around them. C# Dev Kit is not needed.
+- A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium, Cursor and Windsurf (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio).
+  - It provides C# editing (IntelliSense, live errors, navigation, refactorings) and the debugger; this extension provides the Visual Studio parts around them.
+  - C# Dev Kit is not needed.
 
 When one of these is missing, the extension says so when the solution opens, and F5 says it again instead of failing in its build: no .NET SDK, a `global.json` that asks for an SDK that is not installed (with the version and its download page), no C# extension or a turned-off one. See [Troubleshooting](troubleshooting.md#a-new-machine-whats-missing).
 
@@ -46,25 +55,53 @@ When one of these is missing, the extension says so when the solution opens, and
 On the first install VS Code opens the extension's walkthrough on its Welcome page (in the background when you are typing in an editor). Five steps, each with a button that does it: open a solution in the Solution Explorer, set the startup project and press F5, manage NuGet packages, run tests in the Test Explorer, and Visual Studio's keys. Open it again with **.NET: Getting Started** or **Welcome: Open Walkthrough...** in the command palette, or the **Getting started** link of the Solution Explorer while no solution is open. VS Code ticks a step once you have done it (opened the view, run the command); the setting `workbench.welcomePage.walkthroughs.openOnInstall` turns the opening on install off for every extension.
 
 ### Tested systems
-Every change is tested on **Linux and Windows**: the unit tests and every check that drives the real VS Code through its UI (about 150 of them, `src/test/e2e`). On **macOS** (Apple silicon) the unit tests run too, and a set of those checks for what macOS does differently: the keys (Cmd where VS Code has it, Cmd+Backspace for Delete in the Solution Explorer), paths (the temp folder is a link there), the keychain (the HTTPS development certificate), the debugger, terminals and processes, plus a smoke set. The other checks are not run on macOS (GitHub has too few macOS runners for all of them); the features they cover are the same code on every system. The set (`src/test/e2e/macos-checks.txt`): activation, attach, debug-console, dev-cert, dotnet-watch, drag-drop, error-list, explorer-location, fsharp-order, linked-files, multi-target-tests, namespace-after-move, nuget-feeds, nuget-manager, port-tree-basics, solution-file-replaced, test-explorer, tree-menus-audit, vs-basics, watchers-paths.
 
-Known on macOS, from those runs: with Microsoft's C# extension, F5 stops at breakpoints, but after **Attach to Process** and in **Debug Test** the breakpoint was not hit ([#196](https://github.com/hempe/vscode-dot-studio/issues/196)). The Open VSX C# extension installs its debugger (netcoredbg) without the execute permission on Apple silicon; the extension says so and offers Fix It, but F5 still started nothing on the runner after that ([#192](https://github.com/hempe/vscode-dot-studio/issues/192)). Both need a try on a real Mac.
+Every change is tested on **Linux and Windows**: the unit tests and every check that drives the real VS Code through its UI (about 150 of them, `src/test/e2e`).
+
+On **macOS** (Apple silicon) the unit tests run too, and a set of those checks for what macOS does differently:
+
+- **the keys:** Cmd where VS Code has it, Cmd+Backspace for Delete in the Solution Explorer
+- **paths:** the temp folder is a link there
+- **the keychain:** the HTTPS development certificate
+- **the debugger, terminals and processes**
+- **plus a smoke set**
+
+The other checks are not run on macOS (GitHub has too few macOS runners for all of them); the features they cover are the same code on every system.
+
+The set (`src/test/e2e/macos-checks.txt`): activation, attach, debug-console, dev-cert, dotnet-watch, drag-drop, error-list, explorer-location, fsharp-order, linked-files, multi-target-tests, namespace-after-move, nuget-feeds, nuget-manager, port-tree-basics, solution-file-replaced, test-explorer, tree-menus-audit, vs-basics, watchers-paths.
+
+Known on macOS, from those runs (both need a try on a real Mac):
+
+- **Breakpoints after Attach to Process and in Debug Test:** with Microsoft's C# extension, F5 stops at breakpoints, but after **Attach to Process** and in **Debug Test** the breakpoint was not hit ([#196](https://github.com/hempe/vscode-dot-studio/issues/196)).
+- **netcoredbg without the execute permission:** the Open VSX C# extension installs its debugger (netcoredbg) without the execute permission on Apple silicon. The extension says so and offers Fix It, but F5 still started nothing on the runner after that ([#192](https://github.com/hempe/vscode-dot-studio/issues/192)).
 
 ### Open a solution
-Open the folder of your repository. The extension opens a `.sln` or `.slnx` directly in it; when the solutions are only in subfolders (`src/App.sln`), the Solution Explorer offers **Open Solution...** instead of choosing one for you ([Opening solutions](solution-explorer.md#opening-solutions)). The **Solution Explorer** appears in the activity bar (move it to the secondary side bar or into VS Code's Explorer with the `shinobi.solutionExplorer.location` setting). With several solutions you pick one, once: the choice is remembered. **.NET: Open Solution...** (also in the Solution Explorer's `...` menu) switches to another.
+
+Open the folder of your repository. The extension opens a `.sln` or `.slnx` directly in it.
+
+- **Solutions only in subfolders** (`src/App.sln`): the Solution Explorer offers **Open Solution...** instead of choosing one for you ([Opening solutions](solution-explorer.md#opening-solutions)).
+- **Several solutions:** you pick one, once; the choice is remembered. **.NET: Open Solution...** (also in the Solution Explorer's `...` menu) switches to another.
+
+The **Solution Explorer** appears in the activity bar. Move it to the secondary side bar or into VS Code's Explorer with the `shinobi.solutionExplorer.location` setting.
 
 No solution yet? **.NET: Create New Project...** creates one with its first project, like Visual Studio's "Create a new project". See [Templates](templates.md#create-a-new-project-a-new-solution).
 
 ### Build, run, test
+
+The daily loop, each step with its page:
+
 1. **Build:** Ctrl+Shift+B builds the solution; right-click a project for Build, Rebuild and Clean. Errors show in the [Error List](error-list.md) and as red and yellow markers in the tree.
 2. **Run:** right-click a web or console project > **Set as Startup Project**, then F5 to debug or Ctrl+F5 to run without the debugger. See [Run & Debug](run-and-debug.md).
 3. **Test:** test projects appear in VS Code's Testing view after a build; right-click a test project, folder or file > **Run Tests**. See [Tests](tests.md).
 4. **Packages:** right-click a project > **Manage NuGet Packages...**. See [NuGet](nuget.md).
 
 ### Trying it out
+
 The repository's sample solution, Contoso (`scripts/screenshots/sample`), has a project for each feature; [its tour](../scripts/screenshots/sample/TOUR.md) says where to click and what should happen, feature by feature.
 
 ## Project
+
+How the project is planned, credited and built.
 
 - [Roadmap](roadmap.md): what's next, known bugs and limitations
 - [History](history.md): what's done, by topic in the order it was built

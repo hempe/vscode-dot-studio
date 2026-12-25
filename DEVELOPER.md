@@ -1,10 +1,15 @@
 # Developer guide
 
-Where things stand: [Roadmap](docs/roadmap.md) (what's next, known bugs) and [History](docs/history.md) (what's done, with implementation notes). Bugs and ideas: [issues](https://github.com/hempe/vscode-dot-studio/issues). How to publish a new version: [RELEASING.md](RELEASING.md). Contributing (pull requests, translations): [CONTRIBUTING.md](CONTRIBUTING.md).
+This page explains how to build, test and change the extension. Other pages cover the rest:
+
+- **Where things stand:** [Roadmap](docs/roadmap.md) (what's next, known bugs) and [History](docs/history.md) (what's done, with implementation notes).
+- **Bugs and ideas:** [issues](https://github.com/hempe/vscode-dot-studio/issues).
+- **Publishing a new version:** [RELEASING.md](RELEASING.md).
+- **Contributing** (pull requests, translations): [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Getting started
 
-Needs Node.js 20 or later, the .NET SDK 8 or later (9.0.200 for `.slnx`) and a C# extension in the VS Code you develop with.
+You need Node.js 20 or later, the .NET SDK 8 or later (9.0.200 for `.slnx`) and a C# extension in the VS Code you develop with.
 
 ```bash
 npm install
@@ -12,7 +17,9 @@ npm run build:dev     # or: npm run watch
 npm test
 ```
 
-To try your changes, press **F5** in VS Code with this launch configuration in `.vscode/launch.json` (the file is ignored by git, so everyone points it at their own solutions). It builds the extension and opens a second VS Code window, the Extension Development Host, on the sample solution in `scripts/screenshots/sample/` (Contoso: a web app with Entity Framework and a `.resx`, a minimal API with a `.http` file, a Blazor WebAssembly app, a worker, three test frameworks and a tool manifest; [its tour](scripts/screenshots/sample/TOUR.md) walks through every feature with it, and many Playwright checks and the screenshots start from a copy of it, so a project added there changes their trees):
+### Trying your changes
+
+To try your changes, press **F5** in VS Code with the launch configuration below in `.vscode/launch.json`. The file is ignored by git, so everyone points it at their own solutions. It builds the extension and opens a second VS Code window, the Extension Development Host, on the sample solution in `scripts/screenshots/sample/`:
 
 ```jsonc
 {
@@ -29,6 +36,14 @@ To try your changes, press **F5** in VS Code with this launch configuration in `
     ]
 }
 ```
+
+The sample is Contoso: a web app with Entity Framework and a `.resx`, a minimal API with a `.http` file, a Blazor WebAssembly app, a worker, three test frameworks and a tool manifest. [Its tour](scripts/screenshots/sample/TOUR.md) walks through every feature with it.
+
+Many Playwright checks and the screenshots start from a copy of the sample, so a project added there changes their trees.
+
+### Commands
+
+These are the npm scripts and tools you use day to day.
 
 | Command | |
 |---|---|
@@ -50,6 +65,8 @@ To try your changes, press **F5** in VS Code with this launch configuration in `
 | `node scripts/tools/lsp-probe.mjs <copy of the sample> [extension.dll]` | A minimal LSP client: starts the C# extension's Roslyn language server (`ROSLYN_SERVER`) on a copy of `scripts/screenshots/sample` and prints the code actions it offers in a file (`FILE`); see its header |
 
 ## Project structure
+
+The sources are grouped by what they do; the services are split by area.
 
 ```
 src/
@@ -80,53 +97,200 @@ src/
 server-extension/           # C# refactorings loaded into the C# extension's Roslyn language server, their xunit tests
 ```
 
-There are two webpack bundles: the extension (Node) and the webviews (browser). Webview code must not import `vscode` or Node modules, not even through shared files; a test builds the webview bundles to catch it. [CLAUDE.md](CLAUDE.md) describes the architecture in more detail.
+There are two webpack bundles: the extension (Node) and the webviews (browser). Webview code must not import `vscode` or Node modules, not even through shared files; a test builds the webview bundles to catch it.
+
+[CLAUDE.md](CLAUDE.md) describes the architecture in more detail.
 
 ### Code loaded per feature
 
-The activation loads only `out/extension.js` (about 670 KB; 1.3 MB before the split): the Solution Explorer's tree, the solution model, the build and F5 wiring, and the registration of every command, view and editor. The features used now and then are chunks of their own in `out/chunks/` (the panels, the NuGet manager and the NuGet client, the Test Explorer, the refactorings, the `.resx` editor, Manage .NET Tools, Entity Framework, service references, code cleanup, attach, Hot Reload, the `.http` client and Endpoints Explorer), loaded by webpack's `import()` the first time they are used. `src/features/loaders.ts` has one loader per feature (the `.http` client and Endpoints Explorer load from their own `entry.ts` in `src/features/`); a feature that needs the extension's context gets it there as an argument (`feature(ctx => ...)`, `FeatureContext` in `src/features/featureContext.ts`), bound into what the loader returns; a load before the activation handed the context over fails at once.
+The activation loads only `out/extension.js`; the features used now and then load the first time they are used.
 
-- **Use a feature through `src/features/loaders.ts`,** never through a static `import` from the startup code: one static import puts the feature, and everything it imports, back into `extension.js`. `src/test/unit/build/webviewBundle.test.ts` builds the bundle and fails when a listed feature is in `extension.js`, `dependencyRules.test.ts` names the import that pulls it in; add a new feature to the list in `src/test/unit/build/lazyFeatures.ts`.
-- **A new command is a contribution,** not a line in `src/extension.ts`: add it (with its handler, made from the activation's `CommandDeps`) to its feature's file in `src/activation/contributions/`, declare it (English title, category, icon, `toggled`) in the feature's `*.manifest.ts` next to it, run `npm run generate:manifest` (writes `package.json`'s `contributes.commands` and `package.nls.json`) and add the Chinese title to `package.nls.zh-cn.json`. The contribution's type (`CommandContributions<RegistryIds<typeof ...Manifest>>`) makes the compiler insist on a handler for each declared command and refuse one that is not declared (except `shinobi.internal.*`); a command another file registers (a lazy feature's entry) is declared with `registeredIn`. `src/test/unit/activation/commandManifest.test.ts` fails when `package.json` or `package.nls.json` is out of date. Menus and key bindings of these commands are still written in `package.json` by hand. `activate()` registers them in one loop; `src/test/unit/activation/activate.test.ts` runs `activate()` with a fake VS Code and fails when a command of `package.json` is not registered exactly once, when something registered is not released with the extension, or when the start-up wiring breaks (the tree shown without focus, F5's certificate check). A node or mark a feature adds to the Solution Explorer's tree (a test project, Aspire orchestration, Connected Services, Dependencies' packages and analyzers) is a contributor too: a `TreeNodeContributor` (`src/services/solution/treeNodeContributors.ts`) in the feature's folder, listed in `src/activation/contributions/treeNodes.ts`; `core/Project.ts` asks the registered ones (`core/projectContributors.ts`) and the expansion service asks them for the children of their nodes, so the model imports no feature. A unit test that builds a tree with them calls `registerTreeNodeContributors()` as `activate()` does. The state stores are set up in `src/activation/state.ts`, the workspace watchers' handlers are functions in `src/activation/watchers.ts`, the startup wiring in `startup.ts` and the NuGet wiring in `nuget.ts`, each with its dependencies handed in (`startup.test.ts`, `nuget.test.ts` test them with fakes).
-- **An editor tab (a form, wizard or window) is a `PanelHost`** (`src/webview/providers/panelHost.ts`): it makes the tab, posts, answers failed requests and disposes what is registered with it when the tab closes; `OpenPanels` keeps one tab per key. `panelHost.test.ts` fails when a `*Panel.ts` calls `createWebviewPanel` itself.
-- **Commands register at activation, their code loads on the call:** an active extension whose contributed command is not registered answers "command not found". The refactorings' command ids are in `services/refactoring/refactoringCommands.ts` for that (a test compares them with the refactorings). The custom editors and the refactorings' code action provider are registered as small stand-ins that load the real one on the first call; the Test Explorer loads right after the activation in a workspace with .NET files (not inside it); NuGet in project files when a project or `Directory.*` file opens in an editor.
+`out/extension.js` is about 670 KB (1.3 MB before the split). It holds the Solution Explorer's tree, the solution model, the build and F5 wiring, and the registration of every command, view and editor.
+
+The features used now and then are chunks of their own in `out/chunks/`, loaded by webpack's `import()` on first use. They are the panels, the NuGet manager and the NuGet client, the Test Explorer, the refactorings, the `.resx` editor, Manage .NET Tools, Entity Framework, service references, code cleanup, attach, Hot Reload, the `.http` client and Endpoints Explorer.
+
+`src/features/loaders.ts` has one loader per feature; the `.http` client and Endpoints Explorer load from their own `entry.ts` in `src/features/`. A feature that needs the extension's context gets it there as an argument (`feature(ctx => ...)`, `FeatureContext` in `src/features/featureContext.ts`), bound into what the loader returns. A load before the activation handed the context over fails at once.
+
+The rules that keep it that way:
+
+- **Use a feature through `src/features/loaders.ts`,** never through a static `import` from the startup code. One static import puts the feature, and everything it imports, back into `extension.js`.
+  - `src/test/unit/build/webviewBundle.test.ts` builds the bundle and fails when a listed feature is in `extension.js`; `dependencyRules.test.ts` names the import that pulls it in.
+  - Add a new feature to the list in `src/test/unit/build/lazyFeatures.ts`.
+- **A new command is a contribution,** not a line in `src/extension.ts`. Steps:
+  1. Add it, with its handler made from the activation's `CommandDeps`, to its feature's file in `src/activation/contributions/`.
+  2. Declare it (English title, category, icon, `toggled`) in the feature's `*.manifest.ts` next to it.
+  3. Run `npm run generate:manifest`; it writes `package.json`'s `contributes.commands` and `package.nls.json`.
+  4. Add the Chinese title to `package.nls.zh-cn.json`.
+
+  The contribution's type (`CommandContributions<RegistryIds<typeof ...Manifest>>`) makes the compiler insist on a handler for each declared command and refuse one that is not declared (except `shinobi.internal.*`). A command another file registers (a lazy feature's entry) is declared with `registeredIn`.
+
+  `src/test/unit/activation/commandManifest.test.ts` fails when `package.json` or `package.nls.json` is out of date. Menus and key bindings of these commands are still written in `package.json` by hand.
+
+  `activate()` registers them in one loop. `src/test/unit/activation/activate.test.ts` runs `activate()` with a fake VS Code and fails when:
+  - a command of `package.json` is not registered exactly once;
+  - something registered is not released with the extension;
+  - the start-up wiring breaks (the tree shown without focus, F5's certificate check).
+- **A tree node is a contributor too.** A node or mark a feature adds to the Solution Explorer's tree (a test project, Aspire orchestration, Connected Services, Dependencies' packages and analyzers) is a `TreeNodeContributor` (`src/services/solution/treeNodeContributors.ts`) in the feature's folder, listed in `src/activation/contributions/treeNodes.ts`.
+  - `core/Project.ts` asks the registered ones (`core/projectContributors.ts`), and the expansion service asks them for the children of their nodes, so the model imports no feature.
+  - A unit test that builds a tree with them calls `registerTreeNodeContributors()` as `activate()` does.
+- **The activation's parts get their dependencies handed in.** The state stores are set up in `src/activation/state.ts`, the workspace watchers' handlers are functions in `src/activation/watchers.ts`, the startup wiring is in `startup.ts` and the NuGet wiring in `nuget.ts`. `startup.test.ts` and `nuget.test.ts` test them with fakes.
+- **An editor tab (a form, wizard or window) is a `PanelHost`** (`src/webview/providers/panelHost.ts`). It makes the tab, posts, answers failed requests and disposes what is registered with it when the tab closes; `OpenPanels` keeps one tab per key. `panelHost.test.ts` fails when a `*Panel.ts` calls `createWebviewPanel` itself.
+- **Commands register at activation, their code loads on the call.** An active extension whose contributed command is not registered answers "command not found".
+  - The refactorings' command ids are in `services/refactoring/refactoringCommands.ts` for that (a test compares them with the refactorings).
+  - The custom editors and the refactorings' code action provider are registered as small stand-ins that load the real one on the first call.
+  - The Test Explorer loads right after the activation in a workspace with .NET files (not inside it).
+  - NuGet in project files loads when a project or `Directory.*` file opens in an editor.
 - **Packaging:** `.vscodeignore` lets `out/chunks/*.js` into the `.vsix` (a test checks it); without them every lazily loaded feature fails.
-- The extension activates where .NET is: `workspaceContains` for solution and project files, the language of a solution or project file opened without a folder (`sln`, our `slnf` for solution filters, VS Code's `xml` for `.slnx` and project files), a `coreclr` or `dotnet-run` launch, and VS Code's implicit events for our commands, views, editors and task type. Not `onStartupFinished`: a window without .NET does not load the extension until one of its commands, views or editors is used.
-- `src/test/e2e/probe-activation.mjs` measures it in the real VS Code: the activation time of Developer: Show Running Extensions and the extension host's memory, in a folder with a solution, a folder without .NET and an empty window (`NO_EXTENSION=1` for the same windows without the extension).
+
+#### When the extension activates
+
+The extension activates where .NET is:
+
+- `workspaceContains` for solution and project files;
+- the language of a solution or project file opened without a folder (`sln`, our `slnf` for solution filters, VS Code's `xml` for `.slnx` and project files);
+- a `coreclr` or `dotnet-run` launch;
+- VS Code's implicit events for our commands, views, editors and task type.
+
+Not `onStartupFinished`: a window without .NET does not load the extension until one of its commands, views or editors is used.
+
+`src/test/e2e/probe-activation.mjs` measures it in the real VS Code: the activation time of Developer: Show Running Extensions and the extension host's memory. It runs in a folder with a solution, a folder without .NET and an empty window (`NO_EXTENSION=1` for the same windows without the extension).
 
 ## Conventions
+
+These rules apply to every change.
 
 - **Like Visual Studio.** Features follow Visual Studio's behaviour, names and keys, so people coming from it feel at home. Ideas Visual Studio doesn't have go to "On request" in the roadmap unless they're small.
 - **Documentation with the change.** A change users can notice updates its page in `docs/` in the same commit. Tests check that `docs/keyboard-shortcuts.md` lists every key binding and `docs/settings.md` every setting.
 - **Manual checks.** What unit tests can't cover goes into [docs/manual-testing.md](docs/manual-testing.md); an entry leaves the list once a Playwright check covers it or someone tried it in VS Code.
-- TypeScript is strict, with `noUnusedLocals`/`noUnusedParameters`: unused variables break the build.
-- **Import directions.** `src/test/unit/build/dependencyRules.test.ts` reads the imports of `src/` and fails on one that breaks a rule: webviews import no `vscode`/Node, no extension-host folders and no other webview; the host imports no webview code; `types/` imports only `types/`; services, the model, parsers and handlers import no panel; `core/` and `services/shared/` import no feature services (and `core/` none of the features that add tree nodes, without a baseline); nothing the activation loads statically imports a feature of `lazyFeatures.ts`. The imports that broke a rule when the test came (1.6) are in `dependencyRules.baseline.json`, which may only shrink: fixing one fails the test until its line is taken out (`UPDATE_DEPENDENCY_BASELINE=1 npx jest dependencyRules` rewrites the file; check that the diff only removes lines).
+- **Strict TypeScript.** TypeScript is strict, with `noUnusedLocals`/`noUnusedParameters`: unused variables break the build.
+- **Import directions.** `src/test/unit/build/dependencyRules.test.ts` reads the imports of `src/` and fails on one that breaks a rule (see below).
+
+### Import rules
+
+`dependencyRules.test.ts` checks these rules:
+
+- webviews import no `vscode`/Node, no extension-host folders and no other webview;
+- the host imports no webview code;
+- `types/` imports only `types/`;
+- services, the model, parsers and handlers import no panel;
+- `core/` and `services/shared/` import no feature services (and `core/` none of the features that add tree nodes, without a baseline);
+- nothing the activation loads statically imports a feature of `lazyFeatures.ts`.
+
+The imports that broke a rule when the test came (1.6) are in `dependencyRules.baseline.json`, which may only shrink. Fixing one fails the test until its line is taken out: `UPDATE_DEPENDENCY_BASELINE=1 npx jest dependencyRules` rewrites the file; check that the diff only removes lines.
 
 ## Which tests a change needs
 
-`features.json` maps the repository to features (the Solution Explorer, NuGet, debug, refactorings, publish, ...; `core` for the model, shared code and types): for each one the files that belong to it (globs), its jest test files and its Playwright checks with their helper libraries. A file may be in several features; a glob that starts with `!` takes files out of the feature's other globs (the solution file editors are in `solution-file-edits`, not in the wide `src/handlers/**` and `src/parsers/**` of core). `npm run affected [base]` (`scripts/affected.js`) reads `git diff --name-only base...HEAD` (default base `origin/master`) plus uncommitted and new files and prints the jest files and checks to run, with the command lines:
+`npm run affected [base]` prints the jest files and Playwright checks a change needs, from the feature map in `features.json`.
 
-- a changed source file selects the tests and checks of every feature it belongs to, including the `*.spec.ts` next to the sources;
-- a changed test file or check selects itself; a helper of the checks (`lib-testing.mjs`) the checks of its feature;
-- a changed module of `src/test/e2e/lib/` (the helpers `lib.mjs` re-exports: `tree.mjs`, `nuget.mjs`, `drag.mjs`, ...) selects the checks that use one of its helpers, directly or through a helper library (`cpm-lib.mjs`) or another module of `lib/` that uses it (`menus.mjs` uses `tree.mjs`): a change in `nuget.mjs` selects 27 of the 146 checks, one in `drag.mjs` 5;
-- a hub file (`hubs` in `features.json`: `Solution.ts`, `Project.ts`, `extension.ts`, the message types, `lib.mjs` itself (its list of re-exports), `package.json`, ...) adds a small smoke set (the solution and project model tests, the bundle and dependency tests, `check-activation`, `check-port-tree-basics`, `check-vs-basics`);
-- a file of no feature is listed as such.
+### The feature map
 
-`src/test/unit/build/featureMap.test.ts` fails when a file under `src/`, a jest test or a check belongs to no feature, or when a glob matches nothing (a renamed folder): put a new file into its feature, or into `core`. The full suite stays CI's job; `affected` is what to run before pushing.
+`features.json` maps the repository to features: the Solution Explorer, NuGet, debug, refactorings, publish, ..., and `core` for the model, shared code and types. For each feature it lists the files that belong to it (globs), its jest test files, and its Playwright checks with their helper libraries.
+
+A file may be in several features. A glob that starts with `!` takes files out of the feature's other globs: the solution file editors are in `solution-file-edits`, not in the wide `src/handlers/**` and `src/parsers/**` of core.
+
+### What `affected` selects
+
+`npm run affected [base]` (`scripts/affected.js`) reads `git diff --name-only base...HEAD` (default base `origin/master`) plus uncommitted and new files. It prints the jest files and checks to run, with the command lines:
+
+- **A changed source file** selects the tests and checks of every feature it belongs to, including the `*.spec.ts` next to the sources.
+- **A changed test file or check** selects itself; a helper of the checks (`lib-testing.mjs`) selects the checks of its feature.
+- **A changed module of `src/test/e2e/lib/`** (the helpers `lib.mjs` re-exports: `tree.mjs`, `nuget.mjs`, `drag.mjs`, ...) selects the checks that use one of its helpers. That counts direct use, use through a helper library (`cpm-lib.mjs`), and use through another module of `lib/` (`menus.mjs` uses `tree.mjs`). A change in `nuget.mjs` selects 27 of the 146 checks, one in `drag.mjs` 5.
+- **A hub file** (`hubs` in `features.json`: `Solution.ts`, `Project.ts`, `extension.ts`, the message types, `lib.mjs` itself (its list of re-exports), `package.json`, ...) adds a small smoke set: the solution and project model tests, the bundle and dependency tests, `check-activation`, `check-port-tree-basics`, `check-vs-basics`.
+- **A file of no feature** is listed as such.
+
+### Keeping the map complete
+
+`src/test/unit/build/featureMap.test.ts` fails when a file under `src/`, a jest test or a check belongs to no feature, or when a glob matches nothing (a renamed folder). Put a new file into its feature, or into `core`.
+
+The full suite stays CI's job; `affected` is what to run before pushing.
 
 ## Checks in the real VS Code
 
-`src/test/e2e` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more, each in its own Xvfb display (`./run.sh check-publish.mjs`). Each check has a time budget (`budgets.json`, about twice its slowest passing run): a check that hangs is ended after it with `BUDGET EXCEEDED`, the last step it logged and a screenshot, instead of running until an outer time limit; `PW_BUDGET=<minutes>` overrides it for one run. Its [README](src/test/e2e/README.md) lists what each check covers.
+`src/test/e2e` drives VS Code through its UI with Playwright: 115 checks (over 2,000 assertions) of the Solution Explorer, the NuGet manager, wizards, Publish and more. Each runs in its own Xvfb display (`./run.sh check-publish.mjs`).
+
+Each check has a time budget in `budgets.json`, about twice its slowest passing run. A check that hangs is ended after it with `BUDGET EXCEEDED`, the last step it logged and a screenshot, instead of running until an outer time limit. `PW_BUDGET=<minutes>` overrides it for one run.
+
+Its [README](src/test/e2e/README.md) lists what each check covers.
 
 ## CI
 
-- **CI** (only three reasons, decided 2026-12-22: a push to master, a pull request into master, and by hand for a system we don't have locally before that pull request): typecheck, lint, Jest, the xunit tests and the production build on Linux and Windows, and on macOS for a pull request (a push to master is its tested merge, and a master push went red three times only because no hosted macOS runner was acquired; by hand: the systems you pick), then a `.vsix`. On Linux and Windows, Jest runs as three parallel jobs (`Jest 1/3` .. `Jest 3/3`, `jest --shard=i/3`), on macOS as one (`Jest 1/1`: GitHub's hosted macOS runners are scarce, and three macOS shards per run often got none), next to a `Build` job per system (typecheck, lint, xunit, production build). The shards are split by running time, not by count: `scripts/ci/jestSequencer.js` reads the seconds of the slow files from `scripts/ci/jest-durations.json`; when the shards of a run drift apart by more than a minute, rewrite it from a full run (`npx jest --json --outputFile=jest.json`, then `node scripts/ci/jest-durations.js jest.json`). `npx jest --listTests --shard=1/3` shows a shard's files. Jest transpiles without type checking (`isolatedModules` in `jest.config.js`): type errors in tests show in `npm run typecheck`. Jest's globalSetup (`scripts/ci/jestHome.js`) gives the run a HOME, `DOTNET_CLI_HOME` and package cache of its own (the user's `NuGet.Config`, packages and global tools stay out of reach; `src/test/unit/e2e/checkIsolation.test.ts` checks it, and that every Playwright check and the chain get the same from `lib.mjs`, through `src/test/e2e/lib/home.mjs`). A test that reaches `dotnet` through the code under test (not only through its own calls) is slow too: a launch.json test mocks MSBuild's `TargetPath` with `src/test/unit/testSupport/targetPath.ts`. Release branches (1.6, 1.7, ...) have no build of their own: a merge into one is gated locally (typecheck, lint, the tests `npm run affected` selects, the affected checks on Linux; Windows checks through Playwright CI only when the change can behave differently there).
-- **C# extension check** (every night): the refactorings in the language server of the newest Microsoft C# extension (stable and pre-release) and the Open VSX one.
-- **Playwright checks** (started by hand): every check above as its own job on Ubuntu and Windows (`both`), or on macOS when you pick `macos-latest`. GitHub gives a run few macOS (Apple silicon) runners and cancels a queued job that no runner takes within 15 minutes, so on macOS the checks are packed into jobs of up to 60 budget minutes each (`src/test/e2e/ci-chunks.mjs`; such a job is named "checks N", runs its checks one after the other, and its log and summary have a `RESULT <check> passed|failed` line per check), and at most two of those jobs run at once. On macOS the checks press Cmd where VS Code has it (`src/test/e2e/keys.mjs`: `key()` turns the Windows/Linux spelling into the macOS one for every `win.keyboard.press`; `keyboard.pressAsWritten` keeps Ctrl for a terminal's program, `modifiers: ['ControlOrMeta']` for a Ctrl+click), and the check's own HOME gets links to the runner's login keychain (`lib/home.mjs`, CI only).
+GitHub runs three workflows: the build (CI), a nightly C# extension check, and the Playwright checks by hand.
+
+### Build (CI)
+
+**CI** runs for only three reasons (decided 2026-12-22):
+
+- a push to master;
+- a pull request into master;
+- by hand, for a system we don't have locally, before that pull request.
+
+It runs typecheck, lint, Jest, the xunit tests and the production build, then makes a `.vsix`. The systems:
+
+| Run | Systems |
+|---|---|
+| Push to master | Linux and Windows (a push to master is its tested merge, and a master push went red three times only because no hosted macOS runner was acquired) |
+| Pull request | Linux, Windows and macOS |
+| By hand | the systems you pick |
+
+On Linux and Windows, Jest runs as three parallel jobs (`Jest 1/3` .. `Jest 3/3`, `jest --shard=i/3`). On macOS it runs as one (`Jest 1/1`): GitHub's hosted macOS runners are scarce, and three macOS shards per run often got none. Next to them is a `Build` job per system (typecheck, lint, xunit, production build).
+
+#### Jest shards
+
+The shards are split by running time, not by count: `scripts/ci/jestSequencer.js` reads the seconds of the slow files from `scripts/ci/jest-durations.json`.
+
+When the shards of a run drift apart by more than a minute, rewrite that file from a full run:
+
+1. `npx jest --json --outputFile=jest.json`
+2. `node scripts/ci/jest-durations.js jest.json`
+
+`npx jest --listTests --shard=1/3` shows a shard's files.
+
+#### How Jest runs
+
+Jest transpiles without type checking (`isolatedModules` in `jest.config.js`): type errors in tests show in `npm run typecheck`.
+
+Jest's globalSetup (`scripts/ci/jestHome.js`) gives the run a HOME, `DOTNET_CLI_HOME` and package cache of its own, so the user's `NuGet.Config`, packages and global tools stay out of reach. `src/test/unit/e2e/checkIsolation.test.ts` checks it, and that every Playwright check and the chain get the same from `lib.mjs`, through `src/test/e2e/lib/home.mjs`.
+
+A test that reaches `dotnet` through the code under test (not only through its own calls) is slow too. A launch.json test mocks MSBuild's `TargetPath` with `src/test/unit/testSupport/targetPath.ts`.
+
+#### Release branches
+
+Release branches (1.6, 1.7, ...) have no build of their own. A merge into one is gated locally: typecheck, lint, the tests `npm run affected` selects, and the affected checks on Linux. Windows checks run through Playwright CI only when the change can behave differently there.
+
+### C# extension check
+
+**C# extension check** (every night): the refactorings in the language server of the newest Microsoft C# extension (stable and pre-release) and the Open VSX one.
+
+### Playwright checks
+
+**Playwright checks** (started by hand) run every check above as its own job on Ubuntu and Windows (`both`), or on macOS when you pick `macos-latest`.
+
+On macOS, GitHub gives a run few (Apple silicon) runners and cancels a queued job that no runner takes within 15 minutes. So there the checks are packed into jobs of up to 60 budget minutes each (`src/test/e2e/ci-chunks.mjs`), and at most two of those jobs run at once. Such a job is named "checks N" and runs its checks one after the other; its log and summary have a `RESULT <check> passed|failed` line per check.
+
+On macOS the checks press Cmd where VS Code has it (`src/test/e2e/keys.mjs`):
+
+- `key()` turns the Windows/Linux spelling into the macOS one for every `win.keyboard.press`;
+- `keyboard.pressAsWritten` keeps Ctrl for a terminal's program;
+- `modifiers: ['ControlOrMeta']` is for a Ctrl+click.
+
+The check's own HOME gets links to the runner's login keychain (`lib/home.mjs`, CI only).
 
 ## Screenshots
 
-The images of the README, the docs and the site come from the chained Playwright run (`src/test/e2e/chain`): every image is the `capture` of the step that reaches its state, taken after the step's assertions passed. `CAPTURE=compare` writes them beside the committed ones and lists those that changed; `CAPTURE=1`, the release run, replaces the committed ones. It runs on Linux in its own Xvfb display (`run.sh`), needs ffmpeg and ImageMagick (Arch: `pacman -S xorg-server-xvfb ffmpeg imagemagick`), `code-oss` or `code`, a C# extension and a built extension, and installs the extension from a `.vsix`. `THEME="Default Light Modern"` takes them in another theme. How to run it and how a step declares its image: `src/test/e2e/chain/README.md`, "Captures"; `src/test/unit/build/docsImagesCaptured.test.ts` checks that every image a page shows has exactly one step that writes it.
+The images of the README, the docs and the site come from the chained Playwright run (`src/test/e2e/chain`). Every image is the `capture` of the step that reaches its state, taken after the step's assertions passed.
+
+- **`CAPTURE=compare`** writes them beside the committed ones and lists those that changed.
+- **`CAPTURE=1`**, the release run, replaces the committed ones.
+- **`THEME="Default Light Modern"`** takes them in another theme.
+
+It runs on Linux in its own Xvfb display (`run.sh`) and installs the extension from a `.vsix`. It needs:
+
+- ffmpeg and ImageMagick (Arch: `pacman -S xorg-server-xvfb ffmpeg imagemagick`);
+- `code-oss` or `code`;
+- a C# extension;
+- a built extension.
+
+How to run it and how a step declares its image: `src/test/e2e/chain/README.md`, "Captures". `src/test/unit/build/docsImagesCaptured.test.ts` checks that every image a page shows has exactly one step that writes it.
 
 ## Merging
 
@@ -135,7 +299,15 @@ Release and feature branches merge into each other often (1.5 into 1.6, master i
 - **`CHANGELOG.md` merges as a union** (`.gitattributes`): when both sides added entries to the same section, git keeps both sides' lines instead of stopping with a conflict. Look at the result once: when both sides changed the *same* entry, both versions stay, one under the other, and one has to go by hand.
 - **The translation files are sorted by key** (`npm run sort:l10n`, see above): a new key goes in its place, so two branches seldom add at the same spot.
 
-Union is only for the changelog. It never reports a conflict, it just keeps every line of both sides; in code that means a silently wrong file (a statement twice, both versions of a changed line). In the JSON files (`package.json`, the l10n bundles, `src/test/e2e/budgets.json`) it also breaks the file: two entries added at the end both lose or both get the comma the last entry needs, and a key changed on both sides is there twice, which `JSON.parse` takes without a word (the last one wins). `docs/roadmap.md` and `docs/history.md` are edited in place (ticks, entries moved between sections), so a union would keep both the old and the new version of a line. There a real conflict is the better outcome.
+### Why union is only for the changelog
+
+Union never reports a conflict; it just keeps every line of both sides. Elsewhere that does harm:
+
+- **In code** it means a silently wrong file (a statement twice, both versions of a changed line).
+- **In the JSON files** (`package.json`, the l10n bundles, `src/test/e2e/budgets.json`) it also breaks the file. Two entries added at the end both lose or both get the comma the last entry needs. A key changed on both sides is there twice, which `JSON.parse` takes without a word (the last one wins).
+- **`docs/roadmap.md` and `docs/history.md`** are edited in place (ticks, entries moved between sections), so a union would keep both the old and the new version of a line.
+
+There a real conflict is the better outcome.
 
 ## Releasing
 
