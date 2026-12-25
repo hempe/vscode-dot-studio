@@ -131,7 +131,7 @@ export function languageTour(code) {
                         check: async ctx => {
                             const title = nls(ctx, 'view.shinobi-solution-webview.name');
                             const headers = (await ctx.win.locator('.part.sidebar .title-label, .part.sidebar .pane-header .title').allInnerTexts()).map(t => t.trim());
-                            return { ok: headers.some(h => h.toUpperCase().includes(title)), detail: json(headers) };
+                            return { ok: headers.some(h => h.toUpperCase().includes(title.toUpperCase())), detail: json(headers) };
                         },
                     },
                 ],
