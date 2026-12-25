@@ -907,5 +907,64 @@ export default {
                 check: async ctx => ({ ok: !existsSync(ctx.at('packages')) && !existsSync(ctx.at('nuget.config')) && ctx.state.restore?.code === 0, detail: ctx.state.restore?.out?.slice(-800) }),
             }],
         },
+        {
+            // the tour video's install (tour-video.mjs); no image
+            id: '4.23', title: "Shop.Web's manager > Browse: Humanizer.Core found on nuget.org and installed; Shop.Web.csproj references it", budget: 300,
+            tour: {
+                do: 'Right-click **Shop.Web** > **Manage NuGet Packages...**; **Browse**, search **Humanizer.Core**, select it, click **Install**.',
+                expect: 'Humanizer.Core is listed with its details; after Install, Shop.Web.csproj has `<PackageReference Include="Humanizer.Core" Version="...">` and the manager offers Uninstall.',
+                doc: 'docs/nuget.md',
+            },
+            run: async ctx => {
+                await fresh(ctx);
+                const tree = await ctx.tree();
+                await collapseAll(ctx, tree);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+                await ctx.pose({ panel: 'closed', toasts: 'clear' });
+                await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Manage NuGet Packages...']);
+                const manager = ctx.state.manager = await nugetManager(ctx);
+                if (!manager) throw new Error('the NuGet manager did not open');
+                await ctx.waitFor(async () => /Top-level packages \(2\)/.test(await body(manager)), 120);
+                await ctx.hold(1);
+                await manager.getByRole('tab', { name: 'Browse', exact: true }).click();
+                const search = manager.getByPlaceholder('Search for packages...');
+                await search.click();
+                await search.pressSequentially('Humanizer.Core', { delay: 40 });
+                await search.press('Enter');
+                const row = packageRow(manager, 'Humanizer.Core');
+                await row.waitFor({ timeout: 60000 });
+                await row.click();
+                await manager.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 });
+                await ctx.hold(1.5);
+                const install = manager.getByRole('button', { name: 'Install', exact: true });
+                if (!await ctx.waitFor(() => install.isEnabled(), 15, 200)) throw new Error('Install is not enabled');
+                await install.click();
+                ctx.state.installed = await ctx.file('src/Shop.Web/Shop.Web.csproj', text => /<PackageReference Include="Humanizer\.Core" Version="[^"]+"/.test(text), 180);
+                await ctx.waitFor(() => manager.getByRole('button', { name: 'Uninstall', exact: true }).isEnabled(), 60, 300);
+                await ctx.win.mouse.move(1000, 990);
+                await ctx.hold(2);
+            },
+            expect: [
+                { id: '4.23/reference-written', check: async ctx => ({ ok: !!ctx.state.installed?.ok, detail: ctx.state.installed?.text?.slice(0, 800) }) },
+                {
+                    id: '4.23/uninstall-offered',
+                    check: async ctx => {
+                        const enabled = await ctx.state.manager.getByRole('button', { name: 'Uninstall', exact: true }).isEnabled().catch(() => false);
+                        return { ok: enabled, detail: (await body(ctx.state.manager)).slice(0, 400) };
+                    },
+                },
+            ],
+        },
+        {
+            id: '4.24', title: 'Clean-up: Shop.Web.csproj as in the sample again, restored', budget: 420,
+            tour: { do: '(the editors closed; Shop.Web.csproj as in the sample; `dotnet restore`)', expect: 'The solution restores from nuget.org.' },
+            run: async ctx => {
+                await fresh(ctx);
+                ctx.state.manager = undefined;
+                sampleAgain(ctx);
+                ctx.state.restore = await restore(ctx);
+            },
+            expect: [{ id: '4.24/sample-again', check: async ctx => ({ ok: isSample(ctx) && ctx.state.restore?.code === 0, detail: ctx.state.restore?.out?.slice(-800) }) }],
+        },
     ],
 };

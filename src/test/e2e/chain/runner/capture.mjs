@@ -293,6 +293,8 @@ const PACED = {
     Mouse: ['click', 'dblclick', 'up', 'wheel'],
 };
 const patched = new WeakSet();
+/** Who may be recording now (the GIF of a capture run, the clip of the tour video): each a function that returns a recorder or nothing */
+const recorders = new Set();
 
 /** A fingerprint of the screen: a small grab of the X display (pacing.sh's screen_hash) */
 async function screenHash() {
@@ -305,17 +307,19 @@ async function screenHash() {
  * (settle, then 0.2 s), keyboard.type gets 30 ms per key, and the long waits noted with wait() are cut out at the stop.
  */
 export class Recorder {
-    constructor({ display = process.env.DISPLAY, work }) {
+    constructor({ display = process.env.DISPLAY, work, fps = GIF.recordFps }) {
         this.display = display;
         this.work = work;
+        this.fps = fps;
         this.active = false;
         this.depth = 0;
         this.waits = [];
         this.paced = 0;
     }
 
-    /** Patches the input calls of the window's Playwright classes once (they check `recorder.active` on each call) */
+    /** Patches the input calls of the window's Playwright classes once (they check the active recorder of `current` on each call) */
     static pace(win, current) {
+        recorders.add(current);
         const protos = { Frame: Object.getPrototypeOf(win.mainFrame()), Keyboard: Object.getPrototypeOf(win.keyboard), Mouse: Object.getPrototypeOf(win.mouse) };
         for (const [kind, names] of Object.entries(PACED)) {
             const proto = protos[kind];
@@ -325,7 +329,7 @@ export class Recorder {
                 const original = proto[name];
                 if (typeof original !== 'function') continue;
                 proto[name] = async function (...args) {
-                    const recorder = current();
+                    const recorder = [...recorders].map(get => get()).find(r => r?.active);
                     if (!recorder?.active || recorder.depth > 0) return original.apply(this, args);
                     if (name === 'type') {
                         const at = kind === 'Frame' ? 2 : 1;
@@ -349,7 +353,7 @@ export class Recorder {
         mkdirSync(this.work, { recursive: true });
         this.mp4 = file;
         const started = Date.now();
-        this.ffmpeg = spawn('ffmpeg', ['-loglevel', 'error', '-nostats', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(GIF.recordFps),
+        this.ffmpeg = spawn('ffmpeg', ['-loglevel', 'error', '-nostats', '-y', '-f', 'x11grab', '-draw_mouse', '0', '-framerate', String(this.fps),
             '-video_size', `${CAPTURE_SIZE.width}x${CAPTURE_SIZE.height}`, '-i', `${this.display}+0,0`,
             '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-pix_fmt', 'yuv420p', '-progress', 'pipe:1', '-stats_period', '0.1', file],
         { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -360,7 +364,7 @@ export class Recorder {
             this.ffmpeg.stdout.on('data', d => {
                 text += d;
                 const frames = [...text.matchAll(/frame=(\d+)/g)].map(m => Number(m[1])).at(-1);
-                if (frames > 0) resolve(Date.now() - (frames / GIF.recordFps) * 1000);
+                if (frames > 0) resolve(Date.now() - (frames / this.fps) * 1000);
             });
             this.ffmpeg.once('exit', code => reject(new Error(`ffmpeg ended (${code}) before the first frame: ${errors.trim().slice(0, 300)}`)));
             setTimeout(() => reject(new Error(`ffmpeg recorded no frame in 15 s: ${errors.trim().slice(0, 300)}`)), 15000);
@@ -385,6 +389,15 @@ export class Recorder {
     /** Notes a wait of the step ({ start, end } now-relative) for the dead-time cut */
     wait(start, end) {
         if (this.active) this.waits.push({ start, end });
+    }
+
+    /** Stops the recording and keeps it as it is (the tour video encodes it itself): { seconds, cuts, paced } */
+    async finish() {
+        const seconds = this.now();
+        this.active = false;
+        await this.#end();
+        if (!existsSync(this.mp4) || statSync(this.mp4).size === 0) throw new Error('ffmpeg wrote no recording');
+        return { seconds: Math.round(seconds * 1000) / 1000, cuts: deadIntervals(this.waits), paced: this.paced };
     }
 
     /** Stops the recording (without a GIF: a failed step) */

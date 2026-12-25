@@ -219,7 +219,8 @@ export default {
             },
             run: async ctx => {
                 await ctx.hold(1);
-                ctx.state.second = await collectRun(ctx, () => viewButton(ctx, 'Run Tests').click(), 400);
+                // the pointer off the button once clicked: its tooltip would stay over the tree in the GIF and the tour video
+                ctx.state.second = await collectRun(ctx, async () => { await viewButton(ctx, 'Run Tests').click(); await ctx.win.mouse.move(1000, 900); }, 400);
                 await (await testing(ctx)).waitForRunEnd(300, 5);
                 await ctx.hold(1);
                 // the failure's message on its line opens the peek (as capture.sh clicked it); where VS Code draws no message on the

@@ -19,7 +19,12 @@ Follow these steps in order for each version.
    `CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's .NET SDK> CHAPTERS=1-9,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=300 ./run.sh chain/run.mjs`
 
    - See `src/test/e2e/chain/README.md`, "Captures": its `CAPTURES` list names the images that changed. `src/test/unit/build/docsImagesCaptured.test.ts` checks that every image has exactly one step that writes it.
-   - Look through the changed `docs/images/*` and `site/assets/images/*`, then commit and push them with the changelog to `master`.
+   - Then the site's tour video with a second run (the chapters that hold the steps of `chain/tour-video.mjs`, about 25 minutes):
+
+     `VIDEO=1 CHAIN_DOTNET_ROOT=<Microsoft's .NET SDK> PW_DISPLAY=97 PW_BUDGET=100 ./run.sh chain/run.mjs`
+
+     It writes `site/assets/tour.mp4`, `tour.vtt`, `tour.jpg` and the list of steps in `site/index.html` (see the chain README, "The tour video"). Watch it once; its `VIDEO` line gives the length and the size.
+   - Look through the changed `docs/images/*`, `site/assets/images/*` and the video, then commit and push them with the changelog to `master`.
    - **Before the tag:** the store listings show the images of the tagged commit (`--baseImagesUrl .../raw/<tag>`), so images committed after the release never reach that version's listing.
 4. **Run the Playwright checks** on Linux and Windows (Actions > Playwright checks > Run workflow, all checks) and look at the failures. A check that fails once may be the runner (run it again); one that fails twice is a bug.
 5. **Publish the release.** GitHub > Releases > **Draft a new release**:

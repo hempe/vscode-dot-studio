@@ -23,6 +23,7 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `START=3` | from chapter 3 on: restores `checkpoint-2` from `CHAIN_CHECKPOINTS`, or runs chapters 1-2 first when no tarball is saved |
 | `CAPTURE=compare` | steps with `capture` also write their image below `CHAIN_CAPTURE_DIR` (default `<out>/capture`) and diff it with the committed one (see "Captures") |
 | `CAPTURE=1` | the release run: the images replace the committed ones in `docs/images` and `site/assets/images` (diffed first) |
+| `VIDEO=1` | the site's tour video: the steps of `tour-video.mjs` recorded and joined into `site/assets/tour.mp4` (see "The tour video"); `CHAPTERS` defaults to the chapters that hold them |
 | `CAPTURE_VSIX` | the `.vsix` a capture run installs (default: packed at the start with `vsce package`, about a minute) |
 | `THEME` | the colour theme of every run (default `Default Dark Modern`) |
 | `BUDGET_SCALE=2` | multiplies every step's budget (a slow machine) |
@@ -70,7 +71,7 @@ export default {
   `2.4/capture`: see "Captures").
 - `ctx` (see `runner/steps.mjs`): `win`, `app`, `tree()` (the Solution Explorer frame), `ws`, `at(...path)` (a path in the
   workspace), `L` (`lib.mjs`), `state` (shared by the chapter's steps), `note(text)`, `waitFor(condition, seconds)`,
-  `file(path, expected, seconds)`, `pose(options)` and `hold(seconds)` (see "Captures").
+  `file(path, expected, seconds)`, `pose(options)` and `hold(seconds)` (see "Captures"), `cue(name)` (see "The tour video").
 - Never sleep a fixed time and then assert: wait for the condition with a deadline (`ctx.waitFor`, a locator's `waitFor`). Never read
   a file the extension wrote once: `ctx.file` waits for the expected content (Windows writes files empty first).
 - `win`, `app` and the frames are guarded: once the step is over (budget used up, or reset) every use throws, so a step still running
@@ -259,6 +260,33 @@ The release run, every image of the README, the docs and the site:
 ```bash
 CAPTURE=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> CHAPTERS=1-9,S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks PW_DISPLAY=97 PW_BUDGET=300 ./run.sh chain/run.mjs
 ```
+
+## The tour video
+
+`site/assets/tour.mp4` (2-3 minutes, H.264 1280x800, no sound) shows the main workflow on Contoso, recorded by the chain like the GIFs, so
+every release retakes it. `tour-video.mjs` lists its steps in the order of the video, each with a caption: Contoso open in the Solution
+Explorer (2.1), a build with an error in the Error List (3.4) and the fix (3.5), a NuGet package installed from Browse (4.23), Run
+Tests and the failure's peek (6.4), a breakpoint hit with the values inline (7.15), a Hot Reload of a page under dotnet watch (7.19),
+Add Migration (8.12).
+
+```bash
+VIDEO=1 CHAIN_DOTNET_ROOT=<Microsoft's SDK> PW_DISPLAY=97 PW_BUDGET=100 ./run.sh chain/run.mjs
+```
+
+The run takes the chapters that hold the listed steps (2, 3, 4, 6, 7, 8; about 25 minutes) and runs every step of them as always; only
+the listed ones are recorded (`runner/video.mjs`, with capture.mjs's recorder: x11grab of the run's display at 25 fps, the pacing after
+each input, `ctx.hold`, and waits longer than 4 s cut but for their last 0.2 s). Each clip starts `before` seconds before its step
+(default 0.5) and keeps the last view `after` seconds once the step's checks passed (default 1.5); a step whose clip should start
+later or end earlier calls `ctx.cue(name)` there and its entry says `from: name` or `to: name` (3.4 and 3.5 start after closing the
+last step's editors; 3.5 ends once the Error List is open, before its setting is switched). The clips are encoded alike (H.264, CRF 28, 25 fps) and joined in the list's order without encoding again. Like a capture
+run it installs the extension from a `.vsix` and films the 1600x1000 window; not together with `CAPTURE` (one recording at a time).
+
+It writes `site/assets/tour.mp4`, `tour.vtt` (a caption per step, the entry's `caption`), `tour.jpg` (the poster: the last frame of the
+entry with `poster: true`) and the list of the steps with their start times in `site/index.html` (between its `tour-video steps`
+markers). A run in which a listed step failed writes what it has below `<out>/video` only, and its `VIDEO` line names the missing clips.
+The output ends with the video's length and size (aim: under 15 MB) and each clip's seconds. Watch it before committing: a hover left
+open, a dialog over what the step shows or a long still view is fixed in the step (`ctx.pose`, a `hold`), not cut out of the video.
+`src/test/unit/e2e/chainVideo.test.ts` checks the list against the chain's steps and the rules of `runner/video-rules.mjs`.
 
 ## The smoke chapter
 

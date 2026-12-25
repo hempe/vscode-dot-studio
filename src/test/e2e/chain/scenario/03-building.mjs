@@ -271,6 +271,9 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 writeFileSync(ctx.at(BROKEN), 'namespace Shop.Core;\n\npublic static class Broken\n{\n    public static int Value() => "not a number";\n}\n');
+                // open, so the tour video shows the line the build reports (its clip starts here: tour-video.mjs)
+                ctx.cue('broken-written');
+                await quickOpen(ctx, BROKEN);
                 ctx.state.list = await errorList(ctx, 5) ?? ctx.state.list;
                 await build(ctx, async () => /error 1 warning 2$/.test(await statusText(ctx)), 300);
             },
@@ -303,6 +306,8 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
+                // the tour video's clip starts here (tour-video.mjs)
+                ctx.cue('fixing');
                 rmSync(ctx.at(BROKEN), { force: true });
                 await build(ctx, async () => /error 0 warning 2$/.test(await statusText(ctx)), 300);
                 ctx.state.fixed = await statusText(ctx);
@@ -312,6 +317,9 @@ export default {
                     && await ctx.win.locator('.part.panel .composite-bar .action-item.checked', { hasText: /Error List/ }).count() > 0, 15);
                 const list = await errorList(ctx, 15);
                 ctx.state.rows = (await ctx.waitFor(async () => (await codes(list)).length === 2, 15)) ? 2 : (await codes(list)).length;
+                // the tour video ends here (tour-video.mjs: to 'error-list-open'), before the setting is switched
+                await ctx.hold(2);
+                ctx.cue('error-list-open');
                 ctx.state.settings = readFileSync(ctx.at('.vscode/settings.json'), 'utf8');
                 const settings = JSON.parse(ctx.state.settings);
                 writeFileSync(ctx.at('.vscode/settings.json'), json({ ...settings, 'shinobi.errorList.statusBar': false }));

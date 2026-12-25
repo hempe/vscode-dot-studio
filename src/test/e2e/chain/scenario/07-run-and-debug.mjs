@@ -551,14 +551,13 @@ export default {
                 // editor to the right, and the GIF showed line 8 cut off
                 await ctx.win.locator('.editor-group-container').first().locator('.monaco-editor .view-lines').first().click({ position: { x: 40, y: 10 } });
                 await ctx.hold(1.5);
-                // line 8 is <h1 class="display-4">@Texts.Get(...)</h1>: the text goes in front of @Texts, 22 characters after the line's first
+                // line 8 is `    <h1 class="display-4">@Texts.Get(...)</h1>`: the text goes in front of @Texts, column 27 (Go to Line takes
+                // line:column; 22 presses of Right crept along for 12 s in the tour video, each with the recording's pacing)
                 await ctx.win.keyboard.press('Control+g');
                 await ctx.win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-                await ctx.win.keyboard.type('8');
+                await ctx.win.keyboard.type('8:27');
                 await ctx.win.keyboard.press('Enter');
                 await ctx.win.locator('.quick-input-widget').waitFor({ state: 'hidden', timeout: 8000 });
-                await ctx.win.keyboard.press('Home');
-                for (let i = 0; i < 22; i++) await ctx.win.keyboard.press('ArrowRight');
                 await ctx.win.keyboard.type('Hot Reload: ');
                 await ctx.win.keyboard.press('Control+s');
                 await ctx.file(INDEX, text => text.includes('>Hot Reload: @Texts'), 30);

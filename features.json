@@ -808,7 +808,8 @@
         "src/test/unit/build/docsImagesCaptured.test.ts",
         "src/test/unit/build/e2eAssertionCoverage.test.ts",
         "src/test/unit/e2e/chainCapture.test.ts",
-        "src/test/unit/e2e/chainRunner.test.ts"
+        "src/test/unit/e2e/chainRunner.test.ts",
+        "src/test/unit/e2e/chainVideo.test.ts"
       ],
       "checks": [
         "src/test/e2e/chain/run.mjs"

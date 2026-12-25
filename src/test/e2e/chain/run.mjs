@@ -6,6 +6,8 @@
 //   CAPTURE=compare         steps with `capture` write their image below CHAIN_CAPTURE_DIR (default <out>/capture), diffed with the committed one
 //   CAPTURE=1               the release run: the images replace docs/images and site/assets/images (diffed first); both modes: window
 //                           1600x1000, the extension from a .vsix (CAPTURE_VSIX, or packed now), the CHANGED list in summary.json
+//   VIDEO=1                 the tour video: the steps of tour-video.mjs recorded and joined into site/assets/tour.mp4 (with tour.vtt,
+//                           tour.jpg and the list of steps in site/index.html); CHAPTERS defaults to the chapters that hold them
 //   THEME="Default Light Modern"  the colour theme of every run (default Default Dark Modern)
 //   BUDGET_SCALE=2          multiplies every step's budget (a slow runner)
 //   CHAIN_SELFTEST=1        the smoke chapter's deliberate failure and hang (the runner's own test)
@@ -27,6 +29,9 @@ const { Session, firstLine } = await import('./runner/session.mjs');
 const { runStep } = await import('./runner/steps.mjs');
 const { Captures } = await import('./runner/capture.mjs');
 const { captureMode, captureLine } = await import('./runner/capture-rules.mjs');
+const { videoMode, videoChapters, tourProblems } = await import('./runner/video-rules.mjs');
+const { TourVideo } = await import('./runner/video.mjs');
+const { TOUR_VIDEO } = await import('./tour-video.mjs');
 
 const started = Date.now();
 const scenarioDir = process.env.CHAIN_SCENARIO_DIR ?? import.meta.dirname;
@@ -41,7 +46,12 @@ const fixtureHashes = Object.fromEntries(Object.entries(FIXTURES).map(([name, f]
 const store = process.env.CHAIN_CHECKPOINTS ?? join(L.tempRoot, 'shinobi-chain-checkpoints');
 const tarballOf = id => join(store, C.tarballName(`checkpoint-${id}`, C.scenarioKey(filesTo(chapters, byId(id).id), fixtureHashes[rootFixture(id)])));
 
-const plan = planRun(chapters, { chapters: process.env.CHAPTERS, start: process.env.START, hasCheckpoint: id => existsSync(tarballOf(id)) });
+const recordVideo = videoMode(process.env);
+if (recordVideo) {
+    const problems = tourProblems(TOUR_VIDEO, chapters.flatMap(c => c.steps.map(s => s.id)));
+    if (problems.length) throw new Error(`the tour video's list:\n${problems.join('\n')}`);
+}
+const plan = planRun(chapters, { chapters: process.env.CHAPTERS ?? (recordVideo ? videoChapters(TOUR_VIDEO, chapters) : undefined), start: process.env.START, hasCheckpoint: id => existsSync(tarballOf(id)) });
 const out = process.env.CHAIN_OUT ?? mkdtempSync(join(L.tempRoot, 'shinobi-chain-out-'));
 mkdirSync(out, { recursive: true });
 const mode = captureMode(process.env);
@@ -54,7 +64,10 @@ function packVsix() {
     execFileSync('npx', ['--no-install', 'vsce', 'package', '--no-dependencies', '--skip-license', '-o', file], { cwd: L.repo, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60 * 1000 });
     return file;
 }
-const sessionOptions = captures.on ? { capture: { vsix: packVsix() } } : {};
+const video = recordVideo ? new TourVideo({ list: TOUR_VIDEO, out, repo: L.repo }) : undefined;
+// the tour video is filmed as the images are: the extension from a .vsix, the window 1600x1000, the side bar 423 px
+const sessionOptions = captures.on || video ? { capture: { vsix: packVsix() } } : {};
+if (video) console.log(`VIDEO the steps ${TOUR_VIDEO.map(e => e.step).join(', ')}: ${join(out, 'video')}`);
 if (captures.on) console.log(`CAPTURE ${mode}: ${mode === 'release' ? 'docs/images and site/assets/images' : (process.env.CHAIN_CAPTURE_DIR ?? join(out, 'capture'))}`);
 const budgetScale = Number(process.env.BUDGET_SCALE ?? 1) || 1;
 
@@ -153,7 +166,7 @@ async function runChapter(chapter) {
         if (session.closed) await restartAt(chapter, lastMark, 'VS Code closed or crashed', step);
         const before = session.processes();
         console.log(`STEP  ${step.id} ${step.title}${step.detour ? ' (detour)' : ''}`);
-        const r = await runStep(session, { step, chapter, state, budgetScale, out, captures });
+        const r = await runStep(session, { step, chapter, state, budgetScale, out, captures, video });
         results.push(...r.results);
         for (const line of r.results) console.log(resultLine(line));
         if (r.hung || session.closed) await restartAt(chapter, lastMark, r.hung ? 'a hang' : 'VS Code closed or crashed', step);
@@ -184,6 +197,7 @@ try {
     await captures.close().catch(() => {});
     await stopAll();
 }
+const videoLines = video ? await video.assemble().catch(error => [`VIDEO not written: ${error?.message ?? error}`]) : [];
 const summary = summarize(results, { started, ended: Date.now(), events });
 const changed = captures.report.filter(c => c.status !== 'same');
 writeFileSync(join(out, 'summary.json'), JSON.stringify({
@@ -196,5 +210,6 @@ if (captures.on) {
     console.log(`\nCAPTURES ${captures.report.length} image(s), ${changed.length} to look at (CHANGED, NEW, FAILED)`);
     for (const entry of captures.report) console.log(captureLine(entry));
 }
+for (const line of videoLines) console.log(line);
 console.log(`summary ${join(out, 'summary.json')}`);
 process.exit(summary.exitCode || (exitCode ? 1 : 0));

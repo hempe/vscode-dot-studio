@@ -17,17 +17,20 @@ import { firstLine, guard } from './session.mjs';
  *   note(text)      a NOTE line in the output
  *   state           an object the chapter's steps share (a feed's URL, a value read in one step and checked in another)
  *   pose(options)   arranges a capture's view by locators: { pointer: 'away', hover, menu: { row, path }, panel: 'closed', sidebarWidth }
- *   hold(s)         a pause for the viewer of a GIF (a result to read): its full time while a GIF is recorded, nothing otherwise
- * While a GIF is recorded, a waitFor or file wait longer than 4 s is cut out of it (but its last 0.2 s).
+ *   hold(s)         a pause for the viewer of a GIF or the tour video (a result to read): its full time while one is recorded, nothing
+ *                   otherwise
+ *   cue(name)       marks this moment of the tour video's clip (tour-video.mjs `to`: the clip ends there); nothing otherwise
+ * While a GIF or a clip of the tour video is recorded, a waitFor or file wait longer than 4 s is cut out of it (but its last 0.2 s).
  */
-export function makeContext(session, guardState, state, { step, chapter, captures }) {
+export function makeContext(session, guardState, state, { step, chapter, captures, video }) {
+    const recorder = () => captures?.recorder ?? video?.recorder;
     const win = guard(session.win, guardState);
     const at = (...parts) => join(session.ws.folder, ...parts);
     /** a wait noted for the dead-time cut of the GIF being recorded */
     const timed = async promise => {
-        const recorder = captures?.recorder;
-        const start = recorder?.active ? recorder.now() : undefined;
-        try { return await promise; } finally { if (start !== undefined) recorder.wait(start, recorder.now()); }
+        const active = recorder();
+        const start = active?.active ? active.now() : undefined;
+        try { return await promise; } finally { if (start !== undefined) active.wait(start, active.now()); }
     };
     const ctx = {
         win,
@@ -51,7 +54,8 @@ export function makeContext(session, guardState, state, { step, chapter, capture
         })()),
         file: (path, expected, seconds = 30) => timed(L.waitForFileContent(at(path), expected, { seconds })),
         pose: options => pose(ctx, options),
-        hold: async seconds => { await captures?.recorder?.hold(seconds); },
+        hold: async seconds => { await recorder()?.hold(seconds); },
+        cue: name => { video?.cue(name); },
     };
     return ctx;
 }
@@ -61,12 +65,14 @@ export function makeContext(session, guardState, state, { step, chapter, capture
  * failure screenshots and logs go, `captures` (capture.mjs Captures): the pose of a step with `capture` in every mode, its image and
  * GIF recording with CAPTURE=compare or 1, after the step passed.
  */
-export async function runStep(session, { step, chapter, state, budgetScale = 1, out, captures }) {
+export async function runStep(session, { step, chapter, state, budgetScale = 1, out, captures, video }) {
     const started = Date.now();
     const guardState = { revoked: false, step: step.id };
-    const ctx = makeContext(session, guardState, state, { step, chapter, captures });
+    const ctx = makeContext(session, guardState, state, { step, chapter, captures, video });
     let recordingError;
     if (step.capture) await captures?.beforeStep(session, step).catch(error => { recordingError = error; });
+    // the tour video's clip of this step (VIDEO=1, runner/video.mjs): started before the step's budget runs
+    await video?.beforeStep(session, step).catch(error => { recordingError = error; });
     const budgetMs = step.budget * budgetScale * 1000;
     const title = step.title;
     const checks = [];
@@ -123,13 +129,23 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
     }
     if (failed) {
         await captures?.failed(step).catch(() => {});
+        await video?.failed(step).catch(() => {});
         const name = `fail-${step.id.replace(/[^\w.-]+/g, '-')}`;
         const shot = await session.screenshot(join(out, `${name}.png`));
         const logs = session.copyLogs(join(out, `${name}-logs`));
         const failing = results.find(r => r.result === 'fail');
         if (failing) failing.screenshot = shot ?? '(no screenshot: the window did not answer)';
         console.log(`      screenshot ${shot ?? '(none: the window did not answer)'}${logs ? `, logs ${logs}` : ''}`);
-    } else if (captures?.on) {
+    } else {
+        try {
+            const clip = await video?.afterStep(step);
+            if (clip) console.log(`      video ${clip.step}: ${clip.seconds} s kept of ${clip.recorded} s recorded${clip.cuts ? ` (${clip.cuts} wait(s) cut)` : ''} (${clip.file})`);
+        } catch (error) {
+            failed = true;
+            results.push({ step: step.id, assertion: `${step.id}/capture`, title, result: 'fail', seconds: 0, detail: `the tour video's clip: ${firstLine(error)}` });
+        }
+    }
+    if (!failed && captures?.on) {
         // a context of its own: the step's is revoked now that its budget is over
         const after = makeContext(session, { revoked: false, step: step.id }, state, { step, chapter, captures });
         try {
