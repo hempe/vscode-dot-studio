@@ -108,7 +108,9 @@ export const AZURE_ENV = {
 };
 /** The site opener writes down what it got (Linux only: elsewhere only VS Code's question is seen) */
 export const RECORDS_BROWSER = process.platform === 'linux';
-export const openedUrls = () => read(join(FAKE_BIN, 'opened-urls.log'));
+// (lib.mjs launch puts its own stand-in browser first in VS Code's PATH, which writes <work>/opened-urls.log; ours gets what the steps
+// start outside VS Code)
+export const openedUrls = ctx => `${read(join(FAKE_BIN, 'opened-urls.log'))}${read(join(ctx.ws.work, 'opened-urls.log'))}`;
 export const AZURE_PROD = 'b3f6a1c2-4d5e-4f60-9a7b-1c2d3e4f5a6b';
 export const AZURE_DEV = 'e7c1d2b3-8a9f-4e10-b2c3-d4e5f6a7b8c9';
 const azureSite = (sub, group, name, kind) => ({

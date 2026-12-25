@@ -345,7 +345,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
                 rec(ctx, 'the zip holds the published app at its root (Shop.Web.dll, web.config, wwwroot/)', names.includes('Shop.Web.dll') && names.includes('web.config') && names.some(n => n.startsWith('wwwroot/')), names.slice(0, 20).join(', '));
                 // VS Code asks before it opens a site outside its trusted domains (link protection)
                 await openSite(ctx, 'LaunchSiteAfterPublish: VS Code asks to open the site', 'https://contoso-intranet.azurewebsites.net');
-                if (RECORDS_BROWSER) rec(ctx, 'and the site opened in the browser', await t.until(() => openedUrls().includes('https://contoso-intranet.azurewebsites.net'), 15), openedUrls());
+                if (RECORDS_BROWSER) rec(ctx, 'and the site opened in the browser', await t.until(() => openedUrls(ctx).includes('https://contoso-intranet.azurewebsites.net'), 15), openedUrls(ctx));
                 else na(ctx, 'and the site opened in the browser', 'the stand-in browser writes down the URLs on Linux only (the old check looked there only)');
                 // The terminal draws only the rows in view, and the build's output scrolls the command line out of it (Windows CI): its whole
                 // buffer through Select All and Copy, with what is on the screen as the fallback
@@ -387,11 +387,11 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
                 await panel.getByRole('button', { name: 'Publish', exact: true }).click();
                 rec(ctx, 'and it publishes to shop', await t.until(async () => /Published to https:\/\/contoso-shop\.azurewebsites\.net\. Open site/.test(await body(ctx)), 300), (await body(ctx)).slice(0, 500));
                 rec(ctx, "to shop's Kudu", stand.state.uploads[before]?.host === 'contoso-shop.scm.azurewebsites.net', JSON.stringify(stand.state.uploads.map(u => u.host)));
-                const openedBefore = openedUrls().split('\n').filter(line => line.includes('https://contoso-shop.azurewebsites.net')).length;
+                const openedBefore = openedUrls(ctx).split('\n').filter(line => line.includes('https://contoso-shop.azurewebsites.net')).length;
                 await openSite(ctx, 'the site of the new profile opens after the publish', 'https://contoso-shop.azurewebsites.net');
                 await panel.getByText('Open site', { exact: true }).click();
                 await openSite(ctx, 'Open site asks to open it again', 'https://contoso-shop.azurewebsites.net');
-                if (RECORDS_BROWSER) rec(ctx, 'Open site opens it', await t.until(() => openedUrls().split('\n').filter(line => line.includes('https://contoso-shop.azurewebsites.net')).length >= openedBefore + 2, 15), openedUrls());
+                if (RECORDS_BROWSER) rec(ctx, 'Open site opens it', await t.until(() => openedUrls(ctx).split('\n').filter(line => line.includes('https://contoso-shop.azurewebsites.net')).length >= openedBefore + 2, 15), openedUrls(ctx));
                 else na(ctx, 'Open site opens it', 'the stand-in browser writes down the URLs on Linux only (the old check looked there only)');
             }, ['it signs in with the Azure CLI by itself and names the account', 'it lists the subscription and the first Linux app (Function apps left out)', 'the app list has shop only (not func, not the Windows app)',
                 'Finish writes "shop - Zip Deploy.pubxml"', 'as Visual Studio writes it: ZipDeploy, IsLinux, the ResourceId, the site URL, no user name or password', 'the new profile is selected, with its summary',
