@@ -173,6 +173,9 @@ export default {
                 await L.pickQuick(win, /^Shop\.Web/);
                 await L.pickQuick(win, /^http\b/);
                 await ctx.waitFor(async () => await startupText(ctx) === 'Shop.Web: http', 20);
+                // the status bar can show it before the extension has written launch.json for it: the sample goes in after that write
+                await ctx.waitFor(() => /Shop\.Web\.dll/.test(read(ctx, LAUNCH)) && /"launchSettingsProfile":\s*"http"/.test(read(ctx, LAUNCH))
+                    && !/"compounds"\s*:\s*\[\s*\{/.test(read(ctx, LAUNCH)), 30);
                 writeFileSync(ctx.at(LAUNCH), sampleText(ctx, LAUNCH));
                 writeFileSync(ctx.at('.vscode/tasks.json'), sampleText(ctx, '.vscode/tasks.json'));
             },
