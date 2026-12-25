@@ -443,7 +443,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Do: (**.NET: Open Solution...** > Contoso; the files of 5.30 and Other.slnx taken out, the editor settings of 5.36 too)
   - Expect: The tree shows Contoso with its projects as the sample has them.
 - **5.40** Setup for every field of Project Properties: Fields.slnx (Lib with CRLF and tabs, App) opened with Open Solution...
-  - Do: (Fields/Fields.slnx with Lib, whose project file has CRLF line ends, tabs, a comment, Authors as $(Company) and a RepositoryUrl for Debug only, and App with a commented launchSettings.json) Run **.NET: Open Solution...** and pick **Fields**.
+  - Do: (Fields.slnx beside Contoso.slnx, with Fields/Lib, whose project file has CRLF line ends, tabs, a comment, Authors as $(Company) and a RepositoryUrl for Debug only, and App with a commented launchSettings.json) Run **.NET: Open Solution...** and pick **Fields**.
   - Expect: The Solution Explorer shows Fields with Lib and App.
   - docs: [project-properties.md](../../../docs/project-properties.md)
 - **5.41** Project Properties, Application: Assembly name, Default namespace, two target frameworks and one again, Output type, Implicit global usings
