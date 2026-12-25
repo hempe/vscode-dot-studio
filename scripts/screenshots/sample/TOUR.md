@@ -929,6 +929,182 @@ Each starts in a folder of its own (not this one).
   - Expect: The Test Coverage view lists Calculator.cs with its percentage; Add, Subtract and Multiply covered, Divide missed.
   - docs: [tests.md#code-coverage](../../../docs/tests.md#code-coverage), image: [coverage.png](../../../site/assets/images/coverage.png)
 
+### Central Package Management against a local feed (S-cpm)
+
+<a id="s-cpm"></a>Starts from the fixture `fixture:central-packages/cpm`. Leaves: Other/Other.slnx open in the Solution Explorer (Central.slnx's files as the check left them); the feed stopped.
+
+- **S-cpm.1** The local feed: one library packed under every id and version (Polly without 8.2.0 yet), its address in nuget.config; Central.slnx restored
+  - Do: Pack a library as Newtonsoft.Json 13.0.1-13.0.3, Serilog 3.1.1/4.0.0, Polly 8.0.0/8.1.0, Microsoft.SourceLink.GitHub 8.0.0, Humanizer.Core 2.14.1 and Serilog.Sinks.Console 3.1.1/4.0.0 onto a local feed; name it in **nuget.config**; `dotnet restore Central.slnx`.
+  - Expect: The solution restores from the feed.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.2** The solution's manager > Consolidate lists Newtonsoft.Json (App v13.0.1, Override v13.0.2 (override)) and Polly (App v8.1.0, Legacy v8.0.0), not Serilog
+  - Do: Open the solution's NuGet manager, **Consolidate**; select **Newtonsoft.Json**, then **Polly**.
+  - Expect: Newtonsoft.Json: App v13.0.1, Override v13.0.2 (override); Polly: App v8.1.0, Legacy v8.0.0; no Serilog.
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+- **S-cpm.3** Consolidate Newtonsoft.Json: the confirmation names 13.0.3 and the removed override; Cancel changes nothing; Consolidate asks once and writes 13.0.3
+  - Do: Tick **Newtonsoft.Json**, **Consolidate (1)**, **Cancel**; again, **Consolidate**.
+  - Expect: "Consolidate Newtonsoft.Json to 13.0.3?" names "Override: VersionOverride 13.0.2 removed"; Cancel writes nothing; then Directory.Packages.props has 13.0.3 and Override no VersionOverride.
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+- **S-cpm.4** Consolidate Polly: Legacy's Version becomes 8.1.0 (dotnet add package), Packages.Extra.props as it was; nothing left to consolidate
+  - Do: Tick **Polly**, **Consolidate (1)**.
+  - Expect: Legacy.csproj gets Version="8.1.0"; Packages.Extra.props unchanged; "No packages need consolidation".
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+- **S-cpm.5** Polly 8.2.0 published, Legacy back at 8.0.0: Refresh lists Polly again; Consolidate writes 8.2.0 into Packages.Extra.props and Legacy
+  - Do: Publish Polly 8.2.0 on the feed, set Legacy back to 8.0.0; **Refresh**; tick **Polly**, **Consolidate (1)**, **Consolidate**.
+  - Expect: The confirmation names Polly 8.2.0; Packages.Extra.props and Legacy get 8.2.0; Directory.Packages.props no Polly.
+  - docs: [nuget.md#consolidate](../../../docs/nuget.md#consolidate)
+- **S-cpm.6** Clean-up: the cpm files as in the fixture again (after Consolidate), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.7** The tree shows the central, global and override versions; the solution's manager: no "Unknown", the global badge, the versions per project, Updates without SourceLink
+  - Do: Expand **App**, **Override**, **GlobalOnly** and **OptOut** > **Dependencies** > **Packages**; open the solution's NuGet manager: **Installed**, select **Newtonsoft.Json**; **Updates**.
+  - Expect: App: Newtonsoft.Json (13.0.1), Polly (8.1.0), Serilog (3.1.1), Microsoft.SourceLink.GitHub (8.0.0, global); Override (13.0.2, override); the manager says "Version set centrally in Directory.Packages.props, used by App."
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.8** App's manager: no Set for This Project Only for the global package, Set for This Project Only for Serilog writes VersionOverride without a question; Legacy's Polly says Update (#125)
+  - Do: App > **Manage NuGet Packages...** > **Installed**: select **Microsoft.SourceLink.GitHub**, then **Serilog**, version **4.0.0**, **Set for This Project Only**; Legacy's manager > **Polly**.
+  - Expect: The global package has no Set for This Project Only; App.csproj gets VersionOverride="4.0.0" without a question; Legacy's Polly: Update, disabled for the installed version, enabled for 8.2.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.9** A project the SDK cannot evaluate (Broken: an Import of a missing file): "version not known" for Serilog, no version of it in Updates
+  - Do: Add Broken (an `<Import>` of a missing file, Serilog) to Central.slnx; the solution's manager > **Installed** > **Serilog**; **Updates** > **Serilog**.
+  - Expect: Broken shows "version not known"; Updates still offers Serilog for App and OptOut.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.10** Update Selected of Serilog: each project evaluated at most once, App and OptOut once, after the restore; an edit by hand still updates the tree
+  - Do: The solution's manager > **Updates**: tick **Serilog**, **Update Selected (1)**; then set Serilog back to 3.1.1 in Directory.Packages.props by hand.
+  - Expect: The extension's log (debug) has one restore, then one evaluation of App and of OptOut; the tree shows Serilog (3.1.1) again.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.11** OptOut uses Newtonsoft.Json too; App's Updates: Update Selected with two central packages asks once and writes both
+  - Do: Give OptOut a PackageReference to Newtonsoft.Json; App > **Manage NuGet Packages...** > **Updates**: tick **Newtonsoft.Json** and **Serilog**, **Update Selected (2)**, **Update All Projects**.
+  - Expect: "Change the central versions of 2 packages?" names OptOut; Directory.Packages.props gets Serilog 4.0.0 and Newtonsoft.Json 13.0.3; OptOut no VersionOverride.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.12** Uninstall the global package on App: the question names App, GlobalOnly and Override; Remove from This Project Only writes GlobalPackageReference Remove into App.csproj only
+  - Do: App's manager > **Installed** > **Microsoft.SourceLink.GitHub** > **Uninstall**, **Remove from This Project Only**.
+  - Expect: "It applies to App, GlobalOnly, Override."; App.csproj gets `<GlobalPackageReference Remove="Microsoft.SourceLink.GitHub" />`, nothing else changes.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.13** Install of the global package on OptOut takes its opt-out back (the Remove item goes, no PackageReference)
+  - Do: OptOut's manager > **Browse** "SourceLink" > **Microsoft.SourceLink.GitHub** > **Install**.
+  - Expect: OptOut.csproj loses its GlobalPackageReference Remove and gets no PackageReference; the global package stays in Directory.Packages.props.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.14** Uninstall the global package on GlobalOnly, Remove for All Projects: Directory.Packages.props loses the GlobalPackageReference
+  - Do: GlobalOnly's manager > **Installed** > **Microsoft.SourceLink.GitHub** > **Uninstall**, **Remove for All Projects**.
+  - Expect: Directory.Packages.props has no GlobalPackageReference.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.15** Uninstall Polly from App asks whether to remove its unused PackageVersion; Cancel keeps it in Packages.Extra.props
+  - Do: App's manager > **Installed** > **Polly** > **Uninstall**; **Cancel** the question.
+  - Expect: "No project uses Polly any more. Remove its version from Packages.Extra.props?"; App.csproj loses Polly, Packages.Extra.props keeps it.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.16** Uninstall Serilog from OptOut (no question while App uses it), then from App: Remove takes its PackageVersion out of Directory.Packages.props
+  - Do: OptOut's manager > **Installed** > **Serilog** > **Uninstall**; then App's, **Remove**.
+  - Expect: No question for OptOut; for App "No project uses Serilog any more. Remove its version from Directory.Packages.props?"; the PackageVersion goes.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.17** Clean-up: the cpm files as in the fixture again (after the global package and Uninstall), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.18** Directory.Packages.props with a comment, a blank line and extra spaces: App and OptOut show Serilog (3.1.1)
+  - Do: Write Directory.Packages.props with a comment and a blank line; expand App's and OptOut's **Packages**.
+  - Expect: Both show Serilog (3.1.1).
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.19** App's manager: Serilog 4.0.0 > Update asks (names OptOut); Update All Projects changes only the version in Directory.Packages.props; both trees show 4.0.0
+  - Do: App's manager > **Installed** > **Serilog**, **4.0.0**, **Update**, **Update All Projects**.
+  - Expect: "Change Serilog to 4.0.0 for every project that uses it?" names OptOut; only the version changes (comment, blank line, spacing kept); App and OptOut show Serilog (4.0.0).
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.20** Serilog 3.1.1 > Update, Set for This Project Only from the confirmation: App.csproj gets VersionOverride="3.1.1", the central 4.0.0 and OptOut stay
+  - Do: App's manager > **Installed** > **Serilog**, **3.1.1**, **Update**, **Set for This Project Only**.
+  - Expect: App.csproj: VersionOverride="3.1.1"; the trees: App Serilog (3.1.1, override), OptOut Serilog (4.0.0).
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.21** Polly (from the imported Packages.Extra.props) to 8.2.0: changed in that file only; Legacy keeps its own 8.0.0
+  - Do: App's manager > **Installed** > **Polly**, **8.2.0**, **Update**.
+  - Expect: Packages.Extra.props gets Polly 8.2.0; Directory.Packages.props no Polly; Legacy keeps 8.0.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.22** Browse > Humanizer.Core > Install on GlobalOnly: a PackageReference without Version and a PackageVersion in Directory.Packages.props
+  - Do: GlobalOnly's manager > **Browse** "Humanizer" > **Humanizer.Core** > **Install**.
+  - Expect: GlobalOnly.csproj: `<PackageReference Include="Humanizer.Core" />`; Directory.Packages.props: its PackageVersion 2.14.1.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.23** The same on Legacy (CPM off): a PackageReference with a Version attribute; Directory.Packages.props keeps one Humanizer.Core
+  - Do: Legacy's manager > **Browse** "Humanizer" > **Humanizer.Core** > **Install**.
+  - Expect: Legacy.csproj: `<PackageReference Include="Humanizer.Core" Version="2.14.1" />`.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.24** Legacy (CPM off): Updates > Polly > 8.1.0 writes Version="8.1.0" without a question, 8.2.0 still offered; Uninstall of Humanizer.Core takes it out of Legacy only
+  - Do: Legacy's manager > **Updates** > **Polly**, **8.1.0**, **Update**; **Installed** > **Humanizer.Core** > **Uninstall**.
+  - Expect: Legacy.csproj gets Version="8.1.0", Updates still offers 8.2.0; Humanizer.Core leaves Legacy.csproj, GlobalOnly keeps it.
+  - docs: [nuget.md](../../../docs/nuget.md)
+- **S-cpm.25** The solution builds with what the manager wrote
+  - Do: `dotnet build Central.slnx`
+  - Expect: Build succeeded.
+- **S-cpm.26** Clean-up: the cpm files as in the fixture again (after install and update), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.27** A PackageReference from GlobalOnly/Directory.Build.props: no Set for This Project Only for Serilog on GlobalOnly, neither under Update nor in the confirmation; Cancel writes nothing
+  - Do: Add GlobalOnly/Directory.Build.props with Serilog; GlobalOnly's manager > **Installed** > **Serilog**, **4.0.0**, **Update**, **Cancel**.
+  - Expect: Only Update; the confirmation names App and OptOut and offers no Set for This Project Only; nothing is written.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.28** With a multi-targeted project in the solution, Uninstall of Polly from its last user App asks nothing; Packages.Extra.props keeps it
+  - Do: Make GlobalOnly multi-targeted (net8.0 and the app's framework); App's manager > **Installed** > **Polly** > **Uninstall**.
+  - Expect: App.csproj loses Polly; no question about the PackageVersion; Packages.Extra.props unchanged.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.29** Versions changed outside the editor (Directory.Packages.props, Packages.Extra.props) show in the tree and the open manager; Installed is current after Update Selected and Consolidate
+  - Do: Open the solution's manager on **Installed** > **Serilog**; write Serilog 4.0.0 into Directory.Packages.props and Polly 8.2.0 into Packages.Extra.props by hand; **Updates**: Newtonsoft.Json, **Update Selected**; **Consolidate**: Polly.
+  - Expect: The tree and the manager follow each edit; Installed shows App v13.0.3 and Legacy v8.2.0 at once.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.30** Directory.Packages.props importing a props file outside the opened folder: an edit of it shows when the manager's tab is clicked
+  - Do: Import ../shared/Packages.Shared.props (Polly 8.1.0) instead of Packages.Extra.props; the solution's manager > **Installed** > **Polly**; open App.csproj, set Polly 8.2.0 in the outside file, click the manager's tab.
+  - Expect: App v8.1.0, then v8.2.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.31** A Versions.props that defines <SerilogVersion> (Version="$(SerilogVersion)"): an edit shows in the tree and the manager
+  - Do: Import Versions.props (SerilogVersion 3.1.1) and write Version="$(SerilogVersion)"; then set 4.0.0 in Versions.props.
+  - Expect: App shows Serilog (3.1.1), then Serilog (4.0.0); the manager App v4.0.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.32** A self-closing Target before the items: Set for This Project Only, Remove Link and a drop of Legacy onto App's Dependencies edit App.csproj; the Target stays
+  - Do: Give App a `<Target Name="X" />` before its items and a linked Shared.cs; App's manager: **Serilog**, **4.0.0**, **Set for This Project Only**; Shared.cs > **Remove Link**; drag **Legacy** onto App's **Dependencies**.
+  - Expect: App.csproj gets VersionOverride="4.0.0", loses the Compile item (the file stays), gets a ProjectReference to Legacy; the Target stays where it was.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-cpm.33** Remove of a package under Central Package Management: Serilog from App asks nothing; from OptOut, its last user, asks whether to remove its PackageVersion; Remove takes it out
+  - Do: App > Dependencies > Packages > **Serilog** > **Remove**; then OptOut's Serilog > **Remove**, **Remove**.
+  - Expect: App loses Serilog, no question; for OptOut "No project uses Serilog any more. Remove its version from Directory.Packages.props?"; the PackageVersion and the PackageReference go.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-cpm.34** Clean-up: the cpm files as in the fixture again (after the tree's edits), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.35** A <SerilogVersion> property used by Serilog alone: Update Selected asks nothing and changes the property
+  - Do: Write `<SerilogVersion>3.1.1</SerilogVersion>` and Version="$(SerilogVersion)"; the solution's manager > **Updates**: tick **Serilog**, **Update Selected (1)**.
+  - Expect: No question; the property becomes 4.0.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **S-cpm.36** The property used by Serilog and Serilog.Sinks.Console (Override): App shows Serilog (3.1.1), Override Serilog.Sinks.Console (3.1.1)
+  - Do: Use `$(SerilogVersion)` for Serilog and Serilog.Sinks.Console (in Override); expand App's and Override's **Packages**.
+  - Expect: Serilog (3.1.1) and Serilog.Sinks.Console (3.1.1).
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.37** Update Selected of Serilog asks: Change SerilogVersion / Set Serilog Only, naming Serilog.Sinks.Console (used by Override); Cancel changes nothing
+  - Do: The solution's manager > **Updates**: tick **Serilog**, **Update Selected (1)**, **Cancel**.
+  - Expect: The question names "Serilog.Sinks.Console (used by Override)"; nothing changes.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.38** Change SerilogVersion edits only the property; the trees show Serilog (4.0.0) in App and Serilog.Sinks.Console (4.0.0) in Override
+  - Do: Again **Update Selected (1)**, **Change SerilogVersion**.
+  - Expect: `<SerilogVersion>4.0.0</SerilogVersion>`, nothing else; both packages show 4.0.0.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.39** Serilog 4.1.0 published: Updates offers v4.0.0 → v4.1.0; Set Serilog Only writes Version="4.1.0" on Serilog, the property and Serilog.Sinks.Console stay
+  - Do: Publish Serilog 4.1.0 on the feed; **Updates** > **Refresh**; **Update Selected (1)**, **Set Serilog Only**.
+  - Expect: Serilog gets Version="4.1.0"; `<SerilogVersion>4.0.0</SerilogVersion>` and Serilog.Sinks.Console stay.
+  - docs: [nuget.md#central-package-management](../../../docs/nuget.md#central-package-management)
+- **S-cpm.40** Clean-up: the cpm files as in the fixture again (after the version property), restored
+  - Do: (the fixture as it was, `dotnet restore`)
+  - Expect: The project files are as in the fixture; the solution restores.
+- **S-cpm.41** Open Solution... of Other/Other.slnx leaves no watcher of Central.slnx: edits of its Packages.Extra.props and Directory.Packages.props evaluate none of its projects
+  - Do: Edit Packages.Extra.props (Central.slnx's projects evaluated again); **.NET: Open Solution...** > **Browse...** > Other/Other.slnx; edit Packages.Extra.props and Directory.Packages.props again.
+  - Expect: The extension's log (debug) has no evaluation and no line of Central.slnx or its projects after the edits; the Solution Explorer shows Other.
+  - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
+- **S-cpm.42** Clean-up: the feed stopped, its folder gone
+  - Do: (the feed stopped)
+  - Expect: Nothing is left beside the workspace.
+
 ### Entity Framework 6 (S-ef6)
 
 <a id="s-ef6"></a>Starts from a copy of `src/__fixtures__/entity-framework-6` in a folder named `Shop6`. Leaves: Shop6 built, no migrations.
