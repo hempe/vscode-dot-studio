@@ -39,5 +39,256 @@
   "solution-platform:Debug from the toolbar: Debug | x64": "step:S-configurations.10/title-debug-x64",
   "solution-platform:Debug|x64: F5 runs App from bin/x64/Debug": "step:S-configurations.10/debug-x64-app",
   "solution-platform:with Any CPU only the view title names no platform": "step:S-configurations.11/title-no-platform",
-  "solution-platform:and the menu lists no platform": "step:S-configurations.11/menu-no-platform"
+  "solution-platform:and the menu lists no platform": "step:S-configurations.11/menu-no-platform",
+  "configuration-grid:[platform] the tab opens on the fixture": "step:S-configurations.12/tab-opens",
+  "configuration-grid:[platform] the active solution platform is Any CPU": "step:S-configurations.12/active-any-cpu",
+  "configuration-grid:[platform] App builds for Any CPU before": "step:S-configurations.12/app-any-cpu-before",
+  "configuration-grid:[platform] the solution maps App to x64 under Debug|Any CPU": "step:S-configurations.12/maps-app-x64",
+  "configuration-grid:[platform] dotnet build of the solution writes App/bin/x64/Debug": "step:S-configurations.12/builds-x64",
+  "configuration-grid:[platform] and not App/bin/Debug (Any CPU)": "step:S-configurations.12/not-any-cpu",
+  "configuration-grid:[platform] Lib stays Any CPU (bin/Debug)": "step:S-configurations.12/lib-any-cpu",
+  "configuration-grid:[${kind}] the tab opens on the fixture": [
+    "step:S-configurations.13/pp-tab-opens",
+    "step:S-configurations.14/pp-tab-opens"
+  ],
+  "configuration-grid:[${kind}] App's platform is Any CPU under Debug|Any CPU": [
+    "step:S-configurations.13/app-any-cpu",
+    "step:S-configurations.14/app-any-cpu"
+  ],
+  "configuration-grid:[${kind}] the solution builds App as Any CPU under Debug|x64 before": [
+    "step:S-configurations.13/solution-any-cpu-before",
+    "step:S-configurations.14/solution-any-cpu-before"
+  ],
+  "configuration-grid:[${kind}] the Platform dropdown ends with <New...> and <Edit...>": [
+    "step:S-configurations.13/dropdown-new-edit",
+    "step:S-configurations.14/dropdown-new-edit"
+  ],
+  "configuration-grid:[${kind}] <New...> opens New Project Platform": [
+    "step:S-configurations.13/new-opens",
+    "step:S-configurations.14/new-opens"
+  ],
+  "configuration-grid:[${kind}] it offers x64, copies from Any CPU and creates solution platforms": [
+    "step:S-configurations.13/offers-x64",
+    "step:S-configurations.14/offers-x64"
+  ],
+  "configuration-grid:[${kind}] the .csproj gets <Platforms>AnyCPU;x64</Platforms>": [
+    "step:S-configurations.13/csproj-platforms",
+    "step:S-configurations.14/csproj-platforms"
+  ],
+  "configuration-grid:[${kind}] and a copy of the Debug|AnyCPU property group for Debug|x64, the rest of the file as it was": [
+    "step:S-configurations.13/property-group-copy",
+    "step:S-configurations.14/property-group-copy"
+  ],
+  "configuration-grid:[${kind}] the solution builds App as x64 under Debug|x64": [
+    "step:S-configurations.13/solution-x64",
+    "step:S-configurations.14/solution-x64"
+  ],
+  "configuration-grid:[${kind}] Lib's project file is unchanged": [
+    "step:S-configurations.13/lib-unchanged",
+    "step:S-configurations.14/lib-unchanged"
+  ],
+  "configuration-grid:[${kind}] dotnet build in Debug|x64 writes App/bin/x64/Debug": [
+    "step:S-configurations.13/build-x64",
+    "step:S-configurations.14/build-x64"
+  ],
+  "configuration-grid:[${kind}] as a 64-bit assembly (PlatformTarget x64)": [
+    "step:S-configurations.13/64-bit",
+    "step:S-configurations.14/64-bit"
+  ],
+  "configuration-grid:[${kind}] the dropdown now lists x64": [
+    "step:S-configurations.13/dropdown-lists-x64",
+    "step:S-configurations.14/dropdown-lists-x64"
+  ],
+  "configuration-grid:[${kind}] <Edit...> opens Edit Project Platforms": [
+    "step:S-configurations.13/edit-opens",
+    "step:S-configurations.14/edit-opens"
+  ],
+  "configuration-grid:[${kind}] Rename writes <Platforms>AnyCPU;ARM64</Platforms> and renames the condition": [
+    "step:S-configurations.13/rename-writes",
+    "step:S-configurations.14/rename-writes"
+  ],
+  "configuration-grid:[${kind}] the solution builds App as ARM64 under Debug|x64": [
+    "step:S-configurations.13/solution-arm64",
+    "step:S-configurations.14/solution-arm64"
+  ],
+  "configuration-grid:[${kind}] the dialog lists ARM64": [
+    "step:S-configurations.13/dialog-lists-arm64",
+    "step:S-configurations.14/dialog-lists-arm64"
+  ],
+  "configuration-grid:[${kind}] Remove leaves <Platforms>AnyCPU</Platforms> and drops the ARM64 property group": [
+    "step:S-configurations.13/remove-writes",
+    "step:S-configurations.14/remove-writes"
+  ],
+  "configuration-grid:[${kind}] the solution builds App as Any CPU under Debug|x64 again": [
+    "step:S-configurations.13/solution-any-cpu-again",
+    "step:S-configurations.14/solution-any-cpu-again"
+  ],
+  "configuration-grid:[${kind}] the last platform cannot be removed": [
+    "step:S-configurations.13/last-platform-stays",
+    "step:S-configurations.14/last-platform-stays"
+  ],
+  "configuration-grid:[${kind}] Close closes the dialog": [
+    "step:S-configurations.13/close-closes",
+    "step:S-configurations.14/close-closes"
+  ],
+  "configuration-grid:[${kind}] the tab opens on the fixture#2": [
+    "step:S-configurations.15/sl-tab-opens",
+    "step:S-configurations.16/sl-tab-opens"
+  ],
+  "configuration-grid:[${kind}] \"Create new project platforms\" is ticked by default": [
+    "step:S-configurations.15/create-project-platforms-ticked",
+    "step:S-configurations.16/create-project-platforms-ticked"
+  ],
+  "configuration-grid:[${kind}] App's project file gets <Platforms>AnyCPU;x64</Platforms> (#146: Lib's conditional list refused the whole platform)": [
+    "step:S-configurations.15/app-gets-x64",
+    "step:S-configurations.16/app-gets-x64"
+  ],
+  "configuration-grid:[${kind}] Lib's project file is unchanged#2": [
+    "step:S-configurations.15/sl-lib-unchanged",
+    "step:S-configurations.16/sl-lib-unchanged"
+  ],
+  "configuration-grid:[${kind}] no error message": [
+    "step:S-configurations.15/no-error-message",
+    "step:S-configurations.16/no-error-message"
+  ],
+  "configuration-grid:[${kind}] the solution builds App as x64 and Lib as Any CPU under Debug|x64": [
+    "step:S-configurations.15/maps-app-x64-lib-any",
+    "step:S-configurations.16/maps-app-x64-lib-any"
+  ],
+  "configuration-grid:[${kind}] dotnet build in Debug|x64 builds App as a 64-bit assembly in bin/x64/Debug, Lib in bin/Debug": [
+    "step:S-configurations.15/build-x64-app-lib",
+    "step:S-configurations.16/build-x64-app-lib"
+  ],
+  "configuration-grid:[${kind}] x64 is the active platform": [
+    "step:S-configurations.15/x64-active",
+    "step:S-configurations.16/x64-active"
+  ],
+  "configuration-grid:[${kind}] the renamed active platform stays active: Win64 (#145: Any CPU)": [
+    "step:S-configurations.15/renamed-platform-active",
+    "step:S-configurations.16/renamed-platform-active"
+  ],
+  "configuration-grid:[${kind}] (Any CPU is the active platform again)": [
+    "step:S-configurations.15/any-cpu-active-again",
+    "step:S-configurations.16/any-cpu-active-again"
+  ],
+  "configuration-grid:[${kind}] (the name is typed)": [
+    "step:S-configurations.15/name-typed",
+    "step:S-configurations.16/name-typed"
+  ],
+  "configuration-grid:[${kind}] a taken name (any case) is refused in the tab's message": [
+    "step:S-configurations.15/taken-name-refused",
+    "step:S-configurations.16/taken-name-refused"
+  ],
+  "configuration-grid:[${kind}] a name a project file cannot take is refused": [
+    "step:S-configurations.15/invalid-name-refused",
+    "step:S-configurations.16/invalid-name-refused"
+  ],
+  "configuration-grid:[${kind}] and nothing is written": [
+    "step:S-configurations.15/nothing-written",
+    "step:S-configurations.16/nothing-written"
+  ],
+  "configuration-grid:[${kind}] Dismiss closes the message": [
+    "step:S-configurations.15/dismiss-closes",
+    "step:S-configurations.16/dismiss-closes"
+  ],
+  "configuration-grid:[${kind}] App gets <Configurations>Debug;Release;Staging</Configurations> and a copy of the Release|AnyCPU group": [
+    "step:S-configurations.15/app-gets-staging",
+    "step:S-configurations.16/app-gets-staging"
+  ],
+  "configuration-grid:[${kind}] Lib (its configurations not under a condition) gets Staging too": [
+    "step:S-configurations.15/lib-gets-staging",
+    "step:S-configurations.16/lib-gets-staging"
+  ],
+  "configuration-grid:[${kind}] dotnet build -c Staging builds the projects in their Staging": [
+    "step:S-configurations.15/staging-build",
+    "step:S-configurations.16/staging-build"
+  ],
+  "configuration-grid:[${kind}] Staging is active": [
+    "step:S-configurations.15/staging-active",
+    "step:S-configurations.16/staging-active"
+  ],
+  "configuration-grid:[${kind}] the renamed active configuration stays active: Qa (#145: Debug)": [
+    "step:S-configurations.15/renamed-configuration-active",
+    "step:S-configurations.16/renamed-configuration-active"
+  ],
+  "configuration-grid:[${kind}] the projects keep building in their own Staging under Qa": [
+    "step:S-configurations.15/projects-keep-staging",
+    "step:S-configurations.16/projects-keep-staging"
+  ],
+  "configuration-grid:[${kind}] Debug is active again": [
+    "step:S-configurations.15/debug-active-again",
+    "step:S-configurations.16/debug-active-again"
+  ],
+  "configuration-grid:[${kind}] <New...> opens New Project Configuration": [
+    "step:S-configurations.15/new-configuration-opens",
+    "step:S-configurations.16/new-configuration-opens"
+  ],
+  "configuration-grid:[${kind}] Escape closes it": [
+    "step:S-configurations.15/escape-closes",
+    "step:S-configurations.16/escape-closes"
+  ],
+  "configuration-grid:[${kind}] Cancel closes it": [
+    "step:S-configurations.15/cancel-closes",
+    "step:S-configurations.16/cancel-closes"
+  ],
+  "configuration-grid:[${kind}] and writes nothing (no Dev in App's file)": [
+    "step:S-configurations.15/cancel-writes-nothing",
+    "step:S-configurations.16/cancel-writes-nothing"
+  ],
+  "configuration-grid:[${kind}] Copy settings from defaults to what the row shows (Debug)": [
+    "step:S-configurations.15/copy-defaults-to-row",
+    "step:S-configurations.16/copy-defaults-to-row"
+  ],
+  "configuration-grid:[${kind}] App's project file gets Dev": [
+    "step:S-configurations.15/app-gets-dev",
+    "step:S-configurations.16/app-gets-dev"
+  ],
+  "configuration-grid:[${kind}] the grid builds App in Dev under Debug|Any CPU": [
+    "step:S-configurations.15/grid-builds-dev",
+    "step:S-configurations.16/grid-builds-dev"
+  ],
+  "configuration-grid:[${kind}] the solution gets no Dev configuration, only App's mapping under Debug|Any CPU": [
+    "step:S-configurations.15/solution-no-dev",
+    "step:S-configurations.16/solution-no-dev"
+  ],
+  "configuration-grid:[${kind}] a configuration App has already is refused": [
+    "step:S-configurations.15/dev-refused",
+    "step:S-configurations.16/dev-refused"
+  ],
+  "configuration-grid:[${kind}] <Edit...> opens Edit Project Configurations": [
+    "step:S-configurations.15/edit-configurations-opens",
+    "step:S-configurations.16/edit-configurations-opens"
+  ],
+  "configuration-grid:[${kind}] Rename writes Local into App's list": [
+    "step:S-configurations.15/rename-local",
+    "step:S-configurations.16/rename-local"
+  ],
+  "configuration-grid:[${kind}] and the grid builds App in Local": [
+    "step:S-configurations.15/grid-builds-local",
+    "step:S-configurations.16/grid-builds-local"
+  ],
+  "configuration-grid:[${kind}] the dialog lists Local": [
+    "step:S-configurations.15/dialog-lists-local",
+    "step:S-configurations.16/dialog-lists-local"
+  ],
+  "configuration-grid:[${kind}] Remove takes it out of App's list": [
+    "step:S-configurations.15/remove-local",
+    "step:S-configurations.16/remove-local"
+  ],
+  "configuration-grid:[${kind}] the grid builds App in Debug again": [
+    "step:S-configurations.15/grid-builds-debug",
+    "step:S-configurations.16/grid-builds-debug"
+  ],
+  "configuration-grid:[${kind}] Close closes Edit Project Configurations": [
+    "step:S-configurations.15/edit-close-closes",
+    "step:S-configurations.16/edit-close-closes"
+  ],
+  "configuration-grid:[${kind}] Lib's <New...> platform is refused: its <Platforms> is under a condition": [
+    "step:S-configurations.15/lib-platform-refused",
+    "step:S-configurations.16/lib-platform-refused"
+  ],
+  "configuration-grid:[${kind}] and Lib's project file gets no platform": [
+    "step:S-configurations.15/lib-gets-no-platform",
+    "step:S-configurations.16/lib-gets-no-platform"
+  ]
 }

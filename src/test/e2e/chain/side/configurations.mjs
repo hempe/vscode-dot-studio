@@ -10,11 +10,13 @@
 //   Release-only nested file, a Debug-only package);
 // - platform/Sample.slnx (the configurations fixture with App and Lib written here): the view title and the toolbar's menu name the
 //   platform, Select Solution Platform..., Pack and F5 build what the solution maps the active configuration and platform to, one platform
-//   left names none.
+//   left names none;
+// - grid-*/ (written by S-configurations.12-.16, helpers/p3-grid.mjs): check-configuration-grid.mjs's parts on the fixture.
 import { readdirSync, readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fresh, json, quickOpen, recorded, runIn, tfm } from '../steps-lib.mjs';
+import { gridSteps } from '../helpers/p3-grid.mjs';
 
 const FIXTURES = fileURLToPath(new URL('../../../../__fixtures__/', import.meta.url));
 /** The files of a fixture folder (path below it -> text), for `fixture.files` below another folder */
@@ -167,7 +169,7 @@ export default {
         rename: { 'Sample.sln': null, 'Sample.slnx': null },
     },
     launch: { csharp: true, args: ['--password-store=basic'] },
-    leaves: 'platform/Sample.slnx open with one platform, Release',
+    leaves: 'grid-lists-sln/SolutionLists.sln open',
     steps: [
         {
             id: 'S-configurations.1', title: 'Fw.slnx: Select Framework lists Lib\'s frameworks; on the SDK\'s framework the #if NET471 region is inactive', budget: 420,
@@ -372,6 +374,8 @@ export default {
             },
             expect: recorded(['title-no-platform', 'menu-no-platform']),
         },
+        // check-configuration-grid.mjs's parts on the fixture: the Platform column, a project's platforms, the solution lists
+        ...gridSteps,
     ],
 };
 
