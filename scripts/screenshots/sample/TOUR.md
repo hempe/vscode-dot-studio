@@ -783,6 +783,11 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - Expect: Typing asks nothing; the rename asks to rename Gadget.cs to Widget.cs; the file and its tab become Widget.cs.
   - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
+- **9.42** Use Base Type on BulkDiscount counts its declarations; Show Error List answers within 10 s while it counts; Cancel changes nothing
+  - Do: Add **Shop.Core/Pricing/Checkout.cs** (BulkDiscount as two public parameters, a field and a local); Ctrl+. on **BulkDiscount** > **Use base type where possible...**; at once run **Show Error List** from the palette; then **Cancel**.
+  - Expect: The Error List opens within 10 s; IDiscount counts every declaration of BulkDiscount, the two parameters of public methods among them; Cancel leaves Checkout.cs as it was.
+  - docs: [enhanced-refactorings.md](../../../docs/enhanced-refactorings.md)
+  - Undo it afterwards (the chain puts the folder back as it was before this step).
 
 ### Chapter 10: Incidents and clean-up
 

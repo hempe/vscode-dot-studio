@@ -1104,5 +1104,68 @@ export default {
             },
             expect: recorded(['typing-asks-nothing', 'question-shows', 'file-renamed', 'tab-follows']),
         },
+        // ---- check-refactor-real-solution.mjs, its Contoso part: Use Base Type counts on a real solution, the extension host answers meanwhile ----
+        {
+            id: '9.42', title: 'Use Base Type on BulkDiscount counts its declarations; Show Error List answers within 10 s while it counts; Cancel changes nothing', budget: 420, detour: true,
+            tour: {
+                do: 'Add **Shop.Core/Pricing/Checkout.cs** (BulkDiscount as two public parameters, a field and a local); Ctrl+. on **BulkDiscount** > **Use base type where possible...**; at once run **Show Error List** from the palette; then **Cancel**.',
+                expect: 'The Error List opens within 10 s; IDiscount counts every declaration of BulkDiscount, the two parameters of public methods among them; Cancel leaves Checkout.cs as it was.',
+                doc: 'docs/enhanced-refactorings.md',
+            },
+            run: async ctx => {
+                const { win, ws, L } = ctx;
+                const r = await R();
+                await fresh(ctx);
+                const checkout = 'src/Shop.Core/Pricing/Checkout.cs';
+                writeFileSync(ctx.at(checkout), [
+                    'namespace Shop.Core.Pricing;', '',
+                    'public class Checkout', '{',
+                    '    private readonly BulkDiscount _bulk = new BulkDiscount();', '',
+                    '    public decimal First(BulkDiscount discount, decimal total) => discount.Amount(total, 10);', '',
+                    '    public decimal Second(BulkDiscount discount) => discount.Amount(100m, 10) + _bulk.Amount(100m, 10);', '',
+                    '    internal decimal Third()', '    {',
+                    '        BulkDiscount local = new BulkDiscount();',
+                    '        return local.Amount(50m, 20);',
+                    '    }', '}', '',
+                ].join('\n'));
+                // the declarations of BulkDiscount in the C# files (a parameter, a local or a field: the type followed by a name)
+                const declarations = [];
+                const walk = dir => {
+                    for (const entry of readdirSync(dir)) {
+                        const full = join(dir, entry);
+                        if (statSync(full).isDirectory()) { if (!['bin', 'obj', '.git'].includes(entry)) walk(full); }
+                        else if (entry.endsWith('.cs')) for (const match of readFileSync(full, 'utf8').matchAll(/\bBulkDiscount\s+(_?\w+)\s*[,)=;]/g)) declarations.push(`${entry}: ${match[0]}`);
+                    }
+                };
+                walk(ws.folder);
+                const publicParameters = declarations.filter(text => /discount\s*[,)]/.test(text)).length;
+                ctx.note(`declarations of BulkDiscount: ${json(declarations)}`);
+                ctx.record('server-loaded', await csharpSettled(ctx));
+                await win.waitForTimeout(5000); // deliberate: nothing shows that the server has read the new Checkout.cs; a pause before Ctrl+.
+                await r.cursorOnName(win, ws, 'src/Shop.Core/Pricing/Discounts/BulkDiscount.cs', 'public class BulkDiscount', 'BulkDiscount');
+                await r.runCodeAction(win, /^Use base type where possible\.\.\./, 15);
+                // right away, while the form counts: a command of ours runs (the extension host is not blocked)
+                const started = Date.now();
+                await win.keyboard.press('Control+Shift+p');
+                await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
+                await win.keyboard.type('Show Error List');
+                await win.locator('.quick-input-list .monaco-list-row', { hasText: 'Show Error List' }).first().waitFor({ timeout: 5000 }).catch(() => {});
+                await win.keyboard.press('Enter');
+                const list = await L.findFrame(win, /\d+ Errors?/, 30);
+                const answered = (Date.now() - started) / 1000;
+                ctx.record('error-list-answers', !!list && answered < 10, `${answered.toFixed(1)} s`);
+                const frame = await r.refactorForm(win, /Use Base Type/);
+                const target = frame.locator('label.target').filter({ has: frame.locator('.what', { hasText: /^IDiscount \(/ }) });
+                const text = (await target.innerText().catch(() => '')).replace(/\s+/g, ' ');
+                const places = Number(/(\d+) places?/.exec(text)?.[1] ?? -1);
+                const inPublic = Number(/(\d+) in the parameters of public methods/.exec(text)?.[1] ?? 0);
+                ctx.record('counts-declarations', places === declarations.length, `${text} (${declarations.length} declarations)`);
+                ctx.record('counts-public-parameters', inPublic === publicParameters, `${text} (${publicParameters} public parameters)`);
+                await r.clickClosing(frame.getByRole('button', { name: 'Cancel', exact: true }));
+                ctx.record('cancel-changes-nothing', readFileSync(ctx.at(checkout), 'utf8').includes('First(BulkDiscount discount'));
+                await fresh(ctx);
+            },
+            expect: recorded(['server-loaded', 'error-list-answers', 'counts-declarations', 'counts-public-parameters', 'cancel-changes-nothing']),
+        },
     ],
 };

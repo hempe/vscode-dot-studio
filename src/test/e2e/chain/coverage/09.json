@@ -84,5 +84,10 @@
   "rename-symbol-file:typing in the name asks nothing": "step:9.41/typing-asks-nothing",
   "rename-symbol-file:the question to rename Gadget.cs to Widget.cs shows": "step:9.41/question-shows",
   "rename-symbol-file:the file is now Widget.cs": "step:9.41/file-renamed",
-  "rename-symbol-file:the editor tab follows the file": "step:9.41/tab-follows"
+  "rename-symbol-file:the editor tab follows the file": "step:9.41/tab-follows",
+  "refactor-real-solution:the C# language server loaded the solution#2": "step:9.42/server-loaded",
+  "refactor-real-solution:Show Error List opens within 10 s while Use Base Type counts": "step:9.42/error-list-answers",
+  "refactor-real-solution:IDiscount counts the ${declarations.length} declarations of BulkDiscount": "step:9.42/counts-declarations",
+  "refactor-real-solution:${publicParameters} of them in the parameters of public methods": "step:9.42/counts-public-parameters",
+  "refactor-real-solution:Cancel changes nothing": "step:9.42/cancel-changes-nothing"
 }
