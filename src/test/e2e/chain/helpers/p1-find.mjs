@@ -54,9 +54,15 @@ export async function windowOn(ctx, app, folderName, seconds = 60) {
  */
 export async function reloadWindow(ctx) {
     await ctx.win.evaluate(() => { window.__shinobiBeforeReload = true; });
+    const back = async () => await ctx.win.evaluate(() => window.__shinobiBeforeReload !== true)
+        && await ctx.win.locator('.monaco-workbench .part.activitybar').first().isVisible();
     await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
-    const ok = await ctx.waitFor(async () => await ctx.win.evaluate(() => window.__shinobiBeforeReload !== true)
-        && await ctx.win.locator('.monaco-workbench .part.activitybar').first().isVisible(), 90, 500);
+    // the palette can lose the command to a question or the focus of a webview: once more when the page is still the old one
+    if (!await ctx.waitFor(back, 20, 500)) {
+        await ctx.win.keyboard.press('Escape');
+        await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
+    }
+    const ok = await ctx.waitFor(back, 90, 500);
     if (!ok) throw new Error('Developer: Reload Window: the window did not come back');
 }
 

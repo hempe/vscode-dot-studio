@@ -216,6 +216,9 @@ export default {
             },
             run: async ctx => {
                 const { win, L } = ctx;
+                // the build outputs of the earlier steps' projects (Same/bin, Same/obj) outlive their detours (the reset keeps bin and obj):
+                // the old check's folder had nothing but the Node project
+                for (const name of entries(ctx)) if (name !== '.vscode') rmSync(ctx.at(name), { recursive: true, force: true });
                 writeFileSync(ctx.at('package.json'), JSON.stringify({ name: 'web', version: '1.0.0', main: 'index.js', scripts: { start: 'node index.js' } }, null, 2));
                 writeFileSync(ctx.at('index.js'), "console.log('hello');\n");
                 await reloadWindow(ctx);
@@ -429,8 +432,12 @@ export default {
                     ctx.record('cancel-stays-without-folder', !switched, await titles(app));
                     ctx.record('app-sln-open-as-text', (await L.editorTabs(win)).some(tab => /App\.sln/.test(tab)), json(await L.editorTabs(win)));
                     // the unsaved editor closed without saving
-                    await L.runCommand(win, 'View: Revert and Close Editor').catch(() => {});
-                    await ctx.waitFor(async () => !(await L.editorTabs(win)).some(tab => /Untitled/.test(tab)), 10, 250);
+                    // (all editors closed, the question answered Don't Save: Revert and Close Editor closed the active App.sln and kept it)
+                    await win.keyboard.press('Control+k');
+                    await win.keyboard.press('Control+w');
+                    const save = await L.modal(win, 5);
+                    if (save) await save.press(save.buttons.find(label => /Don.t Save/.test(label)) ?? save.buttons[1]);
+                    await ctx.waitFor(async () => (await L.editorTabs(win)).length === 0, 10, 250);
 
                     await L.runCommand(win, 'File: Open File...');
                     await L.answerFileDialog(win, join(ws.folder, 'Other.slnx'));

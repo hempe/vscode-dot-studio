@@ -345,13 +345,18 @@ const opensTargetProjects = (id, label) => ({
         await L.settle(win, tree, 2500);
         await row('Shop.Generators').click();
         await ctx.waitFor(async () => json(await selectedRows(tree)) === '["Shop.Generators"]', 5, 200);
+        // the old check's fresh window had every project closed; here one can be open from an earlier step (its files would shift the
+        // rows under the next click): closed by the keyboard, which keeps the selection
+        if (await isOpenRow(tree, 'Shop.Generators')) { await win.keyboard.press('ArrowLeft'); await ctx.waitFor(async () => !await isOpenRow(tree, 'Shop.Generators'), 5, 200); }
+        await L.settle(win, tree, 800);
         await win.keyboard.down('ControlOrMeta');
         await row('Shop.Web').click();
         await win.keyboard.up('ControlOrMeta');
         await ctx.waitFor(async () => (await selectedRows(tree)).length === 2, 5, 200);
+        await L.settle(win, tree, 800);
         await dropOn(ctx, tree, 'Shop.Web', 'tests');
         const both = async () => { const two = await selectedRows(tree); return await isOpenRow(tree, 'tests') && two.includes('Shop.Generators') && two.includes('Shop.Web'); };
-        ctx.record('two-projects-open-and-selected', await ctx.waitFor(both, 10, 300), json(await selectedRows(tree)));
+        ctx.record('two-projects-open-and-selected', await ctx.waitFor(both, 20, 300), json(await selectedRows(tree)));
 
         await collapseRow(ctx, tree, 'tests');
         await dropOn(ctx, tree, 'src', 'tests');
@@ -733,7 +738,12 @@ const WORDS = {
 };
 async function checkHighlighted(ctx, theme) {
     let found = { foreground: '', spans: [] };
-    await ctx.waitFor(async () => { found = await allTokens(ctx); return found.spans.some(span => span.text.trim() === 'GlobalSection'); }, 10, 500);
+    // the editor tokenizes the lines scrolled to a moment after it shows them (plain text first, mtk1): read again until every word
+    // has its token class (or the time is up, and the records below say which one has none)
+    await ctx.waitFor(async () => {
+        found = await allTokens(ctx);
+        return Object.values(WORDS).every(matches => { const span = found.spans.find(matches); return !!span && !/\bmtk1\b/.test(span.cls); });
+    }, 20, 500);
     const { foreground, spans } = found;
     for (const [word, matches] of Object.entries(WORDS)) {
         const span = spans.find(matches);
