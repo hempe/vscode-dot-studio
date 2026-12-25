@@ -81,7 +81,7 @@ export default {
                 await ctx.win.keyboard.press('Control+Shift+b');
                 ctx.state.cleared = await ctx.waitFor(async () => !await shown(ctx), 120);
                 // the build's task to its end in the terminal
-                await ctx.waitFor(async () => /Build succeeded|Terminal will be reused/i.test(await ctx.win.locator('.part.panel .xterm-rows').innerText().catch(() => '')), 120);
+                await ctx.waitFor(async () => /Build succeeded|Terminal will be reused/i.test(await ctx.win.locator('.part.panel .xterm-rows').innerText({ timeout: 1000 }).catch(() => '')), 120);
                 await ctx.hold(2);
             },
             expect: [
@@ -122,7 +122,7 @@ export default {
                 // Test Explorer folded, so the Test Coverage view starts at the top; a click in the editor, so no row of the view is selected
                 const header = ctx.win.locator('.part.sidebar .pane-header', { hasText: /Test Explorer/i }).first();
                 if (await header.getAttribute('aria-expanded') === 'true') await header.click();
-                await ctx.waitFor(async () => await header.getAttribute('aria-expanded') === 'false', 10, 200);
+                await ctx.waitFor(async () => await header.getAttribute('aria-expanded', { timeout: 1000 }) === 'false', 10, 200);
                 await ctx.win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click({ position: { x: 600, y: 600 } });
                 await ctx.waitFor(async () => (await coverageRows(ctx)).some(r => r.includes('Calculator.cs')), 30);
                 await ctx.pose({ panel: 'closed', toasts: 'clear' });

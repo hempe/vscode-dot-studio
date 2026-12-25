@@ -1,5 +1,5 @@
 {
-  "$comment": "Which files belong to which feature, and the jest tests and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, jest test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `jest`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features; a glob that starts with `!` takes files out of the feature's other globs. A webview's message contract (`src/types/<feature>.ts`) belongs to its feature, not to core: a change there is that feature's (the compiler checks every user of its types). `hubs`: files nearly everything depends on; a change there adds `smoke`.",
+  "$comment": "Which files belong to which feature, and the jest tests and Playwright checks (src/test/e2e) that cover it. `npm run affected [base]` picks the tests a diff needs from it (scripts/affected.js); src/test/unit/build/featureMap.test.ts checks that every source file, jest test and check belongs somewhere. `files`: the feature's code and assets (a co-located *.spec.ts belongs to its feature through these); `jest`: its test files; `checks`: its Playwright checks and their helper libraries. Globs (minimatch) relative to the repository root. A file may belong to several features; a glob that starts with `!` takes files out of the feature's other globs. A webview's message contract (`src/types/<feature>.ts`) belongs to its feature, not to core: a change there is that feature's (the compiler checks every user of its types). `hubs`: files nearly everything depends on; a change there adds `smoke`. `chain`: the chain's chapters (numbers) and side tours (S-<name>) that test the feature, planned ones included: a chapter's files are scenario/NN*-*.mjs (parts such as 04b-cpm.mjs too), a side tour's side/<name>.mjs; `npm run affected` prints them as CHAPTERS=, and a changed chapter or side tour file selects itself. Every chapter and side tour file must be in some feature's `chain`.",
   "hubs": {
     "files": [
       "src/core/Solution.ts",
@@ -39,6 +39,10 @@
         "src/test/e2e/check-activation.mjs",
         "src/test/e2e/check-port-tree-basics.mjs",
         "src/test/e2e/check-vs-basics.mjs"
+      ],
+      "chain": [
+        "0",
+        "2"
       ]
     }
   },
@@ -101,6 +105,13 @@
         "src/test/e2e/check-review-fixes-webviews.mjs",
         "src/test/e2e/probe-activation.mjs",
         "src/test/e2e/spike.mjs"
+      ],
+      "chain": [
+        "11",
+        "S-vscodium",
+        "S-restricted",
+        "S-fresh-profile",
+        "S-broken-extension"
       ]
     },
     "panels": {
@@ -134,6 +145,10 @@
         "src/test/e2e/check-ef-reverse-engineer.mjs",
         "src/test/e2e/check-tabs-follow-solution.mjs",
         "src/test/e2e/check-template-wizards.mjs"
+      ],
+      "chain": [
+        "5",
+        "11"
       ]
     },
     "build-and-tests-infrastructure": {
@@ -155,6 +170,7 @@
         "src/test/e2e/*.sh",
         "src/test/e2e/run-check.mjs",
         "src/test/e2e/budgets.json",
+        "src/test/e2e/kept-checks.json",
         "src/test/e2e/README.md",
         "src/test/e2e/package*.json",
         "src/test/e2e/ci-*.mjs",
@@ -194,6 +210,9 @@
       "checks": [
         "src/test/e2e/check-chinese.mjs",
         "src/test/e2e/check-refactorings-chinese.mjs"
+      ],
+      "chain": [
+        "S-chinese"
       ]
     },
     "solution-explorer": {
@@ -280,6 +299,16 @@
         "src/test/e2e/check-hover-real-mouse.mjs",
         "src/test/e2e/check-dependencies.mjs",
         "src/test/e2e/check-dependencies-fresh.mjs"
+      ],
+      "chain": [
+        "1",
+        "2",
+        "10",
+        "S-any-project-types",
+        "S-temporary-solution",
+        "S-two-solutions",
+        "S-find",
+        "S-odd-paths"
       ]
     },
     "solution-file-edits": {
@@ -315,6 +344,12 @@
         "src/test/e2e/check-project-rename.mjs",
         "src/test/e2e/check-add-new-item-solution.mjs",
         "src/test/e2e/check-vs-basics.mjs"
+      ],
+      "chain": [
+        "2",
+        "3",
+        "10",
+        "S-any-project-types"
       ]
     },
     "project": {
@@ -361,6 +396,10 @@
         "src/test/e2e/check-project-rename.mjs",
         "src/test/e2e/check-file-properties.mjs",
         "src/test/e2e/check-file-properties-more.mjs"
+      ],
+      "chain": [
+        "5",
+        "S-fsharp-order"
       ]
     },
     "build": {
@@ -390,6 +429,12 @@
         "src/test/e2e/check-sdk8.mjs",
         "src/test/e2e/check-watch-build-folder.mjs",
         "src/test/e2e/check-shell-quoting.mjs"
+      ],
+      "chain": [
+        "3",
+        "S-configurations",
+        "S-global-json",
+        "S-sdk8"
       ]
     },
     "publish": {
@@ -407,6 +452,10 @@
       "checks": [
         "src/test/e2e/check-publish.mjs",
         "src/test/e2e/check-container-publish.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-docker"
       ]
     },
     "debug": {
@@ -445,6 +494,13 @@
         "src/test/e2e/check-net-framework*.mjs",
         "src/test/e2e/check-framework-context.mjs",
         "src/test/e2e/probe-blazor-wasm.mjs"
+      ],
+      "chain": [
+        "7",
+        "S-blazor",
+        "S-netfx",
+        "S-dev-cert-trust",
+        "S-open-vsx-csharp"
       ]
     },
     "debug-tools": {
@@ -470,6 +526,9 @@
         "src/test/e2e/check-inline-values.mjs",
         "src/test/e2e/probe-severity-inline-values.mjs",
         "src/test/e2e/check-exception-settings.mjs"
+      ],
+      "chain": [
+        "7"
       ]
     },
     "aspire": {
@@ -484,6 +543,9 @@
       ],
       "checks": [
         "src/test/e2e/check-aspire*.mjs"
+      ],
+      "chain": [
+        "S-aspire"
       ]
     },
     "diagnostics": {
@@ -508,6 +570,13 @@
         "src/test/e2e/check-external-*.mjs",
         "src/test/e2e/lib-external-changes.mjs",
         "src/test/e2e/upstream-crashes.mjs"
+      ],
+      "chain": [
+        "3",
+        "10",
+        "S-microsoft-csharp",
+        "S-open-vsx-csharp",
+        "S-microsoft-csharp-prerelease"
       ]
     },
     "code": {
@@ -524,6 +593,10 @@
         "src/test/e2e/check-namespace-after-move.mjs",
         "src/test/e2e/check-drag-drop-namespaces.mjs",
         "src/test/e2e/check-rename-symbol-file.mjs"
+      ],
+      "chain": [
+        "2",
+        "9"
       ]
     },
     "refactoring": {
@@ -544,6 +617,15 @@
         "src/test/e2e/lib-refactor.mjs",
         "src/test/e2e/check-resharper.mjs",
         "src/test/e2e/probe-codeactions-exclude.mjs"
+      ],
+      "chain": [
+        "9",
+        "S-refactorings",
+        "S-microsoft-csharp",
+        "S-open-vsx-csharp",
+        "S-microsoft-csharp-prerelease",
+        "S-resharper",
+        "S-broken-extension"
       ]
     },
     "nuget": {
@@ -588,6 +670,14 @@
         "src/test/e2e/check-include-prerelease.mjs",
         "src/test/e2e/check-offline-feeds.mjs",
         "src/test/e2e/check-dependencies*.mjs"
+      ],
+      "chain": [
+        "4",
+        "S-feeds",
+        "S-advisories",
+        "S-cpm",
+        "S-proxy",
+        "S-offline"
       ]
     },
     "dotnet-tools": {
@@ -611,6 +701,9 @@
       ],
       "checks": [
         "src/test/e2e/check-dotnet-tools.mjs"
+      ],
+      "chain": [
+        "4"
       ]
     },
     "testing": {
@@ -631,6 +724,13 @@
         "src/test/e2e/check-net472-tests.mjs",
         "src/test/e2e/check-discover-after-build.mjs",
         "src/test/e2e/check-linked-folder.mjs"
+      ],
+      "chain": [
+        "6",
+        "S-test-frameworks",
+        "S-code-coverage",
+        "S-netfx",
+        "S-netfx-no-mono"
       ]
     },
     "templates": {
@@ -649,6 +749,9 @@
       "checks": [
         "src/test/e2e/check-template-wizards.mjs",
         "src/test/e2e/check-add-new-item-solution.mjs"
+      ],
+      "chain": [
+        "1"
       ]
     },
     "scaffolding": {
@@ -665,6 +768,10 @@
       ],
       "checks": [
         "src/test/e2e/check-scaffolding*.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-entity-framework"
       ]
     },
     "options": {
@@ -681,6 +788,9 @@
       ],
       "checks": [
         "src/test/e2e/check-options-tab.mjs"
+      ],
+      "chain": [
+        "5"
       ]
     },
     "resx": {
@@ -699,6 +809,10 @@
       "checks": [
         "src/test/e2e/check-resx-editor.mjs",
         "src/test/e2e/check-resx-editor-large.mjs"
+      ],
+      "chain": [
+        "5",
+        "8"
       ]
     },
     "entity-framework": {
@@ -728,6 +842,12 @@
         "src/test/e2e/check-ef-servers.mjs",
         "src/test/e2e/check-ef-transitive.mjs",
         "src/test/e2e/lib-db-servers.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-entity-framework",
+        "S-ef6",
+        "S-db-servers"
       ]
     },
     "grpc": {
@@ -740,6 +860,10 @@
       ],
       "checks": [
         "src/test/e2e/check-grpc.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-grpc"
       ]
     },
     "openapi": {
@@ -756,6 +880,9 @@
       ],
       "checks": [
         "src/test/e2e/check-openapi.mjs"
+      ],
+      "chain": [
+        "8"
       ]
     },
     "service-references": {
@@ -776,6 +903,10 @@
       "checks": [
         "src/test/e2e/check-service-references.mjs",
         "src/test/e2e/check-service-reference-config.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-service-references"
       ]
     },
     "http-client": {
@@ -786,6 +917,10 @@
       "checks": [
         "src/test/e2e/check-http-client.mjs",
         "src/test/e2e/check-http-first-lens.mjs"
+      ],
+      "chain": [
+        "8",
+        "S-endpoints"
       ]
     },
     "endpoints": {
@@ -795,7 +930,11 @@
       "jest": [
         "src/test/unit/features/featureEntries.test.ts"
       ],
-      "checks": []
+      "checks": [],
+      "chain": [
+        "8",
+        "S-endpoints"
+      ]
     },
     "chain-runner": {
       "files": [
@@ -806,11 +945,14 @@
         "src/test/unit/build/chainTour.test.ts",
         "src/test/unit/build/docsImagesCaptured.test.ts",
         "src/test/unit/build/e2eAssertionCoverage.test.ts",
-        "src/test/unit/e2e/chainCapture.test.ts",
-        "src/test/unit/e2e/chainRunner.test.ts"
+        "src/test/unit/e2e/chain*.test.ts"
       ],
       "checks": [
         "src/test/e2e/chain/run.mjs"
+      ],
+      "chain": [
+        "0",
+        "2"
       ]
     }
   }

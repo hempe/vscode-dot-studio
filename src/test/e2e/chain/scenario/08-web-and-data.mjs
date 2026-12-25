@@ -600,7 +600,7 @@ export default {
                 await wiz.getByRole('heading', { name: 'Add API with read/write endpoints' }).waitFor({ timeout: 30000 });
                 await wiz.locator('#model').click();
                 await wiz.getByRole('option', { name: /^Customer \(/ }).first().click();
-                await ctx.waitFor(async () => await wiz.locator('#name').inputValue().catch(() => '') === 'CustomerEndpoints', 15, 250);
+                await ctx.waitFor(async () => await wiz.locator('#name').inputValue({ timeout: 1000 }).catch(() => '') === 'CustomerEndpoints', 15, 250);
                 await ctx.win.mouse.move(1000, 990);
             },
             expect: [{
@@ -1055,7 +1055,7 @@ export default {
                 if (tool) await tool.press('Install for this Repository');
                 await wiz.getByRole('heading', { name: 'Choose Database Objects' }).waitFor({ timeout: 420000 });
                 await wiz.getByLabel('AuditLog', { exact: true }).uncheck();
-                await ctx.waitFor(async () => /4 of 5 selected/.test(await wiz.locator('.status').innerText().catch(() => '')), 15, 250);
+                await ctx.waitFor(async () => /4 of 5 selected/.test(await wiz.locator('.status').innerText({ timeout: 1000 }).catch(() => '')), 15, 250);
                 await ctx.pose({ panel: 'closed', toasts: 'clear' });
                 await ctx.win.mouse.move(1000, 990);
             },

@@ -386,7 +386,7 @@ export default {
                     check: async ctx => {
                         const { ok, text } = await ctx.file('Contoso.slnx', /Shop\.Worker\.csproj"[^>]*>[\s\S]*?<Build[^>]*Project="false"/, 30);
                         // (the grid is drawn again from the file after the edit: until it shows the box unticked)
-                        const unticked = await ctx.waitFor(async () => !await ctx.state.cm.getByLabel('Shop.Worker build').isChecked(), 15, 250);
+                        const unticked = await ctx.waitFor(async () => !await ctx.state.cm.getByLabel('Shop.Worker build').isChecked({ timeout: 1000 }), 15, 250);
                         return { ok: ok && unticked, detail: `unticked ${unticked}; ${text}` };
                     },
                 },

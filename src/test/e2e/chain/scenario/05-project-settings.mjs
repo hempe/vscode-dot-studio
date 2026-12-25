@@ -97,7 +97,7 @@ export default {
                 ctx.state.pages = ctx.state.page ? await ctx.state.page.getByRole('tab').allTextContents() : [];
                 await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Properties']);
                 // the tab active again (a second one would open within this)
-                await ctx.waitFor(async () => (await ctx.win.locator('.tabs-container .tab.active .label-name').first().textContent().catch(() => ''))?.trim() === TAB, 10, 200);
+                await ctx.waitFor(async () => (await ctx.win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).catch(() => ''))?.trim() === TAB, 10, 200);
             },
             expect: [
                 { id: '5.1/tab-opens', check: async ctx => ({ ok: !!ctx.state.page && ctx.state.tabsFirst.includes(TAB), detail: json(ctx.state.tabsFirst) }) },
@@ -142,7 +142,7 @@ export default {
                     check: async ctx => {
                         const page = ctx.state.page;
                         const input = page.locator('#property-LangVersion');
-                        const ok = await ctx.waitFor(async () => await input.inputValue().catch(() => '') === 'latest', 30)
+                        const ok = await ctx.waitFor(async () => await input.inputValue({ timeout: 1000 }).catch(() => '') === 'latest', 30)
                             && await input.evaluate(e => e.readOnly)
                             && /Inherited/.test(await fieldText(page, 'LangVersion'))
                             && await field(page, 'LangVersion').getByRole('button', { name: 'Directory.Build.props' }).count() === 1;
@@ -178,7 +178,7 @@ export default {
                         const pre = page.getByLabel('Pre-build event', { exact: true });
                         const post = page.getByLabel('Post-build event', { exact: true });
                         const wanted = ['echo Built $(TargetPath)', 'mkdir -p "$(SolutionDir)artifacts"', 'cp "$(TargetPath)" "$(SolutionDir)artifacts/"'].join('\n');
-                        const ok = await ctx.waitFor(async () => await pre.inputValue().catch(() => '') === 'dotnet tool restore' && (await post.inputValue().catch(() => '')).replace(/\r\n/g, '\n') === wanted, 30);
+                        const ok = await ctx.waitFor(async () => await pre.inputValue({ timeout: 1000 }).catch(() => '') === 'dotnet tool restore' && (await post.inputValue({ timeout: 1000 }).catch(() => '')).replace(/\r\n/g, '\n') === wanted, 30);
                         return { ok, detail: `${json(await pre.inputValue().catch(() => ''))} ${json(await post.inputValue().catch(() => ''))}` };
                     },
                 },
@@ -219,8 +219,8 @@ export default {
                         const page = ctx.state.page;
                         const post = page.getByLabel('Post-build event', { exact: true });
                         const wanted = 'mkdir -p "$(SolutionDir)artifacts"\ncp "$(TargetPath)" "$(SolutionDir)artifacts/"';
-                        const ok = await ctx.waitFor(async () => (await post.inputValue().catch(() => '')).replace(/\r\n/g, '\n') === wanted
-                            && await page.locator('#property-LangVersion').inputValue().catch(() => '') === 'latest' && /Inherited/.test(await fieldText(page, 'LangVersion')), 30);
+                        const ok = await ctx.waitFor(async () => (await post.inputValue({ timeout: 1000 }).catch(() => '')).replace(/\r\n/g, '\n') === wanted
+                            && await page.locator('#property-LangVersion').inputValue({ timeout: 1000 }).catch(() => '') === 'latest' && /Inherited/.test(await fieldText(page, 'LangVersion')), 30);
                         return { ok, detail: `${json(await post.inputValue().catch(() => ''))} | ${await fieldText(page, 'LangVersion')}` };
                     },
                 },
@@ -246,7 +246,7 @@ export default {
                 await ctx.waitFor(async () => /Inherited/.test(await fieldText(page, 'LangVersion')), 30);
                 await field(page, 'LangVersion').getByRole('button', { name: 'Override here' }).click();
                 ctx.state.overridden = await ctx.file(CSPROJ, text => /<LangVersion>latest<\/LangVersion>/.test(text), 30);
-                ctx.state.setHere = await ctx.waitFor(async () => !await page.locator('#property-LangVersion').evaluate(e => e.readOnly) && /Set here/.test(await fieldText(page, 'LangVersion')), 30);
+                ctx.state.setHere = await ctx.waitFor(async () => !await page.locator('#property-LangVersion').evaluate(e => e.readOnly, undefined, { timeout: 1000 }) && /Set here/.test(await fieldText(page, 'LangVersion')), 30);
                 ctx.state.setHereText = await fieldText(page, 'LangVersion');
                 await field(page, 'LangVersion').getByRole('button', { name: 'Clear Language version' }).click();
             },
@@ -273,7 +273,7 @@ export default {
             run: async ctx => {
                 const page = await buildPage(ctx);
                 ctx.state.before = csproj(ctx);
-                ctx.state.enable = await ctx.waitFor(async () => (await page.locator('#property-Nullable').innerText().catch(() => '')).trim() === 'enable', 30);
+                ctx.state.enable = await ctx.waitFor(async () => (await page.locator('#property-Nullable').innerText({ timeout: 1000 }).catch(() => '')).trim() === 'enable', 30);
                 await page.locator('#property-Nullable').click();
                 await page.getByRole('option', { name: 'disable', exact: true }).click();
             },
@@ -416,8 +416,8 @@ export default {
                     id: '5.9/default-again',
                     check: async ctx => {
                         const options = ctx.state.options;
-                        const ok = await ctx.waitFor(async () => await options.getByLabel('Preview Selected Items', { exact: true }).isChecked()
-                            && (await options.getByTestId(`origin-${KEY}`).innerText()) === 'Default', 15);
+                        const ok = await ctx.waitFor(async () => await options.getByLabel('Preview Selected Items', { exact: true }).isChecked({ timeout: 1000 })
+                            && (await options.getByTestId(`origin-${KEY}`).innerText({ timeout: 1000 })) === 'Default', 15);
                         return { ok, detail: await options.getByTestId(`origin-${KEY}`).innerText().catch(() => '') };
                     },
                 },
@@ -444,7 +444,7 @@ export default {
                 const page = ctx.state.fileProperties = await ctx.L.findFrame(ctx.win, /Labels\.resx\s+Project: Shop\.Web/, 60);
                 if (!page) throw new Error('the Properties tab of Labels.resx did not open');
                 // MSBuild's answer (the Build Action) replaces "Asking MSBuild"
-                await ctx.waitFor(async () => await page.getByText('Asking MSBuild', { exact: false }).count() === 0 && /EmbeddedResource/.test(await page.locator('#item-type').innerText().catch(() => '')), 90);
+                await ctx.waitFor(async () => await page.getByText('Asking MSBuild', { exact: false }).count() === 0 && /EmbeddedResource/.test(await page.locator('#item-type').innerText({ timeout: 1000 }).catch(() => '')), 90);
                 await ctx.pose({ panel: 'closed', toasts: 'clear' });
                 await ctx.win.mouse.move(1000, 990);
             },

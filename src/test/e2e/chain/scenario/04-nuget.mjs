@@ -436,7 +436,7 @@ export default {
                 await ctx.hold(1);
                 await ctx.win.keyboard.press('Enter');
                 ctx.state.manager = await nugetManager(ctx);
-                await ctx.waitFor(async () => /Serilog/.test(await ctx.state.manager?.locator('[role="option"][aria-selected="true"]').first().innerText().catch(() => '') ?? ''), 60);
+                await ctx.waitFor(async () => /Serilog/.test(await ctx.state.manager?.locator('[role="option"][aria-selected="true"]').first().innerText({ timeout: 1000 }).catch(() => '') ?? ''), 60);
                 await ctx.state.manager?.getByText('Version:', { exact: true }).waitFor({ timeout: 30000 }).catch(() => {});
                 await ctx.win.mouse.move(1000, 700);
                 await ctx.hold(2);
@@ -696,7 +696,7 @@ export default {
                 // (vscrui's checkbox: a label drawn over a hidden input)
                 const row = manager.locator('div').filter({ has: manager.getByText('Shop.Core.XUnit2Tests', { exact: true }) }).filter({ has: manager.locator('label.checkbox') }).last();
                 await row.locator('label.checkbox').first().click();
-                await ctx.waitFor(() => row.getByRole('checkbox').first().isChecked(), 10, 200);
+                await ctx.waitFor(() => row.getByRole('checkbox').first().isChecked({ timeout: 1000 }), 10, 200);
                 await versionDropdown(manager).locator('.vscrui-checkbox__trigger').click();
                 const newest = versionDropdown(manager).locator('.vscrui-checkbox__listbox__item').first();
                 await newest.waitFor({ timeout: 15000 });
