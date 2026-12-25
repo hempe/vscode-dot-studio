@@ -32,6 +32,7 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_SCENARIO_DIR` | another folder with `scenario/` and `side/` (the runner's own tests of `START=`) |
 | `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
+| `UNTIL=4.7` | stop after that step (passed or not; the chapter's checkpoint is not saved): work on one step without running the rest. A step that is not in the run's chapters stops the run before it starts |
 
 On CI: `.github/workflows/chain.yml` runs it for every pull request into master and every push to master, on Linux and Windows, in
 lanes (`lanes.json`, turned into the job matrix by `lanes.mjs`): a start job per system runs chapters 1-2 and keeps chapter 2's
@@ -58,11 +59,11 @@ module shape is checked by `runner/scenario.mjs` (and its jest test, `src/test/u
 ```js
 export default {
     id: 2, title: 'Solution Explorer',
-    from: 'checkpoint-1',          // a fixture (a fresh workspace, runner/fixtures.mjs) or the checkpoint of an earlier chapter
+    from: 'checkpoint-1',          // a fixture (a fresh workspace, runner/fixtures.mjs), fixture:<path> or the checkpoint of an earlier chapter
     leaves: 'Contoso built, Debug|Any CPU, no CPM',   // what the next chapter may rely on
-    launch: { csharp: true },      // optional: launch()'s options (lib.mjs); a chapter with other options restarts VS Code
-                                   // the runner's own: locale: 'zh-cn' (the language pack set up first), install: [ids] (from the gallery)
+    launch: { csharp: true },      // optional: launch()'s options (lib.mjs); a chapter with other options restarts VS Code (keys below)
     editors: ['src/Shop.Core/Order.cs'],              // optional: reopened after a reset
+    only: ['linux'], needs: ['docker'],               // optional (also per step): where it runs, see "Marked per system and need"
     steps: [{
         id: '2.4', title: 'Show All Files shows excluded files', budget: 60,       // seconds
         tour: { do: 'Click **Show All Files**.', expect: 'Old/Old.cs appears greyed.', doc: 'docs/solution-explorer.md#show-all-files' },
@@ -74,6 +75,51 @@ export default {
 };
 ```
 
+**Any fixture by its path.** `from: 'fixture:central-packages/cpm'` starts from a copy of `src/__fixtures__/central-packages/cpm`
+(without `bin` and `obj`, retargeted to `appFramework()` as every copy), shaped by the chapter's optional `fixture`:
+
+```js
+from: 'fixture:service-references',
+fixture: {
+    folder: "R&D/John's Projects",           // the copy's folder (default the fixture's last part); parts allowed; the title bar shows its name
+    settings: { 'shinobi.solutionExplorer.fileNesting': 'off' },   // .vscode/settings.json
+    files: { 'nuget.config': '<configuration>...</configuration>' },   // extra files
+    rename: { 'Old.sln': null, 'a/b.slnx': 'b.slnx' },                  // deleted (null) or moved before VS Code starts
+},
+```
+
+The named fixtures of `runner/fixtures.mjs` stay for the side tours that have them; a new side tour uses `fixture:<path>` and never
+edits `fixtures.mjs`. The fixture folder's contents and the options are part of a checkpoint's key.
+
+**Launch options** (`launch`, checked by `runner/scenario.mjs`: an unknown key fails the scenario): launch()'s `csharp`
+(`true`, `'open-vsx'`, `'pre-release'`), `microsoftOnly`, `monoDebug`, `userSettings`, `args`, `env` (names to strings: a proxy,
+`PATH` with only one SDK; never HOME and the NuGet folders, `checkIsolation.test.ts`), `workspaceTrust` (Restricted Mode), and the
+runner's own:
+
+| Key | What it does |
+|---|---|
+| `ownHome: true` | a HOME of the run's own (`ownHomeEnv`): the user's NuGet.Config is never read; the packages folder is shared |
+| `locale: 'zh-cn'` | VS Code in that display language (the language pack set up first, `lib/chinese.mjs`) |
+| `install: [ids]` | extensions from the gallery in the run's extensions folder, once |
+| `vsix: true` or a path | the extension installed from a `.vsix` as a user installs it, not the development copy (`true`: the build under test, packed once per run with `vsce package`, about a minute) |
+| `executable: 'env:VSCODIUM_EXECUTABLE'` or a path | another editor built like VS Code (VSCodium) instead of `CODE_EXECUTABLE` / Code - OSS; its CLI (`bin/codium`) installs a `vsix`. Pair `env:<NAME>` with `needs: ['env:<NAME>']` |
+| `noFolder: true` | an empty window: no folder opened (the fixture's folder is still made, for marks) |
+| `offline: true` | the window's network off: every host but localhost resolves to nothing (`--host-resolver-rules`, as check-tree-icons.mjs); the extension host's own requests and `dotnet` are not cut off (check-offline-feeds' network namespace is `needs: ['netns']` and its own start) |
+
+**Marked per system and need.** `only: ['linux']` (systems `linux`, `windows`, `macos`) and `needs: [...]` on a step or a whole
+chapter or side tour: where it does not run, each of its assertions is `NOT RUN` with the reason in its detail (`only linux`, `needs
+docker (docker info failed)`), the step is not run and nothing is marked; a skipped side tour does not start VS Code. Needs (probed once
+per run, `runner/needs.mjs`): `docker`, `podman`, `mono`, `xdotool`, `netns` (a network namespace, `unshare -rn`), `sdk:<major>`,
+`runtime:<major>`, `cmd:<name>` (on PATH), `env:<NAME>` (set). An `only` stands for an old check's platform guard: `chain:status`
+counts `only <os>` as passed and lists the ID for the integrator, who checks that the old check skipped there too.
+
+**Assertions recorded from inside a step** (a check moved in nearly as it was): in `run`, `ctx.record('<slug>', ok, detail)` for each
+of its `check(label, ok, detail)` calls, and the step declares them with `expect: recorded(['<slug>', ...])` (`steps-lib.mjs`; the runner
+makes the IDs `<step>/<slug>`, so `list-ids.mjs` sees them without VS Code). A slug recorded more than once (a loop over `.sln` and
+`.slnx`, over themes) passes only when every record passed. When `run` throws or runs out of its budget, what it recorded so far keeps
+its own result and the rest is `NOT RUN`; a slug the run never recorded fails ("not recorded"), and one it recorded that the step does not
+declare fails too (a typo). Plain `expect` entries can stand beside them.
+
 - Fixtures (`runner/fixtures.mjs`): `empty` (a folder Start), `contoso` (the sample), and for side tours that need a folder of their
   own `any-project-types`, `fsharp-order`, `shop-folder` (Shop.Core and Shop.Web without a solution), `entity-framework-6`,
   `code-coverage` and `test-frameworks`. The folder's name is the one
@@ -84,7 +130,7 @@ export default {
   `2.4/capture`: see "Captures").
 - `ctx` (see `runner/steps.mjs`): `win`, `app`, `tree()` (the Solution Explorer frame), `ws`, `at(...path)` (a path in the
   workspace), `L` (`lib.mjs`), `state` (shared by the chapter's steps), `note(text)`, `waitFor(condition, seconds)`,
-  `file(path, expected, seconds)`, `pose(options)` and `hold(seconds)` (see "Captures").
+  `file(path, expected, seconds)`, `pose(options)` and `hold(seconds)` (see "Captures"), `record(slug, ok, detail)` (above).
 - Never sleep a fixed time and then assert: wait for the condition with a deadline (`ctx.waitFor`, a locator's `waitFor`). Never read
   a file the extension wrote once: `ctx.file` waits for the expected content (Windows writes files empty first).
 - `win`, `app` and the frames are guarded: once the step is over (budget used up, or reset) every use throws, so a step still running
@@ -307,6 +353,34 @@ or `~/.vscode/extensions`; debugging with vsdbg needs Microsoft's VS Code and st
 CHAPTERS=10,11,S-chinese,S-open-vsx-csharp PW_DISPLAY=97 PW_BUDGET=60 ./run.sh chain/run.mjs
 PW_MS_EXTENSIONS=<folder> CHAPTERS=S-microsoft-csharp PW_DISPLAY=97 PW_BUDGET=30 ./run.sh chain/run.mjs
 ```
+
+## Packages of the migration (1.9): who edits what
+
+The old checks move into the chain in packages P1-P12 (the migration plan, `docs/superpowers/plans/2026-12-25-chain-migration.md`
+on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-chain-p<N>-<name>` made from the integration branch
+`test/1.9-chain`, which the package merges into itself at least once a day; the integrator merges the packages.
+
+- **Frozen since P0** (2026-12-26): `steps-lib.mjs`, `runner/*`, `run.mjs`, `list-ids.mjs`, `status.mjs`, `port.mjs`, `lanes.mjs`. A
+  package never edits them. It asks the integrator for a runner change (one small commit on `test/1.9-chain`, which every package then
+  merges); a helper that two packages need moves into `steps-lib.mjs` in the integrator's merge. Until then a package keeps its helpers
+  in `helpers/p<N>.mjs`.
+- **A package owns** its new chapter parts `scenario/<NN><letter>-<name>.mjs`, its side tours `side/<name>.mjs` (starting from
+  `fixture:<path>`), their coverage files (`coverage/<NN><letter>.json`, `coverage/side-<name>.json`) and `helpers/p<N>.mjs`. An existing
+  chapter file is edited only by the chapter's owner (1: P1, 2: P2, 3 and 10: P3, 4: P4, 5: P6, 6: P7, 7: P8, 8: P10, 9 and 11: P12);
+  another package adds a part instead (P1 `02b-moves.mjs`, P5 `04b-cpm.mjs`, P9 `08b-requests.mjs`).
+- **Step numbers:** an owner goes on with its chapter's numbers; a guest part takes its range: `2.200-2.299` (P1), `4.200-4.299` (P5),
+  `8.200-8.299` (P9). Never renumber, never reuse.
+- **Generated files** (`assertions.json`, `scripts/screenshots/sample/TOUR.md`): never merged by hand; on a conflict take either side and
+  run `npm run generate:assertions` / `npm run generate:tour`. Packages do not change the old checks.
+- **Integrator only:** `features.json`, `budgets.json`, `src/test/e2e/README.md`, `kept-checks.json`, `macos-checks.txt`, `lanes.json`,
+  `.github/workflows/*`, `docs/README.md`, `DEVELOPER.md`, `docs/roadmap.md`, `docs/history.md`, and every `git rm` of a check.
+  `features.json` already names every planned chapter and side tour (`"chain"` per feature), so a new part or side tour needs no edit.
+- **Running:** only through `~/.heavy.sh`, only the package's own chapter (`CHAPTERS=4`, restored from `checkpoint-2` when
+  `CHAIN_CHECKPOINTS` has it) or side tours, with `UNTIL=<step>` while working on one step; never the whole chain. No CI dispatch: the
+  integrator dispatches `test/1.9-chain` on Windows and posts the failing steps back.
+- **Migrated** means `chain:status` says READY for the check: every ID mapped, every `step:` target passed in a Linux run (the package's
+  `summary.json`, kept under `~/.cache/shinobi-agents/chain-evidence/<sha>-linux.json`) and in the integrator's Windows run of the same
+  steps. A target asserts the same thing as the old assertion (the same file content, row, message), not just the feature.
 
 ## Migrating a check: chain:status and chain:port
 
