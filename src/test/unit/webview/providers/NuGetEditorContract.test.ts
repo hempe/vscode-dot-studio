@@ -95,6 +95,10 @@ const contract: Contract<NuGetBackendCmd, unknown> = {
     cancelOperation: { message: { type: 'cancelOperation' }, reached: called(mockHandlers.cancelOperation) },
     getPackageAdvisories: { message: { type: 'getPackageAdvisories' }, reached: called(NuGetManagerService.getAdvisories) },
     getDependencyPaths: { message: { type: 'getDependencyPaths', payload: { projectPath: '/repo/A/A.csproj', packageId: 'Serilog' } }, reached: called(readPackageGraphs) },
+    findVulnerabilityFix: {
+        message: { type: 'findVulnerabilityFix', payload: { packageId: 'Acme.Crypto', versions: ['1.0.0'], projectPaths: ['/repo/A/A.csproj'] } },
+        reached: called(readPackageGraphs),
+    },
     getSources: { message: { type: 'getSources' }, reached: called(mockHandlers.handleSources) },
     addSource: { message: { type: 'addSource', payload: { name: 'feed', url: 'https://feed', location: 'user' } }, reached: called(mockHandlers.handleSources) },
     removeSource: { message: { type: 'removeSource', payload: { name: 'feed' } }, reached: called(mockHandlers.handleSources) },

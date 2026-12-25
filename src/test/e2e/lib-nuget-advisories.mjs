@@ -20,8 +20,9 @@ const ADVISORIES = [
  * A proxy in front of `startFeed` that adds the vulnerabilities: in the registration's catalog entries (what `dotnet list package
  * --vulnerable` reads) and as the VulnerabilityInfo resource (restore's audit). `delay(ms, which)` holds answers (a slow feed),
  * `offline(true)` drops every connection (the network is off), `requests` counts what was asked ({ vulnerability, registration, ... }).
+ * `dependencyGroups(id, version)` (optional) gives a catalog entry its dependency groups.
  */
-export async function startAdvisoryFeed(dir, advisories) {
+export async function startAdvisoryFeed(dir, advisories, { dependencyGroups } = {}) {
     const feed = await startFeed(dir);
     const feedBase = new URL(feed.url).origin;
     let delayMs = 0;
@@ -74,6 +75,10 @@ export async function startAdvisoryFeed(dir, advisories) {
                 const entry = leaf.catalogEntry;
                 const listed = advisories[entry.id.toLowerCase()]?.filter(a => a.affected.includes(entry.version));
                 if (listed?.length) entry.vulnerabilities = listed.map(a => ({ advisoryUrl: a.url, severity: String(a.severity) }));
+                // `dependencyGroups(id, version)`: the dependencies a real feed lists per target framework (what the manager reads to fix a
+                // vulnerable transitive package through its parent, #172)
+                const groups = dependencyGroups?.(entry.id, entry.version);
+                if (groups) entry.dependencyGroups = groups;
             }
         }
         res.end(JSON.stringify(registration));

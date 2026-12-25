@@ -131,6 +131,18 @@ export declare type GetDependencyPathsCmd = {
     }
 }
 
+/** How to fix a vulnerable transitive package (#172): the packages that bring it and the versions of them that fix it */
+export declare type FindVulnerabilityFixCmd = {
+    readonly type: 'findVulnerabilityFix',
+    readonly payload: {
+        readonly packageId: string,
+        /** The versions in use that are vulnerable */
+        readonly versions: string[],
+        /** The projects to look at (the manager's projects that get the package) */
+        readonly projectPaths: string[],
+    }
+}
+
 /** The NuGet manager's Sources tab (one handler takes them all) */
 export declare type NuGetSourcesCmd =
     GetSourcesCmd |
@@ -152,6 +164,7 @@ export declare type NuGetBackendCmd =
     BulkConsolidatePackagesCmd |
     GetConsolidatePackagesCmd |
     GetDependencyPathsCmd |
+    FindVulnerabilityFixCmd |
     RefreshNuGetCmd |
     CancelOperationCmd |
     GetPackageAdvisoriesCmd |
@@ -181,6 +194,9 @@ export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     bulkConsolidatePackages: { payload: is.object<BulkConsolidatePackagesCmd['payload']>({ packages: is.array(isPackage), includePrerelease: is.boolean }) },
     getConsolidatePackages: prerelease,
     getDependencyPaths: { payload: is.object<GetDependencyPathsCmd['payload']>({ projectPath: is.string, packageId: is.string }) },
+    findVulnerabilityFix: {
+        payload: is.object<FindVulnerabilityFixCmd['payload']>({ packageId: is.string, versions: is.array(is.string), projectPaths: is.array(is.string) }),
+    },
     refreshNuGet: prerelease,
     cancelOperation: {},
     getPackageAdvisories: {},
@@ -354,6 +370,22 @@ export declare type DependencyPathsCmd = {
     }
 }
 
+/** The fix of a vulnerable transitive package (#172) */
+export interface VulnerabilityFixResult {
+    readonly packageId: string;
+    /** Each top-level package that brings it: the lowest version that fixes it (none when no version does) and the projects to update */
+    readonly parents: readonly { readonly parentId: string; readonly fromVersion: string; readonly toVersion?: string; readonly projects: readonly string[] }[];
+    /** The lowest newer version without a known vulnerability: what a direct reference pins (Visual Studio's way) */
+    readonly directVersion?: string;
+    /** The projects whose last restore resolved a vulnerable version through other packages */
+    readonly projects: readonly string[];
+}
+
+export declare type VulnerabilityFixCmd = {
+    readonly type: 'vulnerabilityFix',
+    readonly payload: VulnerabilityFixResult,
+}
+
 /** What the NuGet manager's webview is sent */
 export declare type NuGetUiCmd =
     ErrorCmd |
@@ -368,6 +400,7 @@ export declare type NuGetUiCmd =
     PackageIconCmd |
     PackageReadmeCmd |
     DependencyPathsCmd |
+    VulnerabilityFixCmd |
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
     TransitiveDetailsCmd |

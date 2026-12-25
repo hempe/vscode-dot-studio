@@ -2945,6 +2945,25 @@
         "nuget-update-to-latest:the tree shows Serilog (4.0.0) in App"
       ]
     },
+    "nuget-vulnerability-fix": {
+      "file": "src/test/e2e/check-nuget-vulnerability-fix.mjs",
+      "ids": [
+        "nuget-vulnerability-fix:Fake.Crypto is labelled vulnerable",
+        "nuget-vulnerability-fix:its details answer",
+        "nuget-vulnerability-fix:they name the parent and its fixing version",
+        "nuget-vulnerability-fix:Acme.Data 1.1.0 (which brings the vulnerable 1.0.1) is not offered",
+        "nuget-vulnerability-fix:a direct reference to Fake.Crypto 1.0.2 is the second choice",
+        "nuget-vulnerability-fix:App.csproj: Acme.Data 1.2.0",
+        "nuget-vulnerability-fix:the restore gets Fake.Crypto 1.0.2",
+        "nuget-vulnerability-fix:no error message",
+        "nuget-vulnerability-fix:Fake.Hash is labelled vulnerable",
+        "nuget-vulnerability-fix:its details answer#2",
+        "nuget-vulnerability-fix:they say no newer Acme.Stuck fixes it",
+        "nuget-vulnerability-fix:the direct reference is offered",
+        "nuget-vulnerability-fix:App.csproj: a direct reference to Fake.Hash 1.1.0",
+        "nuget-vulnerability-fix:Acme.Stuck stays 1.0.0"
+      ]
+    },
     "offline-feeds": {
       "file": "src/test/e2e/check-offline-feeds.mjs",
       "ids": [

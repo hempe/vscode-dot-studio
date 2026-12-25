@@ -360,7 +360,7 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
                 consolidateLoaded: true,
             };
         default:
-            // dependencyPaths goes to ProjectList
+            // dependencyPaths goes to ProjectList, vulnerabilityFix to VulnerabilityFix
             return state;
     }
 }

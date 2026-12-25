@@ -310,6 +310,30 @@ A `NuGet.Config` that lists nuget.org by its old V2 address (`https://www.nuget.
 
 When a solution opens and a `NuGet.Config` in it (not your user config) lists nuget.org by an old address, the extension offers to change it to the V3 service index: **Update**, **Not Now**, **Don't Ask Again** (setting `shinobi.nuget.offerV3Migration`). Only the address changes.
 
+### Fixing a vulnerable transitive package
+
+A vulnerable package you only get through another package is best fixed by updating that other package. A pin (a direct reference to a newer version) also works, but you then keep it up to date by hand, and it stays after the parent no longer needs it.
+
+Select such a package in **Installed** > **Transitive packages**. Its details get a **Fix the vulnerability** box, which looks at each top-level package that brings it:
+
+- It reads how the last restore resolved the package (`obj/project.assets.json`), so build or restore first.
+- It asks your package sources for every version of that parent and what each version depends on for your project's framework.
+- It takes the lowest newer version whose dependency lets NuGet resolve a version without a known vulnerability. NuGet takes the lowest version a dependency allows, so that is what the restore will get.
+- The package can come several packages deep (`Acme.Web` → `Acme.Data` → the vulnerable package); then it follows the shortest way down and names the top-level package.
+
+The box then offers what it found:
+
+1. **Update Acme.Data to 1.2.0** (named with the version that brings the package now). It updates the parent in the projects that get the vulnerable version through it, as **Update** in the details does; under [Central Package Management](#central-package-management) the central version changes, after the usual question.
+2. **Add a Direct Reference to Fake.Crypto 1.0.2**: Visual Studio's way, the lowest newer version without a known vulnerability. It is the main button when no version of the parent fixes it, and a second choice otherwise.
+
+Visual Studio doesn't look at the parent: it only offers to install the transitive package. The idea comes from [SharpLsp](https://github.com/Nimblesite/SharpLsp).
+
+Some cases it can't solve:
+
+- A package that only comes through a referenced project is fixed in that project: open its manager.
+- A folder used as a package source isn't read for this, so the box can't suggest a version for its packages; **Install** in the details still pins one.
+- Whether a version is vulnerable comes from the feed's package data. A feed without that data can only say "newer than the vulnerable one".
+
 ## Central Package Management
 
 Solutions that keep their package versions in `Directory.Packages.props` (`ManagePackageVersionsCentrally`) work like the others: Installed, Updates and the Dependencies tree show the version MSBuild uses for each project, and where it comes from:

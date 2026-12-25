@@ -12,6 +12,7 @@ import { logger } from '../../core/logger';
 import { NuGetWebview } from './views/NuGetWebview';
 import { sendToNuGetUi } from './post';
 import { dependencyPaths, readPackageGraphs } from '../../services/nuget/packageGraph';
+import { vulnerabilityFixFor } from '../../services/nuget/vulnerabilityFixService';
 import { NuGetBackendCmd, nugetBackendSchema } from '../../types/nugetManager';
 import { receive } from '../../types/messageSchema';
 import { assertNever } from '../../core/assertNever';
@@ -246,6 +247,12 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     const { projectPath, packageId } = message.payload;
                     const paths = readPackageGraphs(projectPath).flatMap(graph => dependencyPaths(graph, packageId));
                     sendToNuGetUi(webview, { type: 'dependencyPaths', payload: { projectPath, packageId, paths } });
+                    break;
+                }
+
+                case 'findVulnerabilityFix': {
+                    const { packageId, versions, projectPaths } = message.payload;
+                    sendToNuGetUi(webview, { type: 'vulnerabilityFix', payload: await vulnerabilityFixFor(packageId, versions, projectPaths) });
                     break;
                 }
 

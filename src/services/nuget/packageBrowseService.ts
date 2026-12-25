@@ -3,6 +3,7 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { NuGetPackage, PackageSearchOptions, PackageSource, upgradeNuGetOrgUrl } from '../../types/nuget';
 import { NuGetV3Service, PackageDetailsLookup } from './nugetV3Service';
+import type { CatalogVersion } from './vulnerabilityFix';
 import { LookupCache } from './lookupCache';
 import { errorReason } from '../../core/errorReason';
 import { describeSourceFailure } from './sourceHealth';
@@ -147,6 +148,19 @@ export class PackageBrowseService {
         } catch (error) {
             log.warn(`Failed to get package details for ${packageId} (network issues during VS Code initialization are common):`, error);
             return { package: null, failures: [], error: errorReason(error) };
+        }
+    }
+
+    /** A package's versions with their dependencies and vulnerabilities (#172), from the sources Package Source Mapping lets provide it */
+    static async catalogVersions(packageId: string): Promise<CatalogVersion[] | undefined> {
+        try {
+            const mapping = readSourceMapping(configStartDir());
+            const candidates = await this.getPackageSources();
+            const allowed = new Set(sourcesProviding(mapping, packageId, candidates.map(candidate => candidate.name)));
+            return await NuGetV3Service.getCatalogVersions(packageId, candidates.filter(candidate => allowed.has(candidate.name)));
+        } catch (error) {
+            log.warn(`Failed to read the versions of ${packageId}:`, error);
+            return undefined;
         }
     }
 

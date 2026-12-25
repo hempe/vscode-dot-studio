@@ -11,6 +11,7 @@ import { useHostMessages } from '../shared/useHostMessages';
 import NugetDetails from './components/NugetDetails';
 import NugetHeader from './components/NugetHeader';
 import { PackageActions } from './components/PackageActions';
+import { VulnerabilityFix } from './components/VulnerabilityFix';
 import ProjectList from './components/ProjectList';
 import { PackageList } from './components/PackageList';
 import { SourcesView } from './components/SourcesView';
@@ -126,9 +127,9 @@ export const App: React.FC = () => {
         sendToNuGetBackend({ type: 'getNuGetData', payload: { includePrerelease } });
     }, [includePrerelease]);
 
-    // The extension's messages go to the reducer (dependencyPaths goes to ProjectList)
+    // The extension's messages go to the reducer (dependencyPaths goes to ProjectList, vulnerabilityFix to VulnerabilityFix)
     const toReducer = (message: NuGetUiCmd) => dispatch({ type: 'host', message });
-    useHostMessages<NuGetUiCmd, Exclude<NuGetUiCmd['type'], 'dependencyPaths'>>({
+    useHostMessages<NuGetUiCmd, Exclude<NuGetUiCmd['type'], 'dependencyPaths' | 'vulnerabilityFix'>>({
         nugetOpenAt: toReducer,
         nugetData: message => {
             // One request for the advisories for a burst of data messages (an install sends several); not for the lists of the project
@@ -753,6 +754,20 @@ export const App: React.FC = () => {
                             {t('Only referenced through other packages. Hover the version of a project below to see how it gets it.\nInstall it to reference it directly, e.g. to use a newer version.')}
                         </div>
                     )}
+                    {/* A vulnerable transitive package: update the package that brings it (#172) */}
+                    {selectedPackage.transitiveReferencedBy && (() => {
+                        const advisory = advisoryOf(selectedPackage);
+                        return advisory?.vulnerabilities?.length ? (
+                            <VulnerabilityFix
+                                selectedPackage={selectedPackage}
+                                advisory={advisory}
+                                projectPaths={(data.projects ?? []).map(project => project.path)}
+                                installedPackages={ensureArray(data.installedPackages)}
+                                onInstall={handleInstallPackage}
+                                disabled={initializing || loading}
+                            />
+                        ) : null;
+                    })()}
                     {centralNoteBlock(selectedPackage)}
                     <ProjectList
                         selectedPackage={selectedPackage}

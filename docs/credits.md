@@ -84,3 +84,4 @@ Checked 2026-12-04, ideas only (no code taken):
 | Entity Framework: List Migrations, Bundle Migrations, Optimize DbContext | DotNav | Done, 1.5.0 | [Entity Framework](entity-framework.md) |
 | Projects outside the opened folder as workspace folders | [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer) (MIT, a fork of C# Solution Explorer) | On request | [Roadmap](roadmap.md#on-request) |
 | NuGet manager: Update Patch / Update Minor / Update All, each update marked with its size | [lazydotnet](https://github.com/ckob/lazydotnet) (MIT) | Done, 1.9.0 | [NuGet](nuget.md#updates-by-size) |
+| NuGet manager: fix a vulnerable transitive package by updating the package that brings it | [SharpLsp](https://github.com/Nimblesite/SharpLsp) (MIT) | Done, 1.9.0 | [NuGet](nuget.md#fixing-a-vulnerable-transitive-package) |
