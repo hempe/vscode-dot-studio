@@ -509,7 +509,8 @@
         "S-open-vsx-csharp",
         "S-debug-console",
         "S-debug-console-open-vsx",
-        "S-startup-profiles"
+        "S-startup-profiles",
+        "S-dotnet-watch"
       ]
     },
     "debug-tools": {
