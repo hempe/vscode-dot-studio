@@ -96,7 +96,10 @@ jobs:
         run: |
           if [ -n "$OS" ]; then systems="$OS"; else systems=ubuntu-latest,windows-latest; fi
           echo "systems=$(node -p 'JSON.stringify(process.argv[1].split(","))' "$systems")" >> "$GITHUB_OUTPUT"
-          node lanes.mjs matrix "$systems" "$CHAPTERS" "$BUDGET" | tee -a "$GITHUB_OUTPUT"
+          # into a file first: a pipe into tee would hide node's exit code (this shell has no pipefail), and an unknown chapter or
+          # lane name must fail this job, not pass it with nothing to run
+          node lanes.mjs matrix "$systems" "$CHAPTERS" "$BUDGET" > "$RUNNER_TEMP/matrix" || exit 1
+          cat "$RUNNER_TEMP/matrix" | tee -a "$GITHUB_OUTPUT"
       # The checks not in the chain yet (kept-checks.json, the 1.9 cut line): in jobs of up to 60 budget minutes (ci-chunks.mjs); on
       # macOS only those of macos-checks.txt. Pull requests and pushes always; by hand when asked (kept)
       - id: kept
