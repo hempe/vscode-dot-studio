@@ -45,7 +45,6 @@
   "check-error-list-live.mjs": 12,
   "check-error-list.mjs": 8,
   "check-external-wwwroot.mjs": 15,
-  "check-f5-web-profile.mjs": 3,
   "check-failed-evaluation.mjs": 4,
   "check-finding-solutions.mjs": 7,
   "check-global-json.mjs": 4,
