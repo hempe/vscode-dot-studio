@@ -165,7 +165,8 @@ const ranFrom = (configuration, project, platform) => new RegExp(String.raw`\/${
 export default {
     id: 'S-configurations', title: 'Configurations, platforms and frameworks', from: 'fixture:configurations',
     fixture: {
-        settings: { 'editor.semanticTokenColorCustomizations': { rules: { excludedCode: '#808080' } } },
+        // the C# server's solution: with several in the folder it would ask which one (check-framework-context.mjs had only Fw.slnx)
+        settings: { 'editor.semanticTokenColorCustomizations': { rules: { excludedCode: '#808080' } }, 'dotnet.defaultSolution': 'Fw.slnx' },
         files: { ...FW, ...fixtureFiles('tree-configuration', 'tree'), ...PLATFORM },
         // the fixture's solutions out of the folder's root: Fw.slnx is its own solution
         rename: { 'Sample.sln': null, 'Sample.slnx': null },
