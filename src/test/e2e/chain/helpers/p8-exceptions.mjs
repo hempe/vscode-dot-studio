@@ -82,21 +82,32 @@ function tools(ctx, kind) {
     };
 
     const exceptionTabs = async () => (await L.editorTabs(win)).filter(name => name === 'Exception Settings').length;
-    /** Opens the tab, kept in a locked group of its own on the right: a stop opens Program.cs in the other group, the tab stays in view */
+    /**
+     * Opens the tab, kept in a locked group of its own on the right: a stop opens Program.cs in the other group, the tab stays in view.
+     * The two groups are made first and the tab opens in the right one (moving the webview's tab into a new group made none in the chain:
+     * the tab stayed alone in a locked group and the next command's click timed out)
+     */
     const openTab = async () => {
-        await L.runCommand(win, '.NET: Exception Settings');
-        ctx.state.frame = await L.findFrame(win, /Common Language Runtime Exceptions/, 30);
         const groups = win.locator('.editor-group-container');
-        const inFirst = async () => (await groups.first().locator('.tab .label-name').allTextContents()).some(name => name.trim() === 'Exception Settings');
-        if (await groups.count() < 2 && await inFirst()) {
-            await L.runCommand(win, 'View: Move Editor into Right Group');
+        const inGroup = async i => (await groups.nth(i).locator('.tab .label-name').allTextContents().catch(() => [])).some(name => name.trim() === 'Exception Settings');
+        if (!(await groups.count() >= 2 && await inGroup(1))) {
+            await L.runCommand(win, 'View: Close All Editor Groups');
+            await waitFor(async () => await groups.count() === 1, 5);
+            await L.runCommand(win, 'View: Two Columns Editor Layout');
             await waitFor(async () => await groups.count() === 2, 5);
+            await L.runCommand(win, 'View: Focus Second Editor Group');
+            await L.runCommand(win, '.NET: Exception Settings');
+            await waitFor(() => inGroup(1), 10);
             await L.runCommand(win, 'View: Lock Editor Group');
-        } else if (await inFirst()) {
-            await L.runCommand(win, 'View: Move Editor into Next Group');
+        } else {
+            await L.runCommand(win, '.NET: Exception Settings');
         }
-        await win.waitForTimeout(800); // deliberate: the moved webview reloads; findFrame below waits for its content
         ctx.state.frame = await L.findFrame(win, /Common Language Runtime Exceptions/, 30);
+        return ctx.state.frame;
+    };
+    /** The tab's frame, opened again when it is gone (a reset closes the editors, and the frame with them) */
+    const ensureTab = async () => {
+        if (!ctx.state.frame || await ctx.state.frame.locator('body').count().catch(() => -1) < 1) await openTab();
         return ctx.state.frame;
     };
     const frame = () => ctx.state.frame;
@@ -167,7 +178,7 @@ function tools(ctx, kind) {
     };
     return {
         round, waitFor, toolbar, paused, nextStop, resume, stops, drain, stopSession, start, exceptionTabs, openTab, frame, box, rowOf, categoryRow,
-        rowContext, setThrown, menuOf, setContinues, callStackMenu, callStackLabels, allExceptionsFilter, openRowMenu,
+        rowContext, setThrown, menuOf, setContinues, callStackMenu, callStackLabels, allExceptionsFilter, openRowMenu, ensureTab,
     };
 }
 
@@ -225,7 +236,7 @@ export function exceptionTour(kind) {
                 },
                 run: async ctx => {
                     const t = tools(ctx, kind);
-                    if (!t.frame()) await t.openTab();
+                    await t.ensureTab();
                     await t.setContinues(t.categoryRow(), true);
                     ctx.record('the-category-row-shows-continue-when', (await t.categoryRow().innerText()).includes('Continue when unhandled in user code'));
                     const started = await t.start();
@@ -248,7 +259,7 @@ export function exceptionTour(kind) {
                 },
                 run: async ctx => {
                     const t = tools(ctx, kind);
-                    if (!t.frame()) await t.openTab();
+                    await t.ensureTab();
                     // the choices are made with no session: a stop that takes the focus closes the row's context menu
                     await t.stopSession();
                     await t.setThrown(IOE, false);
@@ -295,7 +306,7 @@ export function exceptionTour(kind) {
                 },
                 run: async ctx => {
                     const t = tools(ctx, kind);
-                    if (!t.frame()) await t.openTab();
+                    await t.ensureTab();
                     await t.setThrown(IOE, true);
                     await t.start();
                     const first = await t.stops(4, 20);
@@ -328,7 +339,7 @@ export function exceptionTour(kind) {
                 run: async ctx => {
                     const { win, L } = ctx;
                     const t = tools(ctx, kind);
-                    if (!t.frame()) await t.openTab();
+                    await t.ensureTab();
                     let stop = await t.nextStop(10);
                     for (let i = 0; i < 4 && stop && stop.type !== IOE; i++) { await t.resume(); stop = await t.nextStop(10); }
                     ctx.record('stopped-on', stop?.type === IOE, json(stop));
@@ -380,7 +391,7 @@ export function exceptionTour(kind) {
                 run: async ctx => {
                     const { win, L } = ctx;
                     const t = tools(ctx, kind);
-                    if (!t.frame()) await t.openTab();
+                    await t.ensureTab();
                     await t.stopSession();
                     await t.setThrown(IOE, true);
                     await L.runCommand(win, 'Developer: Reload Window');
@@ -405,7 +416,7 @@ export function exceptionTour(kind) {
                 run: async ctx => {
                     const { win, L } = ctx;
                     const t = tools(ctx, kind);
-                    if (!t.frame()) await t.openTab();
+                    await t.ensureTab();
                     const frame = t.frame();
                     await frame.getByRole('button', { name: 'Add', exact: true }).click();
                     const input = frame.getByLabel('Exception type to add', { exact: true });

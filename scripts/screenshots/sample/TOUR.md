@@ -925,6 +925,42 @@ Each starts in a folder of its own (not this one).
   - Expect: Db has the database icon, web.client the braces, docker-compose and Shared the plain project icon; Db shows Tables/Customer.sql, web.client src/main.js and package.json, no Dependencies.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md), image: [any-project-types.png](../../../docs/images/any-project-types.png)
 
+### Blazor WebAssembly: F5 debugs the browser's code (both C# extensions) (S-blazor)
+
+<a id="s-blazor"></a>Starts from an empty folder (open it in VS Code with the extension). Leaves: nothing: the steps' own VS Codes are closed.
+
+- **S-blazor.1** The apps from dotnet new: WasmApp (standalone) and WebApp with WebApp.Client, a counter that ticks, profiles on 5297-5299
+  - Do: `dotnet new blazorwasm` and `dotnet new blazor -int WebAssembly` in one Blazor.slnx; Counter.razor ticks by Greeter.Next.
+  - Expect: The solution restores.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.2** CI on Linux: the browser starts and opens its DevTools port (Edge's sandbox helper set up as its package does)
+  - Do: (the runner's Edge started as the JavaScript debugger starts it)
+  - Expect: Its DevTools port answers.
+- **S-blazor.3** Microsoft's C# extension: Set as Startup Project on WasmApp with its profile "other" writes a blazorwasm entry
+  - Do: Open Blazor with Microsoft's C# extension; right-click **WasmApp** > **Set as Startup Project**, pick **other**.
+  - Expect: launch.json's Startup: type blazorwasm, the profile other with http://localhost:5299/counter, a Chromium browser, WasmApp's project.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.4** F5 on WasmApp stops in the browser's Counter.razor and Greeter.cs; Stop ends the app
+  - Do: Breakpoints in Counter.razor (Greeter.Next) and Greeter.cs; **F5**; **F5** at the first stop; **Debug: Stop**.
+  - Expect: The debugger stops in both, in the browser's code; Stop frees port 5299.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.5** Ctrl+F5 starts WasmApp without the debugger: port 5299, the page in the default browser, no stop
+  - Do: Press **Ctrl+F5**; **Debug: Stop**.
+  - Expect: The app answers on 5299; the default browser gets http://localhost:5299/counter; the breakpoints do not stop it.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.6** The Blazor Web App: a hosted blazorwasm entry; F5 stops in the server's Program.cs, then in the client's Counter.razor
+  - Do: Right-click **WebApp** > **Set as Startup Project**; breakpoints in WebApp/Program.cs and WebApp.Client's Counter.razor; **F5**, **F5**.
+  - Expect: A hosted blazorwasm entry with the server's URL and the client project; the stops in the server, then in the browser.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.7** The Open VSX C# extension with .NET 11's template (no debugging proxy): a message says why; F5 runs the app without the browser debugger
+  - Do: Open Blazor with the Open VSX C# extension; **Set as Startup Project** on WasmApp, **http**; a breakpoint in Counter.razor; **F5**; **Debug: Stop**.
+  - Expect: "... has no debugging proxy"; launch.json's Startup is dotnet-run; the app answers on 5298 and does not stop.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+- **S-blazor.8** The Open VSX C# extension with the DevServer: F5 turns csharp.wasm.debug.useVSDbg off and stops in Counter.razor
+  - Do: (WasmApp with the DevServer package) **Set Launch Profile...** / **Set as Startup Project** on WasmApp, **http**; **F5**; **Debug: Stop**.
+  - Expect: The workspace gets "csharp.wasm.debug.useVSDbg": false; the debugger stops in Counter.razor in the browser's code.
+  - docs: [run-and-debug.md](../../../docs/run-and-debug.md)
+
 ### VS Code in Chinese (S-chinese)
 
 <a id="s-chinese"></a>Starts from this folder as it is in git (`git status` clean). Leaves: Contoso built, the language pack in the profile.
