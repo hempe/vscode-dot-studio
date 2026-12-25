@@ -81,6 +81,16 @@
       "chapters": "S-any-project-types,S-temporary-solution,S-fsharp-order,S-ef6,S-code-coverage,S-test-frameworks,S-chinese,S-microsoft-csharp"
     },
     {
+      "name": "web",
+      "chapters": "S-endpoints,S-grpc,S-http-no-dotnet,S-http-no-solution,S-openapi,S-service-references,S-service-reference-config",
+      "budget": {
+        "linux": 30,
+        "windows": 45,
+        "macos": 55
+      },
+      "why": "P9's web requests and references side tours: about 10 step minutes on Linux (3461353a); they need the network (nuget.org, the .proto download, humao.rest-client from the gallery)"
+    },
+    {
       "name": "tree",
       "chapters": "S-tree-basics,S-tree-items,S-tree-menus,S-tree-port,S-tree-review,S-tree-solutions",
       "budget": {
