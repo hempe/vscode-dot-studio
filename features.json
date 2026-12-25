@@ -128,16 +128,9 @@
         "src/test/unit/webview/ef-reverse-engineer/**"
       ],
       "checks": [
-        "src/test/e2e/check-options-tab.mjs",
         "src/test/e2e/check-dotnet-tools.mjs",
         "src/test/e2e/check-project-properties.mjs",
-        "src/test/e2e/check-file-properties.mjs",
-        "src/test/e2e/check-publish.mjs",
         "src/test/e2e/check-refactor-forms.mjs",
-        "src/test/e2e/check-scaffolding.mjs",
-        "src/test/e2e/check-service-reference-config.mjs",
-        "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef-reverse-engineer.mjs",
         "src/test/e2e/check-template-wizards.mjs"
       ],
       "chain": [
@@ -375,7 +368,6 @@
         "src/test/e2e/upstream-crashes.mjs",
         "src/test/e2e/check-any-project-types.mjs",
         "src/test/e2e/check-project-rename.mjs",
-        "src/test/e2e/check-file-properties.mjs",
         "src/test/e2e/check-file-properties-more.mjs"
       ],
       "chain": [
@@ -430,7 +422,6 @@
         "src/test/unit/webview/providers/PublishPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-publish.mjs",
         "src/test/e2e/check-container-publish.mjs"
       ],
       "chain": [
@@ -747,7 +738,6 @@
         "src/test/unit/webview/providers/ScaffoldWizardPanel*.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-scaffolding*.mjs"
       ],
       "chain": [
         "8",
@@ -769,7 +759,6 @@
         "src/test/unit/webview/providers/OptionsPanel.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-options-tab.mjs"
       ],
       "chain": [
         "5"
@@ -789,8 +778,6 @@
         "src/test/unit/webview/providers/ResxEditorProvider.messages.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-resx-editor.mjs",
-        "src/test/e2e/check-resx-editor-large.mjs"
       ],
       "chain": [
         "5",
@@ -817,8 +804,6 @@
         "src/test/unit/types/efForm.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-entity-framework.mjs",
-        "src/test/e2e/check-ef-library-startup.mjs",
         "src/test/e2e/check-ef6*.mjs",
         "src/test/e2e/check-ef-reverse-engineer*.mjs",
         "src/test/e2e/check-ef-servers.mjs",
@@ -843,7 +828,6 @@
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-grpc.mjs"
       ],
       "chain": [
         "8",
@@ -885,8 +869,7 @@
         "src/test/unit/services/solution/featureTreeNodes.test.ts"
       ],
       "checks": [
-        "src/test/e2e/check-service-references.mjs",
-        "src/test/e2e/check-service-reference-config.mjs"
+        "src/test/e2e/check-service-references.mjs"
       ],
       "chain": [
         "8",
@@ -900,7 +883,6 @@
       ],
       "jest": [],
       "checks": [
-        "src/test/e2e/check-http-client.mjs"
       ],
       "chain": [
         "8",

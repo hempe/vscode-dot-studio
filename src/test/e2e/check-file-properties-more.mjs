@@ -1,4 +1,4 @@
-// docs/file-properties.md, what check-file-properties.mjs leaves out, on the Contoso sample with two projects added (Shop.Wpf: WPF on
+// docs/file-properties.md, what the old check-file-properties.mjs (now chapter 5, part f) leaves out, on the Contoso sample with two projects added (Shop.Wpf: WPF on
 // net10.0-windows with EnableWindowsTargeting, so it evaluates on Linux; Shop.Multi: net10.0;net8.0):
 // - Build Action on a file with its own Include and metadata (EmbeddedResource with LogicalName -> Content): the item is renamed in place
 //   (same line, the path as written), its metadata kept; back to EmbeddedResource: the project file as before (-> None, which the SDK's glob
