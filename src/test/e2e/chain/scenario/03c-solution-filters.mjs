@@ -142,11 +142,8 @@ export default {
                 const pattern = /dotnet(\.exe)? build[^\n]*\.slnf/i;
                 let text = '';
                 await ctx.waitFor(async () => { text += ' ' + (await ctx.L.terminalText(ctx.win)).replace(/\n/g, ''); return pattern.test(text); }, 60, 250);
-                if (!pattern.test(text)) {
-                    // Not seen while polling: the command line is at the top of the terminal's scrollback
-                    await ctx.L.runCommand(ctx.win, 'Terminal: Scroll to Top');
-                    await ctx.waitFor(async () => pattern.test(text += ' ' + (await ctx.L.terminalText(ctx.win)).replace(/\n/g, '')), 5, 250);
-                }
+                // Not seen while polling: the command line is in the terminal's scrollback (terminalBuffer: the whole buffer)
+                if (!pattern.test(text)) text += ' ' + (await ctx.L.terminalBuffer(ctx.app, ctx.win)).replace(/\n/g, '');
                 ctx.record('build-slnf', pattern.test(text), text.slice(0, 600));
                 // the build to its end (the next step reloads the window)
                 await ctx.waitFor(async () => /\d+ Error\(s\)|Build FAILED|Terminal will be reused|Build succeeded/i.test(text += ' ' + await ctx.L.terminalText(ctx.win)), 240, 1000);

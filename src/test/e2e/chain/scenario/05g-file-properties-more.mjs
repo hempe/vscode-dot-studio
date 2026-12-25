@@ -30,11 +30,18 @@ async function options(ctx, page, id) {
 }
 const shown = (page, id) => page.locator(`#${id}`).innerText({ timeout: 1000 }).catch(() => '');
 const fieldOf = (page, id) => page.locator('.pp-field').filter({ has: page.locator(`#${id}`) });
-/** F4 on the row (the extension learns the focused row through the webview) */
+/** F4 on the row (the extension learns the focused row through the webview). Pressed again while the Properties tab does not show the
+ *  file: on Windows CI one F4 after Show in project file opened nothing (the tab stayed on cond.json, run 51750909277; F4 acts on the node
+ *  the webview reported focused) */
 async function f4(ctx, tree, name) {
-    await ctx.L.rowByName(tree, name).click();
-    await ctx.win.waitForTimeout(800); // deliberate: the extension learns the focused row through the webview (no state to wait for)
-    await ctx.win.keyboard.press('F4');
+    for (let attempt = 0; attempt < 3; attempt++) {
+        await ctx.L.rowByName(tree, name).click();
+        await ctx.win.waitForTimeout(800); // deliberate: the extension learns the focused row through the webview (no state to wait for)
+        await ctx.win.keyboard.press('F4');
+        // the tab's heading: the file, then "Project: Shop..." (in Chinese another label, the same colon); not the tree's rows
+        if (await ctx.L.findFrame(ctx.win, new RegExp(`${name.replace(/\./g, '\\.')}\\s+[^\\n]*?[:：]\\s*Shop\\.`), 10)) return;
+        ctx.note(`F4 on ${name} showed no Properties tab for it (attempt ${attempt + 1})`);
+    }
 }
 /** Every editor closed, the tree collapsed and opened down to `path` */
 async function at(ctx, path) {

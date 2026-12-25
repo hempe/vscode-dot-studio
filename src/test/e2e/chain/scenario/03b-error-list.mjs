@@ -159,8 +159,8 @@ export default {
         {
             id: '3.27', title: 'Problems of one node: the hint on Orders narrows the Error List to it; the chip shows the whole solution again', budget: 90,
             tour: {
-                do: 'Expand **Shop.Core**, point at **Orders** and click its hint **1 warning**; then click the chip **Orders** in the Error List.',
-                expect: 'The list shows only CS0168, the chip names Orders and the toggles count 1 Warning; the chip\'s click shows both warnings again.',
+                do: 'Expand **Shop.Core**, point at **Orders** and click its hint **1 warning**; then click the chip **Warnings in Orders** in the Error List.',
+                expect: 'The list shows only CS0168, the chip names Orders and its warnings (#93) and the toggles count 1 Warning; the chip\'s click shows both warnings again.',
                 doc: 'docs/error-list.md',
             },
             run: async ctx => {
@@ -184,7 +184,7 @@ export default {
                 }
                 const chip = el.locator('.toolbar .toggle.scope');
                 ctx.record('narrows-to-orders', await ctx.waitFor(async () => json(await codes(el)) === '["CS0168"]', 15, 250), json(await codes(el)));
-                ctx.record('chip-names-orders', (await chip.innerText({ timeout: 2000 }).catch(() => '')).trim() === 'Orders', await chip.innerText({ timeout: 2000 }).catch(() => '(no chip)'));
+                ctx.record('chip-names-orders', (await chip.innerText({ timeout: 2000 }).catch(() => '')).trim() === 'Warnings in Orders', await chip.innerText({ timeout: 2000 }).catch(() => '(no chip)'));
                 ctx.record('toggles-count-node', (await toggles(el)).some(text => /^1 Warning$/.test(text)), json(await toggles(el)));
                 await chip.click();
                 ctx.record('chip-click-whole-solution', await ctx.waitFor(async () => (await codes(el)).length === 2 && await chip.count() === 0, 15, 250), json(await codes(el)));
@@ -222,6 +222,57 @@ export default {
                 ctx.record('errors-on-back', await ctx.waitFor(async () => (await codes(el)).includes('CS0029'), 10, 200), json(await codes(el)));
             },
             expect: recorded(['tab-shows-1', 'errors-off-hides', 'tab-no-number', 'errors-on-back']),
+        },
+        {
+            id: '3.61', title: 'A link per severity in the hint (#93): "3 warnings" on Shop.Core narrows the Error List to its warnings, its name to all four', budget: 120,
+            tour: {
+                do: 'Point at **Shop.Core** (1 error, 3 warnings) and click **3 warnings** in its hint; then point at it again and click its name in the hint; click the chip.',
+                expect: 'The hint has a link per severity; "3 warnings" lists its three warnings with the chip "Warnings in Shop.Core" (the toggles stay on, the tree keeps its markers); the name lists all four with the chip "Shop.Core"; the chip shows the whole solution again.',
+                doc: 'docs/error-list.md',
+            },
+            run: async ctx => {
+                const el = await shownList(ctx, 4);
+                const win = ctx.win;
+                const tree = await ctx.tree();
+                await ctx.L.expandPath(win, tree, ['Contoso', 'src']);
+                const chip = el.locator('.toolbar .toggle.scope');
+                const chipText = async () => (await chip.innerText({ timeout: 1000 }).catch(() => '')).trim();
+                // lib.mjs makes the hint let clicks through (so it does not cover rows other steps click): here the hint is what is clicked
+                const PASS_THROUGH = '.diagnostics-hint { pointer-events: none !important; }';
+                await tree.evaluate(css => { for (const style of document.querySelectorAll('style')) if (style.textContent === css) style.remove(); }, PASS_THROUGH);
+                try {
+                    const shopCore = ctx.L.rowByName(tree, 'Shop.Core').locator('.node-name').first();
+                    const links = async () => (await tree.locator('.diagnostics-hint-link').allInnerTexts().catch(() => [])).map(text => text.trim());
+                    ctx.record('link-per-severity', await ctx.waitFor(async () => {
+                        await shopCore.hover();
+                        return json(await links()) === '["1 error","3 warnings"]';
+                    }, 20, 250), json(await links()));
+                    await tree.locator('.diagnostics-hint-link', { hasText: '3 warnings' }).click();
+                    ctx.record('narrows-to-warnings', await ctx.waitFor(async () => { const listed = await codes(el); return listed.length === 3 && !listed.includes('CS0029'); }, 15, 250), json(await codes(el)));
+                    ctx.record('chip-warnings-in-shop-core', await ctx.waitFor(async () => await chipText() === 'Warnings in Shop.Core', 10, 250), await chipText() || '(no chip)');
+                    ctx.record('toggles-stay-on', await ctx.waitFor(async () => {
+                        const counted = await toggles(el);
+                        return counted.includes('0 Errors') && counted.includes('3 Warnings');
+                    }, 10, 250) && await el.locator('.toolbar .toggle', { hasText: 'Errors' }).getAttribute('aria-pressed') === 'true', json(await toggles(el)));
+                    ctx.record('tree-keeps-markers', await tree.locator('.node-name.diagnostic-error').count() > 0, String(await tree.locator('.node-name.diagnostic-error').count()));
+                    await ctx.L.mouseOffTree(win, tree);
+                    await ctx.L.closeHint(win, tree);
+                    const hintName = tree.locator('.diagnostics-hint-all');
+                    ctx.record('hint-names-shop-core', await ctx.waitFor(async () => {
+                        await shopCore.hover();
+                        return (await hintName.innerText({ timeout: 1000 }).catch(() => '')).trim() === 'Shop.Core';
+                    }, 20, 250), await tree.locator('.diagnostics-hint').innerText({ timeout: 1000 }).catch(() => '(no hint)'));
+                    await hintName.click();
+                    ctx.record('name-lists-all-four', await ctx.waitFor(async () => (await codes(el)).length === 4 && await chipText() === 'Shop.Core', 15, 250), `${json(await codes(el))} ${await chipText()}`);
+                } finally {
+                    await tree.addStyleTag({ content: PASS_THROUGH });
+                }
+                await chip.click();
+                ctx.record('chip-whole-solution', await ctx.waitFor(async () => await chip.count() === 0 && (await codes(el)).length === 4, 15, 250), json(await codes(el)));
+                await ctx.L.mouseOffTree(win, tree);
+            },
+            expect: recorded(['link-per-severity', 'narrows-to-warnings', 'chip-warnings-in-shop-core', 'toggles-stay-on', 'tree-keeps-markers',
+                'hint-names-shop-core', 'name-lists-all-four', 'chip-whole-solution']),
         },
         {
             id: '3.29', title: 'A row\'s own context menu (Copy, Show Error Help, Go To Location); Copy and Ctrl+C copy the row, Ctrl+C a selected text', budget: 90,

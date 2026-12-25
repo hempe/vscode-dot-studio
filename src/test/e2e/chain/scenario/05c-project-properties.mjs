@@ -7,7 +7,7 @@
 // Every step is a detour: the workspace is the sample again after each.
 import { writeFileSync } from 'node:fs';
 import { fresh, json, openToSrc, recorded } from '../steps-lib.mjs';
-import { dirty, focusEditor, tab, text, command, freshP6 } from '../helpers/p6.mjs';
+import { dirty, focusEditor, tab, text, freshP6 } from '../helpers/p6.mjs';
 
 const CSPROJ = 'src/Shop.Web/Shop.Web.csproj';
 const LAUNCH = 'src/Shop.Web/Properties/launchSettings.json';
@@ -79,16 +79,11 @@ export default {
                 if (!written.ok) throw new Error(`the post-build event was not written: ${written.text}`);
                 await ctx.L.contextMenu(ctx.win, tree, 'Shop.Web', ['Build']);
                 // the terminal draws only the rows in view and the build's warnings scroll the echo out of it: once the task has ended, its
-                // whole buffer through Select All and Copy
+                // whole buffer (terminalBuffer: Select All and Copy, waiting for the copy to reach the clipboard)
                 const ended = await ctx.waitFor(async () => /Terminal will be reused|press any key to close/i.test(await ctx.L.terminalText(ctx.win)), 300, 1000);
                 ctx.record('build-task-ends', ended, (await ctx.L.terminalText(ctx.win)).slice(-400));
                 let output = '';
-                const ran = await ctx.waitFor(async () => {
-                    await command(ctx, 'Terminal: Select All');
-                    await command(ctx, 'Terminal: Copy Selection');
-                    output = await ctx.app.evaluate(({ clipboard }) => clipboard.readText());
-                    return /^\s*shinobi-post-build\s*$/m.test(output);
-                }, 20, 1000);
+                const ran = await ctx.waitFor(async () => /^\s*shinobi-post-build\s*$/m.test(output = await ctx.L.terminalBuffer(ctx.app, ctx.win)), 20, 1000);
                 ctx.record('post-build-runs', ran, output.slice(-800));
             },
             expect: recorded(['build-task-ends', 'post-build-runs']),

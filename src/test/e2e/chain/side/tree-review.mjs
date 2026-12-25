@@ -208,10 +208,16 @@ export default {
                 await win.mouse.up();
                 ctx.record('drop-moved-file', await ctx.waitFor(() => existsSync(ctx.at('src/Shop.Web/wwwroot/appsettings.json')), 15), 'src/Shop.Web/wwwroot/appsettings.json not there');
                 await is('nothing-highlighted-after-drop', n => n.length === 0);
-                const p = await centre('Pages');
-                await win.mouse.move(p.x + 2, p.y, { steps: 3 });
-                await win.mouse.move(p.x + 6, p.y + 1, { steps: 3 });
-                await is('returns-when-mouse-moves', n => json(n) === '["Pages"]');
+                // The tree may still change after the drop (Windows CI: wwwroot's new child moved the rows, the mouse landed on
+                // favicon.ico, run 51750909277): each try finds Pages where it is now and moves onto it
+                let nudge = 0;
+                ctx.record('returns-when-mouse-moves', await ctx.waitFor(async () => {
+                    const p = await centre('Pages');
+                    nudge = (nudge + 1) % 4;
+                    await win.mouse.move(p.x + 2 + nudge, p.y, { steps: 3 });
+                    await win.mouse.move(p.x + 6 + nudge, p.y + 1, { steps: 3 });
+                    return json(await hovered()) === '["Pages"]';
+                }, 10, 200), json(await hovered()));
             },
             expect: recorded(['row-under-mouse-highlighted', 'highlight-moves', 'goes-when-mouse-leaves', 'goes-below-last-row', 'drop-moved-file', 'nothing-highlighted-after-drop', 'returns-when-mouse-moves']),
         },

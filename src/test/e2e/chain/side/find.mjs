@@ -11,7 +11,7 @@
 // start a short VS Code of their own (helpers/p1-find.mjs ownWindow: its own work folder and HOME), as the old part did, and close it.
 // Already mapped elsewhere: the empty state and the first Create New Project... (chapter 1, 1.1-1.2), the temporary solution of loose
 // projects (S-temporary-solution.1).
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appFramework } from '../../frameworks.mjs';
 import { json, recorded, runIn } from '../steps-lib.mjs';
@@ -145,6 +145,51 @@ export default {
                 }
             },
             expect: recorded(['pick-lists-both', 'titled-multiple-solution-files-found', 'picking-beta-opens-it', 'next-start-beta-again', 'open-solution-lists-both-and-browse', 'picking-alpha-switches', 'browse-opens-gamma']),
+        },
+        {
+            id: `${ID}.15`, title: '#212: two solutions, Escape on the pick: the empty state; a changed project or solution file does not bring the pick back, a new solution file asks again', budget: 300, detour: true,
+            tour: {
+                do: 'A folder with Alpha.slnx and Beta.slnx: open it and press **Escape** on the pick; change Alpha.csproj and Beta.slnx from outside; add Gamma.slnx; pick **Gamma.slnx**.',
+                expect: 'Escape leaves the Solution Explorer empty; the changes refresh it without asking again; the new solution file brings the pick back with Gamma, which opens.',
+                doc: DOC,
+            },
+            run: async ctx => {
+                const { win, L } = ctx;
+                project(ctx.ws.folder, 'Alpha');
+                project(ctx.ws.folder, 'Beta');
+                slnx(ctx.ws.folder, 'Alpha.slnx', ['Alpha/Alpha.csproj']);
+                slnx(ctx.ws.folder, 'Beta.slnx', ['Beta/Beta.csproj']);
+                await reloadWindow(ctx);
+                const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
+                await tab.waitFor({ timeout: 30000 });
+                const listed = async () => (await L.quickItems(win)).some(i => /Beta\.slnx/.test(i));
+                if (!await ctx.waitFor(listed, 15, 250) && (await tab.getAttribute('aria-expanded')) !== 'true') await tab.click();
+                ctx.record('pick-shows', await ctx.waitFor(listed, 30, 250), json(await L.quickItems(win)));
+                // Escape where the pick has the focus (Windows CI, run 51767686614: an Escape that went elsewhere left it open): pressed
+                // again in its input while it shows
+                const pickShown = () => win.locator('.quick-input-widget').isVisible().catch(() => false);
+                await win.keyboard.press('Escape');
+                for (let i = 0; i < 3 && !await ctx.waitFor(async () => !await pickShown(), 3, 250); i++) {
+                    ctx.note('the pick still shows after Escape: Escape in its input');
+                    await win.locator('.quick-input-widget .quick-input-box input').click({ timeout: 2000 }).catch(() => {});
+                    await win.keyboard.press('Escape');
+                }
+                ctx.record('escape-empty-state', !!await emptySolutionExplorer(ctx));
+                // a project file and a solution file change: the tree refreshes; the pick must not come back
+                const alpha = join(ctx.ws.folder, 'Alpha/Alpha.csproj');
+                writeFileSync(alpha, readFileSync(alpha, 'utf8').replace('</Project>', '<!-- changed -->\n</Project>'));
+                slnx(ctx.ws.folder, 'Beta.slnx', ['Beta/Beta.csproj', 'Alpha/Alpha.csproj']);
+                const back = await ctx.waitFor(pickShown, 10, 250);
+                ctx.record('change-no-pick', !back, json(await L.quickItems(win)));
+                if (back) await win.keyboard.press('Escape');
+                // a third solution appears: asked again, with it
+                slnx(ctx.ws.folder, 'Gamma.slnx', ['Alpha/Alpha.csproj']);
+                const again = await ctx.waitFor(async () => (await L.quickItems(win)).some(i => /^Gamma\.slnx/.test(i)), 30, 250);
+                ctx.record('new-solution-asks-again', again, json(await L.quickItems(win)));
+                if (again) await L.pickQuick(win, /^Gamma\.slnx/);
+                ctx.record('picking-gamma-opens-it', await waitForRoot(ctx, win, 'Gamma'));
+            },
+            expect: recorded(['pick-shows', 'escape-empty-state', 'change-no-pick', 'new-solution-asks-again', 'picking-gamma-opens-it']),
         },
         {
             id: `${ID}.4`, title: 'App.SLN (upper-case extension) loads', budget: 180, detour: true,
@@ -519,7 +564,7 @@ export default {
             expect: recorded(['location-is-home', 'solution-created-there', 'window-opens-solution-folder', 'shows-solution-fresh']),
         },
         {
-            id: `${ID}.13`, title: 'A multi-root workspace with the solution in the second folder: launch.json and tasks.json go there, F5 builds with its task (own VS Code)', budget: 480,
+            id: `${ID}.13`, title: 'A multi-root workspace with the solution in the second folder: launch.json and tasks.json go there, F5 asks for a C# extension, Ctrl+F5 builds with its task (own VS Code)', budget: 480,
             tour: {
                 do: 'Open a .code-workspace with the folders docs and code (Tool.slnx); pick **Tool** in the status bar\'s **Set Startup Project**; press F5.',
                 expect: 'The solution of the second folder opens; code/.vscode gets launch.json with the Startup configuration and tasks.json, nothing in docs or beside the workspace file; F5 builds Tool.',
@@ -555,15 +600,21 @@ export default {
                     ctx.record('startup-configuration-of-tool', startup, (text ?? '').slice(0, 300));
                     ctx.record('tasks-json-next-to-it', await ctx.waitFor(() => existsSync(join(code, '.vscode', 'tasks.json')), 30, 250));
                     ctx.record('nothing-in-first-folder', !existsSync(join(docs, '.vscode')) && !existsSync(join(ws.folder, '.vscode')));
-                    // F5: no C# extension here, so the debugger itself does not start; the build before it runs with the second folder's task
+                    // No C# extension here: F5 asks for one and starts nothing (since the first-run work); Ctrl+F5 runs without it and
+                    // builds with the second folder's task
                     await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
                     await win.keyboard.press('F5');
+                    const ask = await L.modal(win, 30);
+                    ctx.record('f5-asks-for-csharp', /C# extension/.test(ask?.text ?? ''), ask?.text);
+                    if (ask) await ask.press('Cancel');
+                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
+                    await win.keyboard.press('Control+F5');
                     const dll = join(code, 'Tool', 'bin', 'Debug', appFramework(), 'Tool.dll');
-                    ctx.record('f5-builds-with-second-folder-task', await ctx.waitFor(() => existsSync(dll), 240, 1000));
+                    ctx.record('ctrl-f5-builds-with-second-folder-task', await ctx.waitFor(() => existsSync(dll), 240, 1000));
                 }, { prepare, open: ws => join(ws.folder, 'both.code-workspace') });
             },
             expect: recorded(['second-folder-solution-opens', 'no-launch-json-before-f5', 'status-bar-offers-set-startup', 'launch-json-in-second-folder', 'startup-configuration-of-tool',
-                'tasks-json-next-to-it', 'nothing-in-first-folder', 'f5-builds-with-second-folder-task']),
+                'tasks-json-next-to-it', 'nothing-in-first-folder', 'f5-asks-for-csharp', 'ctrl-f5-builds-with-second-folder-task']),
         },
         {
             id: `${ID}.14`, title: 'A .csproj passed without a folder whose solution is one folder up: the window opens that folder with that solution (own VS Code)', budget: 300,

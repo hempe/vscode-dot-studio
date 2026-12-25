@@ -135,14 +135,23 @@ export function csharpTour(kind) {
                 id: `${S}.3`, title: 'CS0168 fixed in the open Order.cs leaves the Error List and the tree without a build; saved and closed it stays away', budget: 180,
                 tour: {
                     do: 'Double-click CS0168; delete the line `int unused;` (**Ctrl+Shift+K**), no build; save and close the file.',
-                    expect: 'Opened, CS0168 is still listed; deleted, it leaves at once (CS8602 of the file not opened stays) and the tree no longer marks Order.cs; saved and closed, it does not come back.',
+                    expect: 'Opened, CS0168 stays listed throughout (#204); deleted, it leaves at once (CS8602 of the file not opened stays) and the tree no longer marks Order.cs; saved and closed, it does not come back.',
                     doc: 'docs/error-list.md#where-the-entries-come-from',
                 },
                 run: async ctx => {
                     const list = await errorList(ctx);
                     await list.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
-                    // the language server reports on the opened file: the list must not change meanwhile
-                    ctx.state.openedKeeps = await settlesAt(ctx, list, ['CS0168', 'CS8602'], 5);
+                    // the language server reports on the opened file: the list must not change meanwhile, not even for a moment (#204:
+                    // sampled every 100 ms for 5 s; the build's entry must not leave while the server's first report parts for the file,
+                    // an empty one before its compiler warnings, arrive)
+                    const seen = [json(await codes(list))];
+                    await ctx.waitFor(async () => {
+                        const now = json(await codes(list));
+                        if (now !== seen.at(-1)) seen.push(now);
+                        return false;
+                    }, 5, 100);
+                    ctx.state.openedKeeps = seen.length === 1 && seen[0] === json(['CS0168', 'CS8602']);
+                    ctx.state.openedSeen = seen.join(' -> ');
                     await goToLine(ctx, 15);
                     await ctx.win.keyboard.press('Control+Shift+k');
                     ctx.state.fixed = await listed(ctx, list, ['CS8602']);
@@ -155,7 +164,7 @@ export function csharpTour(kind) {
                     ctx.state.closedUnmarked = await orderMarked(ctx) === 0;
                 },
                 expect: [
-                    { id: `${S}.3/opened-still-listed`, check: async ctx => ({ ok: ctx.state.openedKeeps, detail: 'the list changed when Order.cs opened' }) },
+                    { id: `${S}.3/opened-still-listed`, check: async ctx => ({ ok: ctx.state.openedKeeps, detail: ctx.state.openedSeen }) },
                     { id: `${S}.3/fixed-leaves`, check: async ctx => ({ ok: json(ctx.state.fixed) === '["CS8602"]', detail: json(ctx.state.fixed) }) },
                     { id: `${S}.3/tree-unmarked`, check: async ctx => ({ ok: ctx.state.unmarked && ctx.state.closedUnmarked, detail: `fixed ${ctx.state.unmarked}, closed ${ctx.state.closedUnmarked}` }) },
                     { id: `${S}.3/closed-stays-away`, check: async ctx => ({ ok: ctx.state.closedKeeps, detail: 'CS0168 came back after the file was saved and closed' }) },

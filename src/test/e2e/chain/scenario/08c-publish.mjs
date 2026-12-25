@@ -348,10 +348,8 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
                 if (RECORDS_BROWSER) rec(ctx, 'and the site opened in the browser', await t.until(() => openedUrls(ctx).includes('https://contoso-intranet.azurewebsites.net'), 15), openedUrls(ctx));
                 else na(ctx, 'and the site opened in the browser', 'the stand-in browser writes down the URLs on Linux only (the old check looked there only)');
                 // The terminal draws only the rows in view, and the build's output scrolls the command line out of it (Windows CI): its whole
-                // buffer through Select All and Copy, with what is on the screen as the fallback
-                await ctx.L.runCommand(ctx.win, 'Terminal: Select All').catch(() => {});
-                await ctx.L.runCommand(ctx.win, 'Terminal: Copy Selection').catch(() => {});
-                const copied = await ctx.app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '');
+                // buffer (terminalBuffer: Select All and Copy, waiting for the copy), with what is on the screen as the fallback
+                const copied = await ctx.L.terminalBuffer(ctx.app, ctx.win);
                 const terminal = /WebPublishMethod/.test(copied) ? copied : `${copied}\n${await t.terminalText()}`;
                 rec(ctx, 'the build is in the terminal, as a folder publish (no msdeploy)', /WebPublishMethod=FileSystem/.test(terminal) && !/msdeploy/i.test(terminal), terminal.slice(-600));
                 rec(ctx, 'no temporary publish folder is left', !readdirSync(tmpdir()).some(name => name.startsWith('shinobi-publish-')), readdirSync(tmpdir()).filter(name => name.startsWith('shinobi-')).join(', '));

@@ -306,7 +306,7 @@ export default {
                 await L.dragSideBarTo(win, left + 520);
                 await eventually('wide-every-button-back', shownButtons, shown => shown.length === rowButtons.length, 5);
                 const own = await moreMenu();
-                ctx.record('wide-menu-own-entries', json(own) === json(['Open Solution...', 'Create New Project...', 'Options...']), json(own));
+                ctx.record('wide-menu-own-entries', json(own) === json(['Open Solution...', 'Recent Projects and Solutions...', 'Create New Project...', 'Options...']), json(own));
                 ctx.record('wide-one-line', await height() <= wide + 0.5, `${await height()}px`);
                 await showAllFilesBothWays('wide again', 'row');
             },

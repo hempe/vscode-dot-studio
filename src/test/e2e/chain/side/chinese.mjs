@@ -208,9 +208,12 @@ export default {
                 ctx.state.expected = `, ${zh(ctx, '{0} warnings', 2)}`;
                 const said = async () => ((await row.locator('.visually-hidden').first().textContent({ timeout: 1000 }).catch(() => '')) ?? '').trim();
                 await ctx.waitFor(async () => (ctx.state.label = await said()) === ctx.state.expected, 90);
-                await row.locator('.node-name').hover();
+                // The hint opens over the name (not the whole row): hovered until it shows
                 const hint = tree.locator('.diagnostics-hint');
-                await hint.waitFor({ timeout: 5000 }).catch(() => {});
+                await ctx.waitFor(async () => {
+                    await row.locator('.node-name').first().hover({ timeout: 2000 }).catch(() => {});
+                    return hint.isVisible().catch(() => false);
+                }, 20, 250);
                 ctx.state.hint = await text(hint);
                 ctx.state.hintLink = await tree.locator('.diagnostics-hint-link').getAttribute('title').catch(() => '');
                 await L.mouseOffTree(win, tree);
@@ -222,7 +225,7 @@ export default {
             },
             expect: [
                 { id: 'S-chinese.6/row-warnings', check: async ctx => ({ ok: ctx.state.label === ctx.state.expected, detail: ctx.state.label }) },
-                { id: 'S-chinese.6/hint-chinese', check: async ctx => ({ ok: ctx.state.hint.includes(zh(ctx, '{0} warnings', 2)) && ctx.state.hintLink === zh(ctx, 'Show them in the Error List'), detail: `${ctx.state.hint} / ${ctx.state.hintLink}` }) },
+                { id: 'S-chinese.6/hint-chinese', check: async ctx => ({ ok: ctx.state.hint.includes(zh(ctx, '{0} warnings', 2)) && ctx.state.hintLink === zh(ctx, 'Show the warnings in the Error List'), detail: `${ctx.state.hint} / ${ctx.state.hintLink}` }) },
                 { id: 'S-chinese.6/error-list-counts', check: async ctx => ({ ok: ctx.state.toggles.includes(zh(ctx, '{0} Warnings', 2)) && ctx.state.toggles.includes(zh(ctx, '{0} Errors', 0)), detail: json(ctx.state.toggles) }) },
                 { id: 'S-chinese.6/error-list-columns', check: async ctx => ({ ok: ['Code', 'Description', 'Project', 'File'].every(k => ctx.state.headers.some(h => h.startsWith(zh(ctx, k)))), detail: json(ctx.state.headers) }) },
             ],

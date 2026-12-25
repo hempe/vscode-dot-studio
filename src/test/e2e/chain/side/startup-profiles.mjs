@@ -645,10 +645,64 @@ export default {
                 result = await s.stopAll();
                 ctx.record('stop-ends-it-2', result.ended && await s.waitFor(async () => await portFree(newPort), 30));
                 if (pid && alive(Number(pid))) process.kill(Number(pid));
-                await closeRun(A);
-                A = undefined;
             },
             expect: recorded(['shop-cli-a-profile-run-from', 'the-arguments-and-marker-are-in', 'shop-web-s-app-url-in', 'f5-on-shop-cli-starts-it', 'with-the-arguments-from-the-tab', 'and-marker-from-the-tab', 'stop-ends-it', 'f5-on-shop-web-it-answers', 'and-not-on-the-old-one', 'netcoredbg-now-listening-on-in-the', 'stop-ends-it-2']),
+        },
+        {
+            id: 'S-startup-profiles.12', title: 'An Executable launch profile on Shop.Cli: Set as Startup Project offers it; F5 and Ctrl+F5 start its program with its arguments and variable', budget: 600,
+            tour: { do: 'Add an Executable profile "Tool" to Shop.Cli\'s launchSettings.json (its apphost, `--tool $(Configuration)`, MARKER); **Set as Startup Project** > Tool; **F5**, **Shift+F5**, **Ctrl+F5**.', expect: 'The pick shows Tool with its program as written; the Startup configuration starts the apphost; F5 debugs it (its breakpoint stops it), Ctrl+F5 runs it without a debugger, both with `--tool Debug` and MARKER.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                L = ctx.L;
+                const { ws, s } = A ?? {};
+                if (!s) throw new Error('the first VS Code (with .vscode) did not start');
+                const { win } = s;
+                try {
+                    // Shop.Cli's launchSettings.json (the Run profile of the step before) gets an Executable profile: its own apphost with other
+                    // arguments, an environment variable and the project folder as working directory (where it writes started.json)
+                    const settingsPath = join(ws.folder, 'src/Shop.Cli/Properties/launchSettings.json');
+                    // The Properties tab writes the file with a byte order mark (as dotnet new does): kept
+                    const text = readFileSync(settingsPath, 'utf8');
+                    const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+                    const settings = JSON.parse(text.slice(bom.length));
+                    settings.profiles.Tool = {
+                        commandName: 'Executable', executablePath: '$(TargetDir)Shop.Cli', commandLineArgs: '--tool $(Configuration)',
+                        workingDirectory: '$(ProjectDir)', environmentVariables: { MARKER: 'from-executable' },
+                    };
+                    writeFileSync(settingsPath, bom + JSON.stringify(settings, null, 2));
+                    const tree = await s.showSolutionExplorer();
+                    await L.expandPath(win, tree, ['Contoso', 'src']);
+                    await L.contextMenu(win, tree, 'Shop.Cli', ['Set as Startup Project']);
+                    await s.waitFor(async () => (await L.quickItems(win)).length > 0, 15);
+                    const items = await L.quickItems(win);
+                    ctx.record('offers-executable-profile', items.some(item => /^Tool\b.*\$\(TargetDir\)Shop\.Cli/.test(item)), JSON.stringify(items));
+                    await L.pickQuick(win, /^Tool\b/);
+                    const program = join(ws.folder, 'src/Shop.Cli/bin/Debug', L.appFramework(), 'Shop.Cli');
+                    ctx.record('startup-starts-apphost', await s.waitFor(async () => s.launchJson().includes(JSON.stringify(program).slice(1, -1)) && /"launchSettingsProfile":\s*"Tool"/.test(s.launchJson()), 20), s.launchJson());
+
+                    resetRun(ws, s);
+                    await s.key('F5');
+                    ctx.record('f5-runs-executable', await s.waitFor(async () => !!s.cli(), 300), JSON.stringify(s.cli()));
+                    ctx.record('f5-debugger-attached', s.cli()?.debuggerAttached === true, JSON.stringify(s.cli()));
+                    ctx.record('f5-profile-arguments', JSON.stringify(s.cli()?.args) === JSON.stringify(['--tool', 'Debug']), JSON.stringify(s.cli()));
+                    ctx.record('f5-environment-variable', s.cli()?.marker === 'from-executable', JSON.stringify(s.cli()));
+                    ctx.record('shop-cli-built-first', s.builds().includes('Shop.Cli'), JSON.stringify(s.builds()));
+                    ctx.record('breakpoint-stops-it', await s.waitFor(s.paused, 60));
+                    let result = await s.stopAll();
+                    ctx.record('f5-stop-ends-it', result.ended && result.gone);
+
+                    resetRun(ws, s);
+                    await s.key('Control+F5');
+                    ctx.record('ctrl-f5-without-debugger', await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180), JSON.stringify(s.cli()));
+                    ctx.record('ctrl-f5-same-arguments', JSON.stringify(s.cli()?.args) === JSON.stringify(['--tool', 'Debug']) && s.cli()?.marker === 'from-executable', JSON.stringify(s.cli()));
+                    result = await s.stopAll();
+                    ctx.record('ctrl-f5-stop-ends-it', result.ended && result.gone);
+                } finally {
+                    await closeRun(A);
+                    A = undefined;
+                }
+            },
+            expect: recorded(['offers-executable-profile', 'startup-starts-apphost', 'f5-runs-executable', 'f5-debugger-attached', 'f5-profile-arguments', 'f5-environment-variable',
+                'shop-cli-built-first', 'breakpoint-stops-it', 'f5-stop-ends-it', 'ctrl-f5-without-debugger', 'ctrl-f5-same-arguments', 'ctrl-f5-stop-ends-it']),
         },
         {
             id: 'S-startup-profiles.8', title: 'Without .vscode: Select Startup Profile... lists only the profile; F5 builds once and starts both', budget: 600,
