@@ -51,6 +51,29 @@ async function runFileOffered(win, wanted, seconds = 20) {
     return offered;
 }
 
+/**
+ * Presses a start key (F5, Ctrl+F5) with the keyboard focus in the active editor's text: our key bindings need `editorTextFocus`, and
+ * without it VS Code's own F5 starts the `Startup` entry (Windows CI run 51730580982: "coreclr is not supported" after the context key
+ * was set). Says what had the focus when it was not the editor, then clicks into the editor and waits until it has it.
+ */
+async function pressInEditor(win, combo) {
+    const focusedIn = () => win.evaluate(() => {
+        const active = document.activeElement;
+        if (active?.closest('.editor-group-container.active .monaco-editor')) return 'editor';
+        return `${active?.tagName ?? 'none'}.${String(active?.className ?? '').slice(0, 60)} in ${active?.closest('[id]')?.id ?? '?'}`;
+    }).catch(() => 'unknown');
+    const before = await focusedIn();
+    if (before !== 'editor') console.log(`      the focus was not in the editor before ${combo}: ${before}`);
+    let inEditor = before === 'editor';
+    for (const end = Date.now() + 15000; Date.now() < end && !inEditor;) {
+        await win.locator('.editor-group-container.active .monaco-editor .view-line').last().click({ timeout: 2000 }).catch(() => {});
+        inEditor = await focusedIn() === 'editor';
+        if (!inEditor) await win.waitForTimeout(250); // deliberate: the pause of the polling loop
+    }
+    check(`the focus is in the editor for ${combo}`, inEditor, await focusedIn());
+    await win.keyboard.press(key(combo));
+}
+
 /** Until the debugger stopped at a line of the editor (the toolbar's Continue and the stopped line) */
 async function stopped(win, seconds) {
     const continueButton = win.locator('.debug-toolbar .codicon-debug-continue');
@@ -90,7 +113,7 @@ for (const [which, options] of debuggers) {
             await win.locator('.monaco-editor .codicon-debug-breakpoint').first().waitFor({ timeout: 5000 }).catch(() => {});
 
             // F5 in the editor: build, then the C# extension's debugger stops at the breakpoint (the first build restores: minutes)
-            await win.keyboard.press('F5');
+            await pressInEditor(win, 'F5');
             const paused = await stopped(win, 240);
             if (!paused) await screenshotFailure(win);
             check(`${which}: F5 in hello.cs stops at its breakpoint`, paused, JSON.stringify(await toasts(win)));
@@ -107,7 +130,7 @@ for (const [which, options] of debuggers) {
             // Ctrl+F5: dotnet run hello.cs in a terminal, no debugger
             rmSync(startedFile, { force: true });
             await cursorAt(win, ws, 'scripts/hello.cs', 'var count');
-            await win.keyboard.press(key('Control+F5'));
+            await pressInEditor(win, 'Control+F5');
             const run = await waitForJsonFile(startedFile, () => true, { seconds: 180 });
             check(`${which}: Ctrl+F5 runs hello.cs without the debugger`, run.ok && run.json.attached === false && run.json.count === 42, run.text);
             check(`${which}: in the file's folder too`, run.ok && samePath(realpathSync(run.json.cwd), scripts), run.text);
@@ -123,7 +146,7 @@ for (const [which, options] of debuggers) {
                 rmSync(startedFile, { force: true });
                 await clearToasts(win);
                 await cursorAt(win, ws, 'scripts/hello.cs', 'var count');
-                await win.keyboard.press('F5');
+                await pressInEditor(win, 'F5');
                 const toast = await waitForToast(win, /needs the \.NET 10 SDK or later/, 60);
                 const said = toast ? (await toast.innerText()).replace(/\s+/g, ' ') : '';
                 check(`${which}: with global.json on SDK ${old}, F5 says hello.cs needs the .NET 10 SDK, with the SDK and the global.json`,
@@ -151,7 +174,7 @@ await part('a file opened in a window without a folder', async () => {
     try {
         check('the file alone (as `code single.cs` opens it): Run C# File', await runFileOffered(win, true, 60));
         await win.locator('.editor-group-container.active .monaco-editor .view-lines').first().click();
-        await win.keyboard.press(key('Control+F5'));
+        await pressInEditor(win, 'Control+F5');
         const run = await waitForJsonFile(marker, () => true, { seconds: 180 });
         if (!run.ok) await screenshotFailure(win);
         check('Ctrl+F5 runs it in its folder', run.ok && run.json.attached === false && samePath(realpathSync(run.json.cwd), realpathSync(loose)),
@@ -170,7 +193,7 @@ await part('a file opened in a window without a folder', async () => {
             check(`${which}: the cursor is on count++; (line 5)`, onLine);
             await win.keyboard.press('F9');
             await win.locator('.monaco-editor .codicon-debug-breakpoint').first().waitFor({ timeout: 5000 }).catch(() => {});
-            await win.keyboard.press('F5');
+            await pressInEditor(win, 'F5');
             const paused = await stopped(win, 240);
             if (!paused) await screenshotFailure(win);
             check(`${which}: F5 there stops at its breakpoint`, paused, JSON.stringify(await toasts(win)));
@@ -206,7 +229,7 @@ await part('a file-based app next to a solution', async () => {
         await cursorAt(win, ws, 'tools/report.cs', 'var count');
         check('report.cs once more before Ctrl+F5', await runFileOffered(win, true, 20));
 
-        await win.keyboard.press(key('Control+F5'));
+        await pressInEditor(win, 'Control+F5');
         const run = await waitForJsonFile(reportFile, () => true, { seconds: 180 });
         check('Ctrl+F5 in report.cs runs report.cs, not the startup project', run.ok && run.json.count === 42, run.text);
         check('in its own folder', run.ok && samePath(realpathSync(run.json.cwd), realpathSync(join(ws.folder, 'tools'))), run.text);
@@ -218,7 +241,7 @@ await part('a file-based app next to a solution', async () => {
         await cursorAt(win, ws, 'tools/broken.cs', 'var x');
         // F5 is ours once the editor's context key is set (Windows CI pressed it before: VS Code's own F5 started the Startup entry)
         check('tools/broken.cs: Run C# File', await runFileOffered(win, true, 30));
-        await win.keyboard.press('F5');
+        await pressInEditor(win, 'F5');
         const failed = await waitForToast(win, /broken\.cs was not started, its build failed/, 180);
         if (!failed) await screenshotFailure(win);
         check('F5 on a file that does not build says so and starts nothing', !!failed && !await win.locator('.debug-toolbar').isVisible().catch(() => false),

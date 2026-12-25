@@ -1687,6 +1687,7 @@
     "file-based-app": {
       "file": "src/test/e2e/check-file-based-app.mjs",
       "ids": [
+        "file-based-app:the focus is in the editor for ${combo}",
         "file-based-app:${which}: the editor title's Run menu offers Run C# File for hello.cs",
         "file-based-app:${which}: F5 in hello.cs stops at its breakpoint",
         "file-based-app:${which}: after Continue the program ran on, under the debugger",
