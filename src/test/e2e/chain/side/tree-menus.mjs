@@ -11,11 +11,16 @@
 // linked files' build). The run has a HOME of its own (`ownHome`; check-linked-files isolated it: Delete moves a file to the trash).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { json, recorded } from '../steps-lib.mjs';
+import { collapseAll, fresh, json, recorded } from '../steps-lib.mjs';
 
 /** Runs one part of an old check: an error is noted and the part's assertions it did not record yet fail as "not recorded" */
 async function part(ctx, name, fn) {
     try { await fn(); } catch (e) { ctx.note(`${name}: ${String(e?.message ?? e).split('\n')[0]}`); }
+}
+/** Each step starts as the old check's fresh window did: no editor, no toast, the tree collapsed (a detour keeps the rows a step opened) */
+async function start(ctx) {
+    await fresh(ctx);
+    await collapseAll(ctx, await ctx.tree());
 }
 const read = (ctx, path) => readFileSync(ctx.at(path), 'utf8');
 const toastTexts = ctx => ctx.win.locator('.notification-toast').allInnerTexts().catch(() => []);
@@ -26,6 +31,7 @@ const closeToast = ctx => ctx.win.locator('.notification-toast .codicon-close').
 const library = framework => `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <TargetFramework>${framework}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`;
 
 async function dependencies(ctx) {
+    await start(ctx);
     const check = (slug, ok, detail) => ctx.record(slug, !!ok, detail);
     const { win } = ctx;
     const tfm = ctx.L.appFramework();
@@ -372,6 +378,7 @@ const LINK = '    <Compile Include="..\\Shared\\Shared.cs" Link="Linked\\Shared.
 const withLink = text => text.replace(/<\/Project>\s*$/, `  <ItemGroup>\n${LINK}  </ItemGroup>\n\n</Project>\n`);
 
 async function linkedFiles(ctx) {
+    await start(ctx);
     const check = (slug, ok, detail) => ctx.record(slug, !!ok, detail);
     const { win } = ctx;
     const coreProj = ctx.at('src/Shop.Core/Shop.Core.csproj');
@@ -458,6 +465,7 @@ async function linkedFiles(ctx) {
 }
 
 async function linkedBuild(ctx) {
+    await start(ctx);
     const check = (slug, ok, detail) => ctx.record(slug, !!ok, detail);
     const { win } = ctx;
     const tree = await ctx.tree();
@@ -525,6 +533,7 @@ export default {
                 doc: 'docs/context-menus.md',
             },
             run: async ctx => {
+                await start(ctx);
                 writeAll(ctx, auditFiles(ctx.L.appFramework()));
                 await auditSolution(ctx, 'slnx');
                 await auditProjects(ctx);
@@ -564,17 +573,16 @@ export default {
                 doc: 'docs/context-menus.md',
             },
             run: async ctx => {
+                await start(ctx);
                 writeAll(ctx, auditFiles(ctx.L.appFramework()));
                 await ctx.L.toSln(ctx.ws);
                 const tree = await ctx.tree();
                 // The tree shows "No solution in this folder" once the .slnx is gone (it does not look for another one by itself; the old
                 // check started VS Code on the .sln): opened as a person would, with .NET: Open Solution...
-                const root = () => tree.locator('.tree-node').first().textContent({ timeout: 2000 }).then(t => t.trim(), () => '');
-                if (!await ctx.waitFor(async () => await root() === 'Contoso', 10, 500)) {
-                    await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
-                    await ctx.L.pickQuick(ctx.win, /^Contoso\.sln(?!x)/);
-                }
-                if (!await ctx.waitFor(async () => await root() === 'Contoso' && !await ctx.L.rowInfo(tree, 'Solution Items'), 60)) throw new Error('the tree did not show Contoso.sln');
+                await ctx.waitFor(async () => !existsSync(ctx.at('Contoso.slnx')) && !await ctx.L.rowInfo(tree, 'Contoso'), 10, 500);
+                await ctx.L.runCommand(ctx.win, '.NET: Open Solution...');
+                await ctx.L.pickQuick(ctx.win, /^Contoso\.sln(?!x)/);
+                if (!await ctx.waitFor(async () => !!await ctx.L.rowInfo(tree, 'Contoso'), 60)) throw new Error('the tree did not show Contoso.sln');
                 await auditSolution(ctx, 'sln');
             },
             expect: recorded([...AUDIT_SOLUTION, 'existing-item-on-the-sln', 'sln-keeps-crlf']),
