@@ -694,7 +694,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 
 ### Chapter 8: Web and data
 
-<a id="chapter-8"></a>Starts from where [Chapter 2: Solution Explorer](#chapter-2) ends (Contoso built (Debug), as the sample: the files the scenes added are gone again, the Solution Explorer in the side bar). Leaves: Contoso built (Debug), as the sample: no gRPC reference, no model change or migration, nothing running; dotnet-ef restored.
+<a id="chapter-8"></a>Starts from where [Chapter 2: Solution Explorer](#chapter-2) ends (Contoso built (Debug), as the sample: the files the scenes added are gone again, the Solution Explorer in the side bar). Leaves: Contoso built (Debug), as the sample: no gRPC reference, no model change or migration, no publish profile, nothing running; dotnet-ef restored.
 
 - **8.1** Build Solution builds every project; dotnet-ef restored from the tool manifest
   - Do: Press **Ctrl+Shift+B**; run `dotnet tool restore`.
@@ -823,6 +823,49 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
 - **8.34** Clean-up: Shop.Web stopped, launch.json as in the sample
   - Do: (**Shift+F5**; launch.json put back)
   - Expect: Nothing runs; launch.json is as in the sample.
+- **8.35** Publish to a folder: Finish writes FolderProfile.pubxml; Publish ends with "Published. Open folder"
+  - Do: Right-click **Shop.Web** > **Publish...**; **Finish**; **Publish**.
+  - Expect: FolderProfile.pubxml in Properties/PublishProfiles; the output in the terminal; "Published. Open folder".
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.36** Show all settings: self-contained, linux-x64, single file, Save; Publish again writes one executable
+  - Do: **Show all settings**; Self-contained, linux-x64, Produce single file, Delete existing files; **Save**; **Publish**.
+  - Expect: The profile has SelfContained, RuntimeIdentifier linux-x64 and PublishSingleFile; the folder holds one executable Shop.Web, no Shop.Web.dll.
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.37** Rename and Delete of the profile
+  - Do: Click **Rename**, type Renamed; click **Delete**, answer **Delete**.
+  - Expect: Renamed.pubxml, then no .pubxml; Delete asks first.
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.38** A folder profile made in Visual Studio (PublishUrl) shows in the tab and publishes into its folder
+  - Do: Write Visual Studio's VSProfile.pubxml (PublishUrl bin\Release\<tfm>\vs-publish\); open **Publish...** again; **Publish**.
+  - Expect: VSProfile shows; Shop.Web.dll in vs-publish.
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.39** Every setting of a folder profile through the form: New profile twice, Debug, linux-x64, ReadyToRun, Delete existing files; Publish; Open .pubxml
+  - Do: **New profile** twice (bin/pub-a/, bin/pub-b/); **Show all settings**: Debug, linux-x64, ReadyToRun, Delete existing files, bin/pub-r2r/; **Save**; **Publish**; **Open .pubxml**.
+  - Expect: FolderProfile and FolderProfile1; ReadyToRun only with a runtime, Trim only self-contained; the summary; the files in bin/pub-r2r built in Debug for linux-x64, stale.txt deleted; FolderProfile1.pubxml opens.
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.40** A profile of another target (FTP, made in Visual Studio): its note, no Publish
+  - Do: Write ShopFtp.pubxml; open **Publish...** again and pick **ShopFtp**.
+  - Expect: "This profile publishes with FTP (FTP or IIS), which is not supported yet. Visual Studio can publish it."; Publish is off.
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.41** Delete existing files only inside the solution's folder: a profile with a folder outside is refused, inside it publishes
+  - Do: Write Cloned.pubxml with DeleteExistingFiles and a folder outside the solution; **Publish**; then with bin/pub-cloned/, **Publish**.
+  - Expect: "Publish deletes existing files only inside the solution's folder; ... is outside."; the outside folder keeps its file; inside, the files are published and stale.txt is deleted.
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.42** An Azure App Service profile made in Visual Studio (Web Deploy, the Windows app contoso-intranet) publishes as a zip deploy
+  - Do: Write Visual Studio's "contoso-intranet - Web Deploy.pubxml"; open **Publish...**, pick it; **Publish**; answer **Open**.
+  - Expect: The summary names the Windows app, its group and Zip deploy; Kudu of contoso-intranet gets the zip with the Azure CLI's token; "Published to https://contoso-intranet.azurewebsites.net. Open site"; VS Code asks before it opens the site.
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.43** New profile > Azure App Service: signed in through the Azure CLI, the Linux app contoso-shop; Finish writes Visual Studio's Zip Deploy profile, which publishes; Open site
+  - Do: **New profile**, Target **Azure App Service**; open the **App** list, pick **contoso-shop**; **Finish**; **Publish**; answer **Open**; **Open site**, **Open**.
+  - Expect: "Signed in as alex.morgan@contoso.com (Azure CLI)."; the apps contoso-shop and contoso-shop-staging; "contoso-shop - Zip Deploy.pubxml" as Visual Studio writes it; "Published to https://contoso-shop.azurewebsites.net. Open site".
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.44** A deployment Kudu refuses (403): the tab says which role deploying needs
+  - Do: Pick **contoso-shop - Zip Deploy**; **Publish** while the stand-in's Kudu refuses.
+  - Expect: "Azure refused it: Authorization failed for this request. Deploying needs the Website Contributor or Contributor role on the app."
+  - docs: [publish.md](../../../docs/publish.md)
+- **8.45** Clean-up: no publish profile or publish folder in Shop.Web; the stand-in for Azure stopped
+  - Do: (the sample as it was: the tab closed, PublishProfiles and the publish folders deleted)
+  - Expect: Shop.Web has no publish profile.
 
 ### Chapter 9: Refactorings
 
@@ -1423,6 +1466,31 @@ Each starts in a folder of its own (not this one).
   - Do: (every terminal killed)
   - Expect: No dotnet watch or Shop.Web process of this copy.
 
+### Entity Framework: a library as the startup project (S-ef-library-startup)
+
+<a id="s-ef-library-startup"></a>Starts from the fixture `fixture:entity-framework`. Leaves: Shop.Data is the startup project with its migration Stock applied to factory.db.
+
+- **S-ef-library-startup.1** Shop.Data gets a design-time factory; dotnet-ef and the fixture restore
+  - Do: Add InventoryContextFactory.cs (factory.db) and InventoryContext's constructors to Shop.Data; run `dotnet tool restore` and `dotnet restore Shop.slnx`; expand **Shop**.
+  - Expect: dotnet-ef 10.0.16 and the projects restore.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-ef-library-startup.2** Set as Startup Project on the library Shop.Data
+  - Do: Right-click **Shop.Data** > **Set as Startup Project**.
+  - Expect: The Startup configuration in .vscode/launch.json names Shop.Data.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-ef-library-startup.3** Add Migration... on the startup library: no --startup-project; Run adds the migration to Shop.Data
+  - Do: Right-click **Shop.Data** > **Entity Framework** > **Add Migration...**; name Stock; **Run**.
+  - Expect: Shop.Data as startup project; `ef migrations add Stock --project ...Shop.Data.csproj` without --startup-project; the migration in Shop.Data.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-ef-library-startup.4** Update Database... on the startup library: Run creates factory.db with the migration applied
+  - Do: Right-click **Shop.Data** > **Entity Framework** > **Update Database...**; **Run**.
+  - Expect: factory.db (the design-time factory's database) with Stock applied.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-ef-library-startup.5** Add Migration... on Shop.Web: the library is passed as --startup-project; Cancel
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Add Migration...**; name Anything; **Cancel**.
+  - Expect: `--project ...Shop.Web.csproj --startup-project ...Shop.Data.csproj`; no migration in Shop.Web.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+
 ### Entity Framework 6 (S-ef6)
 
 <a id="s-ef6"></a>Starts from a copy of `src/__fixtures__/entity-framework-6` in a folder named `Shop6`. Leaves: Shop6 built, no migrations.
@@ -1435,6 +1503,26 @@ Each starts in a folder of its own (not this one).
   - Do: Expand **Shop6**; right-click **Shop.Ef6** > **Entity Framework** > **Enable Migrations...**.
   - Expect: The form finds Shop.Ef6.ShopContext; the command line runs `dotnet exec ... ef6.dll migrations enable` of the EntityFramework package.
   - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6), image: [entity-framework-6-enable-migrations.png](../../../docs/images/entity-framework-6-enable-migrations.png)
+- **S-ef6.3** Enable Migrations... Run: the build, then ef6 writes Migrations/Configuration.cs for the DbContext
+  - Do: Click **Run** in the Enable Migrations form.
+  - Expect: The form closes; Migrations/Configuration.cs with DbMigrationsConfiguration<Shop.Ef6.ShopContext>.
+  - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6)
+- **S-ef6.4** The Entity Framework submenu of Shop.Ef6: the EF6 commands with Enable Migrations..., not the EF Core only ones
+  - Do: Open **Shop.Ef6** > **Entity Framework**.
+  - Expect: Add Migration..., List Migrations..., Update Database..., Generate SQL Script..., Enable Migrations...; no Remove Last Migration..., Bundle Migrations..., Optimize DbContext..., Drop Database....
+  - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6)
+- **S-ef6.5** Add Migration... (EF6): the migrations configuration, EF6's options, a connection string with its provider; Enter adds Initial
+  - Do: Right-click **Shop.Ef6** > **Entity Framework** > **Add Migration...**; name Initial; press **Enter**.
+  - Expect: Shop.Ef6.Migrations.Configuration; Re-scaffold and Ignore model changes, no output folder; System.Data.SqlClient; the migration's .cs, .Designer.cs and .resx.
+  - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6)
+- **S-ef6.6** Generate SQL Script... (EF6): idempotent from (initial), To lists Initial; Run: an unsaved SQL editor with CREATE TABLE [dbo].[Blogs]
+  - Do: Right-click **Shop.Ef6** > **Entity Framework** > **Generate SQL Script...**; To **Initial**; **Run**.
+  - Expect: "EF6 writes an idempotent script"; an untitled SQL editor with CREATE TABLE [dbo].[Blogs].
+  - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6)
+- **S-ef6.7** Shop.Both (EF Core and EF6): the form asks which Entity Framework, EF Core first; EF6 switches the fields and the command line
+  - Do: Right-click **Shop.Both** > **Entity Framework** > **Add Migration...**; **Cancel** the dotnet-ef question; name Initial; pick **Entity Framework 6 (ef6)**; **Cancel**.
+  - Expect: `dotnet ef migrations add Initial` with EF Core; with EF6 its fields and `... ef6.dll migrations add Initial`, no output folder.
+  - docs: [entity-framework.md#entity-framework-6](../../../docs/entity-framework.md#entity-framework-6)
 
 ### .http files and Endpoints Explorer on TodoApi, My.Api and Hooks (S-endpoints)
 
@@ -1515,6 +1603,79 @@ Each starts in a folder of its own (not this one).
 - **S-endpoints.20** Clean-up: TodoApi and the test server stopped
   - Do: Stop TodoApi and the local server.
   - Expect: Nothing listens on their ports any more.
+
+### Entity Framework Core: the forms (S-entity-framework)
+
+<a id="s-entity-framework"></a>Starts from the fixture `fixture:entity-framework`. Leaves: Shop with migrations of Shop.Web and Shop.Data, dotnet-ef 10 in the tool manifest, Shop.Data unloaded.
+
+- **S-entity-framework.1** The fixture restores; the Solution Explorer shows Shop
+  - Do: Run `dotnet restore Shop.slnx`; expand **Shop**.
+  - Expect: The three projects restore.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.2** Without dotnet-ef: Add Migration... asks to install it; Cancel installs nothing and the form says so
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Add Migration...**; answer **Cancel**; click **Cancel** in the form.
+  - Expect: The question names dotnet-ef 10.x (the project's EF Core 10); no tool manifest; the form says dotnet-ef is not installed.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.3** Install for this Repository: the form lists the DbContexts; the name is checked
+  - Do: Open **Add Migration...** again, answer **Install for this Repository**; type "Add Orders", "1Orders", "AddOrders"; **Cancel**.
+  - Expect: dotnet-ef 10.x in the tool manifest; ShopContext and AuditContext listed; a name that is no class name is refused.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.4** The Entity Framework submenu of Shop.Web, Shop.Plain and Shop.Data
+  - Do: Open the context menus of **Shop.Web**, **Shop.Plain** and **Shop.Data** > **Entity Framework**.
+  - Expect: Shop.Web: Reverse Engineer... and the eight dotnet ef commands; Shop.Plain: Reverse Engineer... only; Shop.Data has the submenu.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.5** dotnet-ef 9 in the manifest; Add Migration... on the library Shop.Data: the major note, the startup project in the form, Run
+  - Do: Put dotnet-ef 9 into the tool manifest; right-click **Shop.Data** > **Entity Framework** > **Add Migration...**; **Update to 10.x**; name Inventory, **Run**; pick **Shop.Web** as startup project, **Shop.Data.InventoryContext**, **Run**.
+  - Expect: The note about EF Core 10; "Shop.Data cannot start" until a startup project is picked; the migration in Shop.Data; the terminal ran the command line the form showed.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.6** Add Migration... on Shop.Web: the command line follows the DbContext; Enter runs it; the migration opens; the form remembers
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Add Migration...**; name Initial, pick **AuditContext** then **ShopContext**; press **Enter**; open the form again.
+  - Expect: `dotnet ef migrations add Initial --project ... --context Shop.Web.ShopContext` without --startup-project; the new migration opens (not its Designer file); the form opens with ShopContext and Shop.Web.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.7** Update Database... to the last migration: no question; shop.db with the migration applied
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Update Database...**; **Run**.
+  - Expect: The target is (last migration); shop.db is created with Initial applied.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.8** Remove Last Migration...: EF's message on an applied migration; an unapplied one goes
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Remove Last Migration...**, **Run**; add a migration Unwanted, then remove it.
+  - Expect: "has already been applied to the database" for Initial, which stays; Unwanted is deleted.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.9** The generated migrations build
+  - Do: Run `dotnet build Shop.slnx`.
+  - Expect: The solution builds with the migrations of Shop.Web and Shop.Data.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.10** Generate SQL Script...: From (initial), To the migrations, Run: an unsaved SQL editor; Idempotent on SQLite refused; no migrations of AuditContext
+  - Do: Add the migrations AddPrice and AddStock; **Generate SQL Script...** to AddStock, **Run**; again with **Idempotent**; pick **AuditContext**.
+  - Expect: An untitled SQL editor with CREATE TABLE "Products"; EF's message that idempotent scripts are not supported for SQLite; "No migrations found yet".
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.11** List Migrations... on a fresh clone (dotnet-ef not restored here): the form restores it; the terminal lists the migrations, (Pending) after the applied one
+  - Do: Take dotnet-ef out of the packages folder; right-click **Shop.Web** > **Entity Framework** > **List Migrations...**; **Run**.
+  - Expect: dotnet-ef restored from the tool manifest; `dotnet ef migrations list` shows Initial, then AddPrice and AddStock (Pending).
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.12** Update Database... with a target: applied / not applied; forward without a question; back asks, Cancel does nothing
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Update Database...**; target **AddStock (not applied)**, **Run**; again with **Initial (applied)**, **Run**, **Cancel**.
+  - Expect: The list: (last migration), Initial (applied), AddPrice and AddStock (not applied), (initial...); the database goes to AddStock; back asks "This reverts the database to Initial".
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.13** Bundle Migrations...: This machine, the file next to the solution; Run writes efbundle, which applies the migrations
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Bundle Migrations...**; **Run**; run the bundle against a new database.
+  - Expect: Runtime "This machine (<rid>)", not self-contained, efbundle next to Shop.slnx; the bundle applies the three migrations.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.14** Optimize DbContext...: CompiledModels prefilled, a folder outside the project refused; Compiled + namespace: the model there
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Optimize DbContext...**; type ../Outside, then Compiled and the namespace Shop.Web.Compiled; press **Enter**.
+  - Expect: "Enter a folder inside the project" for ../Outside; Compiled/ShopContextModel.cs in Shop.Web.Compiled; Shop.Web builds.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.15** Drop Database...: Run asks naming shop.db; Cancel keeps it; Drop Database deletes it
+  - Do: Right-click **Shop.Web** > **Entity Framework** > **Drop Database...**; **Run**, **Cancel**; **Run**, **Drop Database**.
+  - Expect: "Drop the database shop.db of Shop.Web? All its data is lost."; after Cancel shop.db is still there; then it is deleted.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.16** A connection string: masked in the terminal; Ctrl+C ends the command; a build error says so
+  - Do: **List Migrations...** with `Data Source=shop.db;Password=S3cretPw9`, **Run**; again after a change, press **Ctrl+C** in the terminal; again with a file that does not compile.
+  - Expect: The command line shows Password=***, the password nowhere; Ctrl+C ends it with an exit code; "Build failed".
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-entity-framework.17** An unloaded project has no Entity Framework submenu
+  - Do: Right-click **Shop.Data** > **Unload Project**; open its context menu.
+  - Expect: Reload Project, no Entity Framework.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
 
 ### Exception Settings in Chinese (S-exceptions-chinese)
 
@@ -1800,6 +1961,149 @@ Each starts in a folder of its own (not this one).
 - **S-openapi.8** Clean-up: the local server stopped
   - Do: Stop serving the documents.
   - Expect: Nothing listens on the address any more.
+
+### Reverse Engineer from a SQLite database (S-reverse-engineer)
+
+<a id="s-reverse-engineer"></a>Starts from the fixture `fixture:reverse-engineer`. Leaves: Shop.Data generated from shop.db (Entities, Data/ShopContext.cs, efpt.config.json), efcpt installed.
+
+- **S-reverse-engineer.1** shop.db made; Shop.Data has Entity Framework > Reverse Engineer... only
+  - Do: Make shop.db (Customers, Orders, AuditLog, the view BigOrders); expand **Shop**; open **Shop.Data** > **Entity Framework**.
+  - Expect: Reverse Engineer... only (no Entity Framework yet, no efpt.config.json).
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-reverse-engineer.2** Reverse Engineer: SQLite, efcpt installed, the objects (filter, AuditLog unticked), the options; Generate writes the code and efpt.config.json
+  - Do: **Reverse Engineer...**; **SQLite**, `Data Source=<shop.db>`, **Next**; **Install for this Repository** (Windows: **Install Globally**); filter "Ord", untick **AuditLog**, **Next**; folders Entities and Data, data annotations, **Generate**; **Add Package**.
+  - Expect: The wizard as in the docs; Entities/Customer.cs, Order.cs, BigOrder.cs and Data/ShopContext.cs; efpt.config.json as Power Tools writes it; the SQLite provider in the project; Shop.Data builds.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-reverse-engineer.3** Refresh from Database: a column added to Customers goes into Customer.cs; efpt.config.json unchanged
+  - Do: Add a column Phone to Customers; **Shop.Data** > **Entity Framework** > **Refresh from Database**.
+  - Expect: Refresh from Database in the menu; `public string? Phone` in Customer.cs; efpt.config.json the same byte for byte; Shop.Data still builds.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+- **S-reverse-engineer.4** The wizard again: the connection of this machine, the objects of the file, its options; Cancel
+  - Do: **Reverse Engineer...** again; **Next**, **Next**; **Cancel**.
+  - Expect: SQLite with the connection string of this machine; AuditLog unticked, the rest ticked; Entities, Data, data annotations, ShopContext.
+  - docs: [entity-framework.md](../../../docs/entity-framework.md)
+
+### Add New Scaffolded Item...: every scaffolder (S-scaffolding)
+
+<a id="s-scaffolding"></a>Starts from the fixture `fixture:entity-framework`. Leaves: Shop with every scaffolder's files in Shop.Web, two new DbContexts in Shop.Api, the code generator in the tool manifest.
+
+- **S-scaffolding.1** The fixture restores; Shop.Web > Pages > Products and Controllers > Api expanded
+  - Do: Run `dotnet restore Shop.slnx`; expand **Shop** > **Shop.Web** > **Pages** > **Products** and **Controllers** > **Api**.
+  - Expect: Every project restores.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.2** Add > New Scaffolded Item... on Shop.Web and its folders, not on Shop.Data or Shop.Plain
+  - Do: Open **Add** of **Shop.Web**, **Controllers**, **Shop.Data** and **Shop.Plain**.
+  - Expect: New Scaffolded Item... on Shop.Web and Controllers only.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.3** The scaffolders page looks like Add New Item's
+  - Do: Open **Add** > **New Item...** on **Controllers**, then **New Scaffolded Item...**.
+  - Expect: The same search box, category, button bar and list height; an icon per scaffolder.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.4** MVC Controller with views, using Entity Framework: the models, the tool and packages questions, the controller and its five views
+  - Do: On **Controllers**: **MVC Controller with views, using Entity Framework**, Product and ShopContext; **Add**; **Install for this Repository**; **Add Packages**.
+  - Expect: Model class lists Shop.Web's and Shop.Data's classes (not Shop.Generators'); ProductsController and Views/Products; the controller opens; the tool and the packages in the manifest and the project.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.5** The same controller again: "exists already", the wizard stays open
+  - Do: Run the same scaffolder with Product and ShopContext again.
+  - Expect: "Controllers/ProductsController.cs exists already" in the wizard.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.6** MVC Controller - Empty on Controllers: Controllers/HomeController.cs in Shop.Web.Controllers
+  - Do: Right-click **Controllers** > **Add** > **New Scaffolded Item...**; **MVC Controller - Empty**; **Add**.
+  - Expect: Controllers/HomeController.cs with the namespace Shop.Web.Controllers; no question.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.7** MVC Controller with read/write actions on Controllers: Controllers/OrdersController.cs in Shop.Web.Controllers
+  - Do: Right-click **Controllers** > **Add** > **New Scaffolded Item...**; **MVC Controller with read/write actions**, name OrdersController; **Add**.
+  - Expect: Controllers/OrdersController.cs with the namespace Shop.Web.Controllers; no question.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.8** API Controller - Empty on Shop.Web: ValuesController.cs in Shop.Web
+  - Do: Right-click **Shop.Web** > **Add** > **New Scaffolded Item...**; **API Controller - Empty**; **Add**.
+  - Expect: ValuesController.cs with the namespace Shop.Web; no question.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.9** API Controller with read/write actions on Api: Controllers/Api/ItemsController.cs in Shop.Web.Controllers.Api
+  - Do: Right-click **Api** > **Add** > **New Scaffolded Item...**; **API Controller with read/write actions**, name ItemsController; **Add**.
+  - Expect: Controllers/Api/ItemsController.cs with the namespace Shop.Web.Controllers.Api; no question.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.10** Razor Page - Empty on Pages: Pages/About.cshtml, Pages/About.cshtml.cs in Shop.Web.Pages
+  - Do: Right-click **Pages** > **Add** > **New Scaffolded Item...**; **Razor Page - Empty**, name About; **Add**.
+  - Expect: Pages/About.cshtml, Pages/About.cshtml.cs with the namespace Shop.Web.Pages; no question.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.11** API Controller with actions, using Entity Framework on Controllers/Api: AuditEntriesController
+  - Do: On **Api**: **API Controller with actions, using Entity Framework**, AuditEntry and AuditContext; **Add**.
+  - Expect: Controllers/Api/AuditEntriesController.cs in Shop.Web.Controllers.Api.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.12** Razor Pages using Entity Framework (CRUD) into Pages/Products; Index.cshtml opens
+  - Do: On **Products**: **Razor Pages using Entity Framework (CRUD)**, Product and ShopContext; **Add**.
+  - Expect: The five pages and their code in Shop.Web.Pages.Products; Index.cshtml opens.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.13** Identity: Visual Studio's order, every page of the generator, readable, the filter; Login and Register with a new DbContext
+  - Do: On **Shop.Web**: **Identity**; filter "register", tick **Account.Register** and **Account.Login**; **Add**; **Add Packages**.
+  - Expect: The pages of `dotnet aspnet-codegenerator identity --listFiles` in one scrolling list; Shop.Web.Data.ShopWebContext with SQLite; Login and Register in Areas/Identity; Program.cs registers Identity.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.14** After Identity (#151): an Entity Framework scaffolder says ShopWebContext is not registered and which line to add; with it the scaffolder works
+  - Do: On **Shop.Web**: **API Controller with actions, using Entity Framework**, AuditEntry and AuditContext; **Add**; add the line the tab names to Program.cs; **Add** again.
+  - Expect: The tab names `builder.Services.AddDbContext<ShopWebContext>(...)`; no controller until the line is there; then AuditEntriesController.cs.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.15** A new DbContext with PostgreSQL in Shop.Api: the provider's package, Data/ShopPgContext.cs, Program.cs and appsettings.json
+  - Do: On **Shop.Api**: **API Controller with actions, using Entity Framework**, Order, **New DbContext...** Shop.Api.Data.ShopPgContext, provider **PostgreSQL**; **Add**; **Add Packages**.
+  - Expect: Npgsql.EntityFrameworkCore.PostgreSQL asked for and added; the controller, Data/ShopPgContext.cs, its registration with UseNpgsql and its connection string.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.16** A new DbContext with SQL Server in Shop.Api: the provider's package, Data/ShopSqlContext.cs, Program.cs and appsettings.json
+  - Do: On **Shop.Api**: **API Controller with actions, using Entity Framework**, Order, **New DbContext...** Shop.Api.Data.ShopSqlContext, provider **SQL Server**; **Add**; **Add Packages**.
+  - Expect: Microsoft.EntityFrameworkCore.SqlServer asked for and added; the controller, Data/ShopSqlContext.cs, its registration with UseSqlServer and its connection string.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.17** dotnet build of Shop.Api succeeds with both new DbContexts
+  - Do: Run `dotnet build Shop.Api/Shop.Api.csproj`.
+  - Expect: Build succeeded, 0 errors.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.18** A net8.0 web project: CodeGeneration.Design 8.x with the 10.0 generator; Shop.Web8 builds
+  - Do: On **Shop.Web8**: **API Controller - Empty**; **Add**; **Add Packages**; build Shop.Web8.
+  - Expect: The packages question names CodeGeneration.Design 8.x; ValuesController.cs in Shop.Web8; it builds.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding.19** No generated file has the placeholder MyApp.Namespace; Shop.Web builds with every generated file
+  - Do: Look for MyApp.Namespace in Shop.Web; run `dotnet build Shop.Web/Shop.Web.csproj`.
+  - Expect: None; Build succeeded.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+
+### Add New Scaffolded Item...: Razor View, the minimal API endpoints, Razor Components (S-scaffolding-more)
+
+<a id="s-scaffolding-more"></a>Starts from the fixture `fixture:entity-framework`. Leaves: Shop with the 1.7 scaffolders' files in Shop.Web and Shop.Blazor, the code generator in the tool manifest.
+
+- **S-scaffolding-more.1** The fixture restores; Views/Products, Endpoints, Components/Admin and Components/Widgets expanded
+  - Do: Run `dotnet restore Shop.slnx`; expand the folders.
+  - Expect: Every project restores.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding-more.2** Which scaffolders a project gets: Shop.Web (MVC) has Razor View, no Razor Component; Shop.Blazor the reverse
+  - Do: Open **Add** > **New Scaffolded Item...** on **Shop.Web**, then on **Shop.Blazor**.
+  - Expect: Shop.Web: Razor View - Empty, Razor View and the endpoints; Shop.Blazor: Razor Component, Razor Components using Entity Framework (CRUD) and the endpoints.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding-more.3** API with read/write endpoints into Endpoints: the tool and packages questions, ProductEndpoints, mapped in Program.cs with OpenAPI
+  - Do: On **Endpoints**: **API with read/write endpoints**, Product; **Add**; **Install for this Repository**; **Add Packages**.
+  - Expect: Endpoints/ProductEndpoints.cs in Shop.Web.Endpoints; app.MapProductEndpoints() and AddOpenApi() in Program.cs; the class opens.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding-more.4** API with read/write endpoints, using Entity Framework on the project: EF Tools asked for, AuditEntryEndpoints mapped
+  - Do: On **Shop.Web**: **API with read/write endpoints, using Entity Framework**, AuditEntry and AuditContext, Enable OpenAPI off; **Add**; **Add Packages**.
+  - Expect: Microsoft.EntityFrameworkCore.Tools 10.0.16 asked for; AuditEntryEndpoints.cs in Shop.Web, mapped too, reading the DbContext.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding-more.5** Razor View - Empty into Views/Products: About.cshtml, no question, Program.cs unchanged
+  - Do: On **Products**: **Razor View - Empty**, name About; **Add**.
+  - Expect: Views/Products/About.cshtml with its title.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding-more.6** Razor View (List of Product) into Views/Products: Index.cshtml, a list of the model
+  - Do: On **Products**: **Razor View**, template List, Product; **Add**.
+  - Expect: Views/Products/Index.cshtml with `@model IEnumerable<Shop.Web.Product>`; it opens.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding-more.7** Razor Component into Components/Widgets: a lowercase name refused; Banner.razor, no question
+  - Do: On **Widgets**: **Razor Component**, name banner, then Banner; **Add**.
+  - Expect: "uppercase" for banner; Components/Widgets/Banner.razor opens.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding-more.8** Razor Components using Entity Framework (CRUD) into Components/Admin with a new DbContext: QuickGrid's packages, the five components, NotFound.razor kept
+  - Do: On **Admin**: **Razor Components using Entity Framework (CRUD)**, Movie, provider SQLite; **Add**; **Add Packages**.
+  - Expect: Components/Admin/MoviePages with five components, Data/ShopBlazorContext.cs; Program.cs registers the DbContext factory and QuickGrid's adapter; Index.razor opens.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
+- **S-scaffolding-more.9** No generated file has MyApp.Namespace; Shop.Web and Shop.Blazor build
+  - Do: Look for MyApp.Namespace; build Shop.Web and Shop.Blazor.
+  - Expect: None; both build.
+  - docs: [scaffolding.md](../../../docs/scaffolding.md)
 
 ### Configure Service Reference...: every option of the tab through the real dotnet-svcutil (S-service-reference-config)
 

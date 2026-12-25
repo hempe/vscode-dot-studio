@@ -751,7 +751,9 @@
       ],
       "chain": [
         "8",
-        "S-entity-framework"
+        "S-entity-framework",
+        "S-scaffolding",
+        "S-scaffolding-more"
       ]
     },
     "options": {
@@ -826,6 +828,8 @@
       "chain": [
         "8",
         "S-entity-framework",
+        "S-ef-library-startup",
+        "S-reverse-engineer",
         "S-ef6",
         "S-db-servers"
       ]
