@@ -611,13 +611,14 @@ export default {
                     ctx.record('tasks-json-next-to-it', await ctx.waitFor(() => existsSync(join(code, '.vscode', 'tasks.json')), 30, 250));
                     ctx.record('nothing-in-first-folder', !existsSync(join(docs, '.vscode')) && !existsSync(join(ws.folder, '.vscode')));
                     // No C# extension here: F5 asks for one and starts nothing (since the first-run work); Ctrl+F5 runs without it and
-                    // builds with the second folder's task
-                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
+                    // builds with the second folder's task. The click only puts the focus into the workbench: it times out here (the
+                    // pointer lands on something that takes it), 2 s, not the default 30 s (each was 30 s of this step, 2026-12-26)
+                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 }, timeout: 2000 }).catch(() => {});
                     await win.keyboard.press('F5');
                     const ask = await L.modal(win, 30);
                     ctx.record('f5-asks-for-csharp', /C# extension/.test(ask?.text ?? ''), ask?.text);
                     if (ask) await ask.press('Cancel');
-                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
+                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 }, timeout: 2000 }).catch(() => {});
                     await win.keyboard.press('Control+F5');
                     const dll = join(code, 'Tool', 'bin', 'Debug', appFramework(), 'Tool.dll');
                     ctx.record('ctrl-f5-builds-with-second-folder-task', await ctx.waitFor(() => existsSync(dll), 240, 1000));
