@@ -755,6 +755,14 @@ export default {
                 await ctx.hold(2);
                 await confirm.press('Consolidate');
                 await ctx.waitFor(async () => /No packages need consolidation/.test(await body(manager)), 300);
+                // The consolidation edits the project files: the manager reads them again and the open tab asks for its list once more
+                // (#216), "Loading consolidation data..." for a while (Windows CI 51841314562: the pose came during it). Until the empty
+                // list has stayed for 5 s in a row
+                let quiet = 0;
+                await ctx.waitFor(async () => {
+                    quiet = await manager.getByText('No packages need consolidation').first().isVisible().catch(() => false) ? quiet + 1 : 0;
+                    return quiet >= 5;
+                }, 180, 1000);
                 await ctx.win.mouse.move(1000, 700);
                 await ctx.hold(1.5);
             },
