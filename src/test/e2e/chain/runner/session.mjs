@@ -5,7 +5,7 @@ import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:f
 import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { extensionWithoutRefactorings } from '../../lib-refactor.mjs';
-import { emulateCaptureSize, fitWindow, LINUX_SIDEBAR_WIDTH, sidebarWidth, sizeWindow } from './capture.mjs';
+import { emulateLinuxWindow, fitWindow, LINUX_SIDEBAR_WIDTH, sidebarWidth, sizeWindow } from './capture.mjs';
 import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
 import { ownHomeEnv } from './fixtures.mjs';
 
@@ -125,9 +125,9 @@ export class Session {
             // (no maximize: on a small screen that only gives the size the window already has)
             const fit = await fitWindow(app, win, { modes: ['bounds', 'content'] }).catch(error => ({ ok: false, said: [String(error)] }));
             if (!fit.ok) {
-                // the runner's screen is lower than 1000 px: the page laid out at 1600x1000 all the same (emulateCaptureSize)
-                const emulated = await emulateCaptureSize(win).catch(error => ({ ok: false, size: String(error) }));
-                console.log(`NOTE  the window is ${fit.size?.width}x${fit.size?.height}, not 1600x1000 (screen ${fit.screen?.width}x${fit.screen?.height}): ${fit.said.join('; ')}; ${emulated.ok ? 'the page is laid out at 1600x1000 (emulated)' : `emulating 1600x1000 failed: ${JSON.stringify(emulated.size)}`}`);
+                // the runner's screen is lower: the page laid out as Linux's window all the same (emulateLinuxWindow)
+                const emulated = await emulateLinuxWindow(win).catch(error => ({ ok: false, size: String(error) }));
+                console.log(`NOTE  the window is ${fit.size?.width}x${fit.size?.height}, not 1600x1000 (screen ${fit.screen?.width}x${fit.screen?.height}): ${fit.said.join('; ')}; ${emulated.ok ? 'the page is laid out at 1440x900 as on Linux (emulated)' : `emulating 1440x900 failed: ${JSON.stringify(emulated.size)}`}`);
             }
             // the side bar as wide as on Linux (the profile keeps the width of the window's first, narrower size)
             const sideBar = win.locator('.part.sidebar');
