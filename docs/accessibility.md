@@ -10,7 +10,7 @@ Every view works without a mouse:
 
 - **Solution Explorer:** Up/Down move, Right expands (on an expanded node: its first child), Left collapses or goes to the parent, Home/End, Page Up/Page Down, Enter opens a file or expands a node, Space selects. Type the start of a name to jump to it.
 
-  The menu key or Shift+F10 opens the context menu of the focused node, and the commands' keys (F2, Delete, Alt+Enter...) act on it: [Keyboard shortcuts](keyboard-shortcuts.md).
+  The menu key or Shift+F10 (on macOS too) opens the context menu of the focused node, and the commands' keys (F2, Delete, Alt+Enter...) act on it: [Keyboard shortcuts](keyboard-shortcuts.md).
 - **Tabs and forms:** Tab and Shift+Tab go through every control, and the focused one is outlined. Enter or Space presses a button or ticks a checkbox.
 - **Dropdowns** of the forms and tabs: Up/Down change the value; Enter, Space or Alt+Down open the list, Up/Down move in it, Enter picks, Escape closes it.
 - **Lists are one Tab stop**, as VS Code's lists and Visual Studio's: Tab goes to the list's current row (the one you last moved to, else the selected or first one) and the next Tab leaves the list; inside it, Up/Down, Home/End and Page Up/Page Down move.
