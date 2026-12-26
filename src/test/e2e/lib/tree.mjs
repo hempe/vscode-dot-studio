@@ -231,7 +231,7 @@ export async function expandPath(win, frame, names) {
         // every row open already: nothing changed, nothing to settle (the 1 s quiet wait of an expandPath on open rows was most of
         // the "nothing happens" seconds between steps, S-any-project-types.2)
         if (!await expandPathOnce(win, frame, names)) return;
-        await settle(win, frame, 1000, 10000);
+        await settle(win, frame, 600, 10000);
         const closed = [];
         for (const name of names) {
             const icon = rowByName(frame, name).locator('.expand-icon').first();
@@ -279,8 +279,10 @@ export async function rowInfo(frame, name) {
     }), undefined, { timeout: 2000 }).catch(() => null);
 }
 
-/** Waits until the rows have not changed for a while (the tree is rebuilt after a setting or a file change). */
-export async function settle(win, frame, quietMs = 2000, timeout = 30000) {
+/** Waits until the rows have not changed for a while (the tree is rebuilt after a setting or a file change). The default quiet time was
+ *  2 s (every bare settle at least 2.3 s, also when nothing changed: 86 s of the start-and-paths lane); a caller that knows of a late
+ *  rebuild passes a longer one */
+export async function settle(win, frame, quietMs = 800, timeout = 30000) {
     const snap = () => frame.locator('.tree-node').allTextContents().then(t => t.join('|'), () => '');
     let last = await snap(), since = Date.now();
     const end = Date.now() + timeout;
