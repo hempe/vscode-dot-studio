@@ -35,6 +35,7 @@ const { captureMode, captureLine } = await import('./runner/capture-rules.mjs');
 const { videoMode, videoChapters, tourProblems } = await import('./runner/video-rules.mjs');
 const { TourVideo } = await import('./runner/video.mjs');
 const { TOUR_VIDEO } = await import('./tour-video.mjs');
+const { timing, timingTable } = await import('./runner/timing.mjs');
 
 const started = Date.now();
 const scenarioDir = process.env.CHAIN_SCENARIO_DIR ?? import.meta.dirname;
@@ -111,9 +112,9 @@ const parseSettings = text => { try { return JSON.parse(text ?? '{}'); } catch {
 
 /** VS Code (again) on the workspace, with the settings kept at the mark */
 async function startSession(chapter, settingsAt) {
-    if (session) await session.stop();
+    if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
     session = new Session(ws, chapter.launch ?? {}, sessionOptions);
-    await session.start(settingsAt ? parseSettings(C.markSettings(ws.folder, settingsAt)) : {});
+    await timing.runnerPhase('launch', chapter.id, undefined, () => session.start(settingsAt ? parseSettings(C.markSettings(ws.folder, settingsAt)) : {}));
     launchKey = JSON.stringify(chapter.launch ?? {});
     await session.reopen(chapter.editors).catch(error => console.log(`NOTE  could not reopen the chapter's editors: ${firstLine(error)}`));
 }
@@ -122,13 +123,17 @@ async function startSession(chapter, settingsAt) {
 async function restartAt(chapter, name, why, step) {
     console.log(`RESTART after ${why}${step ? ` in ${step.id}` : ''}: back to ${name}`);
     events.push({ type: 'restart', step: step?.id, reason: why, to: name });
-    await session.stop();
-    C.resetTo(ws.folder, name, {});
+    await timing.runnerPhase('stop', chapter.id, step?.id, () => session.stop());
+    await timing.runnerPhase('restart', chapter.id, step?.id, async () => C.resetTo(ws.folder, name, {}));
     await startSession(chapter, name);
 }
 
 /** After a failed step (or a detour): the window calmed, the step's processes killed, the workspace and settings back at the mark */
 async function resetTo(chapter, name, before, step) {
+    const t0 = Date.now();
+    try { await resetToUntimed(chapter, name, before, step); } finally { timing.runner.push({ kind: 'reset', chapter: String(chapter.id), step: String(step.id), seconds: Math.round((Date.now() - t0) / 100) / 10 }); }
+}
+async function resetToUntimed(chapter, name, before, step) {
     const said = await session.calm().catch(error => [`calming the window failed: ${firstLine(error)}`]);
     const killed = session.killStartedSince(before);
     try {
@@ -149,12 +154,11 @@ async function resetTo(chapter, name, before, step) {
 async function prepare(chapter) {
     const from = checkpointOf(chapter);
     if (!from) {
-        if (session) await session.stop();
-        ws = fixtureOf(chapter).prepare(L);
-        C.initRepo(ws.folder);
+        if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
+        await timing.runnerPhase('fixture', chapter.id, undefined, async () => { ws = fixtureOf(chapter).prepare(L); C.initRepo(ws.folder); });
         session = undefined;
         await startSession(chapter);
-        C.mark(ws.folder, 'start', { settingsFile: session.settingsFile });
+        await timing.runnerPhase('mark', chapter.id, undefined, async () => C.mark(ws.folder, 'start', { settingsFile: session.settingsFile }));
         lastMark = 'start';
         console.log(`START ${chapter.from} in ${ws.folder}`);
         return;
@@ -167,10 +171,10 @@ async function prepare(chapter) {
     } else {
         const file = tarballOf(from);
         if (!existsSync(file)) throw new Error(`no ${name} to start chapter ${chapter.id} from (${file})`);
-        if (session) await session.stop();
+        if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
         const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-'));
         ws = { work, folder: join(work, fixtureOf(rootChapter(from)).folder) };
-        C.restoreTarball(file, ws.folder);
+        await timing.runnerPhase('restore', chapter.id, undefined, async () => C.restoreTarball(file, ws.folder));
         session = undefined;
         events.push({ type: 'restore', checkpoint: name, file });
         console.log(`RESTORE ${name} from ${file} into ${ws.folder}`);
@@ -214,7 +218,7 @@ async function runChapter(chapter) {
         for (const line of r.results) console.log(resultLine(line));
         if (r.hung || session.closed) await restartAt(chapter, lastMark, r.hung ? 'a hang' : 'VS Code closed or crashed', step);
         else if (r.failed || step.detour) await resetTo(chapter, lastMark, before, step);
-        else { C.mark(ws.folder, `after-${step.id}`, { settingsFile: session.settingsFile }); lastMark = `after-${step.id}`; }
+        else { await timing.runnerPhase('mark', chapter.id, step.id, async () => C.mark(ws.folder, `after-${step.id}`, { settingsFile: session.settingsFile })); lastMark = `after-${step.id}`; }
         if (String(step.id) === String(until)) throw new Until();
     }
     const name = `checkpoint-${chapter.id}`;
@@ -223,7 +227,7 @@ async function runChapter(chapter) {
     lastCheckpoint = String(chapter.id);
     if (Number.isInteger(chapter.id)) {
         const file = tarballOf(chapter.id);
-        C.saveTarball(ws.folder, file);
+        await timing.runnerPhase('checkpoint', chapter.id, undefined, async () => C.saveTarball(ws.folder, file));
         console.log(`CHECKPOINT ${name} saved: ${file}`);
     }
 }
@@ -252,6 +256,7 @@ const changed = captures.report.filter(c => c.status !== 'same');
 writeFileSync(join(out, 'summary.json'), JSON.stringify({
     ...summary.json, plan: { restore: plan.restore, chapters: sequence.map(s => s.chapter.id) }, workspace: ws?.folder,
     ...(captures.on ? { capture: { mode, images: captures.report, changed: changed.map(c => c.file) } } : {}),
+    timing: timing.json(summary.json.seconds),
 }, null, 2));
 console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${summary.counts.xfail} known issues (XFAIL), ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
 for (const line of summary.lines.filter(l => !l.startsWith('PASS'))) console.log(line);
@@ -261,5 +266,6 @@ if (captures.on) {
     for (const entry of captures.report) console.log(captureLine(entry));
 }
 for (const line of videoLines) console.log(line);
+for (const line of timingTable(timing)) console.log(line);
 console.log(`summary ${join(out, 'summary.json')}`);
 process.exit(summary.exitCode || (exitCode ? 1 : 0));

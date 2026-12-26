@@ -8,6 +8,7 @@ import { extensionWithoutRefactorings } from '../../lib-refactor.mjs';
 import { fitWindow, sidebarWidth, sizeWindow } from './capture.mjs';
 import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
 import { ownHomeEnv } from './fixtures.mjs';
+import { instrumentPlaywright } from './timing.mjs';
 
 /**
  * The profile of every chain run (capture.sh's settings): the tested state and the photographed state are the same. THEME picks the
@@ -118,6 +119,8 @@ export class Session {
         this.app = app;
         this.win = win;
         this.closed = false;
+        // fixed pauses and locator waits measured by caller (runner/timing.mjs), once per run
+        instrumentPlaywright(win);
         this.pid = app.process()?.pid;
         app.once('close', () => { this.closed = true; });
         win.once('crash', () => { this.closed = true; });

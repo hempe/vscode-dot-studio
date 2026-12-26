@@ -147,6 +147,9 @@ const v2Config = (address, other) => `<?xml version="1.0" encoding="utf-8"?>\n<c
 const settings = (ctx, values) => writeWhenFree(ctx, '.vscode/settings.json', `${JSON.stringify({ 'shinobi.solutionExplorer.previewSelectedItems': false, ...values }, null, 2)}\n`);
 /** Developer: Reload Window, as the next start of VS Code on the workspace; the Solution Explorer loaded again */
 async function reload(ctx) {
+    return (ctx.phase ?? ((kind, fn) => fn()))('reload', () => reloadUntimed(ctx), { what: 'Developer: Reload Window' });
+}
+async function reloadUntimed(ctx) {
     const { win, L } = ctx;
     await fresh(ctx);
     await L.runCommand(win, 'Developer: Reload Window');

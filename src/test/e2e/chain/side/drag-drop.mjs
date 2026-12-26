@@ -36,6 +36,9 @@ const isOpenRow = async (tree, name) => {
 
 /** Developer: Reload Window, then the Solution Explorer with the solution `root` at its top (what the old checks' second launch() did) */
 async function reloadWindow(ctx, root = 'Contoso') {
+    return (ctx.phase ?? ((kind, fn) => fn()))('reload', () => reloadWindowUntimed(ctx, root), { what: 'Developer: Reload Window' });
+}
+async function reloadWindowUntimed(ctx, root = 'Contoso') {
     await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
     let tree;
     const ok = await ctx.waitFor(async () => {

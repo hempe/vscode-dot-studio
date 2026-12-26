@@ -153,13 +153,14 @@ export async function csharpSettled(ctx, seconds = 240) {
     };
     const started = Date.now();
     let quiet = 0;
-    return ctx.waitFor(() => {
+    const wait = () => ctx.waitFor(() => {
         const text = csharpLog(ctx);
         if (!text && Date.now() - started > 30000) return true;
         // twice in a row a second apart: the restore starts a moment after the first load
         quiet = settled(text) ? quiet + 1 : 0;
         return quiet >= 2;
     }, seconds, 1000);
+    return ctx.phase ? ctx.phase('csharp', wait, { what: 'csharpSettled' }) : wait();
 }
 
 /** Do Not Disturb is on: the status bar's bell is crossed out (bell-slash, bell-slash-dot). It is kept in the window's storage, so a reset
@@ -272,7 +273,7 @@ export function homeEnv(ctx) {
 
 /** Runs a command in the workspace (or `cwd` below it) with homeEnv; { code, out } once it ended (at most `seconds`, then killed) */
 export function runIn(ctx, command, args, { cwd = '', seconds = 300 } = {}) {
-    return new Promise(resolve => {
+    const run = () => new Promise(resolve => {
         const child = spawn(command, args, { cwd: ctx.at(cwd), env: homeEnv(ctx), stdio: ['ignore', 'pipe', 'pipe'] });
         let out = '';
         child.stdout.on('data', d => { out += d; });
@@ -281,6 +282,7 @@ export function runIn(ctx, command, args, { cwd = '', seconds = 300 } = {}) {
         child.on('error', error => { clearTimeout(timer); resolve({ code: -1, out: `${out}${error.message}` }); });
         child.on('close', code => { clearTimeout(timer); resolve({ code, out }); });
     });
+    return ctx.phase ? ctx.phase('dotnet', run, { what: `${command} ${args.slice(0, 3).join(' ')}` }) : run();
 }
 
 /** A webview's frame whose text matches (the NuGet manager, a form), or undefined after `seconds` */
