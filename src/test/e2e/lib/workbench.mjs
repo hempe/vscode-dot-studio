@@ -102,23 +102,41 @@ export async function openQuickInput(win, key = 'Control+Shift+p') {
     return widget;
 }
 
-/** Runs a command from the palette by its title (typed, then the first match) */
-export async function runCommand(win, title) {
-    await openQuickInput(win, 'Control+Shift+p');
-    // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
-    await win.mouse.move(1, 1);
-    await win.keyboard.type(title);
-    await win.waitForTimeout(900);
-    // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
-    // focused for "Debug: Start Debugging" and opened its picker instead); a title that is no row's whole label keeps the first row
+/**
+ * Runs a command from the palette by its title (typed, then the first match). When the palette closes before the command ran (a
+ * webview that finished loading took the focus: Linux CI 51841314562, 3.51, right after 3.50 opened the Configuration Manager; the row
+ * was there, then its click waited 30 s for it), the palette is opened again, up to `attempts` times.
+ */
+export async function runCommand(win, title, attempts = 3) {
+    const widget = win.locator('.quick-input-widget');
+    const open = () => widget.isVisible().catch(() => false);
     const focused = win.locator('.quick-input-list .monaco-list-row.focused .label-name').first();
     const label = new RegExp(`^\\s*${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
-    for (let i = 0; i < 8 && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() !== title; i++) {
-        const row = win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).first();
-        if (await row.count()) { await row.click(); return; }
-        await win.waitForTimeout(250);
+    for (let attempt = 1; ; attempt++) {
+        await openQuickInput(win, 'Control+Shift+p');
+        // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
+        await win.mouse.move(1, 1);
+        await win.keyboard.type(title);
+        await win.waitForTimeout(900);
+        // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
+        // focused for "Debug: Start Debugging" and opened its picker instead); a title that is no row's whole label keeps the first row
+        let ran = false;
+        for (let i = 0; i < 8 && await open() && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() !== title; i++) {
+            const row = win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).first();
+            if (await row.count()) { ran = await row.click({ timeout: 3000 }).then(() => true, () => false); break; }
+            await win.waitForTimeout(250);
+        }
+        if (ran) return;
+        if (await open() && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() === title) { await win.keyboard.press('Enter'); return; }
+        // the first row for a title that is no row's whole label (as before), unless the palette is gone or its row could not be clicked
+        if (await open() && await win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).count() === 0) {
+            await win.keyboard.press('Enter');
+            return;
+        }
+        if (attempt >= attempts) throw new Error(`the command palette closed before "${title}" ran (${attempts} tries)`);
+        console.log(`      runCommand "${title}": the palette closed before the command ran; once more`);
+        if (await open()) await win.keyboard.press('Escape');
     }
-    await win.keyboard.press('Enter');
 }
 
 /** Opens a file of the workspace by its name with Quick Open (Ctrl+P) and waits until its tab is the active one; true when it did.

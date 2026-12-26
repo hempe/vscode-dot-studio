@@ -11,7 +11,7 @@
 // the chapters after this one see the plain sample.
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames, debugOutput, removeWhenFree, sampleText } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, rowNames, debugOutput, removeWhenFree, sampleText, unstick } from '../steps-lib.mjs';
 
 /** A file of the sample as the repository has it (what a clean-up step puts back) */
 const SAMPLE = 'scripts/screenshots/sample';
@@ -55,8 +55,13 @@ async function statusText(ctx) {
     }, undefined, { timeout: 2000 }).catch(() => '');
 }
 
-/** Ctrl+Shift+B with the editor area focused (the build task), then until `done` holds */
+/**
+ * Ctrl+Shift+B with the editor area focused (the build task), then until `done` holds. A webview's focus freed first (unstick: a real
+ * click on the status bar): with no editor open (3.5) the click lands on the editor area's watermark, which on Windows left the keyboard
+ * in the Error List's webview (opened by 3.4's check), and the key built nothing (CI 51841314562: no build in 300 s)
+ */
 async function build(ctx, done, seconds = 300) {
+    await unstick(ctx);
     await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
     await ctx.win.keyboard.press('Control+Shift+b');
     return ctx.waitFor(done, seconds, 1000);
@@ -309,7 +314,8 @@ export default {
                 await fresh(ctx);
                 // the tour video's clip starts here (tour-video.mjs)
                 ctx.cue('fixing');
-                rmSync(ctx.at(BROKEN), { force: true });
+                // gone before the build (Windows: a file still held is only marked for deletion)
+                await removeWhenFree(ctx, ctx.at(BROKEN), 30);
                 await build(ctx, async () => /error 0 warning 2$/.test(await statusText(ctx)), 300);
                 ctx.state.fixed = await statusText(ctx);
                 await ctx.pose({ panel: 'closed' });
