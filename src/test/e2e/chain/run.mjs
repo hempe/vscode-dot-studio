@@ -107,6 +107,14 @@ let ws;
 let lastMark;
 let lastCheckpoint = null;
 let launchKey;
+// CHAIN_WARM=1 (prototype, 2.3 plan step 1): a side tour that starts from the same fixture with the same options as the one before it
+// keeps that one's VS Code: the window calmed, its processes killed, the workspace back at its `start` mark (git reset, clean -fdx), the
+// HOME of ownHome restored, then Developer: Reload Window (a fresh extension host). CHAIN_WARM=keep: no reload (the extension host, its
+// C# server and their memory stay). What a reset cannot undo is checked and said (WARM-LEAK) or makes it a cold start (WARM-COLD).
+const warm = ['1', 'keep'].includes(process.env.CHAIN_WARM ?? '') ? process.env.CHAIN_WARM : undefined;
+let warmKey;
+let warmBase;
+const W = warm ? await import('./runner/warm.mjs') : undefined;
 
 const parseSettings = text => { try { return JSON.parse(text ?? '{}'); } catch { return {}; } };
 
@@ -154,12 +162,26 @@ async function resetToUntimed(chapter, name, before, step) {
 async function prepare(chapter) {
     const from = checkpointOf(chapter);
     if (!from) {
+        const key = JSON.stringify([chapter.from, chapter.fixture ?? null, chapter.launch ?? {}]);
+        if (warm && session && !session.closed && ws && warmKey === key) {
+            const cold = await timing.runnerPhase('warm', chapter.id, undefined, () => W.warmStart({ session, ws, base: warmBase, reload: warm === '1', L, C, chapter }));
+            if (!cold) {
+                lastMark = 'start';
+                lastCheckpoint = null;
+                events.push({ type: 'warm', chapter: chapter.id });
+                console.log(`START ${chapter.from} (warm: the VS Code of the chapter before, workspace reset to start) in ${ws.folder}`);
+                return;
+            }
+            console.log(`WARM-COLD ${chapter.id}: ${cold}`);
+        }
+        warmKey = key;
         if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
         await timing.runnerPhase('fixture', chapter.id, undefined, async () => { ws = fixtureOf(chapter).prepare(L); C.initRepo(ws.folder); });
         session = undefined;
         await startSession(chapter);
         await timing.runnerPhase('mark', chapter.id, undefined, async () => C.mark(ws.folder, 'start', { settingsFile: session.settingsFile }));
         lastMark = 'start';
+        if (warm) warmBase = await W.snapshot({ session, ws });
         console.log(`START ${chapter.from} in ${ws.folder}`);
         return;
     }

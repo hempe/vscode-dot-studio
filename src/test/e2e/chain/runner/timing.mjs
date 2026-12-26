@@ -15,7 +15,7 @@ const e2eRoot = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 /** The kinds a step's time is split into (the rest is what none of them covers) */
 export const KINDS = ['launch', 'reload', 'pause', 'poll-ok', 'poll-timeout', 'csharp', 'dotnet'];
 /** The kinds of the runner's own work between steps */
-export const RUNNER_KINDS = ['fixture', 'launch', 'stop', 'mark', 'reset', 'restart', 'restore', 'checkpoint'];
+export const RUNNER_KINDS = ['fixture', 'launch', 'warm', 'stop', 'mark', 'reset', 'restart', 'restore', 'checkpoint'];
 
 /** The first frames of the stack in src/test/e2e that are not this file nor the runner's wrappers: { caller, origin } */
 export function callSite(stack = new Error().stack, root = e2eRoot) {
@@ -202,7 +202,9 @@ export function timedLib(L, t = timing) {
     const wrapped = { ...L };
     for (const name of polls) {
         if (typeof L[name] !== 'function') continue;
-        wrapped[name] = (...args) => t.phase('poll', () => L[name](...args), { what: name }, result => okAlways.has(name) || (name === 'waitForFileContent' ? !!result?.ok : !!result));
+        // the helpers' limit is their last numeric argument, in seconds (waitForToast(win, pattern, 8))
+        const limit = args => { const n = [...args].reverse().find(a => typeof a === 'number'); return n === undefined ? undefined : (name === 'settle' ? n : n * 1000); };
+        wrapped[name] = (...args) => t.phase('poll', () => L[name](...args), { what: name, timeout: limit(args) },result => okAlways.has(name) || (name === 'waitForFileContent' ? !!result?.ok : !!result));
     }
     for (const name of launches) {
         if (typeof L[name] === 'function') wrapped[name] = (...args) => t.phase('launch', () => L[name](...args), { what: name });
