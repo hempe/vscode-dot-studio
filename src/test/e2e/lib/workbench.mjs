@@ -120,7 +120,8 @@ export async function runCommand(win, title, attempts = 3) {
         // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
         await win.mouse.move(1, 1);
         await win.keyboard.type(title);
-        await win.waitForTimeout(900);
+        // the list filters to the title: until its row is the focused one, at most 900 ms (the fixed 900 ms took 20-30 s of a lane)
+        for (let i = 0; i < 18 && (await focused.textContent({ timeout: 200 }).catch(() => ''))?.trim() !== title; i++) await win.waitForTimeout(50);
         // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
         // focused for "Debug: Start Debugging" and opened its picker instead); a title that is no row's whole label keeps the first row
         let ran = false;
