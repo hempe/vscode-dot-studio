@@ -135,7 +135,7 @@ declare fails too (a typo). Plain `expect` entries can stand beside them.
   The slugs `run`, `pose` and `capture` belong to the runner (`2.4/run`: the step ran through within its budget; `2.4/pose` and
   `2.4/capture`: see "Captures").
 - `ctx` (see `runner/steps.mjs`): `win`, `app`, `tree()` (the Solution Explorer frame), `ws`, `at(...path)` (a path in the
-  workspace), `L` (`lib.mjs`), `state` (shared by the chapter's steps), `note(text)`, `waitFor(condition, seconds)`,
+  workspace), `L` (`lib.mjs`), `state` (shared by the chapter's steps), `note(text)`, `waitFor(condition, seconds)`, `pause(ms, why)` (see "Where the time goes"),
   `file(path, expected, seconds)`, `pose(options)` and `hold(seconds)` (see "Captures"), `cue(name)` (see "The tour video"), `record(slug, ok, detail)` (above).
 - Never sleep a fixed time and then assert: wait for the condition with a deadline (`ctx.waitFor`, a locator's `waitFor`). Never read
   a file the extension wrote once: `ctx.file` waits for the expected content (Windows writes files empty first).
@@ -151,6 +151,43 @@ declare fails too (a typo). Plain `expect` entries can stand beside them.
   tour text, order or image, run it: `src/test/unit/build/chainTour.test.ts` fails when `TOUR.md` is stale.
 - A chapter's first steps should not depend on its editors or panels being open: after a restart VS Code starts with the workspace and
   settings of the last mark, and only the chapter's `editors` are reopened.
+
+## Where the time goes
+
+Every run measures where its time goes (`runner/timing.mjs`, on by default, locally and on CI).
+
+**In the log.**
+- Each line ends with ` @<seconds>` since the run started. A long gap between two lines is time nobody reported.
+- `WARN  <step>: locator.waitFor hidden ran into its limit (8000 ms) after 8 s at <chapter line> -> <callee>`: a locator wait or a
+  Playwright action (`innerText`, `click`...) waited its whole timeout. Usually a `.catch(() => {})` swallowed it, so the step passed
+  and only lost time. Fix it where it says: wait only when there is something to wait for, or give the read a short timeout.
+- At the end, `TIMING`: per chapter the step seconds by kind, then the top 15 time sinks. CI writes the same into the job's summary.
+
+**The kinds** (each second of a step counts once, for the outermost wait):
+
+| Kind | What |
+|---|---|
+| `launch` | a VS Code a step starts itself (ownWindow, `L.launch`) |
+| `reload` | Developer: Reload Window and the wait until the tree is back |
+| `pause` | a fixed pause (`waitForTimeout`, `ctx.pause`) outside a polling wait |
+| `poll-ok`, `poll-timeout` | a polling wait (`ctx.waitFor`, `ctx.file`, a locator's `waitFor`, lib's `waitForToast`, `modal`, `quickItems`...) that ended in success, or ran to its limit. A `poll-timeout` is a "nothing happens" check or a miss |
+| `settle` | `settle` and `expandPath`: the tree's quiet waits |
+| `action`, `action-timeout` | Playwright actions and reads; `action-timeout`: one that waited its whole timeout |
+| `csharp` | `csharpSettled`: the C# server loading the solution |
+| `dotnet` | dotnet commands a step runs (`runIn`, `runAt`, `runWith`) |
+| `rest` | none of these: node code, file reads |
+
+The runner's own work between steps: `fixture` (the copy), `launch` (VS Code started), `stop`, `mark` (the commit after a step), `reset`
+(after a failed step or a detour), `restart`, `restore`, `checkpoint`.
+
+**The top sinks** list a call site's waits of one kind summed over the run: seconds, count, kind, the limit in ms, and where (the
+chapter's line, then the helper that waited). `summary.json` has it all under `timing` (per step: `kinds`, `rest` and `sites`).
+
+**Keeping it visible.** `src/test/unit/e2e/chainWaits.test.ts` counts raw `waitForTimeout` calls and swallowed waits
+(`.waitFor(...).catch(() => {})`) per file of the chain and its helpers. Those counts may only go down. New code uses:
+- a wait for the condition (`ctx.waitFor`, a locator's `waitFor`);
+- `absentFor(ctx, present, ms)` from `steps-lib.mjs` for "nothing happens" (default `ABSENT_MS`, 2 s);
+- `ctx.pause(ms, why)` for a pause with nothing to wait for.
 
 ## What happens on a failure
 
