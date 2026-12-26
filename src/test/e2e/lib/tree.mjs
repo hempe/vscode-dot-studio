@@ -228,7 +228,9 @@ export async function mouseOffTree(win, frame) {
 export async function expandPath(win, frame, names) {
     // The tree can be rebuilt right after a row opened (a project finished loading, a slow machine): then it is opened again
     for (let attempt = 1; ; attempt++) {
-        await expandPathOnce(win, frame, names);
+        // every row open already: nothing changed, nothing to settle (the 1 s quiet wait of an expandPath on open rows was most of
+        // the "nothing happens" seconds between steps, S-any-project-types.2)
+        if (!await expandPathOnce(win, frame, names)) return;
         await settle(win, frame, 1000, 10000);
         const closed = [];
         for (const name of names) {
@@ -239,13 +241,16 @@ export async function expandPath(win, frame, names) {
     }
 }
 
+/** Opens the collapsed rows of the path; whether it opened any */
 async function expandPathOnce(win, frame, names) {
+    let changed = false;
     for (const name of names) {
         const row = rowByName(frame, name);
         await row.waitFor({ timeout: 30000 });
         // A row that is open already is left alone (a click on a selected row can toggle it)
         const collapsed = () => row.locator('.expand-icon').first().evaluate(e => e.style.transform.includes('rotate(0deg)')).catch(() => false);
         if (!await collapsed()) continue;
+        changed = true;
         // The tree is rebuilt now and then (a setting, a file change): a click on a row that went away is tried again
         for (let attempt = 1; ; attempt++) {
             await closeHint(win, frame);
@@ -259,6 +264,7 @@ async function expandPathOnce(win, frame, names) {
         // A file with nested files opens in an editor on a click, which takes the keys: its chevron opens it
         if (await collapsed()) { await row.locator('.expand-icon').first().click(); await opened(); }
     }
+    return changed;
 }
 
 /** { depth, expandable } of the visible row with this name, or null. */
