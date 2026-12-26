@@ -230,6 +230,27 @@ export async function fitWindow(app, win, { modes = ['bounds', 'content', 'maxim
 }
 
 /**
+ * macOS: the page laid out at 1600x1000 although the window is lower. GitHub's macOS runners have a 1024x768 screen and macOS keeps a
+ * window inside it (677 px high below the menu bar): the Test Explorer, the Error List and the tree showed fewer rows than on Linux and
+ * checks did not find theirs (run 51839554126). Chromium's device metrics (Playwright's setViewportSize) give VS Code a 1000 px high
+ * page; screenshots and clicks below the window's edge work (tried on a 677 px high Xvfb window)
+ */
+export async function emulateCaptureSize(win) {
+    await win.setViewportSize(CAPTURE_SIZE);
+    const deadline = Date.now() + 5000;
+    for (;;) {
+        const size = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+        if (size.width === CAPTURE_SIZE.width && size.height === CAPTURE_SIZE.height) return { ok: true, size };
+        if (Date.now() > deadline) return { ok: false, size };
+        await sleep(0.2);
+    }
+}
+
+/** The width VS Code gives the side bar in a fresh profile of a 1600 px wide window (Linux's chain runs); a window that opened
+ *  narrower (1024 px on macOS's runner screen) kept 256, and the Solution Explorer's toolbar moved Show All Files into its `...` menu */
+export const LINUX_SIDEBAR_WIDTH = 300;
+
+/**
  * Moves the mouse where nothing shows a hover: capture.sh's 1000,900 (the editor area of a capture run's 1600x1000 window), or, in a
  * smaller window, the middle of the status bar (between its items). 1000,900 is outside a 1440x900 window (a normal run, CI): the move
  * never reached VS Code, and the hover the pointer had left (the view's title) stayed for the pose (CI runs 51665817193, 51673752992)

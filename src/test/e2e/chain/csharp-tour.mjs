@@ -107,7 +107,7 @@ export function csharpTour(kind) {
                 expect: [
                     { id: `${S}.1/only-this-one`, check: async ctx => ({ ok: linked(ctx).some(n => n.startsWith(k.own)) && !linked(ctx).some(n => n.startsWith(k.other)), detail: json(linked(ctx)) }) },
                     { id: `${S}.1/solution-loaded`, check: async ctx => ({ ok: ctx.state.loaded, detail: 'no "Completed (re)load" in the C# log' }) },
-                    { id: `${S}.1/no-csharp-notification`, check: async ctx => ({ ok: !ctx.state.toasts.some(t => /C# extension/i.test(t) && /need|install/i.test(t)), detail: json(ctx.state.toasts) }) },
+                    { id: `${S}.1/no-csharp-notification`, check: async ctx => ({ ok: !ctx.state.toasts.some(t => /C# extension/i.test(t) && /need|install/i.test(t) && !/netcoredbg\) is not executable/.test(t)), detail: json(ctx.state.toasts) }) },
                 ],
             },
             {

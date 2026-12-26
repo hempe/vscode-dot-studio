@@ -132,7 +132,7 @@ async function resetTo(chapter, name, before, step) {
     const said = await session.calm().catch(error => [`calming the window failed: ${firstLine(error)}`]);
     const killed = session.killStartedSince(before);
     try {
-        C.resetTo(ws.folder, name, { settingsFile: session.settingsFile });
+        C.resetTo(ws.folder, name, { settingsFile: session.settingsFile, userSettings: chapter.launch?.userSettings });
     } catch (error) {
         // a file still held open (Windows): the slow way, without VS Code
         console.log(`NOTE  the reset to ${name} failed (${firstLine(error)}): restarting VS Code for it`);

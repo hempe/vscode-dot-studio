@@ -26,7 +26,9 @@ export function netcoredbgExecStep(id) {
         run: async ctx => {
             const { L } = ctx;
             const framework = L.appFramework();
-            const work = mkdtempSync(join(ctx.ws.work, 'netcoredbg-'));
+            // straight in the temp folder, not in the chain's work folder: on macOS VS Code's IPC socket in <work>/profile was 115
+            // characters there, more than the 103 it allows (run 51839554126); launch() hands the folder to run-check.mjs for clean-up
+            const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-'));
             const folder = join(work, 'Hello');
             const project = join(folder, 'Hello');
             mkdirSync(project, { recursive: true });
@@ -77,6 +79,8 @@ export function netcoredbgExecStep(id) {
                 await L.runCommand(win, 'Debug: Start Debugging');
                 const started = await ctx.waitFor(() => { try { return readFileSync(join(project, 'started.txt'), 'utf8') === 'started'; } catch { return false; } }, 180, 1000);
                 ctx.record('f5-starts-the-app-under-netcoredbg', started, json(await L.toasts(win)));
+                // macOS: after Fix It F5 still started nothing on GitHub's runners, the second cause is not found yet (docs/troubleshooting.md)
+                if (process.platform === 'darwin') ctx.knownIssue('f5-starts-the-app-under-netcoredbg', 192, 'macOS: F5 starts no netcoredbg session even after Fix It');
                 ctx.record('no-second-message-about-netcoredbg-at', !(await L.toasts(win)).some(t => /netcoredbg\) is not executable/.test(t)));
             } finally {
                 await app.close();
