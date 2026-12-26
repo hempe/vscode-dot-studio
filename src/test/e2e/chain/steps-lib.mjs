@@ -355,4 +355,15 @@ export async function expandTests(ctx, names) {
  * failed before it. Plain `expect` entries can stand beside them. An assertion the old check made only under a condition that does not
  * hold in this run is `ctx.notApplicable('<slug>', '<why>')` (NOT RUN, "n/a: <why>"), never a `ctx.record(slug, true)`.
  */
+/**
+ * A "nothing happens" check: true when `present` never became true within `ms` (polled every 250 ms). The one place such a wait is
+ * stated: ABSENT_MS is the shortest the chain waits for something not to come (it came within a second when it did, #142's pick)
+ */
+export const ABSENT_MS = 2000;
+export async function absentFor(ctx, present, ms = ABSENT_MS) {
+    return !await ctx.waitFor(present, ms / 1000, 250);
+}
+/** Whether a quick pick (with a row matching `pattern`, any row without one) is open now in `win` (no wait: quickItems(win, 0)) */
+export const pickOpen = (ctx, win = ctx.win, pattern) => async () => (await ctx.L.quickItems(win, 0)).some(item => !pattern || pattern.test(item));
+
 export const recorded = slugs => slugs.map(slug => ({ id: slug, recorded: true, check: async ctx => ctx.recorded(slug) }));

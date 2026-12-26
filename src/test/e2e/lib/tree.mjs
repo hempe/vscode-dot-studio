@@ -253,9 +253,11 @@ async function expandPathOnce(win, frame, names) {
         }
         // The mouse left on a row with problems opens its hint (DiagnosticsHint) after 0.3 s, over the row below
         await mouseOffTree(win, frame);
-        if (await collapsed()) { await win.keyboard.press('ArrowRight'); await win.waitForTimeout(600); }
+        // (until the chevron turns, at most 600 ms: the fixed 600 ms pause each took cost 30 s in the start-and-paths lane)
+        const opened = async () => { for (let i = 0; i < 12 && await collapsed(); i++) await win.waitForTimeout(50); };
+        if (await collapsed()) { await win.keyboard.press('ArrowRight'); await opened(); }
         // A file with nested files opens in an editor on a click, which takes the keys: its chevron opens it
-        if (await collapsed()) { await row.locator('.expand-icon').first().click(); await win.waitForTimeout(600); }
+        if (await collapsed()) { await row.locator('.expand-icon').first().click(); await opened(); }
     }
 }
 

@@ -13,7 +13,7 @@ const als = new AsyncLocalStorage();
 const e2eRoot = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 
 /** The kinds a step's time is split into (the rest is what none of them covers) */
-export const KINDS = ['launch', 'reload', 'pause', 'poll-ok', 'poll-timeout', 'csharp', 'dotnet'];
+export const KINDS = ['launch', 'reload', 'pause', 'poll-ok', 'poll-timeout', 'action', 'action-timeout', 'csharp', 'dotnet'];
 /** The kinds of the runner's own work between steps */
 export const RUNNER_KINDS = ['fixture', 'launch', 'warm', 'stop', 'mark', 'reset', 'restart', 'restore', 'checkpoint'];
 
@@ -52,7 +52,7 @@ export class Timing {
         this.current = undefined;
         const seconds = (this.now() - c.started) / 1000;
         const covered = Object.values(c.kinds).reduce((a, b) => a + b, 0);
-        const record = { step: c.step, chapter: c.chapter, result, seconds: round(seconds), kinds: mapValues(c.kinds, round), rest: round(Math.max(0, seconds - covered)), pauses: c.pauses, polls: c.polls, launches: c.launches };
+        const record = { step: c.step, chapter: c.chapter, result, seconds: round(seconds), kinds: mapValues(c.kinds, round), rest: round(Math.max(0, seconds - covered)), pauses: c.pauses, polls: c.polls, launches: c.launches, actionTimeouts: c.actionTimeouts ?? [] };
         this.steps.push(record);
         return record;
     }
@@ -79,11 +79,15 @@ export class Timing {
                 const seconds = (this.now() - t0) / 1000;
                 let counted = kind;
                 if (kind === 'poll') counted = !threw && ok(result) ? 'poll-ok' : 'poll-timeout';
+                // a Playwright action (click, innerText...) that threw: it waited its whole timeout (often swallowed by a .catch)
+                if (kind === 'action') counted = threw ? 'action-timeout' : 'action';
                 if (!parent) c.kinds[counted] = (c.kinds[counted] ?? 0) + seconds;
-                const event = { ...site, seconds: round(seconds), ...(parent ? { inside: parent.kind } : {}), ...detail };
+                // at: when it started, seconds after the step's start (the order of what a step waited for)
+                const event = { ...site, at: round((t0 - c.started) / 1000), seconds: round(seconds), ...(parent ? { inside: parent.kind } : {}), ...detail };
                 if (kind === 'pause') c.pauses.push(event);
                 else if (kind === 'poll') c.polls.push({ ...event, ok: counted === 'poll-ok' });
                 else if (kind === 'launch' || kind === 'reload') c.launches.push({ ...event, kind });
+                else if (kind === 'action') { if (threw) (c.actionTimeouts ??= []).push(event); }
                 else if (!parent) (c[kind] ??= []).push(event);
             }
         }
@@ -188,6 +192,15 @@ export function instrumentPlaywright(win, t = timing) {
     };
     patch(Object.getPrototypeOf(win), 'waitForTimeout', pause);
     patch(Object.getPrototypeOf(win.mainFrame()), 'waitForTimeout', pause);
+    // a locator's actions and reads wait for their element up to their timeout (30 s by default): measured, and recorded when they
+    // throw (a `.innerText().catch(() => '')` on an element that is not there is a hidden 30 s wait)
+    for (const name of ['click', 'dblclick', 'hover', 'fill', 'press', 'type', 'check', 'innerText', 'textContent', 'getAttribute', 'inputValue', 'boundingBox', 'evaluate', 'evaluateAll', 'allInnerTexts', 'allTextContents', 'isChecked', 'selectOption', 'focus', 'scrollIntoViewIfNeeded']) {
+        patch(Object.getPrototypeOf(win.locator('body')), name, original => function (...args) {
+            if (als.getStore()) return original.apply(this, args);
+            const timeout = args.find(a => a && typeof a === 'object' && 'timeout' in a)?.timeout;
+            return t.phase('action', () => original.apply(this, args), { what: `locator.${name}`, ...(timeout !== undefined ? { timeout } : {}) });
+        });
+    }
     patch(Object.getPrototypeOf(win.locator('body')), 'waitFor', original => function (options) {
         return t.phase('poll', () => original.call(this, options).then(() => true), { timeout: options?.timeout, what: `locator.waitFor ${options?.state ?? 'visible'}` });
     });

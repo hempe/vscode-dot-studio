@@ -171,19 +171,20 @@ export async function openFileByName(win, name, attempts = 3) {
     return false;
 }
 
-/** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait */
+/** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait (`seconds` 0: looked at once) */
 export async function quickInput(win, seconds = 15) {
     const widget = win.locator('.quick-input-widget');
-    for (let i = 0; i < seconds * 4; i++) {
+    for (let i = 0; ; i++) {
         if (await widget.isVisible().catch(() => false)) return widget;
+        if (i >= seconds * 4) return undefined;
         await win.waitForTimeout(250);
     }
-    return undefined;
 }
 
-/** The rows the open quick pick shows (label with description) */
-export async function quickItems(win) {
-    const widget = await quickInput(win);
+/** The rows the open quick pick shows (label with description), [] when none opens within `seconds`. Whether a pick is open NOW (a
+ *  "nothing asks" check, a failure's detail): `seconds` 0; the default 15 s wait made each such check 15 s long (S-find: 160 s a run) */
+export async function quickItems(win, seconds = 15) {
+    const widget = await quickInput(win, seconds);
     if (!widget) return [];
     await win.waitForTimeout(300);
     // label, description and detail with spaces between them

@@ -118,6 +118,8 @@ async function start(ctx, path) {
     return tree;
 }
 
+// the question's text as a failure's detail: { timeout: 1000 } where none is expected (the default 30 s wait for a dialog that is not
+// there made each "nothing is asked" step 30 s longer)
 const dialog = ctx => ctx.win.locator('.monaco-dialog-box');
 const dialogText = async ctx => { await dialog(ctx).waitFor({ timeout: 20000 }); return flat(await dialog(ctx).innerText()); };
 const dialogButtons = ctx => dialog(ctx).locator('.dialog-buttons a, .dialog-buttons .monaco-button, .dialog-buttons button').allInnerTexts();
@@ -248,7 +250,7 @@ const dragSteps = [
             const both = await ctx.waitFor(() => has(ctx, 'Shop.Web/Pages/S.cs') && has(ctx, 'Shop.Core/Single/S.cs'), 10);
             ctx.record('file-is-in-both-places', both, `Shop.Web/Pages/S.cs ${has(ctx, 'Shop.Web/Pages/S.cs')}, Shop.Core/Single/S.cs ${has(ctx, 'Shop.Core/Single/S.cs')}`);
             // the old check looked once, 2 s after the drop: a question within 5 s fails
-            ctx.record('and-nothing-is-asked', !await asked(ctx, 5), await dialog(ctx).innerText().catch(() => ''));
+            ctx.record('and-nothing-is-asked', !await asked(ctx, 5), await dialog(ctx).innerText({ timeout: 1000 }).catch(() => ''));
         },
         expect: recorded(['pointer-over-pages-is-copy', 'and-pages-is-highlighted', 'file-is-in-both-places', 'and-nothing-is-asked']),
     },
@@ -351,7 +353,7 @@ const moveSteps = [
             ctx.record('skip-leaves-the-namespace', ok && await dialog(ctx).count() === 0, kept);
             await ctx.L.expandPath(ctx.win, tree, ['Catalog']);
             await clipboard(ctx, tree, 'Product.cs', 'Pricing', 'c');
-            ctx.record('copy-and-paste-asks-nothing', !await asked(ctx, 5), await dialog(ctx).innerText().catch(() => ''));
+            ctx.record('copy-and-paste-asks-nothing', !await asked(ctx, 5), await dialog(ctx).innerText({ timeout: 1000 }).catch(() => ''));
         },
         expect: recorded(['a-single-cut-file-asks-about', 'with-update-namespace-and-skip', 'skip-leaves-the-namespace', 'copy-and-paste-asks-nothing']),
     },
@@ -378,7 +380,7 @@ const moveSteps = [
             };
             await rename('Match', 'Matched');
             const renamed = await ctx.waitFor(() => existsSync(ctx.at('src/Shop.Core/Matched/M.cs')), 15);
-            ctx.record('a-rename-that-fits-the-namespaces', renamed && !await asked(ctx, 6), `renamed ${renamed}; ${await dialog(ctx).innerText().catch(() => '')}`);
+            ctx.record('a-rename-that-fits-the-namespaces', renamed && !await asked(ctx, 6), `renamed ${renamed}; ${await dialog(ctx).innerText({ timeout: 1000 }).catch(() => '')}`);
             await rename('Catalog', 'Products');
             const text = await dialogText(ctx);
             ctx.record('a-rename-that-does-not-fit', /2 C# files have a namespace that does not match their new folder/.test(text), text);
