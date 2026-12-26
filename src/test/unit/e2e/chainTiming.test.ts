@@ -83,6 +83,7 @@ describe('chain timing', () => {
         expect(r.rows).toEqual([{ chapter: 'S-x', steps: 1, stepSeconds: 5, kinds: { pause: 4 }, rest: 1, runner: { launch: 12, mark: 0.5 } }]);
         expect(r.top.map((v: any) => [v.kind, v.s, v.n])).toEqual([['runner launch', 12, 1], ['pause', 4, 2], ['rest', 1, 1]]);
         expect(r.table.some((l: string) => /^S-x\s+1\s+5/.test(l))).toBe(true);
+        expect(r.table.some((l: string) => /^chapter\s+steps\s+step s\s+launch/.test(l))).toBe(true);
         expect(r.table.some((l: string) => /pause\s+2000/.test(l))).toBe(true);
         expect(r.md).toMatch(/\| S-x \| 1 \| 5 \| 4 \| 1 \| launch 12, mark 1 \|/);
     });

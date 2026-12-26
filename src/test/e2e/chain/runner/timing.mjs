@@ -172,7 +172,7 @@ export function topSinks(timing, count = 15) {
 }
 
 const pad = (s, n) => String(s).padEnd(n);
-const num = (v, n = 7) => String(v === undefined ? '' : Math.round(v)).padStart(n);
+const num = (v, n = 7) => String(typeof v === 'number' ? Math.round(v) : v ?? '').padStart(n);
 const totals = rows => {
     const total = { chapter: 'all', steps: 0, stepSeconds: 0, kinds: {}, rest: 0, runner: {} };
     for (const r of rows) {
