@@ -33,6 +33,11 @@ export class StartupState {
     private batch: { timer: ReturnType<typeof setTimeout>; done: Promise<void> } | undefined;
     /** The rewrites run one after the other: they write the same files */
     private running: Promise<void> = Promise.resolve();
+    /**
+     * The rewrite queued behind the running one, not started yet: later bursts join it (their reasons added) instead of queueing
+     * one rewrite each. macOS reports a change in several bursts more than `delayMs` apart; each wrote launch.json once more
+     */
+    private queued: { reasons: string[]; done: Promise<void> } | undefined;
     private fileTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(private readonly options: StartupStateOptions) {
@@ -104,9 +109,18 @@ export class StartupState {
                 const reasons = this.reasons;
                 this.reasons = [];
                 this.batch = undefined;
-                const run = this.running.then(() => this.run(reasons));
-                this.running = run;
-                return run;
+                if (this.queued) {
+                    this.queued.reasons.push(...reasons);
+                    return this.queued.done;
+                }
+                const queued: { reasons: string[]; done: Promise<void> } = { reasons, done: Promise.resolve() };
+                queued.done = this.running.then(() => {
+                    this.queued = undefined;
+                    return this.run(queued.reasons);
+                });
+                this.queued = queued;
+                this.running = queued.done;
+                return queued.done;
             });
             this.batch = { timer: setTimeout(start, this.delayMs), done };
         }

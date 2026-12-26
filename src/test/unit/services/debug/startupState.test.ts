@@ -159,6 +159,28 @@ describe('StartupState', () => {
             expect(most).toBe(1);
         });
 
+        it('bursts that come while a rewrite runs wait as one: a single rewrite after it, not one per burst (macOS reports a change in several bursts)', async () => {
+            let release!: () => void;
+            state.useRewrite(async () => {
+                rewrites++;
+                if (rewrites === 1) {
+                    await new Promise<void>(resolve => { release = resolve; });
+                }
+            });
+            const first = state.invalidate('one');
+            await vi.advanceTimersByTimeAsync(100);
+            const waiting = [];
+            for (const reason of ['two', 'three', 'four']) {
+                waiting.push(state.invalidate(reason));
+                await vi.advanceTimersByTimeAsync(150);
+            }
+            expect(rewrites).toBe(1);
+            release();
+            await first;
+            await Promise.all(waiting);
+            expect(rewrites).toBe(2);
+        });
+
         it('a failed rewrite still reads the files and fires, and the next invalidation runs', async () => {
             state.useRewrite(async () => { rewrites++; throw new Error('MSBuild failed'); });
             const done = state.invalidate('configuration');
