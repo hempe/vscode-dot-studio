@@ -167,8 +167,9 @@ async function notification(ctx, pattern, seconds = 40) {
     const item = win.locator('.notifications-center .notification-list-item').filter({ hasText: pattern }).first();
     return await item.waitFor({ timeout: 3000 }).then(() => item, () => undefined);
 }
-/** Whether no such notification came within the seconds (toasts watched, then the notification center) */
-async function notAsked(ctx, pattern, seconds = 15) {
+/** Whether no such notification came within the seconds (toasts watched, then the notification center). 8 s: where the extension
+ *  asks, the question came within 2 s of the reload or build that brings it (S-feeds.14-20, 2026-12-26; it was 15 s, 90 s a run) */
+async function notAsked(ctx, pattern, seconds = 8) {
     const { win, L } = ctx;
     if (await L.waitForToast(win, pattern, seconds)) return false;
     await L.runCommand(win, 'Notifications: Show Notifications');
@@ -266,7 +267,8 @@ const OFFERS_AND_ICONS = [
             if (failed) await press(failed, 'Not Now');
             await L.runCommand(win, 'Notifications: Clear All Notifications');
             await L.contextMenu(win, tree, 'Feeds', ['Build']);
-            ctx.record('a-second-failed-build-does-not-ask-again', await notAsked(ctx, FAILED, 60));
+            // (the first failed build asked within 2 s of Build; 20 s for the second, it was 60)
+            ctx.record('a-second-failed-build-does-not-ask-again', await notAsked(ctx, FAILED, 20));
         },
         expect: recorded(['opening-the-solution-asks-to-move-nuget-nuget-config', 'not-now-moves-nothing', 'before-the-move-installed-lists-secret-lib', 'updates-offers-secret-lib-2-0-0',
             'browse-lists-the-feed-and-finds-secret-lib-on-it', 'the-feed-got-the-credentials-of-that-file', 'a-failed-build-asks-to-move-it', 'a-second-failed-build-does-not-ask-again']),

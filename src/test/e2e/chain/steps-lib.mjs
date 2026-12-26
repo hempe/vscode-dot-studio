@@ -74,8 +74,11 @@ export async function fresh(ctx) {
     if (await win.locator('.tabs-container .tab').count() > 0) {
         // a palette command: the focus out of a webview first (unstick)
         await unstick(ctx);
+        // the Save question comes only for an editor with unsaved changes (waited for every time, it made each fresh() 2 s longer:
+        // 36 s of the nuget lane)
+        const dirty = await win.locator('.tabs-container .tab.dirty').count().catch(() => 1);
         await L.runCommand(win, 'View: Close All Editors');
-        const save = await L.modal(win, 2);
+        const save = dirty ? await L.modal(win, 2) : undefined;
         if (save) await save.press(save.buttons.find(b => /Don't Save/i.test(b)) ?? save.buttons.at(-1));
         await ctx.waitFor(async () => await win.locator('.tabs-container .tab').count() === 0, 10, 200);
     }
