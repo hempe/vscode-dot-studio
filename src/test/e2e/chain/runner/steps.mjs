@@ -22,6 +22,8 @@ import { addKnownIssue, addNotApplicable, addRecord, earlyRecord, recordOf, unde
  *   hold(s)         a pause for the viewer of a GIF or the tour video (a result to read): its full time while one is recorded, nothing
  *                   otherwise
  *   cue(name)       marks this moment of the tour video's clip (tour-video.mjs `to`: the clip ends there); nothing otherwise
+ *   pause(ms, why)  a deliberate pause (nothing to wait for), measured as such; never followed by a single assertion
+ *   phase(kind, fn) a part of the step measured as reload, csharp, dotnet or launch (runner/timing.mjs)
  *   record(slug, ok, detail)  an assertion recorded from inside `run` (`<step>/<slug>`, declared with steps-lib.mjs recorded([...]));
  *                   recorded again (a loop), it passes only when every record passed
  *   notApplicable(slug, reason)  the slug does not apply in this run (the old check asserted it only under a condition that does not
@@ -63,6 +65,9 @@ export function makeContext(session, guardState, state, { step, chapter, capture
             }
         }, { timeout: seconds * 1000, what: 'ctx.waitFor' })),
         file: (path, expected, seconds = 30) => timed(timing.phase('poll', () => L.waitForFileContent(at(path), expected, { seconds }), { timeout: seconds * 1000, what: 'ctx.file' }, r => !!r?.ok)),
+        /** a deliberate pause (nothing to wait for), with why: measured and listed by its call site (raw waitForTimeout in chain
+         *  code is held at its baseline, chainWaits.test.ts) */
+        pause: (ms, why) => timing.phase('pause', () => new Promise(resolve => setTimeout(resolve, ms)), { ms, what: why }),
         /** a part of the step measured as `kind` (runner/timing.mjs: reload, csharp, dotnet, launch) */
         phase: (kind, fn, detail) => timing.phase(kind, fn, detail),
         pose: options => pose(ctx, options),

@@ -17,7 +17,7 @@
 //   CHAIN_SCENARIO_DIR      another folder with scenario/ and side/ (default this one)
 //   UNTIL=4.7               stop after that step (passed or not; no checkpoint of its chapter is saved): work on one step
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const L = await import('../lib.mjs');
@@ -35,9 +35,21 @@ const { captureMode, captureLine } = await import('./runner/capture-rules.mjs');
 const { videoMode, videoChapters, tourProblems } = await import('./runner/video-rules.mjs');
 const { TourVideo } = await import('./runner/video.mjs');
 const { TOUR_VIDEO } = await import('./tour-video.mjs');
-const { timing, timingTable } = await import('./runner/timing.mjs');
+const { timing, timingTable, timingMarkdown } = await import('./runner/timing.mjs');
 
 const started = Date.now();
+// every line of the run's log ends with the seconds since the run started (` @123s`): a gap between two lines is time a step or the
+// runner spent without saying so. At the end, not the start: CI greps the lines by their first word (chain-lane/action.yml)
+{
+    const log = console.log.bind(console);
+    console.log = (...args) => {
+        const text = args.map(a => (typeof a === 'string' ? a : String(a))).join(' ');
+        if (!text.trim()) return log(text);
+        const at = ` @${Math.round((Date.now() - started) / 1000)}s`;
+        const nl = text.indexOf('\n');
+        log(nl < 0 ? `${text}${at}` : `${text.slice(0, nl)}${at}${text.slice(nl)}`);
+    };
+}
 const scenarioDir = process.env.CHAIN_SCENARIO_DIR ?? import.meta.dirname;
 const chapters = await loadScenario(scenarioDir);
 const byId = id => chapters.find(c => String(c.id) === String(id));
@@ -289,5 +301,9 @@ if (captures.on) {
 }
 for (const line of videoLines) console.log(line);
 for (const line of timingTable(timing)) console.log(line);
+// CI: the same in the job's summary page
+if (process.env.GITHUB_STEP_SUMMARY) {
+    try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${timingMarkdown(timing, `Where the time went (${sequence.map(s => s.chapter.id).join(', ')}; ${summary.json.seconds} s)`)}`); } catch (error) { console.log(`NOTE  no timing in the job summary: ${firstLine(error)}`); }
+}
 console.log(`summary ${join(out, 'summary.json')}`);
 process.exit(summary.exitCode || (exitCode ? 1 : 0));

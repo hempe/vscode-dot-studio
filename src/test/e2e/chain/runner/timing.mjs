@@ -1,21 +1,27 @@
-// Where a chain run's time goes (2.3 plan "features in less time", step 1): per step the seconds spent starting VS Code, resetting and
-// marking the workspace, in fixed pauses (waitForTimeout, by caller), in polling waits (by caller, and whether they ended in success or ran
-// to their deadline), waiting for the C# server, in dotnet commands, and the rest ("real work": clicks, typing, reads). Written into
-// summary.json (`timing`) and as a table at the end of the run log. No Playwright import here (the unit test loads it).
+// Where a chain run's time goes (2.3 plan "features in less time", step 1; on in every run). Per step the seconds spent starting VS Code,
+// reloading its window, in fixed pauses (waitForTimeout), in polling waits (ended in success, or ran to their limit), in the tree's quiet
+// waits (settle, expandPath), in Playwright actions (and actions that ran into their timeout, often swallowed by a `.catch`), waiting
+// for the C# server, in dotnet commands, and the rest; between steps the runner's own work (fixture, launch, mark, reset, restore).
+// summary.json gets it as `timing`, the run log a table and the top time sinks at its end (README.md, "Where the time goes"), CI's job
+// summary the same as Markdown. No Playwright import here (chainTiming.test.ts loads it).
 //
-// Exclusive time: a phase inside another (a pause inside a polling loop, a Locator.waitFor inside a lib helper) is recorded as an event
-// with the kind it is nested in, and its time is counted once, by the outermost phase. Nesting is followed per async chain
-// (AsyncLocalStorage); two waits running side by side (Promise.all) are both counted, which the steps rarely do.
+// Exclusive time: a wait inside another (a pause inside a polling loop, a locator wait inside a lib helper) is counted once, by the
+// outermost; nesting is followed per async chain (AsyncLocalStorage). Two waits side by side (Promise.all) are both counted, which the
+// steps rarely do. Events are summed per step and call site, so summary.json stays small.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { relative, sep } from 'node:path';
 
 const als = new AsyncLocalStorage();
+// the call sites need the frames up to the chapter's line (lib helpers call each other a few levels deep)
+if (Error.stackTraceLimit < 30) Error.stackTraceLimit = 30;
 const e2eRoot = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 
-/** The kinds a step's time is split into (the rest is what none of them covers) */
-export const KINDS = ['launch', 'reload', 'pause', 'poll-ok', 'poll-timeout', 'action', 'action-timeout', 'csharp', 'dotnet'];
+/** The kinds a step's time is split into (the rest is what none of them covers: node code, file reads, Playwright reads) */
+export const KINDS = ['launch', 'reload', 'pause', 'poll-ok', 'poll-timeout', 'settle', 'action', 'action-timeout', 'csharp', 'dotnet'];
 /** The kinds of the runner's own work between steps */
 export const RUNNER_KINDS = ['fixture', 'launch', 'warm', 'stop', 'mark', 'reset', 'restart', 'restore', 'checkpoint'];
+/** A locator wait or action that ran this long into its limit gets a WARN line (a swallowed wait is a hidden fixed wait) */
+export const WARN_SECONDS = 2;
 
 /** The first frames of the stack in src/test/e2e that are not this file nor the runner's wrappers: { caller, origin } */
 export function callSite(stack = new Error().stack, root = e2eRoot) {
@@ -32,9 +38,13 @@ export function callSite(stack = new Error().stack, root = e2eRoot) {
     return { caller: at(frames[0]), origin: origin ? at(origin) : at(frames[0]) };
 }
 
+const round = n => Math.round(n * 10) / 10;
+const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+
 export class Timing {
-    constructor(now = () => Date.now()) {
+    constructor(now = () => Date.now(), { warn = line => console.log(line) } = {}) {
         this.now = now;
+        this.warn = warn;
         this.steps = [];
         this.runner = [];
         this.current = undefined;
@@ -42,7 +52,7 @@ export class Timing {
 
     /** A step starts: the phases from now on are its own until stepEnd */
     stepStart(step, chapter) {
-        this.current = { step: String(step), chapter: String(chapter), started: this.now(), kinds: {}, pauses: [], polls: [], launches: [] };
+        this.current = { step: String(step), chapter: String(chapter), started: this.now(), kinds: {}, sites: new Map() };
     }
 
     /** The step is over (its budget or its end); returns its record */
@@ -52,20 +62,23 @@ export class Timing {
         this.current = undefined;
         const seconds = (this.now() - c.started) / 1000;
         const covered = Object.values(c.kinds).reduce((a, b) => a + b, 0);
-        const record = { step: c.step, chapter: c.chapter, result, seconds: round(seconds), kinds: mapValues(c.kinds, round), rest: round(Math.max(0, seconds - covered)), pauses: c.pauses, polls: c.polls, launches: c.launches, actionTimeouts: c.actionTimeouts ?? [] };
+        const sites = [...c.sites.values()].map(v => ({ ...v, s: round(v.s), max: round(v.max) })).sort((a, b) => b.s - a.s);
+        const record = { step: c.step, chapter: c.chapter, result, seconds: round(seconds), kinds: mapValues(c.kinds, round), rest: round(Math.max(0, seconds - covered)), sites };
         this.steps.push(record);
         return record;
     }
 
     /**
-     * Runs fn as a phase of `kind` (launch, reload, pause, poll, csharp, dotnet). A poll's kind becomes poll-ok or poll-timeout by `ok(result)`
-     * (default: the result is truthy). detail: { ms, timeout, what } for the event. Outside a step the phase is not counted.
+     * Runs fn as a phase of `kind` (launch, reload, pause, poll, settle, action, csharp, dotnet). A poll's kind becomes poll-ok or
+     * poll-timeout by `ok(result)` (default: truthy), an action's action-timeout when it throws. detail: { ms, timeout, what }.
+     * Outside a step nothing is counted.
      */
     async phase(kind, fn, detail = {}, ok = result => !!result) {
         const parent = als.getStore();
         const c = this.current;
-        const site = c ? callSite() : undefined;
         const t0 = this.now();
+        // the call site, taken now (the stack after the await is another); V8 formats it only when read
+        const here = c ? new Error() : undefined;
         let result;
         let threw = false;
         try {
@@ -75,21 +88,31 @@ export class Timing {
             threw = true;
             throw error;
         } finally {
-            if (c && c === this.current) {
-                const seconds = (this.now() - t0) / 1000;
-                let counted = kind;
-                if (kind === 'poll') counted = !threw && ok(result) ? 'poll-ok' : 'poll-timeout';
-                // a Playwright action (click, innerText...) that threw: it waited its whole timeout (often swallowed by a .catch)
-                if (kind === 'action') counted = threw ? 'action-timeout' : 'action';
-                if (!parent) c.kinds[counted] = (c.kinds[counted] ?? 0) + seconds;
-                // at: when it started, seconds after the step's start (the order of what a step waited for)
-                const event = { ...site, at: round((t0 - c.started) / 1000), seconds: round(seconds), ...(parent ? { inside: parent.kind } : {}), ...detail };
-                if (kind === 'pause') c.pauses.push(event);
-                else if (kind === 'poll') c.polls.push({ ...event, ok: counted === 'poll-ok' });
-                else if (kind === 'launch' || kind === 'reload') c.launches.push({ ...event, kind });
-                else if (kind === 'action') { if (threw) (c.actionTimeouts ??= []).push(event); }
-                else if (!parent) (c[kind] ??= []).push(event);
-            }
+            if (c && c === this.current) this.count(c, kind, parent, t0, detail, threw, result, ok, here);
+        }
+    }
+
+    count(c, kind, parent, t0, detail, threw, result, ok, here) {
+        const seconds = (this.now() - t0) / 1000;
+        let counted = kind;
+        if (kind === 'poll') counted = !threw && ok(result) ? 'poll-ok' : 'poll-timeout';
+        // a Playwright action (click, innerText...) that threw: it waited for its whole timeout
+        if (kind === 'action') counted = threw ? 'action-timeout' : 'action';
+        if (!parent) c.kinds[counted] = (c.kinds[counted] ?? 0) + seconds;
+        // the sites: everything but actions that went through (they are the step's own work, only summed)
+        if (counted === 'action') return;
+        const { caller, origin } = callSite(here?.stack);
+        const key = `${counted}|${origin}|${caller}|${detail.what ?? ''}|${parent?.kind ?? ''}`;
+        const site = c.sites.get(key) ?? { kind: counted, origin, caller, ...(detail.what ? { what: detail.what } : {}), ...(parent ? { inside: parent.kind } : {}), n: 0, s: 0, max: 0, at: round((t0 - c.started) / 1000) };
+        site.n++;
+        site.s += seconds;
+        site.max = Math.max(site.max, seconds);
+        const limit = detail.ms ?? detail.timeout;
+        if (limit !== undefined) site.limit = limit;
+        c.sites.set(key, site);
+        // a locator wait or an action that ran into its limit: the line says where (a `.catch(() => {})` hides it otherwise)
+        if (!parent && (counted === 'action-timeout' || (counted === 'poll-timeout' && /^locator\./.test(detail.what ?? ''))) && seconds >= WARN_SECONDS) {
+            this.warn(`WARN  ${c.step}: ${detail.what} ran into its limit${limit !== undefined ? ` (${limit} ms)` : ''} after ${round(seconds)} s at ${origin}${caller !== origin ? ` -> ${caller}` : ''}`);
         }
     }
 
@@ -101,12 +124,9 @@ export class Timing {
 
     /** summary.json's `timing` */
     json(totalSeconds) {
-        return { totalSeconds, perChapter: perChapter(this), steps: this.steps, runner: this.runner };
+        return { totalSeconds, perChapter: perChapter(this), top: topSinks(this, 15), steps: this.steps, runner: this.runner };
     }
 }
-
-const round = n => Math.round(n * 10) / 10;
-const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
 
 /** Per chapter: steps, step seconds split by kind, the runner's seconds by kind */
 export function perChapter(timing) {
@@ -129,54 +149,75 @@ export function perChapter(timing) {
     return [...out.values()].map(r => ({ ...r, stepSeconds: round(r.stepSeconds), rest: round(r.rest), kinds: mapValues(r.kinds, round), runner: mapValues(r.runner, round) }));
 }
 
-/** The fixed pauses and polls summed by caller (origin line, callee line), longest first */
-export function bySite(timing, which = 'pauses', { topLevelOnly = false } = {}) {
+/**
+ * The longest time sinks: a call site's waits of one kind summed over the run (only outermost waits: their time is the step's), the
+ * runner's work per kind and chapter, a step's rest. [{ kind, where, n, s, limit, steps }]
+ */
+export function topSinks(timing, count = 15) {
     const sums = new Map();
+    const add = (kind, where, seconds, n = 1, limit, step) => {
+        const key = `${kind}|${where}|${limit ?? ''}`;
+        const v = sums.get(key) ?? { kind, where, n: 0, s: 0, ...(limit !== undefined ? { limit } : {}), steps: [] };
+        v.n += n;
+        v.s += seconds;
+        if (step && !v.steps.includes(step)) v.steps.push(step);
+        sums.set(key, v);
+    };
     for (const s of timing.steps) {
-        for (const e of s[which]) {
-            if (topLevelOnly && e.inside) continue;
-            const key = `${e.origin} -> ${e.caller}${e.inside ? ` (inside ${e.inside})` : ''}${which === 'polls' ? (e.ok ? ' ok' : ' timeout') : ''}`;
-            const v = sums.get(key) ?? { site: key, count: 0, seconds: 0, ms: new Set(), steps: new Set() };
-            v.count++;
-            v.seconds += e.seconds;
-            if (e.ms !== undefined) v.ms.add(e.ms);
-            if (e.timeout !== undefined) v.ms.add(e.timeout);
-            v.steps.add(s.step);
-            sums.set(key, v);
-        }
+        for (const e of s.sites) if (!e.inside) add(e.kind, `${e.origin}${e.caller !== e.origin ? ` -> ${e.caller}` : ''}${e.what ? ` ${e.what}` : ''}`, e.s, e.n, e.limit, s.step);
+        if (s.rest > 0) add('rest', s.step, s.rest, 1, undefined, s.step);
     }
-    return [...sums.values()].map(v => ({ ...v, seconds: round(v.seconds), ms: [...v.ms], steps: [...v.steps] })).sort((a, b) => b.seconds - a.seconds);
+    for (const r of timing.runner) add(`runner ${r.kind}`, r.chapter, r.seconds, 1, undefined, r.step);
+    return [...sums.values()].map(v => ({ ...v, s: round(v.s) })).sort((a, b) => b.s - a.s).slice(0, count);
 }
 
 const pad = (s, n) => String(s).padEnd(n);
 const num = (v, n = 7) => String(v === undefined ? '' : Math.round(v)).padStart(n);
-
-/** The table at the end of the run log */
-export function timingTable(timing) {
-    const lines = ['', 'TIMING (seconds; step time split by kind, then the runner\'s own work between steps)'];
-    const cols = [...KINDS, 'rest'];
-    lines.push(`${pad('chapter', 24)}${num('steps', 6)}${num('step s')}${cols.map(k => num(k, k.length + 2)).join('')} | runner: ${RUNNER_KINDS.join(' ')}`);
-    const total = { steps: 0, stepSeconds: 0, kinds: {}, rest: 0, runner: {} };
-    for (const r of perChapter(timing)) {
-        lines.push(`${pad(r.chapter, 24)}${num(r.steps, 6)}${num(r.stepSeconds)}${KINDS.map(k => num(r.kinds[k] ?? 0, k.length + 2)).join('')}${num(r.rest, 6)} | ${RUNNER_KINDS.map(k => `${k} ${Math.round(r.runner[k] ?? 0)}`).join(' ')}`);
+const totals = rows => {
+    const total = { chapter: 'all', steps: 0, stepSeconds: 0, kinds: {}, rest: 0, runner: {} };
+    for (const r of rows) {
         total.steps += r.steps; total.stepSeconds += r.stepSeconds; total.rest += r.rest;
         for (const [k, v] of Object.entries(r.kinds)) total.kinds[k] = (total.kinds[k] ?? 0) + v;
         for (const [k, v] of Object.entries(r.runner)) total.runner[k] = (total.runner[k] ?? 0) + v;
     }
-    lines.push(`${pad('all', 24)}${num(total.steps, 6)}${num(total.stepSeconds)}${KINDS.map(k => num(total.kinds[k] ?? 0, k.length + 2)).join('')}${num(total.rest, 6)} | ${RUNNER_KINDS.map(k => `${k} ${Math.round(total.runner[k] ?? 0)}`).join(' ')}`);
-    lines.push('', 'TIMING fixed pauses by caller (top 15, seconds, count, ms)');
-    for (const v of bySite(timing, 'pauses').slice(0, 15)) lines.push(`${num(v.seconds, 6)} ${num(v.count, 4)}x ${pad(v.ms.join('/'), 12)} ${v.site}`);
-    lines.push('', 'TIMING polling waits by caller (top 15, seconds, count, timeouts ms)');
-    for (const v of bySite(timing, 'polls', { topLevelOnly: true }).slice(0, 15)) lines.push(`${num(v.seconds, 6)} ${num(v.count, 4)}x ${pad(v.ms.join('/'), 12)} ${v.site}`);
+    return total;
+};
+
+/** The table at the end of the run log: per chapter (and all) the step seconds by kind and the runner's work, then the top sinks */
+export function timingTable(timing, count = 15) {
+    const rows = perChapter(timing);
+    const lines = ['', 'TIMING seconds per chapter: step time by kind (rest: none of them), then the runner\'s own work between steps'];
+    lines.push(`${pad('chapter', 24)}${num('steps', 6)}${num('step s')}${[...KINDS, 'rest'].map(k => num(k, k.length + 2)).join('')} | runner`);
+    for (const r of [...rows, totals(rows)]) {
+        const runner = RUNNER_KINDS.filter(k => r.runner[k]).map(k => `${k} ${Math.round(r.runner[k])}`).join(', ');
+        lines.push(`${pad(r.chapter, 24)}${num(r.steps, 6)}${num(r.stepSeconds)}${KINDS.map(k => num(r.kinds[k] ?? 0, k.length + 2)).join('')}${num(r.rest, 6)} | ${runner}`);
+    }
+    lines.push('', `TIMING top ${count} time sinks (seconds, count, kind, limit ms, where: chapter line -> callee, steps)`);
+    for (const v of topSinks(timing, count)) lines.push(`${num(v.s, 6)} ${num(v.n, 4)}x ${pad(v.kind, 15)} ${pad(v.limit ?? '', 7)} ${v.where}  ${v.steps.slice(0, 6).join(',')}${v.steps.length > 6 ? ',...' : ''}`);
     return lines;
+}
+
+/** The same as Markdown (CI's job summary, $GITHUB_STEP_SUMMARY) */
+export function timingMarkdown(timing, title = 'Where the time went', count = 15) {
+    const rows = perChapter(timing);
+    const all = totals(rows);
+    const cols = KINDS.filter(k => all.kinds[k]);
+    const lines = [`### ${title}`, '', `| chapter | steps | step s | ${cols.join(' | ')} | rest | runner |`, `|---|---:|---:|${cols.map(() => '---:|').join('')}---:|---|`];
+    for (const r of [...rows, all]) {
+        lines.push(`| ${r.chapter} | ${r.steps} | ${Math.round(r.stepSeconds)} | ${cols.map(k => Math.round(r.kinds[k] ?? 0)).join(' | ')} | ${Math.round(r.rest)} | ${RUNNER_KINDS.filter(k => r.runner[k]).map(k => `${k} ${Math.round(r.runner[k])}`).join(', ')} |`);
+    }
+    lines.push('', '| s | count | kind | limit ms | where | steps |', '|---:|---:|---|---:|---|---|');
+    for (const v of topSinks(timing, count)) lines.push(`| ${Math.round(v.s)} | ${v.n} | ${v.kind} | ${v.limit ?? ''} | \`${v.where.replace(/\|/g, '/')}\` | ${v.steps.slice(0, 6).join(', ')} |`);
+    return `${lines.join('\n')}\n`;
 }
 
 /** The run's one Timing (run.mjs, steps.mjs and the Playwright patch share it) */
 export const timing = new Timing();
 
 /**
- * Patches Playwright's Page/Frame.waitForTimeout (a fixed pause) and Locator.waitFor (a polling wait) once, from a window of the run:
- * every caller of the chain, lib.mjs and the helpers is measured without a change to them.
+ * Patches Playwright's Page/Frame.waitForTimeout (a fixed pause), Locator.waitFor (a polling wait) and a locator's actions and reads
+ * (they wait for their element up to their timeout, 30 s by default) once, from a window of the run: every caller of the chain,
+ * lib.mjs and the helpers is measured without a change to them.
  */
 export function instrumentPlaywright(win, t = timing) {
     const patch = (proto, name, wrap) => {
@@ -187,37 +228,46 @@ export function instrumentPlaywright(win, t = timing) {
         proto[`__timed_${name}`] = true;
     };
     const pause = original => function (ms) {
-        if (als.getStore()?.kind === 'pause') return original.call(this, ms);
+        if (als.getStore()?.kind === 'pause' || !t.current) return original.call(this, ms);
         return t.phase('pause', () => original.call(this, ms), { ms });
     };
     patch(Object.getPrototypeOf(win), 'waitForTimeout', pause);
     patch(Object.getPrototypeOf(win.mainFrame()), 'waitForTimeout', pause);
-    // a locator's actions and reads wait for their element up to their timeout (30 s by default): measured, and recorded when they
-    // throw (a `.innerText().catch(() => '')` on an element that is not there is a hidden 30 s wait)
+    const locator = Object.getPrototypeOf(win.locator('body'));
     for (const name of ['click', 'dblclick', 'hover', 'fill', 'press', 'type', 'check', 'innerText', 'textContent', 'getAttribute', 'inputValue', 'boundingBox', 'evaluate', 'evaluateAll', 'allInnerTexts', 'allTextContents', 'isChecked', 'selectOption', 'focus', 'scrollIntoViewIfNeeded']) {
-        patch(Object.getPrototypeOf(win.locator('body')), name, original => function (...args) {
-            if (als.getStore()) return original.apply(this, args);
+        patch(locator, name, original => function (...args) {
+            // inside another wait (its time is that one's) or outside a step: as it was
+            if (als.getStore() || !t.current) return original.apply(this, args);
             const timeout = args.find(a => a && typeof a === 'object' && 'timeout' in a)?.timeout;
-            return t.phase('action', () => original.apply(this, args), { what: `locator.${name}`, ...(timeout !== undefined ? { timeout } : {}) });
+            return t.phase('action', () => original.apply(this, args), { what: `locator.${name}`, timeout: timeout ?? 30000 });
         });
     }
-    patch(Object.getPrototypeOf(win.locator('body')), 'waitFor', original => function (options) {
-        return t.phase('poll', () => original.call(this, options).then(() => true), { timeout: options?.timeout, what: `locator.waitFor ${options?.state ?? 'visible'}` });
+    patch(locator, 'waitFor', original => function (options) {
+        if (!t.current) return original.call(this, options);
+        return t.phase('poll', () => original.call(this, options).then(() => true), { what: `locator.waitFor ${options?.state ?? 'visible'}`, timeout: options?.timeout ?? 30000 });
     });
 }
 
 /** ctx.L for a step: lib.mjs with its starts and its waiting helpers measured (the helpers and chapters reach lib through ctx.L) */
 export function timedLib(L, t = timing) {
-    const polls = ['waitForToast', 'waitForNotification', 'findFrame', 'settle', 'modal', 'quickInput', 'pickQuick', 'waitForInputPrompt', 'openSolutionExplorer', 'waitForFileContent', 'answerInput', 'answerInputBox', 'answerFileDialog'];
-    // settle and pickQuick end without a value that says whether they waited in vain: counted as a success unless they throw
-    const okAlways = new Set(['settle', 'pickQuick', 'answerInput', 'answerInputBox', 'answerFileDialog']);
+    const polls = ['waitForToast', 'waitForNotification', 'findFrame', 'modal', 'quickInput', 'quickItems', 'pickQuick', 'waitForInputPrompt', 'openSolutionExplorer', 'waitForFileContent', 'answerInput', 'answerInputBox', 'answerFileDialog'];
+    // they end without a value that says whether they waited in vain: a success unless they throw
+    const okAlways = new Set(['pickQuick', 'answerInput', 'answerInputBox', 'answerFileDialog']);
+    const quiet = ['settle', 'expandPath'];
     const launches = ['launch', 'installExtension', 'displayLanguage', 'chinese'];
     const wrapped = { ...L };
+    // the helpers' limit is their last numeric argument, in seconds (waitForToast(win, pattern, 8)); quickItems' default 15 s
+    const limit = (name, args) => {
+        const n = [...args].reverse().find(a => typeof a === 'number');
+        return n === undefined ? (name === 'quickItems' || name === 'quickInput' ? 15000 : undefined) : n * 1000;
+    };
     for (const name of polls) {
         if (typeof L[name] !== 'function') continue;
-        // the helpers' limit is their last numeric argument, in seconds (waitForToast(win, pattern, 8))
-        const limit = args => { const n = [...args].reverse().find(a => typeof a === 'number'); return n === undefined ? undefined : (name === 'settle' ? n : n * 1000); };
-        wrapped[name] = (...args) => t.phase('poll', () => L[name](...args), { what: name, timeout: limit(args) },result => okAlways.has(name) || (name === 'waitForFileContent' ? !!result?.ok : !!result));
+        const ok = result => okAlways.has(name) || (name === 'waitForFileContent' ? !!result?.ok : name === 'quickItems' ? result?.length > 0 : !!result);
+        wrapped[name] = (...args) => t.phase('poll', () => L[name](...args), { what: name, timeout: limit(name, args) }, ok);
+    }
+    for (const name of quiet) {
+        if (typeof L[name] === 'function') wrapped[name] = (...args) => t.phase('settle', () => L[name](...args), { what: name });
     }
     for (const name of launches) {
         if (typeof L[name] === 'function') wrapped[name] = (...args) => t.phase('launch', () => L[name](...args), { what: name });
