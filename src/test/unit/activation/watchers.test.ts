@@ -126,6 +126,25 @@ describe('solution and project files', () => {
         await done;
         expect(deps.refreshTree).toHaveBeenCalledTimes(1);
     });
+
+    // Configure Startup Projects... writes the profile into App.slnLaunch.user; the ".user" files the watcher skips (leftovers by
+    // their extension) hid its deletion, and F5 kept starting the deleted profile's projects (Visual Studio goes back to the single
+    // startup project)
+    it.each(['created', 'changed', 'deleted'] as const)('the per-user startup profiles (.slnLaunch.user) %s: the startup state follows', changeType => {
+        const deps = fakeDeps();
+        solutionOrProjectFileChanged(uri('/repo/App.slnLaunch.user'), changeType, deps);
+        expect(deps.startupProfilesChanged).toHaveBeenCalledWith('/repo/App.slnLaunch.user');
+        // not a solution or project file
+        expect(deps.solutionFileChanged).not.toHaveBeenCalled();
+        expect(deps.testProjectFilesChanged).not.toHaveBeenCalled();
+    });
+
+    it('another .user file next to the solution is still skipped', () => {
+        const deps = fakeDeps();
+        solutionOrProjectFileChanged(uri('/repo/App.sln.user'), 'changed', deps);
+        expect(deps.startupProfilesChanged).not.toHaveBeenCalled();
+        expect(deps.solutionFileChanged).not.toHaveBeenCalled();
+    });
 });
 
 describe('registerWatchers', () => {

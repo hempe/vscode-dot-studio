@@ -40,15 +40,24 @@ export interface WatcherDeps {
     reevaluateAllProjects(): Promise<unknown>;
 }
 
+/** The startup profiles of a solution (Visual Studio's multi-project launch profiles) */
+const STARTUP_PROFILES_FILE = /\.slnLaunch(\.user)?$/i;
+
 /** A solution or project file was created, changed or deleted */
 export function solutionOrProjectFileChanged(uri: vscode.Uri, changeType: FileChange, deps: WatcherDeps): void {
-    if (isExcludedProjectFile(uri.fsPath, deps.rootOf(uri.fsPath))) {
+    const filePath = uri.fsPath;
+    // The solution watcher (**/*.sln*, any case) also sees the startup profiles (.slnLaunch, .slnLaunch.user). The .user one ends in
+    // an extension skipped below (leftovers), yet Configure Startup Projects... writes there: its deletion goes back to the single
+    // startup project, as in Visual Studio
+    if (STARTUP_PROFILES_FILE.test(filePath)) {
+        log.debug(`Startup profiles ${changeType}: ${path.basename(filePath)}`);
+        void deps.startupProfilesChanged(filePath).then(changed => changed && deps.refreshTree());
         return;
     }
-    const filePath = uri.fsPath;
+    if (isExcludedProjectFile(filePath, deps.rootOf(filePath))) {
+        return;
+    }
     log.debug(`File ${changeType}: ${filePath.split('/').pop() || ''}`);
-    // The solution watcher (**/*.sln*, any case) also sees the startup profiles (.slnLaunch, .slnLaunch.user)
-    void deps.startupProfilesChanged(filePath).then(changed => changed && deps.refreshTree());
     // A solution or project file that appears turns the .NET features on (a solution created into an open folder)
     if (changeType === 'created') {
         void deps.updateDotnetContext();
