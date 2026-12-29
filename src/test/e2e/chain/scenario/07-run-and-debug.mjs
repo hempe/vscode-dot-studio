@@ -16,7 +16,7 @@
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { collapseAll, csharpSettled, fresh, json, quickOpen, runIn, debugOutput, sampleText, unstick } from '../steps-lib.mjs';
+import { collapseAll, csharpSettled, fresh, json, quickOpen, recorded, runIn, debugOutput, sampleText, unstick } from '../steps-lib.mjs';
 import { browserEnv, browserStandIn } from '../helpers/p8.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
@@ -317,13 +317,16 @@ export default {
                 await fresh(ctx);
                 rmSync(ctx.at('Contoso.slnLaunch.user'), { force: true });
                 rmSync(ctx.at('Contoso.slnLaunch'), { force: true });
-                // without the profile the extension goes back to the single project and writes launch.json: then the sample's
-                await ctx.waitFor(() => !/"compounds"\s*:\s*\[\s*\{/.test(read(ctx, '.vscode/launch.json')), 30);
-                await ctx.waitFor(async () => await startupText(ctx) === 'Shop.Web: http', 30);
+                // without the profile the extension goes back to the single project (as Visual Studio does) and writes launch.json
+                // without the compound; the status bar says Shop.Web again. Then the sample's files go back
+                const back = await ctx.waitFor(() => !/"compounds"\s*:\s*\[\s*\{/.test(read(ctx, '.vscode/launch.json')), 30);
+                ctx.record('profile-gone-single-again', back, read(ctx, '.vscode/launch.json'));
+                const status = back && await ctx.waitFor(async () => await startupText(ctx) === 'Shop.Web: http', 15);
+                ctx.record('status-bar-single-again', status, await startupText(ctx));
                 writeFileSync(ctx.at('.vscode/launch.json'), sampleFile(ctx, '.vscode/launch.json'));
                 writeFileSync(ctx.at('.vscode/tasks.json'), sampleFile(ctx, '.vscode/tasks.json'));
             },
-            expect: [{
+            expect: [...recorded(['profile-gone-single-again', 'status-bar-single-again']), {
                 id: '7.8/sample-again',
                 check: async ctx => {
                     const same = () => read(ctx, '.vscode/launch.json') === sampleFile(ctx, '.vscode/launch.json') && read(ctx, '.vscode/tasks.json') === sampleFile(ctx, '.vscode/tasks.json');
