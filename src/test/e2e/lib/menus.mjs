@@ -43,7 +43,18 @@ async function pickMenuItems(win, path) {
                 for (let j = 0; j < 20 && await menus.count() < i + 2; j++) await win.waitForTimeout(150);
             }
         }
-        if (i === path.length - 1) {
+        if (i === path.length - 1 && i > 0) {
+            // In a submenu a click right after it opened is ignored too (2026-12-29: Add > New Item... highlighted, the click did nothing):
+            // the hover has focused the item, Enter runs it; a click only when the menu is still open a second later (past the time a
+            // new menu ignores clicks)
+            await win.keyboard.press('Enter');
+            const menu = win.locator('.context-view .monaco-menu:visible').first();
+            const stillOpen = await menu.waitFor({ state: 'hidden', timeout: 1000 }).then(() => false, () => true);
+            if (stillOpen && await item.isVisible().catch(() => false)) {
+                const box = await item.boundingBox();
+                if (box) await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+            }
+        } else if (i === path.length - 1) {
             const box = await item.boundingBox();
             await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
         }

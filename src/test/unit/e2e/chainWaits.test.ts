@@ -21,7 +21,8 @@ const e2e = resolve(__dirname, '../../e2e');
 const baselineFile = join(__dirname, 'chainWaits.baseline.json');
 
 const PAUSE = /\.waitForTimeout\(/g;
-const SWALLOWED = /\.waitFor\([^\n]*?\)\.catch\(\s*\(\)\s*=>\s*(?:\{\s*\}|undefined|null|false)\s*\)/g;
+// the waitFor's own parentheses (one level of nesting: `{ timeout: f(x) }`), then the catch that drops its failure
+const SWALLOWED = /\.waitFor\((?:[^()\n]|\([^()\n]*\))*\)\.catch\(\s*\(\)\s*=>\s*(?:\{\s*\}|undefined|null|false)\s*\)/g;
 
 /** The raw pauses and swallowed waits in a file's code (comments left out) */
 export function waitCounts(source: string): { pauses: number; swallowed: number } {
@@ -56,6 +57,7 @@ describe('chain waits stay measurable', () => {
             'await row.waitFor({ timeout: 3000 }).catch(() => undefined);',
             'if (await hint.waitFor({ timeout: 5000 }).then(() => true, () => false)) return;',
             'await ctx.pause(800, \'the cut reaches the extension\');',
+            'const open = await menu.waitFor({ timeout: 1000 }).then(() => false, () => true) && await item.isVisible().catch(() => false);',
         ].join('\n'))).toEqual({ pauses: 1, swallowed: 2 });
     });
 
