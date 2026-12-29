@@ -36,7 +36,7 @@ afterEach(() => {
 
 /** A build that started at BUILD_START and succeeded */
 const built = async (target = app, projects?: string[]): Promise<Stamp> => {
-    const stamp = await recordStamp(await scan(target, projects), BUILD_START);
+    const stamp = await recordStamp(await scan(target, projects), BUILD_START, BUILD_START);
     expect(stamp).toBeDefined();
     return stamp as Stamp;
 };
@@ -72,7 +72,7 @@ describe('verdict', () => {
     test('a file saved while the build ran: the next build runs (the inputs were read before it started)', async () => {
         const before = await scan(app);
         touch(path.join(root, 'App/Program.cs'), BUILD_START / 1000 + 3);
-        const stamp = await recordStamp(before, BUILD_START);
+        const stamp = await recordStamp(before, BUILD_START, BUILD_START);
         expect(verdict(stamp, await scan(app))).toMatchObject({ upToDate: false });
     });
 
@@ -85,6 +85,18 @@ describe('verdict', () => {
         expect(verdict(stamp, await scan(app)).lines[0]).toBe(`App is not up to date: ${path.join('obj', 'project.assets.json')} changed`);
     });
 
+    test('the restore the build ran itself (it wrote obj/project.assets.json and a nuget.g.props): the next build is up to date', async () => {
+        const before = await scan(app);
+        // dotnet build restores first: on Windows CI the restore of the command line before was not a no-op for the build (run 52580225804)
+        touch(write('App/obj/project.assets.json', '{"v":2}'), BUILD_START / 1000 + 2);
+        touch(write('App/obj/App.csproj.nuget.g.props', '<Project />'), BUILD_START / 1000 + 2);
+        const stamp = await recordStamp(before, BUILD_START, BUILD_START + 5000);
+        expect(verdict(stamp, await scan(app))).toEqual({ upToDate: true, lines: ['App is up to date', 'Lib is up to date'] });
+        // A restore after the build still counts
+        touch(write('App/obj/project.assets.json', '{"v":3}'), BUILD_START / 1000 + 9);
+        expect(verdict(stamp, await scan(app)).lines[0]).toBe(`App is not up to date: ${path.join('obj', 'project.assets.json')} changed`);
+    });
+
     test('an output deleted (dotnet clean) or written by another build; a log the app writes into bin does not count', async () => {
         const stamp = await built();
         write('App/bin/Debug/net8.0/logs.txt', 'started');
@@ -94,7 +106,7 @@ describe('verdict', () => {
     });
 
     test('a project the last build did not build (a reference added), another SDK installed', async () => {
-        const stamp = await recordStamp(await scan(lib), BUILD_START) as Stamp;
+        const stamp = await recordStamp(await scan(lib), BUILD_START, BUILD_START) as Stamp;
         expect(verdict(stamp, await scan(app)).lines).toEqual(['App is not up to date: it was not part of the last build', 'Lib is up to date']);
         const other = await scanBuild(lib, undefined, Promise.resolve({ ...sdk, path: '/dotnet/sdk:10.0.100,11.0.100', size: 2 }));
         expect(verdict(stamp, other).lines[0]).toBe('The installed .NET SDKs changed');
@@ -104,7 +116,7 @@ describe('verdict', () => {
         write('App/App.csproj', '<Project Sdk="Microsoft.NET.Sdk"><Import Project="$(RepoRoot)x.props" /></Project>');
         const now = await scan(app);
         expect(verdict(undefined, now)).toEqual({ upToDate: false, lines: ['No successful build with these settings is known yet', 'App cannot be checked: App.csproj imports $(RepoRoot)x.props'] });
-        expect(await recordStamp(now, BUILD_START)).toBeUndefined();
+        expect(await recordStamp(now, BUILD_START, BUILD_START)).toBeUndefined();
     });
 
     test('a solution: its projects and the solution file; a solution filter or another solution cannot be checked', async () => {

@@ -160,7 +160,7 @@ A build is up to date when the same build (same project, configuration, framewor
 - no file in the project's folder changed, was added or removed (`bin`, `obj`, `node_modules` and folders starting with `.` are left out),
 - no `Directory.Build.props`/`.targets`, `Directory.Packages.props`, `global.json` or `NuGet.config` in a folder above changed, appeared or went away,
 - no file the project imports, or an item outside its folder (`<Compile Include="..\Shared\*.cs" />`), changed,
-- the restore output (`obj/project.assets.json`) is the same,
+- the restore output (`obj/project.assets.json`) is the same as after the last build (the restore that `dotnet build` runs first does not count),
 - the output in `bin` is still what the build wrote (a `dotnet clean` or another build there counts),
 - the installed .NET SDKs are the same.
 
@@ -196,6 +196,7 @@ Right after a solution opens, the C# extension loads it and restores its NuGet p
 Visual Studio does not build while it restores, and neither does the extension (since 1.9.0):
 
 - **What waits:** F5 and Ctrl+F5, Ctrl+Shift+B, **Build**, **Rebuild** and **Restore** in the Solution Explorer, **Debug > Start New Instance** and **Start Without Debugging**.
+- **Right after the window opens:** the C# extension takes a moment to find the solution before it loads it. A build started then waits too (at most 15 seconds when it finds none).
 - **What you see:** *Waiting for the C# extension to load the solution…*, then *Waiting for the C# extension's restore…* in the status bar.
 - **When the build starts:** when the restore is done and the C# extension has loaded the projects again after it (a few seconds; at most a minute). That reload writes files in the `obj` folders, and on Windows a build running at the same time can fail.
 - **Not waiting:** click the status bar item and the build starts at once. After 5 minutes the build starts anyway.

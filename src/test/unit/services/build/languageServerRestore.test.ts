@@ -4,7 +4,7 @@ vi.mock('../../../../services/shared/dotnetPresence', () => ({ whenDotnet: () =>
 
 import { describe, expect, test, vi } from "vitest";
 
-import { DEFAULT_WAIT, isRestoreCommand, RestoreWaitDeps, ServerWatch, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
+import { DEFAULT_WAIT, isRestoreCommand, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
 
 /** A fake server and clock: `timeline(now)` says what runs at a time (ms since the start) */
 function fakeServer(timeline: (now: number) => { loading?: boolean; restoring?: boolean; logAge?: number }, options: { pid?: number; logAge?: number } = {}) {
@@ -163,6 +163,41 @@ describe('ServerWatch', () => {
         new ServerWatch('linux', query).attach(api as never);
         fire(1);
         expect(query).not.toHaveBeenCalled();
+    });
+
+    test('a server that started and has not opened the solution yet counts as loading (a build right after the window opened ran beside its load and restore, S-odd-paths.10)', () => {
+        let now = 0;
+        const { api, fire } = fakeApi(42);
+        const watch = new ServerWatch('linux', () => Promise.resolve([]), () => now);
+        watch.attach(api as never);
+        expect(watch.deps().loading()).toBe(false);
+        fire(1);
+        expect(watch.deps().loading()).toBe(true);
+        now = STARTING_MAX_MS - 1;
+        expect(watch.deps().loading()).toBe(true);
+        fire(2);
+        expect(watch.deps().loading()).toBe(true);
+        fire(3);
+        expect(watch.deps().loading()).toBe(false);
+    });
+
+    test('a server that never opens a solution (none found, or turned off) holds builds only STARTING_MAX_MS', () => {
+        let now = 1000;
+        const { api, fire } = fakeApi(42);
+        const watch = new ServerWatch('linux', () => Promise.resolve([]), () => now);
+        watch.attach(api as never);
+        fire(1);
+        now = 1000 + STARTING_MAX_MS;
+        expect(watch.deps().loading()).toBe(false);
+    });
+
+    test('a stopped server is not loading', () => {
+        const { api, fire } = fakeApi(42);
+        const watch = new ServerWatch('linux', () => Promise.resolve([]), () => 0);
+        watch.attach(api as never);
+        fire(1);
+        fire(0);
+        expect(watch.deps().loading()).toBe(false);
     });
 
     test('the wait uses the same process query', async () => {
