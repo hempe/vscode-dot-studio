@@ -2,6 +2,9 @@ const env = {
     settings: {} as Record<string, unknown>,
     statusBar: [] as string[],
     ranTasks: [] as unknown[],
+    /** What the C# extension's restore does while a build waits for it (none: the build does not wait) */
+    restore: undefined as (() => void) | undefined,
+    restoreListeners: new Set<() => void>(),
 };
 
 vi.mock('vscode', () => ({
@@ -18,6 +21,21 @@ vi.mock('../../../../../services/build/runTask', () => ({
     runTask: async (task: unknown) => {
         env.ranTasks.push(task);
         return 0;
+    },
+}));
+
+vi.mock('../../../../../services/build/languageServerRestore', () => ({
+    onDidWaitForRestore: (listener: () => void) => {
+        env.restoreListeners.add(listener);
+        return { dispose: () => env.restoreListeners.delete(listener) };
+    },
+    waitForLanguageServerRestore: async () => {
+        if (!env.restore) {
+            return 'none';
+        }
+        env.restore();
+        env.restoreListeners.forEach(listener => listener());
+        return 'waited';
     },
 }));
 
@@ -73,9 +91,11 @@ beforeEach(() => {
     env.settings = {};
     env.statusBar = [];
     env.ranTasks = [];
+    env.restore = undefined;
     check = new FastUpToDate(memento());
 });
 afterEach(() => {
+    check.dispose();
     fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -173,5 +193,29 @@ describe('Build (a task of the extension)', () => {
         await check.taskEnded(rebuild, 0);
         expect(await check.skip(rebuild)).toBe(false);
         expect(await check.skip({ ...buildTask(), execution: { process: 'dotnet', args: ['clean', 'App/App.csproj'], options: { cwd: root } } })).toBe(false);
+    });
+
+    test('a restore of the C# extension the build waited for (it rewrote obj/project.assets.json): the next Build is skipped', async () => {
+        const assets = write('App/obj/project.assets.json', '{}');
+        check.taskStarted(buildTask());
+        await check.taskEnded(buildTask(), 0);
+        const later = (Date.now() + 10_000) / 1000;
+        fs.utimesSync(path.join(root, 'App/Program.cs'), later, later);
+        // The check reads the inputs, then the build waits while the C# extension restores and writes the assets file
+        env.restore = () => {
+            const restored = (Date.now() + 20_000) / 1000;
+            fs.utimesSync(assets, restored, restored);
+        };
+        const runs = async () => {
+            await check.runBuild(buildTask());
+            check.taskStarted(buildTask());
+            await check.taskEnded(buildTask(), 0);
+        };
+        await runs();
+        expect(env.ranTasks).toHaveLength(1);
+        env.restore = undefined;
+        await check.runBuild(buildTask());
+        expect(env.ranTasks).toHaveLength(1);
+        expect(env.statusBar).toEqual(['Build skipped: App is up to date']);
     });
 });
