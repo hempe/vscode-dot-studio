@@ -69,10 +69,13 @@ export async function snapshot({ session, ws }) {
         processes: session.processes(),
         home: hashTree(home),
         homeCopy: existsSync(homeCopy) ? homeCopy : undefined,
-        extensions: readdirSync(join(ws.work, 'extensions')).sort().join('|'),
+        extensions: extensionDirs(ws),
         state: await states(ws),
     };
 }
+
+/** The extension folders (VS Code writes extensions.json and .obsolete there after the start: files are left out) */
+const extensionDirs = ws => readdirSync(join(ws.work, 'extensions'), { withFileTypes: true }).filter(e => e.isDirectory() || e.isSymbolicLink()).map(e => e.name).sort().join('|');
 
 const diffKeys = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]);
 
@@ -84,7 +87,7 @@ export async function warmStart({ session, ws, base, reload, L, C, chapter }) {
     if (!base) return 'no snapshot of the start';
     const app = session.app;
     if (app.windows().length > 1) return `${app.windows().length} windows open`;
-    if (readdirSync(join(ws.work, 'extensions')).sort().join('|') !== base.extensions) return 'the extensions folder changed';
+    if (extensionDirs(ws) !== base.extensions) return 'the extensions folder changed';
     const now = await states(ws);
     const leaks = [
         ...diffKeys(base.state.workspace, now.workspace).map(k => `workspaceState ${k}`),
