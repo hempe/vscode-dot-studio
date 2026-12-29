@@ -82,6 +82,9 @@ export class Timing {
         const t0 = this.now();
         // the call site, taken now (the stack after the await is another); V8 formats it only when read
         const here = c ? new Error() : undefined;
+        // CHAIN_SHOT_SLOW=<s>: a screenshot of what the window shows while an outermost wait is still running after s seconds
+        const shot = c && !parent && this.onSlow && this.slowAfter && kind !== 'pause'
+            ? setTimeout(() => { void Promise.resolve(this.onSlow(c.step, detail.what ?? kind)).catch(() => {}); }, this.slowAfter * 1000) : undefined;
         let result;
         let threw = false;
         try {
@@ -91,6 +94,7 @@ export class Timing {
             threw = true;
             throw error;
         } finally {
+            if (shot) clearTimeout(shot);
             if (c && c === this.current) this.count(c, kind, parent, t0, detail, threw, result, ok, here);
         }
     }

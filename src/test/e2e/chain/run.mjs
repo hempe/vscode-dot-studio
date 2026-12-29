@@ -36,6 +36,15 @@ const { videoMode, videoChapters, tourProblems } = await import('./runner/video-
 const { TourVideo } = await import('./runner/video.mjs');
 const { TOUR_VIDEO } = await import('./tour-video.mjs');
 const { timing, timingTable, timingMarkdown } = await import('./runner/timing.mjs');
+// CHAIN_SHOT_SLOW=10: a screenshot (slow-<step>-<n>.png in CHAIN_OUT) of each wait still running after 10 s, to see what the window shows
+if (Number(process.env.CHAIN_SHOT_SLOW) > 0) {
+    let shots = 0;
+    timing.slowAfter = Number(process.env.CHAIN_SHOT_SLOW);
+    timing.onSlow = async (step, what) => {
+        const file = join(out, `slow-${String(step).replace(/[^\w.-]+/g, '-')}-${++shots}.png`);
+        if (await session?.screenshot(file)) console.log(`NOTE  ${step}: ${what} still waiting after ${timing.slowAfter} s, screenshot ${file}`);
+    };
+}
 
 const started = Date.now();
 // every line of the run's log ends with the seconds since the run started (` @123s`): a gap between two lines is time a step or the

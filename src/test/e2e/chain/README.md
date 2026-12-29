@@ -33,6 +33,8 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_SCENARIO_DIR` | another folder with `scenario/` and `side/` (the runner's own tests of `START=`) |
 | `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
+| `CHAIN_SHOT_SLOW=10` | a screenshot (`slow-<step>-<n>.png` in `CHAIN_OUT`) of every wait still running after that many seconds: what the window showed while a step stood still |
+| `CHAIN_WARM=1` | prototype, not for CI: a side tour from the same fixture with the same launch options as the one before reuses its VS Code (workspace reset by git, HOME put back, window reloaded; `keep`: no reload). What it cannot reset is said (`WARM-LEAK`) |
 | `UNTIL=4.7` | stop after that step (passed or not; the chapter's checkpoint is not saved): work on one step without running the rest. A step that is not in the run's chapters stops the run before it starts |
 
 On CI: `.github/workflows/chain.yml` runs it for every pull request into master and every push to master, on Linux and Windows, in
