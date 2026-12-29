@@ -67,10 +67,19 @@ export default {
                 // other versions in Shop.Worker: packages to consolidate
                 await writeWhenFree(ctx, WORKER, read(ctx, WORKER).replace('    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.11" />',
                     ['Microsoft.Extensions.Hosting" Version="10.0.11', 'Newtonsoft.Json" Version="13.0.1', 'Serilog" Version="4.1.0', 'Microsoft.AspNetCore.TestHost" Version="8.0.1'].map(p => `    <PackageReference Include="${p}" />`).join('\n')));
+                // (`dotnet add package` restores Shop.Core and then writes its .csproj; on Windows it failed (exit 1, CI 52580225804) while the
+                // C# server restored and loaded Shop.Worker and Shop.Core after the edits above and the manager's `dotnet list` read them: a
+                // failed add runs again once the C# server is quiet, up to twice, as the extension's own add does on a file in use)
                 ctx.state.added = [];
                 for (const [id, version] of PACKAGES) {
-                    const added = await runIn(ctx, 'dotnet', ['add', SHOP_CORE, 'package', id, '--version', version], { seconds: 300 });
-                    ctx.state.added.push(`${id} ${version}: ${added.code}`);
+                    const add = () => runIn(ctx, 'dotnet', ['add', SHOP_CORE, 'package', id, '--version', version], { seconds: 300 });
+                    let added = await add();
+                    for (let again = 0; again < 2 && added.code !== 0; again++) {
+                        ctx.note(`dotnet add ${id} failed (${added.code}), again: ${problems(added.out)}`);
+                        await csharpSettled(ctx, 120);
+                        added = await add();
+                    }
+                    ctx.state.added.push(`${id} ${version}: ${added.code}${added.code === 0 ? '' : ` ${problems(added.out).slice(-400)}`}`);
                 }
                 // (the extension and the C# server restore the edited projects too: a restore that ran into theirs is run again, up to twice.
                 // NU1605 always comes (Shop.Worker's Serilog 4.1.0, see 4.28/restored), so it is any other error that says the restores met:

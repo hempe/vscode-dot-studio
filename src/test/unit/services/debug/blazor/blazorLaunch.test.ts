@@ -15,7 +15,7 @@ vi.mock('vscode', () => ({
     ConfigurationTarget: { Global: 1, Workspace: 2 },
 }));
 
-import { blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, profileUrl, standaloneRunSettings } from '../../../../../services/debug/blazor/blazorLaunch';
+import { BROWSER_START_TIMEOUT_MS, blazorDebugConfiguration, ensureWasmDebuggingWithoutVsdbg, hasWasmDebuggingProxy, profileUrl, standaloneRunSettings } from '../../../../../services/debug/blazor/blazorLaunch';
 import { LaunchProfile } from '../../../../../services/debug/launch/launchProfiles';
 
 const profile = (fields: Partial<LaunchProfile> = {}): LaunchProfile => ({ name: 'http', launchBrowser: true, applicationUrl: 'http://localhost:5266', ...fields });
@@ -55,7 +55,7 @@ describe('blazorDebugConfiguration', () => {
         const config = blazorDebugConfiguration({ ...launch, projectDir, kind: 'standalone', profile: profile({ name: 'other', applicationUrl: 'http://localhost:5299' }), preLaunchTask: 'StartupPreBuild' }, brave);
         expect(config).toEqual({
             name: 'Startup', type: 'blazorwasm', request: 'launch', cwd: '${workspaceFolder}/App', url: 'http://localhost:5299',
-            browser: 'chrome', browserConfig: { runtimeExecutable: '/usr/bin/brave' }, launchSettingsProfile: 'other',
+            browser: 'chrome', browserConfig: { runtimeExecutable: '/usr/bin/brave' }, timeout: BROWSER_START_TIMEOUT_MS, launchSettingsProfile: 'other',
             dotNetConfig: { args: ['run', '--launch-profile', 'other'], preLaunchTask: 'StartupPreBuild' },
         });
     });
@@ -79,6 +79,13 @@ describe('blazorDebugConfiguration', () => {
         expect(edge).not.toHaveProperty('url');
         expect(edge.dotNetConfig).toEqual({ args: ['run'] });
         expect(blazorDebugConfiguration({ ...launch, projectDir, kind: 'standalone', profile: undefined }, { name: 'Chrome', kind: 'chrome', path: 'x' }).browser).toBe('chrome');
+    });
+
+    it('waits a minute for the browser\'s DevTools port, not the C# extension\'s 30 s (a cold Edge took 31 s on a busy machine)', () => {
+        expect(BROWSER_START_TIMEOUT_MS).toBe(60000);
+        for (const kind of ['standalone', 'hosted'] as const) {
+            expect(blazorDebugConfiguration({ ...launch, projectDir, kind, profile: undefined }, brave).timeout).toBe(60000);
+        }
     });
 });
 

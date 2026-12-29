@@ -48,6 +48,13 @@ export interface BlazorLaunch {
 }
 
 /**
+ * How long VS Code's JavaScript debugger waits for the browser's DevTools port (`timeout`; the C# extension passes 30 s when there is
+ * none). A browser started cold with the debugger's own new profile, while the app builds and starts, can take longer: Edge took 31 s on
+ * GitHub's Ubuntu runner, and F5 ended with "Could not connect to debug target ... Could not find any debuggable target" (run 52580225804)
+ */
+export const BROWSER_START_TIMEOUT_MS = 60000;
+
+/**
  * F5 on a Blazor WebAssembly app, as Visual Studio does it: the C# extension's `blazorwasm` configuration starts the app, a browser
  * through VS Code's JavaScript debugger, and the debugger of the .NET code in the browser, so breakpoints in the client's .razor and
  * .cs files hit (checked 2026-12-17 with both C# extensions and Brave; src/test/e2e/probe-blazor-wasm.mjs).
@@ -76,6 +83,7 @@ export function blazorDebugConfiguration(launch: BlazorLaunch, browser: Chromium
         ...(url && { url }),
         browser: browser.kind === 'edge' ? 'edge' : 'chrome',
         ...(browser.kind === 'other' && { browserConfig: { runtimeExecutable: browser.path } }),
+        timeout: BROWSER_START_TIMEOUT_MS,
         ...(profile && { launchSettingsProfile: profile.name }),
         ...(settings && Object.keys(settings.env).length > 0 && { env: settings.env }),
         dotNetConfig: kind === 'hosted'

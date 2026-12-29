@@ -108,11 +108,41 @@ async function start(folder, { disable = [], profile: named } = {}) {
     return { app, win };
 }
 
+/** The Solution Explorer, once VSCodium has loaded the extensions: lib's 15 s for its activity bar item were too short on the Windows
+ *  runner in the window with muhammad-sammy.csharp turned on (run 52580225804: no extension shown yet, ours and the C# one) */
+async function openTree(win) {
+    const item = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
+    const started = Date.now();
+    if (await item.waitFor({ timeout: 120000 }).then(() => true, () => false)) {
+        const seconds = Math.round((Date.now() - started) / 1000);
+        if (seconds > 10) console.log(`      the Solution Explorer's activity bar item showed after ${seconds} s`);
+    }
+    return openSolutionExplorer(win);
+}
+
+/** After a failure: what the window's logs say about extensions (Windows CI run 52580225804: a window with no extension at all, not
+ *  even ours in the activity bar), the errors and the lines about scanning, disabling or our extension; and the CLI's list */
+function diagnose() {
+    const files = [];
+    const walk = dir => {
+        for (const e of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+            const p = join(dir, e.name);
+            if (e.isDirectory()) walk(p); else if (/\.log$/.test(e.name)) files.push(p);
+        }
+    };
+    walk(join(work, `portable-${launches}`));
+    for (const file of files) {
+        const lines = readFileSync(file, 'utf8').split(/\r?\n/).filter(line => /\[error\]|scann|disabl|shinobi|extension host/i.test(line));
+        if (lines.length) console.log(`      ${relative(work, file)}:\n${lines.slice(-25).map(line => `        ${line.slice(0, 300)}`).join('\n')}`);
+    }
+    try { console.log(`      codium --list-extensions: ${codium('--list-extensions', '--show-versions').replace(/\s+/g, ' ')}`); } catch (e) { console.log(`      codium --list-extensions failed: ${e.message}`); }
+}
+
 /** Runs a part with its window; a failure gets a screenshot of that window (lib's part() only knows its own launches) */
 async function inWindow(name, folder, options, fn) {
     await part(name, async () => {
         const { app, win } = await start(folder, options);
-        try { await fn(win); } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+        try { await fn(win); } catch (e) { await screenshotFailure(win); diagnose(); throw e; } finally { await app.close(); }
     });
 }
 
@@ -137,7 +167,7 @@ await part('install', async () => {
 
 // Before the C# extension is installed: none in the extensions folder (with one installed and turned off the warning offers Show, #81)
 await inWindow('without a C# extension', prepareWorkspace({}).folder, {}, async win => {
-    const tree = await openSolutionExplorer(win);
+    const tree = await openTree(win);
     const names = await tree.locator('[data-vscode-context]').allInnerTexts();
     check('the extension activates and the Solution Explorer shows the sample', names.some(n => /Contoso/.test(n)), JSON.stringify(names.slice(0, 5)));
     const toast = await waitForToast(win, csharpPattern, 60);
@@ -207,7 +237,7 @@ profiles.profiles.https.applicationUrl = `https://localhost:${appHttpsPort};http
 writeFileSync(launchSettings, JSON.stringify(profiles, null, 2));
 execFileSync('dotnet', ['restore', 'Contoso.slnx'], { cwd: ws.folder, stdio: 'ignore' });
 await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
-    const tree = await openSolutionExplorer(win);
+    const tree = await openTree(win);
     const names = await tree.locator('[data-vscode-context]').allInnerTexts();
     check('the Solution Explorer shows the sample', names.some(n => /Contoso/.test(n)), JSON.stringify(names.slice(0, 5)));
 

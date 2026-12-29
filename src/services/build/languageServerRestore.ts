@@ -24,6 +24,14 @@ const log = logger('LanguageServerRestore');
 /** The state ProjectInitializationStarted of the C# extension's `experimental.languageServerEvents.onServerStateChange` (its ServerState
  *  enum: 0 stopped, 1 started, 2 loading the solution, 3 loaded) */
 export const SERVER_LOADING = 2;
+/** The state Started: the server runs; it opens the solution a moment later (state 2), when it finds one */
+export const SERVER_STARTED = 1;
+/**
+ * How long a started server that has not opened the solution yet counts as loading. Between Started and ProjectInitializationStarted the
+ * server looks for the solution (about 2 s on a CI runner); a build started then did not wait and ran beside the server's load and
+ * restore (NuGet: "The file ... nuget.g.props already exists", S-odd-paths.10). A server that finds no solution stays Started.
+ */
+export const STARTING_MAX_MS = 15_000;
 
 /** What the wait shows: the server still loads the solution (its restore comes after that), or restores it */
 export type WaitPhase = 'loading' | 'restoring';
@@ -33,7 +41,7 @@ export type WaitResult = 'none' | 'waited' | 'cancelled' | 'deadline';
 export interface RestoreWaitDeps {
     /** The language server's process, while it runs */
     serverPid(): number | undefined;
-    /** Whether the server is loading the solution (state ProjectInitializationStarted and not complete yet) */
+    /** Whether the server is loading the solution (state ProjectInitializationStarted and not complete yet, or Started and not opened it yet) */
     loading(): boolean;
     /** Milliseconds since the C# extension last wrote its log; undefined when there is no log to look at */
     logAge(): Promise<number | undefined>;
@@ -207,8 +215,11 @@ export class ServerWatch {
     private api: CSharpApi | undefined;
     private state: number | undefined;
     private warmedUp = false;
+    /** When the server said Started */
+    private startedAt = 0;
 
-    constructor(private readonly platform: NodeJS.Platform = process.platform, private readonly query: (pid: number) => Promise<string[]> = childCommandLines) { }
+    constructor(private readonly platform: NodeJS.Platform = process.platform, private readonly query: (pid: number) => Promise<string[]> = childCommandLines,
+        private readonly now: () => number = Date.now) { }
 
     attach(api: CSharpApi | undefined): vscode.Disposable | undefined {
         this.api = api;
@@ -216,6 +227,9 @@ export class ServerWatch {
             + `state events ${api.experimental?.languageServerEvents?.onServerStateChange ? 'given' : 'not given'}`}`);
         return api?.experimental?.languageServerEvents?.onServerStateChange?.(event => {
             this.state = event.state;
+            if (event.state === SERVER_STARTED) {
+                this.startedAt = this.now();
+            }
             log.debug(`C# language server state ${event.state}`);
             this.warmUp();
         });
@@ -246,7 +260,7 @@ export class ServerWatch {
                     return undefined;
                 }
             },
-            loading: () => this.state === SERVER_LOADING,
+            loading: () => this.state === SERVER_LOADING || (this.state === SERVER_STARTED && this.now() - this.startedAt < STARTING_MAX_MS),
             logAge: async () => {
                 const directory = this.api?.logDirectory;
                 if (!directory) {
