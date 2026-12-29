@@ -250,11 +250,27 @@ await withVsCode(a, {}, async ({ win, until, toolbar, status, press, stop, stopS
         if (vsHome !== a.env.HOME) throw new Error(`VS Code's HOME is ${vsHome}, not the run's ${a.env.HOME}: Trust Certificate not pressed`);
         await toast.locator('.monaco-button', { hasText: 'Trust Certificate' }).click();
         const tab = win().locator('.terminal-tabs-entry, .tabs-list .monaco-list-row, .single-terminal-tab').filter({ hasText: 'HTTPS certificate' });
-        check('Trust Certificate opens the "HTTPS certificate" terminal', await until(async () => await tab.count() > 0
-            || /HTTPS certificate/.test(await win().locator('.panel .composite.title, .terminal-tab').allInnerTexts().then(t => t.join(' ')).catch(() => '')), 20));
-        await tab.first().click().catch(() => {});
+        const row = win().locator('.tabs-list .monaco-list-row').filter({ hasText: 'HTTPS certificate' }).first();
+        const named = async () => await tab.locator('visible=true').count() > 0
+            || /HTTPS certificate/.test(await win().locator('.panel .composite.title, .terminal-tab').allInnerTexts().then(t => t.join(' ')).catch(() => ''));
+        // The terminal panel shown: the debug session F5 started can come after the click and put the Debug Console (or the app's own
+        // terminal) in front of it; in a window just reloaded the terminal view had then never been drawn, no tab and no text (CI run
+        // 51969580691, Linux, VS Code 1.151 with Microsoft's C# extension)
+        const opened = await until(async () => {
+            if (await named()) return true;
+            await runCommand(win(), 'Terminal: Focus Terminal').catch(() => {});
+            return named();
+        }, 30);
+        if (!opened) await screenshotFailure(win());
+        check('Trust Certificate opens the "HTTPS certificate" terminal', opened);
         let text = '';
-        const done = await until(async () => /trusted by some clients|SSL_CERT_DIR|successfully trusted/.test(text = (await terminalText(win())).replace(/\n/g, ' ')), 90);
+        // Ours in front (with several terminals the app's own one can take over): its row in the tabs list clicked while its output is missing
+        const done = await until(async () => {
+            if (/trusted by some clients|SSL_CERT_DIR|successfully trusted/.test(text = (await terminalText(win())).replace(/\n/g, ' '))) return true;
+            if (await row.isVisible().catch(() => false)) await row.click({ timeout: 2000 }).catch(() => {});
+            else if (!await named()) await runCommand(win(), 'Terminal: Focus Terminal').catch(() => {});
+            return false;
+        }, 90);
         console.log(`      terminal: ${text.replace(/\s+/g, ' ').slice(0, 900)}`);
         check('it runs dotnet dev-certs https --trust', /dotnet dev-certs https --trust/.test(text), text.slice(0, 600));
         check('its output explains what was done (OpenSSL trust, SSL_CERT_DIR, partial)', done, text.slice(-600));
