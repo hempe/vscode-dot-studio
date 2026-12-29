@@ -575,6 +575,9 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
   "#<issue> <why>: <detail>" (not passed, not failed: the run stays green, the summary and the CI report list it); a passed one stays a
   pass with "known issue #N did not show", so a fix shows. `chain:status` treats XFAIL like an `only` step's not-run: the ID needs a real
   pass on another system to count.
+- **A whole step that fails on a system for such a bug** (F5 under the Open VSX debugger on macOS, #192): `knownIssue: { on: ['macos'],
+  issue: 192, why: '<what fails>' }` on the step. There its failures, and what did not run because the step failed, are XFAIL "#<issue>
+  <why>: <detail>"; passes stay passes; the runner still resets after the step. Elsewhere it changes nothing.
 
 ## Migrating a check: chain:status and chain:port
 

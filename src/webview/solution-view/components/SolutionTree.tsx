@@ -12,7 +12,7 @@ import { sendToSolutionBackend } from '../../shared/backend';
 import { useHostMessages } from '../../shared/useHostMessages';
 import { canDrop, dropNodeIndex, DropNode, isDraggable } from '../../../core/dropRules';
 import { DiagnosticsHint } from './DiagnosticsHint';
-import { isCopyDrag } from '../../shared/dragCopyKey';
+import { isCopyDrag, isMacPlatform } from '../../shared/dragCopyKey';
 import { CLIPBOARD_NODE_TYPES } from './clipboardEvents';
 import { t } from '../../shared/i18n';
 
@@ -49,6 +49,18 @@ const dragLog = (event: string, detail: Record<string, unknown>) => {
         sink.push({ t: Math.round(performance.now()), event, ...detail });
     }
 };
+
+
+/** The focused row's context menu at the row, as a right-click on it opens it; false when no row has the focus */
+function openFocusedRowMenu(focusedNodeId: NodeIdString | undefined): boolean {
+    const row = focusedNodeId ? document.getElementById(treeRowId(focusedNodeId)) : null;
+    if (!row) {
+        return false;
+    }
+    const box = row.getBoundingClientRect();
+    row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 24, clientY: box.top + box.height / 2 }));
+    return true;
+}
 
 export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectAction, onExpandNode, onCollapseNode, markers }) => {
     const treeRef = useRef<HTMLDivElement>(null);
@@ -436,6 +448,15 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
                 return;
             }
 
+            // Shift+F10 on macOS: the browser opens no context menu for it there (it does on Windows and Linux, onContextMenu below);
+            // VS Code's own trees open the focused row's menu on every system
+            if (e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.metaKey && isMacPlatform()) {
+                if (openFocusedRowMenu(focusedNodeId)) {
+                    e.preventDefault();
+                }
+                return;
+            }
+
             const currentIndex = flatNodes.findIndex(item => item.node.nodeId === focusedNodeId);
             if (currentIndex === -1) return;
 
@@ -702,14 +723,11 @@ export const SolutionTree: React.FC<SolutionTreeProps> = ({ projects, onProjectA
             onContextMenu={e => {
                 // The menu key or Shift+F10: the browser opens the context menu on the focused element, the tree itself, whose menu is
                 // empty. It goes to the focused row instead (its menu, at the row), as a right-click on the row would
-                const row = e.target === e.currentTarget && focusedNodeId ? document.getElementById(treeRowId(focusedNodeId)) : null;
-                if (!row) {
+                if (e.target !== e.currentTarget || !openFocusedRowMenu(focusedNodeId)) {
                     return;
                 }
                 e.preventDefault();
                 e.stopPropagation();
-                const box = row.getBoundingClientRect();
-                row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 24, clientY: box.top + box.height / 2 }));
             }}
             onDragLeave={e => {
                 // Leaving the tree, not just moving from one row to the next

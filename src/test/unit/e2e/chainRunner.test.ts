@@ -250,6 +250,32 @@ describe('chain runner: run plan', () => {
 });
 
 describe('chain runner: summary', () => {
+    it('a step\'s knownIssue on its systems: its failures and the not-run after them are XFAIL with the issue, passes stay passes; elsewhere nothing changes', async () => {
+        const r = await run(`
+            const results = [
+                { step: 'S-x.2', assertion: 'S-x.2/run', title: 'F5', result: 'fail', seconds: 30, detail: 'locator.waitFor: Timeout' },
+                { step: 'S-x.2', assertion: 'S-x.2/built', title: 'F5', result: 'pass', seconds: 0 },
+                { step: 'S-x.2', assertion: 'S-x.2/stops', title: 'F5', result: 'not-run', seconds: 0, detail: 'the step failed before' },
+                { step: 'S-x.2', assertion: 'S-x.2/only-linux', title: 'F5', result: 'not-run', seconds: 0, detail: 'n/a: Linux only' },
+            ];
+            const known = { on: ['macos'], issue: 192, why: 'netcoredbg starts no session on macOS' };
+            return { mac: summary.withKnownIssue(results, known, 'macos'), linux: summary.withKnownIssue(results, known, 'linux'), none: summary.withKnownIssue(results, undefined, 'macos') };`);
+        expect(r.mac.map((x: { result: string }) => x.result)).toEqual(['xfail', 'pass', 'xfail', 'not-run']);
+        expect(r.mac[0].detail).toBe('#192 netcoredbg starts no session on macOS: locator.waitFor: Timeout');
+        expect(r.mac[2].detail).toBe('#192 netcoredbg starts no session on macOS: the step failed before');
+        expect(r.linux.map((x: { result: string }) => x.result)).toEqual(['fail', 'pass', 'not-run', 'not-run']);
+        expect(r.none.map((x: { result: string }) => x.result)).toEqual(['fail', 'pass', 'not-run', 'not-run']);
+    });
+
+    it('a step\'s knownIssue is validated: systems, an issue number and why', async () => {
+        const r = await run(`
+            const ok = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['macos'], issue: 192, why: 'netcoredbg' },")} }]).errors;
+            const bad = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['mac'], issue: '192' },")} }]).errors;
+            return { ok, bad };`);
+        expect(r.ok).toEqual([]);
+        expect(r.bad.join(' | ')).toMatch(/knownIssue/);
+    });
+
     it('writes one PASS/FAIL line per assertion and exit code 1 when any failed', async () => {
         const r = await run(`
             const results = [
@@ -311,6 +337,21 @@ describe('chain runner: checkpoints on a temp repository', () => {
         expect(r.after2).toBe('three');
         expect(r.tags).toEqual([true, true, false]);
         expect(r.status).toBe('');
+    });
+
+    (hasGit ? it : it.skip)('a reset to a mark of another chapter keeps the running chapter\'s launch.userSettings on top (chapter 11: Fili\'s activity bar)', async () => {
+        const r = await run(`
+            const ws = join(dir, 'ws'); fs.mkdirSync(ws, { recursive: true }); fs.writeFileSync(join(ws, 'a.cs'), 'one');
+            const settings = join(dir, 'settings.json'); fs.writeFileSync(settings, '{"theme":"x","workbench.activityBar.location":"top"}');
+            checkpoints.initRepo(ws);
+            checkpoints.mark(ws, 'checkpoint-2', { settingsFile: settings });
+            fs.writeFileSync(settings, '{"theme":"y"}');
+            checkpoints.resetTo(ws, 'checkpoint-2', { settingsFile: settings, userSettings: { 'workbench.activityBar.location': 'default' } });
+            const merged = JSON.parse(fs.readFileSync(settings, 'utf8'));
+            checkpoints.resetTo(ws, 'checkpoint-2', { settingsFile: settings, userSettings: {} });
+            return { merged, plain: fs.readFileSync(settings, 'utf8') };`);
+        expect(r.merged).toEqual({ theme: 'x', 'workbench.activityBar.location': 'default' });
+        expect(r.plain).toBe('{"theme":"x","workbench.activityBar.location":"top"}');
     });
 
     (hasGit ? it : it.skip)('a checkpoint tarball restores the workspace with its marks and settings into another folder', async () => {

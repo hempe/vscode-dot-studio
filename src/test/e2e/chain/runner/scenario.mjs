@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OVERLAYS } from './capture-rules.mjs';
 import { FIXTURE_NAMES, GENERIC_FIXTURE, fixtureProblems } from './fixtures.mjs';
-import { gateProblems } from './needs.mjs';
+import { gateProblems, SYSTEMS } from './needs.mjs';
 
 const CHAPTER_KEYS = new Set(['id', 'title', 'from', 'fixture', 'leaves', 'steps', 'launch', 'editors', 'only', 'needs']);
-const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour', 'only', 'needs']);
+const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour', 'only', 'needs', 'knownIssue']);
 const TOUR_KEYS = new Set(['do', 'expect', 'doc']);
 // recorded: an assertion recorded from inside `run` (ctx.record), declared with steps-lib.mjs's recorded([...slugs])
 const EXPECT_KEYS = new Set(['id', 'check', 'recorded']);
@@ -114,6 +114,12 @@ export function validateScenario(parts) {
             if (!step.run && !(step.expect?.length)) errors.push(`${at}: has neither run nor expect`);
             if (step.detour !== undefined && typeof step.detour !== 'boolean') errors.push(`${at}: detour must be true or false`);
             for (const e of gateProblems(step)) errors.push(`${at}: ${e}`);
+            if (step.knownIssue !== undefined) {
+                const k = step.knownIssue;
+                if (!Array.isArray(k?.on) || !k.on.length || k.on.some(system => !SYSTEMS.includes(system))) errors.push(`${at}: knownIssue.on must list systems of ${SYSTEMS.join(', ')}`);
+                if (!Number.isInteger(k?.issue) || k.issue <= 0) errors.push(`${at}: knownIssue.issue must be a GitHub issue number`);
+                if (typeof k?.why !== 'string' || !k.why) errors.push(`${at}: knownIssue.why must say what fails`);
+            }
             if (step.tour !== undefined) {
                 for (const key of unknownKeys(step.tour, TOUR_KEYS)) errors.push(`${at}: tour: unknown key "${key}"`);
                 for (const key of ['do', 'expect']) if (typeof step.tour?.[key] !== 'string') errors.push(`${at}: tour: ${key} must be Markdown text`);

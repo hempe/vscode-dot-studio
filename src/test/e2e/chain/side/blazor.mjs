@@ -296,7 +296,10 @@ export default {
                 ctx.record('ctrl-f5-the-app-answers-on', await d.waitFor(() => answers('http://localhost:5299/'), 240));
                 const opened = await d.waitFor(async () => existsSync(MS.ws.opened), 30);
                 const urls = opened ? readFileSync(MS.ws.opened, 'utf8').trim() : '';
-                ctx.record('the-profile-s-page-opens-in', process.platform === 'win32' || /^http:\/\/localhost:5299\/counter$/m.test(urls), process.platform === 'win32' ? 'not on Windows (as the old check)' : urls);
+                // the stand-in browser (an xdg-open that writes the URL down) is Linux's: Windows and macOS open the default browser through the
+                // system (macOS's LaunchServices, run 51839554126), which a check cannot read
+                if (process.platform === 'linux') ctx.record('the-profile-s-page-opens-in', /^http:\/\/localhost:5299\/counter$/m.test(urls), urls);
+                else ctx.notApplicable('the-profile-s-page-opens-in', 'the stand-in browser that records the URL is Linux only');
                 // the breakpoints are still set: without the debugger nothing stops
                 await MS.win.waitForTimeout(8000); // deliberate: without the debugger nothing may stop; a stop would come within this
                 ctx.record('ctrl-f5-it-does-not-stop', !(await d.state()).paused, json(await d.state()));

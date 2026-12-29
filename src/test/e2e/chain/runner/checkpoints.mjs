@@ -49,12 +49,20 @@ export function markSettings(dir, name) {
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
-/** Back to a mark: tracked files as they were, files and folders made since removed (ignored ones such as bin and obj stay), settings written back */
-export function resetTo(dir, name, { settingsFile } = {}) {
+/**
+ * Back to a mark: tracked files as they were, files and folders made since removed (ignored ones such as bin and obj stay), settings
+ * written back. `userSettings`: the running chapter's launch.userSettings, on top of the mark's (a mark of another chapter does not
+ * have them: chapter 11's activity bar went to the top after its first reset to checkpoint-2, macOS run 51839554126)
+ */
+export function resetTo(dir, name, { settingsFile, userSettings = {} } = {}) {
     git(dir, ['reset', '-q', '--hard', `refs/tags/${name}`]);
     git(dir, ['clean', '-q', '-fd']);
     const settings = markSettings(dir, name);
-    if (settingsFile && settings !== undefined) writeFileSync(settingsFile, settings);
+    if (!settingsFile || settings === undefined) return;
+    if (!Object.keys(userSettings).length) { writeFileSync(settingsFile, settings); return; }
+    let kept = {};
+    try { kept = JSON.parse(settings); } catch { /* not JSON: only the chapter's own */ }
+    writeFileSync(settingsFile, JSON.stringify({ ...kept, ...userSettings }, null, 4));
 }
 
 /** sha256 of the scenario files (name and text; their order does not matter) and the fixture's hash, 16 hex digits */
