@@ -369,10 +369,15 @@ const moveSteps = [
             await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Match').count() > 0, 30);
             const rename = async (from, to) => {
                 await select(ctx, tree, from);
-                await ctx.win.keyboard.press('F2');
-                // F2 goes through VS Code's key binding and back to the webview: typed before the box is there, the first letters went to the tree
+                // F2 goes through VS Code's key binding and back to the webview: typed before the box is there, the first letters went to the tree.
+                // The binding needs the focused node's context key, which the extension sets after the click: on macOS the second rename's
+                // F2 came before it and did nothing (run 51839554126): pressed again while no box shows
                 const input = tree.locator('input.rename-input').first();
-                await input.waitFor({ timeout: 10000 });
+                for (let attempt = 1; ; attempt++) {
+                    await ctx.win.keyboard.press('F2');
+                    if (await input.waitFor({ timeout: 4000 }).then(() => true, () => false)) break;
+                    if (attempt === 3) throw new Error(`F2 on ${from}: no rename box`);
+                }
                 await input.fill(to);
                 await input.press('Enter');
             };

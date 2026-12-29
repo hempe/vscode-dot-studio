@@ -34,15 +34,27 @@ async function openStep(win, id) {
     await runCommand(win, '.NET: Getting Started');
     await page(win).locator('h2.category-title', { hasText: TITLE }).waitFor({ timeout: 15000 });
     const step = stepButton(win, id);
-    if (await step.getAttribute('aria-expanded') !== 'true') await step.click();
-    await checkEventually(`${id}: the step opens`, () => step.getAttribute('aria-expanded', { timeout: 1000 }).catch(() => ''), value => value === 'true', { timeout: 5000 });
+    const expanded = async () => (await step.getAttribute('aria-expanded', { timeout: 1000 }).catch(() => '')) === 'true';
+    // Opened until it stays open: on a page that is open already the title is there at once, and the command's openWalkthrough (through
+    // the extension host) reaches the page later; VS Code then selects the first step not done, which closed a step that is done again
+    // after the click (CI run 51969580691, Linux and Windows: the Solution Explorer step, ticked by its first button, closed again before
+    // Create New Project, and its button was gone)
+    await checkEventually(`${id}: the step opens`, async () => {
+        if (!await expanded()) await step.click({ timeout: 5000 }).catch(() => {});
+        await win.waitForTimeout(1500);
+        return expanded();
+    }, ok => ok, { timeout: 20000 });
 }
 
-/** Clicks a button of the open step by its text */
-async function press(win, label) {
+/** Clicks a button of the open step by its text; `id`: the step, opened again when its button is not there (VS Code closed it) */
+async function press(win, label, id) {
     const button = page(win).getByRole('button', { name: label, exact: true }).locator('visible=true').first();
+    if (id && !await button.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+        console.log(`      ${id}: "${label}" not shown, the step opened again`);
+        await openStep(win, id);
+    }
     await button.waitFor({ timeout: 10000 });
-    await button.click();
+    await button.click({ timeout: 10000 });
 }
 
 /** The image of the open step has loaded (it is in the package's out/walkthrough) */
@@ -89,7 +101,7 @@ try {
         const tab = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
         await checkEventually('Open the Solution Explorer shows it', () => tab.getAttribute('aria-expanded', { timeout: 1000 }).catch(() => ''), value => value === 'true', { timeout: 10000 });
         await openStep(win, 'solutionExplorer');
-        await press(win, 'Create New Project');
+        await press(win, 'Create New Project', 'solutionExplorer');
         const wizard = await findFrame(win, /Create a New Project/, 30);
         check('Create New Project opens the wizard', !!wizard);
         if (wizard) await closeActiveEditor(win);

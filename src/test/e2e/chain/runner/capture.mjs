@@ -229,6 +229,28 @@ export async function fitWindow(app, win, { modes = ['bounds', 'content', 'maxim
     return { ok: false, size, screen, said };
 }
 
+/** What the chain's steps are written for: VS Code's own window on Linux's 1600x1000 Xvfb screen (CI's xvfb-run, run.sh), and the side
+ *  bar VS Code gives it in a fresh profile (measured 2026-12-26) */
+export const LINUX_WINDOW = { width: 1440, height: 900 };
+export const LINUX_SIDEBAR_WIDTH = 300;
+
+/**
+ * macOS: the page laid out as Linux's window although the window is lower. GitHub's macOS runners have a 1024x768 screen and macOS keeps
+ * a window inside it (677 px high below the menu bar): the Test Explorer, the Error List and the editor showed fewer rows than on Linux
+ * and checks did not find theirs (run 51839554126). Chromium's device metrics (Playwright's setViewportSize) give VS Code the page size;
+ * screenshots and clicks below the window's edge work (tried on a 677 px high Xvfb window)
+ */
+export async function emulateLinuxWindow(win) {
+    await win.setViewportSize(LINUX_WINDOW);
+    const deadline = Date.now() + 5000;
+    for (;;) {
+        const size = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+        if (size.width === LINUX_WINDOW.width && size.height === LINUX_WINDOW.height) return { ok: true, size };
+        if (Date.now() > deadline) return { ok: false, size };
+        await sleep(0.2);
+    }
+}
+
 /**
  * Moves the mouse where nothing shows a hover: capture.sh's 1000,900 (the editor area of a capture run's 1600x1000 window), or, in a
  * smaller window, the middle of the status bar (between its items). 1000,900 is outside a 1440x900 window (a normal run, CI): the move

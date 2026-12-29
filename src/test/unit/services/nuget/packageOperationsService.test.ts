@@ -15,7 +15,8 @@ const run = execDotnet as Mock;
 const ok = (stdout = '', stderr = '') => run.mockResolvedValueOnce({ stdout, stderr });
 const fail = (message: string, extra: Record<string, string> = {}) => run.mockRejectedValueOnce(Object.assign(new Error(message), extra));
 
-beforeEach(() => { run.mockReset(); (reportRejectedInOutput as Mock).mockReset(); });
+beforeEach(() => { run.mockReset(); (reportRejectedInOutput as Mock).mockReset(); PackageOperationsService.busyRetryWaitsMs = [0, 0, 0]; });
+const BUSY = { stdout: "error: The process cannot access the file 'C:\\w\\App.csproj' because it is being used by another process.", stderr: '' };
 
 describe('PackageOperationsService', () => {
     describe('installPackage', () => {
@@ -56,9 +57,44 @@ describe('PackageOperationsService', () => {
         });
 
         it('reports the reason from the CLI\'s output, not only "Command failed" (the log "Check logs for details" points to)', async () => {
-            fail('Command failed: dotnet remove /w/App.csproj package Serilog', { stdout: 'error: The project file could not be loaded. The process cannot access the file because it is being used by another process.', stderr: '' });
+            for (let i = 0; i <= PackageOperationsService.busyRetryWaitsMs.length; i++) {
+                fail('Command failed: dotnet remove /w/App.csproj package Serilog', { stdout: 'error: The project file could not be loaded. The process cannot access the file because it is being used by another process.', stderr: '' });
+            }
             expect((await PackageOperationsService.uninstallPackage('/w/App.csproj', 'Serilog')).message)
                 .toBe('Error uninstalling Serilog: The project file could not be loaded. The process cannot access the file because it is being used by another process.');
+        });
+    });
+
+    describe('a project file another process holds open (Windows: our own dotnet list, an MSBuild evaluation)', () => {
+        it('runs dotnet remove again until the file is free', async () => {
+            fail('Command failed: dotnet remove', BUSY);
+            fail('Command failed: dotnet remove', BUSY);
+            ok();
+            expect(await PackageOperationsService.uninstallPackage('C:\\w\\App.csproj', 'Serilog')).toMatchObject({ success: true });
+            expect(run).toHaveBeenCalledTimes(3);
+        });
+
+        it('runs dotnet add again too', async () => {
+            fail('Command failed: dotnet add', BUSY);
+            ok();
+            expect((await PackageOperationsService.installPackage({ projectPath: 'C:\\w\\App.csproj', packageId: 'Serilog' })).success).toBe(true);
+            expect(run).toHaveBeenCalledTimes(2);
+        });
+
+        it('gives up after its waits and reports the reason', async () => {
+            for (let i = 0; i < 4; i++) fail('Command failed: dotnet remove', BUSY);
+            const result = await PackageOperationsService.uninstallPackage('C:\\w\\App.csproj', 'Serilog');
+            expect(result.success).toBe(false);
+            expect(result.message).toContain('being used by another process');
+            expect(run).toHaveBeenCalledTimes(4);
+        });
+
+        it('does not run again for another failure or a Cancel', async () => {
+            fail('Command failed: dotnet remove', { stdout: 'error: There are no package references in the project', stderr: '' });
+            expect((await PackageOperationsService.uninstallPackage('/w/App.csproj', 'Serilog')).success).toBe(false);
+            run.mockRejectedValueOnce(Object.assign(new Error('Command cancelled'), { cancelled: true, ...BUSY }));
+            expect(await PackageOperationsService.uninstallPackage('/w/App.csproj', 'Serilog')).toMatchObject({ cancelled: true });
+            expect(run).toHaveBeenCalledTimes(2);
         });
     });
 

@@ -19,6 +19,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fresh, json, recorded } from '../steps-lib.mjs';
 import { runOutside } from './p8.mjs';
+import { NETCOREDBG_MAC } from './p8-debug-console.mjs';
 
 const IOE = 'System.InvalidOperationException';
 const ORDER = 'Demo.OrderException';
@@ -228,6 +229,7 @@ const KINDS = {
 export function exceptionTour(kind) {
     const { id, label, title, launch, needs } = KINDS[kind];
     const s = n => `${id}.${n}`;
+    const netcoredbgMac = kind === 'open-vsx' ? { knownIssue: NETCOREDBG_MAC } : {};
     return {
         id, title, from: 'fixture:exception-settings', fixture: FIXTURE,
         leaves: 'the Demo app, nothing running, the exception settings as they came',
@@ -266,6 +268,7 @@ export function exceptionTour(kind) {
             },
             {
                 id: s(2), title: 'Every type continuing when user-unhandled: F5 runs without a stop; Break When Thrown set while it runs stops from the next throw', budget: 240,
+                ...netcoredbgMac,
                 tour: {
                     do: 'Right-click **Common Language Runtime Exceptions** > **Continue When Unhandled in User Code**; **F5**; tick **System.InvalidOperationException**.',
                     expect: 'The app runs without a stop; from the next throw it stops on InvalidOperationException only; the root row shows a dash.',
@@ -289,6 +292,7 @@ export function exceptionTour(kind) {
             },
             {
                 id: s(3), title: 'User-unhandled per type: every type breaking, all but Demo.OrderException ("!" condition), only Demo.OrderException (a list)', budget: 420,
+                ...netcoredbgMac,
                 tour: {
                     do: 'Stop; untick InvalidOperationException; **Add** Demo.OrderException and untick it; set the category back to breaking; F5 each time after switching **Continue When Unhandled in User Code** on Demo.OrderException, then on the others.',
                     expect: 'Both swallowed exceptions stop, the caught one not; then only NotSupportedException; then only Demo.OrderException.',
@@ -336,6 +340,7 @@ export function exceptionTour(kind) {
             },
             {
                 id: s(4), title: 'The next F5 applies the window from the first throw; All Exceptions in the Breakpoints section during the session', budget: 300,
+                ...netcoredbgMac,
                 tour: {
                     do: 'Tick InvalidOperationException; **F5**; while stopped tick **All Exceptions** in the Breakpoints section, continue; then clear it again.',
                     expect: 'The first stop is InvalidOperationException, Demo.OrderException stops as user-unhandled; with All Exceptions every type stops; cleared, the window\'s choices again.',
@@ -368,6 +373,7 @@ export function exceptionTour(kind) {
             },
             {
                 id: s(5), title: "From an exception stop: the Call Stack's Don't Break on This Exception Type and Break When This Exception Type Is Thrown", budget: 300,
+                ...netcoredbgMac,
                 tour: {
                     do: 'Stopped on InvalidOperationException: right-click the top frame in **Call Stack** > **Don\'t Break on This Exception Type**; stopped on Demo.OrderException: **Break When This Exception Type Is Thrown**, later **Don\'t Break** again.',
                     expect: 'The window follows each choice (and selects the stopped type\'s row); the next stops follow the window.',
@@ -539,6 +545,7 @@ export function exceptionTour(kind) {
                 expect: recorded(['the-filters-and-their-defaults', 'a-single-type', 'a-list-separated-by-commas', 'all-but-the-types-after', 'a-list-without-commas-is-refused', 'back-as-it-came']),
             } : {
                 id: s(10), title: 'Break on specific exceptions with netcoredbg: the filters all and user-unhandled, Edit Condition... greyed out, all stops at every type', budget: 240,
+                ...netcoredbgMac,
                 tour: {
                     do: 'In the Breakpoints section right-click **all**; tick it; **F5**.',
                     expect: 'Neither all nor user-unhandled is ticked; Edit Condition... is greyed out; with all ticked every type stops (also the one caught in user code).',

@@ -258,7 +258,9 @@ export default {
                 ctx.record('no-terminal-opened', !opened, `${before} -> ${await terminals(ctx)}`);
                 ctx.record('nothing-ran-no-pwned-file', !pwned(ctx));
                 ctx.record('empty-solution-folder-stays-130', slnx(ctx).includes('  <Folder Name="/Empty/" />\n'), slnx(ctx));
-                rmSync(ctx.at(EVIL), { recursive: true, force: true });
+                // Windows: the C# server or a watcher can hold the folder (EBUSY) for a while after the project left the solution
+                const removed = await ctx.waitFor(() => { try { rmSync(ctx.at(EVIL), { recursive: true, force: true }); return true; } catch { return false; } }, 30, 500);
+                if (!removed) rmSync(ctx.at(EVIL), { recursive: true, force: true });
             },
             expect: recorded(['project-leaves-the-solution-file', 'no-terminal-opened', 'nothing-ran-no-pwned-file', 'empty-solution-folder-stays-130']),
         },

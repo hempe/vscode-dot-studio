@@ -89,9 +89,11 @@ vi.mock('../../../../services/tools/toolInstallOffer', () => ({
     toolsOutput: () => ({ appendLine: () => undefined }),
 }));
 const mockReadCommands = vi.fn();
+/** readToolsState (details: false is the quick read, true the complete one); a test may hold its answers back */
+let mockReadState: (details: boolean) => Promise<unknown> = async details => ({ tools: [], complete: details });
 vi.mock('../../../../services/tools/toolsCatalog', async () => ({
     ...(await vi.importActual<typeof import('../../../../services/tools/toolsCatalog')>('../../../../services/tools/toolsCatalog')),
-    readToolsState: async () => ({ tools: [] }),
+    readToolsState: (_solutionDir: string, _repository: string, _deps: unknown, details: boolean) => mockReadState(details),
     readToolCommands: (...args: unknown[]) => mockReadCommands(...args),
     searchTools: async (query: string) => { if (query === 'bad') { throw new Error('feed down'); } return [{ id: query }]; }
 }));
@@ -116,6 +118,7 @@ beforeEach(() => {
     mockPanels.length = 0;
     mockReadCommands.mockReset();
     mockInstallDone = undefined;
+    mockReadState = async details => ({ tools: [], complete: details });
     Object.assign(mockState, { cancellable: [], cancel: [], solution: true, infos: [], opened: [], failures: [], calls: [], reveals: 0, result: { code: 0, output: 'done' } });
     DotnetToolsPanel.show(ctx);
     panel = mockPanels[0];
@@ -212,6 +215,21 @@ describe('Manage .NET Tools', () => {
     it('ready posts the state twice (at once, then with details)', async () => {
         await panel.receive({ type: 'ready' });
         expect(panel.posted.map(message => message.type)).toEqual(['state', 'state']);
+    });
+
+    it('two reads at once (the install\'s and the new manifest\'s): the older quick read, answered late, does not replace the complete state', async () => {
+        // The first quick read (`dotnet tool list -g`) answers after the second read posted its complete state: the tab stayed on
+        // "Reading the .NET tools..." (chain 4.54 on Linux CI)
+        let answerFirst: ((value: unknown) => void) | undefined;
+        mockReadState = details => details ? Promise.resolve({ tools: [], complete: true })
+            : answerFirst ? Promise.resolve({ tools: [], complete: false }) : new Promise(resolve => { answerFirst = resolve; });
+        const first = panel.receive({ type: 'ready' });
+        await until(() => !!answerFirst);
+        await panel.receive({ type: 'ready' });
+        answerFirst!({ tools: [], complete: false });
+        await first;
+        const states = panel.posted.filter(message => message.type === 'state');
+        expect(states[states.length - 1].state.complete).toBe(true);
     });
 
     it('a second show reveals the open tab; after it closes, show opens a new one', async () => {

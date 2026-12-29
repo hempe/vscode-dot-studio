@@ -6,11 +6,11 @@
 // - F5 on Shop.Web: the first F5 builds; after Stop, the second starts without the build (the log, the status bar) and the app answers,
 //   also after a SQLite database appeared in its project folder (what the app writes there); the times from F5 to the app's answer are printed, with the
 //   check on and with `shinobi.build.fastUpToDateCheck` off (which builds before every start)
-import { chmodSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execSync } from 'node:child_process';
-import { prepareWorkspace, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, expandPath, screenshotFailure } from './lib.mjs';
+import { prepareWorkspace, extensionsHome, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, expandPath, screenshotFailure } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const portFree = port => new Promise(resolve => {
@@ -64,7 +64,12 @@ const statusBar = win => win.locator('.statusbar').innerText({ timeout: 1000 }).
 
 check(`port ${PORT} (Shop.Web's profile in this run) is free before the run`, await portFree(PORT));
 execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, stdio: 'ignore' });
-const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic'] });
+// One C# extension, as in check-first-run: Microsoft's in VS Code when it is installed. With both (CI links the Open VSX one too when
+// another check of the job needs it) each registers coreclr: F5 started the app under the Open VSX one's netcoredbg without the launch
+// profile (port 5000, Production), so it never answered on the profile's URL (Linux CI run 51969580691)
+const msInstalled = !!process.env.CODE_EXECUTABLE && existsSync(join(extensionsHome, '.vscode', 'extensions'))
+    && readdirSync(join(extensionsHome, '.vscode', 'extensions')).some(name => name.startsWith('ms-dotnettools.csharp-'));
+const { app, win } = await launch(ws, { csharp: true, ...(msInstalled ? { microsoftOnly: true } : {}), args: ['--password-store=basic'] });
 
 /** Builds Shop.Core from its menu and waits until its build ended (the log says so); the log's text the build added */
 const buildShopCore = async tree => {

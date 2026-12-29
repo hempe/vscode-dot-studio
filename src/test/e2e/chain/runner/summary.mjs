@@ -11,6 +11,19 @@ export function resultLine(r) {
 }
 
 /**
+ * A step's `knownIssue` ({ on: systems, issue, why }: the step fails there for a product or upstream bug with an open GitHub issue, e.g.
+ * F5 under the Open VSX debugger on macOS, #192): on those systems its failures, and what did not run because the step failed, are
+ * XFAIL "#<issue> <why>: <detail>"; passes stay passes. Elsewhere, and without one, the results as they are
+ */
+export function withKnownIssue(results, knownIssue, system) {
+    if (!knownIssue || !knownIssue.on.includes(system)) return results;
+    const tag = `#${knownIssue.issue} ${knownIssue.why}`;
+    return results.map(r => r.result === 'fail' || (r.result === 'not-run' && /^the step failed before|^not reached/.test(String(r.detail ?? '')))
+        ? { ...r, result: 'xfail', detail: `${tag}: ${r.detail ?? 'failed'}` }
+        : r);
+}
+
+/**
  * The lines, counts, exit code and the object for summary.json. `events`: restarts, resets, restores. Exit code 1 when anything failed,
  * and when nothing ran (no assertion passed, failed or showed its known issue: no chapter selected, or every step not run here): a
  * run of nothing is no pass (`nothingRan`)

@@ -552,7 +552,8 @@ export default {
                 // as soon as the command line is there: dotnet ef builds first (seconds), the listing comes after it
                 const running = await t.until(async () => /Executing task:/.test(await t.terminal()), 60);
                 await win.locator('.terminal-wrapper.active .xterm, .terminal .xterm').first().click();
-                await win.keyboard.press('Control+c');
+                // for the terminal's program: Ctrl+C on macOS too (keys.mjs), not VS Code's Cmd+C (copy)
+                await win.keyboard.pressAsWritten('Control+c');
                 const ended = await t.until(t.taskEnded, 30);
                 const afterStop = await t.terminal();
                 rec(ctx, 'Ctrl+C ends the command before EF listed anything (an exit code that is not 0)',
