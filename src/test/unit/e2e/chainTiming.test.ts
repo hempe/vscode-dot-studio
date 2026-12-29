@@ -64,9 +64,11 @@ describe('chain timing', () => {
             await t.phase('poll', async () => { tick(12); return true; }, { what: 'ctx.file', timeout: 60000 });
             await t.phase('poll', async () => { tick(3); return true; }, { what: 'ctx.waitFor' });
             await t.phase('reload', async () => { tick(6); }, { what: 'Developer: Reload Window' });
+            await t.phase('action', async () => { tick(30); }, { what: 'locator.textContent' });
             t.stepEnd('done');
             return warned;`);
-        expect(r).toHaveLength(2);
+        expect(r).toHaveLength(3);
+        expect(r[2]).toMatch(/^SLOW {2}2\.19: locator\.textContent took 30 s \(waiting for its element\)/);
         expect(r[0]).toMatch(/^SLOW {2}2\.19: ctx\.file came through after 12 s \(limit 60000 ms\) at /);
         expect(r[1]).toMatch(/^SLOW {2}2\.19: Developer: Reload Window took 6 s/);
     });

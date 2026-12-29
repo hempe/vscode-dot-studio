@@ -103,7 +103,14 @@ export class Timing {
         if (kind === 'action') counted = threw ? 'action-timeout' : 'action';
         if (!parent) c.kinds[counted] = (c.kinds[counted] ?? 0) + seconds;
         // the sites: everything but actions that went through (they are the step's own work, only summed)
-        if (counted === 'action') return;
+        if (counted === 'action') {
+            // an action that went through but waited long for its element (a row that shows only after the tree redrew)
+            if (!parent && seconds >= SLOW_SECONDS) {
+                const { caller, origin } = callSite(here?.stack);
+                this.warn(`SLOW  ${c.step}: ${detail.what} took ${round(seconds)} s (waiting for its element) at ${origin}${caller !== origin ? ` -> ${caller}` : ''}`);
+            }
+            return;
+        }
         const { caller, origin } = callSite(here?.stack);
         const key = `${counted}|${origin}|${caller}|${detail.what ?? ''}|${parent?.kind ?? ''}`;
         const site = c.sites.get(key) ?? { kind: counted, origin, caller, ...(detail.what ? { what: detail.what } : {}), ...(parent ? { inside: parent.kind } : {}), n: 0, s: 0, max: 0, at: round((t0 - c.started) / 1000) };
