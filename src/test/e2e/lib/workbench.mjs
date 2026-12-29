@@ -119,7 +119,8 @@ export async function runCommand(win, title, attempts = 3) {
         await openQuickInput(win, 'Control+Shift+p');
         // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
         await win.mouse.move(1, 1);
-        await win.keyboard.type(title);
+        // one input event, not a key per character (the palette filtered again on each, which was slow to watch on long titles)
+        await win.keyboard.insertText(title);
         // the list filters to the title: until its row is the focused one, at most 900 ms (the fixed 900 ms took 20-30 s of a lane)
         for (let i = 0; i < 18 && (await focused.textContent({ timeout: 200 }).catch(() => ''))?.trim() !== title; i++) await win.waitForTimeout(50);
         // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
@@ -164,7 +165,7 @@ export async function openFileByName(win, name, attempts = 3) {
         await win.keyboard.press('Control+p');
         if (!await widget.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) continue;
         await win.mouse.move(1, 1);
-        await win.keyboard.type(name);
+        await win.keyboard.insertText(name);
         await until(async () => (await widget.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
         await win.keyboard.press('Enter');
         if (await until(active, 15)) return true;

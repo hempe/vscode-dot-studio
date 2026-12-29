@@ -98,7 +98,7 @@ export async function quickOpen(ctx, path) {
             await L.openQuickInput(win, 'Control+p');
             // the mouse off the list: a row's hover covers the row below and takes the click
             await win.mouse.move(1, 1);
-            await win.keyboard.type(path);
+            await win.keyboard.insertText(path);
             await L.pickQuick(win, new RegExp(`^${escapeRegExp(name)}\\b`), 15);
         } catch (error) {
             problem = String(error?.message ?? error).split('\n')[0];
@@ -117,7 +117,10 @@ export const editorText = async ctx => (await ctx.win.locator('.editor-group-con
 export async function pickTemplate(ctx, wizard, template) {
     const search = wizard.getByPlaceholder('Search templates');
     await search.click();
-    await search.pressSequentially(template, { delay: 30 });
+    // typed key by key for the eye only where a GIF or the tour video is recorded; otherwise in one go
+    const recording = (process.env.CAPTURE && !/^(0|off|false)$/.test(process.env.CAPTURE)) || (process.env.VIDEO && process.env.VIDEO !== '0');
+    if (recording) await search.pressSequentially(template, { delay: 30 });
+    else await search.fill(template);
     const option = wizard.locator('[role=listbox] [role=option]').filter({ hasText: new RegExp(`^${escapeRegExp(template)}`) }).first();
     await option.waitFor({ timeout: 15000 });
     await option.click();
