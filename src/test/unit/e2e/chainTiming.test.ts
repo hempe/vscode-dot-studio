@@ -58,6 +58,19 @@ describe('chain timing', () => {
         expect(r.step.sites.some((s: any) => s.kind === 'action')).toBe(false);
     });
 
+    it('a wait of 5 s or more that came through says so (SLOW): where a step stood still also when it passed', async () => {
+        const r = await run(`${clock}
+            t.stepStart('2.19', 2);
+            await t.phase('poll', async () => { tick(12); return true; }, { what: 'ctx.file', timeout: 60000 });
+            await t.phase('poll', async () => { tick(3); return true; }, { what: 'ctx.waitFor' });
+            await t.phase('reload', async () => { tick(6); }, { what: 'Developer: Reload Window' });
+            t.stepEnd('done');
+            return warned;`);
+        expect(r).toHaveLength(2);
+        expect(r[0]).toMatch(/^SLOW {2}2\.19: ctx\.file came through after 12 s \(limit 60000 ms\) at /);
+        expect(r[1]).toMatch(/^SLOW {2}2\.19: Developer: Reload Window took 6 s/);
+    });
+
     it('names the call site of a wait: the first e2e frame and the chapter line that led to it', async () => {
         const root = resolve(__dirname, '../../e2e');
         const r = await run(`return T.callSite([

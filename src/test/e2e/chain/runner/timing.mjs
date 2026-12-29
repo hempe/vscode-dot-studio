@@ -22,6 +22,9 @@ export const KINDS = ['launch', 'reload', 'pause', 'poll-ok', 'poll-timeout', 's
 export const RUNNER_KINDS = ['fixture', 'launch', 'warm', 'stop', 'mark', 'reset', 'restart', 'restore', 'checkpoint'];
 /** A locator wait or action that ran this long into its limit gets a WARN line (a swallowed wait is a hidden fixed wait) */
 export const WARN_SECONDS = 2;
+/** A wait that took this long (a poll that came through late, a tree's settle, a reload, a dotnet command) gets a SLOW line: where a
+ *  step stood still, also when it passed */
+export const SLOW_SECONDS = 5;
 
 /** The first frames of the stack in src/test/e2e that are not this file nor the runner's wrappers: { caller, origin } */
 export function callSite(stack = new Error().stack, root = e2eRoot) {
@@ -110,9 +113,15 @@ export class Timing {
         const limit = detail.ms ?? detail.timeout;
         if (limit !== undefined) site.limit = limit;
         c.sites.set(key, site);
+        const where = `${origin}${caller !== origin ? ` -> ${caller}` : ''}`;
         // a locator wait or an action that ran into its limit: the line says where (a `.catch(() => {})` hides it otherwise)
         if (!parent && (counted === 'action-timeout' || (counted === 'poll-timeout' && /^locator\./.test(detail.what ?? ''))) && seconds >= WARN_SECONDS) {
-            this.warn(`WARN  ${c.step}: ${detail.what} ran into its limit${limit !== undefined ? ` (${limit} ms)` : ''} after ${round(seconds)} s at ${origin}${caller !== origin ? ` -> ${caller}` : ''}`);
+            this.warn(`WARN  ${c.step}: ${detail.what} ran into its limit${limit !== undefined ? ` (${limit} ms)` : ''} after ${round(seconds)} s at ${where}`);
+        } else if (!parent && seconds >= SLOW_SECONDS && counted !== 'pause') {
+            const how = counted === 'poll-timeout' ? 'ran to its limit after' : counted === 'poll-ok' ? 'came through after' : 'took';
+            this.warn(`SLOW  ${c.step}: ${detail.what ?? counted} ${how} ${round(seconds)} s${limit !== undefined ? ` (limit ${limit} ms)` : ''} at ${where}`);
+        } else if (!parent && seconds >= SLOW_SECONDS) {
+            this.warn(`SLOW  ${c.step}: a fixed pause of ${round(seconds)} s at ${where}`);
         }
     }
 
