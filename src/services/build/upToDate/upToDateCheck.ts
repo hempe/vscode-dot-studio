@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { FileStamp, ScannedProject, scanOutputs, scanProjectClosure, stampOf } from './projectInputs';
+import { FileStamp, isRestoreOutput, restoreOutputStamps, ScannedProject, scanOutputs, scanProjectClosure, stampOf } from './projectInputs';
 
 /**
  * The fast up-to-date check (#162): whether a `dotnet build` would find nothing to do, decided from file sizes and times instead of
@@ -29,6 +29,8 @@ export interface RecordedProject {
 export interface Stamp {
     /** Time (ms since 1970) just before the inputs were read */
     readonly start: number;
+    /** Time the stamp was recorded (after the build): the restore output is read then (stamps of older versions have none) */
+    readonly ended?: number;
     readonly extra: string;
     readonly projects: Readonly<Record<string, RecordedProject>>;
 }
@@ -85,25 +87,33 @@ export async function scanBuild(target: string, solutionProjects?: readonly stri
     return { projects, extra: solutionFile ? [solutionFile, sdkFile] : [sdkFile] };
 }
 
-/** What to record once the build that started with `before` succeeded; its outputs are read now */
-export async function recordStamp(before: BuildScan, start: number, outputsOf: (projectPath: string) => Promise<FileStamp[]> = scanOutputs): Promise<Stamp | undefined> {
+/**
+ * What to record once the build that started with `before` succeeded; its outputs are read now, and so is its restore output: `dotnet
+ * build` restores first, and a restore that was not a no-op for it (on Windows CI the command line's restore before was not) rewrote
+ * obj/project.assets.json during the build. Visual Studio's check does not count that either (it compares inputs with the outputs' times).
+ */
+export async function recordStamp(before: BuildScan, start: number, ended: number = Date.now(), outputsOf: (projectPath: string) => Promise<FileStamp[]> = scanOutputs,
+    restoreOutputOf: (projectPath: string) => Promise<FileStamp[]> = restoreOutputStamps): Promise<Stamp | undefined> {
     if (before.unsure || before.projects.some(project => project.unsure)) {
         return undefined;
     }
     const projects: Record<string, RecordedProject> = {};
     for (const project of before.projects) {
-        projects[project.projectPath] = { inputs: hashFiles(project.inputs), names: hashNames(project.inputs), outputs: hashFiles(await outputsOf(project.projectPath)) };
+        const projectDir = path.dirname(project.projectPath);
+        const inputs = [...project.inputs.filter(file => !isRestoreOutput(file.path, projectDir)), ...await restoreOutputOf(project.projectPath)]
+            .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+        projects[project.projectPath] = { inputs: hashFiles(inputs), names: hashNames(inputs), outputs: hashFiles(await outputsOf(project.projectPath)) };
     }
-    return { start, extra: hashFiles(before.extra), projects };
+    return { start, ended, extra: hashFiles(before.extra), projects };
 }
 
 /** Why a project's inputs differ from the stamp's: a file changed since the build started, or the set of files changed */
-function inputChange(project: ScannedProject, recorded: RecordedProject, start: number): string | undefined {
+function inputChange(project: ScannedProject, recorded: RecordedProject, start: number, ended = start): string | undefined {
     if (hashFiles(project.inputs) === recorded.inputs) {
         return undefined;
     }
-    const newer = project.inputs.find(file => file.size >= 0 && file.mtimeMs > start);
     const dir = path.dirname(project.projectPath);
+    const newer = project.inputs.find(file => file.size >= 0 && file.mtimeMs > (isRestoreOutput(file.path, dir) ? ended : start));
     const shown = (file: string) => file.startsWith(dir + path.sep) ? path.relative(dir, file) : file;
     if (newer) {
         return `${shown(newer.path)} changed`;
@@ -138,7 +148,7 @@ export function verdict(stamp: Stamp | undefined, now: BuildScan): Verdict {
         } else if (!recorded) {
             notUpToDate(`${name} is not up to date: it was not part of the last build`);
         } else {
-            const change = inputChange(project, recorded, stamp.start);
+            const change = inputChange(project, recorded, stamp.start, stamp.ended);
             if (change) {
                 notUpToDate(`${name} is not up to date: ${change}`);
             } else if (hashFiles(project.outputs) !== recorded.outputs) {

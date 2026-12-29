@@ -116,6 +116,16 @@ async function listFiles(folder: string, root: boolean, seen: Set<string>, into:
     }));
 }
 
+/** Whether `file` is restore output of the project in `projectDir` (its `obj` folder's package graph and NuGet's props/targets) */
+export function isRestoreOutput(file: string, projectDir: string): boolean {
+    return path.dirname(file) === path.join(projectDir, 'obj') && RESTORE_OUTPUT.test(path.basename(file));
+}
+
+/** The restore output of a project as it is now */
+export async function restoreOutputStamps(projectPath: string): Promise<FileStamp[]> {
+    return Promise.all((await restoreOutput(path.dirname(projectPath))).sort().map(stampOf));
+}
+
 /** The files of the restore output in the project's `obj` folder */
 async function restoreOutput(projectDir: string): Promise<string[]> {
     const obj = path.join(projectDir, 'obj');
