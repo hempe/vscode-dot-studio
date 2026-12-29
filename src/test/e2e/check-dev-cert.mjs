@@ -124,8 +124,28 @@ async function withVsCode({ ws, env }, options, fn) {
     };
     try {
         await ready();
-        /** VS Code's HOME (Linux, from /proc): what its terminals and every dotnet they start inherit */
-        const home = () => { try { return readFileSync(`/proc/${app.process().pid}/environ`, 'utf8').split('\0').find(v => v.startsWith('HOME='))?.slice(5); } catch { return undefined; } };
+        /** The HOME of VS Code's processes (Linux, /proc): what its terminals and every dotnet they start inherit. Electron's own processes
+         *  have overwritten their environment block (the process title), so it is read from those below VS Code that kept theirs (the
+         *  C# extension's language server, dotnet): every HOME found, joined; undefined when none was readable */
+        const home = () => {
+            const parents = new Map();
+            for (const pid of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
+                try { parents.set(pid, readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /s, '').split(' ')[1]); } catch { /* gone */ }
+            }
+            const below = new Set([String(app.process().pid)]);
+            for (let grown = true; grown;) {
+                grown = false;
+                for (const [pid, parent] of parents) if (!below.has(pid) && below.has(parent)) { below.add(pid); grown = true; }
+            }
+            const homes = new Set();
+            for (const pid of below) {
+                try {
+                    const value = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').find(v => v.startsWith('HOME='));
+                    if (value) homes.add(value.slice(5));
+                } catch { /* gone or not ours */ }
+            }
+            return homes.size ? [...homes].join(', ') : undefined;
+        };
         await fn({ win: () => win, tree: () => tree, until, toolbar, status, press, stop, stopStarted, noCertToast, reload, home });
     } finally {
         await stop().catch(() => {});
