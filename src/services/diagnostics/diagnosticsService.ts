@@ -188,7 +188,7 @@ export function spelledProjects(files: SolutionFiles | undefined, spell: (fsPath
 }
 
 /** Calls `deleted` for each code file of a language server (LIVE_EXTENSIONS) deleted in the workspace, also from outside */
-function watchDeletedOpenFiles(deleted: (uri: vscode.Uri) => void): vscode.Disposable {
+function watchDeletedFiles(deleted: (uri: vscode.Uri) => void): vscode.Disposable {
     const watcher = vscode.workspace.createFileSystemWatcher('**/*.{cs,fs,fsi}', true, true, false);
     return vscode.Disposable.from(watcher, watcher.onDidDelete(deleted));
 }
@@ -248,10 +248,12 @@ export class DiagnosticsService implements vscode.Disposable {
                     this._live.edited(normalizePath(event.document.uri.fsPath));
                 }
             }),
-            // An open file deleted from outside lists no live results (#210): its editor stays, the server may not report again
-            watchDeletedOpenFiles(uri => {
-                if (this._open.has(normalizePath(uri.fsPath))) {
-                    log.debug(`deleted while open: ${uri.fsPath}`);
+            // A deleted file lists no live results: an open one (#210) keeps its editor, and the server may not report again; a closed
+            // one the list still shows (the C# server's loose-file result, #222) gets no diagnostics event either
+            watchDeletedFiles(uri => {
+                const file = normalizePath(uri.fsPath);
+                if (this._open.has(file) || this._files.has(file)) {
+                    log.debug(`deleted: ${uri.fsPath}`);
                     this._debouncer.trigger();
                 }
             }),
