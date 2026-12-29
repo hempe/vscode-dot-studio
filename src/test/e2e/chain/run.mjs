@@ -45,8 +45,11 @@ const started = Date.now();
     console.log = (...args) => {
         const text = args.map(a => (typeof a === 'string' ? a : String(a))).join(' ');
         if (!text.trim()) return log(text);
-        const at = ` @${Math.round((Date.now() - started) / 1000)}s`;
-        const nl = text.indexOf('\n');
+        // seconds since the process started (performance.timeOrigin): the imports and the HOME set-up before the first line count too
+        const at = ` @${Math.round((Date.now() - performance.timeOrigin) / 1000)}s`;
+        // on the first line with text (a line that starts with a newline, such as CHAPTER's, gets it on its own text)
+        const lead = text.length - text.trimStart().length;
+        const nl = text.indexOf('\n', lead);
         log(nl < 0 ? `${text}${at}` : `${text.slice(0, nl)}${at}${text.slice(nl)}`);
     };
 }
@@ -134,7 +137,11 @@ const parseSettings = text => { try { return JSON.parse(text ?? '{}'); } catch {
 async function startSession(chapter, settingsAt) {
     if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
     session = new Session(ws, chapter.launch ?? {}, sessionOptions);
+    // the start of VS Code said before and after: a stall there (the profile template, a language pack, an install) shows in the log
+    console.log(`LAUNCH VS Code for ${chapter.id}${settingsAt ? ` at ${settingsAt}` : ''}`);
+    const t0 = Date.now();
     await timing.runnerPhase('launch', chapter.id, undefined, () => session.start(settingsAt ? parseSettings(C.markSettings(ws.folder, settingsAt)) : {}));
+    console.log(`LAUNCH done in ${Math.round((Date.now() - t0) / 100) / 10} s`);
     launchKey = JSON.stringify(chapter.launch ?? {});
     await session.reopen(chapter.editors).catch(error => console.log(`NOTE  could not reopen the chapter's editors: ${firstLine(error)}`));
 }
@@ -188,7 +195,9 @@ async function prepare(chapter) {
         }
         warmKey = key;
         if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
+        const t0 = Date.now();
         await timing.runnerPhase('fixture', chapter.id, undefined, async () => { ws = fixtureOf(chapter).prepare(L); C.initRepo(ws.folder); });
+        console.log(`FIXTURE ${chapter.from} copied and committed in ${Math.round((Date.now() - t0) / 100) / 10} s`);
         session = undefined;
         await startSession(chapter);
         await timing.runnerPhase('mark', chapter.id, undefined, async () => C.mark(ws.folder, 'start', { settingsFile: session.settingsFile }));
