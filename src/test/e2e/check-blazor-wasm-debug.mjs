@@ -146,7 +146,18 @@ function debugging(win, folder) {
     /** Waits for the stop in `file` at `line`; `where` 'browser' or 'server' is told by the session that paused */
     const stopsAt = async (label, file, line, where, seconds = 300) => {
         let now;
-        const stopped = await waitFor(async () => { now = await state(); return now.paused && now.tab === file && now.line === line; }, seconds);
+        // The browser that never came up ("Unable to launch browser: ... Could not find any debuggable target", Linux CI run 52580225804)
+        // ends the wait at once: nothing stops in the browser's code after that, and the time budget went on waiting
+        let browserFailed = '';
+        const stopped = await waitFor(async () => {
+            now = await state();
+            if (where === 'browser') browserFailed = (await win.locator('.monaco-dialog-box').filter({ hasText: /Unable to launch browser/ }).first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+            return (now.paused && now.tab === file && now.line === line) || !!browserFailed;
+        }, seconds) && !browserFailed;
+        if (browserFailed) {
+            console.log(`      ${label}: the browser did not start: ${browserFailed}`);
+            await win.locator('.monaco-dialog-box').getByRole('button', { name: 'Cancel' }).first().click().catch(() => {});
+        }
         // Whether the server paused: its session ".NET Application Server" or one of its threads ("Main Thread", "Thread #...", netcoredbg's
         // "<No name>") says so. The browser's session is "Wasm Managed Debugger" (Microsoft's) or "<page> « Startup" (the debugging proxy),
         // which can be below the rows on screen when the server has many threads
@@ -154,7 +165,7 @@ function debugging(win, folder) {
         const inServer = now.stack.some(row => /^(\.NET Application Server|Main Thread|Thread\b|<No name>).*paused/i.test(row));
         console.log(`      ${label}: ${JSON.stringify({ ...now, stack: now.stack.slice(0, 6) })}`);
         if (!stopped) await screenshotFailure(win);
-        check(`${label}: stops in ${file} at line ${line}`, stopped, JSON.stringify(now));
+        check(`${label}: stops in ${file} at line ${line}`, stopped, browserFailed || JSON.stringify(now));
         if (stopped) check(`${label}: in the ${where}'s code (${pausedRow})`, where === 'server' ? inServer : !inServer, JSON.stringify(now.stack));
         return stopped;
     };
