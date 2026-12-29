@@ -1082,7 +1082,13 @@ async function updateSerilog(win, lib, manager) {
     const box = lib.packageRow(manager, 'Serilog').getByRole('checkbox');
     if (!await box.evaluate(e => e.checked)) await box.evaluate(e => e.click());
     await lib.until(win, async () => /Update Selected \(1\)/.test(await lib.text(manager)), 10);
-    await lib.button(manager, 'Update Selected (1)').click();
+    // The click starts the update (the button turns disabled while it runs or asks); a click the list's reload swallowed (Windows,
+    // S-cpm.37 of run 52569935406: no bulkUpdatePackages reached the extension) is made again
+    const update = lib.button(manager, 'Update Selected (1)');
+    for (let attempt = 0; attempt < 3; attempt++) {
+        await update.click();
+        if (await lib.until(win, async () => await update.count() === 0 || !await update.isEnabled({ timeout: 500 }).catch(() => false), 5)) return;
+    }
 }
 /** The solution's manager of the version-property steps, opened once (again after a reset closed it) */
 async function propertyManager(ctx, s) {
