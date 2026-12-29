@@ -58,13 +58,32 @@ async function statusText(ctx) {
 /**
  * Ctrl+Shift+B with the editor area focused (the build task), then until `done` holds. A webview's focus freed first (unstick: a real
  * click on the status bar): with no editor open (3.5) the click lands on the editor area's watermark, which on Windows left the keyboard
- * in the Error List's webview (opened by 3.4's check), and the key built nothing (CI 51841314562: no build in 300 s)
+ * in the Error List's webview (opened by 3.4's check), and the key built nothing (CI 51841314562: no build in 300 s). `ended`: also until
+ * the build task has ended (buildsEnded)
  */
-async function build(ctx, done, seconds = 300) {
+async function build(ctx, done, seconds = 300, { ended = false } = {}) {
+    const before = buildsEnded(ctx);
     await unstick(ctx);
     await ctx.win.locator('.part.editor').first().click({ position: { x: 600, y: 300 } });
     await ctx.win.keyboard.press('Control+Shift+b');
-    return ctx.waitFor(done, seconds, 1000);
+    return ctx.waitFor(async () => (!ended || buildsEnded(ctx) > before) && await done(), seconds, 1000);
+}
+
+/**
+ * How many build tasks have ended in this window, by the extension's log ("[UpToDate] Build of Contoso.slnx ended (exit code 1)"). The
+ * language server's live error satisfies 3.4's status bar before its build has ended; a build still running then took 3.5's Ctrl+Shift+B
+ * (VS Code runs a task once) and compiled without the Broken.cs 3.5 had deleted meanwhile (Windows CI 52596673723)
+ */
+function buildsEnded(ctx) {
+    let count = 0;
+    const walk = dir => {
+        for (const entry of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+            if (entry.isDirectory()) walk(join(dir, entry.name));
+            else if (entry.name === 'Shinobi .NET Studio.log') count += (readFileSync(join(dir, entry.name), 'utf8').match(/\] Build of .* ended \(exit code/g) ?? []).length;
+        }
+    };
+    walk(join(ctx.ws.work, 'profile', 'logs'));
+    return count;
 }
 
 /** The Configuration Manager's frame */
@@ -281,7 +300,7 @@ export default {
                 ctx.cue('broken-written');
                 await quickOpen(ctx, BROKEN);
                 ctx.state.list = await errorList(ctx, 5) ?? ctx.state.list;
-                await build(ctx, async () => /error 1 warning 2$/.test(await statusText(ctx)), 300);
+                await build(ctx, async () => /error 1 warning 2$/.test(await statusText(ctx)), 300, { ended: true });
             },
             expect: [
                 {
@@ -318,7 +337,7 @@ export default {
                 ctx.cue('fixing');
                 // gone before the build (Windows: a file still held is only marked for deletion)
                 await removeWhenFree(ctx, ctx.at(BROKEN), 30);
-                await build(ctx, async () => /error 0 warning 2$/.test(await statusText(ctx)), 300);
+                await build(ctx, async () => /error 0 warning 2$/.test(await statusText(ctx)), 300, { ended: true });
                 ctx.state.fixed = await statusText(ctx);
                 if (process.platform === 'darwin' && ctx.state.fixed !== 'error 0 warning 2') {
                     // #222: the rows stay until the language server restarts; restarted here, so the later steps (3.23-3.27) start clean
