@@ -258,7 +258,15 @@ export default {
                 // The breakpoints of the steps before stay set (TenPercentFromTen, ExtraAdds, MapsToTheDto); the debugger also stops at the
                 // failed assertions of FailsOnPurpose and the exception of MultipliesByQuantity. Each stop before TenPercentFromTen's is continued
                 await fromTree(ctx, ['Contoso'], 'Contoso', 'Debug Tests');
-                const atTarget = async () => { const s = await d.pausedState(); return s.cursorLine === 25 && d.hasFrame(s, 'TenPercentFromTen'); };
+                // At the target: line 25 of BulkDiscountTests.cs in the editor, or the frame in the call stack. The frame alone missed it: with
+                // two test hosts under the debugger the stopped thread's frames were below the rows on screen, so both stops at
+                // TenPercentFromTen were continued as "another stop" and the step waited for a third (Linux CI run 52580225804). Polled for
+                // a moment: the editor and the call stack follow the Continue button
+                const activeTab = async () => (await ctx.win.locator('.tabs-container .tab.active .label-name').first().innerText({ timeout: 1000 }).catch(() => '')).trim();
+                const atTarget = () => ctx.waitFor(async () => {
+                    const s = await d.pausedState();
+                    return s.paused && s.cursorLine === 25 && (d.hasFrame(s, 'TenPercentFromTen') || await activeTab() === 'BulkDiscountTests.cs');
+                }, 3, 200);
                 for (let other = 0; other < 20 && await d.paused(300) && !await atTarget(); other++) {
                     await d.continueButton.click();
                     await ctx.waitFor(async () => !await d.continueButton.isVisible().catch(() => false), 3, 100);
