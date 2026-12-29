@@ -160,7 +160,7 @@ A build is up to date when the same build (same project, configuration, framewor
 - no file in the project's folder changed, was added or removed (`bin`, `obj`, `node_modules` and folders starting with `.` are left out),
 - no `Directory.Build.props`/`.targets`, `Directory.Packages.props`, `global.json` or `NuGet.config` in a folder above changed, appeared or went away,
 - no file the project imports, or an item outside its folder (`<Compile Include="..\Shared\*.cs" />`), changed,
-- the restore output (`obj/project.assets.json`) is the same,
+- the restore output (`obj/project.assets.json`) is the same as after the last build (the restore that `dotnet build` runs first does not count),
 - the output in `bin` is still what the build wrote (a `dotnet clean` or another build there counts),
 - the installed .NET SDKs are the same.
 
