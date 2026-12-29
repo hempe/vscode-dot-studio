@@ -124,7 +124,29 @@ async function withVsCode({ ws, env }, options, fn) {
     };
     try {
         await ready();
-        await fn({ win: () => win, tree: () => tree, until, toolbar, status, press, stop, stopStarted, noCertToast, reload });
+        /** The HOME of VS Code's processes (Linux, /proc): what its terminals and every dotnet they start inherit. Electron's own processes
+         *  have overwritten their environment block (the process title), so it is read from those below VS Code that kept theirs (the
+         *  C# extension's language server, dotnet): every HOME found, joined; undefined when none was readable */
+        const home = () => {
+            const parents = new Map();
+            for (const pid of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
+                try { parents.set(pid, readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /s, '').split(' ')[1]); } catch { /* gone */ }
+            }
+            const below = new Set([String(app.process().pid)]);
+            for (let grown = true; grown;) {
+                grown = false;
+                for (const [pid, parent] of parents) if (!below.has(pid) && below.has(parent)) { below.add(pid); grown = true; }
+            }
+            const homes = new Set();
+            for (const pid of below) {
+                try {
+                    const value = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').find(v => v.startsWith('HOME='));
+                    if (value) homes.add(value.slice(5));
+                } catch { /* gone or not ours */ }
+            }
+            return homes.size ? [...homes].join(', ') : undefined;
+        };
+        await fn({ win: () => win, tree: () => tree, until, toolbar, status, press, stop, stopStarted, noCertToast, reload, home });
     } finally {
         await stop().catch(() => {});
         await screenshotFailure(win);
@@ -161,7 +183,7 @@ if (windows) {
 // F5 asks; once per window; Not Now asks again after a reload; Linux: Trust Certificate
 const a = workspace('https');
 check('the isolated store has no HTTPS development certificate', windows || certState(a.env) === 'none', certState(a.env));
-await withVsCode(a, {}, async ({ win, until, toolbar, status, press, stop, stopStarted, noCertToast, reload, tree }) => {
+await withVsCode(a, {}, async ({ win, until, toolbar, status, press, stop, stopStarted, noCertToast, reload, tree, home }) => {
     check('the startup project is "Shop.Web: https"', await until(async () => await status() === 'Shop.Web: https', 30), await status());
 
     await part('F5 starts at once and asks', async () => {
@@ -222,13 +244,33 @@ await withVsCode(a, {}, async ({ win, until, toolbar, status, press, stop, stopS
             await stopStarted();
             return;
         }
+        // Never the machine's store: Trust Certificate only when VS Code (and so the terminal) has the run's own HOME
+        const vsHome = home();
+        check('VS Code runs with the isolated HOME', vsHome === a.env.HOME, `${vsHome}`);
+        if (vsHome !== a.env.HOME) throw new Error(`VS Code's HOME is ${vsHome}, not the run's ${a.env.HOME}: Trust Certificate not pressed`);
         await toast.locator('.monaco-button', { hasText: 'Trust Certificate' }).click();
         const tab = win().locator('.terminal-tabs-entry, .tabs-list .monaco-list-row, .single-terminal-tab').filter({ hasText: 'HTTPS certificate' });
-        check('Trust Certificate opens the "HTTPS certificate" terminal', await until(async () => await tab.count() > 0
-            || /HTTPS certificate/.test(await win().locator('.panel .composite.title, .terminal-tab').allInnerTexts().then(t => t.join(' ')).catch(() => '')), 20));
-        await tab.first().click().catch(() => {});
+        const row = win().locator('.tabs-list .monaco-list-row').filter({ hasText: 'HTTPS certificate' }).first();
+        const named = async () => await tab.locator('visible=true').count() > 0
+            || /HTTPS certificate/.test(await win().locator('.panel .composite.title, .terminal-tab').allInnerTexts().then(t => t.join(' ')).catch(() => ''));
+        // The terminal panel shown: the debug session F5 started can come after the click and put the Debug Console (or the app's own
+        // terminal) in front of it; in a window just reloaded the terminal view had then never been drawn, no tab and no text (CI run
+        // 51969580691, Linux, VS Code 1.151 with Microsoft's C# extension)
+        const opened = await until(async () => {
+            if (await named()) return true;
+            await runCommand(win(), 'Terminal: Focus Terminal').catch(() => {});
+            return named();
+        }, 30);
+        if (!opened) await screenshotFailure(win());
+        check('Trust Certificate opens the "HTTPS certificate" terminal', opened);
         let text = '';
-        const done = await until(async () => /trusted by some clients|SSL_CERT_DIR|successfully trusted/.test(text = (await terminalText(win())).replace(/\n/g, ' ')), 90);
+        // Ours in front (with several terminals the app's own one can take over): its row in the tabs list clicked while its output is missing
+        const done = await until(async () => {
+            if (/trusted by some clients|SSL_CERT_DIR|successfully trusted/.test(text = (await terminalText(win())).replace(/\n/g, ' '))) return true;
+            if (await row.isVisible().catch(() => false)) await row.click({ timeout: 2000 }).catch(() => {});
+            else if (!await named()) await runCommand(win(), 'Terminal: Focus Terminal').catch(() => {});
+            return false;
+        }, 90);
         console.log(`      terminal: ${text.replace(/\s+/g, ' ').slice(0, 900)}`);
         check('it runs dotnet dev-certs https --trust', /dotnet dev-certs https --trust/.test(text), text.slice(0, 600));
         check('its output explains what was done (OpenSSL trust, SSL_CERT_DIR, partial)', done, text.slice(-600));
@@ -257,7 +299,7 @@ await withVsCode(a, {}, async ({ win, until, toolbar, status, press, stop, stopS
 
 // Don't Ask Again
 const b = workspace('https');
-await withVsCode(b, {}, async ({ win, press, stop, stopStarted, noCertToast, reload, until }) => {
+await withVsCode(b, {}, async ({ win, press, stop, stopStarted, noCertToast, reload, until, home }) => {
     await part('Don\'t Ask Again is kept across Reload Window', async () => {
         await press('F5');
         const toast = await waitForToast(win(), CERT_TOAST, 120);
@@ -272,6 +314,7 @@ await withVsCode(b, {}, async ({ win, press, stop, stopStarted, noCertToast, rel
         await stopStarted();
     });
     if (linux) await part('Don\'t Ask Again: the Trust command still works', async () => {
+        if (home() !== b.env.HOME) throw new Error(`VS Code's HOME is ${home()}, not the run's ${b.env.HOME}: the Trust command not run`);
         await runCommand(win(), '.NET: Trust HTTPS Development Certificate');
         let text = '';
         const ran = await until(async () => /dotnet dev-certs https --trust/.test(text = (await terminalText(win())).replace(/\n/g, ' ')), 30);

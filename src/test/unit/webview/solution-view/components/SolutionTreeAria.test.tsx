@@ -82,6 +82,38 @@ describe('SolutionTree ARIA', () => {
         expect(opened).toEqual([row('Api')]);
     });
 
+    it('Shift+F10 on macOS (where the browser opens no context menu for it) opens the focused row\'s menu, as VS Code\'s trees do', () => {
+        const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+        try {
+            const { tree, row, press } = setup();
+            press('Home');
+            press('ArrowDown');
+            const opened: EventTarget[] = [];
+            window.addEventListener('contextmenu', e => opened.push(e.target!), { once: true });
+            const handled = !fireEvent.keyDown(tree, { key: 'F10', shiftKey: true });
+            expect(opened).toEqual([row('Api')]);
+            expect(handled).toBe(true);
+        } finally {
+            platform.mockRestore();
+        }
+    });
+
+    it('Shift+F10 elsewhere is left to the browser, which opens the context menu itself (no second menu)', () => {
+        const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64');
+        try {
+            const { tree, press } = setup();
+            press('Home');
+            const opened: EventTarget[] = [];
+            const listener = (e: Event) => opened.push(e.target!);
+            window.addEventListener('contextmenu', listener);
+            fireEvent.keyDown(tree, { key: 'F10', shiftKey: true });
+            window.removeEventListener('contextmenu', listener);
+            expect(opened).toEqual([]);
+        } finally {
+            platform.mockRestore();
+        }
+    });
+
     it('a row with problems says so in its name, not only by the squiggle\'s colour', () => {
         const { row } = setup({ ['Program.cs']: { severity: 'error', errors: 2, warnings: 0 } });
         const name = row('Program.cs').textContent ?? '';

@@ -8,7 +8,7 @@ import { Settings } from '../../shared/settings';
 import { SolutionService } from '../../solution/solutionService';
 import { STARTUP_PREBUILD_NO_DEBUG, withoutDebuggingStartup } from '../../debug/launch/x64Debug';
 import { runTask } from '../runTask';
-import { waitForLanguageServerRestore } from '../languageServerRestore';
+import { onDidWaitForRestore, waitForLanguageServerRestore } from '../languageServerRestore';
 import { BuildScan, DotnetBuild, dotnetBuildOf, recordStamp, scanBuild, Stamp, verdict } from './upToDateCheck';
 
 const log = logger('UpToDate');
@@ -48,8 +48,13 @@ function solutionProjects(target: string): string[] | undefined {
  * reads changed since the same build last succeeded. Every successful `dotnet build` task (also one started from the task list) is
  * recorded; a failed one forgets its stamp.
  */
-export class FastUpToDate {
+export class FastUpToDate implements vscode.Disposable {
     private readonly pending = new Map<string, Pending>();
+    /**
+     * The scans of the checks are taken before a build waits for the C# extension's restore; that restore rewrites obj/project.assets.json
+     * (newer than the scan), and the stamp recorded from them made the next build "not up to date". After a wait the task scans again.
+     */
+    private readonly restoreWaits = onDidWaitForRestore(() => this.forgetScans());
 
     constructor(
         private readonly state: vscode.Memento,
@@ -57,6 +62,18 @@ export class FastUpToDate {
         private readonly projectsOf: (target: string) => string[] | undefined = solutionProjects,
         private readonly scan: (target: string, projects: string[] | undefined) => Promise<BuildScan> = scanBuild,
     ) { }
+
+    dispose(): void {
+        this.restoreWaits.dispose();
+    }
+
+    /** What the checks read is out of date: the builds read their inputs again when their tasks start */
+    forgetScans(): void {
+        if (this.pending.size > 0) {
+            log.info('The C# extension restored before the build: what the build reads is read again when it starts');
+        }
+        this.pending.clear();
+    }
 
     private stamps(): Record<string, Stamp> {
         return this.state.get<Record<string, Stamp>>(STAMPS_KEY) ?? {};
@@ -201,6 +218,7 @@ export function registerFastUpToDate(context: Pick<vscode.ExtensionContext, 'wor
         }),
         vscode.tasks.onDidStartTaskProcess(event => check.taskStarted(event.execution.task)),
         vscode.tasks.onDidEndTaskProcess(event => void check.taskEnded(event.execution.task, event.exitCode)),
+        check,
         { dispose: () => { instance = undefined; } },
     );
     return check;

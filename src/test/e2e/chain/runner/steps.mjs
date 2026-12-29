@@ -7,6 +7,8 @@ import { checkPose, pose } from './capture.mjs';
 import { firstLine, guard } from './session.mjs';
 import { timedLib, timing } from './timing.mjs';
 import { addKnownIssue, addNotApplicable, addRecord, earlyRecord, recordOf, undeclaredRecords } from './records.mjs';
+import { systemOf } from './needs.mjs';
+import { withKnownIssue } from './summary.mjs';
 
 /**
  * The context a step's `run` and `check` get:
@@ -159,6 +161,9 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
         if (!c.ok) failed = true;
         results.push({ step: step.id, assertion: assertion.id, title, result: c.ok ? 'pass' : 'fail', seconds: c.seconds, ...(c.detail !== undefined && !c.ok ? { detail: String(c.detail) } : {}) });
     }
+
+    // a step that fails on some systems for a known issue (step.knownIssue): XFAIL there, the runner still resets after it
+    results.splice(0, results.length, ...withKnownIssue(results, step.knownIssue, systemOf()));
 
     // a record of a slug the step does not declare (a typo, or recorded() not updated): fails, so that no result goes unseen
     const undeclared = undeclaredRecords(records, step);

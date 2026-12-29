@@ -304,7 +304,9 @@ export default {
             ],
         },
         {
-            id: '3.5', title: 'The fix and a rebuild clear the error; a click on the status bar item opens the Error List; its setting hides it', budget: 420,
+            id: '3.5', title: 'The fix and a rebuild clear the error; a click on the status bar item opens the Error List; its setting hides it', budget: 540,
+            // macOS: the C# server loaded Broken.cs (opened at once in 3.4) as a loose file and keeps it after the delete (#222)
+            knownIssue: { on: ['macos'], issue: 222, why: 'macOS: the C# server keeps the deleted Broken.cs as a loose file (CS2001, CS0029)' },
             tour: {
                 do: 'Delete Broken.cs, press **Ctrl+Shift+B**; close the panel and click the Error List item in the status bar; set `"shinobi.errorList.statusBar": false`, then `true`.',
                 expect: 'The item says 0 errors and 2 warnings; the click opens the panel on the Error List with the two warnings; false hides the item, true shows it again.',
@@ -318,6 +320,12 @@ export default {
                 await removeWhenFree(ctx, ctx.at(BROKEN), 30);
                 await build(ctx, async () => /error 0 warning 2$/.test(await statusText(ctx)), 300);
                 ctx.state.fixed = await statusText(ctx);
+                if (process.platform === 'darwin' && ctx.state.fixed !== 'error 0 warning 2') {
+                    // #222: the rows stay until the language server restarts; restarted here, so the later steps (3.23-3.27) start clean
+                    ctx.note(`3.5: ${ctx.state.fixed} after the rebuild (#222): restarting the C# language server`);
+                    await ctx.L.runCommand(ctx.win, '.NET: Restart Language Server').catch(error => ctx.note(`3.5: the restart failed: ${error}`));
+                    await ctx.waitFor(async () => await statusText(ctx) === 'error 0 warning 2', 120);
+                }
                 await ctx.pose({ panel: 'closed' });
                 ctx.state.panelClosed = await ctx.waitFor(async () => !await ctx.win.locator('.part.panel').isVisible().catch(() => false), 10, 250);
                 await statusItem(ctx).click();

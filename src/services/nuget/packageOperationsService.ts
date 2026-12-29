@@ -10,11 +10,41 @@ const log = logger('PackageOperationsService');
 const wasCancelled = (error: unknown) => !!(error as { cancelled?: boolean } | undefined)?.cancelled;
 
 /**
+ * The CLI could not open the project file because another process had it open (Windows: an MSBuild evaluation, our own
+ * `dotnet list package` for the manager, the C# server); .NET's message in English, German and Chinese
+ */
+const FILE_BUSY = /being used by another process|von einem anderen Prozess verwendet|另一进程使用|另一個處理序使用/;
+const fileWasBusy = (error: unknown) => {
+    const { message = '', stdout = '', stderr = '' } = (error ?? {}) as { message?: string; stdout?: string; stderr?: string };
+    return FILE_BUSY.test(`${message}\n${stdout}\n${stderr}`);
+};
+
+/**
  * NuGet package operations (install, uninstall, restore) with the dotnet CLI. A command that fails exits with an error
  * code, which `execDotnet` turns into a rejection: the output of a successful run is not searched for "error" (a folder
  * `error-pages`, a package named so).
  */
 export class PackageOperationsService {
+
+    /** The waits before `dotnet add` / `dotnet remove` runs again when the project file was busy (a test sets them to 0) */
+    static busyRetryWaitsMs = [500, 1000, 2000, 3000];
+
+    /** `execDotnet`, again after a wait while the project file is held by another process (Uninstall failed so on Windows) */
+    private static async execWhileBusy(args: readonly string[], options: { timeout: number; signal?: AbortSignal }): Promise<void> {
+        for (let attempt = 0; ; attempt++) {
+            try {
+                await execDotnet(args, options);
+                return;
+            } catch (error) {
+                const waitMs = PackageOperationsService.busyRetryWaitsMs[attempt];
+                if (waitMs === undefined || wasCancelled(error) || options.signal?.aborted || !fileWasBusy(error)) {
+                    throw error;
+                }
+                log.info(`dotnet ${args[0]}: the project file is in use by another process, again in ${waitMs} ms`);
+                await new Promise(resolve => setTimeout(resolve, waitMs));
+            }
+        }
+    }
 
     /** Installs a NuGet package in a project */
     static async installPackage(options: PackageInstallOptions, signal?: AbortSignal): Promise<PackageOperationResult> {
@@ -25,7 +55,7 @@ export class PackageOperationsService {
             ...(options.noRestore ? ['--no-restore'] : [])];
         try {
             log.info(`Installing package: dotnet ${args.join(' ')}`);
-            await execDotnet(args, { timeout: 120000, signal });
+            await PackageOperationsService.execWhileBusy(args, { timeout: 120000, signal });
             log.info(`Successfully installed ${options.packageId} in ${path.basename(options.projectPath)}`);
             return {
                 success: true,
@@ -57,7 +87,7 @@ export class PackageOperationsService {
         const args = ['remove', projectPath, 'package', packageId];
         try {
             log.info(`Uninstalling package: dotnet ${args.join(' ')}`);
-            await execDotnet(args, { timeout: 60000, signal });
+            await PackageOperationsService.execWhileBusy(args, { timeout: 60000, signal });
             log.info(`Successfully uninstalled ${packageId} from ${path.basename(projectPath)}`);
             return { success: true, message: `Successfully uninstalled ${packageId}`, packageId, projectPath };
         } catch (error) {
