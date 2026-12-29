@@ -90,14 +90,22 @@ export class DotnetToolsPanel {
 
     private stateRequest = 0;
 
-    /** The installed tools at once, then again with their package details (descriptions, versions for Updates) */
+    /**
+     * The installed tools at once, then again with their package details (descriptions, versions for Updates). Reads overlap (an
+     * install's and the watcher's of the manifest it created): only the newest read posts, or an older quick read answered late
+     * replaces the complete state and Updates stays on "Reading the .NET tools..."
+     */
     private async postState(): Promise<void> {
         const folders = this.folders();
         if (!folders) {
             return;
         }
         const request = ++this.stateRequest;
-        await this.post({ type: 'state', state: await readToolsState(folders.solutionDir, folders.repository, catalogDeps, false) });
+        const quick = await readToolsState(folders.solutionDir, folders.repository, catalogDeps, false);
+        if (request !== this.stateRequest) {
+            return;
+        }
+        await this.post({ type: 'state', state: quick });
         const full = await readToolsState(folders.solutionDir, folders.repository, catalogDeps, true);
         if (request === this.stateRequest) {
             await this.post({ type: 'state', state: full });
