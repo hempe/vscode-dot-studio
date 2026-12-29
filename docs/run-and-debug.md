@@ -257,6 +257,7 @@ The `Startup` entry in `launch.json` uses the C# extension's `blazorwasm` debug 
 - **Which one:** the first one installed is used, in this order: Edge, Chrome, Chromium, Brave, Vivaldi, Opera.
 - **How it starts:** Edge and Chrome the C# extension starts itself; any other goes in as the JavaScript debugger's `runtimeExecutable` (in `browserConfig`).
 - **Its profile:** the browser starts with a profile of its own, without your bookmarks and extensions, and closes when debugging stops.
+- **Its start:** the debugger waits up to a minute for the browser (`"timeout": 60000`; the C# extension's own default is 30 s). A browser that starts its new profile while the app builds can take longer than 30 s on a slow machine.
 - **None installed:** F5 starts only the app (a Blazor Web App's server in the debugger) and a message says that the browser's code is not debugged.
 
 **Ctrl+F5** and Start Without Debugging run the app without the debugger and open its page in your default browser, as for other web projects.

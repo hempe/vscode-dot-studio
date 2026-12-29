@@ -152,7 +152,7 @@ describe('launchConfigurationFor: Blazor WebAssembly', () => {
         const decision = launchConfigurationFor(inputs({ projectPath: wasm, profile: other, blazor: { kind: 'standalone', browser: brave, netcoredbg: false, hasProxy: true } }));
         expect(decision.config).toEqual({
             name: 'Startup', type: 'blazorwasm', request: 'launch', cwd: '${workspaceFolder}/WasmApp', projectPath: '${workspaceFolder}/WasmApp/WasmApp.csproj',
-            url: 'http://localhost:5299', browser: 'chrome', browserConfig: { runtimeExecutable: '/usr/bin/brave' }, launchSettingsProfile: 'other',
+            url: 'http://localhost:5299', browser: 'chrome', browserConfig: { runtimeExecutable: '/usr/bin/brave' }, timeout: 60000, launchSettingsProfile: 'other',
             dotNetConfig: { args: ['run', '--launch-profile', 'other'], preLaunchTask: 'StartupPreBuild' },
         });
         expect(decision.blazor).toEqual({ kind: 'standalone', debugsBrowser: true });
