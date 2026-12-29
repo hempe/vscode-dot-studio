@@ -151,7 +151,7 @@ function debugging(win, folder) {
         let browserFailed = '';
         const stopped = await waitFor(async () => {
             now = await state();
-            if (where === 'browser') browserFailed = (await win.locator('.monaco-dialog-box').filter({ hasText: /Unable to launch browser/ }).first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+            if (where === 'browser') browserFailed = (await win.locator('.monaco-dialog-box').filter({ hasText: /Unable to launch browser/ }).first().innerText({ timeout: 500 }).catch(() => '')).replace(/\s+/g, ' ').trim();
             return (now.paused && now.tab === file && now.line === line) || !!browserFailed;
         }, seconds) && !browserFailed;
         if (browserFailed) {

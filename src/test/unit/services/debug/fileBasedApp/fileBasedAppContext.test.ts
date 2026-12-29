@@ -119,16 +119,13 @@ describe('registerFileBasedAppContext', () => {
         // A statement typed in: the key follows after a short pause
         text.value = 'Console.WriteLine(1);\n';
         env.changeListeners.forEach(listener => listener({ document: doc }));
-        await settle();
-        await vi.advanceTimersByTimeAsync(400);
-        await settle();
-        expect(env.contexts[env.contexts.length - 1]).toEqual([FILE_BASED_APP_CONTEXT, true]);
+        // The check reads folders on disk (real I/O, slower on a busy CI runner than a few fake-timer ticks): wait for the key
+        await vi.waitFor(() => expect(env.contexts[env.contexts.length - 1]).toEqual([FILE_BASED_APP_CONTEXT, true]), { timeout: 5000, interval: 50 });
 
         // A solution loads whose project owns the file's folder
         projects = [path.join(work, 'Tools.csproj')];
         solutionListener();
-        await settle();
-        expect(env.contexts[env.contexts.length - 1]).toEqual([FILE_BASED_APP_CONTEXT, false]);
+        await vi.waitFor(() => expect(env.contexts[env.contexts.length - 1]).toEqual([FILE_BASED_APP_CONTEXT, false]), { timeout: 5000, interval: 50 });
         // Set only when it changes
         expect(env.contexts).toEqual([[FILE_BASED_APP_CONTEXT, false], [FILE_BASED_APP_CONTEXT, true], [FILE_BASED_APP_CONTEXT, false]]);
         expect(subscriptions.length).toBeGreaterThan(0);
