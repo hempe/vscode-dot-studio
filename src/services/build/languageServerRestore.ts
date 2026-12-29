@@ -276,6 +276,13 @@ const waits = new Set<Wait>();
 let statusItem: vscode.StatusBarItem | undefined;
 export const BUILD_WITHOUT_WAITING_COMMAND = 'shinobi.internal.buildWithoutWaiting';
 
+/** Told when a build waited for the C# extension's load or restore (it may have written files the build reads, obj/project.assets.json) */
+const waitedListeners = new Set<() => void>();
+export function onDidWaitForRestore(listener: () => void): vscode.Disposable {
+    waitedListeners.add(listener);
+    return { dispose: () => waitedListeners.delete(listener) };
+}
+
 /**
  * Before a build (Build, Rebuild and Restore of the Solution Explorer, Ctrl+Shift+B, F5, Start New Instance): waits while the C# extension's
  * server loads or restores the solution, said in the status bar ("Waiting for the C# extension's restore…", a click builds right away).
@@ -290,6 +297,7 @@ export async function waitForLanguageServerRestore(token?: vscode.CancellationTo
         const result = await waitForServerRestore(watch.deps(), phase => showWait(wait, phase), () => cancelled || !!token?.isCancellationRequested, options);
         if (result !== 'none') {
             log.info(`Build waited ${Date.now() - started} ms for the C# extension's load and restore: ${result}`);
+            waitedListeners.forEach(listener => listener());
         } else {
             log.debug(`Build did not wait for the C# extension (${Date.now() - started} ms to find out)`);
         }
