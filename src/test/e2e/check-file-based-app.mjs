@@ -62,7 +62,14 @@ async function runFileOffered(win, wanted, seconds = 20) {
  */
 async function toggleBreakpoint(win, what) {
     const glyph = win.locator('.editor-group-container.active .monaco-editor .codicon-debug-breakpoint').first();
+    const inEditor = () => win.evaluate(() => !!document.activeElement?.closest('.editor-group-container.active .monaco-editor')).catch(() => false);
     for (let attempt = 0; attempt < 2; attempt++) {
+        // The keys in the editor, the cursor where it is (no click into the text): a webview took the focus after the file opened (Linux
+        // CI run 52580225804: both F9 went to an IFRAME.webview, F5 then ran hello.cs to its end)
+        for (let i = 0; i < 3 && !await inEditor(); i++) {
+            console.log(`      the focus was not in the editor before F9 (${what}): back to the editor`);
+            await runCommand(win, 'View: Focus Active Editor Group').catch(() => {});
+        }
         await win.keyboard.press('F9');
         if (await glyph.waitFor({ timeout: 10000 }).then(() => true, () => false)) {
             return;
