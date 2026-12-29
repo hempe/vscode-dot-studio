@@ -196,6 +196,7 @@ Right after a solution opens, the C# extension loads it and restores its NuGet p
 Visual Studio does not build while it restores, and neither does the extension (since 1.9.0):
 
 - **What waits:** F5 and Ctrl+F5, Ctrl+Shift+B, **Build**, **Rebuild** and **Restore** in the Solution Explorer, **Debug > Start New Instance** and **Start Without Debugging**.
+- **Right after the window opens:** the C# extension takes a moment to find the solution before it loads it. A build started then waits too (at most 15 seconds when it finds none).
 - **What you see:** *Waiting for the C# extension to load the solution…*, then *Waiting for the C# extension's restore…* in the status bar.
 - **When the build starts:** when the restore is done and the C# extension has loaded the projects again after it (a few seconds; at most a minute). That reload writes files in the `obj` folders, and on Windows a build running at the same time can fail.
 - **Not waiting:** click the status bar item and the build starts at once. After 5 minutes the build starts anyway.
