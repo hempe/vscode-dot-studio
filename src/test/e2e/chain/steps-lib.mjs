@@ -144,7 +144,10 @@ function csharpLog(ctx) {
  */
 export async function csharpSettled(ctx, seconds = 240) {
     const settled = text => {
-        const lines = text.split('\n');
+        // the window's C#.log keeps the servers of earlier folders (a reload, Open Folder): only the newest server's lines count, or an
+        // earlier server's load and restore passed for this one's (S-odd-paths.10 then built beside the new server's restore)
+        const all = text.split('\n');
+        const lines = all.slice(Math.max(0, all.findLastIndex(line => /Language server initialized/.test(line))));
         const last = pattern => lines.findLastIndex(line => pattern.test(line));
         const loaded = last(/\[LanguageServerProjectSystem\] Completed \(re\)load of \d+ project/);
         const restoring = last(/\[LanguageServerProjectSystem\] Restoring .*Running dotnet restore/);
