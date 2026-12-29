@@ -3,11 +3,12 @@
 // for 103 characters on macOS (104 with the NUL) and 107 on Linux; a longer one and VS Code quits before its first window, which
 // Playwright reports only as "firstWindow: Target page, context or browser has been closed" (run 51822024436: the profile template's
 // folder, shinobi-pw-template-XXXXXX in macOS's long temp folder, made it 106).
-import { join } from 'node:path';
+// a Unix socket path (macOS, Linux): always with /, also when the unit test runs on Windows
+import { posix } from 'node:path';
 
 /** The main socket's path VS Code uses in the profile folder (`version` unknown: four characters, as 1.15 or 2.00 are) */
 export function mainSocketPath(userDataDir, version = '0.00') {
-    return join(userDataDir, `${version.substring(0, 4)}-main.sock`);
+    return posix.join(userDataDir, `${version.substring(0, 4)}-main.sock`);
 }
 
 /** Throws when VS Code would put its main socket into `userDataDir` and that path is too long for the system */

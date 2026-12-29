@@ -830,6 +830,7 @@
         "dev-cert:Start New Instance does not ask again",
         "dev-cert:neither checked again",
         "dev-cert:after Reload Window F5 asks again",
+        "dev-cert:VS Code runs with the isolated HOME",
         "dev-cert:Trust Certificate opens the \"HTTPS certificate\" terminal",
         "dev-cert:it runs dotnet dev-certs https --trust",
         "dev-cert:its output explains what was done (OpenSSL trust, SSL_CERT_DIR, partial)",
