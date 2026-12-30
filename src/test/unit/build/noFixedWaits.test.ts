@@ -7,12 +7,14 @@
  * - followed within {@link WINDOW} lines by an `expect(` with no `waitFor` in between.
  *
  * Fix it with `waitFor(() => expect(...))` from `@testing-library/react` (waits until the assertion passes, with a deadline) or
- * with jest fake timers (`jest.useFakeTimers()` + `await jest.advanceTimersByTimeAsync(ms)`) when the test waits for a timer of
+ * with Vitest's fake timers (`vi.useFakeTimers()` + `await vi.advanceTimersByTimeAsync(ms)`) when the test waits for a timer of
  * the code under test. A sleep that is meant (it simulates slow work in a mock, or the test checks that something did NOT happen)
  * carries `// deliberate: <why>` on its line; on a helper's definition the comment covers all its calls. A sleep on a line with
  * `for (` / `while (`, or right inside a block opened by one, is the pause of a polling loop (check, wait, check again) and is fine.
  */
-import { readdirSync, readFileSync } from 'fs';
+import { describe, expect, it } from "vitest";
+
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join, relative, resolve } from 'path';
 
 /** How many lines after a sleep an `expect(` counts as "the assertion it waited for" */
@@ -56,8 +58,9 @@ export function fixedWaits(source: string): string[] {
  * `// deliberate: <why>` and polling loops pass as in the unit tests.
  */
 const E2E_SLEEP = /\.waitForTimeout\(|(?<![\w.])sleep\(|setTimeout\(\s*(?:resolve|res|r|done)\s*,/;
-const E2E_WAIT = /\bwaitFor\w*\(|\buntil\w*\(|\bsettle\(|\.poll\(|\.toPass\(|\bcheckEventually\(|\bpasses\(|await\s+expect\(/;
-const E2E_ASSERT = /(?<!function\s+)\bcheck\(|\bexpect\(|\bverify\(/;
+// the chain: ctx.file(...) waits for a file's content; an assertion is a step's `check: async ctx => ...` or a `ctx.record(...)`
+const E2E_WAIT = /\bwaitFor\w*\(|\buntil\w*\(|\bsettle\(|\.poll\(|\.toPass\(|\bcheckEventually\(|\bpasses\(|await\s+expect\(|\bctx\.file\(/;
+const E2E_ASSERT = /(?<!function\s+)\bcheck\(|\bexpect\(|\bverify\(|\bcheck:\s*async\b|\.record\(/;
 
 export function e2eFixedWaits(source: string): string[] {
     const lines = source.split('\n');
@@ -251,8 +254,12 @@ export function probeReadsWithoutTimeout(source: string): string[] {
     return [...found];
 }
 
-function e2eFiles(dir: string): string[] {
-    return readdirSync(dir).filter(name => name.endsWith('.mjs')).map(name => join(dir, name));
+/** The checks and their helpers: the .mjs files of the folder and of its lib/ (lib.mjs's modules), and the chain's (its runner, chapters,
+ *  side tours, steps-lib.mjs and the packages' helpers) */
+export function e2eFiles(dir: string): string[] {
+    const mjs = (folder: string) => existsSync(folder) ? readdirSync(folder).filter(name => name.endsWith('.mjs')).map(name => join(folder, name)) : [];
+    const chain = join(dir, 'chain');
+    return [...mjs(dir), ...mjs(join(dir, 'lib')), ...['', 'runner', 'scenario', 'side', 'helpers'].flatMap(sub => mjs(join(chain, sub)))];
 }
 
 function testFiles(dir: string): string[] {
@@ -294,6 +301,10 @@ describe('no fixed waits in the Playwright checks', () => {
         expect(e2eFixedWaits('const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));\nawait sleep(500);\nexpect(x).toBe(1);'))
             .toEqual(['2: await sleep(500);']);
         expect(e2eFixedWaits("await new Promise(r => setTimeout(r, 300));\nawait verify('x', () => expect(a).toBe(1));")).toHaveLength(1);
+        // the chain's assertions: a step's check and ctx.record (ctx.file waits)
+        expect(e2eFixedWaits("await ctx.win.waitForTimeout(800);\n},\nexpect: [{ id: '2.1/x', check: async ctx => ({ ok: await row.isVisible() }) }],")).toHaveLength(1);
+        expect(e2eFixedWaits("await ctx.win.waitForTimeout(800);\nctx.record('saved', ok);")).toHaveLength(1);
+        expect(e2eFixedWaits("await ctx.win.waitForTimeout(800);\nconst { ok } = await ctx.file('a.cs', 'x');\nctx.record('saved', ok);")).toEqual([]);
     });
 
     it('lets condition waits, deliberate pauses, polling loops and pauses before input pass', () => {
@@ -350,6 +361,11 @@ describe('no fixed waits in the Playwright checks', () => {
     });
 
     const e2e = resolve(__dirname, '../../e2e');
+
+    it('looks at the chain too: its runner, chapters, side tours and steps-lib.mjs', () => {
+        const files = e2eFiles(e2e).map(file => relative(e2e, file).split('\\').join('/'));
+        expect(files).toEqual(expect.arrayContaining(['chain/steps-lib.mjs', 'chain/run.mjs', 'chain/runner/steps.mjs', 'chain/scenario/00-smoke.mjs', 'chain/side/ef6.mjs']));
+    });
 
     it('every locator read in a probe (waitFor, until, checkEventually, expect.poll) has a timeout', () => {
         const offenders = e2eFiles(e2e).flatMap(file => probeReadsWithoutTimeout(readFileSync(file, 'utf8')).map(hit => `${relative(e2e, file)}:${hit}`));

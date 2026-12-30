@@ -6,9 +6,9 @@ const mockFactories: Array<{ type: string; factory: { createDebugAdapterTracker(
 const mockTerminate: Listener[] = [];
 const mockContext = new Map<string, unknown>();
 const mockExtensions = new Set<string>();
-const mockLog = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn(), shotgun: jest.fn() };
+const mockLog = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), shotgun: vi.fn() };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
         event = (listener: (value: T) => void) => {
@@ -30,8 +30,10 @@ jest.mock('vscode', () => {
         },
         extensions: { getExtension: (id: string) => mockExtensions.has(id) ? {} : undefined },
     };
-}, { virtual: true });
-jest.mock('../../../../../core/logger', () => ({ logger: () => mockLog }));
+});
+vi.mock('../../../../../core/logger', () => ({ logger: () => mockLog }));
+
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import type * as TrackerModule from '../../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker';
 import type * as StoreModule from '../../../../../services/debug/exceptionSettings/exceptionSettingsStore';
@@ -53,7 +55,7 @@ let state: FakeMemento;
 interface FakeSession {
     id: string;
     requests: Array<{ command: string; args: any }>;
-    customRequest: jest.Mock;
+    customRequest: Mock;
     tracker: any;
 }
 
@@ -64,7 +66,7 @@ function startSession(id: string, answers: { setExceptionBreakpoints?: unknown; 
     const session: FakeSession = {
         id,
         requests: [],
-        customRequest: jest.fn(async (command: string, args: any) => {
+        customRequest: vi.fn(async (command: string, args: any) => {
             session.requests.push({ command, args });
             // VS Code passes a custom request through the tracker like its own
             session.tracker.onWillReceiveMessage({ type: 'request', command, arguments: args });
@@ -99,15 +101,15 @@ async function choose(settings: Partial<ExceptionSettings>) {
     await settle();
 }
 
-beforeEach(() => {
-    jest.resetModules();
+beforeEach(async () => {
+    vi.resetModules();
     mockFactories.length = 0;
     mockTerminate.length = 0;
     mockContext.clear();
     mockExtensions.clear();
     Object.values(mockLog).forEach(mock => mock.mockReset());
-    ({ ExceptionBreakpoints } = require('../../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker'));
-    ({ ExceptionSettingsStore } = require('../../../../../services/debug/exceptionSettings/exceptionSettingsStore'));
+    ({ ExceptionBreakpoints } = (await import('../../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker')));
+    ({ ExceptionSettingsStore } = (await import('../../../../../services/debug/exceptionSettings/exceptionSettingsStore')));
     state = new FakeMemento();
     ExceptionBreakpoints.register({ workspaceState: state, subscriptions: [] } as never);
 });

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Shop.Postgres/Shop.Postgres.csproj" />
+  <Project Path="Shop.SqlServer/Shop.SqlServer.csproj" />
+</Solution>

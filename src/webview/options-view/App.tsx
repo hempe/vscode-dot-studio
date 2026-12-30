@@ -3,6 +3,7 @@ import type { OptionOrigin, OptionScope, OptionSetting, OptionsMessage, OptionsR
 import { optionValue, pageTree, type PageNode } from '../../services/options/optionsCatalog';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { Markdown } from './Markdown';
 
 export interface OptionsApi {
@@ -192,25 +193,18 @@ export const App: React.FC<{ api: OptionsApi }> = ({ api }) => {
     const [scope, setScope] = useState<OptionScope>('user');
     const [page, setPage] = useState<string>();
 
-    useEffect(() => {
-        const onMessage = (event: MessageEvent<OptionsMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'state':
-                    setState(message.state);
-                    setError(undefined);
-                    if (!message.state.hasWorkspace) {
-                        setScope('user');
-                    }
-                    break;
-                case 'error':
-                    setError(message.message);
-                    break;
+    useHostMessages<OptionsMessage>({
+        state: message => {
+            setState(message.state);
+            setError(undefined);
+            if (!message.state.hasWorkspace) {
+                setScope('user');
             }
-        };
-        window.addEventListener('message', onMessage);
+        },
+        error: message => setError(message.message),
+    });
+    useEffect(() => {
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, [api]);
 
     const tree = useMemo(() => pageTree(state?.settings ?? []), [state]);

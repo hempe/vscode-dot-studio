@@ -1,16 +1,22 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
-jest.mock('../../../../services/nuget/dotnetCli', () => ({ ...jest.requireActual('../../../../services/nuget/dotnetCli'), execDotnet: jest.fn() }));
-jest.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedInOutput: jest.fn() }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
+vi.mock('../../../../services/nuget/dotnetCli', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/nuget/dotnetCli')>('../../../../services/nuget/dotnetCli')),
+    execDotnet: vi.fn()
+}));
+vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedInOutput: vi.fn() }));
+
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { reportRejectedInOutput } from '../../../../services/nuget/feedAuth';
 import { PackageOperationsService } from '../../../../services/nuget/packageOperationsService';
 
-const run = execDotnet as jest.Mock;
+const run = execDotnet as Mock;
 const ok = (stdout = '', stderr = '') => run.mockResolvedValueOnce({ stdout, stderr });
 const fail = (message: string, extra: Record<string, string> = {}) => run.mockRejectedValueOnce(Object.assign(new Error(message), extra));
 
-beforeEach(() => { run.mockReset(); (reportRejectedInOutput as jest.Mock).mockReset(); });
+beforeEach(() => { run.mockReset(); (reportRejectedInOutput as Mock).mockReset(); PackageOperationsService.busyRetryWaitsMs = [0, 0, 0]; });
+const BUSY = { stdout: "error: The process cannot access the file 'C:\\w\\App.csproj' because it is being used by another process.", stderr: '' };
 
 describe('PackageOperationsService', () => {
     describe('installPackage', () => {
@@ -34,7 +40,7 @@ describe('PackageOperationsService', () => {
             expect(result).toMatchObject({ success: false, packageId: 'X', projectPath: '/w/App.csproj' });
             // the reason from the CLI's output, not only "Command failed"
             expect(result.message).toBe('Error installing X: NU1301: Unable to load the service index');
-            expect((reportRejectedInOutput as jest.Mock).mock.calls[0][0]).toContain('NU1301');
+            expect((reportRejectedInOutput as Mock).mock.calls[0][0]).toContain('NU1301');
         });
     });
 
@@ -51,9 +57,44 @@ describe('PackageOperationsService', () => {
         });
 
         it('reports the reason from the CLI\'s output, not only "Command failed" (the log "Check logs for details" points to)', async () => {
-            fail('Command failed: dotnet remove /w/App.csproj package Serilog', { stdout: 'error: The project file could not be loaded. The process cannot access the file because it is being used by another process.', stderr: '' });
+            for (let i = 0; i <= PackageOperationsService.busyRetryWaitsMs.length; i++) {
+                fail('Command failed: dotnet remove /w/App.csproj package Serilog', { stdout: 'error: The project file could not be loaded. The process cannot access the file because it is being used by another process.', stderr: '' });
+            }
             expect((await PackageOperationsService.uninstallPackage('/w/App.csproj', 'Serilog')).message)
                 .toBe('Error uninstalling Serilog: The project file could not be loaded. The process cannot access the file because it is being used by another process.');
+        });
+    });
+
+    describe('a project file another process holds open (Windows: our own dotnet list, an MSBuild evaluation)', () => {
+        it('runs dotnet remove again until the file is free', async () => {
+            fail('Command failed: dotnet remove', BUSY);
+            fail('Command failed: dotnet remove', BUSY);
+            ok();
+            expect(await PackageOperationsService.uninstallPackage('C:\\w\\App.csproj', 'Serilog')).toMatchObject({ success: true });
+            expect(run).toHaveBeenCalledTimes(3);
+        });
+
+        it('runs dotnet add again too', async () => {
+            fail('Command failed: dotnet add', BUSY);
+            ok();
+            expect((await PackageOperationsService.installPackage({ projectPath: 'C:\\w\\App.csproj', packageId: 'Serilog' })).success).toBe(true);
+            expect(run).toHaveBeenCalledTimes(2);
+        });
+
+        it('gives up after its waits and reports the reason', async () => {
+            for (let i = 0; i < 4; i++) fail('Command failed: dotnet remove', BUSY);
+            const result = await PackageOperationsService.uninstallPackage('C:\\w\\App.csproj', 'Serilog');
+            expect(result.success).toBe(false);
+            expect(result.message).toContain('being used by another process');
+            expect(run).toHaveBeenCalledTimes(4);
+        });
+
+        it('does not run again for another failure or a Cancel', async () => {
+            fail('Command failed: dotnet remove', { stdout: 'error: There are no package references in the project', stderr: '' });
+            expect((await PackageOperationsService.uninstallPackage('/w/App.csproj', 'Serilog')).success).toBe(false);
+            run.mockRejectedValueOnce(Object.assign(new Error('Command cancelled'), { cancelled: true, ...BUSY }));
+            expect(await PackageOperationsService.uninstallPackage('/w/App.csproj', 'Serilog')).toMatchObject({ cancelled: true });
+            expect(run).toHaveBeenCalledTimes(2);
         });
     });
 
@@ -67,6 +108,40 @@ describe('PackageOperationsService', () => {
         it('reports a command that fails, with its message', async () => {
             fail('error NU1101: Unable to find package');
             expect(await PackageOperationsService.restorePackages('/w/App.sln')).toMatchObject({ success: false, message: 'Error restoring packages: error NU1101: Unable to find package' });
+        });
+
+        it('says which source failed (NuGet\'s line after the project path), not "Command failed: dotnet restore ..."', async () => {
+            fail('Command failed: dotnet restore /w/App.sln', { stdout: '  Determining projects to restore...\n/w/App/App.csproj : error NU1301: Unable to load the service index for source http://127.0.0.1:5/v3/index.json. [/w/App.sln]\n' });
+            expect((await PackageOperationsService.restorePackages('/w/App.sln')).message)
+                .toBe('Error restoring packages: NU1301: Unable to load the service index for source http://127.0.0.1:5/v3/index.json. [/w/App.sln]');
+        });
+
+        it('says that a restore stopped at its time limit was stopped (a feed that never answers)', async () => {
+            fail('Command failed: dotnet restore /w/App.sln', { killed: true, cmd: 'dotnet restore /w/App.sln', stdout: '  Determining projects to restore...\n' } as never);
+            expect((await PackageOperationsService.restorePackages('/w/App.sln')).message)
+                .toBe('Error restoring packages: dotnet restore did not finish in time and was stopped; a package source may not be answering.');
+        });
+    });
+
+    // #198: Cancel passes its signal to dotnet; a cancelled command is a result that says so, not a failure with a reason
+    describe('with a Cancel', () => {
+        const cancelled = () => run.mockRejectedValueOnce(Object.assign(new Error('Command cancelled: dotnet restore'), { cancelled: true, stdout: '', stderr: '' }));
+
+        it('hands the signal to dotnet', async () => {
+            const signal = new AbortController().signal;
+            ok(); ok(); ok();
+            await PackageOperationsService.installPackage({ projectPath: '/w/App.csproj', packageId: 'X', version: '1.0.0' }, signal);
+            await PackageOperationsService.uninstallPackage('/w/App.csproj', 'X', signal);
+            await PackageOperationsService.restorePackages('/w/App.sln', signal);
+            expect(run.mock.calls.map(call => call[1].signal)).toEqual([signal, signal, signal]);
+        });
+
+        it('a cancelled install, uninstall or restore answers cancelled', async () => {
+            cancelled(); cancelled(); cancelled();
+            const signal = new AbortController().signal;
+            expect(await PackageOperationsService.installPackage({ projectPath: '/w/App.csproj', packageId: 'X' }, signal)).toMatchObject({ success: false, cancelled: true });
+            expect(await PackageOperationsService.uninstallPackage('/w/App.csproj', 'X', signal)).toMatchObject({ success: false, cancelled: true });
+            expect(await PackageOperationsService.restorePackages('/w/App.sln', signal)).toMatchObject({ success: false, cancelled: true });
         });
     });
 });

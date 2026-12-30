@@ -3,8 +3,11 @@
 // the .NET SDK and the packages of the sample in the NuGet cache (or network).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, settle, check } from './lib.mjs';
+import { prepareWorkspace, launch, openSolutionExplorer, expandPath, rowInfo, settle, check, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 for (const emit of [true, false]) {
     console.log(`emitGeneratedFiles: ${emit}`);
@@ -13,7 +16,7 @@ for (const emit of [true, false]) {
     try {
         const f = await openSolutionExplorer(win);
         await win.keyboard.press('Control+Shift+b');
-        const dll = join(ws.folder, 'src/Shop.Web/bin/Debug/net10.0/Shop.Web.dll');
+        const dll = join(ws.folder, `src/Shop.Web/bin/Debug/${tfm}/Shop.Web.dll`);
         for (let i = 0; i < 90 && !existsSync(dll); i++) await win.waitForTimeout(2000);
         check('the build ran', existsSync(dll));
         await settle(win, f, 3000);

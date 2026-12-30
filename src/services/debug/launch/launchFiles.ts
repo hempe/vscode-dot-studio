@@ -33,13 +33,23 @@ const STARTUP_CONFIGURATION_KEYS = [
 const ENV_OWNED_TYPES = ['mono', 'blazorwasm'];
 
 /**
- * The owned keys of a generated launch configuration of `type`, replacing `existing`. `env` is the launch profile's
- * environment only for the mono and blazorwasm debug types (coreclr reads it from launchSettings.json), so it is the user's otherwise.
+ * A coreclr launch of an Executable launch profile: its program is the profile's executable (an absolute path or a name on PATH), not the
+ * project's `.dll` (launchConfiguration.ts, executableLaunch)
  */
-export function launchConfigurationKeys(type: unknown, profileEntry = false): (existing: Record<string, unknown>) => readonly string[] {
+export function isExecutableLaunch(config: Record<string, unknown>): boolean {
+    return config.type === 'coreclr' && typeof config.program === 'string' && !/\.dll$/i.test(config.program);
+}
+
+/**
+ * The owned keys of a generated launch configuration `config`, replacing `existing`. `env` is the launch profile's
+ * environment only for the mono and blazorwasm debug types and for an Executable profile's launch (coreclr reads it from
+ * launchSettings.json for Project profiles), so it is the user's otherwise; it is ours also when it replaces an Executable profile's launch.
+ */
+export function launchConfigurationKeys(config: Record<string, unknown>, profileEntry = false): (existing: Record<string, unknown>) => readonly string[] {
+    const type = config.type;
     return existing => [
         ...STARTUP_CONFIGURATION_KEYS,
-        ...(ENV_OWNED_TYPES.includes(type as string) || ENV_OWNED_TYPES.includes(existing.type as string) ? ['env'] : []),
+        ...(ENV_OWNED_TYPES.includes(type as string) || ENV_OWNED_TYPES.includes(existing.type as string) || isExecutableLaunch(config) || isExecutableLaunch(existing) ? ['env'] : []),
         ...(profileEntry ? ['noDebug', 'presentation'] : []),
     ];
 }

@@ -1,4 +1,6 @@
 // Exclude From Project / Include In Project from the outer project's tree, on a file in the folder of a nested project
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -6,7 +8,7 @@ import * as path from 'path';
 
 const ui = { warnings: [] as string[], errors: [] as string[] };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -22,7 +24,7 @@ jest.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 import { Solution } from '../../../../../core/Solution';
 import { SolutionService } from '../../../../../services/solution/solutionService';
@@ -50,11 +52,11 @@ describe('Exclude/Include on a file of a nested project\'s folder, from the oute
         fs.writeFileSync(at('Nest.slnx'), '<Solution>\n  <Project Path="Outer/Outer.csproj" />\n  <Project Path="Outer/Inner/Inner.csproj" />\n</Solution>\n');
         solution = new Solution(at('Nest.slnx'));
         for (let i = 0; i < 300 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     });
 
     afterEach(() => {
-        (SolutionService as any).activeSolution = undefined;
+        (SolutionService.current as any).activeSolution = undefined;
         solution.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
     });

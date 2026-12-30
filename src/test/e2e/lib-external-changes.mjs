@@ -1,4 +1,4 @@
-// Helpers of the checks of changes made outside VS Code (#140): check-external-changes.mjs and check-external-wwwroot.mjs. The tree's rows
+// Helpers of the checks of changes made outside VS Code (#140): check-external-wwwroot.mjs (check-external-changes.mjs moved into the chain, 10b). The tree's rows
 // below a folder against the folder on disk, and the Error List's rows.
 import { readdirSync } from 'node:fs';
 import { runCommand } from './lib.mjs';

@@ -76,6 +76,62 @@ export function usesEntityFramework6(projectText: string): boolean {
     return /<PackageReference\b[^>]*\b(?:Include|Update)\s*=\s*["']EntityFramework["']/i.test(withoutComments(projectText));
 }
 
+/** The Entity Framework a restore resolved for a project: the version of `EntityFramework` (EF6) and of `Microsoft.EntityFrameworkCore` */
+export interface RestoredEntityFramework {
+    readonly ef6?: string;
+    readonly core?: string;
+}
+
+/**
+ * The Entity Framework among the packages a project uses, as its last restore resolved them (`obj/project.assets.json`): the packages
+ * it references and those they depend on, in any framework (#206: a data-access project that gets EntityFramework through a company
+ * package). EF Core counts by `Microsoft.EntityFrameworkCore` itself, which every provider brings (the abstractions alone do not);
+ * packages that only a referenced project brings do not count (its migrations live there). Undefined when the file is not restore output.
+ */
+export function entityFrameworkInAssets(assetsJson: string): RestoredEntityFramework | undefined {
+    type Entry = { type?: string; dependencies?: Record<string, unknown> };
+    let assets: { targets?: Record<string, Record<string, Entry>>; project?: { frameworks?: Record<string, { dependencies?: Record<string, unknown> }> } };
+    try {
+        assets = JSON.parse(assetsJson) as typeof assets;
+    } catch {
+        return undefined;
+    }
+    if (!assets?.targets || typeof assets.targets !== 'object') {
+        return undefined;
+    }
+    // By lower-case id over every framework's target (runtime graphs like `net10.0/win-x64` left out): its versions and dependencies
+    const packages = new Map<string, { versions: Set<string>; dependencies: Set<string> }>();
+    for (const [targetKey, target] of Object.entries(assets.targets)) {
+        if (targetKey.includes('/')) {
+            continue;
+        }
+        for (const [key, entry] of Object.entries(target ?? {})) {
+            const slash = key.lastIndexOf('/');
+            if (entry?.type !== 'package' || slash < 0) {
+                continue;
+            }
+            const id = key.slice(0, slash).toLowerCase();
+            const known = packages.get(id) ?? { versions: new Set<string>(), dependencies: new Set<string>() };
+            known.versions.add(key.slice(slash + 1));
+            Object.keys(entry.dependencies ?? {}).forEach(dependency => known.dependencies.add(dependency.toLowerCase()));
+            packages.set(id, known);
+        }
+    }
+    const reached = new Set<string>();
+    const pending = Object.values(assets.project?.frameworks ?? {}).flatMap(framework => Object.keys(framework?.dependencies ?? {}).map(id => id.toLowerCase()));
+    while (pending.length > 0) {
+        const id = pending.pop()!;
+        if (!reached.has(id) && packages.has(id)) {
+            reached.add(id);
+            pending.push(...packages.get(id)!.dependencies);
+        }
+    }
+    const versionOf = (id: string) => reached.has(id) ? [...packages.get(id)!.versions][0] : undefined;
+    const ef6 = versionOf('entityframework');
+    const core = versionOf('microsoft.entityframeworkcore');
+    return { ...(ef6 && { ef6 }), ...(core && { core }) };
+}
+
 /**
  * What a project file is: a .NET project (C#, Visual Basic, F#: the full project menu), a JavaScript project (Visual Studio's
  * JavaScript Project System, `.esproj`), a SQL database project (`.sqlproj`), or any other MSBuild project (`.shproj`, `.dcproj`,

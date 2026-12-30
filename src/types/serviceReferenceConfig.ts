@@ -1,4 +1,5 @@
 // Configure Service Reference: the messages between the dialog (webview) and the extension. No vscode/node imports.
+import { MessageSchema, is } from './messageSchema';
 import type { ReusableReference, ServiceReferenceSettings } from './serviceReferenceOptions';
 
 export interface ServiceReferenceConfigInit {
@@ -23,3 +24,11 @@ export type ServiceReferenceConfigRequest =
     | { readonly type: 'browse' }
     | { readonly type: 'save'; readonly settings: ServiceReferenceSettings }
     | { readonly type: 'cancel' };
+
+/** The dialog's requests as `ServiceReferenceConfigPanel` checks them where they arrive (see messageSchema.ts) */
+export const serviceReferenceConfigRequests: MessageSchema<ServiceReferenceConfigRequest> = {
+    ready: {},
+    browse: {},
+    save: { settings: is.anyObject },
+    cancel: {},
+};

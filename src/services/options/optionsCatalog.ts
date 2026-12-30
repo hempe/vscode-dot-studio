@@ -15,6 +15,7 @@ export const OPTION_PAGES: readonly (readonly string[])[] = [
     ['NuGet Package Manager', 'Package Sources'],
     ['Test', 'General'],
     ['Text Editor', 'Code Cleanup'],
+    ['Text Editor', 'C#', 'Code Style'],
     ['Text Editor', 'C#', 'Refactorings'],
 ];
 
@@ -34,6 +35,7 @@ const PAGE_BY_PREFIX: Readonly<Record<string, readonly string[]>> = {
     'nuget.': ['NuGet Package Manager', 'General'],
     'tests.': ['Test', 'General'],
     'codeCleanup.': ['Text Editor', 'Code Cleanup'],
+    'editorConfig.': ['Text Editor', 'C#', 'Code Style'],
     'refactorings.': ['Text Editor', 'C#', 'Refactorings'],
 };
 
@@ -43,6 +45,7 @@ const TITLES: Readonly<Record<string, string>> = {
     'shinobi.solutionExplorer.trackActiveItem': 'Track Active Item in Solution Explorer',
     'shinobi.solutionExplorer.previewSelectedItems': 'Preview Selected Items',
     'shinobi.solution.openFolderOfFile': 'Open the solution of a solution or project file opened in VS Code',
+    'shinobi.solution.recentCount': 'Items shown in recently used lists',
     'shinobi.solution.offerSlnxConversion': 'Offer to convert a .sln to .slnx',
     'shinobi.solution.offerNugetConfigMove': 'Offer to move .nuget/NuGet.Config',
     'shinobi.nuget.offerV3Migration': 'Offer to update nuget.org to its V3 address',
@@ -50,12 +53,14 @@ const TITLES: Readonly<Record<string, string>> = {
     'shinobi.nuget.packageSources': 'Manage package sources in the NuGet Package Manager',
     'shinobi.diagnostics.showInfos': 'Show messages',
     'shinobi.errorList.statusBar': 'Show the errors and warnings in the status bar',
+    'shinobi.debug.hotReloadOnStartWithoutDebugging': 'Enable Hot Reload when starting without debugging',
     'shinobi.debug.checkDevCertificate': 'Check the HTTPS development certificate',
     'shinobi.debug.inlineValues': 'Show variable values in the editor',
     'shinobi.build.emitGeneratedFiles': 'Write source generator output',
     'shinobi.build.maxCpuCount': 'Maximum number of parallel project builds',
     'shinobi.build.reuseNodes': 'Reuse MSBuild nodes',
     'shinobi.codeCleanup.severity': 'Style fixes to apply',
+    'shinobi.editorConfig.openInDesigner': 'Open .editorconfig files in the EditorConfig designer',
     'shinobi.tests.discoverAfterBuild': 'Discover tests after a build',
     'shinobi.tests.verbosity': 'Logging verbosity',
     'shinobi.tests.coverageReports': 'Code coverage reports',

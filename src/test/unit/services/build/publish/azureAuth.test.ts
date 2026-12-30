@@ -1,12 +1,13 @@
+import { describe, expect, it, vi, type Mock } from "vitest";
 import { accountOfToken, AZURE_SCOPES, AuthDeps, azureToken } from '../../../../../services/build/publish/azureAuth';
 
 /** A token as Entra issues it: header.payload.signature, base64url */
 const jwt = (claims: Record<string, unknown>) => `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
 
-function deps(overrides: Partial<AuthDeps> = {}): AuthDeps & { getSession: jest.Mock; exec: jest.Mock } {
+function deps(overrides: Partial<AuthDeps> = {}): AuthDeps & { getSession: Mock; exec: Mock } {
     return {
-        getSession: jest.fn(async () => undefined),
-        exec: jest.fn(async () => { throw new Error('az: command not found'); }),
+        getSession: vi.fn(async () => undefined),
+        exec: vi.fn(async () => { throw new Error('az: command not found'); }),
         ...overrides,
     } as any;
 }
@@ -20,7 +21,7 @@ describe('Azure sign-in', () => {
     });
 
     it('takes VS Code\'s Microsoft account first when it is signed in for Azure, without asking', async () => {
-        const d = deps({ getSession: jest.fn(async () => ({ accessToken: 'VS', account: { label: 'ana@contoso.com' } })) });
+        const d = deps({ getSession: vi.fn(async () => ({ accessToken: 'VS', account: { label: 'ana@contoso.com' } })) });
         expect(await azureToken(d, { interactive: false })).toEqual({ token: 'VS', account: 'ana@contoso.com', source: 'vscode' });
         expect(d.getSession).toHaveBeenCalledWith(AZURE_SCOPES, { silent: true });
         expect(d.exec).not.toHaveBeenCalled();
@@ -29,7 +30,7 @@ describe('Azure sign-in', () => {
 
     it('then the Azure CLI when it is signed in, for the profile\'s subscription', async () => {
         const token = jwt({ upn: 'ana@contoso.com' });
-        const d = deps({ exec: jest.fn(async () => JSON.stringify({ accessToken: token, subscription: 's1', tenant: 't1' })) });
+        const d = deps({ exec: vi.fn(async () => JSON.stringify({ accessToken: token, subscription: 's1', tenant: 't1' })) });
         expect(await azureToken(d, { interactive: false, subscriptionId: 's1' })).toEqual({ token, account: 'ana@contoso.com', source: 'azureCli' });
         expect(d.exec).toHaveBeenCalledWith('az', ['account', 'get-access-token', '--resource', 'https://management.azure.com/', '--output', 'json', '--subscription', 's1']);
     });
@@ -46,8 +47,8 @@ describe('Azure sign-in', () => {
 
     it('goes on when VS Code has no Microsoft account provider, or the CLI answers nonsense', async () => {
         const d = deps({
-            getSession: jest.fn(async () => { throw new Error('No authentication provider \'microsoft\' is currently registered.'); }),
-            exec: jest.fn(async () => 'Please run \'az login\' to setup account.'),
+            getSession: vi.fn(async () => { throw new Error('No authentication provider \'microsoft\' is currently registered.'); }),
+            exec: vi.fn(async () => 'Please run \'az login\' to setup account.'),
         });
         expect(await azureToken(d, { interactive: false })).toBeUndefined();
     });

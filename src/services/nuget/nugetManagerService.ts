@@ -1,5 +1,5 @@
 import { logger } from '../../core/logger';
-import { folderReadme, localSourcePath } from './localFolderSource';
+import { sourcePackageIcon, sourcePackageReadme } from './packageAssetsHost';
 import { PackageBrowseService } from './packageBrowseService';
 import { PackageInstalledService } from './packageInstalledService';
 import { PackageSharedService } from './packageSharedService';
@@ -11,9 +11,11 @@ import {
     InstalledPackage,
     UpdateablePackage,
     PackageAdvisories,
-    isNuGetOrgUrl,
-    LocalNuGetPackage
+    LocalNuGetPackage,
+    NuGetPackage,
+    upgradeNuGetOrgUrl
 } from '../../types/nuget';
+import { sourceHealth, sourceProblemsFor } from './sourceHealth';
 import { advisorySourceArgs, mergeAdvisories, readTargetAdvisories } from './packageAdvisories';
 import { SolutionService } from '../solution/solutionService';
 import { UnloadedProjects } from '../solution/unloadedProjects';
@@ -23,6 +25,33 @@ import { newestAllowed } from './versionRange';
 import { projectFileKind } from '../../parsers/projectKind';
 
 const log = logger('NuGetManagerService');
+
+/** What the manager's lists are read with */
+export interface NuGetDataOptions {
+    /**
+     * The feeds' details of the transitive packages (description, authors, versions): one lookup per package, ~100 on a restored
+     * solution, which took 16-20 s from nuget.org with an empty cache. false: listed without them (`transitiveDetails` looks them up
+     * afterwards), so the lists do not wait for them. Default true.
+     */
+    readonly transitiveDetails?: boolean;
+    /**
+     * Called with the lists as the project files and the last restore give them, before any feed is asked (#199): the installed
+     * packages with their versions, the transitive ones, no updates yet (those need the feeds). The manager shows them at once, as
+     * Visual Studio lists the installed packages, and the feeds' details follow with the complete lists.
+     */
+    readonly onLocalLists?: (lists: NuGetLists) => void;
+}
+
+type GroupedPackage = InstalledPackage & { projects: ProjectInfo[]; versionsInUse: string[] };
+
+/** The lists of the manager (what getSolutionNuGetData and getProjectNuGetData answer, the parts the manager shows) */
+export interface NuGetLists {
+    readonly projects: ProjectInfo[];
+    readonly installedPackages: GroupedPackage[];
+    readonly transitivePackages: LocalNuGetPackage[];
+    readonly outdatedPackages: (UpdateablePackage & { projects: ProjectInfo[] })[];
+    readonly projectPath?: string;
+}
 
 /**
  * Unified NuGet Manager Service that orchestrates all NuGet operations
@@ -45,6 +74,10 @@ export class NuGetManagerService {
             const packageGroups = new Map<string, (BasicInstalledPackage & { projectInfo: ProjectInfo })[]>();
 
             for (const pkg of flatPackages) {
+                // Versions a project writes per framework differ on purpose (#116): Consolidate leaves that project's references as they are
+                if (pkg.frameworkRows) {
+                    continue;
+                }
                 const existingGroup = packageGroups.get(pkg.id) || [];
                 existingGroup.push(pkg);
                 packageGroups.set(pkg.id, existingGroup);
@@ -113,7 +146,7 @@ export class NuGetManagerService {
     /**
      * Get comprehensive solution-wide NuGet data for the Package Manager UI
      */
-    static async getSolutionNuGetData(solutionPath: string, includePrerelease: boolean) {
+    static async getSolutionNuGetData(solutionPath: string, includePrerelease: boolean, options: NuGetDataOptions = {}) {
         try {
             log.debug(`Getting solution NuGet data for: ${solutionPath}`);
 
@@ -134,10 +167,16 @@ export class NuGetManagerService {
                 };
             }
 
+            if (options.onLocalLists) {
+                const local = foldTransitiveIntoInstalled(
+                    await this.getGroupedInstalledPackages(solutionPath, false, allProjects, false), await this.getTransitivePackages(allProjects, false));
+                options.onLocalLists({ projects: allProjects, installedPackages: local.installed, transitivePackages: local.transitive, outdatedPackages: [] });
+            }
+
             const groupedInstalled = await this.getGroupedInstalledPackages(solutionPath, false, allProjects);
             // A package some project references itself is listed once, as top-level, with what the others get through packages folded in
             const { installed: installedPackages, transitive: transitivePackages } =
-                foldTransitiveIntoInstalled(groupedInstalled, await this.getTransitivePackages(allProjects));
+                foldTransitiveIntoInstalled(groupedInstalled, await this.getTransitivePackages(allProjects, options.transitiveDetails));
 
             // Get outdated packages by filtering installed packages (much faster than dotnet list --outdated)
             const outdatedPackages = await this.getGroupedOutdatedPackages(includePrerelease, solutionPath, false, allProjects);
@@ -176,13 +215,17 @@ export class NuGetManagerService {
      * Get installed packages grouped by package ID with project info and rich metadata
      * Returns the final UI structure directly
      */
-    static async getGroupedInstalledPackages(targetPath?: string, isProject: boolean = false, allProjects?: ProjectInfo[])
+    static async getGroupedInstalledPackages(targetPath?: string, isProject: boolean = false, allProjects?: ProjectInfo[], feedDetails = true)
         : Promise<(InstalledPackage & { projects: ProjectInfo[]; versionsInUse: string[] })[]> {
         try {
-            // Get enriched installed packages (individual entries per project)
-            const installedPackages = isProject
-                ? await PackageInstalledService.getProjectPackagesWithMetadata(targetPath!)
-                : await PackageInstalledService.getInstalledPackagesWithMetadata();
+            // The installed packages (an entry per project), with the feeds' details (`feedDetails`), else as the projects give them
+            const installedPackages: (InstalledPackage & Partial<NuGetPackage>)[] = feedDetails
+                ? (isProject
+                    ? await PackageInstalledService.getProjectPackagesWithMetadata(targetPath!)
+                    : await PackageInstalledService.getInstalledPackagesWithMetadata())
+                : (isProject
+                    ? await PackageInstalledService.getProjectPackagesListed(targetPath!)
+                    : (allProjects ?? await PackageInstalledService.getAllProjectsInfoFromActiveSolution()).flatMap(project => project.packages));
 
             // Group by package ID and create projects array
             const packageMap = new Map<string, (InstalledPackage & { projects: ProjectInfo[]; versionsInUse: string[] })>();
@@ -208,10 +251,12 @@ export class NuGetManagerService {
 
                 const existing = packageMap.get(pkg.id);
                 const versionInUse = (pkg as { version?: string }).version ?? pkg.currentVersion;
+                // A package referenced per framework (#116): each framework's version is in use (Updates looks at every one)
+                const inUse = pkg.frameworkRows ? pkg.frameworkRows.flatMap(row => row.version ? [row.version] : []) : versionInUse ? [versionInUse] : [];
 
                 if (existing) {
-                    if (versionInUse && !existing.versionsInUse.includes(versionInUse)) {
-                        existing.versionsInUse.push(versionInUse);
+                    for (const version of inUse.filter(version => !existing.versionsInUse.includes(version))) {
+                        existing.versionsInUse.push(version);
                     }
                     // Add project info to existing package
                     if (pkg.projectName) {
@@ -227,7 +272,7 @@ export class NuGetManagerService {
                     packageMap.set(pkg.id, {
                         ...pkg,
                         // currentVersion is already correct from pkg.currentVersion
-                        versionsInUse: versionInUse ? [versionInUse] : [],
+                        versionsInUse: [...new Set(inUse)],
                         projects: fullProjectInfo ? [fullProjectInfo] : []
                     });
                 }
@@ -329,7 +374,53 @@ export class NuGetManagerService {
             return this.advisoryCache.get(key) ?? advisories;
         }).finally(() => { this.advisoryRuns.delete(key); });
         this.advisoryRuns.set(key, run);
+        for (const started of [...(this.advisoryWaiters.get(key) ?? [])]) {
+            started({ run });
+        }
         return run;
+    }
+
+    /** Who waits for the next advisory read of a manager to start (advisoryReadSettled) */
+    private static readonly advisoryWaiters = new Map<string, Set<(started: { run: Promise<PackageAdvisories> }) => void>>();
+
+    /**
+     * Resolves when the advisory read of this manager that runs now, or that starts within `startWithin` ms (the manager asks for it
+     * 0.8 s after the lists), has ended, and at the latest after `atMost` ms. The feeds' details of the transitive packages wait for it:
+     * ~100 lookups from nuget.org beside `dotnet list package --vulnerable/--deprecated`, which also reads from the feeds, could hold up
+     * the vulnerable and deprecated labels, which matter more than the descriptions of packages the projects do not reference themselves.
+     */
+    static async advisoryReadSettled(context: { type: 'project' | 'solution'; target: string }, startWithin = 3000, atMost = 30000): Promise<void> {
+        const key = `${context.type}|${context.target}`;
+        const timers: ReturnType<typeof setTimeout>[] = [];
+        const after = <T>(ms: number, value: T) => new Promise<T>(resolve => { timers.push(setTimeout(() => resolve(value), ms)); });
+        const deadline = after(atMost, undefined);
+        // In an object: a promise resolved with a promise would wait for that one
+        let started: ((started: { run: Promise<PackageAdvisories> }) => void) | undefined;
+        try {
+            const running = this.advisoryRuns.get(key);
+            const run = running ?? (await Promise.race([
+                new Promise<{ run: Promise<PackageAdvisories> }>(resolve => {
+                    started = resolve;
+                    const waiters = this.advisoryWaiters.get(key) ?? new Set();
+                    waiters.add(resolve);
+                    this.advisoryWaiters.set(key, waiters);
+                }),
+                after(startWithin, undefined),
+                deadline,
+            ]))?.run;
+            if (run) {
+                await Promise.race([run.then(() => undefined, () => undefined), deadline]);
+            }
+        } finally {
+            const waiters = this.advisoryWaiters.get(key);
+            if (started && waiters) {
+                waiters.delete(started);
+                if (waiters.size === 0) {
+                    this.advisoryWaiters.delete(key);
+                }
+            }
+            timers.forEach(clearTimeout);
+        }
     }
 
     private static async readAdvisories(context: { type: 'project' | 'solution'; target: string }): Promise<{ advisories: PackageAdvisories; complete: boolean }> {
@@ -356,19 +447,19 @@ export class NuGetManagerService {
         return { advisories: mergeAdvisories(all), complete };
     }
 
-    /** The README of a package version in an enabled local folder source (the first that has it), or undefined */
-    static async folderReadme(packageId: string, version: string): Promise<string | undefined> {
-        for (const source of (await PackageBrowseService.getPackageSources()).filter(source => source.enabled && source.isLocal)) {
-            const readme = await folderReadme(localSourcePath(source.url) ?? source.url, packageId, version);
-            if (readme !== undefined) {
-                return readme;
-            }
-        }
-        return undefined;
+    /** The enabled sources whose last request failed, with the reason in words (the manager's note above its lists) */
+    static async sourceProblems(): Promise<{ source: string; problem: string }[]> {
+        return sourceProblemsFor(await PackageBrowseService.getPackageSources(), sourceHealth.problems(), upgradeNuGetOrgUrl);
     }
 
-    static async usesNuGetOrg(): Promise<boolean> {
-        return (await PackageBrowseService.getPackageSources()).some(source => source.enabled && isNuGetOrgUrl(source.url));
+    /** The icon of a package version from the source it was found on (`sourceName`: the one a search result names): an address, a `data:` URL or null */
+    static packageIcon(packageId: string, version: string, sourceName?: string): Promise<string | null> {
+        return sourcePackageIcon(packageId, version, sourceName);
+    }
+
+    /** The README of a package version from the source it was found on: nuget.org's address, a `data:` URL of its text, or null */
+    static packageReadme(packageId: string, version: string, sourceName?: string): Promise<string | null> {
+        return sourcePackageReadme(packageId, version, sourceName);
     }
 
     static async searchPackages(query: string, options?: Partial<PackageSearchOptions>) {
@@ -385,13 +476,21 @@ export class NuGetManagerService {
     /**
      * Get comprehensive project-specific NuGet data for the Package Manager UI
      */
-    static async getProjectNuGetData(projectPath: string, includePrerelease: boolean) {
+    static async getProjectNuGetData(projectPath: string, includePrerelease: boolean, options: NuGetDataOptions = {}) {
         try {
             log.debug(`Getting project NuGet data for: ${projectPath}`);
 
             // First get project info
             const projectInfo = await PackageInstalledService.getProjectInfo(projectPath);
             const allProjects = projectInfo ? [projectInfo] : []; // Handle potential null
+
+            if (options.onLocalLists) {
+                const [installed, transitive] = await Promise.all([
+                    this.getGroupedInstalledPackages(projectPath, true, allProjects, false),
+                    this.getTransitivePackages(allProjects, false).then(packages => packages.filter(pkg => pkg.projects.length > 0)),
+                ]);
+                options.onLocalLists({ projects: allProjects, installedPackages: installed, transitivePackages: transitive, outdatedPackages: [], projectPath });
+            }
 
             const [
                 installedPackages,
@@ -402,7 +501,7 @@ export class NuGetManagerService {
                 this.getGroupedOutdatedPackages(includePrerelease, projectPath, true, allProjects),
                 // Not folded into the installed ones as in the solution's manager: an entry without a project is a package the project
                 // references itself (for one framework) in the version it gets through others (for another), a top-level package only
-                this.getTransitivePackages(allProjects).then(packages => packages.filter(pkg => pkg.projects.length > 0))
+                this.getTransitivePackages(allProjects, options.transitiveDetails).then(packages => packages.filter(pkg => pkg.projects.length > 0))
             ]);
 
             return {
@@ -426,12 +525,18 @@ export class NuGetManagerService {
 
     /**
      * The packages the projects only get through other packages (Visual Studio's "Transitive packages"),
-     * from their last restore, with the same metadata as the installed ones
+     * from their last restore, with the same metadata as the installed ones (`details` false: without it, see NuGetDataOptions)
      */
-    static async getTransitivePackages(projects: ProjectInfo[]) {
+    static async getTransitivePackages(projects: ProjectInfo[], details = true) {
         // Every framework of every project: a package (a vulnerable one) may exist for one of them only
         const graphs = projects.flatMap(project => readPackageGraphs(project.path).map(graph => ({ project, graph })));
-        return PackageSharedService.enrichWithBrowseMetadata(collectTransitivePackages(graphs));
+        const transitive = collectTransitivePackages(graphs);
+        return details ? PackageSharedService.enrichWithBrowseMetadata(transitive) : transitive;
+    }
+
+    /** The feeds' details of transitive packages listed without them (`transitiveDetails: false`) */
+    static transitiveDetails<T extends { id: string }>(packages: readonly T[]) {
+        return PackageSharedService.enrichWithBrowseMetadata([...packages]);
     }
 
 }

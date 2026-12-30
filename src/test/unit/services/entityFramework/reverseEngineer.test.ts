@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
+
+import { describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import { defaultOptions, parseEfptConfig } from '../../../../types/efptConfig';
@@ -272,7 +274,7 @@ describe('the efcpt tool', () => {
     });
 
     it('uses an installed efcpt of the right major without looking at the feed', async () => {
-        const versions = jest.fn(async () => [] as string[]);
+        const versions = vi.fn(async () => [] as string[]);
         const { deps, calls } = toolDeps({ installed: async () => ({ version: '10.1.1620', scope: 'global' }), install: async () => 'global', versions });
         expect(await ensureEfcpt(project, deps)).toEqual({ file: '/home/u/.dotnet/tools/efcpt', args: [], major: 10 });
         expect(versions).not.toHaveBeenCalled();

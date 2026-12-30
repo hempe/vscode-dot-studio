@@ -349,3 +349,65 @@ describe('environment variables in credentials, as NuGet reads them (#159)', () 
         expect(findCredential([], 'Feed', env, 'win32')).toMatchObject({ kind: 'environment', password: 'p' });
     });
 });
+
+import { clearTextPasswords, decodeSourceName, removeSourceCredentials, setSecretStorageVariables } from '../../../../services/nuget/nugetCredentials';
+
+describe('clear-text passwords and Secret Storage (#160)', () => {
+    const file = `<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <add key="My Feed" value="https://feed.example/v3/index.json" />
+  </packageSources>
+  <!-- keep: <packageSourceCredentials><Old><add key="ClearTextPassword" value="in-comment" /></Old></packageSourceCredentials> -->
+  <packageSourceCredentials>
+    <My_x0020_Feed>
+      <add key="Username" value="me" />
+      <add key="ClearTextPassword" value="a&amp;b" />
+    </My_x0020_Feed>
+    <Variable>
+      <add key="Username" value="me" />
+      <add key="ClearTextPassword" value="%MY_PAT%" />
+    </Variable>
+    <Encrypted>
+      <add key="Username" value="me" />
+      <add key="Password" value="AQAAANCMnd8B" />
+    </Encrypted>
+  </packageSourceCredentials>
+</configuration>
+`;
+
+    it('lists the ClearTextPasswords that hold a token: not a %VAR% reference, an encrypted Password or a comment', () => {
+        expect(clearTextPasswords('/x/nuget.config', file)).toEqual([
+            { sourceName: 'My Feed', file: '/x/nuget.config', line: 10, username: 'me', password: 'a&b' },
+        ]);
+        expect(decodeSourceName('My_x0020_Feed_x00E9_')).toBe('My Feedé');
+    });
+
+    it('takes a source\'s credentials out of the file and leaves everything else as it was', () => {
+        const edited = removeSourceCredentials(file, 'My Feed');
+        expect(edited).not.toContain('My_x0020_Feed');
+        expect(edited).not.toContain('a&amp;b');
+        expect(edited).toContain('in-comment');
+        expect(edited).toContain('<Variable>');
+        expect(edited).toBe(file.replace(/    <My_x0020_Feed>[\s\S]*?<\/My_x0020_Feed>\n/, ''));
+    });
+
+    it('drops the section when nothing is left in it, and changes nothing for a source it does not have', () => {
+        const single = '<configuration>\r\n  <packageSourceCredentials>\r\n    <Feed>\r\n      <add key="ClearTextPassword" value="t" />\r\n    </Feed>\r\n  </packageSourceCredentials>\r\n</configuration>\r\n';
+        expect(removeSourceCredentials(single, 'Feed')).toBe('<configuration>\r\n</configuration>\r\n');
+        expect(removeSourceCredentials(single, 'Other')).toBe(single);
+        expect(removeSourceCredentials(single, 'Fee')).toBe(single);
+    });
+
+    it('a variable set from Secret Storage is read as the stored token; one the user set stays theirs', () => {
+        setSecretStorageVariables(new Map([['NuGetPackageSourceCredentials_Feed', { value: 'Username=me;Password=stored', url: 'https://feed.example/v3/index.json' }]]));
+        try {
+            expect(findCredential([], 'Feed', { NuGetPackageSourceCredentials_Feed: 'Username=me;Password=stored' })).toEqual({
+                kind: 'secretStorage', variable: 'NuGetPackageSourceCredentials_Feed', url: 'https://feed.example/v3/index.json', username: 'me', password: 'stored',
+            });
+            expect(findCredential([], 'Feed', { NuGetPackageSourceCredentials_Feed: 'Username=me;Password=theirs' })).toMatchObject({ kind: 'environment' });
+        } finally {
+            setSecretStorageVariables(new Map());
+        }
+    });
+});

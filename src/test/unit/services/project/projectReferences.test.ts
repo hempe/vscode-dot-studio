@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import { withDotnet } from '../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -28,7 +29,7 @@ describe('project references', () => {
     });
 
     test('the refused ones are left out of the dotnet call; none left: no call', async () => {
-        const run = jest.fn().mockResolvedValue({ stdout: '', stderr: '' });
+        const run = vi.fn().mockResolvedValue({ stdout: '', stderr: '' });
         const of = (project: string) => project === at('Lib', 'Lib.csproj') ? [at('Web', 'Web.csproj')] : [];
         const result = await addProjectReferences(at('Web', 'Web.csproj'), [at('Lib', 'Lib.csproj'), at('Core', 'Core.csproj')], run, of);
         expect(result).toEqual({ added: [at('Core', 'Core.csproj')], refused: ['A reference from Web to Lib would cause a circular dependency.'] });

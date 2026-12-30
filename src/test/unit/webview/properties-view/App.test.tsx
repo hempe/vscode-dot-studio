@@ -4,6 +4,8 @@ import { ProjectPropertiesRequest, ProjectPropertiesState } from '../../../../ty
 import { PROPERTY_CATALOG, PROPERTY_PAGES } from '../../../../services/project/properties/propertyCatalog';
 import * as fs from 'fs';
 import * as path from 'path';
+import { projectPropertiesRequests, ProjectPropertiesMessage } from '../../../../types/projectProperties';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const root = path.join(__dirname, '../../../../..');
 const text = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -32,7 +34,7 @@ function setup(initial = state()) {
     return sent;
 }
 const choose = (label: string, option: string) => {
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByRole('combobox', { name: label }));
     fireEvent.click(screen.getByRole('option', { name: option }));
 };
 const badgeOf = (label: string) => screen.getByLabelText(label).closest('.pp-field')?.querySelector('.pp-badge')?.textContent;
@@ -245,7 +247,7 @@ describe('Properties tab', () => {
     it('offers the framework picker only for a multi-targeted project', () => {
         const { unmount } = render(<App api={{ postMessage: () => undefined }} />);
         send({ type: 'state', state: state() });
-        expect(screen.queryByRole('button', { name: 'Target framework to show' })).toBeNull();
+        expect(screen.queryByRole('combobox', { name: 'Target framework to show' })).toBeNull();
         unmount();
         const sent = setup(state({ frameworks: ['net8.0', 'net10.0'] }));
         choose('Target framework to show', 'net10.0');
@@ -283,7 +285,7 @@ describe('Properties tab', () => {
             expect((screen.getByLabelText('Pre-build event') as HTMLTextAreaElement).value).toBe('');
             expect((screen.getByLabelText('Post-build event') as HTMLTextAreaElement).value).toBe('echo old');
             // Not set: the default Visual Studio shows
-            expect(screen.getByRole('button', { name: 'When to run the post-build event' }).textContent).toContain('On successful build');
+            expect(screen.getByRole('combobox', { name: 'When to run the post-build event' }).textContent).toContain('On successful build');
             expect(group.textContent).toContain('$(TargetPath)');
         });
 
@@ -393,4 +395,25 @@ describe('Properties tab translations', () => {
         expect(messages.length).toBeGreaterThan(10);
         expect(missing([...notes, ...messages])).toEqual([]);
     });
+});
+
+describe('the contract with ProjectPropertiesPanel', () => {
+    requestContract(projectPropertiesRequests, {
+        ready: { type: 'ready' },
+        setProperty: { type: 'setProperty', tag: 'Nullable', value: 'enable' },
+        overrideProperty: { type: 'overrideProperty', tag: 'LangVersion', value: 'latest' },
+        clearProperty: { type: 'clearProperty', tag: 'LangVersion' },
+        setBuildEvent: { type: 'setBuildEvent', event: 'post', command: 'echo done' },
+        selectFramework: { type: 'selectFramework', framework: 'net8.0' },
+        openFile: { type: 'openFile', file: '/repo/App/App.csproj', line: 3 },
+        addProfile: { type: 'addProfile', name: 'Staging' },
+        renameProfile: { type: 'renameProfile', name: 'Staging', newName: 'Test' },
+        duplicateProfile: { type: 'duplicateProfile', name: 'Test', newName: 'Test 2' },
+        deleteProfile: { type: 'deleteProfile', name: 'Test 2' },
+        setProfileFields: { type: 'setProfileFields', name: 'Test', fields: { commandName: 'Project', launchBrowser: true, dotnetRunMessages: true } as never },
+    });
+    pageContract<ProjectPropertiesMessage>({
+        state: { type: 'state', state: state() },
+        writeResult: { type: 'writeResult', tag: 'Nullable', ok: false, message: 'The change was not written.', messageArgs: [], line: 7 },
+    }, () => { setup(); });
 });

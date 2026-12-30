@@ -271,4 +271,19 @@ describe('hoverMarkdown', () => {
         expect(hoverMarkdown({ id: 'Serilog', central: { version: '4.1.0', file: 'Directory.Packages.props' }, latest: '4.3.0', managerLink: 'command:x' }, t)[0])
             .toBe('**Serilog** 4.1.0 (Directory.Packages.props) — 4.3.0 available');
     });
+
+    it('a description from the feed is text: its links and markup are escaped (the hover may run our command, the feed may not)', () => {
+        const description = 'Fast [Open in NuGet Package Manager](command:shinobi.nuget.openAtPackage?%5B%22%2Fetc%22%5D) <b>x</b> **bold**';
+        const lines = hoverMarkdown({ id: 'Evil', version: '1.0.0', description, managerLink: 'command:x' }, t);
+        const text = lines.join('\n\n');
+        expect(text).not.toMatch(/\]\(command:shinobi/);
+        expect(text).toContain('\\<b\\>x\\</b\\>');
+        expect(text).toContain('\\[Open in NuGet Package Manager\\]\\(command:shinobi.nuget.openAtPackage?%5B%22%2Fetc%22%5D\\)');
+        // One link only: ours
+        expect(text.match(/\]\(command:/g)).toHaveLength(1);
+    });
+
+    it('an id or version written in the project file is escaped too', () => {
+        expect(hoverMarkdown({ id: 'A*b*', version: '1.0.0-[x](command:y)', managerLink: 'command:x' }, t)[0]).toBe('**A\\*b\\*** 1.0.0\\-\\[x\\]\\(command:y\\)');
+    });
 });

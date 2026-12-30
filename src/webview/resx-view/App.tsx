@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ResxRow } from '../../services/resx/resxDocument';
 import type { ResxMessage, ResxRequest, ResxState } from '../../types/resx';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface ResxApi {
     postMessage(message: ResxRequest): void;
@@ -182,19 +183,15 @@ export const App: React.FC<{ api: ResxApi }> = ({ api }) => {
     const [filter, setFilter] = useState('');
     const [missingOnly, setMissingOnly] = useState(false);
 
+    useHostMessages<ResxMessage>({
+        state: message => setState(message.state),
+        refused: message => {
+            setRefused(message.message);
+            setRevision(value => value + 1);
+        },
+    });
     useEffect(() => {
-        const listener = (event: MessageEvent<ResxMessage>) => {
-            const message = event.data;
-            if (message.type === 'state') {
-                setState(message.state);
-            } else if (message.type === 'refused') {
-                setRefused(message.message);
-                setRevision(value => value + 1);
-            }
-        };
-        window.addEventListener('message', listener);
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', listener);
     }, [api]);
 
     const post = (request: ResxRequest) => {

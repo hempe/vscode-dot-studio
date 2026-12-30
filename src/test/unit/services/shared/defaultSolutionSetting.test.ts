@@ -1,9 +1,11 @@
 // dotnet.defaultSolution is a window setting of the C# extension: written at workspace level (per folder it refuses, found in the real
 // VS Code 2026-12-08), relative in a single-folder window, absolute in a multi-root workspace
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as path from 'path';
 
 const mockConfig = { value: '' as string | undefined, writes: [] as [string, unknown, unknown][], folders: [] as { uri: { fsPath: string } }[] };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return mockConfig.folders; },
         getConfiguration: () => ({
@@ -16,14 +18,14 @@ jest.mock('vscode', () => ({
     window: {},
     commands: {},
     Uri: { file: (p: string) => ({ fsPath: p }) },
-}), { virtual: true });
+}));
 
 import { readDefaultSolution, writeDefaultSolution } from '../../../../services/shared/languageServerSolutionVsCode';
 
 const repo = path.resolve('/repo');
 
 describe('dotnet.defaultSolution', () => {
-    beforeEach(() => Object.assign(mockConfig, { value: '', writes: [], folders: [{ uri: { fsPath: repo } }] }));
+    beforeEach(() => { Object.assign(mockConfig, { value: '', writes: [], folders: [{ uri: { fsPath: repo } }] }); });
 
     it('a single folder: written to the workspace, relative', async () => {
         await writeDefaultSolution(repo, '.vs/Contoso/Contoso.slnf');

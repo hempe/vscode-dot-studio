@@ -6,7 +6,7 @@ import { t } from "../../shared/i18n";
 
 interface NugetDetailProps {
     selectedPackage: LocalNuGetPackage;
-    packageReadmes: Map<string, string>;
+    packageReadmes: ReadonlyMap<string, string>;
     advisory?: PackageAdvisory;
     /** Package Source Mapping: the sources that may provide the package, `[]` none, undefined when there is no mapping */
     mappedSources?: string[];

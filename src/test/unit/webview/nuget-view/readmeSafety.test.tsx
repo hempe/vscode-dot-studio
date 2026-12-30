@@ -31,4 +31,11 @@ describe('README rendering', () => {
         expect(html).not.toMatch(/position|z-index|top:|left:/);
         expect(html).toContain('background');
     });
+
+    it('removes transforms too, which move an element out of its box as positioning does', () => {
+        const html = render('<div style="transform:translate(-400px,-300px);translate:10px;scale:2;rotate:1deg;color:red">Fake button</div>');
+        expect(html).toContain('Fake button');
+        expect(html).not.toMatch(/transform|translate|scale|rotate/);
+        expect(html).toContain('color');
+    });
 });

@@ -36,6 +36,29 @@ export function fsharpItemContent(kind: FsharpItemKind, name: string, eol = '\n'
     return [`module ${moduleName}`, ''].join(eol);
 }
 
+export type VbItemKind = 'vbClass' | 'vbInterface' | 'vbModule' | 'vbCodeFile';
+
+/**
+ * Visual Studio's Visual Basic items, written directly: the SDK has no Visual Basic item templates but the test ones (#195). No
+ * Structure or Enum: Visual Basic refuses an empty one (BC30281, BC30280), and Visual Studio has no such item either.
+ */
+export const VB_ITEMS: readonly { readonly kind: VbItemKind; readonly label: string; readonly defaultName: string; readonly extension: '.vb' }[] = [
+    { kind: 'vbClass', label: 'Class', defaultName: 'Class1.vb', extension: '.vb' },
+    { kind: 'vbInterface', label: 'Interface', defaultName: 'Interface1.vb', extension: '.vb' },
+    { kind: 'vbModule', label: 'Module', defaultName: 'Module1.vb', extension: '.vb' },
+    { kind: 'vbCodeFile', label: 'Code File', defaultName: 'CodeFile1.vb', extension: '.vb' },
+];
+
+/** As Visual Studio writes them: no namespace (the project's root namespace applies), an empty body; a code file is empty */
+export function vbItemContent(kind: VbItemKind, name: string, eol = '\n'): string {
+    switch (kind) {
+        case 'vbClass': return [`Public Class ${name}`, '', 'End Class', ''].join(eol);
+        case 'vbInterface': return [`Public Interface ${name}`, '', 'End Interface', ''].join(eol);
+        case 'vbModule': return [`Module ${name}`, '', 'End Module', ''].join(eol);
+        case 'vbCodeFile': return '';
+    }
+}
+
 /** The name `dotnet new -n` expects: without a typed extension */
 export function itemBaseName(name: string): string {
     return name.replace(/\.[A-Za-z]+$/, '');

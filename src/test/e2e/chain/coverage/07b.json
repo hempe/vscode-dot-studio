@@ -1,0 +1,13 @@
+{
+  "status-bar-startup:the item says \"Shop.Web: https\"": "step:7.30/the-item-says-shop-web-https",
+  "status-bar-startup:the test project offers Set as Startup Project": "step:7.31/the-test-project-offers-set-as",
+  "status-bar-startup:the library offers Set as Startup Project": "step:7.31/the-library-offers-set-as-startup",
+  "status-bar-startup:and keeps Pack, without launch settings or Debug": "step:7.31/and-keeps-pack-without-launch-settings",
+  "status-bar-startup:the item says \"Shop.Core\"": "step:7.31/the-item-says-shop-core",
+  "status-bar-startup:the startup library: no Set as Startup Project, still Pack": "step:7.31/the-startup-library-no-set-as",
+  "status-bar-startup:the picker marks Shop.Core current, with the projects that can start": "step:7.31/the-picker-marks-shop-core-current",
+  "status-bar-startup:${name}: Visual Studio's message": "step:7.32/visual-studio-s-message",
+  "status-bar-startup:${name}: nothing built (no bin of Shop.Core)": "step:7.32/nothing-built-no-bin-of-shop",
+  "status-bar-startup:${name}: the StartupPreBuild task did not run": "step:7.32/the-startupprebuild-task-did-not-run",
+  "status-bar-startup:${name}: no debug session": "step:7.32/no-debug-session"
+}

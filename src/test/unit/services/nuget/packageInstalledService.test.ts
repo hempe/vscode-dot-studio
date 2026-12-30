@@ -1,24 +1,26 @@
 // The Installed tab: the packages of a project (dotnet list package) and of the open solution (its model)
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }));
 const mockSolution: { current: unknown } = { current: undefined };
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution.current } }));
-jest.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: jest.fn() }));
-jest.mock('../../../../services/nuget/packageSharedService', () => ({
-    PackageSharedService: { enrichWithBrowseMetadata: jest.fn(async (packages: unknown[]) => packages.map(pkg => ({ ...(pkg as object), description: 'enriched' }))) },
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockSolution.current } }));
+vi.mock('../../../../services/nuget/dotnetCli', () => ({ execDotnet: vi.fn() }));
+vi.mock('../../../../services/nuget/packageSharedService', () => ({
+    PackageSharedService: { enrichWithBrowseMetadata: vi.fn(async (packages: unknown[]) => packages.map(pkg => ({ ...(pkg as object), description: 'enriched' }))) },
 }));
-const mockEvaluate = jest.fn();
-jest.mock('../../../../services/project/items/projectItemsService', () => ({
+const mockEvaluate = vi.fn();
+vi.mock('../../../../services/project/items/projectItemsService', () => ({
     ProjectItemsService: { instance: { evaluatePackages: (...args: unknown[]) => mockEvaluate(...args) } },
 }));
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
-import { PackageInstalledService } from '../../../../services/nuget/packageInstalledService';
+import { PackageInstalledService, withFrameworkRows } from '../../../../services/nuget/packageInstalledService';
 
-const execDotnetMock = execDotnet as jest.Mock;
+const execDotnetMock = execDotnet as Mock;
 
 /** The JSON of `dotnet list package --format json` for one project */
 const listOutput = (projectPath: string, framework = 'net8.0') => JSON.stringify({
@@ -49,11 +51,11 @@ beforeEach(() => {
     execDotnetMock.mockReset();
     mockEvaluate.mockReset().mockResolvedValue(undefined);
     mockSolution.current = undefined;
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -68,7 +70,7 @@ const modelProject = (name: string, dependencies: unknown[], frameworks = ['net8
     projectPath: path.join(dir, `${name}.csproj`),
     frameworks,
     dependencies,
-    evaluateItems: jest.fn(async () => undefined),
+    evaluateItems: vi.fn(async () => undefined),
 });
 
 describe('PackageInstalledService.getProjectPackages', () => {
@@ -153,7 +155,7 @@ describe('PackageInstalledService.getAllProjectsInfoFromActiveSolution', () => {
     });
 
     it('lists no projects when evaluating them fails', async () => {
-        const broken = { ...modelProject('App', []), evaluateItems: jest.fn(async () => { throw new Error('msbuild crashed'); }) };
+        const broken = { ...modelProject('App', []), evaluateItems: vi.fn(async () => { throw new Error('msbuild crashed'); }) };
         mockSolution.current = solutionWith(broken);
 
         expect(await PackageInstalledService.getAllProjectsInfoFromActiveSolution()).toEqual([]);
@@ -224,5 +226,41 @@ describe('PackageInstalledService.getProjectInfo', () => {
         const packages = await PackageInstalledService.getProjectPackagesWithMetadata(project);
 
         expect(packages.map(pkg => (pkg as { description?: string }).description)).toEqual(['enriched', 'enriched', 'enriched']);
+    });
+});
+
+describe('a multi-targeted project that references packages per framework (#116)', () => {
+    const lib = fs.readFileSync(path.join(__dirname, '../../../../__fixtures__/multi-target-packages/Lib/Lib.csproj'), 'utf8');
+    const entry = (id: string, version: string, extra = {}) => ({ id, currentVersion: version, projectPath: project, projectName: 'Lib', ...extra });
+
+    it('one entry per package with its framework rows; one only a later framework has is added', () => {
+        const packages = withFrameworkRows(
+            [entry('Newtonsoft.Json', '13.0.1'), entry('Serilog', '3.1.1'), entry('Serilog', '4.0.0'), entry('System.Memory', '4.5.5', { transitivePackage: true })],
+            { path: project, name: 'Lib', frameworks: ['net10.0', 'net8.0'], content: lib });
+        expect(packages.map(pkg => [pkg.id, pkg.currentVersion, pkg.frameworkRows?.map(row => `${row.frameworks.join('+')}:${row.version ?? '-'}`).join(' ')])).toEqual([
+            ['Newtonsoft.Json', '13.0.1', undefined],
+            ['Serilog', '4.0.0', 'net10.0:4.0.0 net8.0:3.1.1'],
+            ['System.Memory', '4.5.5', undefined],
+            ['Polly', '8.0.0', 'net10.0:- net8.0:8.0.0'],
+        ]);
+        expect(packages[3]).toMatchObject({ projectPath: project, projectName: 'Lib', versionSource: 'project', versionFile: project });
+    });
+
+    it('nothing changes for one framework or under Central Package Management', () => {
+        const packages = [entry('Serilog', '3.1.1')];
+        expect(withFrameworkRows(packages, { path: project, name: 'Lib', frameworks: ['net8.0'], content: lib })).toBe(packages);
+        expect(withFrameworkRows(packages, { path: project, name: 'Lib', frameworks: ['net8.0', 'net10.0'], content: lib, centrallyManaged: true })).toBe(packages);
+    });
+
+    it('the project manager lists each package once, with the versions of both frameworks (dotnet list package has one entry per framework)', async () => {
+        fs.writeFileSync(project, lib);
+        const perFramework = (framework: string, serilog: string) => ({
+            framework, topLevelPackages: [{ id: 'Newtonsoft.Json', requestedVersion: '13.0.1', resolvedVersion: '13.0.1' }, { id: 'Serilog', requestedVersion: serilog, resolvedVersion: serilog }],
+        });
+        execDotnetMock.mockResolvedValue({ stdout: JSON.stringify({ projects: [{ path: project, frameworks: [perFramework('net10.0', '4.0.0'), perFramework('net8.0', '3.1.1')] }] }), stderr: '' });
+
+        const packages = await PackageInstalledService.getProjectPackagesListed(project);
+
+        expect(packages.map(pkg => `${pkg.id} ${pkg.currentVersion} ${pkg.frameworkRows?.length ?? 0}`)).toEqual(['Newtonsoft.Json 13.0.1 0', 'Serilog 3.1.1 2', 'Newtonsoft.Json 13.0.1 0', 'Polly 8.0.0 2']);
     });
 });

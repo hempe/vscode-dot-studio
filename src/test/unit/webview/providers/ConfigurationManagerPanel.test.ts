@@ -1,4 +1,6 @@
 // The Configuration Manager tab on the host: what its messages change in the solution file, and the grid it sends back
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,12 +10,12 @@ type Listener = (value: any) => any;
 interface FakePanel {
     title: string;
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
-const mockShowInformationMessage = jest.fn();
+const mockShowInformationMessage = vi.fn();
 const mockListeners: Record<string, Listener[]> = {};
 const mockOn = (name: string) => (listener: Listener) => {
     (mockListeners[name] ??= []).push(listener);
@@ -24,7 +26,7 @@ const listening = (name: string) => (mockListeners[name] ?? []).length;
 /** The types of the messages the panel sent */
 const types = () => panel().posted.map(message => message.type);
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -32,7 +34,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -49,10 +51,12 @@ jest.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}) },
-}), { virtual: true });
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
-const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: jest.fn(), setPlatform: jest.fn(), renamed: jest.fn(), renamedPlatform: jest.fn() };
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+    // no open documents (the code reads `vscode.workspace?.textDocuments`)
+    workspace: undefined,
+}));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+const mockBuild = { active: 'Debug', activePlatform: 'Any CPU', set: vi.fn(), setPlatform: vi.fn(), renamed: vi.fn(), renamedPlatform: vi.fn() };
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
         get active() { return mockBuild.active; },
         get activePlatform() { return mockBuild.activePlatform; },
@@ -64,7 +68,7 @@ jest.mock('../../../../services/build/buildConfiguration', () => ({
     },
 }));
 let mockSolution: any;
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         onDidChangeActiveSolution: (listener: Listener) => mockOn('activeSolution')(listener),
@@ -73,6 +77,9 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 
 import { waitFor } from '@testing-library/react';
 import { ConfigurationManagerPanel } from '../../../../webview/providers/ConfigurationManagerPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {} } as never;
 import { readConfigurationModel } from '../../../../services/build/configurationManager/configurationManager';
 import { SaveCancelledError } from '../../../../core/saveCancelled';
 
@@ -97,7 +104,7 @@ function fakeSolution(name: string, text = SLNX) {
         text,
         configurationProjects: refs,
         get configurationModel() { return readConfigurationModel('slnx', solution.text, refs); },
-        editSolutionText: jest.fn(async (edit: (content: string, type: 'sln' | 'slnx') => string) => {
+        editSolutionText: vi.fn(async (edit: (content: string, type: 'sln' | 'slnx') => string) => {
             solution.text = edit(solution.text, 'slnx');
         }),
         onDidChange: (listener: Listener) => mockOn(`solution:${name}`)(listener),
@@ -108,7 +115,7 @@ function fakeSolution(name: string, text = SLNX) {
 const panel = () => mockPanels[mockPanels.length - 1];
 const lastState = () => [...panel().posted].reverse().find(message => message.type === 'state')?.state;
 
-beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'configuration-manager-'));
     fs.mkdirSync(path.join(root, 'App'));
@@ -117,8 +124,7 @@ beforeEach(() => {
     mockSolution = fakeSolution('Shop');
     mockBuild.active = 'Debug';
     mockBuild.activePlatform = 'Any CPU';
-    ConfigurationManagerPanel.extensionUri = {} as any;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 afterEach(() => {
     mockPanels.forEach(open => open.dispose());
@@ -129,27 +135,22 @@ afterEach(() => {
 describe('Configuration Manager tab', () => {
     it('asks to open a solution first', () => {
         mockSolution = undefined;
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         expect(mockPanels).toHaveLength(0);
         expect(mockShowInformationMessage).toHaveBeenCalledWith('Open a solution to use the Configuration Manager.');
     });
 
-    it('does not open without the extension location', () => {
-        ConfigurationManagerPanel.extensionUri = undefined;
-        ConfigurationManagerPanel.show();
-        expect(mockPanels).toHaveLength(0);
-    });
 
     it('opens once, and shows the open tab again', () => {
-        ConfigurationManagerPanel.show();
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
+        ConfigurationManagerPanel.show(ctx);
         expect(mockPanels).toHaveLength(1);
         expect(panel().title).toBe('Configuration Manager');
         expect(panel().reveal).toHaveBeenCalledTimes(1);
     });
 
     it('sends the solution configurations, the active one and each project with what its project file declares', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'ready' });
         expect(lastState()).toEqual({
             configurations: ['Debug', 'Release'],
@@ -163,13 +164,13 @@ describe('Configuration Manager tab', () => {
 
     it('still lists a project whose file cannot be read', async () => {
         fs.rmSync(path.join(root, 'App', 'App.csproj'));
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'ready' });
         expect(lastState().projects).toEqual([expect.objectContaining({ path: 'App/App.csproj', name: 'App' })]);
     });
 
     it('sets the active configuration and platform', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'setActive', configuration: 'Release', platform: 'x64' });
         expect(mockBuild.set).toHaveBeenCalledWith('Release');
         expect(mockBuild.setPlatform).toHaveBeenCalledWith('x64');
@@ -177,14 +178,14 @@ describe('Configuration Manager tab', () => {
     });
 
     it('writes a new solution configuration into the solution file and sends the new grid', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addConfiguration', name: 'Staging', copyFrom: 'Release' });
         expect(mockSolution.text).toContain('Staging');
         expect(lastState().configurations).toEqual(expect.arrayContaining(['Debug', 'Release', 'Staging']));
     });
 
     it('keeps a renamed configuration or platform active (BuildConfiguration follows the rename once it is written)', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'renameConfiguration', from: 'Release', to: 'Prod' });
         expect(mockSolution.text).toContain('<BuildType Name="Prod" />');
         expect(mockBuild.renamed).toHaveBeenCalledWith('Release', 'Prod');
@@ -194,7 +195,7 @@ describe('Configuration Manager tab', () => {
     });
 
     it('does not follow a rename the solution refuses', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'renameConfiguration', from: 'Release', to: 'Debug' });
         expect(mockBuild.renamed).not.toHaveBeenCalled();
         expect(types()).toContain('error');
@@ -203,7 +204,7 @@ describe('Configuration Manager tab', () => {
     it('adds a platform to a project (<New...>): its project file and the solution file, with the solution platform', async () => {
         const csproj = path.join(root, 'App', 'App.csproj');
         fs.writeFileSync(csproj, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addProjectPlatform', project: 'App/App.csproj', name: 'x64', copyFrom: 'Any CPU', createSolutionPlatforms: true, configuration: 'Debug', platform: 'Any CPU' });
         expect(fs.readFileSync(csproj, 'utf8')).toBe('<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Platforms>AnyCPU;x64</Platforms>\n  </PropertyGroup>\n</Project>\n');
         expect(mockSolution.text).toContain('<Platform Name="x64" />');
@@ -213,7 +214,7 @@ describe('Configuration Manager tab', () => {
 
     it('renames and removes a project platform (<Edit...>) in the project file', async () => {
         const csproj = path.join(root, 'App', 'App.csproj');
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'renameProjectPlatform', project: 'App/App.csproj', from: 'x64', to: 'ARM64' });
         expect(fs.readFileSync(csproj, 'utf8')).toContain('<Platforms>AnyCPU;ARM64</Platforms>');
         await panel().receive({ type: 'removeProjectPlatform', project: 'App/App.csproj', name: 'ARM64' });
@@ -226,7 +227,7 @@ describe('Configuration Manager tab', () => {
     it('writes no project file when the request is refused', async () => {
         const csproj = path.join(root, 'App', 'App.csproj');
         const before = fs.readFileSync(csproj, 'utf8');
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addProjectPlatform', project: 'App/App.csproj', name: 'x64', createSolutionPlatforms: true, configuration: 'Debug', platform: 'Any CPU' });
         expect(panel().posted).toContainEqual({ type: 'error', message: 'The project already has the platform "x64"' });
         expect(fs.readFileSync(csproj, 'utf8')).toBe(before);
@@ -234,28 +235,28 @@ describe('Configuration Manager tab', () => {
     });
 
     it('shows the error and writes nothing for a request the solution cannot take', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addConfiguration', name: 'debug' });
         expect(panel().posted).toContainEqual({ type: 'error', message: expect.any(String) });
         expect(mockSolution.text).toBe(SLNX);
     });
 
     it('shows the unchanged grid without an error when saving a temporary solution is cancelled', async () => {
-        mockSolution.editSolutionText = jest.fn(async () => { throw new SaveCancelledError(); });
-        ConfigurationManagerPanel.show();
+        mockSolution.editSolutionText = vi.fn(async () => { throw new SaveCancelledError(); });
+        ConfigurationManagerPanel.show(ctx);
         await panel().receive({ type: 'addConfiguration', name: 'Staging' });
         await waitFor(() => expect(types()).toEqual(['state']));
     });
 
     it('reports that no solution is open when it was closed meanwhile', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         mockSolution = undefined;
         await panel().receive({ type: 'ready' });
         expect(panel().posted).toEqual([{ type: 'error', message: 'No solution is open.' }]);
     });
 
     it('refreshes when the solution, the active configuration or the open solution changes', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         await fire('solution:Shop');
         await fire('configuration');
         await waitFor(() => expect(types()).toEqual(['state', 'state']));
@@ -271,7 +272,7 @@ describe('Configuration Manager tab', () => {
     });
 
     it('sends the grid once for a burst of solution changes (a branch switch: one per file of the open folders)', async () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         for (let i = 0; i < 500; i++) {
             void fire('solution:Shop');
         }
@@ -281,12 +282,12 @@ describe('Configuration Manager tab', () => {
     });
 
     it('stops listening when the tab is closed, and opens a new one afterwards', () => {
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         panel().dispose();
         expect(listening('solution:Shop')).toBe(0);
         expect(listening('configuration')).toBe(0);
         expect(listening('activeSolution')).toBe(0);
-        ConfigurationManagerPanel.show();
+        ConfigurationManagerPanel.show(ctx);
         expect(mockPanels).toHaveLength(2);
     });
 });

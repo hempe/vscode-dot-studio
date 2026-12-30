@@ -1,5 +1,5 @@
 import { EfFormMemory, FormDefaultsInput, formDefaults, rememberForm } from '../../../../services/entityFramework/efFormMemory';
-import { EMPTY_VALUES } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES } from '../../../../types/efForm';
 
 const input = (over: Partial<FormDefaultsInput> = {}): FormDefaultsInput => ({
     command: 'addMigration',

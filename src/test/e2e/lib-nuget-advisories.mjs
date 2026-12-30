@@ -3,7 +3,10 @@
 // runs. Used by check-nuget-advisories.mjs.
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isolateHome, sh, startFeed, startServer, tempRoot } from './lib.mjs';
+import { isolateHome, sh, startFeed, startServer, tempRoot, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 /** The vulnerable package: two advisories, so the tooltip lists two severities */
 export const PKCS = 'System.Security.Cryptography.Pkcs';
@@ -17,8 +20,9 @@ const ADVISORIES = [
  * A proxy in front of `startFeed` that adds the vulnerabilities: in the registration's catalog entries (what `dotnet list package
  * --vulnerable` reads) and as the VulnerabilityInfo resource (restore's audit). `delay(ms, which)` holds answers (a slow feed),
  * `offline(true)` drops every connection (the network is off), `requests` counts what was asked ({ vulnerability, registration, ... }).
+ * `dependencyGroups(id, version)` (optional) gives a catalog entry its dependency groups.
  */
-export async function startAdvisoryFeed(dir, advisories) {
+export async function startAdvisoryFeed(dir, advisories, { dependencyGroups } = {}) {
     const feed = await startFeed(dir);
     const feedBase = new URL(feed.url).origin;
     let delayMs = 0;
@@ -27,7 +31,14 @@ export async function startAdvisoryFeed(dir, advisories) {
     let off = false;
     const requests = { index: 0, vulnerability: 0, registration: 0, search: 0, flat: 0 };
     let base = '';
-    const server = await startServer(async (req, res) => {
+    const server = await startServer((req, res) => handle(req, res).catch(error => {
+        // The feed's own failure: printed, answered with 502 instead of a dropped connection
+        console.log(`NOTE  the advisories feed failed on ${req.url}: ${error?.stack ?? error}`);
+        if (!res.headersSent) { res.statusCode = 502; res.end(); }
+    }));
+    async function handle(req, res) {
+        // Offline: the connection is dropped before any answer, which the extension logs as "socket hang up" a few ms after the request
+        // (#207 was that: the "network off" part's Refresh, read as the slow-feed part's)
         if (off) { req.socket.destroy(); return; }
         if (process.env.FEED_DEBUG) console.log(`feed: ${req.url} ${req.headers['user-agent']}`);
         const path = new URL(req.url, 'http://x').pathname;
@@ -66,10 +77,14 @@ export async function startAdvisoryFeed(dir, advisories) {
                 const entry = leaf.catalogEntry;
                 const listed = advisories[entry.id.toLowerCase()]?.filter(a => a.affected.includes(entry.version));
                 if (listed?.length) entry.vulnerabilities = listed.map(a => ({ advisoryUrl: a.url, severity: String(a.severity) }));
+                // `dependencyGroups(id, version)`: the dependencies a real feed lists per target framework (what the manager reads to fix a
+                // vulnerable transitive package through its parent, #172)
+                const groups = dependencyGroups?.(entry.id, entry.version);
+                if (groups) entry.dependencyGroups = groups;
             }
         }
         res.end(JSON.stringify(registration));
-    });
+    }
     base = server.url;
     return {
         url: `${base}/v3/index.json`,
@@ -130,11 +145,11 @@ export async function prepareAcme() {
     const files = {
         'nuget.config': `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key="Local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n`,
         'Acme.slnx': '<Solution>\n  <Project Path="src/Acme.App/Acme.App.csproj" />\n  <Project Path="src/Acme.Core/Acme.Core.csproj" />\n  <Project Path="src/Acme.Direct/Acme.Direct.csproj" />\n  <Project Path="src/Acme.Other/Acme.Other.csproj" />\n  <Project Path="src/Acme.Web/Acme.Web.csproj" />\n</Solution>\n',
-        'src/Acme.Core/Acme.Core.csproj': project('net10.0;netstandard2.0', '    <PackageReference Include="Acme.Security" Version="1.0.0" />\n'),
-        'src/Acme.App/Acme.App.csproj': project('net10.0;netstandard2.0', '    <ProjectReference Include="../Acme.Core/Acme.Core.csproj" />\n'),
-        'src/Acme.Direct/Acme.Direct.csproj': project('net10.0', `    <PackageReference Include="${PKCS}" Version="${PKCS_VERSION}" />\n`),
-        'src/Acme.Other/Acme.Other.csproj': project('net10.0'),
-        'src/Acme.Web/Acme.Web.csproj': project('net10.0', '    <ProjectReference Include="../Acme.App/Acme.App.csproj" />\n'),
+        'src/Acme.Core/Acme.Core.csproj': project(`${tfm};netstandard2.0`, '    <PackageReference Include="Acme.Security" Version="1.0.0" />\n'),
+        'src/Acme.App/Acme.App.csproj': project(`${tfm};netstandard2.0`, '    <ProjectReference Include="../Acme.Core/Acme.Core.csproj" />\n'),
+        'src/Acme.Direct/Acme.Direct.csproj': project(tfm, `    <PackageReference Include="${PKCS}" Version="${PKCS_VERSION}" />\n`),
+        'src/Acme.Other/Acme.Other.csproj': project(tfm),
+        'src/Acme.Web/Acme.Web.csproj': project(tfm, '    <ProjectReference Include="../Acme.App/Acme.App.csproj" />\n'),
         '.vscode/settings.json': '{}',
     };
     for (const [path, text] of Object.entries(files)) {

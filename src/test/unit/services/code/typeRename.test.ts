@@ -10,9 +10,9 @@ const env = {
     dirty: new Set<string>(),
 };
 
-jest.mock('../../../../services/refactoring/newFileRefresh', () => ({ refreshProjectForNewFile: jest.fn(() => true) }));
+vi.mock('../../../../services/refactoring/newFileRefresh', () => ({ refreshProjectForNewFile: vi.fn(() => true) }));
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Position { constructor(public line: number, public character: number) { } }
     class Range { constructor(public start: Position, public end: Position) { } }
     class WorkspaceEdit {
@@ -54,7 +54,9 @@ jest.mock('vscode', () => {
             fs: { rename: async (from: any, to: any) => { env.fsRenames.push([from.fsPath, to.fsPath]); } },
         },
     };
-}, { virtual: true });
+});
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as vscode from 'vscode';
 import { refreshProjectForNewFile } from '../../../../services/refactoring/newFileRefresh';

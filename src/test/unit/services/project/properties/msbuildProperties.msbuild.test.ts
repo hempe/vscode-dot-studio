@@ -16,7 +16,7 @@ describe('queryProperties with the real MSBuild', () => {
         fs.mkdirSync(path.join(dir, 'App'));
         fs.writeFileSync(path.join(dir, 'App', 'App.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>');
     });
-    afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterAll(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     maybe('reports the inherited value and the props file MSBuild imported', async () => {
         const values = await queryProperties(path.join(dir, 'App', 'App.csproj'), { configuration: 'Debug' });

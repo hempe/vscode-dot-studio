@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from "vitest";
 import { withDotnet } from '../../../testSupport/dotnet';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -34,7 +35,7 @@ const deferredRuns = () => {
 
 describe('ProjectItemsService', () => {
     test('caches the result and runs MSBuild once for concurrent requests', async () => {
-        const run = jest.fn().mockResolvedValue(output('A.cs'));
+        const run = vi.fn().mockResolvedValue(output('A.cs'));
         const service = new ProjectItemsService(run);
         const [first, second] = await Promise.all([service.evaluate(fixture), service.evaluate(fixture)]);
         expect(first).toBe(second);
@@ -45,7 +46,7 @@ describe('ProjectItemsService', () => {
 
     test('invalidate keeps the last result visible until the new evaluation lands, then replaces it', async () => {
         let finish!: (value: string) => void;
-        const run = jest.fn()
+        const run = vi.fn()
             .mockResolvedValueOnce(output('A.cs'))
             .mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
         const service = new ProjectItemsService(run);
@@ -66,7 +67,7 @@ describe('ProjectItemsService', () => {
     test('an evaluation that was running when the project changed is not published: its one re-run is, for every caller', async () => {
         const runs = deferredRuns();
         const service = new ProjectItemsService(runs.run);
-        const listener = jest.fn();
+        const listener = vi.fn();
         service.onDidEvaluate(listener);
         const before = service.evaluate(fixture);
         await settle();
@@ -180,7 +181,7 @@ describe('ProjectItemsService', () => {
     });
 
     test('a failing re-evaluation keeps the last good result', async () => {
-        const run = jest.fn().mockResolvedValueOnce(output('A.cs')).mockRejectedValueOnce(new Error('broken csproj'));
+        const run = vi.fn().mockResolvedValueOnce(output('A.cs')).mockRejectedValueOnce(new Error('broken csproj'));
         const service = new ProjectItemsService(run);
         await service.evaluate(fixture);
         const version = service.version(fixture);
@@ -193,7 +194,7 @@ describe('ProjectItemsService', () => {
     });
 
     test('the version changes only when the cached result changes', async () => {
-        const run = jest.fn()
+        const run = vi.fn()
             .mockResolvedValueOnce(output('A.cs'))
             .mockResolvedValueOnce(output('A.cs'))
             .mockResolvedValueOnce(output('A.cs', 'B.cs'));
@@ -212,7 +213,7 @@ describe('ProjectItemsService', () => {
 
     test('a failing MSBuild gives undefined and does not throw; it is not retried before the first delay', async () => {
         let clock = 1000;
-        const run = jest.fn().mockRejectedValue(new Error('no sdk'));
+        const run = vi.fn().mockRejectedValue(new Error('no sdk'));
         const service = new ProjectItemsService(run, 2, () => clock);
         expect(await service.evaluate(fixture)).toBeUndefined();
         clock += RETRY_DELAYS_MS[0] - 1;
@@ -226,7 +227,7 @@ describe('ProjectItemsService', () => {
 
     test('a failed evaluation is retried once its delay has passed, and the list it then gets is published', async () => {
         let clock = 1000;
-        const run = jest.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(output('A.cs'));
+        const run = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(output('A.cs'));
         const service = new ProjectItemsService(run, 2, () => clock);
         expect(await service.evaluate(fixture)).toBeUndefined();
         expect(service.retryDue(fixture)).toBe(false);
@@ -242,7 +243,7 @@ describe('ProjectItemsService', () => {
 
     test('the delays grow with each failure in a row; after the last one the project no longer retries by itself', async () => {
         let clock = 1000;
-        const service = new ProjectItemsService(jest.fn().mockRejectedValue(new Error('timeout')), 2, () => clock);
+        const service = new ProjectItemsService(vi.fn().mockRejectedValue(new Error('timeout')), 2, () => clock);
         expect(service.retryDelay(fixture)).toBeUndefined();
         const delays: (number | undefined)[] = [];
         await service.evaluate(fixture);
@@ -260,7 +261,7 @@ describe('ProjectItemsService', () => {
 
     test('a failure that keeps the last good list is retried too, and the retry replaces the list', async () => {
         let clock = 1000;
-        const run = jest.fn()
+        const run = vi.fn()
             .mockResolvedValueOnce(output('A.cs'))
             .mockRejectedValueOnce(new Error('timeout'))
             .mockResolvedValueOnce(output('B.cs'));
@@ -293,7 +294,7 @@ describe('ProjectItemsService', () => {
 
     test('evaluatedAt moves on when an evaluation confirms the same list, and stays when one fails', async () => {
         let clock = 1000;
-        const run = jest.fn()
+        const run = vi.fn()
             .mockResolvedValueOnce(output('A.cs'))
             .mockResolvedValueOnce(output('A.cs'))
             .mockRejectedValueOnce(new Error('broken csproj'));
@@ -312,16 +313,16 @@ describe('ProjectItemsService', () => {
     });
 
     test('tells listeners when a project was evaluated', async () => {
-        const service = new ProjectItemsService(jest.fn().mockResolvedValue(output('A.cs')));
-        const listener = jest.fn();
+        const service = new ProjectItemsService(vi.fn().mockResolvedValue(output('A.cs')));
+        const listener = vi.fn();
         service.onDidEvaluate(listener);
         await service.evaluate(fixture);
         expect(listener).toHaveBeenCalledWith(fixture);
     });
 
     test('a throwing listener does not make the evaluation reject and later listeners still run', async () => {
-        const service = new ProjectItemsService(jest.fn().mockResolvedValue(output('A.cs')));
-        const later = jest.fn();
+        const service = new ProjectItemsService(vi.fn().mockResolvedValue(output('A.cs')));
+        const later = vi.fn();
         service.onDidEvaluate(() => { throw new Error('listener failed'); });
         service.onDidEvaluate(later);
         const items = await service.evaluate(fixture);
@@ -330,8 +331,8 @@ describe('ProjectItemsService', () => {
     });
 
     test('the disposable of onDidEvaluate stops the notifications', async () => {
-        const service = new ProjectItemsService(jest.fn().mockResolvedValue(output('A.cs')));
-        const listener = jest.fn();
+        const service = new ProjectItemsService(vi.fn().mockResolvedValue(output('A.cs')));
+        const listener = vi.fn();
         service.onDidEvaluate(listener).dispose();
         await service.evaluate(fixture);
         expect(listener).not.toHaveBeenCalled();
@@ -341,7 +342,7 @@ describe('ProjectItemsService', () => {
         let running = 0;
         let most = 0;
         const finishers: (() => void)[] = [];
-        const run = jest.fn().mockImplementation(() => new Promise<string>(resolve => {
+        const run = vi.fn().mockImplementation(() => new Promise<string>(resolve => {
             running++;
             most = Math.max(most, running);
             finishers.push(() => { running--; resolve(output('A.cs')); });
@@ -362,7 +363,7 @@ describe('ProjectItemsService', () => {
     });
 
     test('a failing run frees its slot', async () => {
-        const run = jest.fn().mockRejectedValueOnce(new Error('no sdk')).mockResolvedValue(output('A.cs'));
+        const run = vi.fn().mockRejectedValueOnce(new Error('no sdk')).mockResolvedValue(output('A.cs'));
         const service = new ProjectItemsService(run, 1);
         await service.evaluate(path.join(dir, 'P1.csproj'));
         expect(await service.evaluate(path.join(dir, 'P2.csproj'))).toBeDefined();
@@ -408,7 +409,7 @@ describe('ProjectItemsService', () => {
         });
 
         test('one MSBuild run gives the items and the packages', async () => {
-            const run = jest.fn().mockResolvedValue(withPackages('3.1.1'));
+            const run = vi.fn().mockResolvedValue(withPackages('3.1.1'));
             const service = new ProjectItemsService(run);
             expect((await service.evaluatePackages(fixture))?.references).toEqual([
                 { id: 'Serilog', version: '3.1.1', source: 'central', versionFile: path.join(dir, 'Directory.Packages.props') },
@@ -419,7 +420,7 @@ describe('ProjectItemsService', () => {
         });
 
         test('packagesVersion changes when only the packages changed (a Directory.Packages.props edit), not otherwise', async () => {
-            const run = jest.fn().mockResolvedValueOnce(withPackages('3.1.1')).mockResolvedValueOnce(withPackages('3.1.1')).mockResolvedValueOnce(withPackages('4.0.0'));
+            const run = vi.fn().mockResolvedValueOnce(withPackages('3.1.1')).mockResolvedValueOnce(withPackages('3.1.1')).mockResolvedValueOnce(withPackages('4.0.0'));
             const service = new ProjectItemsService(run);
             await service.evaluate(fixture);
             const first = service.packagesVersion(fixture);
@@ -435,7 +436,7 @@ describe('ProjectItemsService', () => {
         });
 
         test('a failing run keeps the last packages', async () => {
-            const run = jest.fn().mockResolvedValueOnce(withPackages('3.1.1')).mockRejectedValueOnce(new Error('timeout'));
+            const run = vi.fn().mockResolvedValueOnce(withPackages('3.1.1')).mockRejectedValueOnce(new Error('timeout'));
             const service = new ProjectItemsService(run);
             await service.evaluate(fixture);
             service.invalidate(fixture);
@@ -463,7 +464,7 @@ describe('ProjectItemsService', () => {
     describe('the active solution configuration', () => {
         const included = (service: ProjectItemsService, file: string) => !!service.get(fixture)?.isIncluded(path.join(dir, file));
         /** A runner answering with the items of the configuration it was asked for */
-        const byConfiguration = () => jest.fn((_projectPath: string, build?: ProjectBuild) =>
+        const byConfiguration = () => vi.fn((_projectPath: string, build?: ProjectBuild) =>
             Promise.resolve(output('Program.cs', build?.configuration === 'Release' ? 'ReleaseOnly.cs' : 'DebugOnly.cs')));
 
         test('MSBuild gets the configuration and the platform the project builds in', () => {
@@ -548,7 +549,7 @@ describe('ProjectItemsService', () => {
 
         test('failed (the tree shows the files on disk) is about the active configuration, and only without a list of another', async () => {
             let configuration = 'Debug';
-            const run = jest.fn((_projectPath: string, build?: ProjectBuild) =>
+            const run = vi.fn((_projectPath: string, build?: ProjectBuild) =>
                 build?.configuration === 'Release' ? Promise.reject(new Error('MSB4019')) : Promise.resolve(output('A.cs')));
             const service = new ProjectItemsService(run);
             service.useBuild(() => ({ configuration, platform: 'Any CPU' }));
@@ -572,7 +573,7 @@ describe('ProjectItemsService', () => {
                     PackageReference: ids.map(id => ({ Identity: id, Version: '1.0.0', DefiningProjectFullPath: fixture })),
                 },
             });
-            const run = jest.fn((_projectPath: string, build?: ProjectBuild) =>
+            const run = vi.fn((_projectPath: string, build?: ProjectBuild) =>
                 Promise.resolve(packageOutput(build?.configuration === 'Debug' ? ['Serilog', 'DebugTool'] : ['Serilog'])));
             const service = new ProjectItemsService(run);
             let configuration = 'Debug';

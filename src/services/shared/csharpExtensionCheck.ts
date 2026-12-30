@@ -28,15 +28,24 @@ export const RESHARPER_EXTENSION = 'JetBrains.resharper-code';
 
 const DISMISSED_KEY = 'shinobi.csharpExtensionCheck.dismissed';
 const RESHARPER_DISMISSED_KEY = 'shinobi.csharpExtensionCheck.resharperDismissed';
+const BOTH_DISMISSED_KEY = 'shinobi.csharpExtensionCheck.bothDismissed';
 
 /**
  * The C# extension whose language server we talk to: the one that runs. With both installed (Microsoft's and the Open VSX one) only
  * one can run, and activating the other fails ("command 'csharp.changeProjectContext' already exists"), which kept the server from
- * opening a solution filter (check-unload-language-server). Before either runs: Microsoft's, then the Open VSX one.
+ * opening a solution filter (check-unload-language-server). Before either runs: the one whose debugger works in this editor first
+ * (Microsoft's in Microsoft's VS Code, the Open VSX one elsewhere), so that starting it makes it the one that runs. Which one starts
+ * first is a race (VS Code's own activation can win it, and the API then shows both as active), see checkBothCSharpExtensions
  */
 export function csharpExtensionInUse<T = unknown>(): vscode.Extension<T> | undefined {
-    const installed = Object.values(CSHARP_EXTENSIONS).map(id => vscode.extensions.getExtension<T>(id)).filter((e): e is vscode.Extension<T> => !!e);
+    const installed = preferredCSharpExtensions().map(id => vscode.extensions.getExtension<T>(id)).filter((e): e is vscode.Extension<T> => !!e);
     return installed.find(extension => extension.isActive) ?? installed[0];
+}
+
+/** The C# extensions, the one recommended for this editor first */
+function preferredCSharpExtensions(): string[] {
+    const recommended = recommendedCSharpExtension();
+    return [recommended, ...Object.values(CSHARP_EXTENSIONS).filter(id => id !== recommended)];
 }
 
 /**
@@ -55,7 +64,7 @@ export async function startCSharpExtension<T = unknown>(): Promise<T | undefined
     try {
         return await extension.activate();
     } catch (error) {
-        const other = Object.values(CSHARP_EXTENSIONS).filter(id => id !== extension.id).map(id => vscode.extensions.getExtension<T>(id)).find(found => !!found);
+        const other = preferredCSharpExtensions().filter(id => id !== extension.id).map(id => vscode.extensions.getExtension<T>(id)).find(found => !!found);
         if (!other) {
             throw error;
         }
@@ -173,8 +182,7 @@ export function turnedOffCSharpExtension(globalStorageFolder?: string): Disabled
             }
         }
     }
-    const recommended = recommendedCSharpExtension();
-    const ordered = [recommended, ...Object.values(CSHARP_EXTENSIONS).filter(id => id !== recommended)];
+    const ordered = preferredCSharpExtensions();
     const certain = ordered.find(id => inEvery.has(id));
     if (certain) {
         return { id: certain, known: true };
@@ -193,6 +201,10 @@ export function checkCSharpExtensionWhenDotnet(context: vscode.ExtensionContext)
 
 /** Warns (once, until dismissed) when no C# extension is enabled: offers to install one, or opens the page of one that is turned off */
 export async function checkCSharpExtension(context: vscode.ExtensionContext): Promise<void> {
+    if (Object.values(CSHARP_EXTENSIONS).every(id => vscode.extensions.getExtension(id) !== undefined)) {
+        await checkBothCSharpExtensions(context);
+        return;
+    }
     if (hasCSharpExtension()) {
         return;
     }
@@ -225,6 +237,34 @@ export async function checkCSharpExtension(context: vscode.ExtensionContext): Pr
         await vscode.commands.executeCommand('workbench.extensions.installExtension', id);
     } else if (choice === dismiss) {
         await context.globalState.update(DISMISSED_KEY, true);
+    }
+}
+
+/**
+ * Both C# extensions enabled: only one runs in a window, the one VS Code starts first, and that changes from one start to the next
+ * (probe/both-csharp-extensions, 2026-12-25: in Microsoft's VS Code the Open VSX one won 1 start in 7, and F5 then ran netcoredbg
+ * without the launch profile's environment; in Code - OSS Microsoft's won every start, and F5 started nothing: its debugger refuses
+ * to run outside Microsoft's VS Code). The extension API can't tell which one won (both show as active, with exports), so this says
+ * once which one to keep: the one for this editor (recommendedCSharpExtension). Show opens the other's page, where Disable turns it off
+ */
+async function checkBothCSharpExtensions(context: vscode.ExtensionContext): Promise<void> {
+    if (context.globalState.get<boolean>(BOTH_DISMISSED_KEY)) {
+        return;
+    }
+    const [keep, other] = preferredCSharpExtensions();
+    log.info(`Both C# extensions are enabled, recommending to keep ${keep} and turn off ${other}`);
+    const show = t('Show {0}', other);
+    const dismiss = t("Don't Show Again");
+    const choice = await vscode.window.showWarningMessage(
+        t('Both C# extensions are turned on: {0} and {1}. Only one of them runs in a window, and which one can change with every start, so F5 may use the other debugger or not start at all. Keep {0}, the one for this editor, and turn off {1}.',
+            keep, other),
+        show,
+        dismiss
+    );
+    if (choice === show) {
+        await vscode.commands.executeCommand('extension.open', other);
+    } else if (choice === dismiss) {
+        await context.globalState.update(BOTH_DISMISSED_KEY, true);
     }
 }
 

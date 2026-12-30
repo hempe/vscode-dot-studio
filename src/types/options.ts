@@ -1,3 +1,5 @@
+import { MessageSchema, is } from './messageSchema';
+
 /** The Options tab: the extension's settings on Visual Studio's Tools > Options pages, read and written through VS Code's settings */
 
 /** Where a change is written: the user's settings.json or the workspace's .vscode/settings.json */
@@ -65,3 +67,14 @@ export type OptionsRequest =
 export type OptionsMessage =
     | { readonly type: 'state'; readonly state: OptionsState }
     | { readonly type: 'error'; readonly message: string };
+
+const optionScope = is.literal('user', 'workspace');
+
+/** The tab's requests as `OptionsPanel` checks them where they arrive (see messageSchema.ts) */
+export const optionsRequests: MessageSchema<OptionsRequest> = {
+    ready: {},
+    set: { key: is.string, value: is.unknown, scope: optionScope },
+    reset: { key: is.string, scope: optionScope },
+    openSettings: { key: is.string },
+    openSettingsJson: { scope: optionScope },
+};

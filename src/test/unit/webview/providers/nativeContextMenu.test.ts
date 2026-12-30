@@ -1,13 +1,15 @@
 const registered = new Map<string, (...args: any[]) => any>();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     commands: {
-        registerCommand: jest.fn((id: string, handler: (...args: any[]) => any) => {
+        registerCommand: vi.fn((id: string, handler: (...args: any[]) => any) => {
             registered.set(id, handler);
-            return { dispose: jest.fn() };
+            return { dispose: vi.fn() };
         }),
     },
-}), { virtual: true });
+}));
+
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { registerNativeContextMenuCommands } from '../../../../webview/providers/nativeContextMenu';
 import { menuCommands } from '../../../../core/contextMenus';
@@ -16,7 +18,7 @@ import { NodeIdString } from '../../../../types/nodeId';
 describe('registerNativeContextMenuCommands', () => {
     const provider = {
         focusedNodeId: undefined as NodeIdString | undefined,
-        runNodeAction: jest.fn(),
+        runNodeAction: vi.fn(),
     };
 
     beforeEach(() => {

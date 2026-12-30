@@ -7,7 +7,7 @@ import { wsdlImports } from '../../../../services/serviceReferences/wsdlImports'
 describe('wsdlImports', () => {
     let dir: string;
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-wsdl-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
     const write = (name: string, content: string) => {
         fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
         fs.writeFileSync(path.join(dir, name), content);

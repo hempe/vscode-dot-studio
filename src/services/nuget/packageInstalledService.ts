@@ -8,6 +8,9 @@ import { SolutionService } from '../solution/solutionService';
 import { ProjectItemsService } from '../project/items/projectItemsService';
 import { ProjectPackages } from './centralPackages';
 import { projectFileKind } from '../../parsers/projectKind';
+import { LookupCache } from './lookupCache';
+import { frameworkRows, referencedIds } from './frameworkPackageReferences';
+import { parseTargetFrameworks } from '../../parsers/targetFrameworks';
 
 const log = logger('PackageInstalledService');
 
@@ -28,6 +31,40 @@ export function withVersionSources(packages: BasicInstalledPackage[], evaluated:
             ...(reference.inherited ? { inherited: true as const } : {}),
         } : pkg;
     });
+}
+
+/**
+ * A multi-targeted project's packages with the ones it references per framework (#116): MSBuild evaluated the project for its first
+ * framework, and `dotnet list package` names a package once per framework; such a package becomes one entry with its framework rows
+ * (the version shown: its first framework's that has one). A package only a later framework references gets its entry here.
+ * Unchanged for one framework or under Central Package Management (the version is the central one for every framework).
+ */
+export function withFrameworkRows(
+    packages: BasicInstalledPackage[], project: { path: string; name: string; frameworks: readonly string[]; content: string; centrallyManaged?: boolean },
+): BasicInstalledPackage[] {
+    if (project.frameworks.length < 2 || project.centrallyManaged) {
+        return packages;
+    }
+    let result = [...packages];
+    for (const id of referencedIds(project.content)) {
+        const own = (pkg: BasicInstalledPackage) => !pkg.transitivePackage && pkg.id.toLowerCase() === id.toLowerCase();
+        const first = result.find(own);
+        const rows = first?.inherited ? undefined : frameworkRows(project.content, id, project.frameworks);
+        if (!rows) {
+            continue;
+        }
+        const version = rows.find(row => row.version)!.version!;
+        const entry: BasicInstalledPackage = first
+            ? { ...first, currentVersion: version, frameworkRows: rows }
+            : { id, currentVersion: version, projectPath: project.path, projectName: project.name, versionSource: 'project', versionFile: project.path, frameworkRows: rows };
+        // One entry in the place of the first one (`dotnet list package` has one per framework)
+        const at = first ? result.indexOf(first) : result.length;
+        result = result.flatMap((pkg, index) => index === at ? [entry] : own(pkg) ? [] : [pkg]);
+        if (!first) {
+            result.push(entry);
+        }
+    }
+    return result;
 }
 
 /**
@@ -62,20 +99,11 @@ export class PackageInstalledService {
                 return 0;
             }
         })].join('|');
-        const cached = this.listRuns.get(key);
-        if (cached && Date.now() - cached.at < LIST_SHARE_MS) {
-            return cached.result;
-        }
-        const result = this.listProjectPackages(projectPath);
-        this.listRuns.set(key, { at: Date.now(), result });
-        result.catch(() => this.listRuns.delete(key));
-        if (this.listRuns.size > 50) {
-            this.listRuns.delete(this.listRuns.keys().next().value!);
-        }
-        return result;
+        return (await this.listRuns.get(key, () => this.listProjectPackages(projectPath)))!;
     }
 
-    private static readonly listRuns = new Map<string, { at: number; result: Promise<BasicInstalledPackage[]> }>();
+    /** By project and the times its file and its restore output last changed: an answer is shared for a moment, a failed run not at all */
+    private static readonly listRuns = new LookupCache<BasicInstalledPackage[]>(undefined, { foundMs: LIST_SHARE_MS, failedMs: 0, failed: () => false, rejections: 'throw', maxEntries: 50 });
 
     private static async listProjectPackages(projectPath: string): Promise<BasicInstalledPackage[]> {
         try {
@@ -144,8 +172,24 @@ export class PackageInstalledService {
      * This uses the same metadata enrichment as browse packages
      */
     static async getProjectPackagesWithMetadata(projectPath: string): Promise<(InstalledPackage & Partial<NuGetPackage>)[]> {
+        return PackageSharedService.enrichWithBrowseMetadata(await this.getProjectPackagesListed(projectPath));
+    }
+
+    /** The packages of a project as it and its last restore give them (versions, where they come from), without asking a feed */
+    static async getProjectPackagesListed(projectPath: string): Promise<BasicInstalledPackage[]> {
         const [listed, evaluated] = await Promise.all([this.getProjectPackages(projectPath), ProjectItemsService.instance.evaluatePackages(projectPath)]);
-        return PackageSharedService.enrichWithBrowseMetadata(withVersionSources(listed, evaluated));
+        return this.withRowsOf(projectPath, path.basename(projectPath, path.extname(projectPath)), withVersionSources(listed, evaluated), evaluated?.centrallyManaged);
+    }
+
+    /** `withFrameworkRows` with the project file read and its frameworks (the solution's project, else the file's) */
+    private static async withRowsOf(projectPath: string, name: string, packages: BasicInstalledPackage[], centrallyManaged: boolean | undefined): Promise<BasicInstalledPackage[]> {
+        try {
+            const content = await fs.promises.readFile(projectPath, 'utf8');
+            const frameworks = SolutionService.getActiveSolution()?.getProject(projectPath)?.frameworks ?? await parseTargetFrameworks(content).catch(() => []);
+            return withFrameworkRows(packages, { path: projectPath, name, frameworks, content, centrallyManaged });
+        } catch {
+            return packages;
+        }
     }
 
     /**
@@ -209,7 +253,9 @@ export class PackageInstalledService {
                         name: project.name,
                         path: project.projectPath,
                         framework: project.frameworks[0] || 'Unknown',
-                        packages
+                        packages: project.frameworks.length > 1
+                            ? await this.withRowsOf(project.projectPath, project.name, packages, ProjectItemsService.instance.packages(project.projectPath)?.centrallyManaged)
+                            : packages
                     };
 
                     projectInfos.push(projectInfo);
@@ -241,7 +287,7 @@ export class PackageInstalledService {
                 this.getProjectPackages(projectPath),
                 ProjectItemsService.instance.evaluatePackages(projectPath),
             ]);
-            const packages = withVersionSources(listed, evaluated);
+            const packages = await this.withRowsOf(projectPath, projectName, withVersionSources(listed, evaluated), evaluated?.centrallyManaged);
 
             // Get target framework info
             const framework = await this.getProjectFramework(projectPath);

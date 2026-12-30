@@ -43,8 +43,6 @@ describe('NodeIdService', () => {
     });
 
 
-    describe('Compression efficiency', () => {
-    });
 });
 
 

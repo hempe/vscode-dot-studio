@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import {
     applySettings, defaultFolderSettings, folderProfileXml, listProfiles, newProfileName, parseProfile, profileNameProblem, publishDirOf, publishDirOverride, clearPublishFolder,
+    isWithinFolder, deletesOutsideSolution,
 } from '../../../../../services/build/publish/publishProfiles';
 
 // A Folder profile as Visual Studio 2022 writes it
@@ -139,7 +140,7 @@ describe('publishDirOverride', () => {
 describe('clearPublishFolder (Delete all existing files prior to publish)', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-clear-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('empties the publish folder and keeps it', async () => {
         const project = path.join(dir, 'Web', 'Web.csproj');
@@ -160,6 +161,71 @@ describe('clearPublishFolder (Delete all existing files prior to publish)', () =
         expect(await clearPublishFolder(dir, project, path.join(dir, 'home'))).toBe(false);
         expect(fs.existsSync(project)).toBe(true);
         expect(await clearPublishFolder(path.join(dir, 'home'), project, path.join(dir, 'home'))).toBe(false);
+    });
+});
+
+describe('isWithinFolder', () => {
+    it('is true for the folder itself and what is below it', () => {
+        expect(isWithinFolder('/repo', '/repo', 'linux')).toBe(true);
+        expect(isWithinFolder('/repo/Web/bin/publish', '/repo', 'linux')).toBe(true);
+        expect(isWithinFolder('/repo/..dots', '/repo', 'linux')).toBe(true);
+    });
+
+    it('is false for a sibling, a parent and a folder that only starts with the same name', () => {
+        expect(isWithinFolder('/other', '/repo', 'linux')).toBe(false);
+        expect(isWithinFolder('/', '/repo', 'linux')).toBe(false);
+        expect(isWithinFolder('/repo2/out', '/repo', 'linux')).toBe(false);
+        expect(isWithinFolder('/repo/../home/me/Documents', '/repo', 'linux')).toBe(false);
+    });
+
+    it('compares without case on Windows and macOS, with case on Linux', () => {
+        expect(isWithinFolder('C:\\Src\\Repo\\out', 'c:\\src\\repo', 'win32')).toBe(true);
+        expect(isWithinFolder('D:\\repo\\out', 'C:\\repo', 'win32')).toBe(false);
+        expect(isWithinFolder('C:\\Users\\me\\Documents', 'C:\\src\\repo', 'win32')).toBe(false);
+        expect(isWithinFolder('/Users/me/Repo/out', '/Users/me/repo', 'darwin')).toBe(true);
+        expect(isWithinFolder('/home/me/Repo/out', '/home/me/repo', 'linux')).toBe(false);
+    });
+});
+
+describe('deletesOutsideSolution (a profile must not empty a folder outside the solution)', () => {
+    let dir: string;
+    beforeEach(() => { dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'publish-scope-'))); });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    it('allows a folder inside the solution\'s folder, also one that does not exist yet', async () => {
+        fs.mkdirSync(path.join(dir, 'repo', 'Web'), { recursive: true });
+        expect(await deletesOutsideSolution(path.join(dir, 'repo', 'Web', 'bin', 'publish'), path.join(dir, 'repo', 'App.sln'))).toBe(false);
+    });
+
+    it('refuses a folder outside it: another project beside the repository, a parent, the home folder', async () => {
+        fs.mkdirSync(path.join(dir, 'repo'), { recursive: true });
+        fs.mkdirSync(path.join(dir, 'other'), { recursive: true });
+        const sln = path.join(dir, 'repo', 'App.slnx');
+        expect(await deletesOutsideSolution(path.join(dir, 'other'), sln)).toBe(true);
+        expect(await deletesOutsideSolution(path.join(dir, 'repo', 'Web', '..', '..', 'other'), sln)).toBe(true);
+        expect(await deletesOutsideSolution(dir, sln)).toBe(true);
+        expect(await deletesOutsideSolution(os.homedir(), sln)).toBe(true);
+    });
+
+    // Windows needs the right to make links for this test; Linux and macOS always can
+    const linkTest = process.platform === 'win32' ? it.skip : it;
+    linkTest('follows symbolic links: a link inside the solution to a folder outside it is outside', async () => {
+        fs.mkdirSync(path.join(dir, 'repo'), { recursive: true });
+        fs.mkdirSync(path.join(dir, 'Documents'), { recursive: true });
+        fs.symlinkSync(path.join(dir, 'Documents'), path.join(dir, 'repo', 'out'), 'dir');
+        const sln = path.join(dir, 'repo', 'App.sln');
+        expect(await deletesOutsideSolution(path.join(dir, 'repo', 'out'), sln)).toBe(true);
+        expect(await deletesOutsideSolution(path.join(dir, 'repo', 'out', 'site'), sln)).toBe(true);
+    });
+
+    linkTest('follows a link to the solution itself: the real folder counts', async () => {
+        fs.mkdirSync(path.join(dir, 'repo', 'Web'), { recursive: true });
+        fs.symlinkSync(path.join(dir, 'repo'), path.join(dir, 'link'), 'dir');
+        expect(await deletesOutsideSolution(path.join(dir, 'repo', 'Web', 'out'), path.join(dir, 'link', 'App.sln'))).toBe(false);
+    });
+
+    it('refuses when no solution is open', async () => {
+        expect(await deletesOutsideSolution(path.join(dir, 'out'), undefined)).toBe(true);
     });
 });
 

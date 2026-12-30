@@ -1,0 +1,10 @@
+{
+  "net-framework-mono-install:Mono Debug is not installed at the start": "step:S-netfx-no-mono.1/not-installed",
+  "net-framework-mono-install:Ctrl+F5 on net48 offers the Mono Debug extension": "step:S-netfx-no-mono.1/offers",
+  "net-framework-mono-install:with the button Install ms-vscode.mono-debug": "step:S-netfx-no-mono.1/install-button",
+  "net-framework-mono-install:it says \"Downloading Mono Debug 0.16.3 from Open VSX...\"": "step:S-netfx-no-mono.1/downloading",
+  "net-framework-mono-install:Mono Debug 0.16.3 is installed into the extensions folder": "step:S-netfx-no-mono.1/installed",
+  "net-framework-mono-install:the program starts under Mono without another Ctrl+F5": "step:S-netfx-no-mono.1/starts-under-mono",
+  "net-framework-mono-install:without a debugger": "step:S-netfx-no-mono.1/no-debugger",
+  "net-framework-mono-install:the Extensions view lists Mono Debug as installed": "step:S-netfx-no-mono.2/listed"
+}

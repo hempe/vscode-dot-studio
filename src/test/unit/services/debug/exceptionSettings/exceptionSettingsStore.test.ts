@@ -1,7 +1,7 @@
 // Where the Exception Settings are kept (workspace state), and the Breakpoints section's filters as the last session got them
 const mockExtensions = new Set<string>();
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
         event = (listener: (value: T) => void) => {
@@ -11,14 +11,16 @@ jest.mock('vscode', () => {
         fire(value: T) { this.listeners.forEach(listener => listener(value)); }
     }
     return { EventEmitter, extensions: { getExtension: (id: string) => mockExtensions.has(id) ? {} : undefined } };
-}, { virtual: true });
+});
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ExceptionSettingsStore } from '../../../../../services/debug/exceptionSettings/exceptionSettingsStore';
 import { ALL_TYPES, NO_TYPES } from '../../../../../types/exceptionFilters';
 
 class FakeMemento {
     readonly values = new Map<string, unknown>();
-    readonly update = jest.fn(async (key: string, value: unknown) => { this.values.set(key, value); });
+    readonly update = vi.fn(async (key: string, value: unknown) => { this.values.set(key, value); });
     get<T>(key: string): T | undefined { return this.values.get(key) as T | undefined; }
     keys() { return [...this.values.keys()]; }
 }
@@ -95,4 +97,4 @@ describe('ExceptionSettingsStore.seen', () => {
     });
 });
 
-afterEach(() => unsubscribe.splice(0).forEach(entry => entry.dispose()));
+afterEach(() => { unsubscribe.splice(0).forEach(entry => entry.dispose()); });

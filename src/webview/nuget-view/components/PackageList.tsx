@@ -2,11 +2,19 @@ import React from 'react';
 import { LoadingMessage } from '../../shared/LoadingBar';
 import { ensureArray, formatAuthors } from '../shared';
 import { LocalNuGetPackage, PackageAdvisory } from '../../../types/nuget';
-import { Checkbox } from 'vscrui';
+import { Checkbox } from './Checkbox';
 import { VersionUtils } from '../../../services/shared/versionUtils';
 import { isGlobal, versionLabel } from '../versionLabels';
 import { advisoryBadges } from '../advisoryView';
 import { t } from '../../shared/i18n';
+import type { UpdateSize } from '../../../types/updateSize';
+
+/** How the Updates tab names an update's size (#171): the word always, the colour only adds to it (never colour alone) */
+const sizeBadges: Record<UpdateSize, { text: () => string; title: () => string; colour: string }> = {
+    patch: { text: () => t('Patch'), title: () => t('Patch update: bug fixes'), colour: 'var(--vscode-charts-green)' },
+    minor: { text: () => t('Minor'), title: () => t('Minor update: new features'), colour: 'var(--vscode-charts-yellow)' },
+    major: { text: () => t('Major'), title: () => t('Major update: may have breaking changes'), colour: 'var(--vscode-charts-red)' },
+};
 
 
 
@@ -25,6 +33,8 @@ interface PackageListProps {
     getPackageIconUrl: (pkg: LocalNuGetPackage) => string;
     showUpdateInfo?: boolean; // For Updates tab to show version changes
     getVersionChangeText?: (pkg: LocalNuGetPackage) => string;
+    /** The size of the row's update (patch, minor, major): a labelled badge after the version change */
+    getUpdateSize?: (pkg: LocalNuGetPackage) => UpdateSize | undefined;
     title: string;
     showCheckboxes?: boolean; // For Updates tab to show checkboxes
     onPackageToggle?: (pkg: LocalNuGetPackage, checked: boolean) => void;
@@ -43,6 +53,8 @@ interface PackageListProps {
     getRowContext?: (pkg: LocalNuGetPackage) => string | undefined;
     /** The package's updates are blocked (an exact version): a lock after the name */
     isBlocked?: (pkg: LocalNuGetPackage) => boolean;
+    /** Package Source Mapping maps no source to the package (restore fails with NU1100): a warning label after the name (#92) */
+    isUnmapped?: (pkg: LocalNuGetPackage) => boolean;
 }
 
 export const PackageList: React.FC<PackageListProps> = ({
@@ -62,6 +74,7 @@ export const PackageList: React.FC<PackageListProps> = ({
     showCheckboxes = false,
     onPackageToggle,
     getVersionChangeText,
+    getUpdateSize,
     title,
     getNote,
     getAdvisory,
@@ -70,10 +83,12 @@ export const PackageList: React.FC<PackageListProps> = ({
     indexOffset = 0,
     getKey = pkg => `${pkg.id}-${pkg.currentVersion}`,
     getRowContext,
-    isBlocked
+    isBlocked,
+    isUnmapped
 }) => {
     // Icons that did not load show the package emoji instead (React owns the element, so no innerHTML)
     const [brokenIcons, setBrokenIcons] = React.useState<ReadonlySet<string>>(new Set());
+    const listId = React.useId();
     const uniquePackages = ensureArray(packages);
     // Helper function to determine if a version is prerelease using semver
     const includePrereleaseFn = (includePrerelease: boolean): (versions: string) => boolean => VersionUtils.includePrerelease(includePrerelease);
@@ -94,6 +109,9 @@ export const PackageList: React.FC<PackageListProps> = ({
                 onClick={onToggleCollapsed}
                 role={onToggleCollapsed ? 'button' : undefined}
                 aria-expanded={onToggleCollapsed ? !collapsed : undefined}
+                // a section that opens and closes (Transitive packages) is reached with Tab and opened with Enter or Space
+                tabIndex={onToggleCollapsed ? 0 : undefined}
+                onKeyDown={onToggleCollapsed ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onToggleCollapsed(); } } : undefined}
             >
                 {onToggleCollapsed && (collapsed ? '▸ ' : '▾ ')}{title} ({uniquePackages.length})
             </div>
@@ -107,9 +125,13 @@ export const PackageList: React.FC<PackageListProps> = ({
                     hasResults={false}
                 />
             ) : (
-                uniquePackages.map((pkg, index) => (
+                // The rows are a list box (named by the section); the panel around them keeps the focus and names the selected row as its
+                // active descendant (TwoPanel)
+                <div role="listbox" aria-label={title}>
+                {uniquePackages.map((pkg, index) => (
                     <div
                         key={getKey(pkg)}
+                        id={`${listId}-${index}`}
                         ref={selectedIndex === index + indexOffset ? selectedItemRef : null}
                         role="option"
                         aria-selected={selectedIndex === index + indexOffset}
@@ -135,6 +157,9 @@ export const PackageList: React.FC<PackageListProps> = ({
                                     <Checkbox
                                         checked={pkg.selected || false}
                                         onChange={(checked) => onPackageToggle?.(pkg, checked)}
+                                        aria-label={pkg.id}
+                                        // not a Tab stop of its own: the list is one, Space ticks the selected row (#202)
+                                        tabIndex={-1}
                                         onClick={(e) => e.stopPropagation()} // Prevent triggering package selection
                                     />
                                 </div>
@@ -197,6 +222,7 @@ export const PackageList: React.FC<PackageListProps> = ({
                                             {isBlocked?.(pkg) && (
                                                 <span
                                                     className="codicon codicon-lock"
+                                                    role="img"
                                                     title={t('Updates blocked: the project writes the exact version {0}', pkg.currentVersion)}
                                                     aria-label={t('Updates blocked')}
                                                     style={{ marginLeft: '6px', fontSize: '12px', verticalAlign: 'middle', color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-descriptionForeground)' }}
@@ -209,12 +235,33 @@ export const PackageList: React.FC<PackageListProps> = ({
                                                         marginLeft: '6px',
                                                         padding: '0 4px',
                                                         borderRadius: '2px',
+                                                        // seen as a frame in forced colours (#94), where the background goes
+                                                        border: '1px solid transparent',
                                                         fontSize: '10px',
                                                         background: 'var(--vscode-badge-background)',
                                                         color: 'var(--vscode-badge-foreground)'
                                                     }}
                                                 >
                                                     {t('global')}
+                                                </span>
+                                            )}
+                                            {isUnmapped?.(pkg) && (
+                                                <span
+                                                    data-unmapped
+                                                    title={t('Package source mapping: no source is mapped for this package, so restore cannot find it (NU1100). Add a pattern for it to a packageSource in NuGet.Config.')}
+                                                    style={{
+                                                        marginLeft: '6px',
+                                                        padding: '0 4px',
+                                                        borderRadius: '2px',
+                                                        // seen as a frame in forced colours (#94), where the background goes
+                                                        border: '1px solid transparent',
+                                                        fontSize: '10px',
+                                                        // the deprecated label's colours: black on the warning's yellow in every theme
+                                                        background: 'var(--vscode-editorWarning-foreground)',
+                                                        color: '#000'
+                                                    }}
+                                                >
+                                                    {t('no source')}
                                                 </span>
                                             )}
                                             {advisoryBadges(getAdvisory?.(pkg)).map(badge => (
@@ -225,6 +272,8 @@ export const PackageList: React.FC<PackageListProps> = ({
                                                         marginLeft: '6px',
                                                         padding: '0 4px',
                                                         borderRadius: '2px',
+                                                        // seen as a frame in forced colours (#94), where the background goes
+                                                        border: '1px solid transparent',
                                                         fontSize: '10px',
                                                         background: badge.kind === 'vulnerable' ? 'var(--vscode-errorForeground)' : 'var(--vscode-editorWarning-foreground)',
                                                         // black on the warning's yellow in every theme (the editor's background, white in a
@@ -258,6 +307,27 @@ export const PackageList: React.FC<PackageListProps> = ({
                                             fontWeight: 500
                                         }}>
                                             {getVersionChangeText(pkg)}
+                                            {(() => {
+                                                const size = getUpdateSize?.(pkg);
+                                                const badge = size && sizeBadges[size];
+                                                return badge && (
+                                                    <span
+                                                        className={`nuget-update-size nuget-update-${size}`}
+                                                        title={badge.title()}
+                                                        style={{
+                                                            marginLeft: '8px',
+                                                            padding: '0 4px',
+                                                            borderRadius: '2px',
+                                                            border: `1px solid ${badge.colour}`,
+                                                            fontWeight: 'normal',
+                                                            color: selectedIndex === index + indexOffset ? 'inherit' : 'var(--vscode-foreground)',
+                                                        }}
+                                                    >
+                                                        <span aria-hidden="true" style={{ display: 'inline-block', width: '7px', height: '7px', borderRadius: '50%', marginRight: '4px', background: badge.colour, verticalAlign: 'middle' }} />
+                                                        {badge.text()}
+                                                    </span>
+                                                );
+                                            })()}
                                         </div>
                                     )}
 
@@ -331,7 +401,8 @@ export const PackageList: React.FC<PackageListProps> = ({
                             </div>
                         </div>
                     </div>
-                ))
+                ))}
+                </div>
             )}
         </>
     );

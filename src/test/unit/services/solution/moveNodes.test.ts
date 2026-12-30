@@ -1,4 +1,6 @@
 // Drag & drop in the extension host: SolutionActionService.moveNodes on a copy of src/__fixtures__/solution-hierarchy
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -10,7 +12,7 @@ const ui = {
     errors: [] as string[],
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     // As in namespaceAfterMove.test.ts, plus the warnings
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
@@ -47,11 +49,11 @@ jest.mock('vscode', () => {
         },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -94,16 +96,16 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
         ui.questions = [];
         ui.warnings = [];
         ui.errors = [];
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-dnd-')));
         fs.cpSync(fixture, dir, { recursive: true });
         solution = new Solution(at('TestHierarchy.sln'));
         for (let i = 0; i < 100 && !solution.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = solution;
+        (SolutionService.current as any).activeSolution = solution;
     });
 
     afterEach(() => {
-        (SolutionService as any).activeSolution = undefined;
+        (SolutionService.current as any).activeSolution = undefined;
         solution.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
     });
@@ -253,7 +255,7 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
     test('.slnx: the rebuilt tree opens the collapsed solution folder of a drop and finds the moved nodes, also a solution folder whose id changed', async () => {
         const slnx = new Solution(at('TestHierarchy.slnx'));
         for (let i = 0; i < 100 && !slnx.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
-        (SolutionService as any).activeSolution = slnx;
+        (SolutionService.current as any).activeSolution = slnx;
         let saved: string[] = [];
         const ctx = { workspaceState: { get: (_key: string, fallback: string[]) => saved.length ? saved : fallback, update: (_key: string, value: string[]) => { saved = value; } } } as any;
         const all = (nodes: ProjectNode[]): ProjectNode[] => nodes.flatMap(node => [node, ...all(node.children ?? [])]);

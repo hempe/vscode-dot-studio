@@ -1,0 +1,10 @@
+{
+  "language-server-follows:the server loads Contoso.slnx (the setting)": "step:S-two-solutions.1/server-loads-contoso",
+  "language-server-follows:the question \"Load Other.slnx in the C# language server too?\"": "step:S-two-solutions.2/question-load-other",
+  "language-server-follows:Load writes dotnet.defaultSolution into .vscode/settings.json": "step:S-two-solutions.2/load-writes-default-solution",
+  "language-server-follows:the C# language server loads Other.slnx": "step:S-two-solutions.2/server-loads-other",
+  "language-server-follows:F12 on Greeter in App/Use.cs opens Lib/Greeter.cs": "step:S-two-solutions.2/f12-opens-lib-greeter",
+  "language-server-follows:opening the first again asks (Load Contoso.slnx ...)": "step:S-two-solutions.3/asks-again-contoso",
+  "language-server-follows:Not Now writes nothing": "step:S-two-solutions.3/not-now-writes-nothing",
+  "language-server-follows:the solution the server has (the setting) asks nothing": "step:S-two-solutions.4/setting-solution-asks-nothing"
+}

@@ -1,6 +1,6 @@
 // Reading NuGet responses (review A4-4, A4-12)
 import * as zlib from 'zlib';
-import { pickRegistrationUrl, responseText } from '../../../../services/nuget/httpBody';
+import { MAX_UNZIPPED_BYTES, pickRegistrationUrl, responseText } from '../../../../services/nuget/httpBody';
 
 describe('responseText', () => {
     it('decodes a multi-byte character that is split across chunks', () => {
@@ -13,6 +13,17 @@ describe('responseText', () => {
         const zipped = zlib.gzipSync(Buffer.from('{"items":[]}'));
         expect(responseText([zipped], 'gzip')).toBe('{"items":[]}');
         expect(responseText([zipped.subarray(0, 5), zipped.subarray(5)])).toBe('{"items":[]}');
+    });
+
+    it('refuses a gzip answer that unzips to more than the limit (a feed\'s zip bomb would fill the memory)', () => {
+        const zipped = zlib.gzipSync(Buffer.alloc(4096, 0x20));
+        expect(() => responseText([zipped], 'gzip', 1024)).toThrow();
+        expect(responseText([zipped], 'gzip', 4096)).toHaveLength(4096);
+    });
+
+    it('the default limit leaves room for the biggest registration pages, not for gigabytes', () => {
+        expect(MAX_UNZIPPED_BYTES).toBeGreaterThanOrEqual(64 * 1024 * 1024);
+        expect(MAX_UNZIPPED_BYTES).toBeLessThanOrEqual(256 * 1024 * 1024);
     });
 
     it('leaves plain text alone', () => {

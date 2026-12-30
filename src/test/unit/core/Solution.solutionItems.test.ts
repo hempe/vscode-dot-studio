@@ -1,9 +1,11 @@
 // Solution items written by Visual Studio use backslashes (review A1-03)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -23,18 +25,18 @@ jest.mock('vscode', () => {
         window: { showWarningMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../core/Solution';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => jest.restoreAllMocks());
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 
 const SLN = [

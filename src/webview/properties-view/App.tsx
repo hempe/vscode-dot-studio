@@ -5,6 +5,7 @@ import type {
 import { PROPERTY_CATALOG, PROPERTY_PAGES, type PropertyPage } from '../../services/project/properties/propertyCatalog';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { PropertyField } from './PropertyField';
 import { ProfilesPage } from './ProfilesPage';
 import { BuildEventField } from './BuildEventField';
@@ -46,33 +47,26 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
     const [lines, setLines] = useState<Record<string, number>>({});
     const tabs = useRef<Array<HTMLButtonElement | null>>([]);
 
+    useHostMessages<ProjectPropertiesMessage>({
+        state: message => setState(message.state),
+        writeResult: message => {
+            setResults(previous => {
+                const next = { ...previous };
+                if (message.ok) {
+                    delete next[message.tag];
+                } else {
+                    next[message.tag] = t(message.message ?? 'The change was not written.', ...(message.messageArgs ?? []));
+                }
+                return next;
+            });
+            setLines(previous => {
+                const { [message.tag]: _old, ...next } = previous;
+                return !message.ok && message.line !== undefined ? { ...next, [message.tag]: message.line } : next;
+            });
+        },
+    });
     useEffect(() => {
-        const onMessage = (event: MessageEvent<ProjectPropertiesMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'state':
-                    setState(message.state);
-                    break;
-                case 'writeResult':
-                    setResults(previous => {
-                        const next = { ...previous };
-                        if (message.ok) {
-                            delete next[message.tag];
-                        } else {
-                            next[message.tag] = t(message.message ?? 'The change was not written.', ...(message.messageArgs ?? []));
-                        }
-                        return next;
-                    });
-                    setLines(previous => {
-                        const { [message.tag]: _old, ...next } = previous;
-                        return !message.ok && message.line !== undefined ? { ...next, [message.tag]: message.line } : next;
-                    });
-                    break;
-            }
-        };
-        window.addEventListener('message', onMessage);
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, [api]);
 
     // A new request replaces the answer to the previous one: its refusal is no longer shown
@@ -174,7 +168,9 @@ export const App: React.FC<{ api: ProjectPropertiesApi }> = ({ api }) => {
                         </button>
                     ))}
                 </div>
-                <div role="tabpanel" id={`page-${shown.id}`} aria-labelledby={`tab-${shown.id}`} tabIndex={0}>
+                {/* Not a stop of its own for Tab (it showed no focus): Tab goes from the page list to the page's first field (ARIA's tabs
+                    pattern for a panel with fields) */}
+                <div role="tabpanel" id={`page-${shown.id}`} aria-labelledby={`tab-${shown.id}`}>
                     {renderPage(shown)}
                 </div>
             </div>}

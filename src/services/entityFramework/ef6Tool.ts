@@ -103,7 +103,98 @@ export interface Ef6InvocationOptions {
     readonly exists: (file: string) => boolean;
     /** Writes a runtimeconfig.json for `Microsoft.NETCore.App` of the version (`10.0`) and gives its path */
     readonly runtimeConfig: (version: string) => string;
-    readonly platform: NodeJS.Platform;
+}
+
+/**
+ * Whether ef6 of a project runs on .NET instead of ef6.exe: a .NET Framework project outside Windows. Mono cannot run ef6.exe: it
+ * fails before any command, also Enable Migrations (it loads the project in an AppDomain of its own and EF6's ForwardingProxy forwards
+ * the calls through `RemotingServices.GetEnvoyChainForProxy`, which is null under Mono for such a proxy: a NullReferenceException in
+ * ForwardingProxy.Invoke; Mono 6.12, EntityFramework 6.5.1). The package's ef6.dll runs on .NET against the project's .NET Framework
+ * build instead, with the .NET (netstandard2.1) build of EntityFramework in place of the net45 one in the output (`ef6HostProject`)
+ */
+export function ef6OnDotnet(frameworkIdentifier: string, platform: NodeJS.Platform): boolean {
+    return frameworkIdentifier === '.NETFramework' && platform !== 'win32';
+}
+
+/**
+ * Whether an SDK-style project needs `EmbeddedResourceUseDependentUponConvention` for EF6's migrations: the SDK sets it only for .NET
+ * (Core) 3.0+ and .NET Standard 2.1+, so a .NET Framework project embeds `202612241825424_Initial.resx` under the file's name while
+ * the migration's Designer.cs asks for `<namespace>.Initial.resources` (the class's): Update Database and the script fail with a
+ * MissingManifestResourceException. Old-style projects get `DependentUpon` from Visual Studio instead.
+ */
+export function needsMigrationResourceConvention(frameworkIdentifier: string, convention: string | undefined, projectText: string): boolean {
+    return frameworkIdentifier === '.NETFramework' && (convention ?? '').trim().toLowerCase() !== 'true' && /<Project\b[^>]*\bSdk\s*=/i.test(projectText);
+}
+
+/** The MSBuild property that names an embedded .resx after the class of the .cs file of the same name */
+export const RESOURCE_CONVENTION = 'EmbeddedResourceUseDependentUponConvention';
+
+/** The name of the host project (its deps.json and runtimeconfig.json) */
+export const EF6_HOST = 'ef6host';
+
+/**
+ * The host project for ef6.dll against a .NET Framework build: a library for .NET with the project's EntityFramework version, built
+ * once in a private temp folder; its deps.json brings EntityFramework's .NET build and its dependencies (System.Data.SqlClient,
+ * System.Configuration.ConfigurationManager for App.config), its runtimeconfig.json the shared framework
+ */
+export function ef6HostProject(entityFrameworkVersion: string, targetFramework: string): string {
+    return [
+        '<Project Sdk="Microsoft.NET.Sdk">',
+        '  <!-- Written by the .NET Studio extension: Entity Framework 6\'s ef6.dll for a .NET Framework project outside Windows -->',
+        '  <PropertyGroup>',
+        `    <TargetFramework>${targetFramework}</TargetFramework>`,
+        '    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>',
+        '    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>',
+        '    <NoWarn>$(NoWarn);NU1701;NU1901;NU1902;NU1903;NU1904</NoWarn>',
+        '  </PropertyGroup>',
+        '  <ItemGroup>',
+        `    <PackageReference Include="EntityFramework" Version="${entityFrameworkVersion}" />`,
+        '  </ItemGroup>',
+        '</Project>',
+        '',
+    ].join('\n');
+}
+
+/** The host's deps.json without the host itself: the staged folder has the project's build, not the host's dll (throws on bad JSON) */
+export function ef6HostDeps(depsJson: string, hostName: string): string {
+    const deps = JSON.parse(depsJson) as { targets?: Record<string, Record<string, unknown>>; libraries?: Record<string, unknown> };
+    const isHost = (key: string) => key.split('/')[0].toLowerCase() === hostName.toLowerCase();
+    for (const target of Object.values(deps.targets ?? {})) {
+        for (const key of Object.keys(target).filter(isHost)) {
+            delete target[key];
+        }
+    }
+    for (const key of Object.keys(deps.libraries ?? {}).filter(isHost)) {
+        delete deps.libraries?.[key];
+    }
+    return JSON.stringify(deps, null, 2);
+}
+
+/** Whether a file of the .NET Framework build goes into the staged folder: all but EntityFramework's net45 assemblies (.NET cannot load them) */
+export function ef6StagedFile(name: string): boolean {
+    return !/^entityframework(\.sqlserver)?\.dll$/i.test(name);
+}
+
+/**
+ * ef6.dll on .NET against a .NET Framework build copied into `stageDir` (the deps.json must be next to the assembly: .NET loads the
+ * project's assembly and its references from there, and EntityFramework from the host's deps.json)
+ */
+export function ef6NetFrameworkHostInvocation(project: string, props: Ef6Properties, ef6Dll: string,
+    host: { readonly stageDir: string; readonly depsFile: string; readonly runtimeConfig: string; readonly packageFolders: readonly string[] }): Omit<Ef6Invocation, 'config' | 'dataDir'> {
+    return {
+        file: 'dotnet',
+        prefix: [
+            'exec', '--depsfile', host.depsFile,
+            ...host.packageFolders.flatMap(folder => ['--additionalprobingpath', folder.replace(/[\\/]+$/, '')]),
+            '--runtimeconfig', host.runtimeConfig,
+            ef6Dll,
+        ],
+        assembly: path.join(host.stageDir, path.basename(props.TargetPath)),
+        projectDir: path.dirname(project),
+        language: /\.vbproj$/i.test(project) ? 'VB' : 'C#',
+        rootNamespace: props.RootNamespace || undefined,
+        cwd: host.stageDir,
+    };
 }
 
 /** The ef6 command for the project: the program, its arguments before ef6's own, and the options the Package Manager Console passes */
@@ -116,8 +207,8 @@ export function ef6Invocation(project: string, props: Ef6Properties, tool: Ef6To
         cwd: props.TargetDir,
     };
     if (tool.kind === 'exe') {
-        // .NET Framework: ef6.exe itself on Windows; elsewhere Mono runs it, as it runs the project
-        return options.platform === 'win32' ? { file: tool.file, prefix: [], ...common } : { file: 'mono', prefix: [tool.file], ...common };
+        // .NET Framework: ef6.exe itself (on Windows; elsewhere ef6NetFrameworkHostInvocation, see ef6OnDotnet)
+        return { file: tool.file, prefix: [], ...common };
     }
     const runtimeConfig = path.join(props.TargetDir, `${props.AssemblyName}.runtimeconfig.json`);
     return {

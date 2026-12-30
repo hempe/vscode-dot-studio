@@ -1,0 +1,11 @@
+{
+  "f5-web-profile:port 5184 (the profile's) is free before the run": "step:7.60/port-5184-the-profile-s-is",
+  "f5-web-profile:port 5000 (ASP.NET Core's default) is free before the run": "step:7.60/port-5000-asp-net-core-s",
+  "f5-web-profile:the startup project is \"Shop.Web: http\"": "step:7.60/the-startup-project-is-shop-web",
+  "f5-web-profile:the app started": "step:7.60/the-app-started",
+  "f5-web-profile:it answers on the profile's ${PROFILE_URL}": "step:7.60/it-answers-on-the-profile-s",
+  "f5-web-profile:it does not answer on ${DEFAULT_URL}": "step:7.60/it-does-not-answer-on",
+  "f5-web-profile:the output says \"Hosting environment: Development\"": "step:7.60/the-output-says-hosting-environment-development",
+  "f5-web-profile:the output says \"Now listening on: ${PROFILE_URL}\"": "step:7.60/the-output-says-now-listening-on",
+  "f5-web-profile:the app's port is free again": "step:7.61/the-app-s-port-is-free"
+}

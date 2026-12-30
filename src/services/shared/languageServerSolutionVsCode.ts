@@ -10,7 +10,7 @@ import { openInLanguageServer } from '../refactoring/csharpServer';
 import * as path from 'path';
 import { t } from '../../core/i18n';
 import { logger } from '../../core/logger';
-import { LanguageServerProjects, projectsOfSolutionFile } from './languageServerProjects';
+import { LanguageServerProjects, projectsOfSolutionFile, serverStart } from './languageServerProjects';
 
 const log = logger('LanguageServerSolution');
 
@@ -23,13 +23,14 @@ let serverProjects: LanguageServerProjects | undefined;
 export function rememberLanguageServerStart(): void {
     const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
     const configured = folders.map(folder => ({ folder, value: readDefaultSolution(folder) })).find(entry => !!entry.value);
-    serverProjects = new LanguageServerProjects(async () => {
-        if (configured) {
-            return configured.value === 'disable' ? [] : projectsOfSolutionFile(path.resolve(configured.folder, configured.value));
-        }
+    if (configured?.value === 'disable') {
+        serverProjects = new LanguageServerProjects(async () => []);
+        return;
+    }
+    serverProjects = new LanguageServerProjects(serverStart(configured && path.resolve(configured.folder, configured.value), async () => {
         const solutions = (await Promise.all(folders.map(folder => SolutionDiscovery.findSolutionFiles(folder, 6)))).flat();
         return solutions.length === 1 ? projectsOfSolutionFile(solutions[0]) : undefined;
-    });
+    }));
 }
 
 const loadedInServer = (): LanguageServerProjects => serverProjects ??= new LanguageServerProjects(async () => undefined);

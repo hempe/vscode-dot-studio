@@ -18,7 +18,7 @@ describe('project items from real MSBuild', () => {
         dir = path.join(root, 'App');
         fs.mkdirSync(dir);
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const evaluate = async (project: string, files: string[]) => {
         const projectPath = at('App.csproj');

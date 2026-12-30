@@ -5,6 +5,7 @@ import {
 import { Select } from '../shared/Select';
 import { ProfileTable } from './ProfileTable';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface StartupProjectsApi {
     postMessage(message: StartupProjectsRequest): void;
@@ -59,30 +60,25 @@ export const App: React.FC<{ api: StartupProjectsApi }> = ({ api }) => {
     const applying = useRef(false);
     const hasActive = !!state?.active;
 
-    useEffect(() => {
-        const onMessage = (event: MessageEvent<StartupProjectsMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'state':
-                    setState(message.state);
-                    setError(undefined);
-                    if (applying.current) {
-                        // The answer to Apply: the form shows what was written
-                        applying.current = false;
-                        setDraft(undefined);
-                    }
-                    setPending(false);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    applying.current = false;
-                    setPending(false);
-                    break;
+    useHostMessages<StartupProjectsMessage>({
+        state: message => {
+            setState(message.state);
+            setError(undefined);
+            if (applying.current) {
+                // The answer to Apply: the form shows what was written
+                applying.current = false;
+                setDraft(undefined);
             }
-        };
-        window.addEventListener('message', onMessage);
+            setPending(false);
+        },
+        error: message => {
+            setError(message.message);
+            applying.current = false;
+            setPending(false);
+        },
+    });
+    useEffect(() => {
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, [api]);
 
     // Another way of choosing (the picker, "Set as Startup Project") decides the radio again

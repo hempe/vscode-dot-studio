@@ -1,0 +1,52 @@
+{
+  "scaffolding-more:the fixture restores": "step:S-scaffolding-more.1/the-fixture-restores-y7ft",
+  "scaffolding-more:Shop.Web (MVC) has Razor View - Empty, Razor View and both API with read/write endpoints": "step:S-scaffolding-more.2/shop-web-mvc-has-razor-view-empty-razor-hro8",
+  "scaffolding-more:but no Razor Component (not a Blazor project)": "step:S-scaffolding-more.2/but-no-razor-component-not-a-blazor-project-17br",
+  "scaffolding-more:Shop.Blazor has Razor Component and Razor Components using Entity Framework (CRUD) and the endpoints": "step:S-scaffolding-more.2/shop-blazor-has-razor-component-and-razor-components-1dyn",
+  "scaffolding-more:but no Razor View (no MVC)": "step:S-scaffolding-more.2/but-no-razor-view-no-mvc-y3m7",
+  "scaffolding-more:the endpoint class follows the model": "step:S-scaffolding-more.3/the-endpoint-class-follows-the-model-1hf5",
+  "scaffolding-more:Enable OpenAPI is on": "step:S-scaffolding-more.3/enable-openapi-is-on-8kj2",
+  "scaffolding-more:the generator is missing: install it for the repository or globally": "step:S-scaffolding-more.3/the-generator-is-missing-install-it-for-the-dibw",
+  "scaffolding-more:then asks before adding the packages: the code generation package and Microsoft.AspNetCore.OpenApi of .NET ${appFrameworkMajor()}": "step:S-scaffolding-more.3/then-asks-before-adding-the-packages-the-code-1y0m",
+  "scaffolding-more:${scaffolder}: ${files.join(', ')} written": [
+    "step:S-scaffolding-more.3/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding-more.4/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding-more.5/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding-more.6/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding-more.7/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding-more.8/scaffolder-files-join-written-1pmi"
+  ],
+  "scaffolding-more:${scaffolder}: namespace ${namespace}": [
+    "step:S-scaffolding-more.3/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding-more.4/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding-more.8/scaffolder-namespace-namespace-17fb"
+  ],
+  "scaffolding-more:Program.cs maps the endpoints and registers OpenAPI": "step:S-scaffolding-more.3/program-cs-maps-the-endpoints-and-registers-openapi-18b9",
+  "scaffolding-more:the endpoints class opens": "step:S-scaffolding-more.3/the-endpoints-class-opens-gzru",
+  "scaffolding-more:the endpoint class follows the model#2": "step:S-scaffolding-more.4/the-endpoint-class-follows-the-model-2-1h4b",
+  "scaffolding-more:asks for EF Tools in the project's EF Core version, not for OpenAPI again": "step:S-scaffolding-more.4/asks-for-ef-tools-in-the-project-s-jlkm",
+  "scaffolding-more:Program.cs maps them too": "step:S-scaffolding-more.4/program-cs-maps-them-too-u66b",
+  "scaffolding-more:they read the DbContext": "step:S-scaffolding-more.4/they-read-the-dbcontext-1n2g",
+  "scaffolding-more:${scaffolder}: no question": [
+    "step:S-scaffolding-more.5/scaffolder-no-question-1fci",
+    "step:S-scaffolding-more.6/scaffolder-no-question-1fci",
+    "step:S-scaffolding-more.7/scaffolder-no-question-1fci"
+  ],
+  "scaffolding-more:a view with its title": "step:S-scaffolding-more.5/a-view-with-its-title-jol9",
+  "scaffolding-more:Program.cs is not changed for a view": "step:S-scaffolding-more.5/program-cs-is-not-changed-for-a-view-1qsp",
+  "scaffolding-more:the view name follows the template (List: Index)": "step:S-scaffolding-more.6/the-view-name-follows-the-template-list-index-dk1t",
+  "scaffolding-more:a list of the model": "step:S-scaffolding-more.6/a-list-of-the-model-in2o",
+  "scaffolding-more:Index.cshtml opens": "step:S-scaffolding-more.6/index-cshtml-opens-5s7x",
+  "scaffolding-more:a lowercase name is refused": "step:S-scaffolding-more.7/a-lowercase-name-is-refused-thod",
+  "scaffolding-more:Banner.razor opens": "step:S-scaffolding-more.7/banner-razor-opens-1ny7",
+  "scaffolding-more:the template starts on CRUD": "step:S-scaffolding-more.8/the-template-starts-on-crud-10fc",
+  "scaffolding-more:no DbContext in the project: a new one, named as Visual Studio names it": "step:S-scaffolding-more.8/no-dbcontext-in-the-project-a-new-one-yknr",
+  "scaffolding-more:asks for the packages, QuickGrid's Entity Framework adapter and the database developer page among them": "step:S-scaffolding-more.8/asks-for-the-packages-quickgrid-s-entity-framework-10qt",
+  "scaffolding-more:none left where the generator writes (Components/Pages/MoviePages)": "step:S-scaffolding-more.8/none-left-where-the-generator-writes-components-pages-1w7n",
+  "scaffolding-more:the project's own NotFound.razor is kept": "step:S-scaffolding-more.8/the-project-s-own-notfound-razor-is-kept-1atb",
+  "scaffolding-more:Program.cs registers the DbContext factory and QuickGrid's adapter": "step:S-scaffolding-more.8/program-cs-registers-the-dbcontext-factory-and-quickgrid-dzi3",
+  "scaffolding-more:(it was changed by the generator, not left as it was)": "step:S-scaffolding-more.8/it-was-changed-by-the-generator-not-left-13ng",
+  "scaffolding-more:Index.razor opens": "step:S-scaffolding-more.8/index-razor-opens-1ckb",
+  "scaffolding-more:no generated file has MyApp.Namespace": "step:S-scaffolding-more.9/no-generated-file-has-myapp-namespace-9ftf",
+  "scaffolding-more:dotnet build of ${project} succeeds with every generated file": "step:S-scaffolding-more.9/dotnet-build-of-project-succeeds-with-every-generated-1uy3"
+}

@@ -5,6 +5,7 @@ import {
 } from '../../types/serviceReferenceOptions';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface ServiceReferenceConfigApi {
     postMessage(message: ServiceReferenceConfigRequest): void;
@@ -39,32 +40,27 @@ export const App: React.FC<{ api: ServiceReferenceConfigApi }> = ({ api }) => {
     const [busy, setBusy] = useState(false);
     const submitted = useRef(false);
 
-    useEffect(() => {
-        const listener = (event: MessageEvent<ServiceReferenceConfigMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'init':
-                    setInit(message.payload);
-                    setSettings(message.payload.settings);
-                    break;
-                case 'browsed':
-                    setSettings(current => current && { ...current, address: message.path });
-                    break;
-                case 'busy':
-                    setBusy(message.busy);
-                    if (!message.busy) {
-                        submitted.current = false;
-                    }
-                    break;
-                case 'error':
-                    setError(message.message);
-                    submitted.current = false;
-                    break;
+    useHostMessages<ServiceReferenceConfigMessage>({
+        init: message => {
+            setInit(message.payload);
+            setSettings(message.payload.settings);
+        },
+        browsed: message => {
+            setSettings(current => current && { ...current, address: message.path });
+        },
+        busy: message => {
+            setBusy(message.busy);
+            if (!message.busy) {
+                submitted.current = false;
             }
-        };
-        window.addEventListener('message', listener);
+        },
+        error: message => {
+            setError(message.message);
+            submitted.current = false;
+        },
+    });
+    useEffect(() => {
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', listener);
     }, [api]);
 
     if (!init || !settings) {

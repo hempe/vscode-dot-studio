@@ -1,4 +1,5 @@
 import type { ResxRow } from '../services/resx/resxDocument';
+import { MessageSchema, is } from './messageSchema';
 
 /** What the resource editor shows */
 export interface ResxState {
@@ -32,3 +33,15 @@ export type ResxRequest =
 export type ResxMessage =
     | { type: 'state'; state: ResxState }
     | { type: 'refused'; message: string };
+
+/** The editor's requests as `ResxEditorProvider` checks them where they arrive (see messageSchema.ts) */
+export const resxRequests: MessageSchema<ResxRequest> = {
+    ready: {},
+    setValue: { name: is.string, culture: is.string, value: is.string },
+    setComment: { name: is.string, comment: is.string },
+    add: { name: is.string, value: is.string, comment: is.string },
+    rename: { name: is.string, newName: is.string },
+    remove: { name: is.string },
+    addCulture: {},
+    openXml: {},
+};

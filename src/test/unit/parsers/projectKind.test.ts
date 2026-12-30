@@ -1,4 +1,4 @@
-import { blazorWebAssemblyKind, isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6 } from '../../../parsers/projectKind';
+import { blazorWebAssemblyKind, entityFrameworkInAssets, isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6 } from '../../../parsers/projectKind';
 
 const project = (sdk: string, body = '') =>
     `<Project Sdk="${sdk}"><PropertyGroup><TargetFramework>net10.0</TargetFramework>${body}</PropertyGroup></Project>`;
@@ -101,6 +101,76 @@ describe('usesEntityFramework6', () => {
         expect(usesEntityFramework6('<PackageReference Include="Microsoft.EntityFramework.SqlServer" />')).toBe(false);
         expect(usesEntityFramework6('<PackageReference Include="EntityFramework.Extended" />')).toBe(false);
         expect(usesEntityFramework6('<!-- <PackageReference Include="EntityFramework" /> -->')).toBe(false);
+    });
+});
+
+/** A project.assets.json: the project's own package references per framework, and what restore resolved per target */
+function assets(direct: Record<string, string[]>, targets: Record<string, Record<string, { type?: string; dependencies?: Record<string, string> }>>): string {
+    return JSON.stringify({
+        version: 3,
+        targets,
+        project: { frameworks: Object.fromEntries(Object.entries(direct).map(([alias, ids]) => [alias, { dependencies: Object.fromEntries(ids.map(id => [id, { target: 'Package', version: '[1.0.0, )' }])) }])) },
+    });
+}
+
+describe('entityFrameworkInAssets (#206: Entity Framework through another package)', () => {
+    it('finds EntityFramework 6 that a company package brings in, with the version restore resolved', () => {
+        const json = assets({ net471: ['Company.Business'] }, {
+            '.NETFramework,Version=v4.7.1': {
+                'Company.Business/2.1.0': { type: 'package', dependencies: { 'Company.Dal': '2.1.0' } },
+                'Company.Dal/2.1.0': { type: 'package', dependencies: { EntityFramework: '6.5.1' } },
+                'EntityFramework/6.5.1': { type: 'package' },
+            },
+        });
+        expect(entityFrameworkInAssets(json)).toEqual({ ef6: '6.5.1' });
+    });
+
+    it('finds Entity Framework Core under a provider package, with the resolved version of Microsoft.EntityFrameworkCore', () => {
+        const json = assets({ 'net10.0': ['Company.Data'] }, {
+            'net10.0': {
+                'Company.Data/1.0.0': { type: 'package', dependencies: { 'Microsoft.EntityFrameworkCore.SqlServer': '9.0.0' } },
+                'Microsoft.EntityFrameworkCore.SqlServer/9.0.4': { type: 'package', dependencies: { 'Microsoft.EntityFrameworkCore.Relational': '9.0.4' } },
+                'Microsoft.EntityFrameworkCore.Relational/9.0.4': { type: 'package', dependencies: { 'Microsoft.EntityFrameworkCore': '9.0.4' } },
+                'Microsoft.EntityFrameworkCore/9.0.4': { type: 'package', dependencies: { 'Microsoft.EntityFrameworkCore.Abstractions': '9.0.4' } },
+                'Microsoft.EntityFrameworkCore.Abstractions/9.0.4': { type: 'package' },
+            },
+        });
+        expect(entityFrameworkInAssets(json)).toEqual({ core: '9.0.4' });
+    });
+
+    it('a direct reference counts too, and a project with both has both', () => {
+        const json = assets({ net48: ['EntityFramework', 'Microsoft.EntityFrameworkCore'] }, {
+            '.NETFramework,Version=v4.8': { 'EntityFramework/6.4.4': { type: 'package' }, 'Microsoft.EntityFrameworkCore/3.1.32': { type: 'package' } },
+        });
+        expect(entityFrameworkInAssets(json)).toEqual({ ef6: '6.4.4', core: '3.1.32' });
+    });
+
+    it('is empty for packages that only bring the abstractions, and for EF that only a referenced project brings', () => {
+        const json = assets({ 'net10.0': ['Company.Models'] }, {
+            'net10.0': {
+                'Company.Models/1.0.0': { type: 'package', dependencies: { 'Microsoft.EntityFrameworkCore.Abstractions': '9.0.4' } },
+                'Microsoft.EntityFrameworkCore.Abstractions/9.0.4': { type: 'package' },
+                // The web app's data project brings EF Core: its migrations live there, not here
+                'Data/1.0.0': { type: 'project', dependencies: { 'Microsoft.EntityFrameworkCore': '9.0.4', EntityFramework: '6.5.1' } },
+                'Microsoft.EntityFrameworkCore/9.0.4': { type: 'package' },
+                'EntityFramework/6.5.1': { type: 'package' },
+            },
+        });
+        expect(entityFrameworkInAssets(json)).toEqual({});
+    });
+
+    it('looks at every framework of a multi-targeted project, and leaves out runtime graphs', () => {
+        const json = assets({ net48: [], 'net10.0': ['Company.Dal'] }, {
+            '.NETFramework,Version=v4.8': {},
+            'net10.0': { 'Company.Dal/1.0.0': { type: 'package', dependencies: { EntityFramework: '6.5.1' } }, 'EntityFramework/6.5.1': { type: 'package' } },
+            'net10.0/win-x64': { 'EntityFramework/6.9.9': { type: 'package' } },
+        });
+        expect(entityFrameworkInAssets(json)).toEqual({ ef6: '6.5.1' });
+    });
+
+    it('is undefined when the file cannot be read as restore output', () => {
+        expect(entityFrameworkInAssets('')).toBeUndefined();
+        expect(entityFrameworkInAssets('{ "version": 3')).toBeUndefined();
     });
 });
 

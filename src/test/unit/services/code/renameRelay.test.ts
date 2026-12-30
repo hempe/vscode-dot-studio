@@ -9,7 +9,7 @@ const env = {
     extensions: new Map<string, any>(),
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     commands: {
         executeCommand: async (command: string, ...args: any[]) => {
             // the relay is registered as well: the command asks it again, and it has to stay out of the way then
@@ -39,12 +39,16 @@ jest.mock('vscode', () => ({
         onDidChangeActiveTextEditor: (listener: (editor: any) => void) => { env.editorListeners.push(listener); return { dispose() { } }; },
     },
     extensions: { getExtension: (id: string) => env.extensions.get(id) },
+    env: { uriScheme: 'vscode' },
     workspace: {
         textDocuments: [],
         onDidOpenTextDocument: (listener: (document: any) => void) => { env.openListeners.push(listener); return { dispose() { } }; },
     },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 
 import { waitFor } from '@testing-library/react';
 import { executeRename, registerRenameRelay, renameRelay, takeRename } from '../../../../services/code/renameRelay';
@@ -94,13 +98,13 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
     });
 
     it('forgets a rename that was never applied after a while', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             await relayed().provideRenameEdits(doc as any, 'pos' as any, 'Widget', {} as any);
-            jest.advanceTimersByTime(10 * 60_000);
+            vi.advanceTimersByTime(10 * 60_000);
             expect(takeRename('Widget')).toBe(false);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -112,7 +116,7 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
 
     // first: the window becomes a .NET one in this test and stays one (dotnetPresence)
     it('does not start the C# extension in a folder without .NET files (#144); it does once .NET files appear', async () => {
-        const activate = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        const activate = vi.fn(async () => ({ initializationFinished: async () => undefined }));
         env.extensions.set('ms-dotnettools.csharp', { activate });
         registerRenameRelay({ subscriptions: [] } as any);
         // an .xml or .http file activated us in a frontend folder
@@ -130,8 +134,8 @@ describe('the rename relay (VS Code\'s Rename Symbol from any entry point runs t
     });
 
     it('starts one C# extension when both are installed: the one that runs, else Microsoft\'s (the second fails or runs a second server)', async () => {
-        const microsoft = jest.fn(async () => ({ initializationFinished: async () => undefined }));
-        const openVsx = jest.fn(async () => ({ initializationFinished: async () => undefined }));
+        const microsoft = vi.fn(async () => ({ initializationFinished: async () => undefined }));
+        const openVsx = vi.fn(async () => ({ initializationFinished: async () => undefined }));
         env.extensions.set('ms-dotnettools.csharp', { id: 'ms-dotnettools.csharp', isActive: false, activate: microsoft });
         env.extensions.set('muhammad-sammy.csharp', { id: 'muhammad-sammy.csharp', isActive: false, activate: openVsx });
         registerRenameRelay({ subscriptions: [] } as any);

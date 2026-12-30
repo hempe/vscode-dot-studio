@@ -1,11 +1,12 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const env = { projectPath: '', directChildren: [] as any[] };
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => ({
             getActiveFramework: () => null,
@@ -45,7 +46,7 @@ describe('packageChildren (packages under Dependencies expand like Visual Studio
         }));
     });
 
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const names = (children: any[] | undefined) => children?.map(child => `${child.name}${child.hasChildren ? ' ▸' : ''}`);
 
@@ -112,7 +113,7 @@ describe('project references under Dependencies > Projects expand into their dep
         }));
         env.directChildren = projectIds(['Core', 'Lonely']);
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const projects = () => NodeIdService.parse(NodeIdService.generateDependencyCategoryId(env.projectPath, 'projects'));
     const summary = (children: { type: string; name: string; hasChildren?: boolean }[] | undefined) =>

@@ -7,6 +7,7 @@ import { PullUpFormView } from './PullUpFormView';
 import { UseBaseTypeFormView } from './UseBaseTypeFormView';
 import { PushDownFormView } from './PushDownFormView';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { ConvertTypeFormView } from './ConvertTypeFormView';
 import { ExtractClassFormView } from './ExtractClassFormView';
 import { MoveTypeNamespaceFormView } from './MoveTypeNamespaceFormView';
@@ -21,27 +22,22 @@ export const App: React.FC<{ api: RefactorApi }> = ({ api }) => {
     const [form, setForm] = useState<RefactorForm>();
     const [palette, setPalette] = useState<SyntaxPalette>();
 
+    useHostMessages<RefactorMessage>({
+        form: message => {
+            setForm(message.form);
+            setPalette(message.palette);
+        },
+        palette: message => setPalette(message.palette),
+    });
     useEffect(() => {
-        const onMessage = (event: MessageEvent<RefactorMessage>) => {
-            if (event.data?.type === 'form') {
-                setForm(event.data.form);
-                setPalette(event.data.palette);
-            } else if (event.data?.type === 'palette') {
-                setPalette(event.data.palette);
-            }
-        };
         const onKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 api.postMessage({ type: 'cancel' });
             }
         };
-        window.addEventListener('message', onMessage);
         window.addEventListener('keydown', onKey);
         api.postMessage({ type: 'ready' });
-        return () => {
-            window.removeEventListener('message', onMessage);
-            window.removeEventListener('keydown', onKey);
-        };
+        return () => window.removeEventListener('keydown', onKey);
     }, [api]);
 
     if (!form) {

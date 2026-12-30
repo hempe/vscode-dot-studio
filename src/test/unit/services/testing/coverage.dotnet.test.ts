@@ -1,13 +1,15 @@
 // Run with Coverage with real dotnet on src/__fixtures__/code-coverage: Calc.Tests (xUnit v3 on VSTest, coverlet.collector,
 // net8.0;net10.0, a .runsettings that excludes Calc.Excluded) and an xUnit v3 project on Microsoft.Testing.Platform with
 // Microsoft.Testing.Extensions.CodeCoverage (its test host controller connects before the test host)
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawn, spawnSync } from 'child_process';
 import { cannotRun } from '../../testSupport/cannotRun';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Collection {
         private readonly map = new Map<string, any>();
         constructor(private readonly owner?: any) { }
@@ -70,7 +72,7 @@ jest.mock('vscode', () => {
         workspace: { workspaceFolders: undefined, saveAll: async () => true, getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 import * as vscode from 'vscode';
 import { TestExplorer } from '../../../../services/testing/testExplorer';
@@ -109,7 +111,7 @@ function realCoverage(dir: string, added: CoverageReport[]): CoverageDeps {
 const lines = (report: CoverageReport, file: string) => Object.fromEntries([...(report.get(file) ?? new Map()).entries()].map(([line, coverage]) => [line, coverage.hits > 0]));
 
 describe('Run with Coverage with dotnet', () => {
-    jest.setTimeout(900000);
+    vi.setConfig({ testTimeout: 900000, hookTimeout: 900000 });
     let dir: string;
 
     beforeAll(() => {

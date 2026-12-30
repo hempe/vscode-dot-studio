@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TemplateOption, WizardInit, WizardMessage, WizardRequest, WizardTemplate } from '../../types/templateWizard';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { ButtonBar, WizardChooser, WizardRow } from '../shared/Wizard';
 
 export interface WizardApi {
@@ -22,8 +23,26 @@ export function initialValues(template: WizardTemplate, preferred: Record<string
     return values;
 }
 
-function matches(template: WizardTemplate, search: string, category: string): boolean {
+/** The language as Visual Studio names it: templates say VB */
+export function languageName(language: string): string {
+    return language === 'VB' ? 'Visual Basic' : language;
+}
+
+const LANGUAGE_ORDER = ['C#', 'F#', 'VB'];
+
+/** The languages of the templates, C# first as in Visual Studio */
+export function templateLanguages(templates: readonly WizardTemplate[]): string[] {
+    const rank = (language: string) => (LANGUAGE_ORDER.indexOf(language) + 1) || LANGUAGE_ORDER.length + 1;
+    return [...new Set(templates.map(template => template.language).filter((language): language is string => !!language))]
+        .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+function matches(template: WizardTemplate, search: string, category: string, language: string): boolean {
     if (category && template.tags[0] !== category) {
+        return false;
+    }
+    // Templates without a language (Blank Solution) are there in every language
+    if (language && template.language && template.language !== language) {
         return false;
     }
     const term = search.trim().toLowerCase();
@@ -49,7 +68,7 @@ const TemplateList: React.FC<{
             onSelect={() => onSelect(template)}
             onConfirm={() => onConfirm(template)}
             name={template.name}
-            meta={[template.language, template.tags.join(', ')].filter(Boolean).join(' · ')}
+            meta={[template.language && languageName(template.language), template.tags.join(', ')].filter(Boolean).join(' · ')}
         />
     );
     return (
@@ -111,6 +130,7 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
     const [page, setPage] = useState<'choose' | 'configure'>('choose');
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('');
+    const [language, setLanguage] = useState('');
     const [selected, setSelected] = useState<WizardTemplate>();
     const [name, setName] = useState('');
     const [location, setLocation] = useState('');
@@ -125,32 +145,31 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
     // Set when a create request is sent, before the host's `busy` message arrives: Enter and the button can fire again until then
     const submitted = useRef(false);
 
-    useEffect(() => {
-        const listener = (event: MessageEvent<WizardMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'init':
-                    setInit(message.payload);
-                    break;
-                case 'busy':
-                    setBusy(message.busy);
-                    if (!message.busy) {
-                        submitted.current = false;
-                    }
-                    break;
-                case 'error':
-                    setError(message.message);
-                    submitted.current = false;
-                    break;
-                case 'folderPicked':
-                    setLocation(message.path);
-                    setLocationEdited(true);
-                    break;
+    useHostMessages<WizardMessage>({
+        init: message => {
+            setInit(message.payload);
+            // The language used last; all of them when the templates have none of it
+            const languages = templateLanguages(message.payload.templates);
+            const preferred = message.payload.language ?? '';
+            setLanguage(languages.includes(preferred) ? preferred : '');
+        },
+        busy: message => {
+            setBusy(message.busy);
+            if (!message.busy) {
+                submitted.current = false;
             }
-        };
-        window.addEventListener('message', listener);
+        },
+        error: message => {
+            setError(message.message);
+            submitted.current = false;
+        },
+        folderPicked: message => {
+            setLocation(message.path);
+            setLocationEdited(true);
+        },
+    });
+    useEffect(() => {
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', listener);
     }, [api]);
 
     const projectLocation = (projectName: string) => init?.newSolution ? init.location
@@ -173,7 +192,8 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
     };
 
     const categories = useMemo(() => [...new Set((init?.templates ?? []).map(template => template.tags[0]).filter(Boolean))].sort(), [init]);
-    const visible = useMemo(() => (init?.templates ?? []).filter(template => matches(template, search, category)), [init, search, category]);
+    const languages = useMemo(() => templateLanguages(init?.templates ?? []), [init]);
+    const visible = useMemo(() => (init?.templates ?? []).filter(template => matches(template, search, category, language)), [init, search, category, language]);
 
     if (!init) {
         return <>{error ? <div className="error">{error}</div> : <p>{t('Loading templates...')}</p>}</>;
@@ -191,6 +211,7 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
             type: 'create', templateId: selected.id, name: name.trim(), values,
             ...(isProject ? { location: location.trim() || projectLocation(name.trim()) } : {}),
             ...(init.newSolution ? { solutionName: solutionName.trim() || name.trim(), sameDirectory } : {}),
+            ...(isProject && languages.length > 1 ? { language } : {}),
         });
     };
 
@@ -202,6 +223,11 @@ export const App: React.FC<{ api: WizardApi }> = ({ api }) => {
             categories={[{ value: '', label: t('All categories') }, ...categories.map(c => ({ value: c, label: c }))]}
             category={category}
             onCategory={setCategory}
+            {...(isProject && languages.length > 1 ? {
+                languages: [{ value: '', label: t('All languages') }, ...languages.map(l => ({ value: l, label: languageName(l) }))],
+                language,
+                onLanguage: setLanguage,
+            } : {})}
             listLabel={t('Templates')}
             list={(
                 <TemplateList

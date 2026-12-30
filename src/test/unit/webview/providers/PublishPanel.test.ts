@@ -1,4 +1,6 @@
 // The Publish tab on the host: its messages read and write the project's publish profiles and run `dotnet publish`
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,23 +10,23 @@ type Listener = (value: any) => any;
 interface FakePanel {
     title: string;
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
 const mockWindow = {
-    showInputBox: jest.fn(),
-    showWarningMessage: jest.fn(),
-    showInformationMessage: jest.fn(),
-    showTextDocument: jest.fn(),
-    showOpenDialog: jest.fn(),
-    showErrorMessage: jest.fn(),
+    showInputBox: vi.fn(),
+    showWarningMessage: vi.fn(),
+    showInformationMessage: vi.fn(),
+    showTextDocument: vi.fn(),
+    showOpenDialog: vi.fn(),
+    showErrorMessage: vi.fn(),
 };
-const mockOpenExternal = jest.fn();
-const mockClipboard = jest.fn();
+const mockOpenExternal = vi.fn();
+const mockClipboard = vi.fn();
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: (_type: string, title: string) => {
             const received: Listener[] = [];
@@ -32,7 +34,7 @@ jest.mock('vscode', () => ({
             const panel = {
                 title,
                 posted: [] as any[],
-                reveal: jest.fn(),
+                reveal: vi.fn(),
                 webview: {
                     html: '',
                     postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -55,27 +57,35 @@ jest.mock('vscode', () => ({
     env: { openExternal: (...args: unknown[]) => mockOpenExternal(...args), clipboard: { writeText: (...args: unknown[]) => mockClipboard(...args) } },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }), parse: (url: string) => ({ url }) },
-}), { virtual: true });
+}));
 // Azure: VS Code's Microsoft account, the Azure CLI and HTTP (ARM and Kudu) are stand-ins
-const mockGetSession = jest.fn();
-const mockExec = jest.fn();
-const mockHttp = jest.fn();
-jest.mock('../../../../services/build/publish/azureServices', () => ({
+const mockGetSession = vi.fn();
+const mockExec = vi.fn();
+const mockHttp = vi.fn();
+vi.mock('../../../../services/build/publish/azureServices', () => ({
     authDeps: { getSession: (...args: unknown[]) => mockGetSession(...args), exec: (...args: unknown[]) => mockExec(...args) },
     azureHttp: (...args: unknown[]) => mockHttp(...args),
 }));
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
-jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { available: ['Debug', 'Release'] } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { extractTargetFrameworks: async () => ['net10.0', 'net8.0'] } }));
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { available: ['Debug', 'Release'] } }));
+vi.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net8.0'] }));
 const mockTasks: any[] = [];
-const mockRunTask = jest.fn();
-jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
+const mockRunTask = vi.fn();
+vi.mock('../../../../services/build/dotnetTaskProvider', () => ({
     DOTNET_TASK_TYPE: 'dotnet',
     createDotnetTask: (definition: unknown) => definition,
 }));
-jest.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
+vi.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
+/** The open solution's file (the solution's folder bounds what Delete existing files may empty) */
+let mockSolutionPath: string | undefined;
+vi.mock('../../../../services/solution/solutionService', () => ({
+    SolutionService: { getActiveSolution: () => mockSolutionPath === undefined ? undefined : { solutionPath: mockSolutionPath } },
+}));
 
 import { PublishPanel } from '../../../../webview/providers/PublishPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {}, workspaceState: { get: (key: string) => stateStore[key], update: async (key: string, value: unknown) => { stateStore[key] = value; } } } as never;
 import { folderProfileXml, defaultFolderSettings, containerProfileXml, defaultContainerSettings } from '../../../../services/build/publish/publishProfiles';
 import { azureProfileXml, AzureWebApp } from '../../../../services/build/publish/azureProfiles';
 
@@ -93,22 +103,22 @@ const writeProfile = (name: string, settings: Partial<ReturnType<typeof defaultF
     return file;
 };
 const open = async () => {
-    PublishPanel.show(project);
+    PublishPanel.show(ctx, project);
     await panel().receive({ type: 'ready' });
 };
 
-beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-panel-'));
     project = path.join(root, 'App', 'App.csproj');
     fs.mkdirSync(path.dirname(project), { recursive: true });
     fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />');
     profiles = path.join(root, 'App', 'Properties', 'PublishProfiles');
+    mockSolutionPath = path.join(root, 'App.sln');
     stateStore = {};
-    PublishPanel.extensionUri = {} as any;
-    PublishPanel.state = { get: (key: string) => stateStore[key], update: async (key: string, value: unknown) => { stateStore[key] = value; } } as any;
+
     mockTasks.length = 0;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
 afterEach(() => {
     mockPanels.forEach(open => open.dispose());
@@ -117,20 +127,15 @@ afterEach(() => {
 });
 
 describe('Publish tab', () => {
-    it('does not open without the extension location', () => {
-        PublishPanel.extensionUri = undefined;
-        PublishPanel.show(project);
-        expect(mockPanels).toHaveLength(0);
-    });
 
     it('opens one tab per project, and shows it again instead of a second one', () => {
-        PublishPanel.show(project);
-        PublishPanel.show(project);
+        PublishPanel.show(ctx, project);
+        PublishPanel.show(ctx, project);
         expect(mockPanels).toHaveLength(1);
         expect(panel().title).toBe('Publish: App');
         expect(panel().reveal).toHaveBeenCalledTimes(1);
         panel().dispose();
-        PublishPanel.show(project);
+        PublishPanel.show(ctx, project);
         expect(mockPanels).toHaveLength(2);
     });
 
@@ -237,6 +242,45 @@ describe('Publish tab', () => {
             expect(mockWindow.showWarningMessage).toHaveBeenCalledWith(expect.stringContaining('holds the project'));
             expect(mockTasks).toHaveLength(1);
         });
+
+        it('refuses the whole publish when it would delete the files of a folder outside the solution\'s folder', async () => {
+            const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-outside-'));
+            try {
+                const kept = path.join(outside, 'notes.txt');
+                fs.writeFileSync(kept, 'mine');
+                writeProfile('FolderProfile', { publishDir: outside, deleteExistingFiles: true });
+                mockRunTask.mockResolvedValue(0);
+                await open();
+                await panel().receive({ type: 'publish', profile: 'FolderProfile' });
+                expect(fs.readFileSync(kept, 'utf8')).toBe('mine');
+                expect(mockTasks).toHaveLength(0);
+                expect(panel().posted).not.toContainEqual(expect.objectContaining({ type: 'publishing' }));
+                expect(panel().posted).toContainEqual({ type: 'error', message: expect.stringContaining(`${outside} is outside`) });
+            } finally {
+                fs.rmSync(outside, { recursive: true, force: true });
+            }
+        });
+
+        it('refuses a relative folder that climbs out of the solution\'s folder', async () => {
+            writeProfile('FolderProfile', { publishDir: '../../elsewhere/', deleteExistingFiles: true });
+            await open();
+            await panel().receive({ type: 'publish', profile: 'FolderProfile' });
+            expect(mockTasks).toHaveLength(0);
+            expect(panel().posted).toContainEqual({ type: 'error', message: expect.stringContaining('only inside the solution\'s folder') });
+        });
+
+        it('still publishes into a folder outside the solution when the profile deletes nothing', async () => {
+            const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-outside-'));
+            try {
+                writeProfile('FolderProfile', { publishDir: outside, deleteExistingFiles: false });
+                mockRunTask.mockResolvedValue(0);
+                await open();
+                await panel().receive({ type: 'publish', profile: 'FolderProfile' });
+                expect(mockTasks).toHaveLength(1);
+            } finally {
+                fs.rmSync(outside, { recursive: true, force: true });
+            }
+        });
     });
 
     describe('container registry profiles', () => {
@@ -319,7 +363,7 @@ describe('Publish tab', () => {
             writeContainer('ContainerProfile', containerProfileXml(defaultContainerSettings('x64'), 'app', true));
             mockWindow.showInformationMessage.mockResolvedValueOnce('Add and Publish');
             await open();
-            const write = jest.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
+            const write = vi.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
             try {
                 await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
             } finally {
@@ -410,7 +454,7 @@ describe('Publish tab', () => {
             });
             PublishPanel.pollDelay = 0;
         });
-        afterEach(() => mockRunTask.mockReset());
+        afterEach(() => { mockRunTask.mockReset(); });
 
         it('lists a Visual Studio Azure profile with its app', async () => {
             writeAzure();

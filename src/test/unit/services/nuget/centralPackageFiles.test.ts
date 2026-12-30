@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -44,7 +45,7 @@ describe('central package files', () => {
         // hung under the full parallel CI run when the retry's timer started after the advance (CI run 50178922008, all systems)
         const realWrite = fs.promises.writeFile;
         let busy = 2;
-        const spy = jest.spyOn(fs.promises, 'writeFile').mockImplementation(async (...args: Parameters<typeof realWrite>) => {
+        const spy = vi.spyOn(fs.promises, 'writeFile').mockImplementation(async (...args: Parameters<typeof realWrite>) => {
             if (busy-- > 0) {
                 throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
             }

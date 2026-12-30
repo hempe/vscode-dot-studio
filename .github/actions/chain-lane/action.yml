@@ -1,0 +1,162 @@
+name: A lane of the chain
+description: >
+  Sets up the machine (Node, .NET, the build, VS Code, a C# extension) and runs one lane of the chain (src/test/e2e/chain, lanes.json)
+  with run-check.mjs; the output and summary.json go to the artifact chain-<os>-<name>. Used by chain.yml's start and lane jobs (after
+  actions/checkout; the checkpoints are the jobs' own business).
+inputs:
+  os:
+    description: The runner label (ubuntu-latest, windows-latest, macos-latest)
+    required: true
+  name:
+    description: The lane's name (lanes.json), part of the artifact's name
+    required: true
+  chapters:
+    description: CHAPTERS for run.mjs
+    required: true
+  budget:
+    description: PW_BUDGET, the whole run's time limit in minutes
+    required: true
+  env:
+    description: The lane's own environment as a JSON object (lanes.json `env`, e.g. {"PW_TFM":"net10.0"})
+    required: false
+    default: '{}'
+  csharp:
+    description: The C# extension to install (ci-install-csharp.mjs's argument; empty is Microsoft's)
+    required: false
+    default: ''
+  log:
+    description: VS Code log level (PW_LOG)
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+
+    # As playwright-os.yml: the sample and the fixtures target .NET 8 and 10, SDK 11 is the one dotnet picks (the chain's copies follow
+    # appFramework(): the SDK's framework, or the lane's PW_TFM)
+    - uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          8.0.x
+          10.0.x
+          11.0.x
+
+    - shell: bash
+      run: npm ci
+    - shell: bash
+      run: npm run build:dev
+    - shell: bash
+      working-directory: src/test/e2e
+      run: npm ci
+
+    - name: Download VS Code
+      shell: bash
+      working-directory: src/test/e2e
+      run: |
+        # the last line of its output is the executable's path; the step fails when the download fails or prints no path (a pipe into
+        # tail inside $(...) would hide the exit code and leave CODE_EXECUTABLE empty)
+        out=$(node ci-download-vscode.mjs) || { echo '::error::ci-download-vscode.mjs failed'; exit 1; }
+        exe=$(printf '%s\n' "$out" | tail -1)
+        if [ -z "$exe" ]; then echo '::error::ci-download-vscode.mjs printed no executable path'; exit 1; fi
+        echo "CODE_EXECUTABLE=$exe" >> "$GITHUB_ENV"
+
+    # Every chapter with the C# server launches with { csharp: true }: Microsoft's C# extension in ~/.vscode/extensions; a lane with
+    # csharp: open-vsx (S-open-vsx-csharp) gets only the Open VSX one, which beside Microsoft's would be linked into every chapter
+    - name: Install the C# extension
+      shell: bash
+      working-directory: src/test/e2e
+      # a list (`microsoft,open-vsx`: the debug lane's tours pick one each with launch's csharp: true / 'open-vsx') installs each
+      env:
+        CSHARP: ${{ inputs.csharp }}
+      run: |
+        for c in ${CSHARP//,/ }; do [ "$c" = microsoft ] && c=; node ci-install-csharp.mjs $c || exit 1; done
+        [ -n "$CSHARP" ] || node ci-install-csharp.mjs
+
+    # The Windows runner's screen is 1024x768: VS Code's window was 1024x720, the Solution Explorer's toolbar put Show All Files into
+    # its ... menu and steps 2.15/2.16 found no button (run 51665817193). The chain's steps are written for the 1440x900 window a
+    # 1600x1000 screen gives (Linux: xvfb-run below)
+    - name: Screen size (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        Get-CimInstance -ClassName Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
+
+    # S-netfx and S-netfx-no-mono run the .NET Framework apps and tests with Mono on Linux (needs: ['mono']); S-netfx-mono-hidden hides
+    # it again from its VS Code's PATH (the tests without Mono)
+    - name: Install Mono
+      if: runner.os == 'Linux' && contains(inputs.chapters, 'S-netfx')
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y mono-complete
+
+    # S-tree-review.4 moves the X server's pointer with xdotool (Linux only; without it the step is NOT RUN, which counts as missing)
+    - name: Install xdotool
+      if: runner.os == 'Linux' && contains(inputs.chapters, 'S-tree-review')
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y xdotool
+
+    # The lane's own environment (lanes.json: chapter 7's PW_TFM=net10.0)
+    - name: The lane's environment
+      shell: bash
+      env:
+        LANE_ENV: ${{ inputs.env }}
+      run: node -e 'for (const [k, v] of Object.entries(JSON.parse(process.env.LANE_ENV || "{}"))) console.log(`${k}=${v}`)' | tee -a "$GITHUB_ENV"
+
+    # The output goes to a file that tail shows here (a process left behind then holds the file, not the step's output), and on Windows
+    # a watchdog kills the process tree a minute after the limit, in case Git Bash's timeout does not reach node.exe (playwright-os.yml's
+    # reasons, runs 51186640461, 51436801649)
+    - name: Run the chain (${{ inputs.chapters }})
+      shell: bash
+      working-directory: src/test/e2e
+      env:
+        CHAPTERS: ${{ inputs.chapters }}
+        PW_BUDGET: ${{ inputs.budget }}
+        PW_LOG: ${{ inputs.log }}
+        LANE: ${{ inputs.name }}
+      run: |
+        mkdir -p "$CHAIN_OUT" "$CHAIN_CHECKPOINTS"
+        log="$CHAIN_OUT/chain-output.txt"
+        : > "$log"
+        limit=$((PW_BUDGET + 5))
+        if [ "$RUNNER_OS" = Linux ]; then xvfb=(xvfb-run -a -s '-screen 0 1600x1000x24'); else xvfb=(); fi
+        if [ "$RUNNER_OS" = macOS ]; then stop=(perl -e 'alarm shift; exec @ARGV' "$((limit * 60))"); else stop=(/usr/bin/timeout -k 30s "${limit}m"); fi
+        "${stop[@]}" "${xvfb[@]}" node run-check.mjs chain/run.mjs > "$log" 2>&1 &
+        pid=$!
+        if [ "$RUNNER_OS" = macOS ]; then tail -n +1 -f "$log" & else tail -s 0.5 -n +1 -f "$log" & fi
+        tailer=$!
+        watchdog=
+        if [ "$RUNNER_OS" = Windows ]; then
+          winpid=$(cat "/proc/$pid/winpid" 2> /dev/null || true)
+          if [ -n "$winpid" ]; then
+            ( sleep "$(( (limit + 1) * 60 ))"
+              echo "::error::the chain still runs a minute after its limit of $limit min: its process tree is killed"
+              taskkill //F //T //PID "$winpid" ) >> "$log" 2>&1 &
+            watchdog=$!
+          fi
+        fi
+        status=0
+        wait "$pid" || status=$?
+        if [ -n "$watchdog" ]; then kill "$watchdog" 2> /dev/null || true; fi
+        if [ "$status" = 124 ] || [ "$status" = 137 ] || [ "$status" = 142 ]; then echo "::error::the chain did not end within $limit min (its budget + 5): the step ended it (exit $status)" >> "$log"; fi
+        sleep 2
+        kill "$tailer" 2> /dev/null || true
+        {
+          echo "### Lane $LANE ($CHAPTERS) on $RUNNER_OS: exit $status"
+          echo '```'
+          grep -E '^(CHAIN|SUMMARY|FAIL|SKIP|RESET|RESTART|RESTORE|BUDGET)' "$log" | head -200 || true
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"
+
+    # Always: summary.json, the failures' screenshots and logs (CHAIN_OUT), the run's output
+    - if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: chain-${{ inputs.os }}-${{ inputs.name }}
+        path: chain-out/
+        if-no-files-found: ignore
+        retention-days: 30

@@ -1,13 +1,15 @@
-jest.mock('vscode', () => {
-    const watcher = () => ({ onDidCreate: jest.fn(), onDidChange: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
+vi.mock('vscode', () => {
+    const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
@@ -32,11 +34,11 @@ describe('files created while their folder was collapsed, with real MSBuild', ()
         dir = path.join(root, 'App');
         fs.mkdirSync(path.join(dir, 'Sub'), { recursive: true });
         fs.mkdirSync(path.join(dir, 'Legacy'));
-        jest.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
+        vi.spyOn(ShowAllFiles, 'isOn').mockReturnValue(false);
     });
     afterEach(() => {
         project?.dispose();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(root, { recursive: true, force: true });
     });
 

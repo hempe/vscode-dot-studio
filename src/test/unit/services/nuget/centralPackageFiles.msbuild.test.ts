@@ -20,7 +20,7 @@ describe('central package edits against real MSBuild', () => {
         root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'cpm-edits-')));
         fs.cpSync(fixture, root, { recursive: true });
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     /** Every project evaluated afresh (a new service: no cache) */
     const evaluate = async (names: readonly string[] = NAMES): Promise<ProjectState[]> => {

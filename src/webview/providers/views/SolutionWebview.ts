@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { getNonce } from './nonce';
 import { allScrollbarsCss } from './scrollbar';
+import { accessibilityCss } from './accessibilityCss';
 import { t, webviewL10n, webviewLanguage } from '../../../core/i18n';
 export class SolutionWebView {
 
@@ -144,6 +145,90 @@ export class SolutionWebView {
                             color: var(--vscode-button-foreground);
                         }
 
+                        .getting-started {
+                            margin: 12px 0 0;
+                        }
+
+                        .no-solution-found .getting-started {
+                            margin: 0;
+                            text-align: center;
+                        }
+
+                        .getting-started a {
+                            color: var(--vscode-textLink-foreground);
+                        }
+
+                        /* Visual Studio's start window: the recent solutions and projects, one click opens one */
+                        .recent-solutions {
+                            margin-top: 20px;
+                            text-align: left;
+                        }
+
+                        .recent-solutions h2 {
+                            font-size: 11px;
+                            font-weight: 600;
+                            text-transform: uppercase;
+                            margin: 0 0 4px;
+                            opacity: 0.8;
+                        }
+
+                        .recent-solutions ul {
+                            list-style: none;
+                            margin: 0;
+                            padding: 0;
+                        }
+
+                        .recent-solutions li {
+                            display: flex;
+                            align-items: center;
+                        }
+
+                        .recent-solutions .recent-pin {
+                            flex: 0 0 auto;
+                            width: auto;
+                            padding: 3px;
+                            visibility: hidden;
+                        }
+
+                        .recent-solutions li:hover .recent-pin,
+                        .recent-solutions li.pinned .recent-pin,
+                        .recent-solutions .recent-pin:focus-visible {
+                            visibility: visible;
+                        }
+
+                        .recent-solutions button {
+                            display: block;
+                            flex: 1 1 auto;
+                            min-width: 0;
+                            width: 100%;
+                            padding: 3px 4px;
+                            border: none;
+                            border-radius: 2px;
+                            background: transparent;
+                            color: var(--vscode-foreground);
+                            font: inherit;
+                            text-align: left;
+                            cursor: pointer;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                            white-space: nowrap;
+                        }
+
+                        .recent-solutions button:hover,
+                        .recent-solutions button:focus-visible {
+                            background: var(--vscode-list-hoverBackground);
+                        }
+
+                        .recent-solutions .recent-name {
+                            color: var(--vscode-textLink-foreground);
+                        }
+
+                        .recent-solutions .recent-folder {
+                            margin-left: 6px;
+                            color: var(--vscode-descriptionForeground);
+                            font-size: 0.9em;
+                        }
+
                         .tree-node {
                             display: flex;
                             align-items: center;
@@ -168,6 +253,16 @@ export class SolutionWebView {
                             outline-offset: -1px;
                         }
     
+                        /* Text only for screen readers (a row's problems, a missing file) */
+                        .visually-hidden {
+                            position: absolute;
+                            width: 1px;
+                            height: 1px;
+                            overflow: hidden;
+                            clip-path: inset(50%);
+                            white-space: nowrap;
+                        }
+
                         .tree-node.focused.selected {
                             background-color: var(--vscode-list-activeSelectionBackground);
                             color: var(--vscode-list-activeSelectionForeground);
@@ -302,9 +397,22 @@ export class SolutionWebView {
                             max-width: calc(100vw - 16px);
                         }
                         .diagnostics-hint-name { padding: 3px 10px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-                        .diagnostics-hint-link {
+                        /* With more than one severity the name shows all of them (#93) */
+                        button.diagnostics-hint-all {
                             display: block;
-                            padding: 1px 10px 3px;
+                            max-width: 100%;
+                            border: none;
+                            background: none;
+                            color: inherit;
+                            font: inherit;
+                            cursor: pointer;
+                            text-align: left;
+                        }
+                        button.diagnostics-hint-all:hover { text-decoration: underline; }
+                        /* Each count ("1 error", "3 infos") is its own link: the Error List narrowed to that severity (#93) */
+                        .diagnostics-hint-links { padding: 1px 10px 3px; }
+                        .diagnostics-hint-link {
+                            padding: 0;
                             border: none;
                             background: none;
                             color: var(--vscode-textLink-foreground);
@@ -358,10 +466,11 @@ export class SolutionWebView {
                             color: var(--vscode-errorForeground);
                             padding: 20px;
                         }
+                        ${accessibilityCss()}
                     </style>
                 </head>
                 <body>
-                    <div id="root"></div>
+                    <main id="root"></main>
                     <script nonce="${nonce}" src="${scriptUri}"></script>
                 </body>
                 </html>`;

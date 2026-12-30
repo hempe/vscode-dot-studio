@@ -32,7 +32,7 @@ describe('generateServiceReference', () => {
         fs.writeFileSync(projectPath, fs.readFileSync(projectPath, 'utf8').replace('net471', 'net10.0'));
         added = [];
     });
-    afterEach(() => fs.rmSync(project, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(project, { recursive: true, force: true }); });
 
     const addPackage = async (_project: string, id: string) => { added.push(id); };
 

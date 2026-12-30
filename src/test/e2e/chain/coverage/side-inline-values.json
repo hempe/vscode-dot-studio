@@ -1,0 +1,15 @@
+{
+  "inline-values:${which}: ${label}: the debugger stops at count++": "step:S-inline-values.2/the-debugger-stops-at-count",
+  "inline-values:${which}: the C# language server loaded the solution": "step:S-inline-values.1/the-c-language-server-loaded-the",
+  "inline-values:${which}: defaults: count = 41 and name = \"zebra\" at the breakpoint": "step:S-inline-values.2/defaults-count-41-and-name-zebra",
+  "inline-values:${which}: defaults: the parameter args is shown": "step:S-inline-values.2/defaults-the-parameter-args-is-shown",
+  "inline-values:${which}: defaults: count = 42 after the step": "step:S-inline-values.2/defaults-count-42-after-the-step",
+  "inline-values:${which}: defaults: no value twice on a line": "step:S-inline-values.2/defaults-no-value-twice-on-a",
+  "inline-values:${which}: on: count = 42 after the step": "step:S-inline-values.2/on-count-42-after-the-step",
+  "inline-values:${which}: on: no value twice on a line (ours replace VS Code's guess)": "step:S-inline-values.2/on-no-value-twice-on-a",
+  "inline-values:${which}: debug.inlineValues off: nothing": "step:S-inline-values.2/debug-inlinevalues-off-nothing",
+  "inline-values:${which}: shinobi.debug.inlineValues off: the extension's own behaviour (nothing on auto)": "step:S-inline-values.2/shinobi-debug-inlinevalues-off-the-extension",
+  "inline-values:${which}: a new .editorconfig brings the hint": "step:S-inline-values.3/a-new-editorconfig-brings-the-hint",
+  "inline-values:${which}: Restart Language Server restarts the C# language server (it loads the solution again)": "step:S-inline-values.3/restart-language-server-restarts-the-c",
+  "inline-values:${which}: the hint comes once per window": "step:S-inline-values.3/the-hint-comes-once-per-window"
+}

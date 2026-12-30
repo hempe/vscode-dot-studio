@@ -1,7 +1,9 @@
 // Manage .NET Tools: the NuGet manager's lists and details for the repository's and the global tools
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
-jest.mock('vscrui', () => {
+vi.mock('vscrui', () => {
     const React = require('react');
     return {
         Checkbox: (p: any) => React.createElement('input', { type: 'checkbox', checked: !!p.checked, disabled: p.disabled, onChange: (e: any) => p.onChange?.(e.target.checked) }),
@@ -17,9 +19,11 @@ jest.mock('vscrui', () => {
 (Element.prototype as any).scrollIntoView = () => { };
 
 const mockSent: any[] = [];
-jest.mock('../../../../webview/nuget-view/toolsHost', () => ({ sendToolsRequest: (message: unknown) => { mockSent.push(message); } }));
+vi.mock('../../../../webview/nuget-view/toolsHost', () => ({ sendToolsRequest: (message: unknown) => { mockSent.push(message); } }));
 
 import { ToolsApp } from '../../../../webview/nuget-view/ToolsApp';
+import { dotnetToolsRequests, DotnetToolsMessage } from '../../../../types/dotnetTools';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const post = (data: any) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
 const efLocal = { id: 'dotnet-ef', currentVersion: '8.0.0', scope: 'local', restored: false, commands: ['dotnet-ef'], manifest: '/repo/dotnet-tools.json', versions: ['10.0.1', '9.0.0', '8.0.0'], description: 'EF Core tools' };
@@ -163,4 +167,25 @@ describe('Manage .NET Tools: long descriptions and authors (#111)', () => {
         expect(within(list).getByText(`by ${longAuthor}`).style.overflowWrap).toBe('anywhere');
         expect(within(list).getByText(`Commit: ${longUrl}`).style.overflowWrap).toBe('anywhere');
     });
+});
+
+describe('the contract with DotnetToolsPanel', () => {
+    requestContract(dotnetToolsRequests, {
+        ready: { type: 'ready' },
+        refresh: { type: 'refresh' },
+        search: { type: 'search', query: 'ef', source: 'nuget.org', requestId: 1 },
+        install: { type: 'install', id: 'dotnet-ef', version: '9.0.0', scope: 'local' },
+        update: { type: 'update', id: 'dotnet-ef', scope: 'local', from: '8.0.0' },
+        uninstall: { type: 'uninstall', id: 'csharpier', scope: 'global' },
+        restore: { type: 'restore' },
+        commands: { type: 'commands', id: 'dotnet-ef', version: '9.0.0', source: 'nuget.org' },
+        openManifest: { type: 'openManifest', path: '/repo/dotnet-tools.json' },
+    });
+    pageContract<DotnetToolsMessage>({
+        state: { type: 'state', state: state() },
+        searchResults: { type: 'searchResults', requestId: 0, results: [efLocal as never] },
+        commands: { type: 'commands', id: 'dotnet-ef', version: '9.0.0', commands: ['dotnet-ef'] },
+        busy: { type: 'busy', busy: true },
+        error: { type: 'error', message: 'The tool could not be installed.' },
+    }, () => { render(<ToolsApp />); post({ type: 'state', state: state() }); });
 });

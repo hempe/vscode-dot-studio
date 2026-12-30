@@ -17,7 +17,7 @@ import { diffRange } from '../../../parsers/xmlTextLines';
 import { readDeclaration, type Declaration } from '../../../parsers/projectPropertyScanner';
 import { isRefusal, removeProperty, setProperty, setTargetFrameworks, type CsprojWriteResult } from '../../../parsers/projectPropertyWriter';
 import { readBuildEvent, setBuildEvent } from '../../../parsers/projectBuildEvents';
-import { readLaunchSettings, findProfile, isRunnableProfile, type ParsedLaunchSettings } from '../../../parsers/launchSettingsRead';
+import { readLaunchSettings, findProfile, isExecutableProfile, isRunnableProfile, type ParsedLaunchSettings } from '../../../parsers/launchSettingsRead';
 import { applyLaunchSettingsEdit, LaunchSettingsUnreadableError } from '../../../parsers/launchSettingsEdit';
 import { buildAddEdit, buildDeleteEdit, buildDuplicateEdit, buildFieldChange, nameExists, snapshot, toEditable } from '../../debug/launch/launchProfileEdits';
 import { BuildConfiguration } from '../../build/buildConfiguration';
@@ -513,7 +513,7 @@ export class ProjectPropertiesService {
             return { profiles: [] };
         }
         const { settings } = readLaunchSettings(text);
-        const profiles = settings.profiles.map(profile => ({ name: profile.name, fields: toEditable(profile), runnable: isRunnableProfile(profile) }));
+        const profiles = settings.profiles.map(profile => ({ name: profile.name, fields: toEditable(profile), runnable: isRunnableProfile(profile) || isExecutableProfile(profile) }));
         try {
             const problem = unreadable(text, settings);
             return problem === undefined ? { profiles } : { profiles, profilesError: problem.messageKey, profilesErrorArgs: [...problem.messageArgs] };

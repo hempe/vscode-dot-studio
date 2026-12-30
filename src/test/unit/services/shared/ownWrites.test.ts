@@ -7,7 +7,7 @@ import { applyPackageEdits } from '../../../../services/nuget/centralPackageFile
 describe('OwnWrites', () => {
     let dir: string;
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'own-writes-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     test('a file is ours while it is as we wrote it; a later edit or a deletion is not', () => {
         const file = path.join(dir, 'Directory.Packages.props');

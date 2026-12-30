@@ -1,20 +1,34 @@
 # Code analysis
 
-For teams that come from ReSharper or Rider. JetBrains lists over 2,500 code inspections across the languages ReSharper covers; for C#, ReSharper 2026.3 has 1,075 inspections of its own plus 1,287 that report errors (syntax, unresolved symbols, compiler errors). The C# language server (Roslyn, in either C# extension) reports the compiler's diagnostics (CS), the .NET SDK's code-quality rules (CA, a few hundred) and its code-style rules (IDE), only part of which are on by default. More analysis comes from analyzer packages, which work the same in Visual Studio, VS Code and `dotnet build`, so everyone on the team and the CI see the same warnings.
+For teams that come from ReSharper or Rider. JetBrains lists over 2,500 code inspections across the languages ReSharper covers; for C#, ReSharper 2026.3 has 1,075 inspections of its own plus 1,287 that report errors (syntax, unresolved symbols, compiler errors).
+
+The C# language server (Roslyn, in either C# extension) reports, only part of them on by default:
+
+- **CS:** the compiler's diagnostics
+- **CA:** the .NET SDK's code-quality rules (a few hundred)
+- **IDE:** the SDK's code-style rules
+
+More analysis comes from analyzer packages. They work the same in Visual Studio, VS Code and `dotnet build`, so everyone on the team and the CI see the same warnings.
 
 This page covers turning more rules on, choosing their severities, and where the results show here. It does not add rules of its own.
 
 ## Where the results show
 
+Open files show results live; the rest of the solution shows them after a build.
+
 - **Open files, live:** the C# language server runs the analyzers of the project (the SDK's and those of its packages) on the files open in the editor: squiggles, the Problems panel, the [Error List](error-list.md) and the markers in the [Solution Explorer](solution-explorer.md#errors-in-the-tree). Infos and suggestions (the `···` under a name) show in the Error List under **Messages**.
 - **All files, at a build:** a build (Ctrl+Shift+B, Build on a project) runs the analyzers of every project; rules at `warning` or `error` show in the Error List, also for files that are not open. Rules at `suggestion` or `silent` do not come from a build.
 - **Code-style (IDE) rules are not part of the build** unless `EnforceCodeStyleInBuild` is on (see below); without it they show only for open files.
-- The C# extension analyzes only open files by default (`dotnet.backgroundAnalysis.analyzerDiagnosticsScope`: `openFiles`). `fullSolution` analyzes every file of every project in the background, which is heavy on big solutions; a build gives the same list for the whole solution.
-- An analyzer package shows under the project's Dependencies > **Analyzers** in the Solution Explorer once restored.
+- **Background analysis:** the C# extension analyzes only open files by default (`dotnet.backgroundAnalysis.analyzerDiagnosticsScope`: `openFiles`). `fullSolution` analyzes every file of every project in the background, which is heavy on big solutions; a build gives the same list for the whole solution.
+- **Analyzer packages** show under the project's Dependencies > **Analyzers** in the Solution Explorer once restored.
 
 ## Analyzer packages
 
-Add them like any package: the [NuGet manager](nuget.md), or `dotnet add package`. Analyzer packages are development dependencies: NuGet writes `PrivateAssets="all"`, so they do not flow to projects or packages that reference yours. For all projects at once, put them in `Directory.Build.props` (example below) or, under Central Package Management, as a `GlobalPackageReference` in `Directory.Packages.props`.
+Add them like any package: the [NuGet manager](nuget.md), or `dotnet add package`.
+
+Analyzer packages are development dependencies: NuGet writes `PrivateAssets="all"`, so they do not flow to projects or packages that reference yours.
+
+For all projects at once, put them in `Directory.Build.props` (example below) or, under Central Package Management, as a `GlobalPackageReference` in `Directory.Packages.props`.
 
 | Package | Rules | |
 |---|---|---|
@@ -40,7 +54,9 @@ MSBuild properties, in the project file or in `Directory.Build.props` next to th
 | `EnforceCodeStyleInBuild` | `true`: IDE rules set to `warning` or `error` in `.editorconfig` also run in the build (a handful stay editor only) |
 | `TreatWarningsAsErrors` | `true`: every warning fails the build. `WarningsAsErrors` takes a list of IDs instead (`CS8602;CA2016`); `CodeAnalysisTreatWarningsAsErrors` `false` exempts the CA rules |
 
-See [Code analysis properties](https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props#code-analysis-properties) and [Predefined configurations](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/predefined-configurations). When the squiggles of open files do not follow a change of these properties, run **.NET: Restart Language Server**; a build always uses the current ones.
+See [Code analysis properties](https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props#code-analysis-properties) and [Predefined configurations](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/predefined-configurations).
+
+When the squiggles of open files do not follow a change of these properties, run **.NET: Restart Language Server**; a build always uses the current ones.
 
 ### Example
 
@@ -85,11 +101,25 @@ dotnet_diagnostic.RCS1090.severity = none
 dotnet_analyzer_diagnostic.category-Performance.severity = warning
 ```
 
-Severities: `error`, `warning`, `suggestion` (Messages in the Error List, `···` in the editor), `silent` (only the Ctrl+. fix), `none` (off). With an `AnalysisMode` property set, bulk settings in `.editorconfig` (a category, all rules) are ignored; lines for single rules still apply. See [Configuration options](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/configuration-options).
+Severities:
+
+- **`error`**
+- **`warning`**
+- **`suggestion`:** Messages in the Error List, `···` in the editor
+- **`silent`:** only the Ctrl+. fix
+- **`none`:** off
+
+With an `AnalysisMode` property set, bulk settings in `.editorconfig` (a category, all rules) are ignored; lines for single rules still apply. See [Configuration options](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/configuration-options).
 
 ### From Ctrl+. ("Configure severity")
 
-As in Visual Studio, Ctrl+. on a diagnostic has **Suppress or configure issues**. It opens a list: **Configure CS0219 severity -> None / Silent / Suggestion / Warning / Error**; for analyzer and code-style rules also the rule's category (**Configure severity for all 'Style' analyzers -> ...**) and all analyzers; and the suppressions (**Suppress CS0219 -> in Source**, in a suppression file, as an attribute). Picking a severity writes the rule into the `.editorconfig` in the solution's folder, creating the file when there is none, and opens it:
+As in Visual Studio, Ctrl+. on a diagnostic has **Suppress or configure issues**. It opens a list:
+
+- **Configure CS0219 severity -> None / Silent / Suggestion / Warning / Error**
+- for analyzer and code-style rules also the rule's category (**Configure severity for all 'Style' analyzers -> ...**) and all analyzers
+- the suppressions (**Suppress CS0219 -> in Source**, in a suppression file, as an attribute)
+
+Picking a severity writes the rule into the `.editorconfig` in the solution's folder, creating the file when there is none, and opens it:
 
 ```ini
 [*.cs]
@@ -98,10 +128,19 @@ As in Visual Studio, Ctrl+. on a diagnostic has **Suppress or configure issues**
 dotnet_diagnostic.CS0219.severity = error
 ```
 
-The squiggles and the Error List follow. Checked in December 2026 with both C# extensions, Microsoft's (`ms-dotnettools.csharp` 11.10.7, in VS Code) and the Open VSX one (`muhammad-sammy.csharp` 11.10.5, in Code - OSS and in VS Code), on a compiler warning (CS0219) and a code-style diagnostic (IDE0005). The list is a flat quick pick where Visual Studio has nested menus.
+The squiggles and the Error List follow. The list is a flat quick pick where Visual Studio has nested menus.
 
-**Known issue (in the C# extensions, both):** Configure severity fails (nothing is written) while the `.editorconfig` it writes to is newer than the language server's load of the solution: after the action created the file itself (the first Configure works, the next ones fail), and after any `.editorconfig` was added while the solution was open. The C# log (Output > C#) then says `[roslyn.client.nestedCodeAction] Failed to make an edit for completion`. **.NET: Restart Language Server** fixes it: after the restart every Configure severity is added to the file. An `.editorconfig` that was there when the solution opened never has the problem.
+Checked in December 2026 with both C# extensions, Microsoft's (`ms-dotnettools.csharp` 11.10.7, in VS Code) and the Open VSX one (`muhammad-sammy.csharp` 11.10.5, in Code - OSS and in VS Code), on a compiler warning (CS0219) and a code-style diagnostic (IDE0005).
 
-So when an `.editorconfig` appears in the solution's folder or below it while the solution is open (written by Configure severity, Add New Item, a pull or by hand), the extension says once per window: "Configure severity in Ctrl+. works again after the C# language server restarts." Its **Restart Language Server** button runs .NET: Restart Language Server (the C# extension's `dotnet.restartServer`; the message does not come without a C# extension that has it), after which the server loads the solution again.
+**Known issue (in the C# extensions, both):** Configure severity fails (nothing is written) while the `.editorconfig` it writes to is newer than the language server's load of the solution. That happens:
+
+- **after the action created the file itself:** the first Configure works, the next ones fail;
+- **after any `.editorconfig` was added** while the solution was open.
+
+The C# log (Output > C#) then says `[roslyn.client.nestedCodeAction] Failed to make an edit for completion`. **.NET: Restart Language Server** fixes it: after the restart every Configure severity is added to the file. An `.editorconfig` that was there when the solution opened never has the problem.
+
+So when an `.editorconfig` appears in the solution's folder or below it while the solution is open (written by Configure severity, Add New Item, a pull or by hand), the extension says once per window: "Configure severity in Ctrl+. works again after the C# language server restarts."
+
+Its **Restart Language Server** button runs .NET: Restart Language Server (the C# extension's `dotnet.restartServer`), after which the server loads the solution again. The message does not come without a C# extension that has it.
 
 To hide a refactoring you never use from Ctrl+. (not a diagnostic), see [Hiding refactorings you never use](enhanced-refactorings.md#hiding-refactorings-you-never-use).

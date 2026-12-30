@@ -1,4 +1,5 @@
 // Add New Scaffolded Item: the messages between the wizard (webview) and the extension. No vscode/node imports.
+import { MessageSchema, is } from './messageSchema';
 
 export type ScaffolderId =
     | 'mvcControllerEmpty' | 'mvcControllerActions' | 'mvcControllerEf' | 'razorViewEmpty' | 'razorView'
@@ -107,3 +108,10 @@ export type ScaffoldWizardMessage =
     | { readonly type: 'init'; readonly payload: ScaffoldInit }
     | { readonly type: 'busy'; readonly busy: boolean }
     | { readonly type: 'error'; readonly message: string };
+
+/** The wizard's requests as `ScaffoldWizardPanel` checks them where they arrive (see messageSchema.ts) */
+export const scaffoldWizardRequests: MessageSchema<ScaffoldWizardRequest> = {
+    ready: {},
+    create: { request: is.object<{ scaffolder: string }>({ scaffolder: is.string }) },
+    cancel: {},
+};

@@ -1,9 +1,10 @@
+import { afterAll, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug' } }));
+vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/build/buildConfiguration', () => ({ BuildConfiguration: { active: 'Debug' } }));
 
 import { packagesWrittenSince } from '../../../../services/build/pack';
 

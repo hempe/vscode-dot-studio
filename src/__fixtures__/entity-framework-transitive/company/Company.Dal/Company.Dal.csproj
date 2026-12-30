@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Another module's data-access package: it depends on EntityFramework 6 -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <Version>2.1.0</Version>
+    <NoWarn>$(NoWarn);NU1901;NU1902;NU1903</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="EntityFramework" Version="6.5.1" />
+  </ItemGroup>
+
+</Project>

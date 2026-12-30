@@ -35,7 +35,7 @@ describe('changedSince', () => {
     };
 
     beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unseen-')); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     test('a file written before the evaluation (beyond the margin) is not newer', async () => {
         const old = write('Old.cs');

@@ -1,106 +1,72 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { Panels, TextField, Button, Checkbox, Icon } from 'vscrui';
+import React, { useCallback, useEffect, useReducer, useRef } from 'react';
+import { TextField, Button, Icon } from 'vscrui';
+import { Checkbox } from './components/Checkbox';
 import { Select } from '../shared/Select';
 import { logger } from '../shared/logger';
 import { LoadingBar } from '../shared/LoadingBar';
 import { t } from '../shared/i18n';
 import { ensureArray, formatAuthors } from './shared';
-import { sendToBackend } from '../shared/backend';
+import { sendToNuGetBackend } from '../shared/backend';
+import { useHostMessages } from '../shared/useHostMessages';
 import NugetDetails from './components/NugetDetails';
 import NugetHeader from './components/NugetHeader';
 import { PackageActions } from './components/PackageActions';
+import { VulnerabilityFix } from './components/VulnerabilityFix';
 import ProjectList from './components/ProjectList';
 import { PackageList } from './components/PackageList';
 import { SourcesView } from './components/SourcesView';
 import { TwoPanel } from './components/TwoPanel';
+import { TabPanels } from './components/TabPanels';
+import { moveIndex, pageSize } from '../shared/rovingFocus';
 import { LabelledCheckbox } from './components/LabelledCheckbox';
-import { LateSources, LocalNuGetPackage, ManagedSource, PackageAdvisories, PackageAdvisory, ProjectInfo } from '../../types/nuget';
+import { LocalNuGetPackage, PackageAdvisory } from '../../types/nuget';
 import { advisoryAcrossVersions, passesAdvisoryFilter } from './advisoryView';
 import { mappedSources } from '../../services/nuget/packageSourceMapping';
 import { VersionUtils } from '../../services/shared/versionUtils';
-import { NuGetViewData, UICmd } from '../../types/commands/ui';
+import { NuGetUiCmd } from '../../types/nugetManager';
 import { canSetForProjectOnly, centralNote } from './versionLabels';
-import { OpenAt, openAtTarget } from './openAt';
-import { withLateSources, withSourceVersions } from './sourceVersions';
+import { openAtTarget } from './openAt';
+import { withSourceVersions } from './sourceVersions';
+import { enhanceWithInstalledInfo, initialNuGetState, nugetReducer } from './nugetState';
 import { baseVersion } from '../../services/nuget/versionRange';
-import { offeredVersions, packageRowContext, pendingUpdate, rangeNote, updatesBlocked, updateTarget } from './blockedUpdates';
+import { offeredVersions, packageRowContext, pendingUpdate, rangeNote, updatesBlocked, updateSizeOf, updateTarget } from './blockedUpdates';
+import type { UpdateSize } from '../../types/updateSize';
+import { targetPayload } from './frameworkTargets';
 
 const log = logger('NuGetReact');
 
-/** The fresh list with the ticks of the shown one: a package ticked before is ticked still, one no longer listed is gone */
-function keepTicks<L extends LocalNuGetPackage[] | null | undefined>(fresh: L, shown: LocalNuGetPackage[] | null | undefined): L {
-    const ticked = new Set(ensureArray(shown).filter(pkg => pkg.selected).map(pkg => pkg.id));
-    return (ticked.size === 0 || !fresh ? fresh : fresh.map(pkg => ticked.has(pkg.id) ? { ...pkg, selected: true } : pkg)) as L;
-}
-
 export const App: React.FC = () => {
-    const [data, setData] = useState<NuGetViewData>({
-        installedPackages: [],
-        searchResults: [],
-        updatesAvailable: [],
-        consolidatePackages: []
-    });
-    const [searchTerm, setSearchTerm] = useState('');
-    const [hasSearched, setHasSearched] = useState(false);
-    const [loading, setLoading] = useState(false);
-    // What the host reported as failed (a search, or anything it could not do); shown above the tabs until dismissed
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    // The package source Browse searches ('' = all enabled sources)
-    const [selectedSource, setSelectedSource] = useState('');
-    const [initializing, setInitializing] = useState(true);
-    // The lists shown are those of the last time, the new ones are on their way (nothing can be changed until they are here)
-    const [stale, setStale] = useState(false);
+    // The state is one reducer (nugetState.ts): the extension's messages and what the user does are its actions
+    const [state, dispatch] = useReducer(nugetReducer, undefined,
+        // Starts as the setting shinobi.nuget.includePrerelease says (passed on the root element)
+        () => initialNuGetState(document.getElementById('root')?.dataset.includePrerelease === 'true'));
+    const {
+        data, searchTerm, hasSearched, loading, operationRunning, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
+        activeTab, advisories, managedSources, sourcesError, pickedFolder, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
+        selectedPackage, selectedIndex, filterTerm, selectedProjects, selectedVersion, packageIcons, requestedIcons, failedIcons,
+        packageReadmes, requestedReadmes, listSource, announcement,
+    } = state;
+    const setSearchTerm = (value: string) => dispatch({ type: 'searchTermChanged', searchTerm: value });
+    const setFilterTerm = (value: string) => dispatch({ type: 'filterTermChanged', filterTerm: value });
+    const setIncludePrerelease = (value: boolean) => dispatch({ type: 'prereleaseChanged', includePrerelease: value });
+    const setListSource = (source: string) => dispatch({ type: 'listSourceChosen', source });
+    const setActiveTab = (tab: string) => dispatch({ type: 'tabChanged', tab });
+    // ProjectList's effect depends on it: one function for the app's life, as a state setter
+    const setSelectedProjects = useCallback((projects: Set<string>) => dispatch({ type: 'projectsSelected', projects }), []);
     // The number of the last search sent: answers carry it back
     const searchRequest = useRef(0);
-    // Update... on a package in the Solution Explorer: where to land once the data is there; and whether fresh data came
-    const [openAt, setOpenAt] = useState<OpenAt | null>(null);
-    const [freshData, setFreshData] = useState(false);
-    // Starts as the setting shinobi.nuget.includePrerelease says (passed on the root element)
-    const [includePrerelease, setIncludePrerelease] = useState(() => document.getElementById('root')?.dataset.includePrerelease === 'true');
-    const [activeTab, setActiveTab] = useState('installed');
-    // The message handler is set up once: it reads the shown tab from here
-    const activeTabRef = useRef(activeTab);
-    useEffect(() => {
-        activeTabRef.current = activeTab;
-    }, [activeTab]);
-    // Vulnerabilities and deprecations of the installed versions: read apart from the lists, since asking the feeds takes a while
-    const [advisories, setAdvisories] = useState<PackageAdvisories>({});
-    // The Sources tab (setting shinobi.nuget.packageSources)
-    const [managedSources, setManagedSources] = useState<readonly ManagedSource[] | undefined>(undefined);
-    const [sourcesError, setSourcesError] = useState<string | undefined>(undefined);
-    // The folder Browse... picked for a new source's address (a new object each time, so the same folder picked twice fills it again)
-    const [pickedFolder, setPickedFolder] = useState<{ path: string } | undefined>(undefined);
-    const [advisoryFilter, setAdvisoryFilter] = useState({ vulnerable: false, deprecated: false });
     const advisoryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const mappedSourcesOf = (pkg: LocalNuGetPackage | null | undefined): string[] | undefined =>
         pkg && data.sourceMapping ? mappedSources(data.sourceMapping, pkg.id) : undefined;
+    /** Package Source Mapping maps no source to the package: restore fails with NU1100 (#92) */
+    const unmapped = (pkg: LocalNuGetPackage) => mappedSourcesOf(pkg)?.length === 0;
     const advisoryOf = (pkg: LocalNuGetPackage | null | undefined): PackageAdvisory | undefined =>
         pkg ? advisoryAcrossVersions(advisories, pkg.id, pkg.versionsInUse, (pkg as { version?: string }).version ?? pkg.currentVersion) : undefined;
-    // Visual Studio's "Transitive packages" section starts collapsed
-    const [transitiveExpanded, setTransitiveExpanded] = useState(false);
-    const [consolidateLoading, setConsolidateLoading] = useState(false);
-    const [consolidateLoaded, setConsolidateLoaded] = useState(false);
-    const [selectedPackage, setSelectedPackage] = useState<LocalNuGetPackage | null>(null);
-    const selectedPackageRef = useRef<LocalNuGetPackage | null>(null);
-    /** Feeds that answered after a list was read, by package id: also joined into the lists that come later (until Refresh) */
-    const lateSourcesRef = useRef(new Map<string, LateSources>());
-    // The packages the running consolidation was asked for: its end unticks these, not one ticked since
-    const consolidating = useRef<Set<string>>(new Set());
-
-    // Keep ref in sync with state
-    useEffect(() => {
-        selectedPackageRef.current = selectedPackage;
-    }, [selectedPackage]);
-    const [selectedIndex, setSelectedIndex] = useState<number>(-1);
-    const [filterTerm, setFilterTerm] = useState('');
-    const [selectedProjects, setSelectedProjects] = useState<Set<string>>(new Set());
-    const [selectedVersion, setSelectedVersion] = useState('');
     const selectedItemRef = React.useRef<HTMLDivElement>(null);
-    const [packageIcons, setPackageIcons] = useState<Map<string, string>>(new Map());
-    const [requestedIcons, setRequestedIcons] = useState<Set<string>>(new Set());
-    const [failedIcons, setFailedIcons] = useState<Set<string>>(new Set());
-    const [packageReadmes, setPackageReadmes] = useState<Map<string, string>>(new Map());
-    const [requestedReadmes, setRequestedReadmes] = useState<Set<string>>(new Set());
+    // The lists of the project files while the feeds are asked (#199): the rows without the feeds' details say they are coming
+    const feedsPending = data.feedsPending ?? 0;
+    const waitingForDetails = (pkg: LocalNuGetPackage): string | undefined =>
+        feedsPending > 0 && !pkg.sourceName && !pkg.sourceNames ? t('Loading details...') : undefined;
 
     // Helper function to determine if a version is prerelease using semver
     const compare = (a: string, b: string): number => VersionUtils.compare(a, b);
@@ -140,10 +106,8 @@ export const App: React.FC = () => {
         return formatVersionDisplay(pending?.from ?? pkg.currentVersion, pending?.to ?? updateTarget(pkg, includePrerelease));
     };
 
-    // The package source of Installed, Updates and Consolidate ('' = all), one choice for the three as Visual Studio's one dropdown. Updates and
-    // Consolidate show the packages that feed has (the ones to update from your own feed, say); Installed lists every package, with that feed's versions
-    const [listSource, setListSource] = useState('');
-    // Compute filtered package lists
+    // The package source of Installed, Updates and Consolidate (listSource): Updates and Consolidate show the packages that feed has
+    // (the ones to update from your own feed, say); Installed lists every package, with that feed's versions
     const filteredPackages = filterPackages(ensureArray(data.installedPackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter))
         .map(pkg => withSourceVersions(pkg, listSource));
     const filteredTransitive = filterPackages(ensureArray(data.transitivePackages), filterTerm).filter(pkg => passesAdvisoryFilter(advisoryOf(pkg), advisoryFilter))
@@ -161,237 +125,41 @@ export const App: React.FC = () => {
 
     // Fetch data when includePrerelease changes
     useEffect(() => {
-        sendToBackend({ type: 'getNuGetData', payload: { includePrerelease } });
+        sendToNuGetBackend({ type: 'getNuGetData', payload: { includePrerelease } });
     }, [includePrerelease]);
 
-    // Set up message listener (only once)
-    useEffect(() => {
-        const handleMessage = (event: MessageEvent) => {
-            const message = event.data as UICmd;
-            log.debug('NuGet React: Received message:', message);
-
-            switch (message.type) {
-                case 'nugetOpenAt':
-                    setOpenAt(message.payload);
-                    break;
-
-                case 'nugetData':
-                    log.debug('NuGet React: Setting data to:', message.payload);
-                    // One request for a burst of data messages (an install sends several)
-                    clearTimeout(advisoryTimer.current);
-                    advisoryTimer.current = setTimeout(() => sendToBackend({ type: 'getPackageAdvisories' }), 800);
-                    // Backend now sends properly grouped data; with the feeds that answered late (a list read before their answer came
-                    // would lose them: the answer can come before the list does)
-                    const late = [...lateSourcesRef.current.values()];
-                    const safeData = late.length === 0 ? message.payload : {
-                        ...message.payload,
-                        installedPackages: withLateSources(message.payload.installedPackages, late),
-                        transitivePackages: withLateSources(message.payload.transitivePackages, late),
-                        updatesAvailable: withLateSources(message.payload.updatesAvailable, late),
-                        consolidatePackages: message.payload.consolidatePackages && withLateSources(message.payload.consolidatePackages, late),
-                    };
-
-                    log.debug('NuGet React: Processed installed packages:', safeData.installedPackages);
-                    log.debug('NuGet React: Processed consolidate packages:', safeData.consolidatePackages);
-
-                    // The host sends no search results and no consolidate list with a refresh (after an install, a restore): keep what is shown.
-                    // A refresh also comes unasked (a props file changed, an evaluation ended): the ticked packages stay ticked
-                    setData(prev => ({
-                        ...safeData,
-                        updatesAvailable: keepTicks(safeData.updatesAvailable, prev.updatesAvailable),
-                        searchResults: safeData.searchResults?.length ? safeData.searchResults : prev.searchResults,
-                        consolidatePackages: safeData.consolidatePackages?.length ? keepTicks(safeData.consolidatePackages, prev.consolidatePackages) : prev.consolidatePackages,
-                        sources: safeData.sources ?? prev.sources,
-                        sourceMapping: safeData.sourceMapping ?? prev.sourceMapping,
-                        manageSources: safeData.manageSources ?? prev.manageSources,
-                    }));
-
-                    // Try to preserve selected package after data refresh, or auto-select first package
-                    if (selectedPackageRef.current) {
-                        // Find the same package in updated data to preserve selection (check all arrays)
-                        // For Browse tab, we need to check the enhanced search results too
-                        const freshEnhancedResults = enhanceWithInstalledInfo(safeData.searchResults, safeData.installedPackages);
-
-                        log.debug('NuGet React: Looking for package in refresh data:', {
-                            selectedPackageId: selectedPackageRef.current.id,
-                            installedPackagesCount: safeData.installedPackages?.length ?? 0,
-                            installedPackageIds: safeData.installedPackages?.map(p => p.id) ?? []
-                        });
-
-                        const updatedPackage =
-                            safeData.installedPackages?.find(pkg => pkg.id === selectedPackageRef.current!.id) ||
-                            safeData.transitivePackages?.find(pkg => pkg.id === selectedPackageRef.current!.id) ||
-                            freshEnhancedResults?.find(pkg => pkg.id === selectedPackageRef.current!.id) ||
-                            safeData.updatesAvailable?.find(pkg => pkg.id === selectedPackageRef.current!.id);
-
-                        if (updatedPackage) {
-                            log.debug('NuGet React: Preserving selection after data refresh:', {
-                                packageId: updatedPackage.id,
-                                oldVersion: selectedPackageRef.current.currentVersion,
-                                newVersion: updatedPackage.currentVersion
-                            });
-                            setSelectedPackage(updatedPackage);
-                        } else {
-                            // Keep the existing selection even if not found in fresh data
-                            // This handles cases where data refresh timing might cause temporary mismatches
-                            log.warn('NuGet React: Package not found in fresh data, keeping existing selection:', {
-                                selectedPackageId: selectedPackageRef.current.id,
-                                availablePackages: safeData.installedPackages?.map(p => ({ id: p.id, version: p.version }))
-                            });
-                        }
-                    } else if (activeTabRef.current === 'installed' && safeData.installedPackages && safeData.installedPackages.length > 0) {
-                        // Auto-select the first installed package when the data loads with Installed shown (not on another tab: Updates
-                        // showed the details of an installed package without an update beside its list)
-                        log.debug('NuGet React: Auto-selecting package:', safeData.installedPackages[0]);
-                        setSelectedPackage(safeData.installedPackages[0]);
-                    }
-
-                    // Mark initialization as complete (not with the data of the last time: it stays read-only until the new data comes)
-                    setInitializing(!!message.payload.stale);
-                    setStale(!!message.payload.stale);
-                    if (!message.payload.stale) {
-                        setFreshData(true);
-                    }
-                    break;
-                case 'searchResults':
-                    // The answer to an older search (a new one was started while it ran): the newer one is on its way
-                    if (message.payload?.requestId !== undefined && message.payload.requestId !== searchRequest.current) {
-                        break;
-                    }
-                    const searchResults = message.payload?.searchResults;
-                    log.debug('NuGet React: Setting searchResults to:', searchResults);
-                    setData(prev => ({ ...prev, searchResults: ensureArray(searchResults) }));
-                    setLoading(false);
-                    setHasSearched(true);
-                    // A failed search arrives as an empty list with the reason: say so instead of "No results found"
-                    setErrorMessage(message.payload?.error ? t('Search failed: {0}', message.payload.error) : null);
-                    break;
-                case 'error':
-                    // Nothing is waiting any more: the loading bar stops and the buttons work again
-                    setLoading(false);
-                    setConsolidateLoading(false);
-                    setInitializing(false);
-                    setErrorMessage(message.payload.message);
-                    break;
-                case 'packageSources':
-                    setManagedSources(message.payload.sources);
-                    setSourcesError(message.payload.error);
-                    // The dropdown of Browse follows
-                    setData(prev => ({ ...prev, sources: message.payload.sources.filter(source => source.enabled).map(source => ({ name: source.name })) }));
-                    break;
-                case 'sourceFolderPicked':
-                    setPickedFolder({ path: message.payload.path });
-                    break;
-                case 'packageAdvisories':
-                    setAdvisories(message.payload.advisories);
-                    break;
-                case 'packageSourceVersions': {
-                    // A feed that answered after the lists were read: its versions for the Package source dropdown
-                    const late = message.payload.packages;
-                    for (const entry of late) {
-                        lateSourcesRef.current.set(entry.id.toLowerCase(), entry);
-                    }
-                    setData(prev => ({
-                        ...prev,
-                        installedPackages: withLateSources(prev.installedPackages, late),
-                        transitivePackages: withLateSources(prev.transitivePackages, late),
-                        updatesAvailable: withLateSources(prev.updatesAvailable, late),
-                        consolidatePackages: prev.consolidatePackages && withLateSources(prev.consolidatePackages, late),
-                    }));
-                    setSelectedPackage(prev => prev ? withLateSources([prev], late)[0] : prev);
-                    break;
-                }
-                case 'packageIcon':
-                    if (message.payload.packageId && message.payload.version) {
-                        const iconKey = `${message.payload.packageId}@${message.payload.version}`;
-                        const packageKey = message.payload.packageId.toLowerCase(); // Use only package ID for caching
-
-                        if (message.payload.iconUri) {
-                            setPackageIcons(prev => {
-                                const newMap = new Map(prev);
-                                newMap.set(packageKey, message.payload.iconUri!);
-                                return newMap;
-                            });
-                            log.debug(`Icon received for ${iconKey}: success`);
-                        } else {
-                            // Mark this package as having no icon to avoid future requests
-                            setFailedIcons(prev => new Set(prev).add(packageKey));
-                            log.debug(`Icon failed for ${iconKey} - won't retry`);
-                        }
-                    }
-                    break;
-                case 'packageReadme':
-                    if (message.payload.packageId && message.payload.version) {
-                        const readmeKey = `${message.payload.packageId}@${message.payload.version}`;
-                        const packageKey = message.payload.packageId.toLowerCase();
-
-                        if (message.payload.readmeUrl) {
-                            setPackageReadmes(prev => {
-                                const newMap = new Map(prev);
-                                newMap.set(packageKey, message.payload.readmeUrl!);
-                                return newMap;
-                            });
-                            log.debug(`README URL received for ${readmeKey}: ${message.payload.readmeUrl}`);
-                        } else {
-                            log.debug(`README not available for ${readmeKey}`);
-                        }
-                    }
-                    break;
-                case 'installComplete':
-                case 'uninstallComplete':
-                    // Clear loading state when install/uninstall operations complete
-                    setLoading(false);
-                    log.debug(`NuGet React: ${message.type} - success: ${message.payload.success}`);
-
-                    // The host sends fresh data after a successful change
-                    break;
-                case 'bulkUpdateComplete':
-                    // Handle bulk update completion
-                    setLoading(false);
-                    log.debug(`NuGet React: Bulk update complete - success: ${message.payload.success}`);
-
-                    // Refresh data and clear selections after successful bulk update
-                    if (message.payload.success) {
-                        // Clear all selections after successful update
-                        setData(prevData => ({
-                            ...prevData,
-                            updatesAvailable: prevData.updatesAvailable?.map(p => ({ ...p, selected: false })) ?? []
-                        }));
-                    }
-                    break;
-
-                case 'bulkConsolidateComplete':
-                    // Handle bulk consolidate completion
-                    setLoading(false);
-                    log.debug(`NuGet React: Bulk consolidate complete - success: ${message.payload.success}`);
-
-                    // Refresh data and clear selections after successful bulk consolidate
-                    if (message.payload.success) {
-                        log.debug(`NuGet React: Refreshing data after successful bulk consolidate`);
-                        // Reset consolidate loaded state to trigger a fresh reload
-                        setConsolidateLoaded(false);
-                        // Untick what was consolidated: the new list comes before the end (the other tabs are refreshed in between),
-                        // and a package ticked in it meanwhile stays ticked
-                        const done = consolidating.current;
-                        setData(prevData => ({
-                            ...prevData,
-                            consolidatePackages: prevData.consolidatePackages?.map(p => done.has(p.id) ? { ...p, selected: false } : p) || []
-                        }));
-                    }
-                    break;
-                case 'consolidatePackages':
-                    log.debug('NuGet React: Received consolidate packages:', message.payload.consolidatePackages);
-                    // The list read again (Refresh, after a consolidation) can answer after a package was ticked: the tick stays
-                    setData(prev => ({ ...prev, consolidatePackages: keepTicks(ensureArray(message.payload.consolidatePackages), prev.consolidatePackages) }));
-                    setConsolidateLoading(false);
-                    setConsolidateLoaded(true);
-                    break;
+    // The extension's messages go to the reducer (dependencyPaths goes to ProjectList, vulnerabilityFix to VulnerabilityFix)
+    const toReducer = (message: NuGetUiCmd) => dispatch({ type: 'host', message });
+    useHostMessages<NuGetUiCmd, Exclude<NuGetUiCmd['type'], 'dependencyPaths' | 'vulnerabilityFix'>>({
+        nugetOpenAt: toReducer,
+        nugetData: message => {
+            // One request for the advisories for a burst of data messages (an install sends several); not for the lists of the project
+            // files (#199): `dotnet list package --vulnerable/--deprecated` reads the feeds too, and beside the lists' own lookups it
+            // made nuget.org stop answering; the complete lists follow
+            clearTimeout(advisoryTimer.current);
+            if (!message.payload.feedsPending) {
+                advisoryTimer.current = setTimeout(() => sendToNuGetBackend({ type: 'getPackageAdvisories' }), 800);
+            } else {
+                // ... but the labels of the last read, which the host has at hand, show with them (#211)
+                sendToNuGetBackend({ type: 'getPackageAdvisories', payload: { lastReadOnly: true } });
             }
-        };
-
-        window.addEventListener('message', handleMessage);
-        return () => window.removeEventListener('message', handleMessage);
-    }, []);
+            toReducer(message);
+        },
+        searchResults: toReducer,
+        error: toReducer,
+        packageSources: toReducer,
+        sourceFolderPicked: toReducer,
+        packageAdvisories: toReducer,
+        packageSourceVersions: toReducer,
+        transitiveDetails: toReducer,
+        packageIcon: toReducer,
+        packageReadme: toReducer,
+        installComplete: toReducer,
+        uninstallComplete: toReducer,
+        bulkUpdateComplete: toReducer,
+        bulkConsolidateComplete: toReducer,
+        consolidatePackages: toReducer,
+    });
 
     // Handle filter changes - reset selection if current package is not visible
     useEffect(() => {
@@ -400,15 +168,14 @@ export const App: React.FC = () => {
 
             // If selected package is not in filtered results, select first filtered package
             if (!filteredPackages.find(pkg => pkg.id === selectedPackage.id)) {
-                setSelectedPackage(filteredPackages.length > 0 ? filteredPackages[0] : null);
+                dispatch({ type: 'packageSelected', package: filteredPackages.length > 0 ? filteredPackages[0] : null });
             }
         }
     }, [filterTerm, data.installedPackages, selectedPackage]);
 
     // Reset selected projects and version when package changes
     useEffect(() => {
-        setSelectedProjects(new Set());
-        setSelectedVersion('');
+        dispatch({ type: 'projectChoiceReset' });
     }, [selectedPackage?.id]);
 
     // Batch load icons and READMEs when packages are available
@@ -417,25 +184,27 @@ export const App: React.FC = () => {
             ? ensureArray(data.searchResults)
             : [...ensureArray(data.installedPackages), ...(transitiveExpanded ? ensureArray(data.transitivePackages) : [])];
 
-        packagesToLoad.forEach((pkg) => {
+        // A row of the project files' lists still waiting for its details (#199) is asked for its icon once they came: asking now would
+        // look its details up apart from the lists' queue, every package at once, and could flood the feeds
+        packagesToLoad.filter(pkg => activeTab === 'browse' || !waitingForDetails(pkg)).forEach((pkg) => {
             requestPackageIcon(pkg);
             requestPackageReadme(pkg);
         });
         // The request functions are new on every render; what they read is in the list
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [data.searchResults, data.installedPackages, data.transitivePackages, transitiveExpanded, activeTab, packageIcons, requestedIcons, failedIcons, packageReadmes, requestedReadmes]);
+    }, [data.searchResults, data.installedPackages, data.transitivePackages, data.feedsPending, transitiveExpanded, activeTab, packageIcons, requestedIcons, failedIcons, packageReadmes, requestedReadmes]);
 
     const handleSearch = (source: string = selectedSource) => {
         if (searchTerm.trim()) {
             log.debug('Frontend: Starting search for:', searchTerm);
-            setLoading(true);
-            setErrorMessage(null);
-            sendToBackend({
+            const requestId = ++searchRequest.current;
+            dispatch({ type: 'searchStarted', requestId });
+            sendToNuGetBackend({
                 type: 'searchPackages',
                 payload: {
                     query: searchTerm,
                     ...(source ? { source } : {}),
-                    requestId: ++searchRequest.current,
+                    requestId,
                 }
             });
             log.debug('Frontend: Search message sent to backend');
@@ -443,12 +212,13 @@ export const App: React.FC = () => {
     };
 
     const handleInstallPackage = (pkg: LocalNuGetPackage, projects: string[], version: string) => {
-        setLoading(true);
-        sendToBackend({
+        dispatch({ type: 'operationStarted', announce: t('Installing {0}...', pkg.id) });
+        // A project's framework rows (#116): the project and the frameworks whose references change
+        sendToNuGetBackend({
             type: 'installPackage',
             payload: {
                 package: pkg,
-                projects: projects,
+                ...targetPayload(pkg, data.projects, projects),
                 version: version,
                 includePrerelease
             }
@@ -457,8 +227,8 @@ export const App: React.FC = () => {
 
     // Central Package Management: a VersionOverride in the selected projects instead of a new central version
     const handleSetForProjectOnly = (pkg: LocalNuGetPackage, projects: string[], version: string) => {
-        setLoading(true);
-        sendToBackend({
+        dispatch({ type: 'operationStarted', announce: t('Installing {0}...', pkg.id) });
+        sendToNuGetBackend({
             type: 'installPackage',
             payload: {
                 package: pkg,
@@ -481,12 +251,12 @@ export const App: React.FC = () => {
     };
 
     const handleUninstallPackage = (pkg: LocalNuGetPackage, projects: string[]) => {
-        setLoading(true);
-        sendToBackend({
+        dispatch({ type: 'operationStarted', announce: t('Uninstalling {0}...', pkg.id) });
+        sendToNuGetBackend({
             type: 'uninstallPackage',
             payload: {
                 package: pkg,
-                projects: projects,
+                ...targetPayload(pkg, data.projects, projects),
                 includePrerelease
             }
         });
@@ -502,7 +272,7 @@ export const App: React.FC = () => {
         return packageIcons.get(packageKey) || '';
     };
 
-    // Helper function to request package icon from backend
+    // The icon of a package: the host reads it from the source the package was found on, never from another one (#200)
     const requestPackageIcon = (pkg: LocalNuGetPackage): void => {
         const packageKey = pkg.id.toLowerCase();
 
@@ -510,105 +280,46 @@ export const App: React.FC = () => {
         if (packageIcons.has(packageKey) ||
             requestedIcons.has(packageKey) ||
             failedIcons.has(packageKey) ||
-            // a folder source's package has its own icon (or none): never nuget.org's of the same id
-            pkg.folderSource ||
-            !isNuGetOrgPackage(pkg)) {
+            // a folder source's package carries its own icon (or none)
+            pkg.folderSource) {
             return;
         }
 
         // Mark as requested to prevent duplicates
-        setRequestedIcons(prev => new Set(prev).add(packageKey));
+        dispatch({ type: 'iconRequested', key: packageKey });
 
-        sendToBackend({
+        sendToNuGetBackend({
             type: 'getPackageIcon',
             payload: {
                 packageId: pkg.id,
-                version: pkg.currentVersion
+                version: pkg.currentVersion,
+                // a search result names the source it came from
+                ...(pkg.source ? { source: pkg.source } : {}),
             }
         });
     };
 
-    // Helper function to request package README from backend
+    // The README of a package, from the source it was found on (the host reads a private feed's from the package)
     const requestPackageReadme = (pkg: LocalNuGetPackage): void => {
         const packageKey = pkg.id.toLowerCase();
 
         // Skip if we already have the README or already requested it
-        if (packageReadmes.has(packageKey) ||
-            requestedReadmes.has(packageKey) ||
-            // a folder source's package: the host reads the README from the .nupkg
-            !(isNuGetOrgPackage(pkg) || pkg.folderSource)) {
+        if (packageReadmes.has(packageKey) || requestedReadmes.has(packageKey)) {
             return;
         }
 
         // Mark as requested to prevent duplicates
-        setRequestedReadmes(prev => new Set(prev).add(packageKey));
+        dispatch({ type: 'readmeRequested', key: packageKey });
 
-        sendToBackend({
+        sendToNuGetBackend({
             type: 'getPackageReadme',
             payload: {
                 packageId: pkg.id,
-                version: pkg.currentVersion
+                version: pkg.currentVersion,
+                ...(pkg.source ? { source: pkg.source } : {}),
             }
         });
     };
-
-    // Helper function to determine if package is from NuGet.org
-    const isNuGetOrgPackage = (pkg: LocalNuGetPackage): boolean => {
-        // Check if source information is available
-        if (pkg.source) {
-            // Check for NuGet.org URLs (both V2 and V3)
-            const nugetOrgUrls = [
-                'https://api.nuget.org/v3/index.json',
-                'https://www.nuget.org/api/v2',
-                'https://api.nuget.org/v3',
-                'nuget.org'
-            ];
-
-            const source = pkg.source.toLowerCase();
-            return nugetOrgUrls.some(url => source.includes(url.toLowerCase()));
-        }
-
-        // Fallback: assume NuGet.org if no source information
-        // Most packages without explicit source info are likely from NuGet.org
-        return true;
-    };
-
-    // Helper function to enhance search results with installed package information
-    const enhanceWithInstalledInfo = (searchResults?: LocalNuGetPackage[] | null, installedPackages?: LocalNuGetPackage[] | null): LocalNuGetPackage[] => {
-        // Group installed packages by ID and extract their projects array
-        const installedMap = new Map<string, LocalNuGetPackage>();
-        const projectsMap = new Map<string, ProjectInfo[]>();
-
-        ensureArray(installedPackages).forEach(pkg => {
-            const key = pkg.id.toLowerCase();
-
-            // Store the package info
-            if (!installedMap.has(key)) {
-                installedMap.set(key, pkg);
-            }
-
-            // Use the projects array from the backend (already contains full ProjectInfo)
-            if (pkg.projects && pkg.projects.length > 0) {
-                projectsMap.set(key, pkg.projects);
-            }
-        });
-
-        return ensureArray(searchResults).map(searchPkg => {
-            const key = searchPkg.id.toLowerCase();
-            const installedPkg = installedMap.get(key);
-            const projects = projectsMap.get(key);
-
-            if (installedPkg && projects && projects.length > 0) {
-                // Merge installation info into search result
-                return {
-                    ...searchPkg,
-                    projects: projects
-                };
-            }
-            return searchPkg;
-        });
-    };
-
 
     // Helper function to get version options for dropdown
     const getVersionOptions = (pkg: LocalNuGetPackage) => {
@@ -635,46 +346,26 @@ export const App: React.FC = () => {
     // Helper function to handle dropdown version selection
     const handleVersionChange = (value: string | unknown) => {
         if (typeof value === 'string') {
-            setSelectedVersion(value);
+            dispatch({ type: 'versionChosen', version: value });
         } else if (value && typeof value === 'object' && 'value' in value && typeof value.value === 'string') {
-            setSelectedVersion(value.value);
+            dispatch({ type: 'versionChosen', version: value.value });
         }
     };
 
     // Fetch detailed package metadata when package is selected
     const selectPackageWithDetails = (pkg: LocalNuGetPackage, index: number) => {
-        setSelectedPackage(pkg);
-        setSelectedIndex(index);
+        dispatch({ type: 'packageSelected', package: pkg, index });
     };
 
-    const handlePackageToggle = (pkg: LocalNuGetPackage, checked: boolean) => {
-        setData(prevData => ({
-            ...prevData,
-            updatesAvailable: prevData.updatesAvailable?.map(p =>
-                p.id === pkg.id ? { ...p, selected: checked } : p
-            ) ?? []
-        }));
-    };
+    const handlePackageToggle = (pkg: LocalNuGetPackage, checked: boolean) =>
+        dispatch({ type: 'packageTicked', list: 'updatesAvailable', packageId: pkg.id, checked });
 
-    const handleConsolidatePackageToggle = (pkg: LocalNuGetPackage, checked: boolean) => {
-        setData(prevData => ({
-            ...prevData,
-            consolidatePackages: prevData.consolidatePackages?.map(p =>
-                p.id === pkg.id ? { ...p, selected: checked } : p
-            ) || []
-        }));
-    };
+    const handleConsolidatePackageToggle = (pkg: LocalNuGetPackage, checked: boolean) =>
+        dispatch({ type: 'packageTicked', list: 'consolidatePackages', packageId: pkg.id, checked });
 
     const handleSelectAllUpdates = (checked: boolean) => {
         // Only select/deselect the filtered packages
-        const filteredPackageIds = new Set(filteredUpdates.map(pkg => pkg.id));
-
-        setData(prevData => ({
-            ...prevData,
-            updatesAvailable: prevData.updatesAvailable?.map(p =>
-                filteredPackageIds.has(p.id) ? { ...p, selected: checked } : p
-            ) ?? []
-        }));
+        dispatch({ type: 'allTicked', list: 'updatesAvailable', packageIds: filteredUpdates.map(pkg => pkg.id), checked });
     };
 
     // Helper to get select all state for filtered packages only
@@ -693,8 +384,8 @@ export const App: React.FC = () => {
         const selectedPackages = ensureArray(data.updatesAvailable).filter(pkg => pkg.selected)
             .map(pkg => { const chosen = fromChosenFeed(pkg); return hasUpdate(chosen) ? chosen : pkg; });
         if (selectedPackages.length > 0) {
-            setLoading(true);
-            sendToBackend({
+            dispatch({ type: 'operationStarted', announce: t('Updating the packages...') });
+            sendToNuGetBackend({
                 type: 'bulkUpdatePackages',
                 payload: {
                     packages: selectedPackages,
@@ -704,19 +395,31 @@ export const App: React.FC = () => {
         }
     };
 
+    // Update Patch / Update Minor / Update All (#171): the packages the list shows with an update of at most that size (blocked ones have none)
+    const updatableUpTo = (size: UpdateSize) => filteredUpdates.filter(pkg => !!pendingUpdate(pkg, includePrerelease, size));
+    const updateUpTo = (size: UpdateSize) => {
+        const packages = updatableUpTo(size);
+        if (packages.length > 0) {
+            dispatch({ type: 'operationStarted', announce: t('Updating the packages...') });
+            // Update All is the newest version, as Update Selected
+            sendToNuGetBackend({ type: 'bulkUpdatePackages', payload: { packages, includePrerelease, ...(size === 'major' ? {} : { size }) } });
+        }
+    };
+    const sizeButton = (size: UpdateSize, label: (count: number) => string) => {
+        const count = updatableUpTo(size).length;
+        return (
+            <Button onClick={() => updateUpTo(size)} disabled={initializing || loading || count === 0} appearance="secondary">
+                {label(count)}
+            </Button>
+        );
+    };
+
     // Consolidate package selection management
     const filteredConsolidate = filterPackages(ensureArray(data.consolidatePackages || []), filterTerm).filter(fromListSource);
 
     const handleSelectAllConsolidate = (checked: boolean) => {
         // Only select/deselect the filtered packages
-        const filteredPackageIds = new Set(filteredConsolidate.map(pkg => pkg.id));
-
-        setData(prevData => ({
-            ...prevData,
-            consolidatePackages: prevData.consolidatePackages?.map(p =>
-                filteredPackageIds.has(p.id) ? { ...p, selected: checked } : p
-            ) || []
-        }));
+        dispatch({ type: 'allTicked', list: 'consolidatePackages', packageIds: filteredConsolidate.map(pkg => pkg.id), checked });
     };
 
     // Helper to get select all state for filtered consolidate packages
@@ -730,9 +433,8 @@ export const App: React.FC = () => {
         // Selected is selected: a ticked package a filter hides is consolidated too
         const selectedPackages = ensureArray(data.consolidatePackages).filter(pkg => pkg.selected);
         if (selectedPackages.length > 0) {
-            setLoading(true);
-            consolidating.current = new Set(selectedPackages.map(pkg => pkg.id));
-            sendToBackend({
+            dispatch({ type: 'bulkConsolidateStarted', packageIds: selectedPackages.map(pkg => pkg.id), announce: t('Consolidating the packages...') });
+            sendToNuGetBackend({
                 type: 'bulkConsolidatePackages',
                 payload: {
                     packages: selectedPackages,
@@ -764,9 +466,14 @@ export const App: React.FC = () => {
         }
     };
 
+    /**
+     * The package list is one Tab stop (TwoPanel): Up/Down move the selection (round, as before), Home/End and Page Up/Page Down too;
+     * Space ticks the selected package in Updates and Consolidate, where the rows have checkboxes (#202)
+     */
     const handleKeyDown = (event: React.KeyboardEvent) => {
         const packages = getCurrentPackageList();
-        if (packages.length === 0) return;
+        // a row's checkbox (after a click on it) keeps its own Space; the arrows still move
+        if (packages.length === 0 || event.altKey || (event.key === ' ' && event.target !== event.currentTarget)) return;
 
         if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -776,13 +483,23 @@ export const App: React.FC = () => {
             event.preventDefault();
             const newIndex = selectedIndex > 0 ? selectedIndex - 1 : packages.length - 1;
             selectPackageWithDetails(packages[newIndex], newIndex);
+        } else if (event.key === ' ' && selectedIndex >= 0 && (activeTab === 'updates' || activeTab === 'consolidate')) {
+            event.preventDefault();
+            const pkg = packages[selectedIndex];
+            (activeTab === 'updates' ? handlePackageToggle : handleConsolidatePackageToggle)(pkg, !pkg.selected);
+        } else {
+            const selectedRow = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[role=option][aria-selected=true]');
+            const newIndex = moveIndex(event.key, selectedIndex, packages.length, pageSize(event.currentTarget as HTMLElement, selectedRow));
+            if (newIndex !== undefined) {
+                event.preventDefault();
+                selectPackageWithDetails(packages[newIndex], newIndex);
+            }
         }
     };
 
     // Reset selection when tab changes or search terms change
     React.useEffect(() => {
-        setSelectedIndex(-1);
-        setSelectedPackage(null);
+        dispatch({ type: 'selectionCleared' });
     }, [activeTab, searchTerm, filterTerm]);
 
     // Update... on a package: the tab first (the effect above clears the selection when the tab changes), then the package
@@ -803,7 +520,7 @@ export const App: React.FC = () => {
         if (index >= 0) {
             selectPackageWithDetails(list[index], index);
         }
-        setOpenAt(null);
+        dispatch({ type: 'openAtDone' });
     }, [openAt, data, freshData, activeTab, filteredUpdates, filteredPackages]);
 
     // Scroll selected item into view
@@ -818,20 +535,26 @@ export const App: React.FC = () => {
 
     // The refresh button: the feeds' caches are dropped and the lists are read again (Browse searches again too)
     const refresh = () => {
-        lateSourcesRef.current.clear();
-        sendToBackend({ type: 'refreshNuGet', payload: { includePrerelease } });
-        setErrorMessage(null);
-        setConsolidateLoaded(false);
+        dispatch({ type: 'refreshRequested' });
+        sendToNuGetBackend({ type: 'refreshNuGet', payload: { includePrerelease } });
         if (activeTab === 'browse' && hasSearched) {
             handleSearch();
         }
     };
     const refreshButton = (
-        <span title={t('Refresh')} style={{ marginLeft: 'auto', display: 'inline-flex' }}>
-            <Button onClick={refresh} disabled={loading || initializing} appearance="secondary">
-                <Icon name="refresh" />
-            </Button>
-        </span>
+        <>
+            {/* #198: an install, update, uninstall or consolidation waiting for a feed can be stopped here, as in the progress notification */}
+            {operationRunning && (
+                <span style={{ marginLeft: 'auto', display: 'inline-flex' }}>
+                    <Button onClick={() => sendToNuGetBackend({ type: 'cancelOperation' })} appearance="secondary">{t('Cancel')}</Button>
+                </span>
+            )}
+            <span title={t('Refresh')} style={{ marginLeft: operationRunning ? undefined : 'auto', display: 'inline-flex' }}>
+                <Button onClick={refresh} disabled={loading || initializing} appearance="secondary" aria-label={t('Refresh')}>
+                    <Icon name="refresh" />
+                </Button>
+            </span>
+        </>
     );
     const sourceOptions = [{ value: '', label: t('All') }, ...[...(data.sources ?? [])].map(source => ({ value: source.name, label: source.name }))];
 
@@ -869,6 +592,7 @@ export const App: React.FC = () => {
                         onClick={() => handleSearch()}
                         disabled={loading || initializing}
                         appearance="primary"
+                        aria-label={t('Search')}
                     >
                         <Icon name="search" />
                     </Button>
@@ -876,7 +600,7 @@ export const App: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <label htmlFor="nuget-source" style={{ fontSize: '13px', color: 'var(--vscode-foreground)' }}>{t('Package source:')}</label>
                     <Select id="nuget-source" aria-label={t('Package source')} value={selectedSource} options={sourceOptions} disabled={initializing}
-                        onChange={source => { setSelectedSource(source); handleSearch(source); }} />
+                        onChange={source => { dispatch({ type: 'searchSourceChosen', source }); handleSearch(source); }} />
                     <span style={{ width: '8px' }} />
                     <LabelledCheckbox checked={includePrerelease} onChange={setIncludePrerelease} disabled={initializing}>{t('Include prerelease')}</LabelledCheckbox>
                     {refreshButton}
@@ -975,8 +699,8 @@ export const App: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {listSourceSelect}
                     <LabelledCheckbox checked={includePrerelease} onChange={setIncludePrerelease} disabled={initializing}>{t('Include prerelease')}</LabelledCheckbox>
-                    <LabelledCheckbox checked={advisoryFilter.vulnerable} onChange={vulnerable => setAdvisoryFilter(prev => ({ ...prev, vulnerable }))} disabled={initializing}>{t('Vulnerable')}</LabelledCheckbox>
-                    <LabelledCheckbox checked={advisoryFilter.deprecated} onChange={deprecated => setAdvisoryFilter(prev => ({ ...prev, deprecated }))} disabled={initializing}>{t('Deprecated')}</LabelledCheckbox>
+                    <LabelledCheckbox checked={advisoryFilter.vulnerable} onChange={vulnerable => dispatch({ type: 'advisoryFilterChanged', filter: { vulnerable } })} disabled={initializing}>{t('Vulnerable')}</LabelledCheckbox>
+                    <LabelledCheckbox checked={advisoryFilter.deprecated} onChange={deprecated => dispatch({ type: 'advisoryFilterChanged', filter: { deprecated } })} disabled={initializing}>{t('Deprecated')}</LabelledCheckbox>
                     {refreshButton}
                 </div>
             </div>
@@ -1000,8 +724,10 @@ export const App: React.FC = () => {
                     onPackageSelect={selectPackageWithDetails}
                     getPackageIconUrl={getPackageIconUrl}
                     title={t('Top-level packages')}
+                    getNote={waitingForDetails}
                     getRowContext={packageRowContext}
                     isBlocked={updatesBlocked}
+                    isUnmapped={unmapped}
                 />
                 {filteredTransitive.length > 0 && (
                     <PackageList
@@ -1015,8 +741,9 @@ export const App: React.FC = () => {
                         onPackageSelect={selectPackageWithDetails}
                         getPackageIconUrl={getPackageIconUrl}
                         title={t('Transitive packages')}
+                        isUnmapped={unmapped}
                         collapsed={!transitiveShown}
-                        onToggleCollapsed={() => setTransitiveExpanded(expanded => !expanded)}
+                        onToggleCollapsed={() => dispatch({ type: 'transitiveToggled' })}
                         indexOffset={filteredPackages.length}
                         getNote={pkg => pkg.projects && t(pkg.projects.length === 1 ? 'Transitive, in {0} project' : 'Transitive, in {0} projects', pkg.projects.length)}
                     />
@@ -1032,6 +759,20 @@ export const App: React.FC = () => {
                             {t('Only referenced through other packages. Hover the version of a project below to see how it gets it.\nInstall it to reference it directly, e.g. to use a newer version.')}
                         </div>
                     )}
+                    {/* A vulnerable transitive package: update the package that brings it (#172) */}
+                    {selectedPackage.transitiveReferencedBy && (() => {
+                        const advisory = advisoryOf(selectedPackage);
+                        return advisory?.vulnerabilities?.length ? (
+                            <VulnerabilityFix
+                                selectedPackage={selectedPackage}
+                                advisory={advisory}
+                                projectPaths={(data.projects ?? []).map(project => project.path)}
+                                installedPackages={ensureArray(data.installedPackages)}
+                                onInstall={handleInstallPackage}
+                                disabled={initializing || loading}
+                            />
+                        ) : null;
+                    })()}
                     {centralNoteBlock(selectedPackage)}
                     <ProjectList
                         selectedPackage={selectedPackage}
@@ -1097,6 +838,11 @@ export const App: React.FC = () => {
                         {selectedUpdatesCount > 0 ? t('Update Selected ({0})', selectedUpdatesCount) : t('Update Selected')}
                     </Button>
                 </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                    {sizeButton('patch', count => count > 0 ? t('Update Patch ({0})', count) : t('Update Patch'))}
+                    {sizeButton('minor', count => count > 0 ? t('Update Minor ({0})', count) : t('Update Minor'))}
+                    {sizeButton('major', count => count > 0 ? t('Update All ({0})', count) : t('Update All'))}
+                </div>
                 {/* wraps as on Installed: a narrow editor or a long feed name moves Select all to the next line instead of past the edge */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
@@ -1109,14 +855,9 @@ export const App: React.FC = () => {
                             checked={getSelectAllState()}
                             onChange={handleSelectAllUpdates}
                             disabled={initializing || filteredUpdates.length === 0}
-                        />
-                        <label style={{
-                            fontSize: '13px',
-                            color: 'var(--vscode-foreground)',
-                            cursor: (initializing || filteredUpdates.length === 0) ? 'default' : 'pointer'
-                        }} onClick={() => !initializing && filteredUpdates.length > 0 && handleSelectAllUpdates(!getSelectAllState())}>
+                        >
                             {t('Select all')}
-                        </label>
+                        </Checkbox>
                     </div>
                 </div>
             </div>
@@ -1130,9 +871,12 @@ export const App: React.FC = () => {
                     includePrerelease={includePrerelease}
                     packages={filteredUpdates}
                     // Until the first data comes (Initializing...) the list is loading, not empty
-                    loading={loading || initializing}
+                    // ... and while the feeds are asked (#199): only they know the newer versions
+                    loading={loading || initializing || feedsPending > 0}
                     emptyMessage={t('No updates available')}
-                    loadingMessage={t('Checking for updates...')}
+                    loadingMessage={feedsPending > 0
+                        ? t(feedsPending === 1 ? 'Checking {0} package source...' : 'Checking {0} package sources...', feedsPending)
+                        : t('Checking for updates...')}
                     selectedIndex={selectedIndex}
                     selectedPackage={selectedPackage}
                     selectedItemRef={selectedItemRef}
@@ -1140,6 +884,7 @@ export const App: React.FC = () => {
                     getPackageIconUrl={getPackageIconUrl}
                     showUpdateInfo={true}
                     getVersionChangeText={getVersionChangeText}
+                    getUpdateSize={pkg => updateSizeOf(pkg, includePrerelease)}
                     title={t('Updates')}
                     getRowContext={packageRowContext}
                     isBlocked={updatesBlocked}
@@ -1221,8 +966,8 @@ export const App: React.FC = () => {
     // Load consolidate data when consolidate tab is accessed
     React.useEffect(() => {
         if (activeTab === 'consolidate' && shouldShowConsolidate && !consolidateLoaded && !consolidateLoading) {
-            setConsolidateLoading(true);
-            sendToBackend({
+            dispatch({ type: 'consolidateRequested' });
+            sendToNuGetBackend({
                 type: 'getConsolidatePackages',
                 payload: {
                     includePrerelease: includePrerelease
@@ -1335,14 +1080,9 @@ export const App: React.FC = () => {
                             checked={getSelectAllConsolidateState()}
                             onChange={handleSelectAllConsolidate}
                             disabled={initializing || consolidateLoading || filteredConsolidate.length === 0}
-                        />
-                        <label style={{
-                            fontSize: '13px',
-                            color: 'var(--vscode-foreground)',
-                            cursor: (initializing || consolidateLoading || filteredConsolidate.length === 0) ? 'default' : 'pointer'
-                        }} onClick={() => !initializing && !consolidateLoading && filteredConsolidate.length > 0 && handleSelectAllConsolidate(!getSelectAllConsolidateState())}>
+                        >
                             {t('Select all')}
-                        </label>
+                        </Checkbox>
                     </div>
                 </div>
             </div>
@@ -1395,10 +1135,11 @@ export const App: React.FC = () => {
         <SourcesView
             sources={managedSources}
             error={sourcesError}
-            onAdd={(name, url, location) => sendToBackend({ type: 'addSource', payload: { name, url, location } })}
-            onRemove={name => sendToBackend({ type: 'removeSource', payload: { name } })}
-            onSetEnabled={(name, enabled) => sendToBackend({ type: 'setSourceEnabled', payload: { name, enabled } })}
-            onPickFolder={() => sendToBackend({ type: 'pickSourceFolder' })}
+            onAdd={(name, url, location) => sendToNuGetBackend({ type: 'addSource', payload: { name, url, location } })}
+            onRemove={name => sendToNuGetBackend({ type: 'removeSource', payload: { name } })}
+            onSetEnabled={(name, enabled) => sendToNuGetBackend({ type: 'setSourceEnabled', payload: { name, enabled } })}
+            onPickFolder={() => sendToNuGetBackend({ type: 'pickSourceFolder' })}
+            onMoveTokens={() => sendToNuGetBackend({ type: 'moveTokensToSecretStorage' })}
             pickedFolder={pickedFolder}
         />
     );
@@ -1406,7 +1147,7 @@ export const App: React.FC = () => {
     // Read the sources when the tab opens
     useEffect(() => {
         if (activeTab === 'sources' && data.manageSources) {
-            sendToBackend({ type: 'getSources' });
+            sendToNuGetBackend({ type: 'getSources' });
         }
     }, [activeTab, data.manageSources]);
 
@@ -1422,26 +1163,12 @@ export const App: React.FC = () => {
 
     return (
         <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-            <style>{`
-                /* The tab strip keeps its height (left aligned), the open tab fills the rest of the editor */
-                .nuget-panels { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-panels__tablist { display: flex; align-self: flex-start; flex: none; }
-                .nuget-panels .vscrui-panels__views { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; min-width: 0; }
-                .nuget-panels [role="tab"][aria-selected="true"] {
-                    border-bottom: 2px solid var(--vscode-focusBorder) !important;
-                }
-                .nuget-panels [role="tab"] {
-                    border-bottom: 2px solid transparent;
-                }
-                .nuget-panels .tabs button[aria-selected="true"] {
-                    border-bottom: 2px solid var(--vscode-focusBorder) !important;
-                }
-                .nuget-panels .tabs button {
-                    border-bottom: 2px solid transparent;
-                }
-            `}</style>
             <LoadingBar visible={shouldShowLoadingBar} />
+            {/* Installs, uninstalls, updates and consolidations, for screen readers: the loading bar alone says nothing (always there, so
+                a change is read out) */}
+            <div role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }}>
+                {announcement}
+            </div>
             {stale && (
                 <div role="status" style={{ padding: '4px 12px', fontSize: '12px', color: 'var(--vscode-descriptionForeground)' }}>
                     {t('Showing the last result while the lists are read again...')}
@@ -1454,16 +1181,24 @@ export const App: React.FC = () => {
                     color: 'var(--vscode-foreground)'
                 }}>
                     <span style={{ flex: 1 }}>{errorMessage}</span>
-                    <Button onClick={() => setErrorMessage(null)} appearance="secondary">{t('Dismiss')}</Button>
+                    <Button onClick={() => dispatch({ type: 'errorDismissed' })} appearance="secondary">{t('Dismiss')}</Button>
                 </div>
             )}
-            <Panels
-                className="nuget-panels"
-                tabs={tabs}
-                views={views}
-                activeTab={activeTab}
-                onTabChange={setActiveTab}
-            />
+            {(data.sourceProblems?.length ?? 0) > 0 && !initializing && (
+                // A feed that is down, slow or refusing: the lists may lack its versions and updates (an empty Updates is not "up to date")
+                <div role="alert" data-testid="source-problems" style={{
+                    display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', fontSize: '12px',
+                    background: 'var(--vscode-inputValidation-warningBackground)', border: '1px solid var(--vscode-inputValidation-warningBorder)',
+                    color: 'var(--vscode-foreground)'
+                }}>
+                    <span style={{ flex: 1 }}>
+                        {t('Some package sources could not be read; the lists may lack their versions and updates:')}{' '}
+                        {data.sourceProblems!.map(problem => `${problem.source} ${problem.problem}`).join('; ')}
+                    </span>
+                    <Button onClick={refresh} disabled={loading} appearance="secondary">{t('Refresh')}</Button>
+                </div>
+            )}
+            <TabPanels tabs={tabs} views={views} activeTab={activeTab} onTabChange={setActiveTab} />
         </div>
     );
 };

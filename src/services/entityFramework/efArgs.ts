@@ -154,7 +154,8 @@ export function efStartup(project: string, isExecutable: boolean, solutionStartu
         return process.platform === 'win32' || process.platform === 'darwin' ? forward.toLowerCase() : forward;
     };
     if (solutionStartup) {
-        return key(solutionStartup) === key(project) ? { needed: false } : { startupProject: solutionStartup, needed: false };
+        // The project itself as startup (a library with a design-time factory): picked in the form, the command line names none
+        return key(solutionStartup) === key(project) ? { startupProject: project, needed: false } : { startupProject: solutionStartup, needed: false };
     }
     return isExecutable ? { needed: false } : { needed: true };
 }

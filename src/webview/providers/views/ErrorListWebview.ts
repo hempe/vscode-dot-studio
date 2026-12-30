@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { getNonce } from './nonce';
 import { allScrollbarsCss } from './scrollbar';
+import { accessibilityCss } from './accessibilityCss';
 import { t, webviewL10n, webviewLanguage } from '../../../core/i18n';
 
 export class ErrorListWebview {
@@ -21,7 +22,7 @@ export class ErrorListWebview {
     <link href="${codiconsCss}" rel="stylesheet">
     <style>
         ${allScrollbarsCss()}
-        body { padding: 0; margin: 0; color: var(--vscode-foreground); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+        body { padding: 0; margin: 0; background: var(--vscode-panel-background); color: var(--vscode-foreground); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
         .toolbar { display: flex; gap: 4px; align-items: center; padding: 4px 8px; position: sticky; top: 0; background: var(--vscode-panel-background); z-index: 2; }
         .toolbar .search { flex: 1; max-width: 360px; margin-left: auto; }
         .toggle { display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border: 1px solid transparent; border-radius: 2px;
@@ -58,11 +59,12 @@ export class ErrorListWebview {
         .menu label { display: flex; gap: 6px; padding: 2px 10px; cursor: pointer; white-space: nowrap; }
         .menu label:hover { background: var(--vscode-menu-selectionBackground); color: var(--vscode-menu-selectionForeground); }
         .menu hr { border: none; border-top: 1px solid var(--vscode-menu-separatorBackground, var(--vscode-panel-border)); margin: 4px 0; }
-        .empty { padding: 12px; opacity: 0.8; }
+        .empty { padding: 12px; color: var(--vscode-descriptionForeground); }
+        ${accessibilityCss()}
     </style>
 </head>
 <body>
-    <div id="root"></div>
+    <main id="root"></main>
     <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

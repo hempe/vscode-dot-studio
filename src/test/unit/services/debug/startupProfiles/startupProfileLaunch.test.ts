@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -15,7 +16,7 @@ const env = {
     unloaded: [] as string[],
 };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         get workspaceFolders() { return [{ uri: { fsPath: env.workspacePath } }]; },
         getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }),
@@ -33,31 +34,32 @@ jest.mock('vscode', () => ({
             return true;
         },
     },
-}), { virtual: true });
-
-jest.mock('../../../../../services/debug/monoDebug', () => ({
-    ...jest.requireActual('../../../../../services/debug/monoDebug'),
-    ensureMonoDebugging: async () => env.monoOk,
 }));
-jest.mock('../../../../../services/build/buildConfiguration', () => ({
+
+vi.mock('../../../../../services/debug/monoDebug', async () => ({
+    ...(await vi.importActual<typeof import('../../../../../services/debug/monoDebug')>('../../../../../services/debug/monoDebug')),
+    ensureMonoDebugging: async () => env.monoOk
+}));
+vi.mock('../../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return 'Debug'; }, get activePlatform() { return 'Any CPU'; } },
 }));
-jest.mock('../../../../../services/build/dotnetTaskProvider', () => ({
+vi.mock('../../../../../services/build/dotnetTaskProvider', () => ({
     DOTNET_TASK_TYPE: 'shinobi-dotnet',
     createDotnetTask: (definition: any) => ({ definition }),
 }));
-jest.mock('../../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => env.solution },
 }));
-jest.mock('../../../../../services/solution/unloadedProjects', () => ({
+vi.mock('../../../../../services/solution/unloadedProjects', () => ({
     UnloadedProjects: { buildTarget: (solutionPath: string) => solutionPath, isUnloaded: (_solutionPath: string, projectPath: string) => env.unloaded.includes(projectPath) },
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-jest.mock('../../../../../services/debug/launch/targetFramework', () =>
-    require('../../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../../services/debug/launch/targetFramework', async () => (await import('../../../testSupport/targetPath')).withoutMsbuild(await vi.importActual<typeof import('../../../../../services/debug/launch/targetFramework')>('../../../../../services/debug/launch/targetFramework')));
 
 import { DebugConfigService } from '../../../../../services/debug/debugConfigService';
+import { startupState } from '../../../../../services/debug/startupState';
+import { hasStartupProfileConfiguration } from '../../../../../services/debug/launch/launchFiles';
 import { StartupChoice } from '../../../../../services/debug/startupProfiles/startupChoice';
 import { defaultStartupProject, refreshStartup, selectStartupProfile } from '../../../../../services/debug/startupProfiles/startProfile';
 import { parseJsonc } from '../../../../../core/jsonc';
@@ -173,8 +175,8 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
             args: ['build', 'Shop.sln', '--configuration', 'Debug', '/property:GenerateFullPaths=true', '/consoleloggerparameters:NoSummary;ForceNoAlign', '-property:EmitCompilerGeneratedFiles=true'],
             options: { env: { MSBUILDTERMINALLOGGER: 'off' } },
         })]);
-        expect(DebugConfigService.hasStartupProfileConfiguration()).toBe(true);
-        expect(DebugConfigService.getStartupProject()).toBeNull();
+        expect(hasStartupProfileConfiguration()).toBe(true);
+        expect(startupState.project()).toBeNull();
 
         // Once, not on every refresh
         await refreshStartup();
@@ -254,7 +256,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
         expect(text).toContain('// mine');
         expect(launchJson().compounds).toEqual([]);
         expect(launchJson().configurations).toEqual([{ ...single, launchSettingsProfile: 'https' }, expect.objectContaining({ name: 'Mine' })]);
-        expect(DebugConfigService.getStartupProject()).toBe(apiPath);
+        expect(startupState.project()).toBe(apiPath);
         expect(tasksJson().tasks[0].args[1]).toBe(path.join('Api', 'Api.csproj'));
     }, 60000);
 
@@ -266,7 +268,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
 
         expect(launchJson().compounds).toEqual([]);
         expect(launchJson().configurations.map((config: any) => config.name)).toEqual(['Startup']);
-        expect(DebugConfigService.getStartupProject()).toBe(apiPath);
+        expect(startupState.project()).toBe(apiPath);
         expect(StartupChoice.profileRef(solutionPath)).toEqual({ name: 'Both', source: 'shared' });
     }, 60000);
 
@@ -338,7 +340,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
             ['Single: Api', undefined], ['Both', '(current)'], ['Nothing', undefined],
         ]);
         expect(StartupChoice.activeProfileName(solutionPath)).toBeUndefined();
-        expect(DebugConfigService.getStartupProject()).toBe(apiPath);
+        expect(startupState.project()).toBe(apiPath);
         expect(launchJson().configurations[0].launchSettingsProfile).toBe('http');
     }, 60000);
     it('a profile that goes away when no startup project was set before it: the first project that can start becomes the startup project', async () => {
@@ -362,7 +364,7 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
 
         expect(launchJson().compounds).toEqual([]);
         expect(launchJson().configurations.map((config: any) => config.name)).toEqual(['Startup']);
-        expect(DebugConfigService.getStartupProject()).toBe(apiPath);
+        expect(startupState.project()).toBe(apiPath);
         expect(env.messages).toEqual([expect.stringContaining('F5 starts Api, the first project of the solution that can be started')]);
     }, 60000);
 
@@ -388,5 +390,31 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
         env.unloaded = [at('Gone')];
         expect(defaultStartupProject(solution)).toBe(at('Worker'));
         expect(defaultStartupProject({ ...solution, configurationProjects: [{ path: 'Lib/Lib.csproj' }] })).toBeUndefined();
+    });
+
+    it('finds the startable projects of a big solution without comparing every project with every other one', () => {
+        // 500 libraries: each project was looked up by normalizing every project path (250,000 normalizations, 17 s of the
+        // extension host while a 500-project solution opened, since the status bar asks after every project change)
+        const names = Array.from({ length: 500 }, (_, i) => `Lib${i}`);
+        const at = (name: string) => path.join(env.workspacePath, name, `${name}.csproj`);
+        type Startable = { isExecutable: boolean; isTestProject: boolean };
+        // Counts the entries read from the project map
+        let read = 0;
+        class CountingMap extends Map<string, Startable> {
+            override *[Symbol.iterator](): MapIterator<[string, Startable]> {
+                for (const entry of super[Symbol.iterator]()) { read++; yield entry; }
+            }
+            override entries(): MapIterator<[string, Startable]> {
+                return this[Symbol.iterator]();
+            }
+        }
+        const solution = {
+            solutionPath,
+            configurationProjects: [...names, 'App'].map(name => ({ path: `${name}/${name}.csproj` })),
+            projects: new CountingMap([...names.map(name => [at(name), { isExecutable: false, isTestProject: false }] as const), [at('App'), { isExecutable: true, isTestProject: false }] as const]),
+        };
+        env.unloaded = [];
+        expect(defaultStartupProject(solution)).toBe(at('App'));
+        expect(read).toBeLessThan(5 * 501);
     });
 });

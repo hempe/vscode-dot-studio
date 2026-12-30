@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The company's business package: Company.Dal (and with it EntityFramework) comes with it -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <Version>2.1.0</Version>
+    <NoWarn>$(NoWarn);NU1901;NU1902;NU1903</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Company.Dal/Company.Dal.csproj" />
+  </ItemGroup>
+
+</Project>

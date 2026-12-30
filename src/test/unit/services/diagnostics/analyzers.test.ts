@@ -46,7 +46,7 @@ describe('analyzers', () => {
             write('System.Text.Json.SourceGeneration/System.Text.Json.SourceGeneration.JsonSourceGenerator/Models/Context.g.cs');
         });
 
-        afterEach(() => fs.rmSync(generatedDir, { recursive: true, force: true }));
+        afterEach(() => { fs.rmSync(generatedDir, { recursive: true, force: true }); });
 
         it('lists the analyzers, with generators that only show up through their output (Razor)', () => {
             const { analyzers } = parseAnalyzerQuery(msbuildOutput, '/repo/Web');

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AzureError, AzureHttp } from '../../../../../services/build/publish/azureArm';
 import { deployZip, zipDeployRequest } from '../../../../../services/build/publish/kuduDeploy';
 
@@ -19,10 +20,10 @@ function fakeKudu(answers: Answer[]) {
 }
 
 const zip = Buffer.from('PK zip');
-const sleep = jest.fn(async () => undefined);
+const sleep = vi.fn(async () => undefined);
 
 describe('Kudu zip deploy', () => {
-    beforeEach(() => sleep.mockClear());
+    beforeEach(() => { sleep.mockClear(); });
 
     it('builds the request: POST the zip to /api/zipdeploy?isAsync=true with the bearer token', () => {
         expect(zipDeployRequest('https://shop.scm.azurewebsites.net', 'TOKEN', zip)).toEqual({

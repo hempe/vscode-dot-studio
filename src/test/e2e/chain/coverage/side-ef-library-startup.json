@@ -1,0 +1,21 @@
+{
+  "ef-library-startup:the fixture and dotnet-ef restore": "step:S-ef-library-startup.1/the-fixture-and-dotnet-ef-restore-6kjh",
+  "ef-library-startup:the Startup configuration names Shop.Data": "step:S-ef-library-startup.2/the-startup-configuration-names-shop-data-1nk2",
+  "ef-library-startup:(the form ${title}: ${project} opens)": [
+    "step:S-ef-library-startup.3/the-form-title-project-opens-g68q",
+    "step:S-ef-library-startup.4/the-form-title-project-opens-g68q",
+    "step:S-ef-library-startup.5/the-form-title-project-opens-g68q"
+  ],
+  "ef-library-startup:the form starts with Shop.Data as startup project": "step:S-ef-library-startup.3/the-form-starts-with-shop-data-as-startup-1n1p",
+  "ef-library-startup:the DbContext of the library is listed": "step:S-ef-library-startup.3/the-dbcontext-of-the-library-is-listed-t38j",
+  "ef-library-startup:the command line has no --startup-project (dotnet ef starts the library itself)": "step:S-ef-library-startup.3/the-command-line-has-no-startup-project-dotnet-1tun",
+  "ef-library-startup:Run closes the form (no \"cannot start\")": "step:S-ef-library-startup.3/run-closes-the-form-no-cannot-start-1bwh",
+  "ef-library-startup:the migration files appear in Shop.Data": "step:S-ef-library-startup.3/the-migration-files-appear-in-shop-data-1kni",
+  "ef-library-startup:the form keeps Shop.Data as startup project": "step:S-ef-library-startup.4/the-form-keeps-shop-data-as-startup-project-1a2u",
+  "ef-library-startup:Run creates the database of the design-time factory (factory.db)": "step:S-ef-library-startup.4/run-creates-the-database-of-the-design-time-bmwf",
+  "ef-library-startup:with the migration applied (dotnet ef migrations list)": "step:S-ef-library-startup.4/with-the-migration-applied-dotnet-ef-migrations-list-8ed0",
+  "ef-library-startup:the form starts with Shop.Data as startup project#2": "step:S-ef-library-startup.5/the-form-starts-with-shop-data-as-startup-1pzp",
+  "ef-library-startup:the command line passes the library as --startup-project": "step:S-ef-library-startup.5/the-command-line-passes-the-library-as-startup-1na7",
+  "ef-library-startup:Cancel closes the form": "step:S-ef-library-startup.5/cancel-closes-the-form-1yc7",
+  "ef-library-startup:no migration in Shop.Web": "step:S-ef-library-startup.5/no-migration-in-shop-web-v4a7"
+}

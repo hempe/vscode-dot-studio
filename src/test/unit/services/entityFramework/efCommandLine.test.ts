@@ -1,5 +1,5 @@
-import { commandLine, efCoreArgs, ef6Args, Ef6Invocation } from '../../../../services/entityFramework/efCommandLine';
-import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
+import { commandLine, connectionInArgs, efCoreArgs, ef6Args, Ef6Invocation, maskConnectionSecrets, maskedCommandLine } from '../../../../services/entityFramework/efCommandLine';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
 const core = (values: Partial<EfFormValues>): EfFormValues => ({ ...EMPTY_VALUES, project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj', ...values });
 const target = ['--project', '/w/Data/Data.csproj', '--startup-project', '/w/Web/Web.csproj'];
@@ -50,6 +50,12 @@ describe('EF Core command lines (dotnet ef)', () => {
         expect(efCoreArgs('optimizeDbContext', core({ outputDir: 'Compiled', namespace: 'Shop.Compiled' }), {}))
             .toEqual(['ef', 'dbcontext', 'optimize', '--output-dir', 'Compiled', '--namespace', 'Shop.Compiled', ...target]);
         expect(efCoreArgs('dropDatabase', core({}), {})).toEqual(['ef', 'database', 'drop', '--force', ...target]);
+    });
+
+    it('Check Pending Model Changes and DbContext Info (#175): no connection string, the context when picked', () => {
+        expect(efCoreArgs('checkPendingModelChanges', core({ connection: 'Data Source=x.db' }), {})).toEqual(['ef', 'migrations', 'has-pending-model-changes', ...target]);
+        expect(efCoreArgs('dbContextInfo', core({ context: 'ShopContext' }), { framework: 'net10.0' }))
+            .toEqual(['ef', 'dbcontext', 'info', ...target, '--context', 'ShopContext', '--framework', 'net10.0']);
     });
 
     it('a Windows drive letter is upper case (dotnet ef compares paths)', () => {
@@ -125,5 +131,56 @@ describe('commandLine: the command as the form shows it, to copy into a terminal
         expect(commandLine('C:\\Users\\A B\\.nuget\\packages\\entityframework\\6.5.1\\tools\\net45\\any\\ef6.exe', ['migrations', 'list'], 'win32'))
             .toBe("& 'C:\\Users\\A B\\.nuget\\packages\\entityframework\\6.5.1\\tools\\net45\\any\\ef6.exe' migrations list");
         expect(commandLine('dotnet', ['a', '', 'x,y', '@file', '-p:A=B'], 'win32')).toBe("dotnet a '' 'x,y' '@file' -p:A=B");
+        // PowerShell also ends a single-quoted string at a typographic quote (\u2018 \u2019 \u201A \u201B): doubled like '
+        expect(commandLine('dotnet', ['--context', 'x\u2019; calc; \u2018'], 'win32')).toBe("dotnet --context 'x\u2019\u2019; calc; \u2018\u2018'");
+    });
+});
+
+describe('maskConnectionSecrets: a connection string as the task terminal shows it, without its secrets', () => {
+    it('masks Password, Pwd, AccountKey, SharedAccessKey, SharedAccessSignature and Token values, any case, spaces around =', () => {
+        expect(maskConnectionSecrets('Server=.;Database=Shop;User ID=sa;Password=S3cret!;TrustServerCertificate=True'))
+            .toBe('Server=.;Database=Shop;User ID=sa;Password=***;TrustServerCertificate=True');
+        expect(maskConnectionSecrets('Host=db;Username=app;pwd = hunter2')).toBe('Host=db;Username=app;pwd = ***');
+        expect(maskConnectionSecrets('DefaultEndpointsProtocol=https;AccountName=shop;AccountKey=abc+/def==;EndpointSuffix=core.windows.net'))
+            .toBe('DefaultEndpointsProtocol=https;AccountName=shop;AccountKey=***;EndpointSuffix=core.windows.net');
+        expect(maskConnectionSecrets('Endpoint=sb://x.servicebus.windows.net/;SharedAccessKeyName=Root;SharedAccessKey=k3y='))
+            .toBe('Endpoint=sb://x.servicebus.windows.net/;SharedAccessKeyName=Root;SharedAccessKey=***');
+        expect(maskConnectionSecrets('BlobEndpoint=https://a.blob.core.windows.net;SharedAccessSignature=sv=2022&sig=abc'))
+            .toBe('BlobEndpoint=https://a.blob.core.windows.net;SharedAccessSignature=***');
+        expect(maskConnectionSecrets('Server=x;TOKEN=eyJabc;Access Token=t0k')).toBe('Server=x;TOKEN=***;Access Token=***');
+    });
+
+    it('a quoted value with ; inside is masked whole', () => {
+        expect(maskConnectionSecrets('Server=.;Password="a;b""c";Database=Shop')).toBe('Server=.;Password=***;Database=Shop');
+        expect(maskConnectionSecrets("Server=.;Password='a;b';Database=Shop")).toBe('Server=.;Password=***;Database=Shop');
+    });
+
+    it('the password in a URL (user:password@host)', () => {
+        expect(maskConnectionSecrets('postgres://app:p%40ss@db:5432/shop')).toBe('postgres://app:***@db:5432/shop');
+        expect(maskConnectionSecrets('Server=mongodb://u:pw@h/;Database=x')).toBe('Server=mongodb://u:***@h/;Database=x');
+    });
+
+    it('keeps a connection string without secrets as it is', () => {
+        expect(maskConnectionSecrets('Data Source=shop.db')).toBe('Data Source=shop.db');
+        expect(maskConnectionSecrets('Server=(localdb)\\mssqllocaldb;Database=Shop;Trusted_Connection=True;PasswordPolicy=x'))
+            .toBe('Server=(localdb)\\mssqllocaldb;Database=Shop;Trusted_Connection=True;PasswordPolicy=x');
+    });
+});
+
+describe('connectionInArgs and maskedCommandLine: the line the task shows instead of VS Code\'s echo', () => {
+    it('finds --connection (EF Core) and --connection-string (EF6)', () => {
+        expect(connectionInArgs(['ef', 'database', 'update', '--connection', 'Server=.;Password=x'])).toBe(true);
+        expect(connectionInArgs(['exec', 'ef6.dll', '--connection-string', 'Server=.', '--connection-provider', 'System.Data.SqlClient'])).toBe(true);
+        expect(connectionInArgs(['ef', 'migrations', 'add', 'X'])).toBe(false);
+        expect(connectionInArgs(['ef', 'migrations', 'add', '--connection'])).toBe(false);
+    });
+
+    it('the command line with the connection string\'s secrets masked, quoted for the platform', () => {
+        expect(maskedCommandLine('dotnet', ['ef', 'database', 'update', '--connection', 'Server=.;Password=S3cret', '--project', '/w/Data.csproj'], 'linux'))
+            .toBe("dotnet ef database update --connection 'Server=.;Password=***' --project /w/Data.csproj");
+        expect(maskedCommandLine('dotnet', ['ef', 'migrations', 'list', '--connection', 'Server=.;Pwd=S3cret'], 'win32'))
+            .toBe("dotnet ef migrations list --connection 'Server=.;Pwd=***'");
+        expect(maskedCommandLine('dotnet', ['exec', 'ef6.dll', '--connection-string', 'Server=.;Password=S3cret'], 'linux'))
+            .toBe("dotnet exec ef6.dll --connection-string 'Server=.;Password=***'");
     });
 });

@@ -6,6 +6,7 @@ import { SolutionXFileParser } from '../parsers/solutionXFileParser';
 import { SolutionFileParser } from '../parsers/solutionFileParser';
 import { logger } from '../core/logger';
 import { sln } from '../core/utils';
+import { slnxEditor } from './SlnxEditor';
 
 const log = logger('SolutionXFileHandler');
 
@@ -17,6 +18,7 @@ const log = logger('SolutionXFileHandler');
  */
 export class SolutionXFileHandler implements ISolutionFileHandler {
     public readonly fileType = '.slnx' as const;
+    public readonly editor = slnxEditor;
 
     constructor(public readonly filePath: string) {
         if (sln(filePath) !== '.slnx') {
@@ -56,5 +58,9 @@ export class SolutionXFileHandler implements ISolutionFileHandler {
             log.error(`Error parsing .slnx file: ${this.filePath}`, error);
             throw error;
         }
+    }
+
+    missingHeader(): boolean {
+        return false;
     }
 }

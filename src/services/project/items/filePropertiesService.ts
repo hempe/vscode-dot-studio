@@ -77,6 +77,9 @@ export function primaryItemType(types: Iterable<string>): string | undefined {
 export async function evaluateFile(projectPath: string, file: string, configuration: string | undefined, run: RunMsbuildArgs = runDotnetMsbuild): Promise<FileEvaluation | undefined> {
     const args = [
         `-getItem:${[...ITEM_TYPES, AVAILABLE_ITEM_NAME].join(',')}`, '-getProperty:TargetFramework,TargetFrameworks',
+        // WPF declares its Build Actions (Page, Resource, ...) only for Visual Studio (Microsoft.WinFX.targets); an evaluation without
+        // targets, so nothing else of Visual Studio's build changes
+        '-p:BuildingInsideVisualStudio=true',
         ...(configuration ? [`-p:Configuration=${configuration}`] : []),
     ];
     try {
@@ -161,7 +164,9 @@ export class FilePropertiesService {
             }
             // An unsaved project file: what it declares is newer than what MSBuild read from the disk
             const outdated = this.io.isDirty(this.projectPath);
-            const value = declared && (outdated || !evaluatedMetadata) ? declared.value : evaluatedMetadata?.[definition.name] ?? declared?.value ?? '';
+            // A conditioned declaration MSBuild left out (its condition is false for the configuration or the first framework) is not the value
+            const value = declared && (outdated || !evaluatedMetadata) ? declared.value
+                : evaluatedMetadata?.[definition.name] ?? (declared && !declared.conditioned ? declared.value : '');
             return {
                 name: definition.name,
                 value,

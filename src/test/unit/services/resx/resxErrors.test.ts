@@ -1,12 +1,13 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as path from 'path';
 
 const translated = new Map<string, string>();
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     l10n: {
         t: (message: string, ...args: string[]) => (translated.get(message) ?? message).replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)]),
     },
-}), { virtual: true });
+}));
 
 import { ResxError, ResxProblem, parseResx } from '../../../../services/resx/resxDocument';
 import { resxErrorReason } from '../../../../services/resx/resxErrors';
@@ -16,7 +17,7 @@ describe('resxErrorReason', () => {
     const bundle = (name: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../../l10n', name), 'utf8')) as Record<string, string>;
     const english = bundle('bundle.l10n.json');
     const chinese = bundle('bundle.l10n.zh-cn.json');
-    afterEach(() => translated.clear());
+    afterEach(() => { translated.clear(); });
 
     const problems: ResxProblem[] = [
         { code: 'missing', marker: '-->', line: 2, column: 7 },
@@ -42,13 +43,13 @@ describe('resxErrorReason', () => {
         expect(texts[10]).toBe('No resource named Nope.');
     });
 
-    it('every sentence is in both bundles: the Chinese one is shown in Chinese', () => {
+    it('every sentence is in both bundles: the Chinese one is shown in Chinese', async () => {
         const keys: string[] = [];
         translated.clear();
         for (const problem of problems) {
-            const spy = jest.spyOn(require('vscode').l10n, 't');
+            const spy = vi.spyOn((await import('vscode')).l10n, 't');
             resxErrorReason(new ResxError(problem));
-            keys.push(spy.mock.calls[0][0] as string);
+            keys.push(spy.mock.calls[0][0] as unknown as string);
             spy.mockRestore();
         }
         for (const key of keys) {

@@ -1,4 +1,4 @@
-import { EMPTY_VALUES, EfFormCommand, EfFormValues, EfTool, INITIAL } from '../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormCommand, EfFormValues, EfTool, INITIAL } from '../../types/efForm';
 
 // What the Entity Framework form starts with and what it keeps for next time (workspace state, per solution). The connection
 // string is kept apart, in VS Code's secret storage (it can hold a password).
@@ -28,6 +28,8 @@ export const REMEMBERED_FIELDS: Readonly<Record<EfFormCommand, readonly (keyof E
     bundleMigrations: ['runtime', 'selfContained', 'output'],
     optimizeDbContext: ['outputDir', 'namespace'],
     dropDatabase: [],
+    checkPendingModelChanges: [],
+    dbContextInfo: [],
 };
 
 export const contextKey = (tool: EfTool, project: string) => `${tool}|${project}`;

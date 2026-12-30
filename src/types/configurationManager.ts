@@ -1,3 +1,5 @@
+import { MessageSchema, is } from './messageSchema';
+
 export interface ConfigurationManagerProject {
     path: string;
     name: string;
@@ -40,3 +42,24 @@ export type ConfigurationManagerRequest =
 export type ConfigurationManagerMessage =
     | { type: 'state'; state: ConfigurationManagerState }
     | { type: 'error'; message: string };
+
+const mapping = is.object<{ configuration: string; platform: string; build: boolean }>({ configuration: is.string, platform: is.string, build: is.boolean });
+
+/** The tab's requests as `ConfigurationManagerPanel` checks them where they arrive (see messageSchema.ts) */
+export const configurationManagerRequests: MessageSchema<ConfigurationManagerRequest> = {
+    ready: {},
+    setActive: { configuration: is.string, platform: is.string },
+    setMapping: { project: is.string, configuration: is.string, platform: is.string, mapping },
+    addConfiguration: { name: is.string, copyFrom: is.optional(is.string), createProjectConfigurations: is.optional(is.boolean) },
+    renameConfiguration: { from: is.string, to: is.string },
+    removeConfiguration: { name: is.string },
+    addPlatform: { name: is.string, copyFrom: is.optional(is.string), createProjectPlatforms: is.optional(is.boolean) },
+    renamePlatform: { from: is.string, to: is.string },
+    removePlatform: { name: is.string },
+    addProjectConfiguration: { project: is.string, name: is.string, copyFrom: is.optional(is.string), createSolutionConfigurations: is.boolean, configuration: is.string, platform: is.string },
+    addProjectPlatform: { project: is.string, name: is.string, copyFrom: is.optional(is.string), createSolutionPlatforms: is.boolean, configuration: is.string, platform: is.string },
+    renameProjectConfiguration: { project: is.string, from: is.string, to: is.string },
+    renameProjectPlatform: { project: is.string, from: is.string, to: is.string },
+    removeProjectConfiguration: { project: is.string, name: is.string },
+    removeProjectPlatform: { project: is.string, name: is.string },
+};

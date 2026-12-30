@@ -3,11 +3,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { DebugConfigService, ProfileProjectLaunch } from '../debugConfigService';
+import { hasStartupProfileConfiguration, removeStartupProfileConfiguration } from '../launch/launchFiles';
 import { SolutionService } from '../../solution/solutionService';
 import { UnloadedProjects } from '../../solution/unloadedProjects';
 import { StartupProfile } from './slnLaunch';
 import { ActiveProfileRef, ProfileFile, ProfileSource, readStartupProfiles, StartupChoice } from './startupChoice';
 import { t } from '../../../core/i18n';
+import { startupState } from '../startupState';
 
 const log = logger('StartupProfiles');
 
@@ -110,13 +112,17 @@ export function defaultStartupProject(solution: StartableProjects): string | und
 /** The projects that can be started (not a library, a test project or an unloaded project), in the solution file's order */
 export function startableProjects(solution: StartableProjects): string[] {
     const solutionDir = path.dirname(solution.solutionPath);
-    const same = (a: string, b: string) => process.platform === 'win32' || process.platform === 'darwin'
-        ? path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase()
-        : path.normalize(a) === path.normalize(b);
+    const key = (p: string) => process.platform === 'win32' || process.platform === 'darwin' ? path.normalize(p).toLowerCase() : path.normalize(p);
+    // One lookup table, not every project compared with every other one (a 500-project solution: 250,000 comparisons per call)
+    const byKey = new Map<string, { readonly isExecutable: boolean; readonly isTestProject: boolean }>();
+    for (const [candidate, project] of solution.projects) {
+        const k = key(candidate);
+        if (!byKey.has(k)) byKey.set(k, project);
+    }
     const startable: string[] = [];
     for (const entry of solution.configurationProjects) {
         const projectPath = path.resolve(solutionDir, entry.path);
-        const project = [...solution.projects].find(([candidate]) => same(candidate, projectPath))?.[1];
+        const project = byKey.get(key(projectPath));
         if (project?.isExecutable && !project.isTestProject && !UnloadedProjects.isUnloaded(solution.solutionPath, projectPath)) {
             startable.push(projectPath);
         }
@@ -167,7 +173,7 @@ async function doRefreshStartup(): Promise<void> {
         await writeProfileStartup(resolved.profile, solutionPath);
         return;
     }
-    if (DebugConfigService.hasStartupProfileConfiguration()) {
+    if (hasStartupProfileConfiguration()) {
         // Back to the single startup project (chosen, or the profile or its file is gone)
         const single = solutionPath ? StartupChoice.rememberedSingle(solutionPath) : undefined;
         if (single && fs.existsSync(single.projectPath)) {
@@ -182,7 +188,7 @@ async function doRefreshStartup(): Promise<void> {
             log.info(message);
             void vscode.window.showInformationMessage(message);
         } else {
-            DebugConfigService.removeStartupProfileConfiguration();
+            removeStartupProfileConfiguration();
             const message = t('The startup profile is no longer used and the solution has no project that can be started: F5 has nothing to start.');
             log.info(message);
             void vscode.window.showInformationMessage(message);
@@ -197,6 +203,7 @@ let refreshing: Promise<void> = Promise.resolve();
 /**
  * Brings the "Startup" entry of launch.json in line with the active startup choice: the single startup project's
  * configuration, or the active profile's compound. Refreshes run one after the other, they write the same files.
+ * The rewrite of `startupState.invalidate` (set at activation); the features call that, not this.
  */
 export function refreshStartup(): Promise<void> {
     refreshing = refreshing.then(doRefreshStartup, doRefreshStartup);
@@ -210,16 +217,14 @@ export async function startupProfilesChanged(filePath: string): Promise<boolean>
         return false;
     }
     StartupChoice.updateContext(solutionPath);
-    await refreshStartup();
+    await startupState.invalidate('startup profiles');
     return true;
 }
 
 /** The startup project before a profile replaces it, to come back to with "Single: ..." */
 export function currentSingle() {
-    const projectPath = DebugConfigService.getStartupProject();
-    return projectPath
-        ? { projectPath, framework: DebugConfigService.getActiveFramework() ?? undefined, launchProfile: DebugConfigService.getStartupLaunchProfile() }
-        : undefined;
+    const { projectPath, framework, launchProfile } = startupState.snapshot;
+    return projectPath ? { projectPath, framework: framework ?? undefined, launchProfile } : undefined;
 }
 
 /** "Select Startup Profile...": the single startup project or one of the solution's multi-project launch profiles */
@@ -239,7 +244,7 @@ export async function selectStartupProfile(): Promise<void> {
     const resolved = StartupChoice.resolve(solutionPath);
     const active = resolved.kind === 'profile' ? { name: resolved.profile.name, source: resolved.source }
         : resolved.kind === 'unreadable' ? resolved.ref : undefined;
-    const singleProject = DebugConfigService.getStartupProject() ?? StartupChoice.rememberedSingle(solutionPath)?.projectPath;
+    const singleProject = startupState.project() ?? StartupChoice.rememberedSingle(solutionPath)?.projectPath;
     const items = startupPickItems(singleProject, files, active);
     if (items.length === 0) {
         vscode.window.showInformationMessage(t('There is no startup project and no startup profile yet.'));

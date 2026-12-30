@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,7 +17,7 @@ describe('copyExistingItems', () => {
         fs.mkdirSync(target, { recursive: true });
     });
 
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     const write = (file: string, content: string) => {
         fs.writeFileSync(file, content);
@@ -58,7 +59,7 @@ describe('copyExistingItems', () => {
 
     it('leaves files that are already in the folder alone', async () => {
         const existing = write(path.join(target, 'Customer.cs'), 'same');
-        const confirm = jest.fn();
+        const confirm = vi.fn();
 
         const added = await copyExistingItems([existing], target, confirm);
 

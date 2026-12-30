@@ -4,9 +4,11 @@ import * as path from 'path';
 import { sln } from '../../core/utils';
 import { shouldSkipDirectory } from '../../core/constants';
 import { t } from '../../core/i18n';
+import { logger } from '../../core/logger';
 import { takePendingOpen } from './pendingOpen';
 import { findProjectFiles } from './tempSolution';
 import { isSolutionFilter } from './solutionFilter';
+import { upperCaseDrive } from '../../core/windowsPath';
 
 /** What the Solution Explorer opens: a solution file, or a temporary solution with these projects */
 export type DiscoveredSolution =
@@ -14,15 +16,25 @@ export type DiscoveredSolution =
     | { kind: 'temporary'; key: string; name: string; projects: string[] };
 
 const SELECTED_KEY = 'shinobi.solution.selected';
+const log = logger('SolutionDiscovery');
 
 export class SolutionDiscovery {
     private static state: vscode.Memento | undefined;
     private static globalState: vscode.Memento | undefined;
+    /**
+     * The solutions offered when the pick was closed without a choice (#212): not asked again for the same ones in this window (each
+     * tree refresh discovers again), only when the solution files change or with Open Solution...
+     */
+    private static dismissed: string | undefined;
+    /** The pick open now: the solutions offered and its answer */
+    private static asking: { offered: string; answer: Promise<string | null> } | undefined;
 
     /** Workspace state, where the chosen solution is remembered; global state, where a file opened without a folder waits for its window */
     static initialize(state: vscode.Memento, globalState?: vscode.Memento): void {
         this.state = state;
         this.globalState = globalState;
+        this.dismissed = undefined;
+        this.asking = undefined;
     }
 
     /**
@@ -121,7 +133,7 @@ export class SolutionDiscovery {
     static async selectSolution(availableSolutions: string[]): Promise<string | null> {
         const items = availableSolutions.map(solutionPath => ({
             label: path.basename(solutionPath),
-            description: path.dirname(solutionPath),
+            description: upperCaseDrive(path.dirname(solutionPath)),
             solutionPath
         }));
 
@@ -135,7 +147,8 @@ export class SolutionDiscovery {
 
     /**
      * The solution to open: the one chosen before (from several, or with Open Solution...) while it exists, else the solutions directly
-     * in the opened folders (all folders of a multi-root workspace): one opens, several are asked for once and remembered. Solutions in
+     * in the opened folders (all folders of a multi-root workspace): one opens, several are asked for once and remembered (the pick closed
+     * without a choice: not asked again until the solution files change, #212). Solutions in
      * subfolders do not count (#142); `onNone` runs when no folder has one directly in it.
      */
     static async discoverAndSelectSolution(workspaceRoots: string | readonly string[], onNone: () => void = () => undefined): Promise<string | null> {
@@ -152,9 +165,34 @@ export class SolutionDiscovery {
         if (found.length === 1) {
             return found[0];
         }
+        const offered = found.join('\n');
+        if (offered === this.dismissed) {
+            return null;
+        }
+        // Asked already, the pick still open (a second refresh of the tree meanwhile): its answer, not a second pick that would come up
+        // again after the first one was closed (Windows CI, run 51750909277)
+        if (this.asking?.offered === offered) {
+            return this.asking.answer;
+        }
+        log.info(`Several solutions, asking which one: ${found.join(', ')} (closed before: ${this.dismissed?.split('\n').join(', ') ?? 'none'})`);
+        const answer = this.ask(found, offered);
+        this.asking = { offered, answer };
+        try {
+            return await answer;
+        } finally {
+            if (this.asking?.answer === answer) {
+                this.asking = undefined;
+            }
+        }
+    }
+
+    private static async ask(found: string[], offered: string): Promise<string | null> {
         const selected = await this.selectSolution(found);
         if (selected) {
             await this.remember(selected);
+        } else {
+            log.info('The pick of the solution was closed without a choice: not asked again for the same solutions');
+            this.dismissed = offered;
         }
         return selected;
     }

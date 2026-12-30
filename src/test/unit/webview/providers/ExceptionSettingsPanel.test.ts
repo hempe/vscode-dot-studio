@@ -4,19 +4,19 @@ type Listener = (value: any) => any;
 
 interface FakePanel {
     posted: any[];
-    reveal: jest.Mock;
+    reveal: Mock;
     receive(request: unknown): Promise<void>;
     dispose(): void;
 }
 const mockPanels: FakePanel[] = [];
 const mockExtensions = new Set<string>();
-const mockWarning = jest.fn();
-const mockInformation = jest.fn();
-const mockStatus = jest.fn();
-const mockExecute = jest.fn();
+const mockWarning = vi.fn();
+const mockInformation = vi.fn();
+const mockStatus = vi.fn();
+const mockExecute = vi.fn();
 const mockStop: { stopped?: { type: string; breakMode?: string }; listeners: Listener[] } = { listeners: [] };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
         event = (listener: (value: T) => void) => {
@@ -33,7 +33,7 @@ jest.mock('vscode', () => {
                 const disposed: Listener[] = [];
                 const panel = {
                     posted: [] as any[],
-                    reveal: jest.fn(),
+                    reveal: vi.fn(),
                     webview: {
                         html: '',
                         postMessage: async (message: unknown) => { panel.posted.push(message); return true; },
@@ -55,9 +55,9 @@ jest.mock('vscode', () => {
         ViewColumn: { Active: -1 },
         Uri: { joinPath: () => ({}) },
     };
-}, { virtual: true });
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({ TemplateWizardWebview: { getHtmlForWebview: () => '' } }));
-jest.mock('../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker', () => ({
+});
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({ PanelWebview: { getHtmlForWebview: () => '' } }));
+vi.mock('../../../../services/debug/exceptionSettings/exceptionBreakpointsTracker', () => ({
     ExceptionBreakpoints: {
         get stoppedException() { return mockStop.stopped; },
         onDidChangeStoppedException: (listener: Listener) => {
@@ -67,7 +67,12 @@ jest.mock('../../../../services/debug/exceptionSettings/exceptionBreakpointsTrac
     },
 }));
 
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import { ExceptionSettingsPanel } from '../../../../webview/providers/ExceptionSettingsPanel';
+
+/** What the loader hands the panel (features/loaders.ts) */
+const ctx = { extensionUri: {} } as never;
 import { ExceptionSettingsStore } from '../../../../services/debug/exceptionSettings/exceptionSettingsStore';
 import { breakWhenThrown, dontBreakOnType } from '../../../../services/debug/exceptionSettings/exceptionSettingsCommands';
 import { CLR_EXCEPTIONS } from '../../../../services/debug/exceptionSettings/exceptionCatalog';
@@ -89,7 +94,7 @@ const lastState = () => [...panel().posted].reverse().find(message => message.ty
 const settings = () => ExceptionSettingsStore.settings;
 
 function open() {
-    ExceptionSettingsPanel.show();
+    ExceptionSettingsPanel.show(ctx);
     return panel();
 }
 
@@ -99,7 +104,6 @@ beforeEach(() => {
     [mockWarning, mockInformation, mockStatus, mockExecute].forEach(mock => mock.mockReset());
     mockStop.stopped = undefined;
     ExceptionSettingsStore.init(new FakeMemento() as never);
-    ExceptionSettingsPanel.extensionUri = {} as never;
 });
 
 afterEach(() => {
@@ -122,7 +126,7 @@ describe('ExceptionSettingsPanel: the tab', () => {
     it('a second show reveals the same tab and sends its state again', async () => {
         const first = open();
         first.posted.length = 0;
-        ExceptionSettingsPanel.show();
+        ExceptionSettingsPanel.show(ctx);
         await flush();
         expect(mockPanels).toHaveLength(1);
         expect(first.reveal).toHaveBeenCalled();
@@ -183,7 +187,7 @@ describe('ExceptionSettingsPanel: the tab', () => {
 
     it('add refuses a name that is not a full type name, with an error the page shows', async () => {
         const tab = open();
-        const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await tab.receive({ type: 'add', name: 'not a type' });
         logged.mockRestore();
         expect(tab.posted).toContainEqual({ type: 'error', message: '"not a type" is not a full type name, such as System.InvalidOperationException.' });

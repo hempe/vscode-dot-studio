@@ -1,0 +1,18 @@
+{
+  "run-settings:the tests of A, B, C (net8.0) and MR are discovered": "step:6.40/discovered",
+  "run-settings:${project}: ${test} passed (${test === 'Param' ? 'the TestRunParameters parameter' : 'the environment variable'} reached it)": [
+    "step:6.41/param-passed",
+    "step:6.41/variable-passed"
+  ],
+  "run-settings:${project}: Sleeps passed": "step:6.41/sleeps-passed",
+  "run-settings:the two NUnit projects ran in parallel: both 3 s sleeps within 5.5 s, not 6": "step:6.41/parallel",
+  "run-settings:the run's output is read (the Test Results panel)": "step:6.41/output-read",
+  "run-settings:the run's output has no warning about the coverage collector": "step:6.41/no-coverage-warning",
+  "run-settings:${label}: the breakpoint is set": "step:6.42/breakpoint-set",
+  "run-settings:${label}: the debugger stops at the breakpoint (line ${line})": "step:6.42/stops-at-breakpoint",
+  "run-settings:${label}: the test passed after Continue": "step:6.42/passed",
+  "run-settings:without the file the tests still run (every test has a result)": "step:6.43/still-run",
+  "run-settings:without the file Param fails (no parameter)": "step:6.43/param-fails",
+  "run-settings:A: Sleeps still passed": "step:6.43/sleeps-passed",
+  "run-settings:the run's output says the file can't be read and runs without it": "step:6.43/says-cant-read"
+}

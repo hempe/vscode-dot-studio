@@ -1,5 +1,10 @@
-const mockHttpsGet = jest.fn();
-jest.mock('https', () => ({ ...jest.requireActual('https'), get: (...args: unknown[]) => mockHttpsGet(...args) }));
+const mockHttpsGet = vi.fn();
+vi.mock('https', async () => ({
+    ...(await vi.importActual<typeof import('https')>('https')),
+    get: (...args: unknown[]) => mockHttpsGet(...args)
+}));
+
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { EventEmitter } from 'events';
 import * as http from 'http';

@@ -16,20 +16,15 @@ export interface ToolsCatalogDeps {
     download(sourceUrl: string, id: string, version: string, token?: string): Promise<Buffer | undefined>;
     token(source: PackageSource): Promise<string | undefined>;
     restored(id: string, version: string): boolean;
+    /** The icon and README of a package version, from the source it was found on (`sourceName`, else the first that has it) only (#200) */
+    assets(id: string, version: string, sourceName?: string): Promise<{ icon: string | null; readme: string | null }>;
 }
 
-const FLAT = 'https://api.nuget.org/v3-flatcontainer';
-
-/** README and icon are read from nuget.org by package id only when nuget.org is a source (a private id is not sent there) */
-function withNuGetOrgLinks<T extends NuGetPackage>(row: T, nugetOrg: boolean): T & { readmeUrl?: string } {
-    if (!nugetOrg) {
-        return { ...row, iconUrl: undefined };
-    }
-    const base = `${FLAT}/${row.id.toLowerCase()}/${row.currentVersion.toLowerCase()}`;
-    return { ...row, readmeUrl: `${base}/readme`, iconUrl: `${base}/icon` };
+/** The icon and README of a row, from the source the package was found on: nuget.org gets no private package's id (#200) */
+async function withAssets<T extends NuGetPackage>(row: T, deps: ToolsCatalogDeps, sourceName?: string): Promise<T & { readmeUrl?: string }> {
+    const { icon, readme } = await deps.assets(row.id, row.currentVersion, sourceName).catch(() => ({ icon: null, readme: null }));
+    return { ...row, iconUrl: icon ?? undefined, readmeUrl: readme ?? undefined };
 }
-
-const usesNuGetOrg = (sources: readonly PackageSource[]) => sources.some(source => source.enabled && isNuGetOrgUrl(source.url));
 
 /** The installed tools (the repository's from `solutionDir` upwards, then the global ones); with `details`, their package details too */
 export async function readToolsState(solutionDir: string, repository: string, deps: ToolsCatalogDeps, details: boolean): Promise<DotnetToolsState> {
@@ -38,7 +33,6 @@ export async function readToolsState(solutionDir: string, repository: string, de
         deps.listGlobal(solutionDir).catch(() => []),
         deps.sources().catch(() => [] as PackageSource[]),
     ]);
-    const nugetOrg = usesNuGetOrg(sources);
     const tools = [...localToolsFromManifests(manifests), ...global];
     const installed = await Promise.all(tools.map(async (tool): Promise<ToolRow> => {
         const known = details ? await deps.details(tool.id).catch(() => null) : null;
@@ -51,7 +45,7 @@ export async function readToolsState(solutionDir: string, repository: string, de
             restored: tool.scope === 'global' || deps.restored(tool.id, tool.version),
             manifest: tool.manifest,
         };
-        return details ? withNuGetOrgLinks(row, nugetOrg) : row;
+        return details ? withAssets(row, deps) : row;
     }));
     return {
         repository,
@@ -68,9 +62,10 @@ export async function searchTools(query: string, source: string, deps: ToolsCata
         deps.search({ query, source: source || undefined, packageType: 'DotnetTool', take: 50 }),
         deps.sources().catch(() => [] as PackageSource[]),
     ]);
-    const nugetOrg = usesNuGetOrg(sources);
-    // Search results of nuget.org carry their own icon; README from nuget.org as for installed tools
-    return found.map(pkg => ({ ...pkg, readmeUrl: nugetOrg ? `${FLAT}/${pkg.id.toLowerCase()}/${pkg.currentVersion.toLowerCase()}/readme` : undefined }));
+    const fromNuGetOrg = (pkg: NuGetPackage) => sources.some(known => known.name === pkg.source && !known.isLocal && isNuGetOrgUrl(known.url));
+    // nuget.org's results get its icon and README addresses; another feed's keep the icon it gave and no README (the list does not wait
+    // for packages to download), and nuget.org is never given their ids (#200)
+    return Promise.all(found.map(pkg => fromNuGetOrg(pkg) ? withAssets(pkg, deps, pkg.source) : { ...pkg, readmeUrl: undefined }));
 }
 
 /** The commands of a tool version, from its package: first from the source it was found on, then the other enabled feeds */

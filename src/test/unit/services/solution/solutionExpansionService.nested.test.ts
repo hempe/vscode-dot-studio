@@ -1,7 +1,9 @@
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
 
 const state = new Map<string, unknown>();
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({}) } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({}) } }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';

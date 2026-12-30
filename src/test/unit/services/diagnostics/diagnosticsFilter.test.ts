@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({ ConfigurationTarget: { Global: 1, Workspace: 2 } }), { virtual: true });
+vi.mock('vscode', () => ({ ConfigurationTarget: { Global: 1, Workspace: 2 } }));
+
+import { describe, expect, it, vi } from "vitest";
 
 import { readSeverityFilter, toggleSeverity } from '../../../../services/diagnostics/diagnosticsFilter';
 

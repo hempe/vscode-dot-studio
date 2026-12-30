@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,7 +13,7 @@ describe('keepSolutionTextStyle (dotnet sln add/remove rewrite the whole file wi
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-textstyle-'));
         file = path.join(dir, 'App.sln');
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('puts back CRLF line ends and leaves out a BOM the file did not have', async () => {
         fs.writeFileSync(file, '\r\nMicrosoft Visual Studio Solution File\r\nGlobal\r\nEndGlobal\r\n');
@@ -64,7 +65,7 @@ describe('keepSolutionTextStyle (dotnet sln add/remove rewrite the whole file wi
     });
 
     it('runs the command when the file cannot be read before', async () => {
-        const run = jest.fn(async () => undefined);
+        const run = vi.fn(async () => undefined);
         await keepSolutionTextStyle(path.join(dir, 'missing.sln'), run);
         expect(run).toHaveBeenCalled();
     });

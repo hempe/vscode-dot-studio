@@ -1,0 +1,74 @@
+{
+  "debug-tests:${label}: the debugger stops (the debug toolbar with Continue, the paused line marked)": [
+    "step:6.21/stops",
+    "step:6.22/stops",
+    "step:6.23/stops",
+    "step:6.26/stops",
+    "step:6.27/stops",
+    "step:6.28/stops"
+  ],
+  "debug-tests:${label}: at the breakpoint's line ${line}": [
+    "step:6.21/at-line",
+    "step:6.22/at-line",
+    "step:6.23/at-line",
+    "step:6.26/at-line",
+    "step:6.27/at-line",
+    "step:6.28/at-line"
+  ],
+  "debug-tests:${label}: the call stack shows ${method}": [
+    "step:6.21/call-stack",
+    "step:6.22/call-stack",
+    "step:6.23/call-stack",
+    "step:6.26/call-stack",
+    "step:6.27/call-stack",
+    "step:6.28/call-stack"
+  ],
+  "debug-tests:${label}: the Variables view shows ${variable}": [
+    "step:6.21/variables",
+    "step:6.22/variables",
+    "step:6.23/variables",
+    "step:6.26/variables",
+    "step:6.27/variables",
+    "step:6.28/variables"
+  ],
+  "debug-tests:the refresh builds and discovers the test projects": "step:6.20/refresh-discovers",
+  "debug-tests:SumsTheLines (xUnit v3) and TenPercentFromTen (xUnit v2) are discovered": "step:6.20/discovered",
+  "debug-tests:MTP: the breakpoint is set (F9)": "step:6.21/breakpoint-set",
+  "debug-tests:MTP: the gutter has the test glyph of SumsTheLines": "step:6.21/test-glyph",
+  "debug-tests:MTP: the test glyph's right-click opens its menu": "step:6.21/glyph-menu",
+  "debug-tests:MTP: Continue ends the debug session": "step:6.21/continue-ends",
+  "debug-tests:MTP: SumsTheLines passed in the Testing view": "step:6.21/passed",
+  "debug-tests:VSTest: the breakpoint is set (F9)": "step:6.22/breakpoint-set",
+  "debug-tests:VSTest: Continue ends the debug session": "step:6.22/continue-ends",
+  "debug-tests:VSTest: both theory cases stopped at the breakpoint": "step:6.22/both-cases",
+  "debug-tests:VSTest: TenPercentFromTen passed in the Testing view": "step:6.22/passed",
+  "debug-tests:Solution Explorer: Continue ends the debug session": "step:6.23/continue-ends",
+  "debug-tests:Solution Explorer: NoDiscountBelowTen passed": "step:6.23/passed",
+  "debug-tests:Solution Explorer: FailsOnPurpose of the project failed": "step:6.23/fails-on-purpose",
+  "debug-tests:${label}: its tests have results": [
+    "step:6.24/only-mine",
+    "step:6.26/only-mine",
+    "step:6.27/only-mine"
+  ],
+  "debug-tests:${label}: no other test has a result": [
+    "step:6.24/only-others",
+    "step:6.26/only-others",
+    "step:6.27/only-others"
+  ],
+  "debug-tests:Run Tests on the solution: every test of ${project} has a result": "step:6.25/every-result",
+  "debug-tests:Run Tests on the solution: FailsOnPurpose failed in all three projects": "step:6.25/fails-on-purpose",
+  "debug-tests:${label}: the breakpoint is set (F9)": [
+    "step:6.26/breakpoint-set",
+    "step:6.27/breakpoint-set"
+  ],
+  "debug-tests:${label}: Continue runs the tests to the end": [
+    "step:6.26/continue-to-end",
+    "step:6.27/continue-to-end"
+  ],
+  "debug-tests:${label}: ${method} passed": [
+    "step:6.26/method-passed",
+    "step:6.27/method-passed"
+  ],
+  "debug-tests:Debug Tests on the solution: Continue runs the tests of every project to the end": "step:6.28/continue-to-end",
+  "debug-tests:Debug Tests on the solution: every test of ${project} has a result": "step:6.28/every-result"
+}

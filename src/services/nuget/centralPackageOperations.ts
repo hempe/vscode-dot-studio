@@ -14,6 +14,8 @@ import { baseVersion, blockedVersion, isBlockedVersion } from './versionRange';
 import { changesOnlyItself, findVersionProperties, propertyEdit, propertyQuestion } from './versionProperties';
 import { pathKey } from '../project/items/projectItems';
 import { projectFileKind } from '../../parsers/projectKind';
+import { parseTargetFrameworks } from '../../parsers/targetFrameworks';
+import { frameworkRows } from './frameworkPackageReferences';
 import {
     ProjectState, VersionChangePlan, VersionScope, confirmationText, consolidationText, globalUninstallEdits, planConsolidate, planUninstall,
     planVersionChange,
@@ -27,19 +29,91 @@ export interface OperationsHost {
     ask(message: string, detail: string, ...buttons: string[]): Promise<string | undefined>;
     /** The projects of the solution (and the given ones) with their evaluated packages */
     states(include: readonly string[]): Promise<ProjectState[]>;
-    /** `dotnet add package` without its restore: `afterEdits` restores once for all the projects it changed */
-    install(projectPath: string, id: string, version: string): Promise<PackageOperationResult>;
-    uninstall(projectPath: string, id: string): Promise<PackageOperationResult>;
-    restore(target: string): Promise<PackageOperationResult>;
+    /** `dotnet add package` without its restore: `afterEdits` restores once for all the projects it changed. `signal`: Cancel (#198) */
+    install(projectPath: string, id: string, version: string, signal?: AbortSignal): Promise<PackageOperationResult>;
+    uninstall(projectPath: string, id: string, signal?: AbortSignal): Promise<PackageOperationResult>;
+    restore(target: string, signal?: AbortSignal): Promise<PackageOperationResult>;
     solutionPath(): string | undefined;
     /** Evaluates the projects again after their files or props files changed (the tree and the NuGet editor follow) */
     reevaluate(projectPaths: readonly string[]): Promise<void>;
 }
 
 export interface OperationOutcome {
-    /** The user cancelled the confirmation: nothing was changed */
+    /** The user cancelled the confirmation, or the operation (`stopped`): nothing was changed */
     readonly cancelled: boolean;
     readonly results: PackageOperationResult[];
+    /** Ended by Cancel while it ran (#198): dotnet stopped, the files it had changed are as they were */
+    readonly stopped?: boolean;
+}
+
+/**
+ * The files an operation changes, as they were before it (#198): Cancel while `dotnet restore` waits for a feed puts them back, since
+ * `dotnet add package` and the central edits write before the restore. Read byte for byte (an encoding mark, line ends stay)
+ */
+class FileSnapshot {
+    private readonly contents = new Map<string, Buffer | undefined>();
+
+    keep(files: Iterable<string>): void {
+        for (const file of files) {
+            const key = path.normalize(file);
+            if (!this.contents.has(key)) {
+                this.contents.set(key, readBytes(key));
+            }
+        }
+    }
+
+    /** Writes back each file that changed since it was kept; the files written */
+    putBack(): string[] {
+        const written: string[] = [];
+        for (const [file, before] of this.contents) {
+            const now = readBytes(file);
+            if (before === now || (before && now && before.equals(now))) {
+                continue;
+            }
+            try {
+                if (before) {
+                    fs.writeFileSync(file, before);
+                } else {
+                    fs.rmSync(file, { force: true });
+                }
+                written.push(file);
+            } catch (error) {
+                log.error(`Could not put ${file} back after Cancel:`, error);
+            }
+        }
+        return written;
+    }
+}
+
+const readBytes = (file: string) => {
+    try {
+        return fs.readFileSync(file);
+    } catch {
+        return undefined;
+    }
+};
+
+/** The host whose dotnet commands get the Cancel's signal */
+function withSignal(host: OperationsHost, signal: AbortSignal | undefined): OperationsHost {
+    return signal ? {
+        ...host,
+        install: (projectPath, id, version) => host.install(projectPath, id, version, signal),
+        uninstall: (projectPath, id) => host.uninstall(projectPath, id, signal),
+        restore: target => host.restore(target, signal),
+    } : host;
+}
+
+/** After Cancel: the files put back and the projects they reach evaluated again; nothing was changed */
+async function stop(snapshot: FileSnapshot, states: readonly ProjectState[], host: OperationsHost): Promise<OperationOutcome> {
+    const putBack = snapshot.putBack();
+    log.info(`Cancelled; put back: ${putBack.join(', ') || 'nothing'}`);
+    const reached = states.filter(state => putBack.some(file => same(file, state.path) || (!isProjectFile(file) && reaches(file, state.path))))
+        .map(state => state.path);
+    const others = putBack.filter(file => isProjectFile(file) && !reached.some(projectPath => same(projectPath, file)));
+    if (reached.length + others.length > 0) {
+        await host.reevaluate([...reached, ...others]);
+    }
+    return { cancelled: true, stopped: true, results: [] };
 }
 
 /** The open solution's projects, each evaluated once (from the cache when the tree did it already) */
@@ -48,13 +122,14 @@ export async function solutionProjectStates(include: readonly string[] = []): Pr
     const projects = [...(SolutionService.getActiveSolution()?.projects.values() ?? [])].filter(project => projectFileKind(project.projectPath) === 'dotnet');
     await Promise.all(projects.map(project => project.evaluateItems()));
     const states: ProjectState[] = projects.map(project => ({
-        name: project.name, path: project.projectPath, packages: ProjectItemsService.instance.packages(project.projectPath),
+        name: project.name, path: project.projectPath, packages: ProjectItemsService.instance.packages(project.projectPath), frameworks: project.frameworks,
     }));
     // A project the NuGet editor was opened for that is not in the solution
     for (const projectPath of include.filter(candidate => !states.some(state => state.path === candidate))) {
         states.push({
             name: path.basename(projectPath, path.extname(projectPath)), path: projectPath,
             packages: await ProjectItemsService.instance.evaluatePackages(projectPath),
+            frameworks: await parseTargetFrameworks(readText(projectPath) ?? '').catch(() => []),
         });
     }
     return states;
@@ -63,9 +138,9 @@ export async function solutionProjectStates(include: readonly string[] = []): Pr
 export const vscodeHost: OperationsHost = {
     ask: (message, detail, ...buttons) => Promise.resolve(vscode.window.showWarningMessage(message, { modal: true, detail }, ...buttons)),
     states: solutionProjectStates,
-    install: (projectPath, id, version) => PackageOperationsService.installPackage({ packageId: id, version, projectPath, noRestore: true }),
-    uninstall: (projectPath, id) => PackageOperationsService.uninstallPackage(projectPath, id),
-    restore: target => PackageOperationsService.restorePackages(target),
+    install: (projectPath, id, version, signal) => PackageOperationsService.installPackage({ packageId: id, version, projectPath, noRestore: true }, signal),
+    uninstall: (projectPath, id, signal) => PackageOperationsService.uninstallPackage(projectPath, id, signal),
+    restore: (target, signal) => PackageOperationsService.restorePackages(target, signal),
     solutionPath: () => SolutionService.getActiveSolution()?.solutionPath,
     reevaluate: async projectPaths => {
         const solution = SolutionService.getActiveSolution();
@@ -96,6 +171,41 @@ const readText = (file: string) => {
         return undefined;
     }
 };
+
+/**
+ * The project's references of the package per target framework (#116), when a multi-targeted project without CPM writes them so and
+ * they differ; undefined otherwise (the package is changed for the whole project, as before)
+ */
+function rowsOf(state: ProjectState | undefined, id: string) {
+    const reference = state?.packages?.references.find(candidate => candidate.id.toLowerCase() === id.toLowerCase());
+    if (!state || state.packages?.centrallyManaged || reference?.inherited || (state.frameworks?.length ?? 0) < 2) {
+        return undefined;
+    }
+    return frameworkRows(readText(state.path) ?? '', id, state.frameworks!);
+}
+
+/** Frameworks of `chosen` the project targets, compared without case, in the project's spelling */
+const ownFrameworks = (frameworks: readonly string[], chosen: readonly string[] | undefined) =>
+    frameworks.filter(framework => chosen?.some(candidate => candidate.toLowerCase() === framework.toLowerCase()));
+
+/**
+ * Install or update for a project whose references of the package are written per framework: the edit of the chosen frameworks
+ * (none chosen: every framework that references the package, so Update keeps each framework's reference and adds none), or nothing
+ * when they all have the version already
+ */
+function frameworkVersionEdit(state: ProjectState, id: string, version: string, chosen: readonly string[] | undefined): PackageEdit | 'unchanged' | undefined {
+    const rows = rowsOf(state, id);
+    if (!rows) {
+        return undefined;
+    }
+    const frameworks = state.frameworks!;
+    const picked = chosen?.length ? ownFrameworks(frameworks, chosen) : rows.filter(row => row.version).flatMap(row => row.frameworks);
+    const changes = rows.filter(row => row.frameworks.some(framework => picked.includes(framework)) && row.version?.toLowerCase() !== version.toLowerCase());
+    if (changes.length === 0) {
+        return 'unchanged';
+    }
+    return { kind: 'setFrameworkPackageReferences', file: state.path, id, version, selected: changes.flatMap(row => row.frameworks), frameworks };
+}
 
 /**
  * Versions written as `$(Property)`: the property's definition is changed instead of writing a literal over the
@@ -159,7 +269,12 @@ async function afterEdits(
     const targets = solutionPath && (propsChanged.length > 0 || projects.length > 1) ? [solutionPath] : projects;
     const results: PackageOperationResult[] = [];
     for (const target of targets) {
-        results.push(await host.restore(target));
+        const restored = await host.restore(target);
+        results.push(restored);
+        if (restored.cancelled) {
+            // Cancel: the caller puts the files back and evaluates them then
+            return results;
+        }
     }
     await host.reevaluate(projects);
     return results;
@@ -177,16 +292,35 @@ async function apply(edits: Parameters<typeof applyPackageEdits>[0]): Promise<{ 
 /** Global packages written in the props files: a package every project opted out of shows in no evaluation */
 const writtenGlobals = (packages: { propsPath?: string }) => packages.propsPath ? declaredGlobals(importChain(packages.propsPath)) : [];
 
+/** Install or update one package to one version in the projects */
+export interface PackageChange {
+    readonly id: string;
+    readonly version: string;
+    readonly projects: readonly string[];
+    /** By project path: only these frameworks' references change, for a project that references the package per framework (#116) */
+    readonly frameworks?: Readonly<Record<string, readonly string[]>>;
+}
+
 /**
  * Install or update packages (one entry per package, with the projects it is for). Central versions are edited once
  * per package; when that reaches projects that were not selected, one confirmation lists them, with "Set for this
  * project only" as the alternative. Projects without CPM go through `dotnet add package` as before.
  */
 export async function changePackageVersions(
-    changes: readonly { id: string; version: string; projects: readonly string[] }[], scope: VersionScope = 'shared', host: OperationsHost = vscodeHost,
+    changes: readonly PackageChange[], scope: VersionScope = 'shared', host: OperationsHost = vscodeHost,
+    signal?: AbortSignal,
 ): Promise<OperationOutcome> {
     const states = await host.states([...new Set(changes.flatMap(change => change.projects))]);
-    const plan = (chosen: VersionScope) => changes.map(change => planVersionChange(change.id, change.version, change.projects, states, chosen, writtenGlobals));
+    // A project that references the package per framework (#116): its references edited where they are, not `dotnet add package`
+    const perFramework = changes.map(change => change.projects.map(projectPath => ({
+        projectPath, edit: frameworkVersionEdit(states.find(state => same(state.path, projectPath)) ?? { name: '', path: projectPath }, change.id, change.version, change.frameworks?.[projectPath]),
+    })).filter(found => found.edit));
+    const plan = (chosen: VersionScope) => changes.map((change, index) => {
+        const split = perFramework[index];
+        const planned = planVersionChange(change.id, change.version, change.projects.filter(projectPath => !split.some(found => found.projectPath === projectPath)), states, chosen, writtenGlobals);
+        const edits = split.flatMap(found => found.edit === 'unchanged' ? [] : [found.edit!]);
+        return edits.length > 0 ? { ...planned, edits: [...planned.edits, ...edits] } : planned;
+    });
     let plans: VersionChangePlan[] = plan(scope);
 
     const question = confirmationText(plans);
@@ -203,11 +337,12 @@ export async function changePackageVersions(
         }
     }
 
-    return runPlans(plans, states, host);
+    return runPlans(plans, states, host, signal);
 }
 
 /** Writes what the plans say (asking about versions written as properties), runs `dotnet add package` for the projects without CPM, restores */
-async function runPlans(plans: readonly VersionChangePlan[], states: readonly ProjectState[], host: OperationsHost): Promise<OperationOutcome> {
+async function runPlans(plans: readonly VersionChangePlan[], states: readonly ProjectState[], unbound: OperationsHost, signal?: AbortSignal): Promise<OperationOutcome> {
+    const host = withSignal(unbound, signal);
     const edits = await resolveVersionProperties(plans.flatMap(candidate => candidate.edits), states, host);
     if (!edits) {
         return { cancelled: true, results: [] };
@@ -215,6 +350,8 @@ async function runPlans(plans: readonly VersionChangePlan[], states: readonly Pr
     const results: PackageOperationResult[] = [];
     // Projects `dotnet add package` changed: evaluated again with the edited ones
     const cliUpdated: string[] = [];
+    const snapshot = new FileSnapshot();
+    snapshot.keep(edits.map(edit => edit.file));
     const { changed, result } = await apply(edits);
     if (result) {
         return { cancelled: false, results: [result] };
@@ -224,6 +361,10 @@ async function runPlans(plans: readonly VersionChangePlan[], states: readonly Pr
             results.push({ success: true, message: `${candidate.id} ${candidate.version}`, packageId: candidate.id, version: candidate.version });
         }
         for (const projectPath of candidate.cliProjects) {
+            if (signal?.aborted) {
+                return stop(snapshot, states, host);
+            }
+            snapshot.keep([projectPath]);
             const installed = await host.install(projectPath, candidate.id, candidate.version);
             results.push(installed);
             if (installed.success) {
@@ -231,7 +372,14 @@ async function runPlans(plans: readonly VersionChangePlan[], states: readonly Pr
             }
         }
     }
-    results.push(...(await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits))).filter(restore => !restore.success));
+    if (signal?.aborted) {
+        return stop(snapshot, states, host);
+    }
+    const restored = await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits));
+    if (signal?.aborted || restored.some(restore => restore.cancelled)) {
+        return stop(snapshot, states, host);
+    }
+    results.push(...restored.filter(restore => !restore.success));
     return { cancelled: false, results };
 }
 
@@ -312,11 +460,41 @@ export async function setUpdatesBlocked(id: string, projects: readonly string[],
  * selected ones (the question names every project it applies to); a central version no project uses afterwards is
  * removed only when the user says so.
  */
-export async function uninstallPackages(id: string, projects: readonly string[], host: OperationsHost = vscodeHost): Promise<OperationOutcome> {
+export async function uninstallPackages(
+    id: string, projects: readonly string[], unbound: OperationsHost = vscodeHost, signal?: AbortSignal, frameworks?: Readonly<Record<string, readonly string[]>>,
+): Promise<OperationOutcome> {
+    const host = withSignal(unbound, signal);
     const states = await host.states(projects);
-    const plan = planUninstall(id, projects, states);
     const results: PackageOperationResult[] = [];
     const changed: string[] = [];
+    const snapshot = new FileSnapshot();
+
+    // Some frameworks of a project that references the package per framework (#116): only their references go; all of them, `dotnet remove package`
+    const partial: PackageEdit[] = [];
+    // Chosen frameworks none of which has the package: nothing to remove there (not the whole project)
+    const untouched: string[] = [];
+    for (const projectPath of projects) {
+        const state = states.find(candidate => same(candidate.path, projectPath));
+        const rows = frameworks?.[projectPath]?.length ? rowsOf(state, id) : undefined;
+        if (!rows) {
+            continue;
+        }
+        const picked = ownFrameworks(state!.frameworks!, frameworks![projectPath]);
+        const installed = rows.filter(row => row.version);
+        const removed = installed.filter(row => row.frameworks.some(framework => picked.includes(framework)));
+        if (removed.length === 0) {
+            untouched.push(projectPath);
+        } else if (removed.length < installed.length) {
+            partial.push({ kind: 'removeFrameworkPackageReferences', file: projectPath, id, selected: removed.flatMap(row => row.frameworks), frameworks: state!.frameworks! });
+        }
+    }
+    if (partial.length > 0) {
+        snapshot.keep(partial.map(edit => edit.file));
+        const applied = await apply(partial);
+        changed.push(...applied.changed);
+        results.push(applied.result ?? { success: true, message: t('Removed {0}', id), packageId: id });
+    }
+    const plan = planUninstall(id, projects.filter(projectPath => !untouched.includes(projectPath) && !partial.some(edit => same(edit.file, projectPath))), states);
 
     if (plan.global) {
         const one = plan.global.selected.length === 1;
@@ -331,7 +509,9 @@ export async function uninstallPackages(id: string, projects: readonly string[],
             return { cancelled: true, results: [] };
         }
         if (choice) {
-            const applied = await apply(globalUninstallEdits(plan, choice === onlyThese ? 'selected' : 'all', states));
+            const edits = globalUninstallEdits(plan, choice === onlyThese ? 'selected' : 'all', states);
+            snapshot.keep(edits.map(edit => edit.file));
+            const applied = await apply(edits);
             changed.push(...applied.changed);
             results.push(applied.result ?? { success: true, message: t('Removed {0}', id), packageId: id });
         }
@@ -339,7 +519,14 @@ export async function uninstallPackages(id: string, projects: readonly string[],
 
     const removed: string[] = [];
     for (const projectPath of plan.cliProjects) {
+        if (signal?.aborted) {
+            return stop(snapshot, states, host);
+        }
+        snapshot.keep([projectPath]);
         const result = await host.uninstall(projectPath, id);
+        if (result.cancelled || signal?.aborted) {
+            return stop(snapshot, states, host);
+        }
         results.push(result);
         if (result.success) {
             removed.push(projectPath);
@@ -353,6 +540,7 @@ export async function uninstallPackages(id: string, projects: readonly string[],
             const choice = await host.ask(t('No project uses {0} any more. Remove its version from {1}?', orphan.id, path.basename(orphan.file)),
                 t('The PackageVersion entry is unused now; keep it if a project outside this solution uses it.'), remove);
             if (choice === remove) {
+                snapshot.keep([orphan.file]);
                 const applied = await apply([{ kind: 'removePackageVersion', file: orphan.file, id: orphan.id }]);
                 changed.push(...applied.changed);
                 if (applied.result) {
@@ -362,7 +550,11 @@ export async function uninstallPackages(id: string, projects: readonly string[],
         }
     }
 
-    results.push(...(await afterEdits(changed, states, host)).filter(restore => !restore.success));
+    const restored = await afterEdits(changed, states, host);
+    if (signal?.aborted || restored.some(restore => restore.cancelled)) {
+        return stop(snapshot, states, host);
+    }
+    results.push(...restored.filter(restore => !restore.success));
     await host.reevaluate(removed.filter(projectPath => !changed.includes(projectPath)));
     return { cancelled: false, results };
 }
@@ -372,9 +564,14 @@ export async function uninstallPackages(id: string, projects: readonly string[],
  * and removes the VersionOverrides, after one confirmation listing what changes; projects without CPM are updated
  * with `dotnet add package --version`.
  */
-export async function consolidatePackages(changes: readonly { id: string; version: string }[], host: OperationsHost = vscodeHost): Promise<OperationOutcome> {
+export async function consolidatePackages(changes: readonly { id: string; version: string }[], unbound: OperationsHost = vscodeHost, signal?: AbortSignal): Promise<OperationOutcome> {
+    const host = withSignal(unbound, signal);
     const states = await host.states([]);
-    const plans = changes.map(change => planConsolidate(change.id, change.version, states));
+    // A project that references the package per framework with different versions does so on purpose (#116): Consolidate leaves it as it is
+    const plans = changes.map(change => {
+        const planned = planConsolidate(change.id, change.version, states);
+        return { ...planned, cliProjects: planned.cliProjects.filter(projectPath => !rowsOf(states.find(state => same(state.path, projectPath)), change.id)) };
+    });
     const question = consolidationText(plans);
     const consolidate = t('Consolidate');
     if (question && await host.ask(question.message, question.detail, consolidate) !== consolidate) {
@@ -384,6 +581,8 @@ export async function consolidatePackages(changes: readonly { id: string; versio
     if (!edits) {
         return { cancelled: true, results: [] };
     }
+    const snapshot = new FileSnapshot();
+    snapshot.keep(edits.map(edit => edit.file));
     const { changed, result } = await apply(edits);
     if (result) {
         return { cancelled: false, results: [result] };
@@ -395,6 +594,10 @@ export async function consolidatePackages(changes: readonly { id: string; versio
             results.push({ success: true, message: `${plan.id} ${plan.version}`, packageId: plan.id, version: plan.version });
         }
         for (const projectPath of plan.cliProjects) {
+            if (signal?.aborted) {
+                return stop(snapshot, states, host);
+            }
+            snapshot.keep([projectPath]);
             const installed = await host.install(projectPath, plan.id, plan.version);
             results.push(installed);
             if (installed.success) {
@@ -405,6 +608,13 @@ export async function consolidatePackages(changes: readonly { id: string; versio
             results.push({ success: true, message: t('{0} is already at {1} in all projects', plan.id, plan.version), packageId: plan.id });
         }
     }
-    results.push(...(await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits))).filter(restore => !restore.success));
+    if (signal?.aborted) {
+        return stop(snapshot, states, host);
+    }
+    const restored = await afterEdits(changed, states, host, cliUpdated, propertyFiles(edits));
+    if (signal?.aborted || restored.some(restore => restore.cancelled)) {
+        return stop(snapshot, states, host);
+    }
+    results.push(...restored.filter(restore => !restore.success));
     return { cancelled: false, results };
 }

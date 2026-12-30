@@ -9,12 +9,13 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 |---|---|---|
 | Add > New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
 | Add > Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
-| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add > Existing Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add > Existing Item... on the solution. |
 | Add > New Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for all projects of the solution, with Consolidate. |
 | Manage .NET Tools... |  | Opens the .NET Tools tab: Browse (NuGet packages of type DotnetTool, with their README and commands), Installed (the repository's tools from its tool manifest `dotnet-tools.json`, and your global ones) and Updates; installs for the repository (the manifest, created when there is none) or globally, and restores the manifest's tools. |
 | Convert to Central Package Management... |  | Moves the package versions of all projects into a new `Directory.Packages.props` next to the solution (NuGet's Central Package Management) and removes `Version` from their package references, after a preview. Different versions of a package: the highest for all, or the others kept as `VersionOverride`; per-framework (conditional) versions stay as `VersionOverride`; a project CPM cannot take (a floating version) keeps its versions. Restores the solution afterwards. Not when the solution has a `Directory.Packages.props` already. |
+| Move Shared Packages to Directory.Build.props... |  | Declares a package several projects reference the same way once, in the `Directory.Build.props` of the folder those projects share (created when there is none), and removes its `PackageReference` from their project files, after you pick the packages and see a preview. Different versions: the highest for all. Every project below that folder gets the package. Works with and without Central Package Management. Restores the solution afterwards. |
 | Build |  | Builds the solution or project as a task (`dotnet build`); errors go to the Error List. |
 | Rebuild |  | Builds everything again, ignoring what is up to date (`dotnet build --no-incremental`). |
 | Clean |  | Deletes the build output (`dotnet clean`). |
@@ -68,7 +69,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 |---|---|---|
 | Add > New Project... |  | Opens the Add New Project wizard; the new project goes into the solution or into this solution folder. |
 | Add > Existing Project... |  | Adds a project file from disk to the solution or to this solution folder. |
-| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add > Existing Item... | Shift+Alt+A | Adds a file to the solution as a solution item (on the solution: into the "Solution Items" folder). A project file is added as a project. Visual Studio's Add > Existing Item... on the solution. |
 | Add > New Solution Folder |  | Adds a solution folder (a virtual folder in the solution file, not on disk). |
 | Cut | Ctrl+X (macOS: Cmd+X) | Marks the file or folder to move; Paste moves it and updates the namespaces of moved C# files. On a project or solution folder, Paste on a solution folder or the solution moves it there in the solution, as Visual Studio does. |
@@ -92,7 +93,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 |---|---|---|
 | Edit Project File |  | Opens the project file (`.csproj`) in the editor, like double-clicking the project. |
 | Unload Project |  | Leaves the project out of solution builds and shows it greyed out and collapsed in the tree; Reload Project undoes it. Remembered for this workspace. |
-| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add > Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
 | Add > Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
 | Add > New Scaffolded Item... |  | Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor views (with MVC), minimal API endpoints, Razor pages (empty, Entity Framework CRUD), Razor components (with Blazor) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs. |
@@ -104,6 +105,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 | Paste | Ctrl+V (macOS: Cmd+V) | Pastes the copied or cut file or folder into this folder or project; on a solution folder or the solution, moves the cut project or solution folder there. |
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for the project. |
 | Manage User Secrets |  | Opens the project's `secrets.json` in your user profile (outside the repository); adds a `UserSecretsId` to the project first if it has none. |
+| Remove Unused References... |  | Visual Studio's Remove Unused References: the C# language server's compiler says which assemblies the project's code uses, the last restore (`obj/project.assets.json`) which package and project reference brings each; a dialog lists the references of the project file the code does not use, each with Remove or Keep (Keep, with the reason, for analyzers, build-only packages such as test runners and collectors, and references the build needs otherwise), and Apply removes the chosen ones from the project file. Needs the C# extension and a restored project without compile errors. |
 | Rename | F2 | Renames inline in the tree. Renaming a C# file offers to rename the type of the same name; nested files (Designer, code-behind) are renamed with their parent. |
 | Remove from Solution |  | Removes the project from the solution; its files stay on disk. |
 | Delete |  | Removes the project from the solution and moves its folder to the trash, after asking; when the folder also holds the solution, another project of the solution or a git repository, only the project file goes to the trash and the question says so. |
@@ -226,6 +228,8 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 | Entity Framework > Enable Migrations... |  | EF6 projects: opens the Enable Migrations form (`Enable-Migrations`): the DbContext, the migrations folder and whether automatic migrations are on; Run builds the project and runs `ef6 migrations enable`, which writes `Migrations/Configuration.cs`. |
 | Entity Framework > Bundle Migrations... |  | EF Core: opens the Bundle Migrations form (`Bundle-Migration`): the runtime (this machine or another), whether the .NET runtime goes in (self-contained) and the output file; Run builds `efbundle` with `dotnet ef migrations bundle`, an executable that updates a database without the SDK or the source. |
 | Entity Framework > Remove Last Migration... |  | EF Core: opens the Remove Migration form (`Remove-Migration`); Run deletes the last migration with `dotnet ef migrations remove`, which fails when it is applied to the database unless Force (revert it first) is on. |
+| Entity Framework > Check Pending Model Changes... |  | EF Core 8 or later: opens the Check Pending Model Changes form (DbContext, startup project); Run checks with `dotnet ef migrations has-pending-model-changes` whether the model has changes that no migration has yet, for example before a commit. The task's terminal shows the tool's answer and a notification says what it found. |
+| Entity Framework > DbContext Info... |  | EF Core: opens the DbContext Info form (DbContext, startup project); Run shows the DbContext's type, provider, database name, data source and options with `dotnet ef dbcontext info` in a task's terminal. |
 | Entity Framework > Optimize DbContext... |  | EF Core: opens the Optimize DbContext form (`Optimize-DbContext`): the folder of the project (`CompiledModels` to start with) and the namespace (empty: from the folder); Run generates the compiled model with `dotnet ef dbcontext optimize`, for a faster start with large models. Run it again when the model changes. |
 | Entity Framework > Drop Database... |  | EF Core: opens the Drop Database form (`Drop-Database`); Run asks, naming the database the DbContext uses (the SQLite file, or the database and its server), then deletes it with `dotnet ef database drop`. |
 
@@ -240,7 +244,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 
 | Command | Key | What it does |
 |---|---|---|
-| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), or any `dotnet new` item template. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
+| Add > New Item... | Ctrl+Shift+A (macOS: Cmd+Shift+A) | Opens the Add New Item wizard: C# types with the folder's namespace, F# source, signature and script files (at the end of the folder in the compile order), Visual Basic classes, interfaces, modules and code files, or any `dotnet new` item template of the project's language. On the solution or a solution folder: a file next to the solution (text, JSON, `.editorconfig`, `Directory.Build.props`, ...) that becomes a solution item (on the solution: in "Solution Items"). |
 | Add > Existing Item... | Shift+Alt+A | Copies files from anywhere into the project or folder; asks before replacing a file with the same name. |
 | Add > Existing Item As Link... |  | Adds files from outside the project as links (Visual Studio's Add As Link): they stay where they are, the project shows them in this folder (`<Compile Include="..\Shared\X.cs" Link="X.cs" />`). |
 | Add > New Scaffolded Item... |  | Web projects and their folders: Visual Studio's Add > New Scaffolded Item...: MVC and API controllers (empty, with read/write actions, using Entity Framework), Razor views (with MVC), minimal API endpoints, Razor pages (empty, Entity Framework CRUD), Razor components (with Blazor) and Identity, generated by `dotnet aspnet-codegenerator` into the clicked folder. Asks before it installs the tool (for the repository or globally) and before it adds the packages the project needs. |
@@ -349,6 +353,12 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 | Run Tests |  | Builds and runs the tests in the solution, project, folder or file; results appear in the Test Explorer. |
 | Debug Tests |  | Like Run Tests, with the debugger attached: breakpoints in tests and tested code are hit. |
 
+**On C# files**
+
+| Command | Key | What it does |
+|---|---|---|
+| Generate TypeScript Interface |  | C# files: writes TypeScript interfaces of the file's classes, records, structs and interfaces (and TypeScript enums or string unions of its enums), with every type they use, as System.Text.Json writes them: the project's naming policy (camelCase in ASP.NET Core), `[JsonPropertyName]`, `[JsonIgnore]`, nullable types with `null`, read-only and `init` properties as `readonly`. Asks whether to copy it to the clipboard or open it in a new editor. Needs the C# extension. The editor's context menu has it for the selection or the type at the cursor; see [Generate TypeScript Interface](enhanced-refactorings.md#generate-typescript-interface). |
+
 **On compiled files of F# projects (the order of the project file is the compile order)**
 
 | Command | Key | What it does |
@@ -409,6 +419,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 | Command | Key | What it does |
 |---|---|---|
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for the project. |
+| Remove Unused References... |  | Visual Studio's Remove Unused References: the C# language server's compiler says which assemblies the project's code uses, the last restore (`obj/project.assets.json`) which package and project reference brings each; a dialog lists the references of the project file the code does not use, each with Remove or Keep (Keep, with the reason, for analyzers, build-only packages such as test runners and collectors, and references the build needs otherwise), and Apply removes the chosen ones from the project file. Needs the C# extension and a restored project without compile errors. |
 | Add Project Reference... |  | Adds a reference to another project of the solution. |
 | Add Assembly Reference... |  | Adds a reference to a `.dll` file (with its hint path). |
 | Add Service Reference... |  | Asks for the kind of service. WCF Web Service: a SOAP client from a WSDL URL or file, generated with `dotnet-svcutil` into `Connected Services/<Name>/`. gRPC: a `.proto` file or URL becomes a `<Protobuf>` item with the gRPC packages; Grpc.Tools generates the code when the project builds. OpenAPI: Visual Studio's OpenAPI dialog in an editor tab (a URL or file, namespace, class name, language, options): the document goes into `OpenAPIs/`, the `<OpenApiReference>` item and NSwag's packages into the project; NSwag generates the client when the project builds. |
@@ -421,6 +432,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 | Command | Key | What it does |
 |---|---|---|
 | Manage NuGet Packages... |  | Opens the NuGet Package Manager for the project. |
+| Add Package... |  | Adds a NuGet package to the project without opening the NuGet Package Manager: a quick pick searches the configured package sources as you type, then lists the package's versions (the newest stable one first). Installs it as the manager does: `dotnet add package`, or with Central Package Management a `PackageVersion` in `Directory.Packages.props`. |
 | Restore Dependencies |  | Restores the NuGet packages of the project (`dotnet restore`). |
 
 **On Projects**
@@ -446,6 +458,7 @@ What each right-click menu of the Solution Explorer offers, by node, and the men
 | Command | Key | What it does |
 |---|---|---|
 | Update... |  | Opens the NuGet Package Manager at the package: on Updates with it selected, or on Installed when it has no update (Visual Studio's Update... on a package). |
+| Update to Latest Version |  | Updates the package to its newest version on the package sources without opening the NuGet Package Manager: the newest stable one, or the newest prerelease when the project uses a prerelease of it, inside a version range the project writes. With Central Package Management it changes the version in `Directory.Packages.props` (asking first when that changes other projects too). An exact version (Block Updates) is left alone. |
 
 ## Package a package depends on
 

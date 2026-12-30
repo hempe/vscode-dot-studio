@@ -22,7 +22,7 @@ const CONFIG = `<?xml version="1.0" encoding="utf-8"?>
 describe('legacy solution-level NuGet.Config', () => {
     let dir: string;
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-nuget-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     const legacy = (content = CONFIG, folder = '.nuget', file = 'NuGet.Config') => {
         fs.mkdirSync(path.join(dir, folder), { recursive: true });

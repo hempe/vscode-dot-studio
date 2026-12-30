@@ -7,7 +7,7 @@ import { deleteProjectPlan } from '../../../../services/project/deleteProject';
 describe('deleteProjectPlan', () => {
     let dir: string;
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-delproj-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     const at = (...parts: string[]) => path.join(dir, ...parts);
 

@@ -1,12 +1,14 @@
 // New File, New Folder and Add New Item... of the Solution Explorer: the name row the webview shows, then the file or
 // folder created on disk in a temp folder, with the parent kept expanded
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const ui = { errors: [] as string[] };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     Uri: { file: (p: string) => ({ fsPath: p }) },
     EventEmitter: class { event = () => ({ dispose: () => { } }); fire() { } dispose() { } },
     workspace: {
@@ -19,18 +21,20 @@ jest.mock('vscode', () => ({
         showInformationMessage: async () => undefined,
     },
     commands: { executeCommand: async () => undefined },
-}), { virtual: true });
+}));
 
 const solution = { projects: new Map<string, unknown>() };
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => solution } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => solution } }));
 
 // The template wizard is a webview panel of its own
 const wizards: { folder: string; projectPath: string; onCreated?: unknown }[] = [];
 const solutionItemWizards: string[] = [];
-jest.mock('../../../../webview/providers/TemplateWizardPanel', () => ({
-    openNewItemWizard: (folder: string, projectPath: string, _placement: unknown, onCreated?: unknown) => { wizards.push({ folder, projectPath, ...onCreated ? { onCreated } : {} }); },
-    openNewSolutionItemWizard: async (nodeId: string) => { solutionItemWizards.push(nodeId); },
+vi.mock('../../../../webview/providers/TemplateWizardPanel', () => ({
+    openNewItemWizard: (_context: unknown, folder: string, projectPath: string, _placement: unknown, onCreated?: unknown) => { wizards.push({ folder, projectPath, ...(onCreated ? { onCreated } : {}) }); },
+    openNewSolutionItemWizard: async (_context: unknown, nodeId: string) => { solutionItemWizards.push(nodeId); },
     openNewProjectWizard: async () => undefined,
+    // Not opened here, but the loader binds every wizard (a Vitest mock refuses a name it lacks)
+    openNewSolutionWizard: undefined,
 }));
 
 import {
@@ -38,6 +42,10 @@ import {
     handleCreateFolderAction, NewItemHost,
 } from '../../../../webview/providers/solution/newItemHandlers';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
+import { initFeatures } from '../../../../features/loaders';
+
+// The wizard's loader needs the context activate() hands over
+beforeAll(() => { initFeatures({} as never); });
 import { NodeIdString } from '../../../../types/nodeId';
 
 let dir: string;
@@ -50,7 +58,7 @@ const at = (...parts: string[]) => path.join(dir, ...parts);
 const expanded = () => (state.get('solutionTreeExpanded') ?? []) as NodeIdString[];
 
 beforeEach(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => { });
+    vi.spyOn(console, 'error').mockImplementation(() => { });
     ui.errors = [];
     wizards.length = 0;
     solutionItemWizards.length = 0;
@@ -69,7 +77,7 @@ beforeEach(() => {
     };
 });
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -95,7 +103,7 @@ describe('Add New Item...', () => {
     });
 
     it('passes on what to do with the new file (the Solution Explorer selects it, #124)', async () => {
-        const onCreated = jest.fn();
+        const onCreated = vi.fn();
         await handleAddNewItemAction(NodeIdService.generateFolderId(at('App', 'Models')), undefined, onCreated);
         expect(wizards).toEqual([{ folder: at('App', 'Models'), projectPath, onCreated }]);
     });

@@ -19,8 +19,12 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, runCommand } from './lib.mjs';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
+import { spellKeys } from './keys.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 const exe = process.env.VSCODIUM_EXECUTABLE;
 const vsix = process.env.VSIX;
@@ -42,7 +46,8 @@ const portable = name => { const dir = join(work, name); mkdirSync(join(dir, 'us
 
 // VSCodium's CLI is bin/codium; another Open VSX editor built like it (Positron: bin/positron, see ci-download-positron.mjs) has its own name
 const cli = (() => {
-    const bin = join(dirname(exe), 'bin');
+    // macOS: the CLI is in the app's Resources (exe: VSCodium.app/Contents/MacOS/...)
+    const bin = process.platform === 'darwin' ? join(dirname(exe), '..', 'Resources', 'app', 'bin') : join(dirname(exe), 'bin');
     const name = readdirSync(bin).find(file => windows ? /\.cmd$/.test(file) : !/\./.test(file));
     if (!name) throw new Error(`no CLI in ${bin}`);
     return join(bin, name);
@@ -64,6 +69,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
         'window.menuStyle': 'custom',
         'files.simpleDialog.enable': true,
         'terminal.integrated.gpuAcceleration': 'off',
+        'terminal.integrated.stickyScroll.enabled': false,
         'workbench.startupEditor': 'none',
         'extensions.autoUpdate': false,
         'extensions.autoCheckUpdates': false,
@@ -79,6 +85,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
             '--disable-workspace-trust', '--new-window', folder,
         ],
         env: { ...baseEnv, VSCODE_PORTABLE: dir },
+        cwd: dir, // the temp folder, not src/test/e2e (see launch() in lib/launch.mjs)
         timeout: 60000,
     });
     if (named) {
@@ -93,6 +100,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
     }
     const app = await launchEditor();
     const win = await app.firstWindow();
+    spellKeys(app, win);
     const close = app.close.bind(app);
     const shot = join(shotsDir, `pw-codium-last-${launches}.png`);
     app.close = async () => { if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {}); return close(); };
@@ -100,11 +108,41 @@ async function start(folder, { disable = [], profile: named } = {}) {
     return { app, win };
 }
 
+/** The Solution Explorer, once VSCodium has loaded the extensions: lib's 15 s for its activity bar item were too short on the Windows
+ *  runner in the window with muhammad-sammy.csharp turned on (run 52580225804: no extension shown yet, ours and the C# one) */
+async function openTree(win) {
+    const item = win.locator('.activitybar [role=tab]:has(a[aria-label="Solution Explorer"])');
+    const started = Date.now();
+    if (await item.waitFor({ timeout: 120000 }).then(() => true, () => false)) {
+        const seconds = Math.round((Date.now() - started) / 1000);
+        if (seconds > 10) console.log(`      the Solution Explorer's activity bar item showed after ${seconds} s`);
+    }
+    return openSolutionExplorer(win);
+}
+
+/** After a failure: what the window's logs say about extensions (Windows CI run 52580225804: a window with no extension at all, not
+ *  even ours in the activity bar), the errors and the lines about scanning, disabling or our extension; and the CLI's list */
+function diagnose() {
+    const files = [];
+    const walk = dir => {
+        for (const e of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+            const p = join(dir, e.name);
+            if (e.isDirectory()) walk(p); else if (/\.log$/.test(e.name)) files.push(p);
+        }
+    };
+    walk(join(work, `portable-${launches}`));
+    for (const file of files) {
+        const lines = readFileSync(file, 'utf8').split(/\r?\n/).filter(line => /\[error\]|scann|disabl|shinobi|extension host/i.test(line));
+        if (lines.length) console.log(`      ${relative(work, file)}:\n${lines.slice(-25).map(line => `        ${line.slice(0, 300)}`).join('\n')}`);
+    }
+    try { console.log(`      codium --list-extensions: ${codium('--list-extensions', '--show-versions').replace(/\s+/g, ' ')}`); } catch (e) { console.log(`      codium --list-extensions failed: ${e.message}`); }
+}
+
 /** Runs a part with its window; a failure gets a screenshot of that window (lib's part() only knows its own launches) */
 async function inWindow(name, folder, options, fn) {
     await part(name, async () => {
         const { app, win } = await start(folder, options);
-        try { await fn(win); } catch (e) { await screenshotFailure(win); throw e; } finally { await app.close(); }
+        try { await fn(win); } catch (e) { await screenshotFailure(win); diagnose(); throw e; } finally { await app.close(); }
     });
 }
 
@@ -129,7 +167,7 @@ await part('install', async () => {
 
 // Before the C# extension is installed: none in the extensions folder (with one installed and turned off the warning offers Show, #81)
 await inWindow('without a C# extension', prepareWorkspace({}).folder, {}, async win => {
-    const tree = await openSolutionExplorer(win);
+    const tree = await openTree(win);
     const names = await tree.locator('[data-vscode-context]').allInnerTexts();
     check('the extension activates and the Solution Explorer shows the sample', names.some(n => /Contoso/.test(n)), JSON.stringify(names.slice(0, 5)));
     const toast = await waitForToast(win, csharpPattern, 60);
@@ -199,7 +237,7 @@ profiles.profiles.https.applicationUrl = `https://localhost:${appHttpsPort};http
 writeFileSync(launchSettings, JSON.stringify(profiles, null, 2));
 execFileSync('dotnet', ['restore', 'Contoso.slnx'], { cwd: ws.folder, stdio: 'ignore' });
 await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
-    const tree = await openSolutionExplorer(win);
+    const tree = await openTree(win);
     const names = await tree.locator('[data-vscode-context]').allInnerTexts();
     check('the Solution Explorer shows the sample', names.some(n => /Contoso/.test(n)), JSON.stringify(names.slice(0, 5)));
 
@@ -250,7 +288,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
     await step(win, 'Error List live', async () => {
         // The build (Ctrl+Shift+B) lists CS0168 (Order.cs) and CS8602 (PriceCalculator.cs); fixed in the open Order.cs, CS0168 leaves
         // without a build (muhammad-sammy.csharp's live diagnostics replace the build's for the open file)
-        const dll = join(ws.folder, 'src/Shop.Core/bin/Debug/net10.0/Shop.Core.dll');
+        const dll = join(ws.folder, `src/Shop.Core/bin/Debug/${tfm}/Shop.Core.dll`);
         await win.locator('.part.editor').click({ timeout: 5000 }).catch(() => {});
         await win.keyboard.press('Control+Shift+b');
         for (let i = 0; i < 120 && !existsSync(dll); i++) await win.waitForTimeout(1000);

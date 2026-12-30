@@ -1,9 +1,11 @@
 // With a solution filter open the tree hides the projects outside it (unless Show Unloaded Projects / Show All Files), and the solution node names the filter
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     const watcher = { onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable, dispose: () => { } };
     class EventEmitter { event = () => disposable; fire() { } dispose() { } }
@@ -19,12 +21,12 @@ jest.mock('vscode', () => {
         window: { showErrorMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../../core/Solution';
@@ -48,7 +50,7 @@ describe('the tree with a solution filter open', () => {
     const project = (name: string) => path.join(dir, name, `${name}.csproj`);
 
     beforeEach(async () => {
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'tree-filter-')));
         for (const name of ['Web', 'Core', 'Tests']) {
             fs.mkdirSync(path.join(dir, name));
@@ -68,7 +70,7 @@ describe('the tree with a solution filter open', () => {
         UnloadedVisibility.set(undefined);
         solution.dispose();
         fs.rmSync(dir, { recursive: true, force: true });
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     const tree = async () => (await SolutionTreeService.buildSolutionTree(solution))[0];

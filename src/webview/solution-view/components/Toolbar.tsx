@@ -33,6 +33,7 @@ const startItems = (): readonly MenuItem[] => [
 
 const moreItems = (): readonly MenuItem[] => [
     { id: 'openSolution', label: t('Open Solution...') },
+    { id: 'openRecent', label: t('Recent Projects and Solutions...') },
     { id: 'newSolution', label: t('Create New Project...') },
     { id: 'options', label: t('Options...'), separatorBefore: true },
 ];
@@ -145,12 +146,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({ state, onAction, onChoose }) =
             display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: `${TOOLBAR_GAP}px`, padding: `0px ${TOOLBAR_PADDING / 2}px`, flexShrink: 0, minWidth: 0,
             background: 'var(--vscode-sideBar-background)',
         }}>
-            <MenuButton label={t('Solution Configuration')} title={t('Solution Configuration: {0}', configuration)} items={configurationItems(state)} onSelect={pick} align="left"
+            <MenuButton label={t('Solution Configuration: {0}', configuration)} title={t('Solution Configuration: {0}', configuration)} items={configurationItems(state)} onSelect={pick} align="left"
                 className="toolbar-button" style={dropdownStyle} wrapperStyle={dropdownWrapperStyle}>
                 <span style={dropdownTextStyle}>{configuration}</span>
                 {icon('chevron-down')}
             </MenuButton>
-            <MenuButton label={t('Target Framework or Startup Profile')} title={t('Target Framework or Startup Profile: {0}', startup)} items={frameworkItems(state)} onSelect={pick} align="left"
+            <MenuButton label={t('Target Framework or Startup Profile: {0}', startup)} title={t('Target Framework or Startup Profile: {0}', startup)} items={frameworkItems(state)} onSelect={pick} align="left"
                 className="toolbar-button" style={dropdownStyle} wrapperStyle={dropdownWrapperStyle}>
                 <span style={dropdownTextStyle}>{startup}</span>
                 {icon('chevron-down')}

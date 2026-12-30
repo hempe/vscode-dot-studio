@@ -1,5 +1,7 @@
 // The scaffolding wizard's tab: what it sends the page (init, busy, errors), when it closes, and the outside world it gives the
 // scaffolding service (packages read from MSBuild or the project file, referenced projects, the namespace, installs, refresh)
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -14,7 +16,7 @@ interface FakePanel {
 const mockPanels: FakePanel[] = [];
 const mockUi = { answer: undefined as string | undefined, warnings: [] as Array<{ message: string; detail?: string }>, opened: [] as string[], lines: [] as string[] };
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         createWebviewPanel: () => {
             const received: Listener[] = [];
@@ -27,12 +29,14 @@ jest.mock('vscode', () => ({
                     onDidReceiveMessage: (listener: Listener) => { received.push(listener); return { dispose: () => undefined }; },
                 },
                 receive: async (request: unknown) => { await Promise.all(received.map(listener => listener(request))); },
-                dispose: () => { panel.disposed = true; },
+                onDidDispose: (listener: () => void) => { panel.closeListeners.push(listener); return { dispose: () => undefined }; },
+                closeListeners: [] as Array<() => void>,
+                dispose: () => { panel.disposed = true; panel.closeListeners.splice(0).forEach(listener => listener()); },
             };
             mockPanels.push(panel);
             return panel;
         },
-        createOutputChannel: () => ({ appendLine: (line: string) => mockUi.lines.push(line), show: jest.fn() }),
+        createOutputChannel: () => ({ appendLine: (line: string) => mockUi.lines.push(line), show: vi.fn() }),
         showWarningMessage: async (message: string, options: { detail?: string }) => { mockUi.warnings.push({ message, detail: options.detail }); return mockUi.answer; },
         withProgress: (_options: unknown, task: () => Promise<unknown>) => task(),
         showTextDocument: async (uri: { fsPath: string }) => { mockUi.opened.push(uri.fsPath); },
@@ -43,37 +47,37 @@ jest.mock('vscode', () => ({
     },
     ViewColumn: { Active: -1 },
     ProgressLocation: { Notification: 15 },
-}), { virtual: true });
-
-jest.mock('../../../../webview/providers/views/TemplateWizardWebview', () => ({
-    TemplateWizardWebview: { getHtmlForWebview: () => '<html></html>' },
 }));
-const mockEnsureTool = jest.fn();
-jest.mock('../../../../services/tools/toolInstallOffer', () => ({ ensureTool: (...args: unknown[]) => mockEnsureTool(...args) }));
-jest.mock('../../../../services/tools/dotnetTools', () => ({ runProcess: jest.fn(async () => ({ code: 0, output: 'ok' })) }));
-const mockSolution = { project: undefined as { reevaluateItems: jest.Mock } | undefined };
-jest.mock('../../../../services/solution/solutionService', () => ({
+
+vi.mock('../../../../webview/providers/views/PanelWebview', () => ({
+    PanelWebview: { getHtmlForWebview: () => '<html></html>' },
+}));
+const mockEnsureTool = vi.fn();
+vi.mock('../../../../services/tools/toolInstallOffer', () => ({ ensureTool: (...args: unknown[]) => mockEnsureTool(...args) }));
+vi.mock('../../../../services/tools/dotnetTools', () => ({ runProcess: vi.fn(async () => ({ code: 0, output: 'ok' })) }));
+const mockSolution = { project: undefined as { reevaluateItems: Mock } | undefined };
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ getProject: () => mockSolution.project }) },
 }));
-const mockEvaluate = jest.fn();
-const mockInvalidate = jest.fn();
-jest.mock('../../../../services/project/items/projectItemsService', () => ({
+const mockEvaluate = vi.fn();
+const mockInvalidate = vi.fn();
+vi.mock('../../../../services/project/items/projectItemsService', () => ({
     ProjectItemsService: { instance: { evaluatePackages: (...args: unknown[]) => mockEvaluate(...args), invalidate: (...args: unknown[]) => mockInvalidate(...args) } },
 }));
-const mockDetails = jest.fn();
-jest.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { getPackageDetails: (...args: unknown[]) => mockDetails(...args) } }));
-const mockInstall = jest.fn();
-jest.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: (...args: unknown[]) => mockInstall(...args) } }));
-const mockChangeVersions = jest.fn();
-jest.mock('../../../../services/nuget/centralPackageOperations', () => ({ changePackageVersions: (...args: unknown[]) => mockChangeVersions(...args) }));
-const mockNamespace = jest.fn();
-jest.mock('../../../../services/code/namespaceService', () => ({ NamespaceService: { calculateExpectedNamespace: (...args: unknown[]) => mockNamespace(...args) } }));
-jest.mock('../../../../services/debug/debugConfigService', () => ({ DebugConfigService: { extractTargetFrameworks: async () => ['net10.0', 'net9.0'] } }));
+const mockDetails = vi.fn();
+vi.mock('../../../../services/nuget/packageBrowseService', () => ({ PackageBrowseService: { getPackageDetails: (...args: unknown[]) => mockDetails(...args) } }));
+const mockInstall = vi.fn();
+vi.mock('../../../../services/nuget/packageOperationsService', () => ({ PackageOperationsService: { installPackage: (...args: unknown[]) => mockInstall(...args) } }));
+const mockChangeVersions = vi.fn();
+vi.mock('../../../../services/nuget/centralPackageOperations', () => ({ changePackageVersions: (...args: unknown[]) => mockChangeVersions(...args) }));
+const mockNamespace = vi.fn();
+vi.mock('../../../../services/code/namespaceService', () => ({ NamespaceService: { calculateExpectedNamespace: (...args: unknown[]) => mockNamespace(...args) } }));
+vi.mock('../../../../services/debug/launch/targetFramework', () => ({ extractTargetFrameworks: async () => ['net10.0', 'net9.0'] }));
 
-const mockRun = jest.fn();
-jest.mock('../../../../services/scaffolding/scaffoldService', () => ({
-    ...jest.requireActual('../../../../services/scaffolding/scaffoldService'),
-    runScaffold: (...args: unknown[]) => mockRun(...args),
+const mockRun = vi.fn();
+vi.mock('../../../../services/scaffolding/scaffoldService', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/scaffolding/scaffoldService')>('../../../../services/scaffolding/scaffoldService')),
+    runScaffold: (...args: unknown[]) => mockRun(...args)
 }));
 
 import { openScaffoldWizard, scaffoldDeps } from '../../../../webview/providers/ScaffoldWizardPanel';
@@ -93,7 +97,7 @@ beforeEach(() => {
     mockSolution.project = undefined;
     [mockEnsureTool, mockEvaluate, mockInvalidate, mockDetails, mockInstall, mockChangeVersions, mockNamespace, mockRun].forEach(mock => mock.mockReset());
 });
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
 describe('the scaffolding wizard tab', () => {
     function web() {
@@ -132,13 +136,13 @@ describe('the scaffolding wizard tab', () => {
         const panel = mockPanels[0];
 
         mockRun.mockResolvedValueOnce({ kind: 'error', message: 'The model is missing.' });
-        await panel.receive({ type: 'create', request: { id: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         // Logged as an error as well
-        const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         mockRun.mockRejectedValueOnce(new Error('boom'));
-        await panel.receive({ type: 'create', request: { id: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         mockRun.mockResolvedValueOnce({ kind: 'cancelled' });
-        await panel.receive({ type: 'create', request: { id: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         expect(panel.posted).toEqual([
             { type: 'busy', busy: true }, { type: 'error', message: 'The model is missing.' }, { type: 'busy', busy: false },
             { type: 'busy', busy: true }, { type: 'error', message: 'Error: boom' }, { type: 'busy', busy: false },
@@ -149,7 +153,7 @@ describe('the scaffolding wizard tab', () => {
         logged.mockRestore();
 
         mockRun.mockResolvedValueOnce({ kind: 'done' });
-        await panel.receive({ type: 'create', request: { id: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         expect(panel.disposed).toBe(true);
     });
 
@@ -159,8 +163,8 @@ describe('the scaffolding wizard tab', () => {
         const panel = mockPanels[0];
         let finish: (value: unknown) => void = () => undefined;
         mockRun.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        const first = panel.receive({ type: 'create', request: {} });
-        await panel.receive({ type: 'create', request: {} });
+        const first = panel.receive({ type: 'create', request: { scaffolder: 'x' } });
+        await panel.receive({ type: 'create', request: { scaffolder: 'x' } });
         finish({ kind: 'error', message: 'x' });
         await first;
         expect(mockRun).toHaveBeenCalledTimes(1);
@@ -228,7 +232,7 @@ describe('scaffoldDeps', () => {
     it('refresh: the solution\'s project evaluates its items again; a project outside the solution is forgotten', async () => {
         await scaffoldDeps.refresh('/p/A.csproj');
         expect(mockInvalidate).toHaveBeenCalledWith('/p/A.csproj');
-        mockSolution.project = { reevaluateItems: jest.fn(async () => undefined) };
+        mockSolution.project = { reevaluateItems: vi.fn(async () => undefined) };
         await scaffoldDeps.refresh('/p/A.csproj');
         expect(mockSolution.project.reevaluateItems).toHaveBeenCalled();
         expect(mockInvalidate).toHaveBeenCalledTimes(1);

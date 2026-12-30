@@ -1,4 +1,6 @@
 // Unload, Reload, Load Direct Dependencies / Load Entire Dependency Tree on one or many projects, and Save As Solution Filter
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -9,7 +11,7 @@ const mockUi = {
     infos: [] as string[],
     commands: [] as unknown[][],
 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     TabInputText: class { },
     window: {
         tabGroups: { all: [] },
@@ -21,13 +23,13 @@ jest.mock('vscode', () => ({
     commands: { executeCommand: async (...args: unknown[]) => { mockUi.commands.push(args); } },
     workspace: { fs: {}, textDocuments: [] },
     Uri: { file: (p: string) => ({ fsPath: p }) },
-}), { virtual: true });
+}));
 
 const mockSolutionService = {
     active: undefined as unknown,
-    openSolution: jest.fn(async (_path: string) => null),
+    openSolution: vi.fn(async (_path: string) => null),
 };
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolutionService.active,
         openSolution: (p: string) => mockSolutionService.openSolution(p),
@@ -35,9 +37,9 @@ jest.mock('../../../../services/solution/solutionService', () => ({
 }));
 
 // The parsers refuse paths under /tmp (and /var, where macOS keeps its temp dir)
-jest.mock('../../../../core/constants', () => ({
-    ...jest.requireActual('../../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../../core/constants')>('../../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { loadDependencies, notInTreeReason, reloadProjects, saveAsSolutionFilter, unloadProjects } from '../../../../services/solution/actions/loadActions';
@@ -62,11 +64,12 @@ describe('the Load actions', () => {
             .map(reference => `    <ProjectReference Include="..\\${reference}\\${reference}.csproj" />\n`).join('')}  </ItemGroup>\n</Project>\n`);
     };
     /** What saveAsSolutionFilter needs of a Solution */
-    const solution = (names: string[]) => ({
-        solutionPath, isTemporary: false,
+    const solution = (names: string[]) => (({
+        solutionPath,
+        isTemporary: false,
         projects: new Map(names.map(name => [project(name), {}])),
-        ensureSavedForNewProject: async () => undefined,
-    }) as never;
+        ensureSavedForNewProject: async () => undefined
+    }) as never);
 
     beforeEach(() => {
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'load-actions-')));
@@ -85,12 +88,12 @@ describe('the Load actions', () => {
         UnloadedProjects.closeFilter(solutionPath);
         UnloadedVisibility.set(undefined);
         fs.rmSync(dir, { recursive: true, force: true });
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     describe('Unload and Reload', () => {
         it('unload all given projects in one change', async () => {
-            const many = jest.spyOn(UnloadedProjects, 'setUnloadedMany');
+            const many = vi.spyOn(UnloadedProjects, 'setUnloadedMany');
             await unloadProjects(solutionPath, [project('Web'), project('Core')]);
             expect(many).toHaveBeenCalledTimes(1);
             expect(UnloadedProjects.list(solutionPath)).toEqual([project('Web'), project('Core')]);
@@ -98,14 +101,14 @@ describe('the Load actions', () => {
 
         it('reload all given projects in one change', async () => {
             await UnloadedProjects.setUnloadedMany(solutionPath, [project('Web'), project('Core'), project('Data')], true);
-            const many = jest.spyOn(UnloadedProjects, 'setUnloadedMany');
+            const many = vi.spyOn(UnloadedProjects, 'setUnloadedMany');
             await reloadProjects(solutionPath, [project('Web'), project('Core')]);
             expect(many).toHaveBeenCalledTimes(1);
             expect(UnloadedProjects.list(solutionPath)).toEqual([project('Data')]);
         });
 
         it('nothing given, nothing changes', async () => {
-            const many = jest.spyOn(UnloadedProjects, 'setUnloadedMany');
+            const many = vi.spyOn(UnloadedProjects, 'setUnloadedMany');
             await reloadProjects(solutionPath, []);
             expect(many).not.toHaveBeenCalled();
         });
@@ -213,7 +216,7 @@ describe('the Load actions', () => {
 
         it('Reload reloads every selected project in one change', async () => {
             await UnloadedProjects.setUnloadedMany(solutionPath, [project('Web'), project('Core')], true);
-            const many = jest.spyOn(UnloadedProjects, 'setUnloadedMany');
+            const many = vi.spyOn(UnloadedProjects, 'setUnloadedMany');
             await handleMultiAction('reloadProject', ids());
             expect(many).toHaveBeenCalledTimes(1);
             expect(many).toHaveBeenCalledWith(solutionPath, [project('Web'), project('Core')], false);

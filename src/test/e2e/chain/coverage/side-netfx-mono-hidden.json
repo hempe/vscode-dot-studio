@@ -1,0 +1,7 @@
+{
+  "net472-tests:without Mono: both net472 projects are listed": "step:S-netfx-mono-hidden.2/projects-listed",
+  "net472-tests:without Mono: the run says Mono is needed": [
+    "step:S-netfx-mono-hidden.3/mono-needed",
+    "unit:src/test/unit/services/testing/monoVsTest.test.ts::say why they cannot run when Mono is missing"
+  ]
+}

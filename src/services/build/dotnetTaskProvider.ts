@@ -11,6 +11,7 @@ import { UnloadedProjects } from '../solution/unloadedProjects';
 import { platformProperty } from './configurationManager/configurationManager';
 import { activeProjectBuild } from './activeBuild';
 import { BUILD_ENV } from './buildEnvironment';
+import { realFilePath } from '../shared/linkedFolders';
 
 export const DOTNET_TASK_TYPE = 'shinobi-dotnet';
 
@@ -84,7 +85,9 @@ export function createDotnetTask(
         scope,
         definition.profile ? `${action} ${targetName} (${definition.profile})` : `${action} ${targetName}`,
         DOTNET_TASK_TYPE,
-        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, buildTarget, action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true, definition.azure === true), { cwd: path.dirname(target), env: BUILD_ENV }),
+        // By the real path: through a linked folder MSBuild would see some projects under both spellings (#190); what it reports
+        // is spelled back as the folder is open (DiagnosticsService)
+        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, realFilePath(buildTarget), action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true, definition.azure === true), { cwd: path.dirname(realFilePath(target)), env: BUILD_ENV }),
         action === 'restore' ? [] : ['$msCompile']
     );
     if (action !== 'publish' && action !== 'pack') {
@@ -103,6 +106,10 @@ function isDotnetTaskDefinition(definition: vscode.TaskDefinition): definition i
 
 /** Build, rebuild, clean and restore for the active solution and each of its projects */
 export class DotnetTaskProvider implements vscode.TaskProvider {
+    /**
+     * Answers at once: VS Code drops a provider's tasks that take longer than 5 s (Ctrl+Shift+B then found no build task), so the wait
+     * for the C# extension's restore is in the command Ctrl+Shift+B runs (shinobi.build.runBuildTask), not here
+     */
     provideTasks(): vscode.Task[] {
         const solution = SolutionService.getActiveSolution();
         if (!solution) {

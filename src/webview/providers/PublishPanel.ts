@@ -3,19 +3,21 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { logger } from '../../core/logger';
-import { PublishInit, PublishMessage, PublishRequest } from '../../types/publish';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { PublishInit, PublishMessage, PublishRequest, publishRequests } from '../../types/publish';
+import { OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
 import {
-    applySettings, defaultFolderSettings, folderProfileXml, listProfiles, newProfileName, profileNameProblem, profilesFolder, PublishProfile, publishDirOf, publishDirOverride, clearPublishFolder,
+    applySettings, defaultFolderSettings, folderProfileXml, listProfiles, newProfileName, profileNameProblem, profilesFolder, PublishProfile, publishDirOf, publishDirOverride, clearPublishFolder, deletesOutsideSolution,
     applyContainerSettings, containerArchiveFile, containerImageName, containerProfileName, containerProfileXml, CONTAINER_RUNTIMES, defaultContainerRepository,
     defaultContainerSettings, isConsoleProject, needsContainerSupport, publishConfiguration,
 } from '../../services/build/publish/publishProfiles';
 import { setProperty as setProjectProperty, isRefusal } from '../../parsers/projectPropertyWriter';
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
-import { DebugConfigService } from '../../services/debug/debugConfigService';
+import { extractTargetFrameworks } from '../../services/debug/launch/targetFramework';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../services/build/dotnetTaskProvider';
 import { runTask } from '../../services/build/runTask';
 import { t } from '../../core/i18n';
+import { assertNever } from '../../core/assertNever';
 import { applyAzureBuildSettings, azureProfileName, azureProfileXml } from '../../services/build/publish/azureProfiles';
 import { AzureClient, AzureError, getSite, listSubscriptions, listWebApps } from '../../services/build/publish/azureArm';
 import { azureToken } from '../../services/build/publish/azureAuth';
@@ -23,6 +25,7 @@ import { armUrl, kuduUrl } from '../../services/build/publish/azureEndpoints';
 import { authDeps, azureHttp } from '../../services/build/publish/azureServices';
 import { deployZip } from '../../services/build/publish/kuduDeploy';
 import { zipFolder } from '../../services/build/publish/zipFolder';
+import { SolutionService } from '../../services/solution/solutionService';
 
 const log = logger('PublishPanel');
 
@@ -50,48 +53,30 @@ function hostRuntime(): string {
 
 /** Visual Studio's Publish page for a project, in an editor tab */
 export class PublishPanel {
-    static extensionUri: vscode.Uri | undefined;
-    /** Workspace state: when each profile was last published */
-    static state: vscode.Memento | undefined;
-    private static readonly open = new Map<string, PublishPanel>();
+    private static readonly open = new OpenPanels<PublishPanel>();
     /** How long to wait between two asks for the state of a deployment (tests: 0) */
     static pollDelay = 2000;
 
     /** Opens (or shows) the Publish tab of a project */
-    static show(projectPath: string): void {
-        const existing = this.open.get(projectPath);
-        if (existing) {
-            existing.panel.reveal();
+    static show(ctx: FeatureContext, projectPath: string): void {
+        if (this.open.reveal(projectPath)) {
             return;
         }
-        if (!this.extensionUri) {
-            log.error('PublishPanel.extensionUri is not set');
-            return;
-        }
-        this.open.set(projectPath, new PublishPanel(projectPath, this.extensionUri));
+        this.open.add(projectPath, new PublishPanel(projectPath, ctx.extensionUri, ctx.workspaceState));
     }
 
-    private readonly panel: vscode.WebviewPanel;
+    readonly host: PanelHost<PublishMessage>;
     private readonly projectName: string;
 
-    private constructor(private readonly projectPath: string, extensionUri: vscode.Uri) {
+    /** `state`: the workspace's, when each profile was last published */
+    private constructor(private readonly projectPath: string, extensionUri: vscode.Uri, private readonly state: vscode.Memento) {
         this.projectName = path.basename(projectPath, path.extname(projectPath));
-        const title = t('Publish: {0}', this.projectName);
-        this.panel = vscode.window.createWebviewPanel('shinobi.publish', title, vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-        });
-        this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'publish-view');
-        this.panel.onDidDispose(() => PublishPanel.open.delete(projectPath));
-        this.panel.webview.onDidReceiveMessage((request: PublishRequest) => this.handle(request).catch(error => {
-            log.error(`${request.type} failed:`, error);
-            void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-        }));
+        this.host = new PanelHost({ viewType: 'shinobi.publish', title: t('Publish: {0}', this.projectName), extensionUri, bundle: 'publish-view', log });
+        this.host.onRequest(publishRequests, (request: PublishRequest) => this.handle(request));
     }
 
     private post(message: PublishMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     private profile(name: string): PublishProfile {
@@ -168,11 +153,11 @@ export class PublishPanel {
     }
 
     private lastPublished(): Record<string, string> {
-        return PublishPanel.state?.get<Record<string, string>>(LAST_PUBLISHED_KEY) ?? {};
+        return this.state.get<Record<string, string>>(LAST_PUBLISHED_KEY) ?? {};
     }
 
     private async init(selected?: string): Promise<void> {
-        const frameworks = await DebugConfigService.extractTargetFrameworks(this.projectPath);
+        const frameworks = await extractTargetFrameworks(this.projectPath);
         const lastPublished = this.lastPublished();
         const defaultRepository = this.defaultRepository();
         const payload: PublishInit = {
@@ -221,21 +206,24 @@ export class PublishPanel {
                 if (profile.target === 'Container' && !await this.ensureContainerSupport()) {
                     break;
                 }
+                // dotnet publish ignores DeleteExistingFiles (Visual Studio's publish does it): the folder is emptied here, and only
+                // inside the solution's folder (a cloned repository's profile must not empty another project or ~/Documents)
+                const deleteFolder = profile.target === 'Folder' && profile.settings.deleteExistingFiles && profile.settings.publishDir.trim()
+                    ? publishDirOf(this.projectPath, profile.settings.publishDir) : undefined;
+                if (deleteFolder && await deletesOutsideSolution(deleteFolder, SolutionService.getActiveSolution()?.solutionPath)) {
+                    throw new Error(t('Publish deletes existing files only inside the solution\'s folder; {0} is outside. Untick "Delete all existing files prior to publish" in the profile, or publish into the solution\'s folder.', deleteFolder));
+                }
                 await this.post({ type: 'publishing', profile: profile.name });
                 const xml = await fs.promises.readFile(profile.path, 'utf8');
                 const publishDir = profile.target === 'Folder' ? publishDirOverride(xml, path.dirname(this.projectPath)) : undefined;
                 const configuration = publishConfiguration(xml);
-                // dotnet publish ignores DeleteExistingFiles (Visual Studio's publish does it): empty the folder first
-                if (profile.target === 'Folder' && profile.settings.deleteExistingFiles && profile.settings.publishDir.trim()) {
-                    const folder = publishDirOf(this.projectPath, profile.settings.publishDir);
-                    if (!await clearPublishFolder(folder, this.projectPath)) {
-                        void vscode.window.showWarningMessage(t('{0} holds the project, or is the root or home folder: its files are not deleted before publishing.', folder));
-                    }
+                if (deleteFolder && !await clearPublishFolder(deleteFolder, this.projectPath)) {
+                    void vscode.window.showWarningMessage(t('{0} holds the project, or is the root or home folder: its files are not deleted before publishing.', deleteFolder));
                 }
                 const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(profile.target === 'Container' ? { container: true } : {}), ...(configuration ? { configuration } : {}) }));
                 const succeeded = exitCode === 0;
                 if (succeeded) {
-                    await PublishPanel.state?.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
+                    await this.state.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
                 }
                 await this.init(profile.name);
                 await this.post({ type: 'published', profile: profile.name, succeeded });
@@ -244,7 +232,7 @@ export class PublishPanel {
 
             case 'createProfile': {
                 const name = newProfileName(listProfiles(this.projectPath).map(p => p.name));
-                const frameworks = await DebugConfigService.extractTargetFrameworks(this.projectPath);
+                const frameworks = await extractTargetFrameworks(this.projectPath);
                 const folder = profilesFolder(this.projectPath);
                 await fs.promises.mkdir(folder, { recursive: true });
                 await fs.promises.writeFile(path.join(folder, `${name}.pubxml`),
@@ -407,6 +395,9 @@ export class PublishPanel {
                 }
                 break;
             }
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
     }
 
@@ -475,7 +466,7 @@ export class PublishPanel {
         } finally {
             await fs.promises.rm(folder, { recursive: true, force: true });
         }
-        await PublishPanel.state?.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
+        await this.state.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
         await this.init(profile.name);
         await this.post({ type: 'published', profile: profile.name, succeeded: true, ...(siteUrl ? { siteUrl } : {}) });
         if (siteUrl && azure.launchSite) {

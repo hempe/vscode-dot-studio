@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from '@testing-library/react';
 import { EditProjectEntries, NewProjectEntry } from '../../../../webview/configuration-view/ProjectEntryDialogs';
 import { ConfigurationManagerProject, ConfigurationManagerRequest } from '../../../../types/configurationManager';
@@ -12,7 +13,7 @@ function choose(label: string, value: string) {
 describe('New Project Platform', () => {
     const open = (current = 'Any CPU') => {
         const sent: ConfigurationManagerRequest[] = [];
-        const close = jest.fn();
+        const close = vi.fn();
         render(<NewProjectEntry part="platform" project={web} current={current} configuration="Debug" platform="Any CPU" post={r => sent.push(r)} onClose={close} />);
         return { sent, close };
     };
@@ -63,7 +64,7 @@ describe('New Project Configuration', () => {
 describe('Edit Project Platforms', () => {
     const open = (project = web) => {
         const sent: ConfigurationManagerRequest[] = [];
-        const close = jest.fn();
+        const close = vi.fn();
         render(<EditProjectEntries part="platform" project={project} post={r => sent.push(r)} onClose={close} />);
         return { sent, close };
     };

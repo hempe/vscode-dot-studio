@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
     EfFieldProblem, EfFormCommand, EfFormInit, EfFormMessage, EfFormMigration, EfFormRequest, EfFormValues, INITIAL, efFormProblems, needsMigrations, takesConnection,
-} from '../../types/commands/efForm';
+} from '../../types/efForm';
 import { Select } from '../shared/Select';
 import { ButtonBar } from '../shared/Wizard';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 
 export interface EfFormApi {
     postMessage(message: EfFormRequest): void;
@@ -20,6 +21,8 @@ const TITLES: Readonly<Record<EfFormCommand, () => string>> = {
     bundleMigrations: () => t('Bundle Migrations'),
     optimizeDbContext: () => t('Optimize DbContext'),
     dropDatabase: () => t('Drop Database'),
+    checkPendingModelChanges: () => t('Check Pending Model Changes'),
+    dbContextInfo: () => t('DbContext Info'),
 };
 
 /** What each command does, under the title (Visual Studio's Package Manager Console command it stands for) */
@@ -33,6 +36,8 @@ const NOTES: Readonly<Record<EfFormCommand, () => string>> = {
     bundleMigrations: () => t('Builds an executable that applies the migrations where the SDK and the source are not (Bundle-Migration).'),
     optimizeDbContext: () => t('Generates the compiled model of the DbContext, for a faster start with large models (Optimize-DbContext).'),
     dropDatabase: () => t('Deletes the database of the DbContext; Run asks first, naming it (Drop-Database).'),
+    checkPendingModelChanges: () => t('Checks whether the model has changes that no migration has yet, for example before a commit (EF Core 8 or later).'),
+    dbContextInfo: () => t("Shows the DbContext's type, provider, database, data source and options."),
 };
 
 const problemText = (problem: EfFieldProblem) => {
@@ -65,52 +70,47 @@ export const App: React.FC<{ api: EfFormApi }> = ({ api }) => {
     const [busy, setBusy] = useState(false);
     const submitted = useRef(false);
 
-    useEffect(() => {
-        const listener = (event: MessageEvent<EfFormMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'init':
-                    setInit(message.payload);
-                    setValues(message.payload.values);
-                    break;
-                case 'contexts':
-                    setContexts({ loading: message.loading, list: message.contexts, error: message.error });
-                    if (!message.loading) {
-                        setValues(current => current && { ...current, context: message.context });
-                    }
-                    break;
-                case 'migrations':
-                    setMigrations({ loading: message.loading, list: message.migrations, error: message.error });
-                    break;
-                case 'commandLine':
-                    setLine(message.text);
-                    break;
-                case 'browsed':
-                    setValues(current => {
-                        if (!current) {
-                            return current;
-                        }
-                        const next = { ...current, output: message.path };
-                        setLine('');
-                        api.postMessage({ type: 'change', values: next });
-                        return next;
-                    });
-                    break;
-                case 'busy':
-                    setBusy(message.busy);
-                    if (!message.busy) {
-                        submitted.current = false;
-                    }
-                    break;
-                case 'error':
-                    setError(message.message);
-                    submitted.current = false;
-                    break;
+    useHostMessages<EfFormMessage>({
+        init: message => {
+            setInit(message.payload);
+            setValues(message.payload.values);
+        },
+        contexts: message => {
+            setContexts({ loading: message.loading, list: message.contexts, error: message.error });
+            if (!message.loading) {
+                setValues(current => current && { ...current, context: message.context });
             }
-        };
-        window.addEventListener('message', listener);
+        },
+        migrations: message => {
+            setMigrations({ loading: message.loading, list: message.migrations, error: message.error });
+        },
+        commandLine: message => {
+            setLine(message.text);
+        },
+        browsed: message => {
+            setValues(current => {
+                if (!current) {
+                    return current;
+                }
+                const next = { ...current, output: message.path };
+                setLine('');
+                api.postMessage({ type: 'change', values: next });
+                return next;
+            });
+        },
+        busy: message => {
+            setBusy(message.busy);
+            if (!message.busy) {
+                submitted.current = false;
+            }
+        },
+        error: message => {
+            setError(message.message);
+            submitted.current = false;
+        },
+    });
+    useEffect(() => {
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', listener);
     }, [api]);
 
     if (!init || !values) {

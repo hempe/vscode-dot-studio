@@ -15,7 +15,7 @@ const env = {
     ownWhileApplying: false,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class Position {
         constructor(public line: number, public character: number) { }
         isEqual(other: Position) { return other.line === this.line && other.character === this.character; }
@@ -63,13 +63,15 @@ jest.mock('vscode', () => {
         workspace: {
             textDocuments: [],
             openTextDocument: async (u: { fsPath: string }) => doc(u.fsPath),
-            applyEdit: async (edit: any) => { env.appliedEdits.push(edit); env.ownWhileApplying = require('../../../../services/code/typeRename').isOwnRename(require('path').join('/p', 'Order.cs')); return true; },
+            applyEdit: async (edit: any) => { env.appliedEdits.push(edit); env.ownWhileApplying = (await import('../../../../services/code/typeRename')).isOwnRename(require('path').join('/p', 'Order.cs')); return true; },
             fs: { stat: async (u: { fsPath: string }) => { if (!env.existing.has(u.fsPath)) throw new Error('missing'); return {}; } },
             onDidRenameFiles: () => ({ dispose() { } }),
             onDidChangeTextDocument: (listener: (event: any) => void) => { env.listeners.push(listener); return { dispose() { env.listeners = env.listeners.filter(l => l !== listener); } }; },
         },
     };
-}, { virtual: true });
+});
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -88,16 +90,16 @@ const editorAt = (fsPath: string, line: number, character: number, languageId = 
 async function f2() {
     const done = renameSymbol();
     for (let i = 0; i < 40; i++) {
-        await jest.advanceTimersByTimeAsync(5000);
+        await vi.advanceTimersByTimeAsync(5000);
     }
     await done;
 }
 
-afterEach(() => jest.useRealTimers());
+afterEach(() => { vi.useRealTimers(); });
 
 beforeEach(() => {
     Object.assign(env, { symbols: undefined, symbolsAfterRename: undefined, renameEdit: undefined, choice: undefined, prompts: [], warnings: [], commands: [], appliedEdits: [], saved: [], existing: new Set(), activeEditor: undefined, listeners: [], renameFires: true });
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 });
 
 describe('a file renamed in VS Code\'s Explorer', () => {
@@ -174,11 +176,11 @@ describe('F2 on the type of a file named after it', () => {
         env.choice = 'Yes';
 
         const done = renameSymbol();
-        await jest.advanceTimersByTimeAsync(20000);
+        await vi.advanceTimersByTimeAsync(20000);
         expect(env.prompts).toEqual([]);
         // the box is closed with Enter: the file changes
         env.listeners.forEach(listener => listener({ document: { uri: env.activeEditor.document.uri }, contentChanges: [{}] }));
-        await jest.advanceTimersByTimeAsync(3000);
+        await vi.advanceTimersByTimeAsync(3000);
         await done;
 
         expect(env.prompts).toEqual(["Would you also like to rename the file 'Foo.cs' to 'Order.cs'?"]);
@@ -230,8 +232,8 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
     const range = (from: number, to: number) => new vscode.Range(new vscode.Position(2, from), new vscode.Position(2, to));
     const change = (text: string, from = 13, length = 3) => ({ range: range(from, from + length), rangeLength: length, text });
     const fire = (event: any) => env.listeners.forEach(listener => listener(event));
-    const watch = () => (require('../../../../services/code/renameSync') as typeof import('../../../../services/code/renameSync')).watchSymbolRenames();
-    const settle = () => jest.advanceTimersByTimeAsync(5000);
+    const watch = async () => ((await import('../../../../services/code/renameSync'))).watchSymbolRenames();
+    const settle = () => vi.advanceTimersByTimeAsync(5000);
     /** What the same rename does elsewhere: a reference in another file changes with it */
     const referenceElsewhere = (text: string) => fire({
         document: { uri: vscode.Uri.file('/p/Program.cs'), languageId: 'csharp', lineAt: () => ({ text: `var x = new ${text}();` }) },
@@ -240,11 +242,11 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
     /** A rename: the declaration and a reference in another file, in one go */
     const fireRename = (event: any) => { fire(event); referenceElsewhere(event.contentChanges[0]?.text ?? ''); };
 
-    beforeEach(() => {
+    beforeEach(async () => {
         env.existing.add('/p/Foo.cs');
         env.choice = 'Yes';
         env.symbols = [symbol('Invoice', vscode.SymbolKind.Class, 2)];
-        watch();
+        await watch();
     });
 
     it('offers to rename the file when the name of the type of that name is replaced, and renames it on Yes', async () => {
@@ -275,7 +277,7 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
     });
 
     it('offers it for a type nothing refers to when VS Code\'s Rename Symbol ran (the rename relay saw it): only the declaration changes', async () => {
-        const { renameRelay } = require('../../../../services/code/renameRelay') as typeof import('../../../../services/code/renameRelay');
+        const { renameRelay } = (await import('../../../../services/code/renameRelay'));
         env.renameEdit = new vscode.WorkspaceEdit();
         await renameRelay().provideRenameEdits({ uri: vscode.Uri.file('/p/Foo.cs') } as any, new vscode.Position(2, 14), 'Invoice', {} as any);
         fire(renameEvent([change('Invoice')]));
@@ -291,7 +293,7 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
 
     it('does not take an edit of another file a while later for part of it', async () => {
         fire(renameEvent([change('Invoice')]));
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
         referenceElsewhere('Invoice');
         await settle();
         expect(env.prompts).toEqual([]);
@@ -350,9 +352,9 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
     });
 
     it('does not ask a second time when F2 offers the rename itself', async () => {
-        const { registerRenameSync } = require('../../../../services/code/renameSync');
+        const { registerRenameSync } = (await import('../../../../services/code/renameSync'));
         env.listeners = [];
-        registerRenameSync({ subscriptions: [] });
+        registerRenameSync({ subscriptions: [] } as never);
         env.activeEditor = editorAt('/p/Foo.cs', 2, 15);
         env.symbols = [symbol('Foo', vscode.SymbolKind.Class, 2)];
         env.symbolsAfterRename = [symbol('Order', vscode.SymbolKind.Class, 2)];
@@ -361,7 +363,7 @@ describe('Rename Symbol from the context menu or the palette (VS Code\'s own com
         // the rename edit raises the event the detector sees too
         const done = renameSymbol();
         fire(renameEvent([change('Order')]));
-        for (let i = 0; i < 40; i++) await jest.advanceTimersByTimeAsync(5000);
+        for (let i = 0; i < 40; i++) await vi.advanceTimersByTimeAsync(5000);
         await done;
         expect(env.prompts).toHaveLength(1);
     });

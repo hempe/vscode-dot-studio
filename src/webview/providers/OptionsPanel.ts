@@ -5,7 +5,10 @@ import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { readOptionDefinitions, valueToWrite } from '../../services/options/optionsCatalog';
 import type { OptionDefinition, OptionScope, OptionsMessage, OptionsRequest, OptionsState } from '../../types/options';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { optionsRequests } from '../../types/options';
+import { OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('OptionsPanel');
 
@@ -49,12 +52,7 @@ function fits(definition: OptionDefinition, value: unknown): boolean {
 
 /** Visual Studio's Tools > Options for this extension's settings, in an editor tab: a view on VS Code's settings, not a store of its own */
 export class OptionsPanel {
-    static extensionUri: vscode.Uri | undefined;
-    /** package.json (the extension's `packageJSON`) */
-    static manifest: unknown;
-    /** The manifest's texts (package.nls*.json) in VS Code's language, for `%key%` that VS Code left in the manifest */
-    static nls: Record<string, string> | undefined;
-    private static current: OptionsPanel | undefined;
+    private static readonly open = new OpenPanels<OptionsPanel>();
 
     /** The manifest's texts: English, overlaid with VS Code's language when there is a file for it */
     static loadNls(extensionPath: string, language: string): Record<string, string> {
@@ -68,38 +66,26 @@ export class OptionsPanel {
         return { ...read('package.nls.json'), ...(language === 'en' ? {} : read(`package.nls.${language}.json`)) };
     }
 
-    /** Opens (or shows) the Options tab */
-    static show(): void {
-        if (this.current) {
-            this.current.panel.reveal();
+    /**
+     * Opens (or shows) the Options tab: the settings of the manifest (`ctx.extension.packageJSON`); `nls`: the manifest's texts
+     * (package.nls*.json) in VS Code's language, for `%key%` that VS Code left in the manifest
+     */
+    static show(ctx: FeatureContext, nls: Record<string, string>): void {
+        if (this.open.reveal()) {
             return;
         }
-        if (!this.extensionUri) {
-            log.error('OptionsPanel.extensionUri is not set');
-            return;
-        }
-        this.current = new OptionsPanel(this.extensionUri);
+        this.open.add(undefined, new OptionsPanel(ctx.extensionUri, ctx.extension.packageJSON, nls));
     }
 
-    private readonly panel: vscode.WebviewPanel;
-    private readonly subscriptions: vscode.Disposable[] = [];
+    readonly host: PanelHost<OptionsMessage>;
     private readonly definitions: readonly OptionDefinition[];
 
-    private constructor(extensionUri: vscode.Uri) {
-        const configuration = (OptionsPanel.manifest as { contributes?: { configuration?: unknown } } | undefined)?.contributes?.configuration;
-        this.definitions = readOptionDefinitions(localize(configuration, OptionsPanel.nls ?? {}));
-        const title = t('Options');
-        this.panel = vscode.window.createWebviewPanel('shinobi.options', title, vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-        });
-        this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'options-view');
-        this.subscriptions.push(
-            this.panel.webview.onDidReceiveMessage((request: OptionsRequest) => this.handle(request).catch(error => {
-                log.error(`${request.type} failed:`, error);
-                void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-            })),
+    private constructor(extensionUri: vscode.Uri, manifest: unknown, nls: Record<string, string>) {
+        const configuration = (manifest as { contributes?: { configuration?: unknown } } | undefined)?.contributes?.configuration;
+        this.definitions = readOptionDefinitions(localize(configuration, nls));
+        this.host = new PanelHost({ viewType: 'shinobi.options', title: t('Options'), extensionUri, bundle: 'options-view', log });
+        this.host.onRequest(optionsRequests, (request: OptionsRequest) => this.handle(request));
+        this.host.register(
             // VS Code's Settings editor, settings.json and the toolbar's toggles change the same settings: the tab follows them
             vscode.workspace.onDidChangeConfiguration(event => {
                 if (event.affectsConfiguration('shinobi')) {
@@ -108,14 +94,10 @@ export class OptionsPanel {
                 return undefined;
             }),
         );
-        this.panel.onDidDispose(() => {
-            OptionsPanel.current = undefined;
-            this.subscriptions.forEach(subscription => subscription.dispose());
-        });
     }
 
     private post(message: OptionsMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     private static hasWorkspace(): boolean {
@@ -177,6 +159,9 @@ export class OptionsPanel {
             case 'openSettingsJson':
                 await vscode.commands.executeCommand(request.scope === 'workspace' ? 'workbench.action.openWorkspaceSettingsFile' : 'workbench.action.openSettingsJson');
                 return;
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
         await this.postState();
     }

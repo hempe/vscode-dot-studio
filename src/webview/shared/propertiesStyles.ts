@@ -1,5 +1,5 @@
 // Shared by the project Properties tab and the file Properties tab
-// The tab's own look on top of the form shell (TemplateWizardWebview): Visual Studio's project designer, pages in a
+// The tab's own look on top of the form shell (PanelWebview): Visual Studio's project designer, pages in a
 // list on the left, groups as headed sections, label left and field right, in VS Code's theme colours
 export const CSS = `
 .pp-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 16px 0 4px; }

@@ -11,7 +11,7 @@ const withDotnet = spawnSync('dotnet', ['--version']).status === 0 ? it : it.ski
 describe('FrameworkReference items from MSBuild', () => {
     let dir: string;
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-fw-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     const frameworksOf = async (sdk: string, extra = '') => {
         const projectPath = path.join(dir, 'App.csproj');

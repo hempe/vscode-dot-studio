@@ -10,6 +10,8 @@ import { logger } from '../../core/logger';
 import { sln } from '../../core/utils';
 import { RequestQueue } from '../../core/requestQueue';
 import { SolutionService } from '../solution/solutionService';
+import { solutionPathSpeller } from '../solution/solutionPathSpeller';
+import { realFilePath } from '../shared/linkedFolders';
 import { BuildConfiguration } from '../build/buildConfiguration';
 import { activeProjectBuild } from '../build/activeBuild';
 import { platformProperty } from '../build/configurationManager/configurationManager';
@@ -18,7 +20,8 @@ import { EMIT_GENERATED_FILES } from '../diagnostics/analyzers';
 import { Settings } from '../shared/settings';
 import { connectTestApp, TestApp, TestNode, TestSession } from './testingPlatformClient';
 import { buildTestTree, outcomeOf, TreeEntry } from './testTree';
-import { evaluateTestProject, isTestProjectCandidate, MSBUILD_TIMEOUT_SECONDS, ProjectReadError, testFrameworks, projectTextWithBuildProps, testAppCommand, TestProject } from './testProjects';
+import { evaluateTestProject, isTestProjectCandidate, MSBUILD_TIMEOUT_SECONDS, ProjectReadError, testFrameworks, testAppCommand, TestProject } from './testProjects';
+import { projectTextWithBuildProps } from '../../parsers/buildProps';
 import { connectVsTest, VsTestCase, vstestCaseNode, vstestResultNode, VsTestSession } from './vstestClient';
 import { clrDebuggerMissing, monoDebugUnsupported, monoVsTestConsole, needsMono, testDebugType } from './monoVsTest';
 import { testingPlatformRunSettings, vstestRunSettings } from './runSettings';
@@ -43,6 +46,8 @@ const log = logger('TestExplorer');
 export interface TestExplorerDeps {
     /** Project files of the active solution */
     projects(): string[];
+    /** Writes a source file the test platform reports (the PDB's real path) the way the solution is open, under its linked folder (#190) */
+    pathSpeller?(): (fsPath: string) => string;
     readProject(projectPath: string): string;
     /** The target frameworks of a multi-targeted project; none for a project with one. ProjectReadError when MSBuild can't read the project */
     frameworks(projectPath: string): Promise<string[]>;
@@ -206,6 +211,7 @@ const NO_NODE_REUSE = '-nodeReuse:false';
 const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     saveAll: async () => { await vscode.workspace.saveAll(false); },
     projects: () => [...(SolutionService.getActiveSolution()?.projects.keys() ?? [])],
+    pathSpeller: solutionPathSpeller,
     readProject: projectPath => projectTextWithBuildProps(projectPath),
     frameworks: testFrameworks,
     evaluate: evaluateTestProject,
@@ -214,8 +220,9 @@ const defaultDeps: Omit<TestExplorerDeps, 'durations'> = {
     build: (projectPath, configuration, output, targetFramework, signal, platform) => new Promise(resolve => {
         // Cancel ends the build with the tools it started (#43); the output is not capped (thousands of warnings are more than
         // execFile's default 1 MiB, which killed the build and reported it as failed)
-        execFileInTree('dotnet', testBuildArgs(projectPath, configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity(), platform),
-            { cwd: path.dirname(projectPath), timeout: 600000 }, signal, (error, stdout, stderr) => {
+        // by the real path, as the Build command does (#190: through a linked folder MSBuild would see projects under two spellings)
+        execFileInTree('dotnet', testBuildArgs(realFilePath(projectPath), configuration, targetFramework, Settings.emitGeneratedFiles(), buildOptionArgs(Settings.buildOptions()), Settings.testVerbosity(), platform),
+            { cwd: path.dirname(realFilePath(projectPath)), timeout: 600000 }, signal, (error, stdout, stderr) => {
                 output(`${stdout}${stderr}`);
                 resolve(!error);
             });
@@ -610,6 +617,11 @@ export class TestExplorer implements vscode.Disposable {
             kept.add(key);
             let state = this.states.get(key);
             if (!state || state.project.targetPath !== project.targetPath) {
+                // The item it replaces (another configuration's build: Release and back) takes its tests' nodes with it, or they stay
+                // in the map for good, one tree per switch
+                if (state) {
+                    this.forgetChildren(state.item);
+                }
                 const name = path.parse(projectPath).name;
                 const item = this.controller.createTestItem(key, project.targetFramework ? `${name} (${project.targetFramework})` : name, vscode.Uri.file(projectPath));
                 this.controller.items.add(item);
@@ -726,7 +738,11 @@ export class TestExplorer implements vscode.Disposable {
         // The old tree goes: its items and their nodes would otherwise stay in the maps for good (one tree per discovery)
         this.forgetChildren(state.item);
         const classes: { entry: TreeEntry; item: vscode.TestItem }[] = [];
-        const items = buildTestTree(discovered).map(entry => this.toItem(entry, classes));
+        // The tests' files as the solution is open: under a linked folder the build wrote the real path into the PDB, and VS Code shows a
+        // test's gutter glyph only in the file of the item's path (#190)
+        const spell = this.deps.pathSpeller?.() ?? ((fsPath: string) => fsPath);
+        const located = discovered.map(node => (node['location.file'] ? { ...node, 'location.file': spell(node['location.file']) } : node));
+        const items = buildTestTree(located).map(entry => this.toItem(entry, classes));
         await this.placeClasses(classes);
         state.item.children.replace(items);
         return true;
@@ -797,6 +813,22 @@ export class TestExplorer implements vscode.Disposable {
             root = root.parent;
         }
         return this.states.get(root.id);
+    }
+
+    /** The items of the tree below `root` for `items`: each itself while it is still in the tree, else the item that took its id */
+    private currentItems(root: vscode.TestItem, items: readonly vscode.TestItem[]): vscode.TestItem[] {
+        if (items.every(item => this.nodes.has(item))) {
+            return [...items];
+        }
+        const byId = new Map<string, vscode.TestItem>();
+        const collect = (item: vscode.TestItem) => {
+            if (this.nodes.has(item)) {
+                byId.set(item.id, item);
+            }
+            item.children.forEach(collect);
+        };
+        collect(root);
+        return items.flatMap(item => this.nodes.has(item) ? [item] : byId.has(item.id) ? [byId.get(item.id)!] : []);
     }
 
     private leaves(item: vscode.TestItem, exclude: readonly vscode.TestItem[]): vscode.TestItem[] {
@@ -895,7 +927,10 @@ export class TestExplorer implements vscode.Disposable {
                     leaves.forEach(item => run.enqueued(item));
                     status?.expect(leaves.map(item => item.id));
                 }
-                const projectRun: ProjectRun = { state, items: all ? undefined : [...items] };
+                // Discovered again (the build changed the test app): the tree's items are new ones, the tests asked for are those of the same id
+                const asked = all ? undefined : this.currentItems(state.item, [...items]);
+                asked?.filter(item => !items.has(item)).forEach(item => run.enqueued(item));
+                const projectRun: ProjectRun = { state, items: asked };
                 if (coverage) {
                     await this.runWithCoverage(projectRun, run, token, status, coverage, cancelled.signal);
                 } else if (state.project.testingPlatform) {
@@ -1281,7 +1316,13 @@ export class TestExplorer implements vscode.Disposable {
                     projects.filter(({ state }) => this.vstestCases.get(state.item.id)?.has(node.uid)).forEach(project => reported.add(project));
                     report(node);
                 }),
-                debug ? processId => this.deps.attachDebugger(first, processId) : undefined
+                debug ? async processId => {
+                    // How long the attach took and its answer (#68): VSTest runs the tests as soon as it hears it
+                    const started = Date.now();
+                    const attached = await this.deps.attachDebugger(first, processId);
+                    log.info(`Attach to test host ${processId}: VSTest told ${attached ? 'attached' : 'not attached'} after ${Date.now() - started} ms`);
+                    return attached;
+                } : undefined
             );
         } catch (error) {
             run.appendOutput(terminal(`${error instanceof Error ? error.message : error}\n`));

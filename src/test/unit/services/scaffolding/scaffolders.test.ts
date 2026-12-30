@@ -144,6 +144,30 @@ describe('scaffolders', () => {
                 [{ id: 'Microsoft.EntityFrameworkCore.Sqlite', version: '10.0.16' }])).toBe('10.0.16');
             expect(packageVersion('Microsoft.EntityFrameworkCore.Tools', ['10.0.16', '10.0.20'], 'net10.0', [])).toBe('10.0.20');
         });
+        // #203: a net11.0 project on EF Core 10 got Identity.EntityFrameworkCore 11, which brought EF Core 11 next to the 10.0.16 provider
+        const ef10 = [{ id: 'Microsoft.EntityFrameworkCore.Sqlite', version: '10.0.16' }];
+        const aspNet = ['10.0.0', '10.0.17', '11.0.0', '11.0.1', '12.0.0-preview.1'];
+        it('packages that depend on Entity Framework Core take the newest version of the project\'s EF Core major, not the framework\'s', () => {
+            for (const id of ['Microsoft.AspNetCore.Identity.EntityFrameworkCore', 'Microsoft.AspNetCore.Components.QuickGrid.EntityFrameworkAdapter',
+                'Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore', 'Npgsql.EntityFrameworkCore.PostgreSQL']) {
+                expect([id, packageVersion(id, aspNet, 'net11.0', ef10)]).toEqual([id, '10.0.17']);
+            }
+        });
+        it('the project\'s own Entity Framework packages also on a newer framework: the exact version', () => {
+            expect(packageVersion('Microsoft.EntityFrameworkCore.Tools', ['10.0.16', '11.0.1'], 'net11.0', ef10)).toBe('10.0.16');
+            expect(packageVersion('Microsoft.EntityFrameworkCore.SqlServer', ['10.0.16', '11.0.1'], 'net11.0', ef10)).toBe('10.0.16');
+        });
+        it('without Entity Framework Core in the project they follow the framework', () => {
+            expect(packageVersion('Microsoft.AspNetCore.Identity.EntityFrameworkCore', aspNet, 'net11.0', [])).toBe('11.0.1');
+            expect(packageVersion('Npgsql.EntityFrameworkCore.PostgreSQL', aspNet, 'net11.0', [{ id: 'Serilog', version: '4.1.0' }])).toBe('11.0.1');
+        });
+        it('the EF Core major has no version of the package: the newest older one', () => {
+            expect(packageVersion('Npgsql.EntityFrameworkCore.PostgreSQL', ['9.0.4', '11.0.0'], 'net11.0', ef10)).toBe('9.0.4');
+        });
+        it('packages that do not depend on Entity Framework Core still follow the framework', () => {
+            expect(packageVersion('Microsoft.AspNetCore.Identity.UI', aspNet, 'net11.0', ef10)).toBe('11.0.1');
+            expect(packageVersion('Microsoft.AspNetCore.OpenApi', aspNet, 'net11.0', ef10)).toBe('11.0.1');
+        });
         it('no versions known: undefined (dotnet picks)', () => {
             expect(packageVersion('X', [], 'net10.0', [])).toBeUndefined();
         });

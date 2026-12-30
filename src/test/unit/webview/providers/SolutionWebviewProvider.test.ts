@@ -10,11 +10,11 @@ const fire = (name: string, value?: unknown) => [...(mockListeners[name] ?? [])]
 const listening = (name: string) => (mockListeners[name] ?? []).length;
 
 const mockExecuted: unknown[][] = [];
-const mockShowInformationMessage = jest.fn();
+const mockShowInformationMessage = vi.fn();
 const mockEditor: { current?: { document: { uri: { fsPath: string; scheme: string } } } } = {};
 const mockActiveTab: { input?: unknown } = {};
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class TabInputText { constructor(readonly uri: unknown) { } }
     class TabInputCustom { constructor(readonly uri: unknown) { } }
     return {
@@ -30,16 +30,16 @@ jest.mock('vscode', () => {
         TabInputCustom,
         Uri: { joinPath: (_base: unknown, ...parts: string[]) => ({ toString: () => `ext/${parts.join('/')}` }), file: (fsPath: string) => ({ fsPath }) },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../../webview/providers/views/SolutionWebview', () => ({ SolutionWebView: { getHtmlForWebview: () => '<html>tree</html>' } }));
+vi.mock('../../../../webview/providers/views/SolutionWebview', () => ({ SolutionWebView: { getHtmlForWebview: () => '<html>tree</html>' } }));
 
 let mockSolution: any;
-const mockDiscover = jest.fn();
-const mockOpenSolution = jest.fn(async (_path: string) => null);
+const mockDiscover = vi.fn();
+const mockOpenSolution = vi.fn(async (_path: string) => null);
 const mockClosed = { path: undefined as string | undefined };
-const mockReopen = jest.fn((_path: string): Promise<unknown> | undefined => undefined);
-jest.mock('../../../../services/solution/solutionService', () => ({
+const mockReopen = vi.fn((_path: string): Promise<unknown> | undefined => undefined);
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: {
         getActiveSolution: () => mockSolution,
         discoverAndInitializeSolution: () => mockDiscover(),
@@ -48,13 +48,13 @@ jest.mock('../../../../services/solution/solutionService', () => ({
         reopenIfReappeared: (p: string) => mockReopen(p),
     },
 }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }) }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => ({ uri: { fsPath: '/repo' } }) }));
 const mockTrackActiveItem = { on: false };
 const mockPreviewSelectedItems = { on: false };
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { trackActiveItem: () => mockTrackActiveItem.on, previewSelectedItems: () => mockPreviewSelectedItems.on } }));
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { trackActiveItem: () => mockTrackActiveItem.on, previewSelectedItems: () => mockPreviewSelectedItems.on } }));
 
-const mockShowAllFiles = { on: false, setSolution: jest.fn(), toggle: jest.fn(async () => { mockShowAllFiles.on = !mockShowAllFiles.on; }) };
-jest.mock('../../../../services/solution/showAllFiles', () => ({
+const mockShowAllFiles = { on: false, setSolution: vi.fn(), toggle: vi.fn(async () => { mockShowAllFiles.on = !mockShowAllFiles.on; }) };
+vi.mock('../../../../services/solution/showAllFiles', () => ({
     ShowAllFiles: {
         isOn: () => mockShowAllFiles.on,
         setSolution: (...args: unknown[]) => mockShowAllFiles.setSolution(...args),
@@ -63,8 +63,8 @@ jest.mock('../../../../services/solution/showAllFiles', () => ({
 }));
 
 let mockTree: any[] = [];
-const mockBuildTree = jest.fn(async () => mockTree);
-jest.mock('../../../../services/solution/solutionTreeService', () => ({
+const mockBuildTree = vi.fn(async () => mockTree);
+vi.mock('../../../../services/solution/solutionTreeService', () => ({
     SolutionTreeService: {
         buildSolutionTree: () => mockBuildTree(),
         findNodeById: (id: string, nodes: any[]) => {
@@ -85,8 +85,8 @@ jest.mock('../../../../services/solution/solutionTreeService', () => ({
     },
 }));
 
-const mockActions = { handleProjectAction: jest.fn(), handleMultiAction: jest.fn(), moveNodes: jest.fn() };
-jest.mock('../../../../services/solution/solutionActionService', () => ({
+const mockActions = { handleProjectAction: vi.fn(), handleMultiAction: vi.fn(), moveNodes: vi.fn() };
+vi.mock('../../../../services/solution/solutionActionService', () => ({
     SolutionActionService: {
         multiSelectActions: ['deleteFile', 'removeProject', 'removeSolutionItem', 'removeDependency', 'copy', 'cut', 'build', 'rebuild', 'clean'],
         handleProjectAction: (...args: unknown[]) => mockActions.handleProjectAction(...args),
@@ -95,24 +95,24 @@ jest.mock('../../../../services/solution/solutionActionService', () => ({
     },
 }));
 
-const mockExpansion: Record<string, jest.Mock> = {
-    restoreExpansionStates: jest.fn(async () => undefined),
-    openSolutionFolders: jest.fn(() => true),
-    openSolutionFolderPaths: jest.fn(() => []),
-    solutionFolderPath: jest.fn(() => undefined),
-    pathsAfterMove: jest.fn(() => []),
-    revealDrop: jest.fn(async () => []),
-    handleExpandNode: jest.fn(async () => undefined),
-    handleCollapseNode: jest.fn(async () => undefined),
-    collapseAll: jest.fn(),
-    revealPath: jest.fn(async () => undefined),
+const mockExpansion: Record<string, Mock> = {
+    restoreExpansionStates: vi.fn(async () => undefined),
+    openSolutionFolders: vi.fn(() => true),
+    openSolutionFolderPaths: vi.fn(() => []),
+    solutionFolderPath: vi.fn(() => undefined),
+    pathsAfterMove: vi.fn(() => []),
+    revealDrop: vi.fn(async () => []),
+    handleExpandNode: vi.fn(async () => undefined),
+    handleCollapseNode: vi.fn(async () => undefined),
+    collapseAll: vi.fn(),
+    revealPath: vi.fn(async () => undefined),
 };
-jest.mock('../../../../services/solution/solutionExpansionService', () => ({
+vi.mock('../../../../services/solution/solutionExpansionService', () => ({
     SolutionExpansionService: new Proxy({}, { get: (_target, name: string) => (...args: unknown[]) => (mockExpansion as any)[name](...args) }),
 }));
 
-const mockNewItems = { addNewItem: jest.fn(), addFile: jest.fn(), addFolder: jest.fn(), createFile: jest.fn(), createFolder: jest.fn() };
-jest.mock('../../../../webview/providers/solution/newItemHandlers', () => ({
+const mockNewItems = { addNewItem: vi.fn(), addFile: vi.fn(), addFolder: vi.fn(), createFile: vi.fn(), createFolder: vi.fn() };
+vi.mock('../../../../webview/providers/solution/newItemHandlers', () => ({
     handleAddNewItemAction: (...args: unknown[]) => mockNewItems.addNewItem(...args),
     handleAddFileAction: (...args: unknown[]) => mockNewItems.addFile(...args),
     handleAddFolderAction: (...args: unknown[]) => mockNewItems.addFolder(...args),
@@ -120,14 +120,14 @@ jest.mock('../../../../webview/providers/solution/newItemHandlers', () => ({
     handleCreateFolderAction: (...args: unknown[]) => mockNewItems.createFolder(...args),
 }));
 
-jest.mock('../../../../services/diagnostics/diagnosticsRollup', () => ({
+vi.mock('../../../../services/diagnostics/diagnosticsRollup', () => ({
     computeMarkers: (projects: unknown[], counts: unknown) => ({ projects: projects.length, counts }),
     scopeOf: (node: { name: string }) => ({ files: [node.name] }),
 }));
-jest.mock('../../../../services/project/items/projectItemsService', () => ({ ProjectItemsService: { instance: { get: () => undefined } } }));
+vi.mock('../../../../services/project/items/projectItemsService', () => ({ ProjectItemsService: { instance: { get: () => undefined } } }));
 
-const mockBuild = { setAvailable: jest.fn(), setAvailablePlatforms: jest.fn(), set: jest.fn(), setPlatform: jest.fn() };
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+const mockBuild = { setAvailable: vi.fn(), setAvailablePlatforms: vi.fn(), set: vi.fn(), setPlatform: vi.fn() };
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: {
         active: 'Debug', activePlatform: 'Any CPU', available: ['Debug', 'Release'], availablePlatforms: ['Any CPU'],
         setAvailable: (...args: unknown[]) => mockBuild.setAvailable(...args),
@@ -138,16 +138,32 @@ jest.mock('../../../../services/build/buildConfiguration', () => ({
     solutionConfigurations: () => ['Debug', 'Release'],
     solutionPlatforms: () => ['Any CPU'],
 }));
-const mockStartup: Record<string, jest.Mock> = { updateContext: jest.fn(), activeProfileName: jest.fn(() => undefined) };
-jest.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
+const mockStartup: Record<string, Mock> = { updateContext: vi.fn(), activeProfileName: vi.fn(() => undefined) };
+vi.mock('../../../../services/debug/startupProfiles/startupChoice', () => ({
     StartupChoice: {
         updateContext: (...args: unknown[]) => mockStartup.updateContext(...args),
         activeProfileName: (...args: unknown[]) => mockStartup.activeProfileName(...args),
     },
 }));
-const mockRefreshStartup = jest.fn(async () => undefined);
-jest.mock('../../../../services/debug/startupProfiles/startProfile', () => ({ refreshStartup: () => mockRefreshStartup() }));
+const mockInvalidateStartup = vi.fn(async (_reason: string) => undefined);
+vi.mock('../../../../services/debug/startupState', () => ({
+    startupState: { invalidate: (reason: string) => mockInvalidateStartup(reason), snapshot: { projectPath: null, framework: null, profileCompound: false } },
+}));
 
+// Recent Projects and Solutions: one entry on the list, opening it is recorded
+const mockOpenRecent = vi.fn(async (_file: string, _state: unknown, _options?: { newWindow?: boolean }) => undefined);
+const mockSetPinned = vi.fn(async (_file: string, _pinned: boolean) => undefined);
+vi.mock('../../../../services/solution/recentSolutionsCommand', () => ({ openRecent: (file: string, state: unknown, options?: { newWindow?: boolean }) => mockOpenRecent(file, state, options) }));
+vi.mock('../../../../services/solution/recentSolutions', () => ({
+    RecentSolutions: {
+        list: () => ['/old/Legacy.sln'],
+        entries: () => [{ file: '/old/Legacy.sln', pinned: false }],
+        setPinned: (file: string, pinned: boolean) => mockSetPinned(file, pinned),
+        has: (file: string) => file === '/old/Legacy.sln',
+        onDidChange: () => ({ dispose() {} }),
+    },
+}));
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { SolutionWebviewProvider } from '../../../../webview/providers/SolutionWebviewProvider';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { FOCUSED_NODE_TYPE_CONTEXT } from '../../../../core/contextMenus';
@@ -157,6 +173,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
 import { filterHash } from '../../../../services/solution/solutionFilter';
+import { SolutionBackendCmd, solutionBackendSchema } from '../../../../types/commands/backend';
+import { Contract, contractTest, logged, requestContract, samplesOf } from '../../helpers/contractTest';
 
 const fileA = NodeIdService.generateFileId('/repo/App/A.cs', '/repo/App/App.csproj');
 const fileB = NodeIdService.generateFileId('/repo/App/B.cs', '/repo/App/App.csproj');
@@ -167,10 +185,10 @@ function fakeSolution(solutionPath = '/repo/Shop.sln') {
     return {
         solutionPath,
         solutionFile: { projects: [] },
-        projects: new Map([['/repo/App/App.csproj', { reloadFileTree: jest.fn(async () => undefined), refresh: jest.fn(async () => undefined), reevaluateItems: jest.fn(async () => undefined) }]]),
-        refresh: jest.fn(async () => undefined),
+        projects: new Map([['/repo/App/App.csproj', { reloadFileTree: vi.fn(async () => undefined), refresh: vi.fn(async () => undefined), reevaluateItems: vi.fn(async () => undefined) }]]),
+        refresh: vi.fn(async () => undefined),
         getActiveFramework: () => 'net10.0',
-        forceRefreshAllProjects: jest.fn(async () => undefined),
+        forceRefreshAllProjects: vi.fn(async () => undefined),
         getProject: (_path: string) => undefined,
         onDidChange: (listener: Listener) => mockOn(`solutionChange:${solutionPath}`)(listener),
         onDidParse: (listener: Listener) => mockOn(`solutionParse:${solutionPath}`)(listener),
@@ -185,7 +203,7 @@ function fakeView() {
         visible: true,
         description: undefined as string | undefined,
         posted: [] as any[],
-        show: jest.fn(),
+        show: vi.fn(),
         webview: {
             html: '',
             options: undefined as any,
@@ -200,13 +218,13 @@ function fakeView() {
     return view;
 }
 
-const framework = { setSolution: jest.fn(), getFrameworkOptions: () => [{ label: 'Auto', value: undefined }, { label: '.NET 10.0', value: 'net10.0' }], getActiveFramework: () => 'net10.0', setActiveFramework: jest.fn() };
+const framework = { setSolution: vi.fn(), getFrameworkOptions: () => [{ label: 'Auto', value: undefined }, { label: '.NET 10.0', value: 'net10.0' }], getActiveFramework: () => 'net10.0', setActiveFramework: vi.fn() };
 const diagnostics = { counts: { errors: 1 }, onDidChange: (listener: Listener) => mockOn('diagnostics')(listener) };
 const iconTheme = { themeRoot: undefined as any, payloadFor: () => ({ name: 'seti' }), onDidChange: (listener: Listener) => mockOn('iconTheme')(listener) };
 const context = { workspaceState: { get: () => [], update: async () => undefined } };
 
 /** Lets the debounced rebuild of the tree run */
-const rebuild = () => jest.advanceTimersByTimeAsync(150);
+const rebuild = () => vi.advanceTimersByTimeAsync(150);
 
 function create() {
     const provider = new SolutionWebviewProvider({} as any, context as any, framework as any, diagnostics as any, iconTheme as any);
@@ -223,9 +241,9 @@ async function loaded() {
     return created;
 }
 
-beforeAll(() => { jest.spyOn(console, 'error').mockImplementation(() => undefined); });
+beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     for (const key of Object.keys(mockListeners)) {
         delete mockListeners[key];
     }
@@ -241,9 +259,9 @@ beforeEach(() => {
     mockPreviewSelectedItems.on = false;
     mockShowAllFiles.on = false;
     iconTheme.themeRoot = undefined;
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 });
-afterEach(() => { jest.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('loading the tree', () => {
     it('loads the solution once the view opens and sends the tree, its markers, the toolbar and the icon theme', async () => {
@@ -315,7 +333,22 @@ describe('loading the tree', () => {
         await rebuild();
         expect(view.ofType('solutionData')).toHaveLength(1);
         fire('solutionParse:/repo/Shop.sln');
-        expect(mockRefreshStartup).toHaveBeenCalledTimes(2);
+        expect(mockInvalidateStartup.mock.calls.map(([reason]) => reason)).toEqual(['solution opened', 'project list']);
+    });
+
+    it('writes the Startup configuration again when a project\'s target frameworks change, with the framework picked for the solution (#57)', async () => {
+        const { DebugConfigService } = (await import('../../../../services/debug/debugConfigService'));
+        const { FrameworkChoice } = (await import('../../../../services/project/frameworkChoice'));
+        const changed = vi.spyOn(DebugConfigService, 'startupFrameworksChanged').mockResolvedValue(undefined);
+        vi.spyOn(FrameworkChoice, 'get').mockImplementation(solutionPath => solutionPath === '/repo/Shop.sln' ? 'net8.0' : undefined);
+        try {
+            await loaded();
+            fire('projectFrameworks:/repo/Shop.sln', '/repo/App/App.csproj');
+            expect(changed).toHaveBeenCalledWith('/repo/App/App.csproj', 'net8.0');
+        } finally {
+            vi.restoreAllMocks();
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        }
     });
 
     it('listens to the new solution instead after it was replaced', async () => {
@@ -383,7 +416,7 @@ describe('the active file', () => {
         const { view } = await loaded();
         mockEditor.current = { document: { uri: { fsPath: '/repo/App/B.cs', scheme: 'file' } } };
         fire('activeEditor', mockEditor.current);
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(view.ofType('selectNode')).toEqual([{ type: 'selectNode', payload: { nodeId: fileB, focus: false } }]);
         expect(view.show).not.toHaveBeenCalled();
     });
@@ -429,7 +462,7 @@ describe('Sync with Active Document', () => {
     it('uses the file of the active custom editor tab', async () => {
         mockExpansion.revealPath.mockResolvedValue(fileA);
         const { provider, view } = await loaded();
-        const vscode = jest.requireMock('vscode');
+        const vscode = await vi.importMock<any>('vscode');
         mockActiveTab.input = new vscode.TabInputCustom({ fsPath: '/repo/App/A.resx', scheme: 'file' });
         await provider.syncWithActiveDocument();
         expect(mockExpansion.revealPath).toHaveBeenCalledWith('/repo/App/A.resx', expect.anything(), expect.anything());
@@ -467,7 +500,7 @@ describe('tree messages', () => {
         mockPreviewSelectedItems.on = true;
         const { view } = await loaded();
         await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         const open = mockExecuted.find(args => args[0] === 'vscode.open') as [string, { fsPath: string }, unknown] | undefined;
         expect(open?.[1].fsPath).toBe('/repo/App/A.cs');
         expect(open?.[2]).toEqual({ preview: true, preserveFocus: true });
@@ -478,14 +511,14 @@ describe('tree messages', () => {
         mockTree[0].children[0].children[0].itemState = 'missing';
         const { view } = await loaded();
         await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         expect(mockExecuted.some(args => args[0] === 'vscode.open')).toBe(false);
     });
 
     it('Preview Selected Items off: a focused file opens nothing', async () => {
         const { view } = await loaded();
         await view.send({ type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } });
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         expect(mockExecuted.some(args => args[0] === 'vscode.open')).toBe(false);
     });
 
@@ -561,7 +594,7 @@ describe('tree messages', () => {
             const { provider, view } = await loaded();
             await view.send({ type: 'moveNodes', payload: { nodeIds: [fileA], targetNodeId: projectId } });
             await rebuild();
-            await jest.advanceTimersByTimeAsync(11000);
+            await vi.advanceTimersByTimeAsync(11000);
             provider.refresh();
             await rebuild();
             expect(mockExpansion.revealDrop).toHaveBeenCalledTimes(1);
@@ -637,7 +670,7 @@ describe('project actions', () => {
         await action(view, { action: 'addNewItem', nodeId: projectId });
         mockNewItems.addNewItem.mock.calls[0][2]('/repo/App/Gone.cs');
         await rebuild();
-        await jest.advanceTimersByTimeAsync(11000);
+        await vi.advanceTimersByTimeAsync(11000);
         provider.refresh();
         await rebuild();
         expect(mockExpansion.revealPath).toHaveBeenCalledTimes(1);
@@ -648,7 +681,15 @@ describe('project actions', () => {
         await action(view, { action: 'showDiagnostics', nodeId: projectId });
         await action(view, { action: 'showDiagnostics', nodeId: fileB });
         expect(mockExecuted.filter(call => call[0] === 'shinobi.internal.errorList.showScope')).toEqual([
-            ['shinobi.internal.errorList.showScope', 'App', { files: ['App'] }],
+            ['shinobi.internal.errorList.showScope', 'App', { files: ['App'] }, undefined],
+        ]);
+    });
+
+    it('shows the Error List for the node narrowed to the severity of the count clicked in the hint (#93)', async () => {
+        const { view } = await loaded();
+        await action(view, { action: 'showDiagnostics', nodeId: projectId, data: { severity: 'warning' } });
+        expect(mockExecuted.filter(call => call[0] === 'shinobi.internal.errorList.showScope')).toEqual([
+            ['shinobi.internal.errorList.showScope', 'App', { files: ['App'] }, 'warning'],
         ]);
     });
 
@@ -657,7 +698,7 @@ describe('project actions', () => {
         await action(view, { action: 'openFile', nodeId: fileA });
         expect(mockActions.handleProjectAction).toHaveBeenCalledWith({ action: 'openFile', nodeId: fileA });
         expect(mockSolution.forceRefreshAllProjects).not.toHaveBeenCalled();
-        await jest.advanceTimersByTimeAsync(150);
+        await vi.advanceTimersByTimeAsync(150);
         expect(view.posted).toEqual([]);
     });
 
@@ -684,7 +725,7 @@ describe('project actions', () => {
 
     it('does not refresh for a node id without a path', async () => {
         const { view } = await loaded();
-        const parse = jest.spyOn(NodeIdService, 'parse').mockReturnValueOnce({ type: 'file' } as any);
+        const parse = vi.spyOn(NodeIdService, 'parse').mockReturnValueOnce({ type: 'file' } as any);
         await action(view, { action: 'deleteFile', nodeId: fileA });
         parse.mockRestore();
         expect(mockActions.handleProjectAction).toHaveBeenCalled();
@@ -767,6 +808,19 @@ describe('title bar commands and file changes', () => {
         provider.handleFileChange('/repo/Shop.sln', 'deleted');
         await rebuild();
         expect(view.posted).toEqual([]);
+    });
+
+    it('keeps the tree when the open solution file is deleted and the watcher spells its path in another case (Windows)', async () => {
+        const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        try {
+            const { provider, view } = await loaded();
+            provider.handleFileChange('/REPO/shop.sln', 'deleted');
+            await rebuild();
+            expect(view.posted).toEqual([]);
+        } finally {
+            Object.defineProperty(process, 'platform', platform);
+        }
     });
 
     it('empties the tree, without discovering another solution, when the solution closes because its file stayed gone', async () => {
@@ -864,6 +918,80 @@ describe('title bar commands and file changes', () => {
         expect(listening('activeEditor')).toBe(0);
         expect(listening('solutionChange:/repo/Shop.sln')).toBe(0);
         expect(listening('solutionParse:/repo/Shop.sln')).toBe(0);
+    });
+});
+
+describe('the contract with the tree (every message of SolutionBackendCmd has a handler)', () => {
+    type Loaded = Awaited<ReturnType<typeof loaded>>;
+    const contract: Contract<SolutionBackendCmd, Loaded> = {
+        getSolutionData: { message: { type: 'getSolutionData' }, reached: ({ view }) => view.ofType('solutionData').length === 1 },
+        // The empty view's "Getting started" link: the command that opens the walkthrough
+        openGettingStarted: { message: { type: 'openGettingStarted' }, reached: () => mockExecuted.some(args => args[0] === 'shinobi.gettingStarted') },
+        projectAction: { message: { type: 'projectAction', payload: { action: 'build', nodeId: projectId } }, reached: () => mockActions.handleProjectAction.mock.calls.length === 1 },
+        expandNode: { message: { type: 'expandNode', payload: { nodeId: projectId } }, reached: () => mockExpansion.handleExpandNode.mock.calls.length === 1 },
+        collapseNode: { message: { type: 'collapseNode', payload: { nodeId: projectId } }, reached: () => mockExpansion.handleCollapseNode.mock.calls.length === 1 },
+        treeFocusChanged: { message: { type: 'treeFocusChanged', payload: { nodeId: fileA, nodeType: 'file' } }, reached: ({ provider }) => provider.focusedNodeId === fileA },
+        treeSelectionChanged: {
+            message: { type: 'treeSelectionChanged', payload: { nodeIds: [fileA, fileB] } },
+            reached: ({ provider }) => (provider as unknown as { _selectedNodeIds: NodeIdString[] })._selectedNodeIds.length === 2,
+        },
+        moveNodes: { message: { type: 'moveNodes', payload: { nodeIds: [fileA], targetNodeId: projectId, copy: false } }, reached: () => mockActions.moveNodes.mock.calls.length === 1 },
+        toolbarAction: { message: { type: 'toolbarAction', payload: { action: 'refresh' } }, reached: () => mockExecuted.some(args => args[0] === 'shinobi.solution.refresh') },
+        openRecentSolution: { message: { type: 'openRecentSolution', payload: { path: '/old/Legacy.sln' } }, reached: () => mockOpenRecent.mock.calls.length === 1 },
+        pinRecentSolution: { message: { type: 'pinRecentSolution', payload: { path: '/old/Legacy.sln', pinned: true } }, reached: () => mockSetPinned.mock.calls.length === 1 },
+    };
+
+    contractTest({
+        contract,
+        open: async () => {
+            const opened = await loaded();
+            return { receiver: opened, send: message => opened.view.send(message), posted: () => opened.view.posted };
+        },
+        foreign: { type: 'installPackage' },
+    });
+
+    describe('checked where it arrives', () => {
+        requestContract(solutionBackendSchema, samplesOf(contract));
+
+        it('a message with a payload the contract does not allow is logged and reaches no handler', async () => {
+            const { view } = await loaded();
+            const before = view.posted.length;
+            const lines = await logged(async () => {
+                await view.send({ type: 'projectAction', payload: { action: 'formatDisk', nodeId: projectId } });
+                await view.send({ type: 'projectAction', payload: { action: 'build' } });
+                await view.send({ type: 'expandNode', payload: { nodeId: 42 } });
+                await view.send({ type: 'moveNodes', payload: { nodeIds: fileA, targetNodeId: projectId } });
+                await view.send({ type: 'toolbarAction', payload: { action: 'rm -rf' } });
+            });
+            expect(lines.filter(line => /ignored: its field payload/.test(line))).toHaveLength(5);
+            expect(mockActions.handleProjectAction).not.toHaveBeenCalled();
+            expect(mockExpansion.handleExpandNode).not.toHaveBeenCalled();
+            expect(mockActions.moveNodes).not.toHaveBeenCalled();
+            expect(mockExecuted.filter(args => String(args[0]).startsWith('shinobi.solution.'))).toEqual([]);
+            expect(view.posted.slice(before)).toEqual([]);
+        });
+    });
+});
+
+describe('Recent Projects and Solutions in the view', () => {
+    it('opens only a file of the recent list, whatever the webview sends', async () => {
+        const { view } = await loaded();
+        mockOpenRecent.mockClear();
+        await view.send({ type: 'openRecentSolution', payload: { path: '/etc/Other.sln' } });
+        expect(mockOpenRecent).not.toHaveBeenCalled();
+        await view.send({ type: 'openRecentSolution', payload: { path: '/old/Legacy.sln' } });
+        expect(mockOpenRecent.mock.calls.map(call => call[0])).toEqual(['/old/Legacy.sln']);
+    });
+
+    it('Ctrl+click opens it in a new window; Pin to Top pins only a file of the list', async () => {
+        const { view } = await loaded();
+        mockOpenRecent.mockClear();
+        mockSetPinned.mockClear();
+        await view.send({ type: 'openRecentSolution', payload: { path: '/old/Legacy.sln', newWindow: true } });
+        expect(mockOpenRecent.mock.calls.map(call => call[2])).toEqual([{ newWindow: true }]);
+        await view.send({ type: 'pinRecentSolution', payload: { path: '/etc/Other.sln', pinned: true } });
+        await view.send({ type: 'pinRecentSolution', payload: { path: '/old/Legacy.sln', pinned: true } });
+        expect(mockSetPinned.mock.calls).toEqual([['/old/Legacy.sln', true]]);
     });
 });
 

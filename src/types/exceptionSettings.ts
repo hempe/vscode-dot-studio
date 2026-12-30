@@ -1,4 +1,5 @@
 import type { EditorFilters, ExceptionColumn, ExceptionSettings } from './exceptionFilters';
+import { MessageSchema, is } from './messageSchema';
 
 /** What the Exception Settings tab shows */
 export interface ExceptionSettingsState {
@@ -42,3 +43,17 @@ export interface ExceptionRowContext {
     exceptionAdded?: boolean;
     preventDefaultContextMenuItems: true;
 }
+
+const column = is.literal('thrown', 'userUnhandled');
+
+/** The tab's requests as `ExceptionSettingsPanel` checks them where they arrive (see messageSchema.ts) */
+export const exceptionSettingsRequests: MessageSchema<ExceptionSettingsRequest> = {
+    ready: {},
+    setChoice: { column, names: is.array(is.string), value: is.boolean },
+    setAll: { column, value: is.boolean },
+    add: { name: is.string },
+    remove: { names: is.array(is.string) },
+    restoreDefaults: {},
+    openBreakpoints: {},
+    select: { names: is.array(is.string) },
+};

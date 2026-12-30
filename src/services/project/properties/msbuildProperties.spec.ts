@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from "vitest";
 import { queryProperties, propertyArgs } from './msbuildProperties';
 
 describe('queryProperties', () => {
@@ -11,12 +12,12 @@ describe('queryProperties', () => {
     });
 
     it('returns the values, empty ones included', async () => {
-        const run = jest.fn().mockResolvedValue('{\n  "Properties": {\n    "Nullable": "enable",\n    "Version": ""\n  }\n}\n');
+        const run = vi.fn().mockResolvedValue('{\n  "Properties": {\n    "Nullable": "enable",\n    "Version": ""\n  }\n}\n');
         expect(await queryProperties('/p/App.csproj', { tags: ['Nullable', 'Version'] }, run)).toEqual({ Nullable: 'enable', Version: '' });
     });
 
     it('returns undefined when MSBuild fails or prints no JSON', async () => {
-        expect(await queryProperties('/p/App.csproj', { tags: ['Nullable'] }, jest.fn().mockRejectedValue(new Error('no sdk')))).toBeUndefined();
-        expect(await queryProperties('/p/App.csproj', { tags: ['Nullable'] }, jest.fn().mockResolvedValue('error MSB1009'))).toBeUndefined();
+        expect(await queryProperties('/p/App.csproj', { tags: ['Nullable'] }, vi.fn().mockRejectedValue(new Error('no sdk')))).toBeUndefined();
+        expect(await queryProperties('/p/App.csproj', { tags: ['Nullable'] }, vi.fn().mockResolvedValue('error MSB1009'))).toBeUndefined();
     });
 });

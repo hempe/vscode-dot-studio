@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -15,7 +16,7 @@ const env = {
     monoOk: true,
 };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const listeners = new Set<(event: any) => void>();
     return {
         workspace: {
@@ -50,36 +51,35 @@ jest.mock('vscode', () => {
             },
         },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../../services/debug/monoDebug', () => ({
-    ...jest.requireActual('../../../../services/debug/monoDebug'),
-    ensureMonoDebugging: async () => env.monoOk,
+vi.mock('../../../../services/debug/monoDebug', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/debug/monoDebug')>('../../../../services/debug/monoDebug')),
+    ensureMonoDebugging: async () => env.monoOk
 }));
 
-jest.mock('../../../../services/build/buildConfiguration', () => ({
+vi.mock('../../../../services/build/buildConfiguration', () => ({
     BuildConfiguration: { get active() { return 'Debug'; } },
 }));
 
-jest.mock('../../../../services/build/dotnetTaskProvider', () => ({
+vi.mock('../../../../services/build/dotnetTaskProvider', () => ({
     DOTNET_TASK_TYPE: 'shinobi-dotnet',
     createDotnetTask: (definition: any) => ({ definition }),
 }));
 
 const devCertChecks: any[][] = [];
-jest.mock('../../../../services/debug/devCert/devCertCheck', () => ({
+vi.mock('../../../../services/debug/devCert/devCertCheck', () => ({
     checkDevCertificateBeforeStart: (profiles: any[]) => { devCertChecks.push(profiles); },
 }));
 
 // The default output path instead of `dotnet msbuild` per launch entry (testSupport/targetPath.ts)
-jest.mock('../../../../services/debug/launch/targetFramework', () =>
-    require('../../testSupport/targetPath').withoutMsbuild(jest.requireActual('../../../../services/debug/launch/targetFramework')));
+vi.mock('../../../../services/debug/launch/targetFramework', async () => (await import('../../testSupport/targetPath')).withoutMsbuild(await vi.importActual<typeof import('../../../../services/debug/launch/targetFramework')>('../../../../services/debug/launch/targetFramework')));
 
 // F5 on Windows builds an app the SDK makes x86 by itself for x64 (#134): what MSBuild would answer, set per test
 const x64Debug = { targetPath: undefined as string | undefined, calls: 0 };
-jest.mock('../../../../services/debug/launch/x64Debug', () => ({
-    ...jest.requireActual('../../../../services/debug/launch/x64Debug'),
-    x64DebugTargetPath: async () => { x64Debug.calls++; return x64Debug.targetPath; },
+vi.mock('../../../../services/debug/launch/x64Debug', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/debug/launch/x64Debug')>('../../../../services/debug/launch/x64Debug')),
+    x64DebugTargetPath: async () => { x64Debug.calls++; return x64Debug.targetPath; }
 }));
 
 import { DebugConfigService } from '../../../../services/debug/debugConfigService';
@@ -113,7 +113,7 @@ describe('DebugConfigService: starting a project that is not the startup project
         workerPath = writeProject('Worker', 'net8.0;net10.0');
     });
 
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it('builds the project, then starts it with its first launch profile like Visual Studio', async () => {
         await DebugConfigService.startProject(apiPath, false);
@@ -202,7 +202,7 @@ describeMono('DebugConfigService: .NET Framework projects with Mono', () => {
         }));
     });
 
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it('starts the .exe with the mono debugger and the launch profile as arguments and environment', async () => {
         await DebugConfigService.startProject(appPath, false);
@@ -260,7 +260,7 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
         env.messages = [];
     });
 
-    afterEach(() => fs.rmSync(env.workspacePath, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(env.workspacePath, { recursive: true, force: true }); });
 
     it('runs the Startup configuration, whose pre-launch task builds', async () => {
         fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
@@ -274,6 +274,42 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
         await DebugConfigService.startStartupProject(true);
 
         expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: true } }]);
+    });
+
+    describe('with Hot Reload on Start Without Debugging (#98)', () => {
+        const writeStartup = (compound = false) => {
+            fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
+            fs.writeFileSync(path.join(env.workspacePath, '.vscode', 'launch.json'), JSON.stringify({
+                configurations: [{ name: 'Startup', type: 'coreclr', request: 'launch' }, { name: 'P: Api', type: 'coreclr', request: 'launch' }],
+                ...(compound ? { compounds: [{ name: 'Startup', configurations: ['P: Api'], stopAll: true }] } : {}),
+            }));
+            fs.writeFileSync(path.join(env.workspacePath, '.vscode', 'tasks.json'), JSON.stringify({
+                tasks: [{ label: 'StartupPreBuild', args: ['build', 'Api/Api.csproj'] }],
+            }));
+        };
+
+        it('Ctrl+F5 hands the startup project to dotnet watch instead of starting it', async () => {
+            writeStartup();
+            const underWatch = vi.fn(async () => true);
+            await DebugConfigService.startStartupProject(true, underWatch);
+            expect(underWatch).toHaveBeenCalledWith(expect.stringMatching(/Api[\\/]Api\.csproj$/));
+            expect(env.started).toEqual([]);
+        });
+
+        it('runs it as usual when dotnet watch cannot (a .NET Framework project)', async () => {
+            writeStartup();
+            await DebugConfigService.startStartupProject(true, async () => false);
+            expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: true } }]);
+        });
+
+        it('F5 and a startup profile with several projects start as before', async () => {
+            writeStartup(true);
+            const underWatch = vi.fn(async () => true);
+            await DebugConfigService.startStartupProject(false, underWatch);
+            await DebugConfigService.startStartupProject(true, underWatch);
+            expect(underWatch).not.toHaveBeenCalled();
+            expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: false } }, { config: 'Startup', options: { noDebug: true } }]);
+        });
     });
 
     it('asks for a startup project when there is none', async () => {

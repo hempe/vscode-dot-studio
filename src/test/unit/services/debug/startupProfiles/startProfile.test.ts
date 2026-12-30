@@ -1,9 +1,10 @@
+import { describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../../services/debug/debugConfigService', () => ({ DebugConfigService: {} }));
-jest.mock('../../../../../services/solution/solutionService', () => ({ SolutionService: {} }));
-jest.mock('../../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: {} }));
+vi.mock('vscode', () => ({}));
+vi.mock('../../../../../services/debug/debugConfigService', () => ({ DebugConfigService: {} }));
+vi.mock('../../../../../services/solution/solutionService', () => ({ SolutionService: {} }));
+vi.mock('../../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: {} }));
 
 import { planProfileLaunch, startupPickItems } from '../../../../../services/debug/startupProfiles/startProfile';
 import { StartupAction, StartupProfile } from '../../../../../services/debug/startupProfiles/slnLaunch';

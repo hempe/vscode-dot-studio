@@ -60,4 +60,10 @@ describe('the commands of a tool package', () => {
         expect(toolCommandsFromNupkg(zip([{ name: 'lib/net8.0/A.dll', text: 'MZ' }]))).toEqual([]);
         expect(toolCommandsFromNupkg(Buffer.from('not a zip at all'))).toEqual([]);
     });
+
+    it('does not unzip a settings file bigger than any real one (a zip bomb in a package from a feed)', () => {
+        const settings = '<DotNetCliTool Version="1"><Commands><Command Name="bomb" EntryPoint="a.dll" Runner="dotnet" /></Commands></DotNetCliTool>';
+        const nupkg = zip([{ name: 'tools/net8.0/any/DotnetToolSettings.xml', text: settings + ' '.repeat(2 * 1024 * 1024) }]);
+        expect(toolCommandsFromNupkg(nupkg)).toEqual([]);
+    });
 });

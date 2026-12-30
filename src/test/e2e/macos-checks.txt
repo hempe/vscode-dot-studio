@@ -1,0 +1,4 @@
+check-activation.mjs
+check-attach.mjs
+check-dev-cert.mjs
+check-dotnet-watch.mjs

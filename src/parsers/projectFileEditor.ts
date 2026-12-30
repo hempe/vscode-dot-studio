@@ -43,8 +43,8 @@ export class ProjectFileEditor {
         return this.appendItemGroup(content, element);
     }
 
-    /** Appends a new ItemGroup with `items` before `</Project>`, SDK template style */
-    static appendItemGroup(content: string, items: (indent: string) => string[]): string {
+    /** Appends a new ItemGroup with `items` before `</Project>`, SDK template style; `condition`: the group's Condition */
+    static appendItemGroup(content: string, items: (indent: string) => string[], condition?: string): string {
         const nl = content.includes('\r\n') ? '\r\n' : '\n';
         const unit = this.indentUnit(content);
         const projectEnd = content.lastIndexOf('</Project>');
@@ -52,7 +52,8 @@ export class ProjectFileEditor {
             throw new Error(t('Invalid project file: missing </Project>'));
         }
         const lineStart = content.lastIndexOf('\n', projectEnd - 1) + 1;
-        const group = [`${unit}<ItemGroup>`, ...items(unit + unit), `${unit}</ItemGroup>`].join(nl) + nl;
+        const open = condition === undefined ? '<ItemGroup>' : `<ItemGroup Condition="${this.escape(condition)}">`;
+        const group = [`${unit}${open}`, ...items(unit + unit), `${unit}</ItemGroup>`].join(nl) + nl;
 
         if (content.slice(lineStart, projectEnd).trim() !== '') {
             // </Project> shares its line with other content

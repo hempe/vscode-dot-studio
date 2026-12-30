@@ -15,7 +15,7 @@ describe('webview bundles', () => {
 // Webviews run in a browser: `vscode` and Node's modules don't exist there. A webview that imports one, even
 // through shared code, doesn't build ("Can't resolve 'util'") and the views stay empty. Build them for real.
 describe('webview bundles build', () => {
-    it('without errors', done => {
+    it('without errors', async () => {
         // webpack runs in Node; the tests run in jsdom, which lacks these
         (globalThis as any).setImmediate ??= (fn: (...args: unknown[]) => void, ...args: unknown[]) => setTimeout(fn, 0, ...args);
         (globalThis as any).clearImmediate ??= (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle);
@@ -25,12 +25,13 @@ describe('webview bundles build', () => {
         const configs = require(path.join(__dirname, '../../../../webpack.config.js'));
         const webview = (Array.isArray(configs) ? configs : [configs]).find((config: { name?: string }) => config.name === 'webview');
         const out = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'webview-build-')));
-        webpack({ ...webview, mode: 'development', output: { ...webview.output, path: out } }, (error: Error | null, stats: any) => {
-            fs.rmSync(out, { recursive: true, force: true });
-            expect(error).toBeNull();
-            expect(stats.hasErrors() ? stats.toJson({ all: false, errors: true }).errors.map((e: { message: string }) => e.message.split('\n')[0]) : []).toEqual([]);
-            done();
-        });
+        const { error, errors } = await new Promise<{ error: Error | null; errors: string[] }>(resolve =>
+            webpack({ ...webview, mode: 'development', output: { ...webview.output, path: out } }, (error: Error | null, stats: any) => {
+                fs.rmSync(out, { recursive: true, force: true });
+                resolve({ error, errors: stats?.hasErrors() ? stats.toJson({ all: false, errors: true }).errors.map((e: { message: string }) => e.message.split('\n')[0]) : [] });
+            }));
+        expect(error).toBeNull();
+        expect(errors).toEqual([]);
     }, 180000);
 });
 
@@ -44,14 +45,14 @@ describe('extension bundle', () => {
     let out = '';
     let built: { error: Error | null; errors: string[]; mainModules: string[]; chunkFiles: string[] };
 
-    beforeAll(done => {
+    beforeAll(async () => {
         (globalThis as any).setImmediate ??= (fn: (...args: unknown[]) => void, ...args: unknown[]) => setTimeout(fn, 0, ...args);
         (globalThis as any).clearImmediate ??= (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle);
         const webpack = require('webpack');
         const configs = require(path.join(__dirname, '../../../../webpack.config.js'));
         const extension = (Array.isArray(configs) ? configs : [configs]).find((config: { name?: string }) => config.name === 'extension');
         out = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'extension-build-')));
-        webpack({ ...extension, mode: 'development', output: { ...extension.output, path: out } }, (error: Error | null, stats: any) => {
+        await new Promise<void>(resolve => webpack({ ...extension, mode: 'development', output: { ...extension.output, path: out } }, (error: Error | null, stats: any) => {
             const json = stats?.toJson({ errors: true, chunks: true, chunkModules: true, modules: false, assets: false, reasons: false, source: false }) ?? { errors: [], chunks: [] };
             const main = (json.chunks ?? []).find((chunk: { names: string[] }) => chunk.names.includes('main'));
             const chunksDir = path.join(out, 'chunks');
@@ -61,11 +62,11 @@ describe('extension bundle', () => {
                 mainModules: (main?.modules ?? []).map((m: { name?: string; identifier: string }) => m.name ?? m.identifier),
                 chunkFiles: fs.existsSync(chunksDir) ? fs.readdirSync(chunksDir).filter(file => file.endsWith('.js')) : [],
             };
-            done();
-        });
+            resolve();
+        }));
     }, 180000);
 
-    afterAll(() => fs.rmSync(out, { recursive: true, force: true }));
+    afterAll(() => { fs.rmSync(out, { recursive: true, force: true }); });
 
     it('builds without errors', () => {
         expect(built.error).toBeNull();
@@ -107,13 +108,20 @@ describe('.vscodeignore', () => {
     });
 });
 
-// Types the Project Properties webview shares with the extension host: kept in files without runtime imports, so
-// importing them can never pull Node (`util`, `fs`) or `vscode` into a webview bundle
+// Types the Project Properties webview shares with the extension host: kept in files without runtime imports (but the
+// message schema helper, which imports nothing), so importing them can never pull Node (`util`, `fs`) or `vscode` into a webview bundle
 describe('webview-shared type files', () => {
-    it.each(['types/launchSettings.ts', 'types/propertyStatus.ts', 'types/projectProperties.ts'])('%s has no runtime imports', file => {
+    const importsOf = (file: string) => {
         const fs = require('fs') as typeof import('fs');
         const text = fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8');
-        const imports = text.split('\n').filter(line => /^\s*(import|export)\b.*\bfrom\s/.test(line));
-        expect(imports.filter(line => !/^\s*(import|export)\s+type\b/.test(line))).toEqual([]);
+        return text.split('\n').filter(line => /^\s*(import|export)\b.*\bfrom\s/.test(line));
+    };
+
+    it.each(['types/launchSettings.ts', 'types/propertyStatus.ts', 'types/projectProperties.ts'])('%s has no runtime imports', file => {
+        expect(importsOf(file).filter(line => !/^\s*(import|export)\s+type\b/.test(line) && !/from '\.\/messageSchema';$/.test(line))).toEqual([]);
+    });
+
+    it('types/messageSchema.ts (the contracts\' schemas) imports nothing', () => {
+        expect(importsOf('types/messageSchema.ts')).toEqual([]);
     });
 });

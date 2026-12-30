@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AzureSettings, AzureSubscription, AzureWebApp, ContainerSettings, FolderSettings, PublishInit, PublishMessage, PublishProfileView, PublishRequest } from '../../types/publish';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { containerProblems } from './containerValidation';
 
 export interface PublishApi {
@@ -432,54 +433,49 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
     const [azureAccount, setAzureAccount] = useState<AzureAccountState>();
     const [azureApps, setAzureApps] = useState<AzureAppsState>();
 
+    useHostMessages<PublishMessage>({
+        init: message => {
+            // A result is for the settings it ran with: a profile saved with other settings since drops it (a .tar.gz saved,
+            // then a registry: the tab said Pushed)
+            setInit(previous => {
+                const settingsOf = (data: PublishInit | undefined, name: string) => {
+                    const found = data?.profiles.find(p => p.name === name);
+                    return found ? JSON.stringify([found.target, found.settings, found.container, found.azure]) : undefined;
+                };
+                setStatus(current => Object.fromEntries(Object.entries(current)
+                    .filter(([name, kept]) => kept.kind === 'publishing' || settingsOf(previous, name) === settingsOf(message.payload, name))));
+                return message.payload;
+            });
+            setSelected(current => message.payload.selected
+                ?? (message.payload.profiles.some(p => p.name === current) ? current : message.payload.profiles[0]?.name));
+            setMode('summary');
+            setPickedFolder(undefined);
+            setError(undefined);
+        },
+        publishing: message => {
+            setStatus(current => ({ ...current, [message.profile]: { kind: 'publishing', ...(message.step ? { step: message.step } : {}) } }));
+        },
+        published: message => {
+            setStatus(current => ({ ...current, [message.profile]: {
+                kind: 'published', succeeded: message.succeeded,
+                ...(message.siteUrl ? { siteUrl: message.siteUrl } : {}), ...(message.reason ? { reason: message.reason } : {}),
+            } }));
+        },
+        azureAccount: message => {
+            setAzureAccount({ account: message.account, source: message.source, subscriptions: message.subscriptions, error: message.error });
+        },
+        azureApps: message => {
+            setAzureApps({ subscriptionId: message.subscriptionId, apps: message.apps, error: message.error });
+        },
+        folderPicked: message => {
+            setPickedFolder(message.path);
+        },
+        error: message => {
+            setError(message.message);
+        },
+    });
     useEffect(() => {
-        const onMessage = (event: MessageEvent<PublishMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'init':
-                    // A result is for the settings it ran with: a profile saved with other settings since drops it (a .tar.gz saved,
-                    // then a registry: the tab said Pushed)
-                    setInit(previous => {
-                        const settingsOf = (data: PublishInit | undefined, name: string) => {
-                            const found = data?.profiles.find(p => p.name === name);
-                            return found ? JSON.stringify([found.target, found.settings, found.container, found.azure]) : undefined;
-                        };
-                        setStatus(current => Object.fromEntries(Object.entries(current)
-                            .filter(([name, kept]) => kept.kind === 'publishing' || settingsOf(previous, name) === settingsOf(message.payload, name))));
-                        return message.payload;
-                    });
-                    setSelected(current => message.payload.selected
-                        ?? (message.payload.profiles.some(p => p.name === current) ? current : message.payload.profiles[0]?.name));
-                    setMode('summary');
-                    setPickedFolder(undefined);
-                    setError(undefined);
-                    break;
-                case 'publishing':
-                    setStatus(current => ({ ...current, [message.profile]: { kind: 'publishing', ...(message.step ? { step: message.step } : {}) } }));
-                    break;
-                case 'published':
-                    setStatus(current => ({ ...current, [message.profile]: {
-                        kind: 'published', succeeded: message.succeeded,
-                        ...(message.siteUrl ? { siteUrl: message.siteUrl } : {}), ...(message.reason ? { reason: message.reason } : {}),
-                    } }));
-                    break;
-                case 'azureAccount':
-                    setAzureAccount({ account: message.account, source: message.source, subscriptions: message.subscriptions, error: message.error });
-                    break;
-                case 'azureApps':
-                    setAzureApps({ subscriptionId: message.subscriptionId, apps: message.apps, error: message.error });
-                    break;
-                case 'folderPicked':
-                    setPickedFolder(message.path);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    break;
-            }
-        };
-        window.addEventListener('message', onMessage);
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, [api]);
 
     if (!init) {

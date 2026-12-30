@@ -1,12 +1,17 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
-jest.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredentials: jest.fn(), reportRejectedInOutput: jest.fn() }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
+vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedCredentials: vi.fn(), reportRejectedInOutput: vi.fn() }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { waitFor } from '@testing-library/react';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 import { setExtensionStoragePath } from '../../../../core/extensionStorage';
+import { NuGetCredentialManager } from '../../../../services/nuget/nugetCredentialManager';
 
 const service = NuGetV3Service as any;
 
@@ -19,16 +24,16 @@ describe('the request cache of the NuGet V3 client', () => {
         service.initializeCache(dir);
     });
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         service.persistentCache = null;
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
     it('a background refresh replaces the entry of a private feed, which is keyed with its token', async () => {
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValueOnce({ body: 'old', statusCode: 200 });
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValueOnce({ body: 'old', statusCode: 200 });
         expect((await service.makeRequest('https://feed/x', 'token')).body).toBe('old');
 
-        jest.spyOn(service, '_makeHttpRequest').mockResolvedValue({ body: 'new', statusCode: 200 });
+        vi.spyOn(service, '_makeHttpRequest').mockResolvedValue({ body: 'new', statusCode: 200 });
         service.requestCache.clear();
         await (service.refreshQueue as any).refreshFunction('https://feed/x', 'token');
         service.requestCache.clear();
@@ -38,10 +43,10 @@ describe('the request cache of the NuGet V3 client', () => {
     });
 
     it('a background refresh that gets an error answer keeps the good entry', async () => {
-        jest.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValueOnce({ body: 'good', statusCode: 200 });
+        vi.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValueOnce({ body: 'good', statusCode: 200 });
         await service.makeRequest('https://feed/x', 'token');
 
-        jest.spyOn(service, '_makeHttpRequest').mockResolvedValue({ body: 'unauthorized', statusCode: 401 });
+        vi.spyOn(service, '_makeHttpRequest').mockResolvedValue({ body: 'unauthorized', statusCode: 401 });
         service.requestCache.clear();
         await (service.refreshQueue as any).refreshFunction('https://feed/x', 'token');
         service.requestCache.clear();
@@ -51,13 +56,13 @@ describe('the request cache of the NuGet V3 client', () => {
 
     it('an answer on its way when the caches are cleared (Refresh) is not kept', async () => {
         let answer: (value: unknown) => void = () => { };
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag')
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag')
             .mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }))
             .mockResolvedValue({ body: 'fresh', statusCode: 200 });
         const inFlight = service.makeRequest('https://feed/y');
         await waitFor(() => expect(http).toHaveBeenCalled());
 
-        await NuGetV3Service.clearCaches();
+        await invalidateNuGetCaches();
         answer({ body: 'from before the refresh', statusCode: 200 });
         expect((await inFlight).body).toBe('from before the refresh');
 
@@ -66,7 +71,7 @@ describe('the request cache of the NuGet V3 client', () => {
     });
 
     it('callers that ask for the same URL within moments share one request, also while the disk cache is still being read', async () => {
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValue({ body: 'one', statusCode: 200 });
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValue({ body: 'one', statusCode: 200 });
 
         const answers = await Promise.all([service.makeRequest('https://feed/z', 't'), service.makeRequest('https://feed/z', 't'), service.makeRequest('https://feed/z', 't')]);
 
@@ -75,14 +80,14 @@ describe('the request cache of the NuGet V3 client', () => {
     });
 
     it('a failed shared request is not remembered', async () => {
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag').mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ body: 'back', statusCode: 200 });
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ body: 'back', statusCode: 200 });
         await expect(service.makeRequest('https://feed/w')).rejects.toThrow('offline');
         expect((await service.makeRequest('https://feed/w')).body).toBe('back');
         expect(http).toHaveBeenCalledTimes(2);
     });
 
     it('a server error (5xx) is answered but not remembered; a 404 is remembered (the feed does not have the package)', async () => {
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag')
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag')
             .mockResolvedValueOnce({ body: 'busy', statusCode: 503 })
             .mockResolvedValueOnce({ body: 'missing', statusCode: 404 })
             .mockResolvedValue({ body: 'unexpected', statusCode: 200 });
@@ -93,9 +98,9 @@ describe('the request cache of the NuGet V3 client', () => {
     });
 
     it.each([401, 403])('a rejected token (%i) is reported and not remembered, so a new token is tried at once', async status => {
-        const { reportRejectedCredentials } = jest.requireMock('../../../../services/nuget/feedAuth');
+        const { reportRejectedCredentials } = await vi.importMock<any>('../../../../services/nuget/feedAuth');
         reportRejectedCredentials.mockClear();
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag')
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag')
             .mockResolvedValueOnce({ body: '', statusCode: status })
             .mockResolvedValue({ body: 'ok', statusCode: 200 });
         expect((await service.makeRequest('https://feed/private', 'old')).statusCode).toBe(status);
@@ -104,23 +109,38 @@ describe('the request cache of the NuGet V3 client', () => {
         expect(http).toHaveBeenCalledTimes(2);
     });
 
+    it('a 401 is tried once more with what the credential plugins give; only a second rejection is reported', async () => {
+        const { reportRejectedCredentials } = await vi.importMock<typeof import('../../../../services/nuget/feedAuth')>('../../../../services/nuget/feedAuth');
+        reportRejectedCredentials.mockClear();
+        const ask = vi.spyOn(NuGetCredentialManager, 'tokenAfterRejection').mockResolvedValueOnce('from-plugin').mockResolvedValueOnce('rejected-too');
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (...args: unknown[]) =>
+            args[1] === 'from-plugin' ? { body: 'ok', statusCode: 200 } : { body: '', statusCode: 401 });
+        expect((await service.makeRequest('https://feed/signed', undefined)).body).toBe('ok');
+        expect(ask).toHaveBeenCalledWith('https://feed/signed', undefined);
+        expect(http.mock.calls.map(call => call[1])).toEqual([undefined, 'from-plugin']);
+        expect(reportRejectedCredentials).not.toHaveBeenCalled();
+
+        expect((await service.makeRequest('https://feed/other', undefined)).statusCode).toBe(401);
+        expect(reportRejectedCredentials).toHaveBeenCalledWith('https://feed/other', 401);
+    });
+
     it('a disk entry older than five minutes answers at once and is refreshed in the background', async () => {
-        jest.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValueOnce({ body: 'stored', statusCode: 200 });
+        vi.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValueOnce({ body: 'stored', statusCode: 200 });
         await service.makeRequest('https://feed/s');
         service.requestCache.clear();
-        const enqueue = jest.spyOn(service.refreshQueue, 'enqueue').mockImplementation(() => undefined);
+        const enqueue = vi.spyOn(service.refreshQueue, 'enqueue').mockImplementation(() => undefined);
         const now = Date.now();
-        jest.spyOn(Date, 'now').mockReturnValue(now + 6 * 60 * 1000);
+        vi.spyOn(Date, 'now').mockReturnValue(now + 6 * 60 * 1000);
 
         expect((await service.makeRequest('https://feed/s')).body).toBe('stored');
         expect(enqueue).toHaveBeenCalledWith('https://feed/s', undefined);
     });
 
     it('a disk entry younger than five minutes answers without asking the feed', async () => {
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValueOnce({ body: 'stored', statusCode: 200 });
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockResolvedValueOnce({ body: 'stored', statusCode: 200 });
         await service.makeRequest('https://feed/f');
         service.requestCache.clear();
-        const enqueue = jest.spyOn(service.refreshQueue, 'enqueue');
+        const enqueue = vi.spyOn(service.refreshQueue, 'enqueue');
 
         expect((await service.makeRequest('https://feed/f')).body).toBe('stored');
         expect(http).toHaveBeenCalledTimes(1);
@@ -128,12 +148,23 @@ describe('the request cache of the NuGet V3 client', () => {
     });
 
     it('a service index that is not there (not 200) is an error and is asked again next time', async () => {
-        const http = jest.spyOn(service, '_makeHttpRequestWithETag')
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag')
             .mockResolvedValueOnce({ body: '', statusCode: 503 })
             .mockResolvedValue({ body: '{"resources":[]}', statusCode: 200 });
         await expect(service.fetchServiceIndex('https://feed/index.json')).rejects.toThrow('Failed to fetch service index, status code: 503');
         expect(await service.fetchServiceIndex('https://feed/index.json')).toEqual({ resources: [] });
         expect(await service.fetchServiceIndex('https://feed/index.json')).toEqual({ resources: [] });
+        expect(http).toHaveBeenCalledTimes(2);
+        service.serviceIndexCache.clear();
+    });
+
+    it('a service index asked for with a token is not shared with one asked for without (finding 19)', async () => {
+        const http = vi.spyOn(service, '_makeHttpRequestWithETag').mockImplementation(async (_url: any, token: any) =>
+            token ? { body: '{"resources":[{"@id":"private"}]}', statusCode: 200 } : { body: '', statusCode: 401 });
+        const anonymous = service.fetchServiceIndex('https://feed/index.json');
+        const withToken = service.fetchServiceIndex('https://feed/index.json', 'token');
+        await expect(anonymous).rejects.toThrow('status code: 401');
+        expect(await withToken).toEqual({ resources: [{ '@id': 'private' }] });
         expect(http).toHaveBeenCalledTimes(2);
         service.serviceIndexCache.clear();
     });

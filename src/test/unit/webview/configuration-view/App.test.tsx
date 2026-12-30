@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../../../webview/configuration-view/App';
 import { ConfigurationManagerRequest, ConfigurationManagerState } from '../../../../types/configurationManager';
+import { configurationManagerRequests, ConfigurationManagerMessage } from '../../../../types/configurationManager';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const state = (platforms = ['Any CPU', 'x64']): ConfigurationManagerState => ({
     configurations: ['Debug', 'Release'], platforms, activeConfiguration: 'Debug', activePlatform: 'Any CPU',
@@ -76,4 +78,28 @@ describe('Configuration Manager App', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Edit Platforms...' }));
         expect(screen.getByLabelText('New platform name')).toBeTruthy();
     });
+});
+
+describe('the contract with ConfigurationManagerPanel', () => {
+    requestContract(configurationManagerRequests, {
+        ready: { type: 'ready' },
+        setActive: { type: 'setActive', configuration: 'Release', platform: 'x64' },
+        setMapping: { type: 'setMapping', project: '/repo/Web/Web.csproj', configuration: 'Debug', platform: 'Any CPU', mapping: { configuration: 'Release', platform: 'x64', build: true } },
+        addConfiguration: { type: 'addConfiguration', name: 'Staging', copyFrom: 'Release' },
+        renameConfiguration: { type: 'renameConfiguration', from: 'Staging', to: 'Test' },
+        removeConfiguration: { type: 'removeConfiguration', name: 'Test' },
+        addPlatform: { type: 'addPlatform', name: 'ARM64' },
+        renamePlatform: { type: 'renamePlatform', from: 'ARM64', to: 'arm64' },
+        removePlatform: { type: 'removePlatform', name: 'arm64' },
+        addProjectConfiguration: { type: 'addProjectConfiguration', project: 'Web/Web.csproj', name: 'Staging', copyFrom: 'Release', createSolutionConfigurations: true, configuration: 'Debug', platform: 'Any CPU' },
+        addProjectPlatform: { type: 'addProjectPlatform', project: 'Web/Web.csproj', name: 'x64', createSolutionPlatforms: false, configuration: 'Debug', platform: 'Any CPU' },
+        renameProjectConfiguration: { type: 'renameProjectConfiguration', project: 'Web/Web.csproj', from: 'Staging', to: 'Test' },
+        renameProjectPlatform: { type: 'renameProjectPlatform', project: 'Web/Web.csproj', from: 'x64', to: 'ARM64' },
+        removeProjectConfiguration: { type: 'removeProjectConfiguration', project: 'Web/Web.csproj', name: 'Test' },
+        removeProjectPlatform: { type: 'removeProjectPlatform', project: 'Web/Web.csproj', name: 'ARM64' },
+    });
+    pageContract<ConfigurationManagerMessage>({
+        state: { type: 'state', state: state() },
+        error: { type: 'error', message: 'The solution file could not be written.' },
+    }, () => { setup(); send({ type: 'state', state: state() }); });
 });

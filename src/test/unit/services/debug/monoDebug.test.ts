@@ -1,13 +1,14 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from 'crypto';
 
-const mockShowWarning = jest.fn();
-const mockShowError = jest.fn();
-const mockExecuteCommand = jest.fn();
-const mockGetExtension = jest.fn();
-const mockWithProgress = jest.fn();
+const mockShowWarning = vi.fn();
+const mockShowError = vi.fn();
+const mockExecuteCommand = vi.fn();
+const mockGetExtension = vi.fn();
+const mockWithProgress = vi.fn();
 const extensionListeners: Array<() => void> = [];
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showWarningMessage: (...args: unknown[]) => mockShowWarning(...args),
         showErrorMessage: (...args: unknown[]) => mockShowError(...args),
@@ -23,16 +24,16 @@ jest.mock('vscode', () => ({
     },
     ProgressLocation: { Notification: 15 },
     Uri: { file: (fsPath: string) => ({ scheme: 'file', fsPath }) },
-}), { virtual: true });
+}));
 
-jest.mock('child_process', () => ({
+vi.mock('child_process', () => ({
     execFile: (_cmd: string, _args: string[], callback: (error: Error | null, stdout: string, stderr: string) => void) =>
         callback(null, 'Mono JIT compiler version 6.12', ''),
 }));
 
-const mockDownload = jest.fn();
-jest.mock('../../../../services/grpc/download', () => {
-    const actual = jest.requireActual('../../../../services/grpc/download');
+const mockDownload = vi.fn();
+vi.mock('../../../../services/grpc/download', async () => {
+    const actual = await vi.importActual<typeof import('../../../../services/grpc/download')>('../../../../services/grpc/download');
     return { ...actual, download: (...args: unknown[]) => mockDownload(...args) };
 });
 
@@ -57,14 +58,14 @@ describe('ensureMonoDebugging installs Mono Debug', () => {
     let installedFrom: { path: string; bytes: Buffer } | undefined;
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         extensionListeners.length = 0;
         installed = false;
         installedFrom = undefined;
         mockGetExtension.mockImplementation(() => installed ? { id: MONO_DEBUG_EXTENSION } : undefined);
         mockShowWarning.mockImplementation((_message: string, install: string) => Promise.resolve(install));
         mockWithProgress.mockImplementation((_options: unknown, task: (progress: unknown, token: unknown) => Promise<unknown>) =>
-            task({ report: jest.fn() }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: jest.fn() }) }));
+            task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: vi.fn() }) }));
         mockExecuteCommand.mockImplementation((command: string, arg: unknown) => {
             if (command !== 'workbench.extensions.installExtension') {
                 return Promise.resolve();
@@ -173,7 +174,7 @@ describe('ensureMonoDebugging installs Mono Debug', () => {
     });
 
     it('stays quiet when the download is cancelled', async () => {
-        const { DownloadCancelled } = jest.requireActual('../../../../services/grpc/download');
+        const { DownloadCancelled } = await vi.importActual<typeof import('../../../../services/grpc/download')>('../../../../services/grpc/download');
         mockDownload.mockRejectedValue(new DownloadCancelled());
         expect(await ensureMonoDebugging()).toBe(false);
         expect(mockShowError).not.toHaveBeenCalled();

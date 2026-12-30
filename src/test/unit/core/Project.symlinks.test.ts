@@ -1,13 +1,15 @@
-jest.mock('vscode', () => {
-    const watcher = () => ({ onDidCreate: jest.fn(), onDidChange: jest.fn(), onDidDelete: jest.fn(), dispose: jest.fn() });
+vi.mock('vscode', () => {
+    const watcher = () => ({ onDidCreate: vi.fn(), onDidChange: vi.fn(), onDidDelete: vi.fn(), dispose: vi.fn() });
     return {
-        workspace: { createFileSystemWatcher: jest.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
-        EventEmitter: class { event = jest.fn(); fire = jest.fn(); dispose = jest.fn(); },
+        workspace: { createFileSystemWatcher: vi.fn(watcher), workspaceFolders: [], getConfiguration: () => ({ get: (_key: string, fallback: unknown) => fallback }) },
+        EventEmitter: class { event = vi.fn(); fire = vi.fn(); dispose = vi.fn(); },
         RelativePattern: class { constructor(public base: string, public pattern: string) { } },
         Uri: { file: (fsPath: string) => ({ fsPath }) },
-        commands: { executeCommand: jest.fn() },
+        commands: { executeCommand: vi.fn() },
     };
-}, { virtual: true });
+});
+
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -22,9 +24,9 @@ symlinks('project folders with symbolic links', () => {
     let dir: string;
     beforeEach(() => {
         dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'project-links-')));
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
     });
-    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); jest.restoreAllMocks(); });
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
     const project = async () => {
         const projectPath = path.join(dir, 'App', 'App.csproj');

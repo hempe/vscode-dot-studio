@@ -1,10 +1,13 @@
 const installed: Record<string, { id: string; isActive: boolean }> = {};
-jest.mock('vscode', () => ({
+const editor = { uriScheme: 'vscode' };
+vi.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => installed[id] },
     workspace: { getConfiguration: () => ({ get: () => undefined }) },
     window: {},
-    env: {},
-}), { virtual: true });
+    env: { get uriScheme() { return editor.uriScheme; } },
+}));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { csharpExtensionInUse, startCSharpExtension } from '../../../../services/shared/csharpExtensionCheck';
 
@@ -17,10 +20,14 @@ describe('csharpExtensionInUse', () => {
         expect(csharpExtensionInUse()?.id).toBe('muhammad-sammy.csharp');
     });
 
-    it('takes Microsoft\'s first when none runs yet, and the only one installed', () => {
+    it('takes the one for the editor first when none runs yet (Microsoft\'s in VS Code, the Open VSX one elsewhere), and the only one installed', () => {
         installed['ms-dotnettools.csharp'] = { id: 'ms-dotnettools.csharp', isActive: false };
         installed['muhammad-sammy.csharp'] = { id: 'muhammad-sammy.csharp', isActive: false };
         expect(csharpExtensionInUse()?.id).toBe('ms-dotnettools.csharp');
+        // Code - OSS, VSCodium: Microsoft's debugger refuses to run there; starting it first made it win (probe/both-csharp-extensions)
+        editor.uriScheme = 'code-oss';
+        expect(csharpExtensionInUse()?.id).toBe('muhammad-sammy.csharp');
+        editor.uriScheme = 'vscode';
         delete installed['ms-dotnettools.csharp'];
         expect(csharpExtensionInUse()?.id).toBe('muhammad-sammy.csharp');
         delete installed['muhammad-sammy.csharp'];
@@ -38,7 +45,7 @@ describe('startCSharpExtension', () => {
     });
 
     it('returns the running one\'s exports without starting anything, and undefined without a C# extension', async () => {
-        const activate = jest.fn();
+        const activate = vi.fn();
         installed['ms-dotnettools.csharp'] = { id: 'ms-dotnettools.csharp', isActive: true, exports: { name: 'ms' }, activate } as never;
         expect(await startCSharpExtension()).toEqual({ name: 'ms' });
         expect(activate).not.toHaveBeenCalled();

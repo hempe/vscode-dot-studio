@@ -1,10 +1,12 @@
 // Folders and files without a solution: what the Solution Explorer opens
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const ui = { offered: 0, picks: 0 };
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     window: {
         showQuickPick: async (items: any[]) => { ui.picks++; return items[1]; },
         showInformationMessage: async () => { ui.offered++; return undefined; },
@@ -12,7 +14,7 @@ jest.mock('vscode', () => ({
         showErrorMessage: async () => { ui.offered++; return undefined; },
     },
     commands: { executeCommand: async () => undefined },
-}), { virtual: true });
+}));
 
 import { SolutionDiscovery } from '../../../../services/solution/solutionDiscovery';
 import { recordPendingOpen } from '../../../../services/solution/pendingOpen';

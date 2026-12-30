@@ -3,16 +3,20 @@ import * as path from 'path';
 import { logger } from '../../core/logger';
 import { Solution } from '../../core/Solution';
 import { SolutionService } from '../../services/solution/solutionService';
-import { DebugConfigService } from '../../services/debug/debugConfigService';
 import { UnloadedProjects } from '../../services/solution/unloadedProjects';
 import { StartupChoice, readStartupProfiles, writeStartupProfiles } from '../../services/debug/startupProfiles/startupChoice';
 import { slnLaunchPaths } from '../../services/debug/startupProfiles/slnLaunch';
-import { currentSingle, refreshStartup } from '../../services/debug/startupProfiles/startProfile';
+import { currentSingle } from '../../services/debug/startupProfiles/startProfile';
+import { startupState } from '../../services/debug/startupState';
+import { launchProfileNames } from '../../services/debug/launch/launchProfiles';
 import { planRequest, toEntry } from '../../services/debug/startupProfiles/requests';
-import { StartupProfileEntry, StartupProjectsMessage, StartupProjectsRequest, StartupProjectsState } from '../../types/startupProjects';
-import { TemplateWizardWebview } from './views/TemplateWizardWebview';
+import { StartupProfileEntry, StartupProjectsMessage, StartupProjectsRequest, StartupProjectsState, startupProjectsRequests } from '../../types/startupProjects';
+import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
+import type { FeatureContext } from '../../features/featureContext';
 import { t } from '../../core/i18n';
 import { SimpleDebounceManager } from '../../services/shared/debounceManager';
+import { setStartupProject } from '../../services/debug/startupProject';
+import { assertNever } from '../../core/assertNever';
 
 const log = logger('StartupProjectsPanel');
 
@@ -21,72 +25,21 @@ const SOLUTION_CHANGE_DEBOUNCE_MS = 100;
 
 /** Visual Studio's Configure Startup Projects (Solution Properties), in an editor tab */
 export class StartupProjectsPanel {
-    static extensionUri: vscode.Uri | undefined;
-    private static current: StartupProjectsPanel | undefined;
+    private static readonly open = new OpenPanels<StartupProjectsPanel>();
 
     /** Opens (or shows) the Configure Startup Projects tab */
-    static show(): void {
+    static show(ctx: FeatureContext): void {
         if (!SolutionService.getActiveSolution()) {
             vscode.window.showInformationMessage(t('Open a solution to configure its startup projects.'));
             return;
         }
-        if (this.current) {
-            this.current.panel.reveal();
+        if (this.open.reveal()) {
             return;
         }
-        if (!this.extensionUri) {
-            log.error('StartupProjectsPanel.extensionUri is not set');
-            return;
-        }
-        this.current = new StartupProjectsPanel(this.extensionUri);
+        this.open.add(undefined, new StartupProjectsPanel(ctx.extensionUri));
     }
 
-    private readonly panel: vscode.WebviewPanel;
-    private readonly subscriptions: vscode.Disposable[] = [];
-
-    private constructor(extensionUri: vscode.Uri) {
-        const title = t('Configure Startup Projects');
-        this.panel = vscode.window.createWebviewPanel('shinobi.startupProjects', title, vscode.ViewColumn.Active, {
-            enableScripts: true,
-            retainContextWhenHidden: true,
-            localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'out', 'webview')],
-        });
-        this.panel.webview.html = TemplateWizardWebview.getHtmlForWebview(extensionUri, this.panel.webview, title, 'startup-view');
-        this.subscriptions.push(
-            this.panel.webview.onDidReceiveMessage((request: StartupProjectsRequest) => this.handle(request).catch(error => {
-                log.error(`${request.type} failed:`, error);
-                void this.post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-            })),
-            StartupChoice.onDidChange(() => void this.postState()),
-        );
-        this.watchSolution();
-        // Open Solution replaces the solution: follow the new one
-        this.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
-            this.watchSolution();
-            void this.postState();
-        }));
-        this.panel.onDidDispose(() => {
-            StartupProjectsPanel.current = undefined;
-            this.solutionWatchers.forEach(watcher => watcher.dispose());
-            this.solutionChanged.dispose();
-            this.subscriptions.forEach(subscription => subscription.dispose());
-        });
-    }
-
-    /** Refreshes the tab when the solution or its profile files change (in Visual Studio, by hand) */
-    private watchSolution(): void {
-        this.solutionWatchers.forEach(watcher => watcher.dispose());
-        this.solutionWatchers = [];
-        const solution = SolutionService.getActiveSolution();
-        if (!solution) {
-            return;
-        }
-        const files = slnLaunchPaths(solution.solutionPath);
-        const watcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(path.dirname(files.shared), `${path.basename(files.shared)}*`));
-        const changed = () => void this.postState();
-        this.solutionWatchers = [solution.onDidChange(() => this.solutionChanged.trigger()), watcher, watcher.onDidCreate(changed), watcher.onDidChange(changed), watcher.onDidDelete(changed)];
-    }
+    readonly host: PanelHost<StartupProjectsMessage>;
 
     /**
      * The solution fires for every file a project's open folders see change: a branch switch gives hundreds at once.
@@ -94,11 +47,25 @@ export class StartupProjectsPanel {
      */
     private readonly solutionChanged = new SimpleDebounceManager(() => this.postState(), SOLUTION_CHANGE_DEBOUNCE_MS);
 
-    /** What listens to the solution that is open now; replaced when another solution is opened */
-    private solutionWatchers: { dispose(): void }[] = [];
+    private constructor(extensionUri: vscode.Uri) {
+        this.host = new PanelHost({ viewType: 'shinobi.startupProjects', title: t('Configure Startup Projects'), extensionUri, bundle: 'startup-view', log });
+        this.host.onRequest(startupProjectsRequests, (request: StartupProjectsRequest) => this.handle(request));
+        this.host.register(StartupChoice.onDidChange(() => void this.postState()), this.solutionChanged);
+        // Open Solution replaces the solution: follow the new one
+        followActiveSolution(this.host, SolutionService, solution => this.watchSolution(solution), () => void this.postState());
+    }
+
+    /** Refreshes the tab when the solution or its profile files change (in Visual Studio, by hand) */
+    private watchSolution(solution: Solution): vscode.Disposable[] {
+        const files = slnLaunchPaths(solution.solutionPath);
+        const watcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(path.dirname(files.shared), `${path.basename(files.shared)}*`));
+        const changed = () => void this.postState();
+        return [solution.onDidChange(() => this.solutionChanged.trigger()), watcher, watcher.onDidCreate(changed), watcher.onDidChange(changed), watcher.onDidDelete(changed)];
+    }
 
     private post(message: StartupProjectsMessage): Thenable<boolean> {
-        return this.panel.webview.postMessage(message);
+        return this.host.post(message);
     }
 
     private state(solution: Solution): StartupProjectsState {
@@ -109,7 +76,7 @@ export class StartupProjectsPanel {
             return {
                 path: ref.path,
                 name: path.basename(ref.path, path.extname(ref.path)),
-                launchProfiles: DebugConfigService.launchProfileNames(absolute),
+                launchProfiles: launchProfileNames(absolute),
                 unloaded: UnloadedProjects.isUnloaded(solution.solutionPath, absolute),
                 // The projects "Set as Startup Project" is offered on: every loaded .NET project, as in Visual Studio (#135)
                 startable: solution.getProject(absolute)?.kind === 'dotnet' && !UnloadedProjects.isUnloaded(solution.solutionPath, absolute),
@@ -117,7 +84,7 @@ export class StartupProjectsPanel {
         });
         const files = readStartupProfiles(solution.solutionPath);
         const resolved = StartupChoice.resolve(solution.solutionPath);
-        const single = DebugConfigService.getStartupProject() ?? StartupChoice.rememberedSingle(solution.solutionPath)?.projectPath;
+        const single = startupState.project() ?? StartupChoice.rememberedSingle(solution.solutionPath)?.projectPath;
         const profiles: StartupProfileEntry[] = [
             ...files.shared.profiles.map(profile => toEntry(profile, 'shared')),
             ...files.user.profiles.map(profile => toEntry(profile, 'user')),
@@ -153,7 +120,7 @@ export class StartupProjectsPanel {
                 break;
             case 'setSingle':
                 // The same path as "Set as Startup Project"; it also ends an active profile
-                await solution.setStartupProject(path.resolve(path.dirname(solutionPath), request.project));
+                await setStartupProject(solution, path.resolve(path.dirname(solutionPath), request.project));
                 break;
             case 'applyProfile':
             case 'deleteProfile': {
@@ -171,9 +138,12 @@ export class StartupProjectsPanel {
                         await StartupChoice.chooseSingle(solutionPath);
                     }
                 }
-                await refreshStartup();
+                await startupState.invalidate('startup projects');
                 break;
             }
+            default:
+                // The contract allows no other type (types/messageSchema.ts dropped it); a new type without its case does not compile
+                assertNever(request, unknown => log.warn('Unknown message type:', (unknown as { type?: unknown })?.type));
         }
         await this.postState();
     }

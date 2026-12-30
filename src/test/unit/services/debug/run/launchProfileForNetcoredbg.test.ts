@@ -1,13 +1,16 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-// Which C# extensions are installed: the Open VSX one (netcoredbg) and/or Microsoft's
+// Which C# extensions are installed: the Open VSX one (netcoredbg) and/or Microsoft's; the editor (vscode: Microsoft's VS Code)
 const installed = new Set<string>();
-jest.mock('vscode', () => ({
+const editor = { uriScheme: 'vscode' };
+vi.mock('vscode', () => ({
     EventEmitter: class { event = () => ({ dispose: () => { } }); fire() { } dispose() { } },
     extensions: { getExtension: (id: string) => (installed.has(id) ? { id } : undefined) },
-}), { virtual: true });
+    env: { get uriScheme() { return editor.uriScheme; } },
+}));
 
 import { RunWithoutDebuggerProvider, RUN_DEBUG_TYPE } from '../../../../../services/debug/run/runWithoutDebugger';
 
@@ -24,6 +27,7 @@ describe('a coreclr launch with a launch profile', () => {
 
     beforeEach(() => {
         installed.clear();
+        editor.uriScheme = 'vscode';
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launch-profile-'));
         fs.mkdirSync(path.join(dir, 'Properties'));
         fs.writeFileSync(path.join(dir, 'Properties', 'launchSettings.json'), JSON.stringify({ profiles: {
@@ -31,10 +35,10 @@ describe('a coreclr launch with a launch profile', () => {
             seeded: { commandName: 'Project', commandLineArgs: '--seed "two words"', applicationUrl: 'https://localhost:7001;http://localhost:5001' },
         } }));
     });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     describe('with the Open VSX C# extension only (netcoredbg)', () => {
-        beforeEach(() => installed.add('muhammad-sammy.csharp'));
+        beforeEach(() => { installed.add('muhammad-sammy.csharp'); });
 
         it('gets the profile\'s applicationUrl as ASPNETCORE_URLS and its environment variables', () => {
             const config = resolve({ launchSettingsProfile: 'http' });
@@ -64,9 +68,24 @@ describe('a coreclr launch with a launch profile', () => {
 
     it('with Microsoft\'s C# extension the configuration stays as it is: its debugger applies launchSettingsProfile', () => {
         installed.add('ms-dotnettools.csharp');
-        installed.add('muhammad-sammy.csharp');
         const config = resolve({ launchSettingsProfile: 'http' });
         expect(config?.env).toBeUndefined();
         expect(config?.launchSettingsProfile).toBe('http');
+    });
+
+    // probe/both-csharp-extensions: only one C# extension runs; this extension starts the one for the editor
+    it('with both C# extensions in Microsoft\'s VS Code: Microsoft\'s is the one in use, the configuration stays as it is', () => {
+        installed.add('ms-dotnettools.csharp');
+        installed.add('muhammad-sammy.csharp');
+        expect(resolve({ launchSettingsProfile: 'http' })?.env).toBeUndefined();
+        expect(resolve({ launchSettingsProfile: 'http', noDebug: true })?.type).toBe('coreclr');
+    });
+
+    it('with both C# extensions in another editor (VSCodium, Code - OSS): the Open VSX one is in use, netcoredbg gets the profile and Ctrl+F5 the run without a debugger', () => {
+        installed.add('ms-dotnettools.csharp');
+        installed.add('muhammad-sammy.csharp');
+        editor.uriScheme = 'vscodium';
+        expect(resolve({ launchSettingsProfile: 'http' })?.env).toMatchObject({ ASPNETCORE_URLS: 'http://localhost:5184' });
+        expect(resolve({ launchSettingsProfile: 'http', noDebug: true })?.type).toBe(RUN_DEBUG_TYPE);
     });
 });

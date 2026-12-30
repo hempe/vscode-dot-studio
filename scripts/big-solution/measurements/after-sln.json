@@ -1,0 +1,99 @@
+{
+  "format": "sln",
+  "source": "/var/tmp/shinobi-big/master",
+  "launchMs": 1466,
+  "firstRowsMs": 3074,
+  "expandSolution": {
+    "ms": 321,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 21
+  },
+  "openUntilIdle": {
+    "ms": 38955,
+    "hostCpuSeconds": 11.6,
+    "msbuildCpuSeconds": 269.4,
+    "firstEvaluationMs": 2371,
+    "hostRssPeakMb": 295,
+    "hostRssMb": 293,
+    "msbuildPeak": 8,
+    "windowTotalRssPeakMb": 2496
+  },
+  "expandSolutionFolder": {
+    "medianMs": 45,
+    "maxMs": 62,
+    "lastMs": 51,
+    "rows": 561
+  },
+  "clickSelect560Rows": {
+    "medianMs": 14,
+    "maxMs": 19,
+    "longTaskMs": 0
+  },
+  "arrowDown560Rows": {
+    "medianMs": 13,
+    "maxMs": 18,
+    "longTaskMs": 0
+  },
+  "typeToFind": {
+    "found": true,
+    "lastKeyMs": 10,
+    "totalMs": 785
+  },
+  "expandProject": {
+    "ms": 63,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 571
+  },
+  "expandModels": {
+    "ms": 81,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 582
+  },
+  "expandServices": {
+    "ms": 64,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 593
+  },
+  "expand24MoreProjects": {
+    "medianMs": 49,
+    "maxMs": 81,
+    "rows": 833
+  },
+  "clickSelectManyRows": {
+    "medianMs": 27,
+    "maxMs": 37,
+    "longTaskMs": 0,
+    "rows": 833
+  },
+  "showAllFilesOn": {
+    "ms": 243,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 833
+  },
+  "showAllFilesOff": {
+    "ms": 547,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 833
+  },
+  "syncWithActiveDocument": {
+    "ms": 183,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 854
+  },
+  "nugetOpenMs": 2792,
+  "nugetInstalledMs": 161,
+  "nugetUpdatesMs": 149,
+  "end": {
+    "hostRssMb": 232,
+    "hostRssPeakMb": 316,
+    "windowTotalRssMb": 1803,
+    "hostCpuSeconds": 15.1
+  }
+}

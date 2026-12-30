@@ -65,7 +65,7 @@ describe('layoutFolder', () => {
     describe('bin and obj in another casing', () => {
         const original = process.platform;
         const setPlatform = (value: string) => Object.defineProperty(process, 'platform', { value });
-        afterEach(() => setPlatform(original));
+        afterEach(() => { setPlatform(original); });
         // Program.cs is on disk (the items have it): only the folders are the point here
         const mixed = [file('Program.cs'), folder('Bin'), folder('OBJ')];
         const all = new Set<string>(); // empty folders count as included unless they are build output

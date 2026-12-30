@@ -1,0 +1,23 @@
+{
+  "test-explorer:the three test projects are discovered (built by the refresh)": "step:6.1/three-projects",
+  "test-explorer:SumsTheLines passed (NUnit)": "step:6.1/passed",
+  "test-explorer:NoDiscountBelowTen passed (xUnit v2)": "step:6.1/passed",
+  "test-explorer:RejectsZeroQuantity passed (xUnit v3)": "step:6.1/passed",
+  "test-explorer:FailsOnPurpose failed in all three projects": "step:6.1/fails-on-purpose",
+  "test-explorer:a failed test carries its message": "step:6.2/message-on-line",
+  "test-explorer:MultipliesByQuantity errored (the sample throws)": "step:6.1/errored",
+  "test-explorer:parameterized cases are listed and passed (xUnit v2)": "step:6.1/parameterized-cases",
+  "test-explorer:parameterized cases are listed and passed (NUnit)": "step:6.1/parameterized-cases",
+  "test-explorer:the xUnit v2 test NoDiscountBelowTen and an NUnit case of CountsQuantities are listed": [
+    "step:6.1/passed",
+    "step:6.1/parameterized-cases"
+  ],
+  "test-time-estimate:it counts the results": "step:6.1/status-bar-counts",
+  "test-time-estimate:it is gone when the run ends": "step:6.1/status-bar-counts",
+  "test-time-estimate:it is gone when the run ends#2": "step:6.4/status-bar-counts",
+  "test-explorer:before any run every test is \"not run\"": "step:6.1/not-run-before",
+  "test-time-estimate:the status bar shows \"Tests: 0/N · estimating…\" before the first result": "step:6.1/estimating-first",
+  "test-time-estimate:\"running…\" while the VSTest projects run": "step:6.1/running-vstest",
+  "test-time-estimate:the status bar shows the time left from the last run's durations": "step:6.4/time-left",
+  "test-time-estimate:no \"estimating…\" (the first run left durations)": "step:6.4/no-estimating"
+}

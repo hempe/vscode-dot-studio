@@ -1,3 +1,4 @@
+import { MessageSchema, is } from './messageSchema';
 import type { DbObject, EfProvider, ReverseEngineerOptions } from './efptConfig';
 
 /** What the Reverse Engineer wizard starts with */
@@ -31,3 +32,14 @@ export type ReverseEngineerMessage =
     | { readonly type: 'objects'; readonly objects: readonly DbObject[]; readonly contextName: string }
     | { readonly type: 'busy'; readonly busy: boolean }
     | { readonly type: 'error'; readonly message: string };
+
+const provider = is.literal('sqlserver', 'sqlite', 'postgres');
+
+/** The wizard's requests as `ReverseEngineerPanel` checks them where they arrive (see messageSchema.ts) */
+export const reverseEngineerRequests: MessageSchema<ReverseEngineerRequest> = {
+    ready: {},
+    browse: {},
+    connect: { provider, connectionString: is.string },
+    generate: { provider, connectionString: is.string, objects: is.array(is.anyObject), options: is.anyObject },
+    cancel: {},
+};

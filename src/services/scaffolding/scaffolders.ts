@@ -169,24 +169,32 @@ const newerFirst = (a: string, b: string) => {
     return 0;
 };
 
+/** Packages built on Entity Framework Core: providers (Npgsql.EntityFrameworkCore.PostgreSQL), Identity's, QuickGrid's adapter, the database developer page */
+const dependsOnEfCore = (id: string) => /EntityFrameworkCore|EntityFrameworkAdapter/i.test(id);
+
+/** The newest stable version of `major`, else the newest older one */
+const newestOfMajor = (stable: readonly string[], major: number) =>
+    stable.find(v => versionParts(v)[0] === major) ?? stable.find(v => versionParts(v)[0] < major);
+
 /**
  * The version to add: Entity Framework packages take the version of the Entity Framework Core the project has (mixed versions do not
- * restore); the others the newest stable version of the target framework's major version (CodeGeneration.Design 10 needs net10.0),
- * else the newest older one. Undefined: `dotnet add package` picks.
+ * restore), the other packages built on it the newest version of that EF Core's major (Identity.EntityFrameworkCore 11 would bring
+ * EF Core 11 into a project on EF Core 10, #203); the others the newest stable version of the target framework's major version
+ * (CodeGeneration.Design 10 needs net10.0), else the newest older one. Undefined: `dotnet add package` picks.
  */
 export function packageVersion(id: string, versions: readonly string[], framework: string | undefined, referenced: readonly { id: string; version: string }[]): string | undefined {
-    if (/^Microsoft\.EntityFrameworkCore\./i.test(id)) {
+    const stable = versions.filter(v => /^\d/.test(v) && !v.includes('-')).sort(newerFirst);
+    if (dependsOnEfCore(id)) {
         const efCore = referenced.find(p => /^Microsoft\.EntityFrameworkCore(\.|$)/i.test(p.id) && /^\d/.test(p.version));
         if (efCore) {
-            return efCore.version;
+            return /^Microsoft\.EntityFrameworkCore\./i.test(id) ? efCore.version : newestOfMajor(stable, versionParts(efCore.version)[0]);
         }
     }
-    const stable = versions.filter(v => /^\d/.test(v) && !v.includes('-')).sort(newerFirst);
     const major = /^net(\d+)\./.exec(framework ?? '')?.[1];
     if (!major) {
         return stable[0];
     }
-    return stable.find(v => versionParts(v)[0] === Number(major)) ?? stable.find(v => versionParts(v)[0] < Number(major));
+    return newestOfMajor(stable, Number(major));
 }
 
 /** The plural the generator uses for controller names: Product → Products, Category → Categories */

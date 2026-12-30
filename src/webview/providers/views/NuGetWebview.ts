@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { allScrollbarsCss } from './scrollbar';
+import { accessibilityCss } from './accessibilityCss';
 import { getNonce } from './nonce';
 import { t, webviewL10n, webviewLanguage } from '../../../core/i18n';
 export class NuGetWebview {
@@ -74,16 +75,27 @@ export class NuGetWebview {
             }
         }
 
+        /* Checkboxes (components/Checkbox.tsx): VS Code's look; the native checkbox is invisible under the drawn box, so the keyboard
+           focus is drawn around the box */
+        .checkbox { display: inline-flex; align-items: center; position: relative; cursor: pointer; user-select: none; font-size: 13px; color: var(--vscode-foreground); }
+        .checkbox.disabled { opacity: 0.4; cursor: default; }
+        .checkbox input { position: absolute; left: 0; width: 18px; height: 18px; margin: 0; opacity: 0; cursor: inherit; }
+        .checkbox svg { flex: none; width: 16px; height: 16px; border: 1px solid var(--vscode-checkbox-border); border-radius: 2px;
+            background: var(--vscode-checkbox-background); color: var(--vscode-checkbox-foreground); }
+        .checkbox input:focus-visible + svg { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+        .checkbox-label { padding-left: 8px; }
+
         /* vscrui's Dropdown caps both the listbox (200px) and its list (222px) and lets
            both scroll, so long version lists get two scroll bars; let only the listbox scroll */
         .vscrui-dropdown .vscrui-checkbox__listbox ul {
             max-height: none;
             overflow: visible;
         }
+        ${accessibilityCss()}
     </style>
 </head>
 <body>
-    <div id="root" data-include-prerelease="${includePrerelease}" data-view="${view}"></div>
+    <main id="root" data-include-prerelease="${includePrerelease}" data-view="${view}"></main>
     <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

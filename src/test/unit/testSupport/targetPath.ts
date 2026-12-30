@@ -5,8 +5,8 @@ import type * as TargetFramework from '../../../services/debug/launch/targetFram
  * entry it writes, about a second each: a test file of launch.json tests spent most of its 20 s there (issue #74). With
  *
  * ```ts
- * jest.mock('<path>/services/debug/launch/targetFramework', () =>
- *     require('<path>/testSupport/targetPath').withoutMsbuild(jest.requireActual('<path>/services/debug/launch/targetFramework')));
+ * vi.mock('<path>/services/debug/launch/targetFramework', async () =>
+ *     (await import('<path>/testSupport/targetPath')).withoutMsbuild(await vi.importActual<typeof import('<path>/services/debug/launch/targetFramework')>('<path>/services/debug/launch/targetFramework')));
  * ```
  *
  * it returns the default `bin/<configuration>/<framework>/<project>.dll` at once; a test that checks MSBuild's answer (the

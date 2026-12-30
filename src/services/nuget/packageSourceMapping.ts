@@ -3,9 +3,10 @@
  * Pure functions, no file access: the webview uses them too.
  */
 import { xmlAttribute } from './configXml';
+import type { SourceMapping } from '../../types/nuget';
 
-/** Patterns by source name */
-export type SourceMapping = Readonly<Record<string, readonly string[]>>;
+/** Moved to types/nuget.ts (the message contract uses it); kept here for the code that imports it from here */
+export type { SourceMapping };
 
 /** The mapping a NuGet.Config declares (comments ignored); empty when it has none */
 export function parseSourceMapping(configXml: string): SourceMapping {

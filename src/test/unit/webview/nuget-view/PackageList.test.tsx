@@ -1,7 +1,8 @@
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 // vscrui ships ES modules only; the list uses just its Checkbox (Updates tab)
-jest.mock('vscrui', () => ({ Checkbox: () => null }));
+vi.mock('vscrui', () => ({ Checkbox: () => null }));
 
 import { PackageList } from '../../../../webview/nuget-view/components/PackageList';
 
@@ -22,8 +23,8 @@ const props = {
 
 describe('PackageList: the Installed tab\'s "Transitive packages" section', () => {
     it('shows only its title and count while collapsed, and expands on click', () => {
-        const toggle = jest.fn();
-        render(<PackageList {...props} packages={transitive} selectedIndex={-1} onPackageSelect={jest.fn()} collapsed onToggleCollapsed={toggle} />);
+        const toggle = vi.fn();
+        render(<PackageList {...props} packages={transitive} selectedIndex={-1} onPackageSelect={vi.fn()} collapsed onToggleCollapsed={toggle} />);
 
         expect(screen.getByRole('button').textContent).toBe('▸ Transitive packages (2)');
         expect(screen.queryByText('SQLitePCLRaw.core')).toBeNull();
@@ -33,8 +34,8 @@ describe('PackageList: the Installed tab\'s "Transitive packages" section', () =
     });
 
     it('lists the packages with what brings them in, numbered after the top-level packages', () => {
-        const select = jest.fn();
-        render(<PackageList {...props} packages={transitive} selectedIndex={4} onPackageSelect={select} collapsed={false} onToggleCollapsed={jest.fn()} indexOffset={3} />);
+        const select = vi.fn();
+        render(<PackageList {...props} packages={transitive} selectedIndex={4} onPackageSelect={select} collapsed={false} onToggleCollapsed={vi.fn()} indexOffset={3} />);
 
         expect(screen.getAllByText('Transitively referenced by Microsoft.EntityFrameworkCore.Sqlite')).toHaveLength(2);
         fireEvent.click(screen.getByText('Microsoft.Data.Sqlite.Core'));
@@ -49,7 +50,7 @@ describe('PackageList: the selected row', () => {
     ] as any[];
 
     it('draws all its text in the selection\'s text colour (the description colour on the selection was below 4.5:1 in Dark Modern)', () => {
-        render(<PackageList {...props} getNote={undefined} packages={packages} selectedIndex={0} onPackageSelect={jest.fn()} />);
+        render(<PackageList {...props} getNote={undefined} packages={packages} selectedIndex={0} onPackageSelect={vi.fn()} />);
         const [selected, other] = screen.getAllByRole('option');
 
         expect(selected.style.color).toBe('var(--vscode-list-activeSelectionForeground)');
@@ -67,8 +68,11 @@ describe('PackageList: the selected row', () => {
 describe('PackageList: the advisory badges', () => {
     it('writes "deprecated" in black on the warning colour (the editor background, white in Light Modern, was 3.1:1 on its yellow)', () => {
         const pkg = { id: 'Old.Package', currentVersion: '1.0.0', projects: [] } as any;
-        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()}
-            getAdvisory={() => ({ deprecation: { reasons: ['Legacy'] }, vulnerabilities: [{ severity: 'High', url: '' }] }) as any} />);
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={vi.fn()}
+            getAdvisory={() => (({
+                deprecation: { reasons: ['Legacy'] },
+                vulnerabilities: [{ severity: 'High', url: '' }]
+            }) as any)} />);
 
         const deprecated = screen.getByText('deprecated');
         expect(deprecated.style.background).toBe('var(--vscode-editorWarning-foreground)');
@@ -80,7 +84,7 @@ describe('PackageList: the advisory badges', () => {
 describe('PackageList: long package ids', () => {
     it('wraps the id (microsoft.artifacts.credentialprovider.nuget.tool ran into the version column)', () => {
         const pkg = { id: 'microsoft.artifacts.credentialprovider.nuget.tool', currentVersion: '2.0.0', projects: [] } as any;
-        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()} />);
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={vi.fn()} />);
 
         expect(screen.getByText(pkg.id).style.overflowWrap).toBe('anywhere');
     });
@@ -89,7 +93,7 @@ describe('PackageList: long package ids', () => {
 describe('PackageList: a narrow list', () => {
     it('puts the version below the text instead of squeezing the text column (13 px wide in a 141 px Updates list, its description ran out of it)', () => {
         const pkg = { id: 'Microsoft.AspNetCore.TestHost', currentVersion: '10.0.0', description: 'ASP.NET Core web server for writing and running tests.', projects: [] } as any;
-        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={jest.fn()} />);
+        render(<PackageList {...props} getNote={undefined} packages={[pkg]} selectedIndex={-1} onPackageSelect={vi.fn()} />);
 
         const text = screen.getByText(pkg.description).parentElement!;
         const version = screen.getByText('v10.0.0').parentElement!;

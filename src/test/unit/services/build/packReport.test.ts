@@ -1,25 +1,27 @@
 // After Pack: the host tells where the package went (with Reveal / Copy Path), or why there is none
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-const mockWindow = { showWarningMessage: jest.fn(), showInformationMessage: jest.fn() };
-const mockCommands = { executeCommand: jest.fn() };
-const mockClipboard = { writeText: jest.fn() };
-jest.mock('vscode', () => ({
+const mockWindow = vi.hoisted(() => ({ showWarningMessage: vi.fn(), showInformationMessage: vi.fn() }));
+const mockCommands = vi.hoisted(() => ({ executeCommand: vi.fn() }));
+const mockClipboard = vi.hoisted(() => ({ writeText: vi.fn() }));
+vi.mock('vscode', () => ({
     window: mockWindow,
     commands: mockCommands,
     env: { clipboard: mockClipboard },
     Uri: { file: (fsPath: string) => ({ fsPath }) },
-}), { virtual: true });
+}));
 
 const mockBuild = { configuration: 'Release', platform: 'Any CPU' };
-jest.mock('../../../../services/build/activeBuild', () => ({ activeProjectBuild: () => mockBuild }));
+vi.mock('../../../../services/build/activeBuild', () => ({ activeProjectBuild: () => mockBuild }));
 
 // `dotnet msbuild -getProperty:PackageOutputPath`: answered by the test, by default with the SDK's default for Release (plain text)
 const sdkDefault = () => ({ stdout: 'bin\\Release/\n' });
 const mockMsbuild: { answer: (args: string[]) => { stdout: string } | Error; calls: string[][] } = { answer: sdkDefault, calls: [] };
-jest.mock('child_process', () => ({
+vi.mock('child_process', () => ({
     execFile: (_file: string, args: string[], _options: unknown, callback: (error: Error | null, result?: unknown) => void) => {
         mockMsbuild.calls.push(args);
         const result = mockMsbuild.answer(args);
@@ -49,7 +51,7 @@ describe('reportPacked', () => {
         mockClipboard.writeText.mockReset();
     });
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -104,7 +106,7 @@ describe('reportPacked', () => {
     it('falls back to bin/<platform>/<configuration> for a non-Any CPU platform when MSBuild cannot tell', async () => {
         mockBuild.platform = 'x64';
         mockMsbuild.answer = () => new Error('dotnet not found');
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         packStarted(project);
         writePackage(path.join(dir, 'bin', 'x64', 'Release'), 'Lib.1.0.0.nupkg');
 
@@ -115,7 +117,7 @@ describe('reportPacked', () => {
 
     it('looks in bin/<configuration> when MSBuild cannot tell the PackageOutputPath', async () => {
         mockMsbuild.answer = () => new Error('dotnet not found');
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         packStarted(project);
         writePackage(path.join(dir, 'bin', 'Release'), 'Lib.2.0.0.nupkg');
 
@@ -162,6 +164,18 @@ describe('reportPacked', () => {
 
         expect(mockClipboard.writeText).toHaveBeenCalledWith(file);
         expect(mockCommands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it('copies the path as Windows writes it, the drive letter in upper case (VS Code gives c:\\...; #65)', async () => {
+        const windowsPath = (await import('../../../../core/windowsPath'));
+        vi.spyOn(windowsPath, 'upperCaseDrive').mockImplementation(filePath => `spelled as Windows does: ${filePath}`);
+        packStarted(project);
+        const file = writePackage(path.join(dir, 'bin', 'Release'), 'Lib.1.0.0.nupkg');
+        mockWindow.showInformationMessage.mockResolvedValue('Copy Path');
+
+        await reportPacked(project);
+
+        expect(mockClipboard.writeText).toHaveBeenCalledWith(`spelled as Windows does: ${file}`);
     });
 
     it('does nothing more when the message is closed', async () => {

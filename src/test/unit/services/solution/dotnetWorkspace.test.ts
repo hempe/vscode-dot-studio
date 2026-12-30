@@ -1,16 +1,18 @@
 // The context key behind F5/Ctrl+F5 and the Solution Explorer is set from what the folders hold (review A7-9)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ workspace: {}, window: {}, commands: {} }), { virtual: true });
+vi.mock('vscode', () => ({ workspace: {}, window: {}, commands: {} }));
 
 import { workspaceHasDotnetFiles } from '../../../../services/solution/dotnetWorkspace';
 
 describe('workspaceHasDotnetFiles', () => {
     let dir: string;
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-ws-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     it('is false for a folder without .NET files', async () => {
         fs.writeFileSync(path.join(dir, 'package.json'), '{}');

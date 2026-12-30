@@ -1,0 +1,95 @@
+{
+  "project-menus:[${kind}] Add Solution Folder \"${name}\" next to src: an error": [
+    "step:S-tree-port.1/add-folder-error",
+    "step:S-tree-port.5/add-folder-error"
+  ],
+  "project-menus:[${kind}] and the file is unchanged": [
+    "step:S-tree-port.1/add-folder-unchanged",
+    "step:S-tree-port.5/add-folder-unchanged"
+  ],
+  "project-menus:[${kind}] Rename tests to src: an error": [
+    "step:S-tree-port.1/rename-error",
+    "step:S-tree-port.5/rename-error"
+  ],
+  "project-menus:[${kind}] and the file is unchanged#2": [
+    "step:S-tree-port.1/rename-unchanged",
+    "step:S-tree-port.5/rename-unchanged"
+  ],
+  "project-menus:[${kind}] the same name under another parent works (tests/src)": [
+    "step:S-tree-port.1/same-name-other-parent",
+    "step:S-tree-port.5/same-name-other-parent"
+  ],
+  "project-menus:[${kind}] Unload Project: the row says \"(unloaded)\" and has no children": [
+    "step:S-tree-port.2/unloaded-row",
+    "step:S-tree-port.6/unloaded-row"
+  ],
+  "project-menus:[${kind}] and it is greyed out (class unloaded)": [
+    "step:S-tree-port.2/greyed-out",
+    "step:S-tree-port.6/greyed-out"
+  ],
+  "project-menus:[${kind}] its menu offers Reload Project and no Build": [
+    "step:S-tree-port.2/menu-reload-no-build",
+    "step:S-tree-port.6/menu-reload-no-build"
+  ],
+  "project-menus:[${kind}] Build on the solution builds Shop.Core and skips Shop.Worker": [
+    "step:S-tree-port.2/build-skips-unloaded",
+    "step:S-tree-port.6/build-skips-unloaded"
+  ],
+  "project-menus:[${kind}] after a restart Shop.Worker is still unloaded": [
+    "step:S-tree-port.3/unloaded-after-restart",
+    "step:S-tree-port.7/unloaded-after-restart"
+  ],
+  "project-menus:[${kind}] Reload Project brings it back with its children": [
+    "step:S-tree-port.3/reload-project",
+    "step:S-tree-port.7/reload-project"
+  ],
+  "project-menus:Pack is on the library only (Shop.Core), not on web, worker, console and test projects": "step:S-tree-port.10/pack-on-library-only",
+  "project-menus:Pack on Shop.Core: the message names the .nupkg": "step:S-tree-port.10/pack-names-nupkg",
+  "project-menus:with Reveal in Explorer and Copy Path": "step:S-tree-port.10/pack-reveal-copy",
+  "project-menus:with <IsPackable>false</IsPackable> it warns instead": "step:S-tree-port.10/not-packable-warns",
+  "project-menus:Open Launch Settings is not on the library nor the test project": "step:S-tree-port.11/not-on-library-and-tests",
+  "project-menus:on Shop.Web it opens Properties/launchSettings.json": "step:S-tree-port.11/opens-shop-web",
+  "project-menus:on a new console project it creates one with a profile named after the project": "step:S-tree-port.11/console-profile",
+  "project-menus:on a new web project it creates http and https profiles": "step:S-tree-port.11/web-profiles",
+  "project-menus:Set as Startup Project then offers the new profiles": "step:S-tree-port.11/startup-offers-profiles",
+  "project-menus:Manage User Secrets adds <UserSecretsId>": "step:S-tree-port.12/adds-user-secrets-id",
+  "project-menus:and opens secrets.json": "step:S-tree-port.12/opens-secrets-json",
+  "project-menus:which is empty (in the user secrets folder of HOME)": "step:S-tree-port.12/secrets-empty-in-home",
+  "project-menus:a value there reaches the app in Development": "step:S-tree-port.12/value-reaches-app",
+  "project-menus:the second time: the same id, the same file": "step:S-tree-port.12/second-time-same",
+  "port-tree-basics:the web project shows a globe": "step:S-tree-port.15/web-globe",
+  "port-tree-basics:a test project shows a beaker": "step:S-tree-port.15/test-beaker",
+  "port-tree-basics:a library keeps the code icon": "step:S-tree-port.15/library-code",
+  "port-tree-basics:Dependencies > Projects > Shop.Core can be expanded": "step:S-tree-port.16/projects-shop-core-expandable",
+  "port-tree-basics:it shows the package Shop.Core brings (SQLitePCLRaw.core; not a package of the ASP.NET Core framework: .NET 10 prunes those)": "step:S-tree-port.16/package-shop-core-brings",
+  "port-tree-basics:and the project it references (Shop.Shared)": "step:S-tree-port.16/project-shop-core-references",
+  "port-tree-basics:a project whose file is missing shows as \"Gone (unavailable)\"": "step:S-tree-port.17/unavailable-row",
+  "port-tree-basics:its menu has only Remove from Solution and Copy Full Path": "step:S-tree-port.17/unavailable-menu",
+  "port-tree-basics:a Compile item whose file is missing shows in Shop.Core": "step:S-tree-port.18/missing-file-shown",
+  "port-tree-basics:with a warning badge": "step:S-tree-port.18/missing-file-badge",
+  "port-tree-basics:its menu has Remove from Project and Copy Full Path": "step:S-tree-port.18/missing-file-menu",
+  "port-tree-basics:Remove from Project takes the item out of Shop.Core.csproj": "step:S-tree-port.18/remove-from-project",
+  "port-tree-basics:and the row goes away": "step:S-tree-port.18/missing-file-row-gone",
+  "port-tree-basics:notes.txt renamed to NOTES.txt (only the case differs)": "step:S-tree-port.19/renamed-by-case",
+  "port-tree-basics:without an \"already exists\" or other error": "step:S-tree-port.19/rename-no-error",
+  "port-tree-basics:Shop.Web starts with Dependencies, Properties, wwwroot, then its folders A-Z (Data, Migrations, Models, Pages)": "step:S-tree-port.20/shop-web-order",
+  "port-tree-basics:wwwroot shows a globe": "step:S-tree-port.20/wwwroot-globe",
+  "port-tree-basics:a click on a file shows it in a tab": "step:S-tree-port.21/click-shows-in-tab",
+  "port-tree-basics:the preview tab (italic, replaced by the next file)": "step:S-tree-port.21/preview-tab-italic",
+  "port-tree-basics:the keyboard focus stays in the tree": "step:S-tree-port.21/focus-stays-in-tree",
+  "port-tree-basics:turned off with the toolbar button, a click opens nothing": "step:S-tree-port.21/off-opens-nothing",
+  "port-tree-basics:Ctrl+C, Ctrl+V on a file makes \"Index - Copy.cshtml\" next to it": "step:S-tree-port.22/paste-makes-copy",
+  "port-tree-basics:without asking to replace anything": "step:S-tree-port.22/paste-no-question",
+  "port-tree-basics:Ctrl+Shift+A on a project opens Add New Item": "step:S-tree-port.23/ctrl-shift-a",
+  "port-tree-basics:Shift+Alt+A on a project opens the file picker of Add Existing Item": "step:S-tree-port.24/shift-alt-a",
+  "port-tree-basics:the project gets a Compile item with a Link": "step:S-tree-port.25/compile-with-link",
+  "port-tree-basics:the file stays where it is (no copy)": "step:S-tree-port.25/file-stays",
+  "port-tree-basics:the tree shows Version.cs in Shop.Core": "step:S-tree-port.25/tree-shows-link",
+  "port-tree-basics:with the link badge": "step:S-tree-port.25/link-badge",
+  "port-tree-basics:Refresh runs, and the tree still shows the project with a file added outside VS Code": "step:S-tree-port.26/refresh-shows-file",
+  "port-tree-basics:without an error message": "step:S-tree-port.26/refresh-no-error",
+  "port-tree-basics:Ctrl+X on Shop.Worker, Ctrl+V on tests moves it into /tests/ in Contoso.slnx": "step:S-tree-port.27/ctrl-x-ctrl-v-moves",
+  "port-tree-basics:Cut and Paste from the context menu moves it back into /src/": "step:S-tree-port.27/menu-cut-paste-back",
+  "port-tree-basics:the tree switches to Core.slnx": "step:S-tree-port.28/switches-to-core",
+  "port-tree-basics:with its one project": "step:S-tree-port.28/core-one-project"
+}

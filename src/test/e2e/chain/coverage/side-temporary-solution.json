@@ -1,0 +1,15 @@
+{
+  "open-without-solution:the folder opens as a temporary solution, \"Contoso (not saved)\"": "step:S-temporary-solution.1/projects-at-the-root",
+  "open-without-solution:with its projects at the root (no solution folders)": "step:S-temporary-solution.1/projects-at-the-root",
+  "open-without-solution:the tree shows the saved solution": "step:S-temporary-solution.2/tree-shows-the-solution",
+  "finding-solutions:the folder opens as the temporary solution \"loose (not saved)\"": "step:S-temporary-solution.1/projects-at-the-root",
+  "finding-solutions:with both projects": "step:S-temporary-solution.1/projects-at-the-root",
+  "open-without-solution:the default build task builds the temporary solution": "step:S-temporary-solution.3/default-build-task-builds",
+  "open-without-solution:and writes no solution file into the folder": "step:S-temporary-solution.3/writes-no-solution-file",
+  "open-without-solution:Add Solution Folder asks to save the solution first": "step:S-temporary-solution.3/asks-to-save-first",
+  "open-without-solution:Cancel writes no solution file": "step:S-temporary-solution.3/cancel-writes-no-solution-file",
+  "open-without-solution:and the solution stays \"(not saved)\"": "step:S-temporary-solution.3/stays-not-saved",
+  "open-without-solution:Save writes Contoso.slnx next to the projects, with the projects": "step:S-temporary-solution.4/save-writes-slnx-with-projects",
+  "open-without-solution:and the new solution folder in it": "step:S-temporary-solution.4/with-the-new-solution-folder",
+  "open-without-solution:with the Libs folder": "step:S-temporary-solution.4/with-the-libs-folder"
+}

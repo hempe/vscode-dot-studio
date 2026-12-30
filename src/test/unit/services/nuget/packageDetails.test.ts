@@ -1,9 +1,12 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: { getSourceToken: async () => undefined } }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/nuget/nugetCredentialManager', () => ({ NuGetCredentialManager: { getSourceToken: async () => undefined } }));
+
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
+import { invalidateNuGetCaches } from '../../../../services/nuget/nugetCaches';
 
 const entry = (version: string, authors: string) => ({
     catalogEntry: { '@type': 'PackageDetails', id: 'Pkg', version, authors, description: 'd' },
@@ -22,7 +25,7 @@ describe('NuGetV3Service.getPackageDetails', () => {
             'https://feed/reg/pkg/page/0.json': { items: [entry('0.5.0', '')] },
             'https://feed/reg/pkg/page/1.json': { items: [entry('1.0.0', 'Ann, Bob'), entry('2.0.0', 'Ann, Bob')] },
         };
-        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) =>
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) =>
             url in pages ? { body: JSON.stringify(pages[url]), statusCode: 200 } : { body: '', statusCode: 404 });
 
         const details = await NuGetV3Service.getPackageDetails('Pkg', [{ name: 'f', url: 'https://feed/index.json', enabled: true } as any]);
@@ -47,7 +50,7 @@ describe('NuGetV3Service.getPackageDetails', () => {
                 { '@id': 'https://deps/reg/grpc.aspnetcore/page/0.json', lower: '2.71.0', upper: '2.84.0', items: [withDependencies('2.71.0', '[3.30.2, )'), withDependencies('2.84.0', '[3.35.1, )')] },
             ] },
         };
-        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) =>
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) =>
             url in pages ? { body: JSON.stringify(pages[url]), statusCode: 200 } : { body: '', statusCode: 404 });
 
         const details = await NuGetV3Service.getPackageDetails('Grpc.AspNetCore', [{ name: 'deps', url: 'https://deps/index.json', enabled: true } as any]);
@@ -60,7 +63,7 @@ describe('NuGetV3Service.getPackageDetails', () => {
 
     it('does not wait on a folder source listed before the feed (review A4-14)', async () => {
         const asked: string[] = [];
-        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
             asked.push(url);
             if (url === 'https://slow/index.json') {
                 return { body: JSON.stringify({ resources: [{ '@type': 'RegistrationsBaseUrl', '@id': 'https://slow/reg/' }] }), statusCode: 200 };
@@ -82,8 +85,8 @@ describe('NuGetV3Service.getPackageDetails', () => {
     });
 });
 
-describe('NuGetV3Service.getPackageDetails: what is logged', () => {
-    const { setLogSink } = jest.requireActual('../../../../core/logger') as typeof import('../../../../core/logger');
+describe('NuGetV3Service.getPackageDetails: what is logged', async () => {
+    const { setLogSink } = await vi.importActual<typeof import('../../../../core/logger')>('../../../../core/logger') as typeof import('../../../../core/logger');
     let lines: [string, string][];
     beforeEach(() => {
         lines = [];
@@ -91,12 +94,13 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         setLogSink({ trace: record('trace'), debug: record('debug'), info: record('info'), warn: record('warn'), error: record('error') });
         (NuGetV3Service as any).packageCache.clear();
     });
-    afterEach(() => { setLogSink(undefined); jest.restoreAllMocks(); });
+    // A feed that failed counts as down for a minute (SourceHealth): each test starts with none
+    afterEach(() => { setLogSink(undefined); vi.restoreAllMocks(); NuGetV3Service.health.clear(); });
 
     const index = (host: string) => ({ resources: [{ '@type': 'RegistrationsBaseUrl', '@id': `https://${host}/reg/` }] });
     const source = (name: string, host: string) => ({ name, url: `https://${host}/index.json`, enabled: true } as any);
     const serve = (answers: Record<string, { statusCode: number; body?: unknown }>) =>
-        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
             const answer = answers[url] ?? { statusCode: 404 };
             return { statusCode: answer.statusCode, body: JSON.stringify(answer.body ?? {}) };
         });
@@ -138,7 +142,7 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         const pkg = { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '2.0.0', items: [entry('2.0.0', 'x')] }] } };
         let releaseHung: () => void = () => undefined;
         const hung = new Promise<void>(resolve => { releaseHung = resolve; });
-        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
             if (String(url).startsWith('https://private/')) {
                 await hung;
                 throw new Error('ETIMEDOUT');
@@ -163,7 +167,7 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         const pkg = { statusCode: 200, body: { items: [{ '@id': 'p0', lower: '1.0.0', upper: '2.0.0', items: [entry('2.0.0', 'x')] }] } };
         let releaseSlow: () => void = () => undefined;
         const slow = new Promise<void>(resolve => { releaseSlow = resolve; });
-        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
             if (String(url).startsWith('https://private/')) await slow;
             const host = String(url).split('/')[2];
             const body = String(url).endsWith('/index.json') && !String(url).includes('/reg/') ? index(host) : pkg.body;
@@ -201,7 +205,7 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
 
     it('Refresh forgets the details of a package, for a version published meanwhile', async () => {
         let newest = '1.0.0';
-        jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
             const body = url === 'https://public/index.json' ? index('public')
                 : { items: [{ '@id': 'p0', lower: '1.0.0', upper: newest, items: [entry(newest, 'x')] }] };
             return { statusCode: 200, body: JSON.stringify(body) };
@@ -211,7 +215,7 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
         expect((await NuGetV3Service.getPackageDetails('Serilog', feeds))?.currentVersion).toBe('1.0.0');
         newest = '2.0.0';
         expect((await NuGetV3Service.getPackageDetails('Serilog', feeds))?.currentVersion).toBe('1.0.0');
-        await NuGetV3Service.clearCaches();
+        await invalidateNuGetCaches();
         expect((await NuGetV3Service.getPackageDetails('Serilog', feeds))?.currentVersion).toBe('2.0.0');
     });
 
@@ -230,10 +234,10 @@ describe('NuGetV3Service.getPackageDetails: what is logged', () => {
 
 describe('NuGetV3Service.getPackageDetails: no package sources (nuget.config with <clear/> only)', () => {
     beforeEach(() => { (NuGetV3Service as any).packageCache.clear(); });
-    afterEach(() => { jest.restoreAllMocks(); });
+    afterEach(() => { vi.restoreAllMocks(); });
 
     it('answers at once instead of waiting forever, and does not keep the lookup in the cache', async () => {
-        const spy = jest.spyOn(NuGetV3Service as any, 'makeRequest');
+        const spy = vi.spyOn(NuGetV3Service as any, 'makeRequest');
         const timeout = new Promise(resolve => setTimeout(() => resolve('waited'), 1000));
 
         const details = await Promise.race([NuGetV3Service.getPackageDetails('Serilog', []), timeout]);
@@ -246,11 +250,11 @@ describe('NuGetV3Service.getPackageDetails: no package sources (nuget.config wit
 
 describe('NuGetV3Service.getPackageDetails: the cache knows which sources were asked (#100)', () => {
     beforeEach(() => { (NuGetV3Service as any).packageCache.clear(); });
-    afterEach(() => { jest.restoreAllMocks(); });
+    afterEach(() => { vi.restoreAllMocks(); });
 
     const feed = (name: string) => ({ name, url: `https://${name}/index.json`, enabled: true, isLocal: false } as any);
     // Both feeds have Pkg; each answers with its own latest version
-    const serveBoth = () => jest.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+    const serveBoth = () => vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
         const host = /^https:\/\/([^/]+)\//.exec(url)?.[1];
         if (url === `https://${host}/index.json`) {
             return { body: JSON.stringify({ resources: [{ '@type': 'RegistrationsBaseUrl', '@id': `https://${host}/reg/` }] }), statusCode: 200 };
@@ -296,26 +300,26 @@ describe('NuGetV3Service.getPackageDetails: the cache knows which sources were a
     });
 });
 
-describe('NuGetV3Service: a 404 is remembered', () => {
-    const fs = jest.requireActual('fs') as typeof import('fs');
-    const os = jest.requireActual('os') as typeof import('os');
-    const path = jest.requireActual('path') as typeof import('path');
+describe('NuGetV3Service: a 404 is remembered', async () => {
+    const fs = await vi.importActual<typeof import('fs')>('fs') as typeof import('fs');
+    const os = await vi.importActual<typeof import('os')>('os') as typeof import('os');
+    const path = await vi.importActual<typeof import('path')>('path') as typeof import('path');
     let dir: string;
     let requests: string[];
-    let now: jest.SpyInstance;
+    let now: MockInstance;
 
     beforeEach(async () => {
-        await NuGetV3Service.clearCaches();
+        await invalidateNuGetCaches();
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuget-404-'));
         NuGetV3Service.initializeCache(dir);
         requests = [];
-        now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
-        jest.spyOn(NuGetV3Service as any, '_makeHttpRequestWithETag').mockImplementation(async (url: any) => {
+        now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+        vi.spyOn(NuGetV3Service as any, '_makeHttpRequestWithETag').mockImplementation(async (url: any) => {
             requests.push(url);
             return { statusCode: 404, body: '' };
         });
     });
-    afterEach(() => { jest.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }); });
+    afterEach(() => { vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }); });
 
     const ask = () => (NuGetV3Service as any).makeRequest('https://private/reg/serilog/index.json');
 
@@ -333,8 +337,56 @@ describe('NuGetV3Service: a 404 is remembered', () => {
 
     it('Refresh forgets it, for a package published meanwhile', async () => {
         await ask();
-        await NuGetV3Service.clearCaches();
+        await invalidateNuGetCaches();
         await ask();
         expect(requests).toHaveLength(2);
+    });
+});
+
+// Finding 20 of the architecture review: "not on any feed", "feed unreachable" and "401" all came back as null
+describe('NuGetV3Service.lookupPackageDetails: failures are results with a reason', () => {
+    beforeEach(() => { (NuGetV3Service as any).packageCache.clear(); });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    const feed = (name: string) => ({ name, url: `https://${name}/index.json`, enabled: true, isLocal: false } as any);
+    const indexOf = (host: string) => ({ statusCode: 200, body: JSON.stringify({ resources: [{ '@type': 'RegistrationsBaseUrl', '@id': `https://${host}/reg/` }] }) });
+
+    it('names each source and why it gave no package, and is not kept', async () => {
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+            if (url === 'https://private/index.json') return indexOf('private');
+            if (url === 'https://public/index.json') return indexOf('public');
+            if (url === 'https://private/reg/nope/index.json') return { statusCode: 401, body: '' };
+            return { statusCode: 404, body: '' };
+        });
+
+        const result = await NuGetV3Service.lookupPackageDetails('Nope', [feed('private'), feed('public')]);
+
+        expect(result.package).toBeNull();
+        expect(result.failures).toEqual([
+            { source: 'private', reason: 'status 401' },
+            { source: 'public', reason: 'not found' },
+        ]);
+        expect(result.error).toBe('No package details for Nope (private: status 401; public: not found)');
+        expect((NuGetV3Service as any).packageCache.size).toBe(0);
+    });
+
+    it("a package found on one source comes with the other source's reason", async () => {
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockImplementation(async (url: any) => {
+            if (url === 'https://a/index.json') return indexOf('a');
+            if (url === 'https://b/index.json') return indexOf('b');
+            if (url === 'https://b/reg/pkg/index.json') return { statusCode: 200, body: JSON.stringify({ items: [{ '@id': 'x', lower: '1.0.0', upper: '1.0.0', items: [entry('1.0.0', 'Ann')] }] }) };
+            return { statusCode: 404, body: '' };
+        });
+
+        const result = await NuGetV3Service.lookupPackageDetails('Pkg', [feed('a'), feed('b')]);
+
+        expect(result.package?.sourceName).toBe('b');
+        expect(result.failures).toEqual([{ source: 'a', reason: 'not found' }]);
+        expect(result.error).toBeUndefined();
+    });
+
+    it('getPackageDetails is the package of the lookup', async () => {
+        vi.spyOn(NuGetV3Service as any, 'makeRequest').mockResolvedValue({ statusCode: 404, body: '' });
+        expect(await NuGetV3Service.getPackageDetails('Nope', [feed('a')])).toBeNull();
     });
 });

@@ -1,0 +1,33 @@
+[
+  {
+    "type": "Item",
+    "json": {
+      "sku": "A-1",
+      "color": "sky-blue",
+      "permissions": "read, write",
+      "history": {
+        "1": {
+          "delta": -2
+        }
+      },
+      "location": {
+        "shelf": "B3"
+      },
+      "note": null,
+      "stock": 4,
+      "legacy_code": 7
+    }
+  },
+  {
+    "type": "Legacy",
+    "json": {
+      "text": "x"
+    }
+  },
+  {
+    "type": "Warehouse",
+    "json": {
+      "name": "North"
+    }
+  }
+]

@@ -223,6 +223,14 @@ try {
   await probe('PushDownInfoHandler', at('public abstract class Base', 'Base'), i => i.derived.length > 0);
   await probe('ConvertTypeInfoHandler', at('public abstract class Base', 'Base'), i => i.direction === 'toInterface');
   await probe('ChangeSignatureInfoHandler', at('public double Scale', 'Scale'), i => i.parameters.length === 2);
+  // Generate TypeScript Interface: Order's public properties (the computed Total is read-only), names as they are (no ASP.NET Core here)
+  try {
+    const typeScript = await ask('TypeScriptInterfacesHandler', { start: order, end: order, indent: '  ' });
+    check('TypeScriptInterfacesHandler', /export interface Order \{\n {2}readonly Total: number;\n\}/.test(typeScript?.typeScript ?? '') && typeScript?.namingSource === 'default',
+      JSON.stringify(typeScript)?.slice(0, 300) ?? 'no answer');
+  } catch (error) {
+    check('TypeScriptInterfacesHandler', false, error.message);
+  }
 
   // two complete runs: the edits come back, compiled and without errors
   try {
@@ -240,6 +248,13 @@ try {
     check('ExtractInterfaceHandler writes the interface', !result?.errors && /interface IOrder/.test(result?.newFileContent ?? ''), JSON.stringify(result)?.slice(0, 300));
   } catch (error) {
     check('ExtractInterfaceHandler writes the interface', false, error.message);
+  }
+  try {
+    // Remove Unused References: the project's compilation and its restore output (the fixture has no references, only the framework)
+    const result = await ask('UnusedReferencesHandler', { assetsPath: path.join(root, 'Lib', 'obj', 'project.assets.json') });
+    check('UnusedReferencesHandler analyses the project', Array.isArray(result?.references) && result.compileErrors === 0 && result.analysedFrameworks === 1, JSON.stringify(result)?.slice(0, 300));
+  } catch (error) {
+    check('UnusedReferencesHandler analyses the project', false, error.message);
   }
 } catch (error) {
   check('the check ran', false, error.message);

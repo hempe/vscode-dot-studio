@@ -1,6 +1,8 @@
 // Where a project's build puts the assemblies of its project references (the identities type reuse needs)
-const mockExecFile = jest.fn();
-jest.mock('child_process', () => ({ execFile: (...args: any[]) => mockExecFile(...args) }));
+const mockExecFile = vi.fn();
+vi.mock('child_process', () => ({ execFile: (...args: any[]) => mockExecFile(...args) }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as path from 'path';
 import { parseProperties, projectOutputDir } from '../../../../services/serviceReferences/projectOutput';
@@ -14,7 +16,7 @@ const answer = (...stdouts: string[]) => {
 const json = (properties: Record<string, string>) => JSON.stringify({ Properties: properties });
 
 describe('projectOutputDir', () => {
-    beforeEach(() => mockExecFile.mockReset());
+    beforeEach(() => { mockExecFile.mockReset(); });
 
     it('parseProperties reads MSBuild\'s JSON, after lines printed before it', () => {
         expect(parseProperties(`warning: x\n${json({ TargetDir: '/a/bin/Debug/net10.0/' })}`)).toEqual({ TargetDir: '/a/bin/Debug/net10.0/' });
@@ -34,7 +36,7 @@ describe('projectOutputDir', () => {
 
     it('MSBuild failing: the SDK\'s default bin/Debug', async () => {
         mockExecFile.mockImplementationOnce((_f: string, _a: string[], _o: unknown, callback: (error: Error) => void) => callback(new Error('no sdk')));
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         await expect(projectOutputDir('/src/App/App.csproj')).resolves.toBe(path.join('/src/App', 'bin', 'Debug', ''));
     });
 });

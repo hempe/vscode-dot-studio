@@ -1,5 +1,10 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }), { virtual: true });
-jest.mock('../../../../services/nuget/dotnetCli', () => ({ ...jest.requireActual('../../../../services/nuget/dotnetCli'), execDotnet: jest.fn() }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] } }));
+vi.mock('../../../../services/nuget/dotnetCli', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/nuget/dotnetCli')>('../../../../services/nuget/dotnetCli')),
+    execDotnet: vi.fn()
+}));
+
+import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { advisorySourceArgs, mergeAdvisories, parseAdvisories, readProjectAdvisories, readTargetAdvisories } from '../../../../services/nuget/packageAdvisories';
@@ -36,7 +41,7 @@ describe('package advisories', () => {
     });
 
     it('runs both lists for a project, and a list that fails does not take the other', async () => {
-        const run = execDotnet as jest.Mock;
+        const run = execDotnet as Mock;
         run.mockReset().mockImplementation(async (args: string[]) => {
             if (args.includes('--vulnerable')) { throw new Error('no network'); }
             return { stdout: deprecated, stderr: '' };
@@ -47,7 +52,7 @@ describe('package advisories', () => {
     });
 
     it('reads from the last restore and says when a list failed, so that its emptiness is not "no vulnerabilities"', async () => {
-        const run = execDotnet as jest.Mock;
+        const run = execDotnet as Mock;
         run.mockReset().mockImplementation(async (args: string[]) => {
             if (args.includes('--vulnerable')) { throw new Error('no network'); }
             return { stdout: deprecated, stderr: '' };
@@ -78,7 +83,7 @@ describe('package advisories', () => {
         });
 
         it('passes the source to the vulnerable list only', async () => {
-            const run = execDotnet as jest.Mock;
+            const run = execDotnet as Mock;
             run.mockReset().mockResolvedValue({ stdout: '', stderr: '' });
             await readProjectAdvisories('/w/A.csproj', ['--source', 'https://api.nuget.org/v3/index.json']);
             const [vulnerableCall, deprecatedCall] = run.mock.calls.map(call => call[0] as string[]);

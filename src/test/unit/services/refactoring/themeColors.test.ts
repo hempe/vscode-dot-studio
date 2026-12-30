@@ -1,4 +1,5 @@
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
+import { describe, expect, it, vi } from "vitest";
 import { colorOfScope, paletteFrom } from '../../../../services/refactoring/themeColors';
 
 const rules = [

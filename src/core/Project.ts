@@ -2,12 +2,10 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ProjectFileParser } from '../parsers/projectFileParser';
-import { isOrchestrationCandidate } from '../services/aspire/orchestration';
-import { isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6, projectFileKind, ProjectFileKind } from '../parsers/projectKind';
+import { entityFrameworkInAssets, isExecutableProject, isWebProject, usesEntityFramework, usesEntityFramework6, projectFileKind, ProjectFileKind, RestoredEntityFramework } from '../parsers/projectKind';
 import { parseTargetFrameworks } from '../parsers/targetFrameworks';
-import { confirmTestProject, isTestProjectCandidate, projectTextWithBuildProps } from '../services/testing/testProjects';
-import { CONNECTED_SERVICES, serviceFolderKind } from '../services/serviceReferences/connectedService';
-import { referenceNodes } from '../services/serviceReferences/referenceNodes';
+import { projectTextWithBuildProps } from '../parsers/buildProps';
+import { firstContributed, ProjectFileText, ProjectMarks, projectContributors } from './projectContributors';
 import { SolutionProject } from '../types/solution';
 import { shouldSkipDirectory, isExcluded, HARD_SKIP_DIRECTORIES } from '../core/constants';
 import { FileNestingService, NestedFile } from '../services/solution/fileNesting';
@@ -28,12 +26,9 @@ import { declaredItems } from '../services/project/items/declaredItems';
 import { inCompileOrder, isFsharpProject, moveAvailability, orderByCompile } from '../services/project/items/fsharpOrder';
 import { changedSince, unlistedEntries } from '../services/project/items/unseenFiles';
 import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
-import { ProjectPackages } from '../services/nuget/centralPackages';
 import { OwnWrites } from '../services/shared/ownWrites';
 import { globLiteral } from '../services/shared/globLiteral';
 import { referencedProjectPaths } from '../services/solution/projectDependencies';
-import { activeFrameworkOf } from '../services/project/projectFramework';
-import { chosenFrameworkReferences, readPackageGraph } from '../services/nuget/packageGraph';
 
 export interface ProjectFileNode {
     name: string;
@@ -43,27 +38,6 @@ export interface ProjectFileNode {
     isLoaded?: boolean; // Track if children have been loaded
     hasChildren?: boolean; // Indicates if the node has children that can be loaded
     itemState?: ItemState; // What the project's items say about it (undefined while unknown)
-}
-
-/**
- * The project file's references with the packages as MSBuild evaluated them: versions from Directory.Packages.props
- * and VersionOverride, global packages, references from props files. Without an evaluation, the parser's list.
- */
-function withEvaluatedPackages(parsed: readonly ProjectDependency[], packages: ProjectPackages | undefined): ProjectDependency[] {
-    if (!packages) {
-        return [...parsed];
-    }
-    return [
-        ...packages.references.map(reference => ({
-            name: reference.id,
-            ...(reference.version ? { version: reference.version } : {}),
-            type: 'PackageReference' as const,
-            versionSource: reference.source,
-            ...(reference.versionFile ? { versionFile: reference.versionFile } : {}),
-            ...(reference.inherited ? { inherited: true as const } : {}),
-        })),
-        ...parsed.filter(dependency => dependency.type !== 'PackageReference'),
-    ];
 }
 
 const log = logger('Project');
@@ -94,16 +68,25 @@ export class Project {
     private _dependencies: ProjectDependency[] = [];
     private _frameworks: string[] = [];
     private _isExecutable = false;
-    private _isTestProject = false;
     private _usesEntityFramework = false;
     private _usesEntityFramework6 = false;
+    /** The Entity Framework its last restore resolved (`obj/project.assets.json`), also through other packages (#206); read again on a restore */
+    private _restoredEntityFramework: RestoredEntityFramework = {};
+    /** Counts the reads of project.assets.json: an older read that ends late is dropped */
+    private _assetsReads = 0;
     private _isWebProject = false;
-    private _canAddAspireOrchestration = false;
+    /** What the features read from the project file (core/projectContributors.ts): test project, Aspire orchestration */
+    private _marks: ProjectMarks = {};
+    /** Counts the parses: a feature's late answer for an older one is dropped */
+    private _parses = 0;
     private _isSdkStyle = false;
     private _changeEmitter = new vscode.EventEmitter<void>();
     private _isInitialized = false;
+    /** Disposed: what was still running (initialization, an evaluation, a timer, a late watcher event) does nothing more */
+    private _disposed = false;
     private _collapsedState: Map<string, boolean> = new Map(); // Track expanded/collapsed state
-    private _folderWatchers: Map<string, vscode.FileSystemWatcher> = new Map(); // Lazy folder watchers
+    /** Lazy folder watchers, per folder: the watcher and its three listeners, released together */
+    private _folderWatchers: Map<string, vscode.Disposable[]> = new Map();
     private _reevaluateTimer?: ReturnType<typeof setTimeout>; // New files: evaluate once a burst is over
     private _retryTimer?: ReturnType<typeof setTimeout>; // A failed evaluation: try again after its delay
     private _goneTimer?: ReturnType<typeof setTimeout>; // The project file was deleted: waits for it to come back (a replaced file)
@@ -120,16 +103,25 @@ export class Project {
     /**
      * @param _isUnloaded whether the user unloaded the project: then MSBuild does not evaluate it
      * @param _solutionProjects the project files of the solution: a folder holding one of them is not offered Exclude
+     * @param _activeFramework the solution's active framework (Select Framework's pick, else the Startup configuration's); none
+     * given: the project is in no solution and a multi-targeted one shows what MSBuild evaluated
      */
     constructor(
         private _projectPath: string,
         private _solutionProject: SolutionProject,
         private readonly _isUnloaded: () => boolean = () => false,
-        private readonly _solutionProjects: () => readonly string[] = () => []
+        private readonly _solutionProjects: () => readonly string[] = () => [],
+        private readonly _activeFramework?: () => string | null
     ) {
         this._wasUnloaded = this._isUnloaded();
-        void this.initialize();
+        this.ready = this.initialize().catch(error => log.error(`Failed to initialize project ${this.name}:`, error));
     }
+
+    /**
+     * Settles when the project's initialization ended: it is initialized then, unless it failed (logged; the tree shows it as it
+     * could read it) or the project was disposed meanwhile. Never rejects.
+     */
+    readonly ready: Promise<void>;
 
     get projectPath(): string {
         return this._projectPath;
@@ -145,7 +137,7 @@ export class Project {
 
     /** The references; packages as MSBuild evaluated them once it has (Central Package Management versions, global packages) */
     get dependencies(): ProjectDependency[] {
-        return withEvaluatedPackages(this._dependencies, ProjectItemsService.instance.packages(this._projectPath));
+        return firstContributed(contributor => contributor.evaluatedDependencies?.(this._projectPath, this._dependencies)) ?? [...this._dependencies];
     }
 
     /** The project files it references (`ProjectReference`), absolute, as last read from the project file */
@@ -158,22 +150,22 @@ export class Project {
      * Exe (xUnit v3 and Microsoft.Testing.Platform projects are, without Microsoft.NET.Test.Sdk to tell them apart)
      */
     get isExecutable(): boolean {
-        return this._isExecutable && !this._isTestProject;
+        return this._isExecutable && !this.isTestProject;
     }
 
     /** Whether the project references Entity Framework Core (it gets the Entity Framework menu: migrations) */
     get usesEntityFramework(): boolean {
-        return this._usesEntityFramework;
+        return this._usesEntityFramework || !!this._restoredEntityFramework.core;
     }
 
     /** Whether the project references Entity Framework 6 (the `EntityFramework` package): migrations with ef6 */
     get usesEntityFramework6(): boolean {
-        return this._usesEntityFramework6;
+        return this._usesEntityFramework6 || !!this._restoredEntityFramework.ef6;
     }
 
     /** Whether the project is a web or worker app that can get Add > .NET Aspire Orchestrator Support (not an AppHost or ServiceDefaults) */
     get canAddAspireOrchestration(): boolean {
-        return this._canAddAspireOrchestration;
+        return !!this._marks.canAddAspireOrchestration;
     }
 
     /** Whether the project uses the web SDK (its icon in the tree, as in Visual Studio) */
@@ -194,7 +186,6 @@ export class Project {
         return !this._isUnloaded() && ProjectItemsService.instance.failed(this._projectPath);
     }
 
-    /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
     /** Neither started nor a test project: what Pack makes a NuGet package of */
     /** Whether the project builds an executable (OutputType Exe or WinExe, the web SDK...), test projects included (an MTP test project is one) */
     get hasExecutableOutput(): boolean {
@@ -202,11 +193,12 @@ export class Project {
     }
 
     get isLibrary(): boolean {
-        return !this._isExecutable && !this._isTestProject;
+        return !this._isExecutable && !this.isTestProject;
     }
 
+    /** Whether the project references a test framework (it gets Run Tests / Debug Tests) */
     get isTestProject(): boolean {
-        return this._isTestProject;
+        return !!this._marks.isTestProject;
     }
 
     get frameworks(): string[] {
@@ -222,23 +214,23 @@ export class Project {
     }
 
     private async initialize(): Promise<void> {
-        try {
-            // Set up file watcher for the project folder
-            this.setupFileWatcher();
+        // Set up file watcher for the project folder
+        this.setupFileWatcher();
 
-            // Parse project file to get dependencies and frameworks
-            await this.parseProjectFile();
+        // Parse project file to get dependencies and frameworks
+        await this.parseProjectFile();
+        // What the last restore resolved (then on each restore: the watcher of project.assets.json)
+        await this.readRestoredPackages();
 
-            // Initialize root file tree structure (but don't load all files yet)
-            await this.initializeFileTree();
+        // Initialize root file tree structure (but don't load all files yet)
+        await this.initializeFileTree();
 
-            this._isInitialized = true;
-            void this.evaluateItems();
-            log.debug(`Initialized project: ${this.name}`);
-        } catch (error) {
-            log.error(`Failed to initialize project ${this.name}:`, error);
-            throw error;
+        if (this._disposed) {
+            return;
         }
+        this._isInitialized = true;
+        void this.evaluateItems();
+        log.debug(`Initialized project: ${this.name}`);
     }
 
     private setupFileWatcher(): void {
@@ -255,9 +247,52 @@ export class Project {
         this._fileWatcher.onDidDelete(this.handleFileDeleted, this, this._disposables);
 
         this._disposables.push(this._fileWatcher);
+
+        // A restore (re)writes project.assets.json: Entity Framework that another package brings in shows up then (#206)
+        const assets = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(projectDir, 'obj/project.assets.json'));
+        // Returns the read (VS Code ignores it) so that whoever fires the event can wait for it
+        const restored = () => this.restoreChanged();
+        assets.onDidCreate(restored, this, this._disposables);
+        assets.onDidChange(restored, this, this._disposables);
+        assets.onDidDelete(restored, this, this._disposables);
+        this._disposables.push(assets);
+    }
+
+    /** project.assets.json was written or deleted: the tree is told when that changed whether the project uses Entity Framework */
+    private async restoreChanged(): Promise<void> {
+        const before = [this.usesEntityFramework, this.usesEntityFramework6].join();
+        if (await this.readRestoredPackages() && !this._disposed && before !== [this.usesEntityFramework, this.usesEntityFramework6].join()) {
+            this._changeEmitter.fire();
+        }
+    }
+
+    /**
+     * Reads which Entity Framework the last restore resolved (`obj/project.assets.json`, where every feature reads it); none before
+     * the first restore. False when a later read overtook this one (or the project was disposed): its answer is dropped.
+     */
+    private async readRestoredPackages(): Promise<boolean> {
+        const read = ++this._assetsReads;
+        let found: RestoredEntityFramework = {};
+        try {
+            const text = await fs.promises.readFile(path.join(path.dirname(this._projectPath), 'obj', 'project.assets.json'), 'utf8');
+            // Most projects have no Entity Framework: their (large) file is not parsed
+            if (/"(?:EntityFramework|Microsoft\.EntityFrameworkCore)\//i.test(text)) {
+                found = entityFrameworkInAssets(text) ?? {};
+            }
+        } catch {
+            // Not restored (yet), or the obj folder was deleted
+        }
+        if (read !== this._assetsReads || this._disposed) {
+            return false;
+        }
+        this._restoredEntityFramework = found;
+        return true;
     }
 
     private async handleFileCreated(uri: vscode.Uri): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         const filePath = uri.fsPath;
         const fileName = path.basename(filePath);
 
@@ -272,6 +307,9 @@ export class Project {
             // Project file itself changed (also: back after a deletion, a replaced file)
             this.cancelGoneTimer();
             await this.parseProjectFile();
+            if (this._disposed) {
+                return;
+            }
             this._changeEmitter.fire(); // Simple event - just notify change
             await this.reevaluateItemsIfProjectFileChanged();
         } else {
@@ -285,6 +323,9 @@ export class Project {
     }
 
     private async handleFileChanged(uri: vscode.Uri): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         const filePath = uri.fsPath;
         const fileName = path.basename(filePath);
 
@@ -302,6 +343,9 @@ export class Project {
             }
             this.cancelGoneTimer();
             await this.parseProjectFile();
+            if (this._disposed) {
+                return;
+            }
             this._changeEmitter.fire(); // Simple event - just notify change
             await this.reevaluateItemsIfProjectFileChanged();
         }
@@ -309,6 +353,9 @@ export class Project {
     }
 
     private async handleFileDeleted(uri: vscode.Uri): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         const filePath = uri.fsPath;
 
         // Skip excluded files (build artifacts, temp files, etc.)
@@ -337,18 +384,21 @@ export class Project {
      * `FILE_GONE_MS` shows as unavailable (the tree checks the file) until it comes back.
      */
     private projectFileDeleted(): void {
-        if (this._goneTimer || !this._isInitialized) {
+        if (this._goneTimer || !this._isInitialized || this._disposed) {
             return;
         }
         log.debug(`Project file deleted: ${this.name}, waiting ${FILE_GONE_MS} ms for it to come back`);
         this._goneTimer = setTimeout(() => {
             this._goneTimer = undefined;
-            if (!this._isInitialized) {
+            if (!this._isInitialized || this._disposed) {
                 return;
             }
             if (fs.existsSync(this._projectPath)) {
                 // Back without an event for it
                 void this.parseProjectFile().then(() => {
+                    if (this._disposed) {
+                        return;
+                    }
                     this._changeEmitter.fire();
                     return this.reevaluateItemsIfProjectFileChanged();
                 });
@@ -369,6 +419,9 @@ export class Project {
     private async handleFileSystemChange(filePath: string, changeType: 'created' | 'deleted'): Promise<void> {
         // Only notify about file changes if the area of the tree where this file lives is loaded
         // This avoids unnecessary work for files in unexpanded folders
+        if (this._disposed) {
+            return;
+        }
         const relativePath = path.relative(path.dirname(this._projectPath), filePath);
 
         if (this.isPathInLoadedArea(relativePath)) {
@@ -381,6 +434,10 @@ export class Project {
                 log.debug(`Invalidating cache for folder: ${parentDir}`);
                 parentNode.isLoaded = false;
                 parentNode.children = [];
+                // A folder read while it was empty has something now (else the tree shows it without an arrow)
+                if (changeType === 'created') {
+                    parentNode.hasChildren = true;
+                }
             }
 
             this._changeEmitter.fire(); // Simple event - just notify change
@@ -412,6 +469,26 @@ export class Project {
         return true;
     }
 
+    /**
+     * The features' marks of the project (test project, Aspire orchestration); a feature's later answer (MSBuild's whether a project with
+     * test packages from a props file is one) replaces its marks unless the project was read again meanwhile
+     */
+    private readMarks(file: ProjectFileText): void {
+        const parse = ++this._parses;
+        const read = projectContributors().flatMap(contributor => contributor.marks ? [contributor.marks(file)] : []);
+        this._marks = Object.assign({}, ...read.map(answer => answer.marks));
+        for (const answer of read) {
+            void answer.confirmed?.then(confirmed => {
+                const marks = { ...this._marks, ...confirmed };
+                const changed = (Object.keys(confirmed) as (keyof ProjectMarks)[]).some(key => marks[key] !== this._marks[key]);
+                if (changed && parse === this._parses && !this._disposed) {
+                    this._marks = marks;
+                    this._changeEmitter.fire();
+                }
+            }, error => log.warn(`Could not confirm the marks of ${this.name}:`, error));
+        }
+    }
+
     private async parseProjectFile(): Promise<void> {
         try {
             const parser = new ProjectFileParser();
@@ -427,20 +504,10 @@ export class Project {
             }
             this._isExecutable = isExecutableProject(projectXml);
             const withProps = projectTextWithBuildProps(this._projectPath);
-            this._isTestProject = isTestProjectCandidate(withProps);
-            if (this._isTestProject && !isTestProjectCandidate(projectXml)) {
-                // The test packages come from a props file, maybe under a condition: MSBuild says whether this project is one
-                void confirmTestProject(this._projectPath).then(confirmed => {
-                    if (!confirmed && this._isTestProject) {
-                        this._isTestProject = false;
-                        this._changeEmitter.fire();
-                    }
-                });
-            }
+            this.readMarks({ projectPath: this._projectPath, projectXml, withBuildProps: withProps });
             this._usesEntityFramework = usesEntityFramework(withProps);
             this._usesEntityFramework6 = usesEntityFramework6(withProps);
             this._isWebProject = isWebProject(projectXml);
-            this._canAddAspireOrchestration = isOrchestrationCandidate(projectXml);
             this._isSdkStyle = /<Project\b[^>]*\bSdk\s*=/.test(projectXml) || /<Sdk\s+Name\s*=/.test(projectXml);
 
             log.debug(`Parsed project ${this.name}: ${this._dependencies.length} dependencies, ${this._frameworks.length} frameworks`);
@@ -449,11 +516,11 @@ export class Project {
             this._dependencies = [];
             this._frameworks = [];
             this._isExecutable = false;
-            this._isTestProject = false;
+            this._marks = {};
+            this._parses++;
             this._usesEntityFramework = false;
             this._usesEntityFramework6 = false;
             this._isWebProject = false;
-            this._canAddAspireOrchestration = false;
             this._isSdkStyle = false;
         }
     }
@@ -768,16 +835,8 @@ export class Project {
                 }
             }
 
-            // gRPC or OpenAPI references and no Connected Services folder shown from disk: Visual Studio's node, at the top
-            const connectedServices = NodeIdService.generateFolderId(path.join(projectDir, CONNECTED_SERVICES));
-            if (!items.some(item => item.nodeId === connectedServices) && referenceNodes(this._projectPath).length > 0) {
-                items.unshift({
-                    type: 'connectedServices',
-                    name: CONNECTED_SERVICES,
-                    nodeId: NodeIdService.generateConnectedServicesId(this._projectPath),
-                    hasChildren: true
-                });
-            }
+            // The features' nodes at the top (gRPC or OpenAPI references without a Connected Services folder on disk: Visual Studio's node)
+            items.unshift(...projectContributors().flatMap(contributor => contributor.rootNodes?.(this._projectPath, items) ?? []));
 
             log.debug(`getRootChildren for ${this.name}: ${items.length} items`);
             return items;
@@ -799,11 +858,24 @@ export class Project {
             || (/\.shproj$/i.test(own) && name === `${path.basename(own, path.extname(own))}.projitems`);
     }
 
+    /**
+     * The framework whose dependencies the tree shows: the solution's active framework if the project targets it, else its first;
+     * undefined for a single framework or a project in no solution (as `activeFrameworkOf`, which asks the active solution)
+     */
+    private shownFramework(): string | undefined {
+        const frameworks = this.frameworks;
+        if (!this._activeFramework || frameworks.length <= 1) {
+            return undefined;
+        }
+        const active = this._activeFramework();
+        return active && frameworks.includes(active) ? active : frameworks[0];
+    }
+
     /** The shared frameworks of the project: MSBuild's `FrameworkReference` items, else the ones written in the project file */
     private frameworkNames(): string[] {
         // A multi-targeted project: the framework the Packages node shows too (picked, startup's or first), as restore recorded it
-        const framework = activeFrameworkOf(this._projectPath);
-        const chosen = framework ? chosenFrameworkReferences(readPackageGraph(this._projectPath, framework), framework) : undefined;
+        const framework = this.shownFramework();
+        const chosen = framework ? firstContributed(contributor => contributor.frameworkReferences?.(this._projectPath, framework)) : undefined;
         if (chosen) {
             return chosen;
         }
@@ -825,9 +897,15 @@ export class Project {
     /**
      * Gets children for a specific folder path within this project
      */
-    /** Marks `Connected Services` and the service reference folders in it for their context menus */
+    /** The context value a feature gives a folder (`Connected Services` and the service reference folders in it, for their menus) */
     private folderContextValue(folderPath: string): string | undefined {
-        return serviceFolderKind(path.dirname(this._projectPath), folderPath);
+        const projectDir = path.dirname(this._projectPath);
+        return firstContributed(contributor => contributor.folderContextValue?.(projectDir, folderPath));
+    }
+
+    /** The nodes the features add to a folder after its files and folders */
+    private contributedFolderNodes(folderPath: string, contextValue: string | undefined): ProjectChild[] {
+        return projectContributors().flatMap(contributor => contributor.folderNodes?.(this._projectPath, folderPath, contextValue) ?? []);
     }
 
     /** A file or folder for the tree; files bring the files nested under them (Index.cshtml.cs under Index.cshtml) */
@@ -851,8 +929,8 @@ export class Project {
             type: node.type,
             name: node.name,
             ...(moves ? { compileOrder: moves } : {}),
-            // Connected Services also lists the gRPC and OpenAPI references
-            hasChildren: node.hasChildren || (folderValue === 'connectedServices' && referenceNodes(this._projectPath).length > 0),
+            // A folder the features add nodes to (Connected Services lists the gRPC and OpenAPI references)
+            hasChildren: node.hasChildren || (isFolder && this.contributedFolderNodes(node.path, folderValue).length > 0),
             nodeId: isFolder ? NodeIdService.generateFolderId(node.path, owner) : NodeIdService.generateFileId(node.path, owner),
             contextValue: folderValue ?? itemValue,
             ...(node.itemState === 'excluded' || node.itemState === 'linked' || node.itemState === 'missing' ? { itemState: node.itemState } : {}),
@@ -879,10 +957,8 @@ export class Project {
             for (const child of children) {
                 items.push(this.toProjectChild(child));
             }
-            // The gRPC and OpenAPI references, after the service reference folders
-            if (this.folderContextValue(folderPath) === 'connectedServices') {
-                items.push(...referenceNodes(this._projectPath));
-            }
+            // The features' nodes after the folder's own (the gRPC and OpenAPI references after the service reference folders)
+            items.push(...this.contributedFolderNodes(folderPath, this.folderContextValue(folderPath)));
 
             log.debug(`getFolderChildren for ${folderPath}: ${items.length} items`);
             return items;
@@ -895,7 +971,7 @@ export class Project {
 
     /** Asks MSBuild what the project contains, then shows the tree accordingly (it was drawn from the disk before) */
     async evaluateItems(): Promise<void> {
-        if (this._isUnloaded()) {
+        if (this._disposed || this._isUnloaded()) {
             return;
         }
         const service = ProjectItemsService.instance;
@@ -903,6 +979,9 @@ export class Project {
         const packagesBefore = service.packagesVersion(this._projectPath);
         const fromDiskBefore = this.filesFromDisk;
         await service.evaluate(this._projectPath);
+        if (this._disposed) {
+            return;
+        }
         this.scheduleRetry();
         // New package versions (Directory.Packages.props changed): Dependencies > Packages shows them. An MSBuild project that is not
         // a .NET project and could not be evaluated: its tooltip says the tree shows the folder's files
@@ -933,10 +1012,13 @@ export class Project {
      * folders are read again either way (they stay open).
      */
     async showConfiguration(): Promise<void> {
-        if (this._isUnloaded()) {
+        if (this._disposed || this._isUnloaded()) {
             return;
         }
         await ProjectItemsService.instance.evaluate(this._projectPath);
+        if (this._disposed) {
+            return;
+        }
         this.scheduleRetry();
         const anyExpanded = Array.from(this._collapsedState.values()).some(isCollapsed => !isCollapsed);
         if (this._fileTree?.isLoaded || anyExpanded) {
@@ -970,6 +1052,9 @@ export class Project {
 
     /** The project file or a props file changed, or the items were edited: evaluate again */
     async reevaluateItems(): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         this._evaluatedProjectFile = this.projectFileStamp();
         ProjectItemsService.instance.invalidate(this._projectPath);
         await this.evaluateItems();
@@ -1000,7 +1085,7 @@ export class Project {
     /** A failed evaluation (timeout, half-saved project file) is tried again after a delay that grows with each failure */
     private scheduleRetry(): void {
         const delay = ProjectItemsService.instance.retryDelay(this._projectPath);
-        if (delay === undefined || !this._isInitialized) {
+        if (delay === undefined || !this._isInitialized || this._disposed) {
             return;
         }
         if (this._retryTimer) {
@@ -1014,6 +1099,9 @@ export class Project {
 
     /** New files may match a glob: evaluate again when no file was created for a moment */
     private scheduleReevaluation(): void {
+        if (this._disposed) {
+            return;
+        }
         if (this._reevaluateTimer) {
             clearTimeout(this._reevaluateTimer);
         }
@@ -1129,6 +1217,9 @@ export class Project {
      * Creates a folder watcher for a specific directory when it's expanded
      */
     public createFolderWatcher(folderPath: string): void {
+        if (this._disposed) {
+            return;
+        }
         if (this._folderWatchers.has(folderPath)) {
             log.debug(`Folder watcher already exists for: ${folderPath}`);
             return;
@@ -1142,25 +1233,26 @@ export class Project {
                 new vscode.RelativePattern(folderPath, '*')
             );
 
-            // Set up event handlers
+            // Set up event handlers (kept with the watcher, not in the project's list)
+            const own: vscode.Disposable[] = [];
             watcher.onDidCreate((uri) => {
                 log.debug(`File created in watched folder: ${uri.fsPath}`);
                 void this.handleFileCreated(uri);
-            }, this, this._disposables);
+            }, this, own);
 
             watcher.onDidChange((uri) => {
                 log.debug(`File changed in watched folder: ${uri.fsPath}`);
                 void this.handleFileChanged(uri);
-            }, this, this._disposables);
+            }, this, own);
 
             watcher.onDidDelete((uri) => {
                 log.debug(`File deleted in watched folder: ${uri.fsPath}`);
                 void this.handleFileDeleted(uri);
-            }, this, this._disposables);
+            }, this, own);
 
-            // Store the watcher
-            this._folderWatchers.set(folderPath, watcher);
-            this._disposables.push(watcher);
+            // Store the watcher with its listeners
+            own.push(watcher);
+            this._folderWatchers.set(folderPath, own);
 
             log.debug(`Folder watcher created for: ${folderPath}`);
         } catch (error) {
@@ -1174,15 +1266,19 @@ export class Project {
     private _disposeAllFolderWatchers(): void {
         log.debug(`Disposing ${this._folderWatchers.size} folder watchers`);
 
-        for (const [folderPath, watcher] of this._folderWatchers) {
+        for (const [folderPath, disposables] of this._folderWatchers) {
             log.debug(`Disposing folder watcher: ${folderPath}`);
-            watcher.dispose();
+            disposables.forEach(disposable => disposable.dispose());
         }
 
         this._folderWatchers.clear();
     }
 
     dispose(): void {
+        if (this._disposed) {
+            return;
+        }
+        this._disposed = true;
         log.debug(`Disposing project: ${this.name}`);
 
         if (this._reevaluateTimer) {

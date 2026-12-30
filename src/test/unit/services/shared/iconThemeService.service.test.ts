@@ -3,14 +3,14 @@ type Listener<T> = (value: T) => void;
 
 const mockSettings: Record<string, unknown> = {};
 const mockExtensions: { extensionPath: string; extensionUri: unknown; packageJSON?: unknown }[] = [];
-const mockListeners: {
+const mockListeners = vi.hoisted((): {
     configuration: Listener<{ affectsConfiguration(section: string): boolean }>[];
     colorTheme: Listener<void>[];
     extensions: Listener<void>[];
-} = { configuration: [], colorTheme: [], extensions: [] };
+} => ({ configuration: [], colorTheme: [], extensions: [] }));
 const mockWindow = { activeColorTheme: { kind: 2 } };
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     class EventEmitter<T> {
         private listeners: Listener<T>[] = [];
         event = (listener: Listener<T>) => { this.listeners.push(listener); return { dispose: () => undefined }; };
@@ -38,7 +38,9 @@ jest.mock('vscode', () => {
             onDidChange: subscribe(mockListeners.extensions),
         },
     };
-}, { virtual: true });
+});
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as fs from 'fs';
 import * as os from 'os';
@@ -133,7 +135,7 @@ describe('IconThemeService', () => {
         installIconTheme('second', 'second.json', { file: '_second' });
         mockSettings.iconTheme = 'first';
         service = new IconThemeService();
-        const changed = jest.fn();
+        const changed = vi.fn();
         service.onDidChange(changed);
 
         mockSettings.iconTheme = 'second';
@@ -146,7 +148,7 @@ describe('IconThemeService', () => {
         installIconTheme('first', 'first.json', { file: '_first' });
         mockSettings.iconTheme = 'first';
         service = new IconThemeService();
-        const changed = jest.fn();
+        const changed = vi.fn();
         service.onDidChange(changed);
         mockListeners.configuration.forEach(l => l({ affectsConfiguration: () => false }));
         expect(changed).not.toHaveBeenCalled();
@@ -154,7 +156,7 @@ describe('IconThemeService', () => {
 
     it('tells the view when the colour theme changes so it can switch to the light or dark icons', () => {
         service = new IconThemeService();
-        const changed = jest.fn();
+        const changed = vi.fn();
         service.onDidChange(changed);
         mockListeners.colorTheme.forEach(l => l());
         expect(changed).toHaveBeenCalledTimes(1);
@@ -164,7 +166,7 @@ describe('IconThemeService', () => {
         mockSettings.iconTheme = 'later';
         service = new IconThemeService();
         expect(payloadOf(service)).toBeNull();
-        const changed = jest.fn();
+        const changed = vi.fn();
         service.onDidChange(changed);
 
         installIconTheme('later', 'later.json', { file: '_later' });

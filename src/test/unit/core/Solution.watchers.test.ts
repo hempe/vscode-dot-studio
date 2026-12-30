@@ -1,7 +1,9 @@
-// The Solution watches its own file and the workspace's .vscode/launch.json (review A1-12). An absolute path given to
+// The Solution watches its own file (review A1-12; launch.json and tasks.json are watched by the startup state). An absolute path given to
 // createFileSystemWatcher as a string is a glob: a folder named "Contoso [v2]" or "{copy}" never matches it (seen in VS Code with
-// check-watchers-paths.mjs), and VS Code drops events outside the workspace for string patterns. A RelativePattern on the file's folder
+// the chain's S-odd-paths.13-.18), and VS Code drops events outside the workspace for string patterns. A RelativePattern on the file's folder
 // matches the file name only, whatever the folder is called.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -9,7 +11,7 @@ import * as path from 'path';
 const patterns: unknown[] = [];
 let workspaceFolder: string | undefined;
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -32,18 +34,18 @@ jest.mock('vscode', () => {
         window: { showWarningMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../core/Solution';
 import { ProjectItemsService } from '../../../services/project/items/projectItemsService';
 
-beforeEach(() => { jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
-afterEach(() => jest.restoreAllMocks());
+beforeEach(() => { vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 /** Where a pattern points: the folder of a RelativePattern and its glob */
 const target = (pattern: unknown) => {
@@ -90,11 +92,11 @@ describe('the Solution watches its files by folder and name', () => {
         }
     });
 
-    it('launch.json: a pattern on the workspace folder', async () => {
+    it('launch.json is not the solution\'s to watch: the startup state (debug\'s startupState) owns it', async () => {
         const solution = new Solution(path.join(dir, 'Contoso.slnx'));
         await solution.ready;
         try {
-            expect(patterns.map(target)).toContainEqual({ folder: dir, glob: '.vscode/launch.json' });
+            expect(patterns.map(target).filter(watched => /launch\.json/.test(String(watched.glob)))).toEqual([]);
         } finally {
             solution.dispose();
         }

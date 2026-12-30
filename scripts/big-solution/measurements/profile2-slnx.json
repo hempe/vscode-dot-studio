@@ -1,0 +1,303 @@
+{
+  "format": "slnx",
+  "source": "/var/tmp/shinobi-big/master",
+  "launchMs": 889,
+  "firstRowsMs": 2005,
+  "expandSolution": {
+    "ms": 328,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 21
+  },
+  "openUntilIdle": {
+    "ms": 32927,
+    "hostCpuSeconds": 10.7,
+    "msbuildCpuSeconds": 233.4,
+    "firstEvaluationMs": 1343,
+    "hostRssPeakMb": 312,
+    "hostRssMb": 188,
+    "msbuildPeak": 8,
+    "windowTotalRssPeakMb": 2516
+  },
+  "openTop": [
+    {
+      "ms": 28513,
+      "fn": "(idle) :0"
+    },
+    {
+      "ms": 1817,
+      "fn": "spawn :0"
+    },
+    {
+      "ms": 941,
+      "fn": "normalizeString node:path:92"
+    },
+    {
+      "ms": 742,
+      "fn": "readdir :0"
+    },
+    {
+      "ms": 478,
+      "fn": "resolve node:path:1245"
+    },
+    {
+      "ms": 338,
+      "fn": "key extension.js:33416"
+    },
+    {
+      "ms": 269,
+      "fn": "buildSolutionTree extension.js:32929"
+    },
+    {
+      "ms": 243,
+      "fn": "relative node:path:1356"
+    },
+    {
+      "ms": 231,
+      "fn": "(garbage collector) :0"
+    },
+    {
+      "ms": 210,
+      "fn": "y9 extensionHostProcess.js:582"
+    },
+    {
+      "ms": 187,
+      "fn": "buildLazyHierarchicalNodes extension.js:33003"
+    },
+    {
+      "ms": 151,
+      "fn": "(program) :0"
+    },
+    {
+      "ms": 148,
+      "fn": "postMessage :0"
+    },
+    {
+      "ms": 145,
+      "fn": "list extension.js:33564"
+    },
+    {
+      "ms": 140,
+      "fn": "key extension.js:18294"
+    },
+    {
+      "ms": 137,
+      "fn": "packagesKey extension.js:24540"
+    },
+    {
+      "ms": 129,
+      "fn": "resolveMapping extension.js:12274"
+    },
+    {
+      "ms": 126,
+      "fn": "existsSync :0"
+    },
+    {
+      "ms": 124,
+      "fn": "normalizeSpawnArguments node:child_process:584"
+    },
+    {
+      "ms": 114,
+      "fn": "parseMsbuildJson extension.js:24340"
+    },
+    {
+      "ms": 112,
+      "fn": "normalizePath extension.js:19367"
+    },
+    {
+      "ms": 103,
+      "fn": "(anonymous) extension.js:32943"
+    },
+    {
+      "ms": 100,
+      "fn": "wrapSafe loader:1769"
+    },
+    {
+      "ms": 95,
+      "fn": "getProject extension.js:6269"
+    },
+    {
+      "ms": 94,
+      "fn": "startableProjects extension.js:18292"
+    }
+  ],
+  "expandSolutionFolder": {
+    "medianMs": 32,
+    "maxMs": 60,
+    "lastMs": 47,
+    "rows": 561
+  },
+  "clickSelect560Rows": {
+    "medianMs": 14,
+    "maxMs": 20,
+    "longTaskMs": 0
+  },
+  "arrowDown560Rows": {
+    "medianMs": 14,
+    "maxMs": 26,
+    "longTaskMs": 0
+  },
+  "typeToFind": {
+    "found": true,
+    "lastKeyMs": 12,
+    "totalMs": 795
+  },
+  "expandProject": {
+    "ms": 67,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 571
+  },
+  "expandModels": {
+    "ms": 66,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 582
+  },
+  "expandServices": {
+    "ms": 62,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 593
+  },
+  "expand24MoreProjects": {
+    "medianMs": 48,
+    "maxMs": 65,
+    "rows": 833
+  },
+  "clickSelectManyRows": {
+    "medianMs": 15,
+    "maxMs": 22,
+    "longTaskMs": 0,
+    "rows": 833
+  },
+  "showAllFilesOn": {
+    "ms": 232,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 833
+  },
+  "showAllFilesOff": {
+    "ms": 414,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 833
+  },
+  "syncWithActiveDocument": {
+    "ms": 134,
+    "longTasks": 0,
+    "longTaskMs": 0,
+    "rows": 854
+  },
+  "nugetOpenMs": 2638,
+  "nugetInstalledMs": 189,
+  "nugetUpdatesMs": 145,
+  "actionsTop": [
+    {
+      "ms": 15228,
+      "fn": "(idle) :0"
+    },
+    {
+      "ms": 556,
+      "fn": "normalizeString node:path:92"
+    },
+    {
+      "ms": 547,
+      "fn": "relative node:path:1356"
+    },
+    {
+      "ms": 151,
+      "fn": "y9 extensionHostProcess.js:582"
+    },
+    {
+      "ms": 98,
+      "fn": "normalizePath extension.js:19367"
+    },
+    {
+      "ms": 77,
+      "fn": "(garbage collector) :0"
+    },
+    {
+      "ms": 74,
+      "fn": "postMessage :0"
+    },
+    {
+      "ms": 68,
+      "fn": "JW extensionHostProcess.js:435"
+    },
+    {
+      "ms": 68,
+      "fn": "resolve node:path:1245"
+    },
+    {
+      "ms": 47,
+      "fn": "itemsKey extension.js:24536"
+    },
+    {
+      "ms": 47,
+      "fn": "resolveMapping extension.js:12274"
+    },
+    {
+      "ms": 45,
+      "fn": "parse extension.js:29660"
+    },
+    {
+      "ms": 39,
+      "fn": "(program) :0"
+    },
+    {
+      "ms": 39,
+      "fn": "key extension.js:24201"
+    },
+    {
+      "ms": 24,
+      "fn": "dirname node:path:1441"
+    },
+    {
+      "ms": 24,
+      "fn": "linkedEntries extension.js:24296"
+    },
+    {
+      "ms": 24,
+      "fn": "(anonymous) extension.js:24299"
+    },
+    {
+      "ms": 20,
+      "fn": "key extension.js:33416"
+    },
+    {
+      "ms": 17,
+      "fn": "(anonymous) extension.js:24265"
+    },
+    {
+      "ms": 16,
+      "fn": "isBelow extension.js:23907"
+    },
+    {
+      "ms": 15,
+      "fn": "base64urlWrite :0"
+    },
+    {
+      "ms": 14,
+      "fn": "readdir :0"
+    },
+    {
+      "ms": 12,
+      "fn": "(anonymous) extension.js:24069"
+    },
+    {
+      "ms": 12,
+      "fn": "mappedBuild extension.js:12229"
+    },
+    {
+      "ms": 11,
+      "fn": "normalize node:path:1293"
+    }
+  ],
+  "end": {
+    "hostRssMb": 242,
+    "hostRssPeakMb": 312,
+    "windowTotalRssMb": 1824,
+    "hostCpuSeconds": 14.5
+  }
+}

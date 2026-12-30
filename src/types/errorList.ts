@@ -1,3 +1,5 @@
+import { MessageSchema, is } from './messageSchema';
+
 /** One row of the Error List */
 export interface ErrorListRow {
     readonly id: string;
@@ -43,7 +45,7 @@ export interface ErrorListRowContext {
 
 /** Extension → webview */
 export type ErrorListMessage =
-    | { readonly type: 'rows'; readonly rows: ErrorListRow[]; readonly filter: ErrorListFilter; readonly summary: ErrorListSummary; readonly hasSolution: boolean; /** Name of the node the list is narrowed to */ readonly scope?: string }
+    | { readonly type: 'rows'; readonly rows: ErrorListRow[]; readonly filter: ErrorListFilter; readonly summary: ErrorListSummary; readonly hasSolution: boolean; /** Name of the node the list is narrowed to */ readonly scope?: string; /** The severity of the node's problems it is narrowed to (the hint's count link, #93) */ readonly scopeSeverity?: ErrorListRow['severity'] }
     /** Copy of the context menu: the webview answers with `copyText` (its selected text, or the row) */
     | { readonly type: 'copy'; readonly rowId?: string };
 
@@ -56,3 +58,13 @@ export type ErrorListRequest =
     | { readonly type: 'openUrl'; readonly url: string }
     /** What Copy puts on the clipboard */
     | { readonly type: 'copyText'; readonly text: string };
+
+/** The view's requests as `ErrorListViewProvider` checks them where they arrive (see messageSchema.ts) */
+export const errorListRequests: MessageSchema<ErrorListRequest> = {
+    ready: {},
+    clearScope: {},
+    open: { filePath: is.string, line: is.number, column: is.number },
+    toggle: { severity: is.literal('errors', 'warnings', 'infos') },
+    openUrl: { url: is.string },
+    copyText: { text: is.string },
+};

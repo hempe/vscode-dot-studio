@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 export interface SelectOption {
     readonly value: string;
@@ -42,6 +42,7 @@ export const Select: React.FC<SelectProps> = ({ id, value, options, disabled, on
     const root = useRef<HTMLDivElement>(null);
     const list = useRef<HTMLUListElement>(null);
     const index = options.findIndex(o => o.value === value);
+    const listId = useId();
 
     useEffect(() => {
         if (!open) {
@@ -122,9 +123,15 @@ export const Select: React.FC<SelectProps> = ({ id, value, options, disabled, on
                 id={id}
                 type="button"
                 value={value}
+                // A select-only combobox (ARIA's pattern): named by its field, its text is the chosen value, which a screen reader reads
+                // with the name (as a button the name replaced the value: "Output type, button" without "Exe"); the highlighted option of
+                // the open list is its active descendant, the focus stays here
+                role="combobox"
                 aria-label={rest['aria-label']}
                 aria-haspopup="listbox"
                 aria-expanded={open}
+                aria-controls={open ? listId : undefined}
+                aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
                 disabled={disabled}
                 style={{ ...styles.trigger, ...(open ? { borderColor: 'var(--vscode-focusBorder)' } : {}), ...(disabled ? { opacity: 0.5, cursor: 'default' } : {}) }}
                 onClick={() => (open ? setOpen(false) : show())}
@@ -135,13 +142,15 @@ export const Select: React.FC<SelectProps> = ({ id, value, options, disabled, on
                 </svg>
             </button>
             {open && (
-                <ul ref={list} role="listbox" aria-label={rest['aria-label']} style={styles.list}>
+                <ul ref={list} id={listId} role="listbox" aria-label={rest['aria-label']} style={styles.list}>
                     {options.map((option, i) => (
                         <li
                             key={option.value}
+                            id={`${listId}-${i}`}
                             role="option"
                             data-value={option.value}
                             aria-selected={option.value === value}
+                            data-active={i === active}
                             style={{ ...styles.option, ...(i === active ? styles.active : {}) }}
                             onMouseEnter={() => setActive(i)}
                             onMouseDown={e => e.preventDefault()}

@@ -7,7 +7,7 @@ import { PersistentCache } from '../../../core/persistentCache';
 describe('PersistentCache', () => {
     let dir: string;
     beforeEach(() => { dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dotstudio-cache-'))); });
-    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
     const newCache = (options = {}) => new PersistentCache<string>(path.join(dir, 'cache'), options);
 

@@ -3,6 +3,7 @@ import { ITEM_TYPE_TAG, type FileMetadataStatus, type FilePropertiesMessage, typ
 import { FILE_METADATA, isDefaultValue, type FileMetadataDefinition } from '../../types/fileMetadataCatalog';
 import { Select } from '../shared/Select';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { CSS } from '../shared/propertiesStyles';
 import { Rich } from '../shared/Rich';
 import { useDraft } from '../shared/useDraft';
@@ -127,36 +128,31 @@ export const App: React.FC<{ api: FilePropertiesApi }> = ({ api }) => {
     const [state, setState] = useState<FilePropertiesState>();
     const [results, setResults] = useState<Record<string, Refusal>>({});
 
+    useHostMessages<FilePropertiesMessage>({
+        state: message => {
+            setState(previous => {
+                // Another file: the refusals were about the one shown before
+                if (previous && previous.fullPath !== message.state.fullPath) {
+                    setResults({});
+                }
+                return message.state;
+            });
+        },
+        writeResult: message => {
+            setResults(previous => {
+                const { [message.tag]: _old, ...next } = previous;
+                return message.ok ? next : {
+                    ...next,
+                    [message.tag]: {
+                        text: t(message.message ?? 'The change was not written.', ...(message.messageArgs ?? [])),
+                        ...(message.line !== undefined ? { line: message.line } : {}),
+                    },
+                };
+            });
+        },
+    });
     useEffect(() => {
-        const onMessage = (event: MessageEvent<FilePropertiesMessage>) => {
-            const message = event.data;
-            switch (message.type) {
-                case 'state':
-                    setState(previous => {
-                        // Another file: the refusals were about the one shown before
-                        if (previous && previous.fullPath !== message.state.fullPath) {
-                            setResults({});
-                        }
-                        return message.state;
-                    });
-                    break;
-                case 'writeResult':
-                    setResults(previous => {
-                        const { [message.tag]: _old, ...next } = previous;
-                        return message.ok ? next : {
-                            ...next,
-                            [message.tag]: {
-                                text: t(message.message ?? 'The change was not written.', ...(message.messageArgs ?? [])),
-                                ...(message.line !== undefined ? { line: message.line } : {}),
-                            },
-                        };
-                    });
-                    break;
-            }
-        };
-        window.addEventListener('message', onMessage);
         api.postMessage({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, [api]);
 
     const post = useCallback((request: FilePropertiesRequest) => {

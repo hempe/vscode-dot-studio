@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Entity Framework Core through the company's package (Company.Data depends on Microsoft.EntityFrameworkCore.SqlServer); no
+       PackageReference to it here (#206) -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Company.Data" Version="1.0.0" />
+  </ItemGroup>
+
+</Project>

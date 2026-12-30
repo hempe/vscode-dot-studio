@@ -1,25 +1,33 @@
 // Browse: where the package sources come from (dotnet CLI, else the nuget.config files), searching them, package details
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }), { virtual: true });
-jest.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: undefined }, window: {}, commands: {}, env: {} }));
+vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetPackageSources: () => false } }));
 
 const mockDirs = { configStart: '', home: '' };
 // The user's folder is the test's own (os.homedir() does not follow process.env in a test)
-jest.mock('os', () => ({ ...jest.requireActual('os'), homedir: () => mockDirs.home }));
-jest.mock('../../../../services/nuget/feedAuth', () => ({ configStartDir: () => mockDirs.configStart }));
-jest.mock('../../../../services/nuget/dotnetCli', () => ({ ...jest.requireActual('../../../../services/nuget/dotnetCli'), execDotnet: jest.fn() }));
-jest.mock('../../../../services/nuget/nugetCredentialManager', () => ({
-    NuGetCredentialManager: { getSourceToken: jest.fn(async (source: { name: string }) => `token-of-${source.name}`) },
+vi.mock('os', async () => ({
+    ...(await vi.importActual<typeof import('os')>('os')),
+    homedir: () => mockDirs.home
 }));
-jest.mock('../../../../services/nuget/nugetV3Service', () => ({
-    NuGetV3Service: { searchPackages: jest.fn(), getPackageDetails: jest.fn() },
+vi.mock('../../../../services/nuget/feedAuth', () => ({ configStartDir: () => mockDirs.configStart }));
+vi.mock('../../../../services/nuget/dotnetCli', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/nuget/dotnetCli')>('../../../../services/nuget/dotnetCli')),
+    execDotnet: vi.fn()
+}));
+vi.mock('../../../../services/nuget/nugetCredentialManager', () => ({
+    NuGetCredentialManager: { getSourceToken: vi.fn(async (source: { name: string }) => `token-of-${source.name}`) },
+}));
+vi.mock('../../../../services/nuget/nugetV3Service', () => ({
+    NuGetV3Service: { searchPackages: vi.fn(), lookupPackageDetails: vi.fn() },
 }));
 // No shell commands for finding config files (a `find .` from the extension host's folder could scan the whole disk)
 const mockShell: string[] = [];
-jest.mock('child_process', () => ({
+vi.mock('child_process', () => ({
     execFile: () => undefined,
     exec: (command: string, _options: unknown, callback: (error: Error | null, result?: unknown) => void) => {
         mockShell.push(command);
@@ -28,7 +36,7 @@ jest.mock('child_process', () => ({
 }));
 // The open solution's projects: their folders may have a nuget.config of their own
 const mockProjects: string[] = [];
-jest.mock('../../../../services/solution/solutionService', () => ({
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ projects: new Map(mockProjects.map(p => [p, {}])) }) },
 }));
 
@@ -37,8 +45,8 @@ import { userConfigDir } from '../../../../services/nuget/nugetCredentials';
 import { NuGetV3Service } from '../../../../services/nuget/nugetV3Service';
 import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 
-const execDotnetMock = execDotnet as jest.Mock;
-const v3 = NuGetV3Service as unknown as { searchPackages: jest.Mock; getPackageDetails: jest.Mock };
+const execDotnetMock = execDotnet as Mock;
+const v3 = NuGetV3Service as unknown as { searchPackages: Mock; lookupPackageDetails: Mock };
 const nugetOrg = { name: 'nuget.org', url: 'https://api.nuget.org/v3/index.json', enabled: true, isLocal: false };
 
 /** dotnet could not be started (not installed, not on PATH) */
@@ -73,13 +81,13 @@ beforeEach(() => {
     PackageBrowseService.invalidateSources();
     execDotnetMock.mockReset();
     v3.searchPackages.mockReset();
-    v3.getPackageDetails.mockReset();
-    jest.spyOn(process, 'cwd').mockReturnValue(dir);
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    v3.lookupPackageDetails.mockReset();
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
     process.env = savedEnv;
@@ -157,7 +165,7 @@ describe('PackageBrowseService.getPackageSources', () => {
         const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-cwd-'));
         fs.writeFileSync(path.join(elsewhere, 'nuget.config'), '<configuration><packageSources><add key="Wrong" value="https://wrong/index.json" /></packageSources></configuration>');
         fs.writeFileSync(path.join(dir, 'NuGet.Config'), '<configuration><packageSources><add key="Right" value="https://right/index.json" /></packageSources></configuration>');
-        const cwd = jest.spyOn(process, 'cwd').mockReturnValue(elsewhere);
+        const cwd = vi.spyOn(process, 'cwd').mockReturnValue(elsewhere);
         try {
             expect((await PackageBrowseService.getPackageSources()).map(source => source.name)).toEqual(['Right']);
         } finally {
@@ -220,7 +228,7 @@ describe('PackageBrowseService.getPackageSources', () => {
 
 describe('PackageBrowseService.searchPackages', () => {
     beforeEach(() => {
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
             nugetOrg,
             { name: 'Old nuget.org', url: 'https://www.nuget.org/api/v2/', enabled: true, isLocal: false },
         ]);
@@ -252,7 +260,7 @@ describe('PackageBrowseService.searchPackages', () => {
             }
             return [{ id: 'Serilog', currentVersion: '4.0.0', versions: ['4.0.0'] }];
         });
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
             nugetOrg, { name: 'Company', url: 'https://company/index.json', enabled: true, isLocal: false }]);
 
         const results = await PackageBrowseService.searchPackages({ query: 'serilog' });
@@ -262,7 +270,7 @@ describe('PackageBrowseService.searchPackages', () => {
 
     it('shows at most the number of results asked for, 20 by default', async () => {
         v3.searchPackages.mockResolvedValue(Array.from({ length: 30 }, (_, i) => ({ id: `Pkg${i}`, currentVersion: '1.0.0', versions: [] })));
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([nugetOrg]);
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([nugetOrg]);
 
         expect(await PackageBrowseService.searchPackages({ query: 'pkg' })).toHaveLength(20);
         expect(await PackageBrowseService.searchPackages({ query: 'pkg', take: 5 })).toHaveLength(5);
@@ -270,14 +278,14 @@ describe('PackageBrowseService.searchPackages', () => {
 
     // #188: the search text goes only to the configured sources
     it('fails with the reason when the sources cannot be read, and asks nobody (no nuget.org instead)', async () => {
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockRejectedValue(new Error('broken config'));
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockRejectedValue(new Error('broken config'));
 
         await expect(PackageBrowseService.searchPackages({ query: 'serilog' })).rejects.toThrow('broken config');
         expect(v3.searchPackages).not.toHaveBeenCalled();
     });
 
     it('says there is no source to search when the configuration lists no enabled feed or folder, and asks nobody', async () => {
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([
             // an enabled folder is searched (read from disk, 1.7): only a disabled one leaves nothing to search
             { name: 'Folder', url: '/srv/packages', enabled: false, isLocal: true },
             { ...nugetOrg, enabled: false },
@@ -292,7 +300,7 @@ describe('PackageBrowseService.searchPackages', () => {
         writeUserConfig('<configuration><packageSources><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>');
         fs.writeFileSync(path.join(dir, 'NuGet.Config'),
             '<configuration><packageSources><clear /><add key="Internal" value="https://pkgs.company/index.json" /></packageSources></configuration>');
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockRestore();
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockRestore();
         v3.searchPackages.mockResolvedValue([{ id: 'Company.Core', currentVersion: '1.0.0', versions: [] }]);
 
         expect((await PackageBrowseService.searchPackages({ query: 'company' })).map(pkg => pkg.id)).toEqual(['Company.Core']);
@@ -300,8 +308,8 @@ describe('PackageBrowseService.searchPackages', () => {
     });
 
     it('fails with the reason when the search fails in an unexpected way, and does not ask nuget.org instead', async () => {
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([{ name: 'Internal', url: 'https://pkgs.company/index.json', enabled: true, isLocal: false }]);
-        jest.spyOn(PackageBrowseService as any, 'deduplicatePackages').mockImplementation(() => { throw new Error('unexpected'); });
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([{ name: 'Internal', url: 'https://pkgs.company/index.json', enabled: true, isLocal: false }]);
+        vi.spyOn(PackageBrowseService as any, 'deduplicatePackages').mockImplementation(() => { throw new Error('unexpected'); });
         v3.searchPackages.mockResolvedValue([{ id: 'Company.Core', currentVersion: '1.0.0', versions: [] }]);
 
         await expect(PackageBrowseService.searchPackages({ query: 'company' })).rejects.toThrow('unexpected');
@@ -311,32 +319,32 @@ describe('PackageBrowseService.searchPackages', () => {
 
 describe('PackageBrowseService.getPackageDetails', () => {
     it('looks the package up in every configured source', async () => {
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([nugetOrg]);
-        v3.getPackageDetails.mockResolvedValue({ id: 'Serilog', currentVersion: '4.0.0', versions: ['4.0.0'] });
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([nugetOrg]);
+        v3.lookupPackageDetails.mockResolvedValue({ package: { id: 'Serilog', currentVersion: '4.0.0', versions: ['4.0.0'] }, failures: [] });
 
         const details = await PackageBrowseService.getPackageDetails('Serilog');
 
         expect(details?.currentVersion).toBe('4.0.0');
-        expect(v3.getPackageDetails).toHaveBeenCalledWith('Serilog', [nugetOrg]);
+        expect(v3.lookupPackageDetails).toHaveBeenCalledWith('Serilog', [nugetOrg]);
     });
 
     it('looks only in the source given', async () => {
         const company = { name: 'Company', url: 'https://company/index.json', enabled: true, isLocal: false };
-        const sources = jest.spyOn(PackageBrowseService, 'getPackageSources');
-        v3.getPackageDetails.mockResolvedValue(null);
+        const sources = vi.spyOn(PackageBrowseService, 'getPackageSources');
+        v3.lookupPackageDetails.mockResolvedValue({ package: null, failures: [] });
 
         await PackageBrowseService.getPackageDetails('Company.Core', company);
 
-        expect(v3.getPackageDetails).toHaveBeenCalledWith('Company.Core', [company]);
+        expect(v3.lookupPackageDetails).toHaveBeenCalledWith('Company.Core', [company]);
         expect(sources).not.toHaveBeenCalled();
     });
 
     it('has no details when the feed or the sources fail (e.g. offline at startup)', async () => {
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([nugetOrg]);
-        v3.getPackageDetails.mockRejectedValue(new Error('offline'));
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([nugetOrg]);
+        v3.lookupPackageDetails.mockRejectedValue(new Error('offline'));
         expect(await PackageBrowseService.getPackageDetails('Serilog')).toBeNull();
 
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockRejectedValue(new Error('broken config'));
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockRejectedValue(new Error('broken config'));
         expect(await PackageBrowseService.getPackageDetails('Serilog')).toBeNull();
     });
 });

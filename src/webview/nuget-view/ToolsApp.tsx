@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Panels, TextField, Button, Icon } from 'vscrui';
+import { TextField, Button, Icon } from 'vscrui';
+import { TabPanels } from './components/TabPanels';
 import { Select } from '../shared/Select';
 import { LoadingBar } from '../shared/LoadingBar';
 import { t } from '../shared/i18n';
+import { useHostMessages } from '../shared/useHostMessages';
 import { VersionUtils } from '../../services/shared/versionUtils';
 import { toolCommandLine } from '../../services/tools/toolCommandLine';
 import type { DotnetToolsMessage, DotnetToolsState, ToolRow, ToolScope } from '../../types/dotnetTools';
@@ -11,6 +13,7 @@ import { TwoPanel } from './components/TwoPanel';
 import NugetHeader from './components/NugetHeader';
 import NugetDetails from './components/NugetDetails';
 import { LabelledCheckbox } from './components/LabelledCheckbox';
+import { moveIndex, pageSize } from '../shared/rovingFocus';
 import { installationsOf, matchesFilter, newestVersion, toolAction, toolUpdates } from './toolsView';
 import { sendToolsRequest } from './toolsHost';
 
@@ -51,37 +54,26 @@ export const ToolsApp: React.FC = () => {
     const [commands, setCommands] = useState<Map<string, string[]>>(new Map());
     const requestedCommands = useRef(new Set<string>());
 
-    useEffect(() => {
-        const onMessage = (event: MessageEvent) => {
-            const message = event.data as DotnetToolsMessage;
-            switch (message.type) {
-                case 'state':
-                    setState(message.state);
-                    break;
-                case 'searchResults':
-                    // The answer of an older search must not replace the newer one's
-                    if (message.requestId === searchRequest.current) {
-                        setResults(message.results);
-                        setSearching(false);
-                        setError(message.error ?? null);
-                    }
-                    break;
-                case 'commands':
-                    setCommands(previous => new Map(previous).set(commandsKey(message.id, message.version), message.commands));
-                    break;
-                case 'busy':
-                    setBusy(message.busy);
-                    break;
-                case 'error':
-                    setError(message.message);
-                    setBusy(false);
-                    setSearching(false);
-                    break;
+    useHostMessages<DotnetToolsMessage>({
+        state: message => setState(message.state),
+        searchResults: message => {
+            // The answer of an older search must not replace the newer one's
+            if (message.requestId === searchRequest.current) {
+                setResults(message.results);
+                setSearching(false);
+                setError(message.error ?? null);
             }
-        };
-        window.addEventListener('message', onMessage);
+        },
+        commands: message => setCommands(previous => new Map(previous).set(commandsKey(message.id, message.version), message.commands)),
+        busy: message => setBusy(message.busy),
+        error: message => {
+            setError(message.message);
+            setBusy(false);
+            setSearching(false);
+        },
+    });
+    useEffect(() => {
         sendToolsRequest({ type: 'ready' });
-        return () => window.removeEventListener('message', onMessage);
     }, []);
 
     const search = (query = searchTerm, from = source) => {
@@ -139,13 +131,19 @@ export const ToolsApp: React.FC = () => {
         setSelectedIndex(-1);
     };
 
+    /** The list is one Tab stop: Up/Down move the selection (round), Home/End and Page Up/Page Down too (#202) */
     const onKeyDown = (event: React.KeyboardEvent) => {
-        if (list.length === 0 || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) {
+        if (list.length === 0 || event.altKey) {
             return;
         }
-        event.preventDefault();
-        const next = event.key === 'ArrowDown' ? (selectedIndex + 1) % list.length : (selectedIndex - 1 + list.length) % list.length;
-        select(list[next], next);
+        const selectedRow = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[role=option][aria-selected=true]');
+        const next = event.key === 'ArrowDown' ? (selectedIndex + 1) % list.length
+            : event.key === 'ArrowUp' ? (selectedIndex - 1 + list.length) % list.length
+                : moveIndex(event.key, selectedIndex, list.length, pageSize(event.currentTarget as HTMLElement, selectedRow));
+        if (next !== undefined) {
+            event.preventDefault();
+            select(list[next], next);
+        }
     };
 
     // Details: the full row (versions, description) of the selected tool
@@ -339,14 +337,6 @@ export const ToolsApp: React.FC = () => {
 
     return (
         <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', color: 'var(--vscode-foreground, var(--vscode-editor-foreground))' }}>
-            <style>{`
-                .nuget-panels { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-panels__tablist { display: flex; align-self: flex-start; flex: none; }
-                .nuget-panels .vscrui-panels__views { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; }
-                .nuget-panels .vscrui-view:not([hidden]) { display: flex; flex-grow: 1; min-height: 0; min-width: 0; }
-                .nuget-panels [role="tab"] { border-bottom: 2px solid transparent; }
-                .nuget-panels [role="tab"][aria-selected="true"] { border-bottom: 2px solid var(--vscode-focusBorder) !important; }
-            `}</style>
             <LoadingBar visible={busy || !state || searching} />
             {state && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', fontSize: '12px', color: 'var(--vscode-descriptionForeground)' }}>
@@ -372,8 +362,7 @@ export const ToolsApp: React.FC = () => {
                     <Button onClick={() => setError(null)} appearance="secondary">{t('Dismiss')}</Button>
                 </div>
             )}
-            <Panels
-                className="nuget-panels"
+            <TabPanels
                 tabs={[{ id: 'browse', label: t('Browse') }, { id: 'installed', label: t('Installed') }, { id: 'updates', label: t('Updates') }]}
                 views={(['browse', 'installed', 'updates'] as const).map(tab => ({ id: tab, content: tabView(tab) }))}
                 activeTab={activeTab}

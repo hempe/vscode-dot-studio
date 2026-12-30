@@ -1,4 +1,6 @@
-jest.mock('vscode', () => ({}), { virtual: true });
+vi.mock('vscode', () => ({}));
+
+import { describe, expect, test, vi } from "vitest";
 
 import * as path from 'path';
 import { buildIconThemePayload, LanguageContribution } from '../../../../services/shared/iconThemeService';

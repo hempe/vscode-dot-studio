@@ -1,0 +1,24 @@
+{
+  "global-json:an 8.0 SDK and a newer one are installed (the check needs both)": "step:S-global-json.1/sdk8-and-newer-installed",
+  "global-json:${name}: the wizard opens": [
+    "step:S-global-json.2/wizard-opens",
+    "step:S-global-json.4/wizard-opens"
+  ],
+  "global-json:pinned: the framework option lists net8.0": "step:S-global-json.2/pinned-lists-net8",
+  "global-json:and not ${newest}": "step:S-global-json.2/not-newest",
+  "global-json:pinned: Create writes the project": "step:S-global-json.2/pinned-create-writes",
+  "global-json:and it targets net8.0": "step:S-global-json.2/targets-net8",
+  "global-json:pinned: the solution is a .sln, not a .slnx": "step:S-global-json.2/pinned-solution-is-sln",
+  "global-json:and says nothing about invalid options": "step:S-global-json.2/no-invalid-options",
+  "global-json:without global.json the framework option lists ${newest}": "step:S-global-json.4/free-lists-newest",
+  "global-json:Add New Item opens": [
+    "step:S-global-json.3/add-new-item-opens",
+    "step:S-global-json.5/add-new-item-opens"
+  ],
+  "global-json:pinned: Add New Item lists the 8.0 SDK's \"NUnit 3 Test Item\"": "step:S-global-json.3/pinned-lists-nunit3-item",
+  "global-json:and not 10.0's \"MSTest Test Class\"": "step:S-global-json.3/not-mstest-class",
+  "global-json:pinned: Add writes the API Controller with its actions": "step:S-global-json.3/pinned-writes-api-controller",
+  "global-json:and says nothing about invalid options#2": "step:S-global-json.3/item-no-invalid-options",
+  "global-json:without global.json Add New Item lists 10.0's \"MSTest Test Class\"": "step:S-global-json.5/free-lists-mstest-class",
+  "global-json:and not \"NUnit 3 Test Item\"": "step:S-global-json.5/not-nunit3-item"
+}

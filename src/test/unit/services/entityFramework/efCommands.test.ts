@@ -1,14 +1,17 @@
-jest.mock('vscode', () => ({}), { virtual: true });
-jest.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
-jest.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
-jest.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
+vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
+vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));
+vi.mock('../../../../features/loaders', () => ({ featureContext: () => undefined }));
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
 
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { EfDeps, findNewMigration, runEfForm, startupOf } from '../../../../services/entityFramework/efCommands';
 import { Ef6Invocation } from '../../../../services/entityFramework/efCommandLine';
-import { EMPTY_VALUES, EfFormValues } from '../../../../types/commands/efForm';
+import { EMPTY_VALUES, EfFormValues } from '../../../../types/efForm';
 
 const calls: string[] = [];
 const ef6: Ef6Invocation = { file: 'dotnet', prefix: ['exec', 'ef6.dll'], assembly: '/w/Data/bin/Data.dll', projectDir: '/w/Data', language: 'C#', cwd: '/w/Data/bin' };
@@ -28,10 +31,13 @@ const deps = (overrides: Partial<EfDeps> = {}): EfDeps => ({
     contextInfo: async args => { calls.push(`info ${args.join(' ')}`); return 'data: { "providerName": "Microsoft.EntityFrameworkCore.Sqlite", "databaseName": "main", "dataSource": "/w/Web/shop.db" }'; },
     isRestored: () => true,
     restore: async projects => { calls.push(`restore ${projects.join(' ')}`); return true; },
+    migrationResources: async () => { /* the order with the build: its own test */ },
     build: async (project, framework) => { calls.push(`build ${project}${framework ? ` ${framework}` : ''}`); return true; },
     ef6: async (project, startup) => { calls.push(`ef6 ${project} ${startup ?? '-'}`); return ef6; },
     runProcess: async (file, args, cwd) => { calls.push(`process ${cwd}: ${file} ${args.join(' ')}`); return { code: 0, output: 'info:    x\ndata:    CREATE TABLE A\n' }; },
     showScript: async (sql, file) => { calls.push(`show ${file ?? 'untitled'}: ${sql.trim()}`); },
+    efCoreVersion: async () => '10.0.1',
+    notify: (message, warning) => { calls.push(`${warning ? 'warning' : 'info'} ${message}`); },
     ...overrides,
 });
 const values = (over: Partial<EfFormValues> = {}): EfFormValues => ({ ...EMPTY_VALUES, project: '/w/Data/Data.csproj', startupProject: '/w/Web/Web.csproj', ...over });
@@ -66,7 +72,7 @@ describe('runEfForm with EF Core', () => {
     });
 
     it('opens nothing when Add Migration failed, or the file is not found, or after the other commands', async () => {
-        const findMigration = jest.fn(async () => '/w/Data/Migrations/1_AddOrders.cs');
+        const findMigration = vi.fn(async () => '/w/Data/Migrations/1_AddOrders.cs');
         await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => 1, findMigration }));
         await runEfForm('addMigration', values({ name: 'AddOrders' }), [], deps({ run: async () => undefined, findMigration }));
         await runEfForm('updateDatabase', values(), [], deps({ findMigration }));
@@ -87,6 +93,12 @@ describe('runEfForm with EF Core', () => {
         const outcome = await runEfForm('listMigrations', values({ startupProject: '' }), [], deps());
         expect(outcome).toMatchObject({ kind: 'error', message: expect.stringContaining('Data cannot start') });
         expect(await runEfForm('listMigrations', values({ project: '/w/Web/Web.csproj', startupProject: '/w/Web/Web.csproj' }), [], deps())).toEqual({ kind: 'started' });
+    });
+
+    it('runs a library picked as its own startup project (a design-time factory in it, #135), without --startup-project', async () => {
+        const project = '/w/Data/Data.csproj';
+        expect(await runEfForm('listMigrations', values({ project, startupProject: project }), [], deps())).toEqual({ kind: 'started' });
+        expect(JSON.stringify(calls)).not.toContain('--startup-project');
     });
 
     it('runs nothing when dotnet-ef is missing and was not installed', async () => {
@@ -154,6 +166,39 @@ describe('runEfForm with EF Core', () => {
         await runEfForm('bundleMigrations', values({ output: '/w/efbundle', selfContained: true }), [], deps());
         expect(calls).toEqual(['run Bundle Migrations (Data) in /w/Data: dotnet ef migrations bundle --output /w/efbundle --force --self-contained --target-runtime linux-x64 --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj']);
     });
+
+    describe('Check Pending Model Changes and DbContext Info (#175)', () => {
+        /** Lets the answer to the task's end (a notification) come */
+        const settled = () => new Promise(resolve => setTimeout(resolve, 0));
+
+        it('Check Pending Model Changes runs dotnet ef migrations has-pending-model-changes in a task and says what it found', async () => {
+            expect(await runEfForm('checkPendingModelChanges', values(), [], deps({ efCoreVersion: async () => '9.0.1' }))).toEqual({ kind: 'started' });
+            await settled(); // deliberate: the notification follows the task's end, microtasks only
+            expect(calls).toEqual([
+                'run Check Pending Model Changes (Data) in /w/Data: dotnet ef migrations has-pending-model-changes --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj',
+                'info The model of Data has no changes since the last migration.',
+            ]);
+        });
+
+        it('a change without a migration (exit code 1): a warning that points to the terminal; a task that did not start says nothing', async () => {
+            await runEfForm('checkPendingModelChanges', values(), [], deps({ run: async () => 1 }));
+            await runEfForm('checkPendingModelChanges', values(), [], deps({ run: async () => undefined }));
+            await settled(); // deliberate: as above
+            expect(calls).toEqual(['warning The model of Data has changes that no migration has yet, or the check failed: the terminal "Check Pending Model Changes (Data)" says which.']);
+        });
+
+        it('Check Pending Model Changes needs EF Core 8 or later: an older one is an error in the form, nothing runs', async () => {
+            expect(await runEfForm('checkPendingModelChanges', values(), [], deps({ efCoreVersion: async () => '7.0.20' })))
+                .toEqual({ kind: 'error', message: 'Check Pending Model Changes needs Entity Framework Core 8 or later; Data uses 7.0.20.' });
+            expect(calls).toEqual([]);
+        });
+
+        it('DbContext Info runs dotnet ef dbcontext info in a task: its type, provider, database, data source and options', async () => {
+            expect(await runEfForm('dbContextInfo', values({ context: 'ShopContext' }), [], deps())).toEqual({ kind: 'started' });
+            await settled(); // deliberate: no notification after it
+            expect(calls).toEqual(['run DbContext Info (Data) in /w/Data: dotnet ef dbcontext info --project /w/Data/Data.csproj --startup-project /w/Web/Web.csproj --context ShopContext']);
+        });
+    });
 });
 
 describe('runEfForm with EF6', () => {
@@ -184,6 +229,15 @@ describe('runEfForm with EF6', () => {
     it('a library needs no startup project (ef6 reads only its configuration file)', async () => {
         expect(await runEfForm('enableMigrations', v6({ startupProject: '' }), [], deps())).toEqual({ kind: 'started' });
         expect(calls[1]).toBe('ef6 /w/Data/Data.csproj -');
+    });
+
+    it('the migrations\' resource convention is seen to before the build (it changes how the build embeds the .resx)', async () => {
+        const order: string[] = [];
+        await runEfForm('updateDatabase', v6(), [], deps({
+            migrationResources: async project => { order.push(`resources ${project}`); },
+            build: async project => { order.push(`build ${project}`); return true; },
+        }));
+        expect(order).toEqual(['resources /w/Data/Data.csproj', 'build /w/Data/Data.csproj']);
     });
 
     it('a failed build or a missing ef6 is an error in the form, nothing runs', async () => {

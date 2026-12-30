@@ -1,0 +1,102 @@
+{
+  "scaffolding:the fixture restores": "step:S-scaffolding.1/the-fixture-restores-y7ft",
+  "scaffolding:Shop.Web has Add > New Scaffolded Item...": "step:S-scaffolding.2/shop-web-has-add-new-scaffolded-item-1jcu",
+  "scaffolding:its folder Controllers too": "step:S-scaffolding.2/its-folder-controllers-too-16v5",
+  "scaffolding:${project} (not a web project) does not": "step:S-scaffolding.2/project-not-a-web-project-does-not-a8us",
+  "scaffolding:the scaffolders page has the search box and the category of Add New Item": "step:S-scaffolding.3/the-scaffolders-page-has-the-search-box-and-tapl",
+  "scaffolding:its button bar has the same classes": "step:S-scaffolding.3/its-button-bar-has-the-same-classes-va8s",
+  "scaffolding:and sits where Add New Item's does (within 30 px), with a list of the same height": "step:S-scaffolding.3/and-sits-where-add-new-item-s-does-s7mf",
+  "scaffolding:every scaffolder has an icon (the codicon font drawn)": "step:S-scaffolding.3/every-scaffolder-has-an-icon-the-codicon-font-1yti",
+  "scaffolding:Model class lists the classes of Shop.Web and Shop.Data, not of Shop.Generators (referenced only as an analyzer, #113)": "step:S-scaffolding.4/model-class-lists-the-classes-of-shop-web-17ay",
+  "scaffolding:the name follows the model": "step:S-scaffolding.4/the-name-follows-the-model-e7bb",
+  "scaffolding:an existing DbContext keeps its provider (SQLite, not changeable)": "step:S-scaffolding.4/an-existing-dbcontext-keeps-its-provider-sqlite-not-asxr",
+  "scaffolding:the generator is missing: install it for the repository or globally": "step:S-scaffolding.4/the-generator-is-missing-install-it-for-the-dibw",
+  "scaffolding:then asks before adding the packages, with their versions": "step:S-scaffolding.4/then-asks-before-adding-the-packages-with-their-1w34",
+  "scaffolding:${scaffolder}: ${files.join(', ')} written": [
+    "step:S-scaffolding.4/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.6/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.7/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.8/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.9/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.10/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.11/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.12/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.13/scaffolder-files-join-written-1pmi",
+    "step:S-scaffolding.14/scaffolder-files-join-written-1pmi"
+  ],
+  "scaffolding:${scaffolder}: namespace ${namespace}": [
+    "step:S-scaffolding.4/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.6/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.7/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.8/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.9/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.10/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.11/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.12/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.13/scaffolder-namespace-namespace-17fb",
+    "step:S-scaffolding.14/scaffolder-namespace-namespace-17fb"
+  ],
+  "scaffolding:the controller opens": "step:S-scaffolding.4/the-controller-opens-1nn7",
+  "scaffolding:the wizard tab closed": "step:S-scaffolding.4/the-wizard-tab-closed-1e30",
+  "scaffolding:the tool is in the repository's tool manifest": "step:S-scaffolding.4/the-tool-is-in-the-repository-s-tool-1bdd",
+  "scaffolding:the packages are in Shop.Web.csproj": "step:S-scaffolding.4/the-packages-are-in-shop-web-csproj-kqsu",
+  "scaffolding:the same controller again: \"exists already\", the wizard stays open": "step:S-scaffolding.5/the-same-controller-again-exists-already-the-wizard-injz",
+  "scaffolding:${scaffolder}: no question (tool and packages are there)": [
+    "step:S-scaffolding.6/scaffolder-no-question-tool-and-packages-are-there-9wym",
+    "step:S-scaffolding.7/scaffolder-no-question-tool-and-packages-are-there-9wym",
+    "step:S-scaffolding.8/scaffolder-no-question-tool-and-packages-are-there-9wym",
+    "step:S-scaffolding.9/scaffolder-no-question-tool-and-packages-are-there-9wym",
+    "step:S-scaffolding.10/scaffolder-no-question-tool-and-packages-are-there-9wym"
+  ],
+  "scaffolding:the name follows the model (AuditEntry: AuditEntriesController)": "step:S-scaffolding.11/the-name-follows-the-model-auditentry-auditentriescontroller-l5ov",
+  "scaffolding:Index.cshtml opens": "step:S-scaffolding.12/index-cshtml-opens-5s7x",
+  "scaffolding:Add Identity in Visual Studio's order: layout, Override all files, the files, DbContext, provider, user class, overwrite": "step:S-scaffolding.13/add-identity-in-visual-studio-s-order-layout-8si1",
+  "scaffolding:every page the generator offers is listed (${generatorFiles.length})": "step:S-scaffolding.13/every-page-the-generator-offers-is-listed-generatorfiles-uw59",
+  "scaffolding:one column: every checkbox at the same x, left of its label": "step:S-scaffolding.13/one-column-every-checkbox-at-the-same-x-1rdb",
+  "scaffolding:the labels are readable (contrast at least 4.5:1)": "step:S-scaffolding.13/the-labels-are-readable-contrast-at-least-4-1x2j",
+  "scaffolding:the list is a box of its own that scrolls": "step:S-scaffolding.13/the-list-is-a-box-of-its-own-1yyn",
+  "scaffolding:the filter narrows the list": "step:S-scaffolding.13/the-filter-narrows-the-list-1x1m",
+  "scaffolding:Identity starts with a new DbContext, SQLite as the project uses": "step:S-scaffolding.13/identity-starts-with-a-new-dbcontext-sqlite-as-zesy",
+  "scaffolding:Shop.Web registers no Razor Pages: the page says what to add": "step:S-scaffolding.13/shop-web-registers-no-razor-pages-the-page-1mo9",
+  "scaffolding:the packages question lists the Identity packages": "step:S-scaffolding.13/the-packages-question-lists-the-identity-packages-1u1j",
+  "scaffolding:with the new DbContext registered in Program.cs": "step:S-scaffolding.13/with-the-new-dbcontext-registered-in-program-cs-vorj",
+  "scaffolding:Identity left ShopWebContext unregistered (the generator's bug this part is about)": "step:S-scaffolding.14/identity-left-shopwebcontext-unregistered-the-generator-s-bug-rclh",
+  "scaffolding:the tab says ShopWebContext is not registered and which line to add to Program.cs": "step:S-scaffolding.14/the-tab-says-shopwebcontext-is-not-registered-and-1kar",
+  "scaffolding:the generator did not run (no controller written)": "step:S-scaffolding.14/the-generator-did-not-run-no-controller-written-18j9",
+  "scaffolding:${provider}: the provider can be chosen for a new DbContext": [
+    "step:S-scaffolding.15/provider-the-provider-can-be-chosen-for-a-18d8",
+    "step:S-scaffolding.16/provider-the-provider-can-be-chosen-for-a-18d8"
+  ],
+  "scaffolding:${provider}: the packages question lists the provider's package": [
+    "step:S-scaffolding.15/provider-the-packages-question-lists-the-provider-s-8fq6",
+    "step:S-scaffolding.16/provider-the-packages-question-lists-the-provider-s-8fq6"
+  ],
+  "scaffolding:${provider}: ${name}.cs written with the namespace Shop.Api": [
+    "step:S-scaffolding.15/provider-name-cs-written-with-the-namespace-shop-1be1",
+    "step:S-scaffolding.16/provider-name-cs-written-with-the-namespace-shop-1be1"
+  ],
+  "scaffolding:${provider}: the generator writes Data/${contextName}.cs": [
+    "step:S-scaffolding.15/provider-the-generator-writes-data-contextname-cs-1jz2",
+    "step:S-scaffolding.16/provider-the-generator-writes-data-contextname-cs-1jz2"
+  ],
+  "scaffolding:${provider}: Program.cs registers it with ${use.source.replace(/\\\\\\($/, '')}": [
+    "step:S-scaffolding.15/provider-program-cs-registers-it-with-use-source-u23b",
+    "step:S-scaffolding.16/provider-program-cs-registers-it-with-use-source-u23b"
+  ],
+  "scaffolding:${provider}: appsettings.json gets its connection string": [
+    "step:S-scaffolding.15/provider-appsettings-json-gets-its-connection-string-wm91",
+    "step:S-scaffolding.16/provider-appsettings-json-gets-its-connection-string-wm91"
+  ],
+  "scaffolding:${provider}: ${packageId} is in Shop.Api.csproj": [
+    "step:S-scaffolding.15/provider-packageid-is-in-shop-api-csproj-1pwf",
+    "step:S-scaffolding.16/provider-packageid-is-in-shop-api-csproj-1pwf"
+  ],
+  "scaffolding:dotnet build of Shop.Api succeeds with both new DbContexts": "step:S-scaffolding.17/dotnet-build-of-shop-api-succeeds-with-both-2sbi",
+  "scaffolding:the ASP.NET Core 8 runtime is installed (dotnet --list-runtimes; DOTNET_ROOT can name a .NET that has it)": "step:S-scaffolding.18/the-asp-net-core-8-runtime-is-installed-ua6n",
+  "scaffolding:net8.0: the packages question names CodeGeneration.Design 8.x (the project's framework), not 10.x": "step:S-scaffolding.18/net8-0-the-packages-question-names-codegeneration-design-3v4m",
+  "scaffolding:net8.0: the 10.0 generator writes ValuesController.cs with the namespace Shop.Web8": "step:S-scaffolding.18/net8-0-the-10-0-generator-writes-valuescontroller-n6r9",
+  "scaffolding:net8.0: CodeGeneration.Design 8.x is in Shop.Web8.csproj": "step:S-scaffolding.18/net8-0-codegeneration-design-8-x-is-in-1md7",
+  "scaffolding:dotnet build of Shop.Web8 succeeds": "step:S-scaffolding.18/dotnet-build-of-shop-web8-succeeds-160o",
+  "scaffolding:no generated .cs or .cshtml has MyApp.Namespace": "step:S-scaffolding.19/no-generated-cs-or-cshtml-has-myapp-namespace-1x2n",
+  "scaffolding:dotnet build of Shop.Web succeeds with every generated file": "step:S-scaffolding.19/dotnet-build-of-shop-web-succeeds-with-every-1kat"
+}

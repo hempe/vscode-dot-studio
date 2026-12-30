@@ -1,5 +1,6 @@
 import type { InstalledPackage, PackageVersionSource, ProjectInfo, LocalNuGetPackage } from '../../types/nuget';
 import { t } from '../shared/i18n';
+import { selectedTargets } from './frameworkTargets';
 
 /**
  * How the NuGet manager shows versions under Central Package Management. Browser-safe: types only, no Node modules
@@ -75,30 +76,30 @@ export function canSetForProjectOnly(pkg: LocalNuGetPackage, projects: readonly 
 
 /**
  * The details pane's main button, as Visual Studio has it: Update when every selected project has the package (for a
- * newer or an older version), disabled while the version they have is the one selected; Install otherwise (#125)
+ * newer or an older version), disabled while the version they have is the one selected; Install otherwise (#125).
+ * A project that references the package per framework counts by its selected framework rows (#116).
  */
 export function installAction(pkg: LocalNuGetPackage, projects: readonly ProjectInfo[] | null | undefined, selected: ReadonlySet<string>, version: string): { update: boolean; disabled: boolean } {
-    const found = entries(pkg, projects).filter(({ project }) => selected.has(project.path));
-    const update = selected.size > 0 && found.length === selected.size;
-    return { update, disabled: update && found.every(({ entry }) => entry.currentVersion.toLowerCase() === version.toLowerCase()) };
+    const chosen = selectedTargets(pkg, projects, selected);
+    const update = selected.size > 0 && chosen.length > 0 && chosen.every(target => target.installed);
+    return { update, disabled: update && chosen.every(target => (target.version ?? '').toLowerCase() === version.toLowerCase()) };
 }
 
 /**
  * The projects Uninstall removes the package from, as in Visual Studio: the selected ones that reference it (none: the
- * button is disabled, #150). Before the projects' packages are known, the selection as it is.
+ * button is disabled, #150); framework rows by their keys. Before the projects' packages are known, the selection as it is.
  */
 export function uninstallTargets(pkg: LocalNuGetPackage, projects: readonly ProjectInfo[] | null | undefined, selected: ReadonlySet<string>): string[] {
     if (!projects) {
         return [...selected];
     }
-    const having = new Set(entries(pkg, projects).map(({ project }) => project.path));
-    return [...selected].filter(path => having.has(path));
+    return selectedTargets(pkg, projects, selected).filter(target => target.installed).map(target => target.key);
 }
 
-/** The projects Install or Update changes: the selected ones that don't have the selected version yet (#150) */
+/** The projects (framework rows) Install or Update changes: the selected ones that don't have the selected version yet (#150) */
 export function installTargets(pkg: LocalNuGetPackage, projects: readonly ProjectInfo[] | null | undefined, selected: ReadonlySet<string>, version: string): string[] {
-    const current = new Set(entries(pkg, projects)
-        .filter(({ entry }) => entry.currentVersion.toLowerCase() === version.toLowerCase())
-        .map(({ project }) => project.path));
-    return [...selected].filter(path => !current.has(path));
+    if (!projects) {
+        return [...selected];
+    }
+    return selectedTargets(pkg, projects, selected).filter(target => !target.installed || (target.version ?? '').toLowerCase() !== version.toLowerCase()).map(target => target.key);
 }

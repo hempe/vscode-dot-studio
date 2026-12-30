@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -40,7 +41,7 @@ describe('UnloadedProjects', () => {
     });
 
     it('notifies when a project is unloaded or reloaded', async () => {
-        const changed = jest.fn();
+        const changed = vi.fn();
         const subscription = UnloadedProjects.onDidChange(changed);
         await UnloadedProjects.setUnloadedMany(solution, [web], true);
         await UnloadedProjects.setUnloadedMany(solution, [web], false);

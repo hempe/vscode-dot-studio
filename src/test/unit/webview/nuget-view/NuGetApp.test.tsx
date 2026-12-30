@@ -1,8 +1,11 @@
 // The NuGet manager keeps its search results across refreshes, walks the list it shows and says when something failed (review A3-3, A3-4, A3-6)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 // vscrui is ESM only: plain stand-ins
-jest.mock('vscrui', () => {
+vi.mock('vscrui', () => {
     const React = require('react');
     return {
         Checkbox: (p: any) => React.createElement('input', { type: 'checkbox', checked: !!p.checked, disabled: p.disabled, onChange: (e: any) => p.onChange?.(e.target.checked) }),
@@ -18,9 +21,9 @@ jest.mock('vscrui', () => {
 (Element.prototype as any).scrollIntoView = () => { };
 
 const mockSent: any[] = [];
-jest.mock('../../../../webview/shared/backend', () => ({
-    ...jest.requireActual('../../../../webview/shared/backend'),
-    sendToBackend: (message: unknown) => { mockSent.push(message); },
+vi.mock('../../../../webview/shared/backend', async () => ({
+    ...(await vi.importActual<typeof import('../../../../webview/shared/backend')>('../../../../webview/shared/backend')),
+    sendToNuGetBackend: (message: unknown) => { mockSent.push(message); }
 }));
 
 import { App } from '../../../../webview/nuget-view/App';
@@ -40,13 +43,77 @@ describe('NuGet manager', () => {
     it('data of the last time is shown but read-only until the new data comes', () => {
         render(<App />);
         post({ type: 'nugetData', payload: { installedPackages: [pkg('Serilog')], projects: [project], searchResults: [], stale: true } });
-        expect(screen.getByRole('status').textContent).toContain('Showing the last result');
+        expect(screen.getAllByRole('status').map(status => status.textContent).join()).toContain('Showing the last result');
         expect(screen.getAllByText('Serilog').length).toBeGreaterThan(0);
         expect(screen.getAllByPlaceholderText('Initializing...').length).toBeGreaterThan(0);
 
         post({ type: 'nugetData', payload: { installedPackages: [pkg('Serilog')], projects: [project], searchResults: [] } });
-        expect(screen.queryByRole('status')).toBeNull();
+        expect(screen.getAllByRole('status').map(status => status.textContent).join()).not.toContain('Showing the last result');
         expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
+    });
+
+    it('reopened: the last lists with the note, then the lists of the project files are fresh: no note, Updates checks the sources instead of the old updates (#211)', () => {
+        render(<App />);
+        const outdated = { ...pkg('Serilog'), version: '1.0.0', versions: ['2.0.0', '1.0.0'], projects: [project] };
+        post({ type: 'nugetData', payload: { installedPackages: [outdated], projects: [project], searchResults: [], updatesAvailable: [outdated], stale: true } });
+        const notes = () => screen.queryAllByRole('status').map(status => status.textContent).join();
+        expect(notes()).toContain('Showing the last result');
+
+        post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0' }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
+        expect(notes()).not.toContain('Showing the last result');
+        expect(screen.queryAllByPlaceholderText('Initializing...')).toHaveLength(0);
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.getByText('Checking 1 package source...')).toBeTruthy();
+        expect(screen.queryByText('Serilog')).toBeNull();
+    });
+
+    it('lists the installed packages before the feeds answer, each row waiting for its details; Updates says it checks the sources (#199)', () => {
+        render(<App />);
+        post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0' }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 2 } });
+        expect(screen.getAllByText('Serilog').length).toBeGreaterThan(0);
+        expect(screen.getByText('Loading details...')).toBeTruthy();
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.getByText('Checking 2 package sources...')).toBeTruthy();
+        expect(screen.queryByText('No updates available')).toBeNull();
+
+        post({ type: 'nugetData', payload: { installedPackages: [{ ...pkg('Serilog', 'Logging'), version: '1.0.0', sourceName: 'nuget.org' }], projects: [project], searchResults: [], updatesAvailable: [] } });
+        expect(screen.getByText('No updates available')).toBeTruthy();
+        fireEvent.click(screen.getByRole('tab', { name: 'Installed' }));
+        expect(screen.queryByText('Loading details...')).toBeNull();
+    });
+
+    it('while an update runs the manager offers Cancel, which asks the host to stop it; Cancel goes when the update ends (#198)', () => {
+        render(<App />);
+        const outdated = { id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0', versions: ['2.0.0', '1.0.0'], projects: [project] };
+        post({ type: 'nugetData', payload: { installedPackages: [outdated], projects: [project], searchResults: [], updatesAvailable: [outdated] } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+        fireEvent.click(screen.getByText('Select all'));
+        fireEvent.click(screen.getByText('Update Selected (1)'));
+
+        mockSent.length = 0;
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(mockSent).toEqual([{ type: 'cancelOperation' }]);
+
+        post({ type: 'bulkUpdateComplete', payload: { success: false } });
+        expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    });
+
+    it('asks for the icon of a row waiting for its details only once they came (no lookup of every package at once, #199)', () => {
+        render(<App />);
+        mockSent.length = 0;
+        post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0' }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
+        expect(mockSent.some(message => message.type === 'getPackageIcon')).toBe(false);
+
+        post({ type: 'nugetData', payload: { installedPackages: [{ ...pkg('Serilog', 'Logging'), version: '1.0.0', sourceName: 'nuget.org' }], projects: [project], searchResults: [], updatesAvailable: [] } });
+        expect(mockSent.find(message => message.type === 'getPackageIcon')?.payload).toMatchObject({ packageId: 'Serilog' });
+    });
+
+    it('one package source: the singular', () => {
+        render(<App />);
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        expect(screen.getByText('Checking 1 package source...')).toBeTruthy();
     });
 
     it('says it is loading until the first data comes, not "No packages installed" or "No updates available"', () => {
@@ -124,6 +191,33 @@ describe('NuGet manager', () => {
         expect(container.querySelector('h2')?.textContent).toBe('Jil');
     });
 
+    it('the package list is one Tab stop (#202): Home/End and Page keys move the selection; in Updates its checkboxes are not stops and Space ticks the selected package', () => {
+        const { container } = render(<App />);
+        const updates = ['A.One', 'B.Two', 'C.Three'].map(id => ({ ...pkg(id), versions: ['2.0.0', '1.0.0'], currentVersion: '1.0.0' }));
+        post({ type: 'nugetData', payload: { installedPackages: updates, projects: [project], searchResults: [], updatesAvailable: updates } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        const list = container.querySelector('[role=group][tabindex="0"]') as HTMLElement;
+        const rowBoxes = [...list.querySelectorAll<HTMLInputElement>('[role=option] input[type=checkbox]')];
+        expect(rowBoxes).toHaveLength(3);
+        expect(rowBoxes.every(box => box.tabIndex === -1)).toBe(true);
+
+        fireEvent.keyDown(list, { key: 'End' });
+        expect(container.querySelector('h2')?.textContent).toBe('C.Three');
+        fireEvent.keyDown(list, { key: 'Home' });
+        expect(container.querySelector('h2')?.textContent).toBe('A.One');
+        fireEvent.keyDown(list, { key: 'PageDown' });
+        expect(container.querySelector('h2')?.textContent).toBe('C.Three');
+        fireEvent.keyDown(list, { key: 'ArrowUp' });
+        expect(container.querySelector('h2')?.textContent).toBe('B.Two');
+
+        const box = () => list.querySelectorAll<HTMLInputElement>('[role=option] input[type=checkbox]')[1];
+        const before = box().checked;
+        fireEvent.keyDown(list, { key: ' ' });
+        expect(box().checked).toBe(!before);
+        fireEvent.keyDown(list, { key: ' ' });
+        expect(box().checked).toBe(before);
+    });
+
     it('an error from the host ends the loading state and is shown', () => {
         openBrowse();
         fireEvent.change(screen.getByTestId('tf'), { target: { value: 'x' } });
@@ -151,6 +245,59 @@ describe('NuGet manager', () => {
         post({ type: 'error', payload: { message: 'boom' } });
         fireEvent.click(screen.getByText('Dismiss'));
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+});
+
+// #171: each update says its size (text, the colour only adds to it); Update Patch / Update Minor / Update All update what the list shows
+describe('NuGet manager: updates by size', () => {
+    const outdated = (id: string, versions: string[], currentVersion = '1.0.0') => ({ id, currentVersion, version: currentVersion, versions, projects: [project] });
+    const updates = [
+        outdated('Acme.Patch', ['1.0.0', '1.0.1']),
+        outdated('Acme.Minor', ['1.0.0', '1.0.2', '1.2.0']),
+        outdated('Acme.Major', ['1.0.0', '2.0.0']),
+        outdated('Acme.Blocked', ['1.0.0', '1.0.1'], '[1.0.0]'),
+    ];
+    const openUpdates = () => {
+        render(<App />);
+        post({ type: 'nugetData', payload: { installedPackages: updates, projects: [project], searchResults: [], updatesAvailable: updates } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        mockSent.length = 0;
+    };
+    const lastUpdate = () => mockSent.filter(message => message.type === 'bulkUpdatePackages').slice(-1)[0]?.payload;
+
+    it('each row names the size of its update in words', () => {
+        openUpdates();
+        expect(screen.getByText('Patch')).toBeTruthy();
+        expect(screen.getByText('Minor')).toBeTruthy();
+        expect(screen.getByText('Major')).toBeTruthy();
+        expect(screen.getByTitle('Major update: may have breaking changes')).toBeTruthy();
+    });
+
+    it('the buttons count the packages with an update of at most that size; a blocked package is not one of them', () => {
+        openUpdates();
+        expect(screen.getByText('Update Patch (2)')).toBeTruthy();
+        expect(screen.getByText('Update Minor (2)')).toBeTruthy();
+        expect(screen.getByText('Update All (3)')).toBeTruthy();
+    });
+
+    it('Update Patch sends the packages with a patch update and the size; Update All every package with an update, without one', () => {
+        openUpdates();
+        fireEvent.click(screen.getByText('Update Patch (2)'));
+        expect(lastUpdate().size).toBe('patch');
+        expect(lastUpdate().packages.map((p: { id: string }) => p.id)).toEqual(['Acme.Patch', 'Acme.Minor']);
+        post({ type: 'bulkUpdateComplete', payload: { success: true } });
+
+        fireEvent.click(screen.getByText('Update All (3)'));
+        expect(lastUpdate().size).toBeUndefined();
+        expect(lastUpdate().packages.map((p: { id: string }) => p.id)).toEqual(['Acme.Patch', 'Acme.Minor', 'Acme.Major']);
+    });
+
+    it('the buttons follow the filter', () => {
+        openUpdates();
+        fireEvent.change(screen.getByPlaceholderText('Filter packages with updates...'), { target: { value: 'Minor' } });
+        fireEvent.click(screen.getByText('Update Minor (1)'));
+        expect(lastUpdate().size).toBe('minor');
+        expect(lastUpdate().packages.map((p: { id: string }) => p.id)).toEqual(['Acme.Minor']);
     });
 });
 
@@ -570,18 +717,32 @@ describe('NuGet manager: refresh and package source', () => {
     describe('vulnerable and deprecated packages', () => {
         const installed = (id: string, version: string) => ({ ...pkg(id), currentVersion: version, version });
         const open = () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             mockSent.length = 0;
             const view = render(<App />);
             post({ type: 'nugetData', payload: { installedPackages: [installed('Newtonsoft.Json', '12.0.1'), installed('Serilog', '4.0.0'), installed('WindowsAzure.Storage', '9.3.3')], projects: [project], searchResults: [] } });
             return view;
         };
-        afterEach(() => jest.useRealTimers());
+        afterEach(() => { vi.useRealTimers(); });
+
+        it('asks for a new advisory read after the complete lists; with those of the project files only for the last read (#199: both read the feeds; #211)', () => {
+            vi.useFakeTimers();
+            mockSent.length = 0;
+            render(<App />);
+            // reopened: the last lists (their request is cancelled by the lists of the project files that follow)
+            post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [], stale: true } });
+            post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [], feedsPending: 1 } });
+            act(() => { vi.advanceTimersByTime(1000); });
+            expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toEqual([{ type: 'getPackageAdvisories', payload: { lastReadOnly: true } }]);
+            post({ type: 'nugetData', payload: { installedPackages: [installed('Serilog', '4.0.0')], projects: [project], searchResults: [] } });
+            act(() => { vi.advanceTimersByTime(1000); });
+            expect(mockSent.filter(m => m.type === 'getPackageAdvisories' && !m.payload?.lastReadOnly)).toHaveLength(1);
+        });
 
         it('asks the host once for the advisories after the data, and labels the flagged packages', () => {
             open();
             expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toEqual([]);
-            act(() => { jest.advanceTimersByTime(1000); });
+            act(() => { vi.advanceTimersByTime(1000); });
             expect(mockSent.filter(m => m.type === 'getPackageAdvisories')).toHaveLength(1);
 
             post({ type: 'packageAdvisories', payload: { advisories: {
@@ -610,7 +771,7 @@ describe('NuGet manager: refresh and package source', () => {
         });
 
         it('the Vulnerable checkbox lists the transitive packages that are vulnerable too, and opens that section', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { container } = render(<App />);
             post({ type: 'nugetData', payload: {
                 installedPackages: [installed('Serilog', '4.0.0')],
@@ -631,7 +792,7 @@ describe('NuGet manager: refresh and package source', () => {
         });
 
         it('a package used in two versions is flagged when the older one is vulnerable, though the list shows the newest', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { container } = render(<App />);
             post({ type: 'nugetData', payload: {
                 installedPackages: [{ ...installed('Serilog', '4.0.0'), versionsInUse: ['4.0.0'] }],
@@ -648,7 +809,7 @@ describe('NuGet manager: refresh and package source', () => {
         });
 
         it('the details of a transitive package do not list who references it, the project list says how', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { container } = render(<App />);
             post({ type: 'nugetData', payload: {
                 installedPackages: [installed('Serilog', '4.0.0')],
@@ -701,6 +862,24 @@ describe('NuGet manager: refresh and package source', () => {
             const { container } = open({});
             fireEvent.click(screen.getAllByText('Serilog')[0]);
             expect(container.textContent).not.toContain('Package source mapping');
+        });
+
+        // #92: visible in the list, without opening the details
+        const rowOf = (id: string) => screen.getAllByText(id).map(element => element.closest('[role=option]')).find(Boolean) as HTMLElement;
+        const unmappedMark = (id: string) => rowOf(id).querySelector('[data-unmapped]');
+
+        it('marks an installed package no source is mapped for in the Installed list (restore fails with NU1100)', () => {
+            open({ 'nuget.org': ['Serilog*'], 'Company Feed': ['Company.*'] });
+            const mark = unmappedMark('Orphan.Lib');
+            expect(mark?.textContent).toBe('no source');
+            expect(mark?.getAttribute('title')).toContain('no source is mapped for this package');
+            expect(unmappedMark('Serilog')).toBeNull();
+            expect(unmappedMark('Company.Core')).toBeNull();
+        });
+
+        it('marks nothing without a mapping', () => {
+            open({});
+            expect(unmappedMark('Orphan.Lib')).toBeNull();
         });
     });
 });
@@ -773,13 +952,25 @@ describe('NuGet manager: packages of a local folder source', () => {
         post({ type: 'searchResults', payload: { searchResults: [local] } });
         expect(container.querySelector('img[alt="Contoso.Core icon"]')?.getAttribute('src')).toBe(icon);
         expect(mockSent.some(m => m.type === 'getPackageIcon' && m.payload.packageId === 'Contoso.Core')).toBe(false);
-        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Contoso.Core', version: '1.0.0' } });
+        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Contoso.Core', version: '1.0.0', source: 'Local' } });
     });
 
-    it('asks nothing for a package of another feed that is not nuget.org', () => {
+    it('asks the host for the icon and README of another feed\'s package from that feed (#200), and shows the icon it reads', () => {
+        mockSent.length = 0;
+        const { container } = openBrowse();
+        post({ type: 'searchResults', payload: { searchResults: [{ ...pkg('Company.Core'), source: 'Company Feed', iconUrl: 'https://nuget.org.example/never.png' }] } });
+        expect(mockSent).toContainEqual({ type: 'getPackageIcon', payload: { packageId: 'Company.Core', version: '1.0.0', source: 'Company Feed' } });
+        expect(mockSent).toContainEqual({ type: 'getPackageReadme', payload: { packageId: 'Company.Core', version: '1.0.0', source: 'Company Feed' } });
+        // Until the host answers, no icon: not the search result's address, never nuget.org's
+        expect(container.querySelector('img[alt="Company.Core icon"]')).toBeNull();
+        post({ type: 'packageIcon', payload: { packageId: 'Company.Core', version: '1.0.0', iconUri: 'data:image/png;base64,iVBORw0KGgo=' } });
+        expect(container.querySelector('img[alt="Company.Core icon"]')?.getAttribute('src')).toBe('data:image/png;base64,iVBORw0KGgo=');
+    });
+
+    it('asks the host for an installed package\'s icon without a source: the host finds where it came from', () => {
         mockSent.length = 0;
         openBrowse();
-        post({ type: 'searchResults', payload: { searchResults: [{ ...pkg('Company.Core'), source: 'Company Feed' }] } });
-        expect(mockSent.some(m => m.type === 'getPackageIcon' || m.type === 'getPackageReadme')).toBe(false);
+        post({ type: 'searchResults', payload: { searchResults: [pkg('Company.Other')] } });
+        expect(mockSent).toContainEqual({ type: 'getPackageIcon', payload: { packageId: 'Company.Other', version: '1.0.0' } });
     });
 });

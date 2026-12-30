@@ -43,7 +43,7 @@ describe('Include In Project with the item types of the SDK (real MSBuild)', () 
         write('Pages/Legacy/notes.txt', 'notes\n');
         write('wwwroot/old/site.css', 'body { }\n');
     });
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+    afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
     withDotnet('the types and the output metadata MSBuild would give the excluded files', async () => {
         const items = await itemsWithoutExcludes(projectPath);

@@ -1,12 +1,14 @@
 // A reload of the solution file shows the projects' items in the active configuration again only when the configurations or
 // their project mappings changed: every other edit (Add Solution Folder, a project added) re-read every project's open folders (#37)
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
 const watchers: Array<{ pattern: unknown; change: Array<() => unknown> }> = [];
 
-jest.mock('vscode', () => {
+vi.mock('vscode', () => {
     const disposable = { dispose: () => { } };
     class EventEmitter<T> {
         private listeners: Array<(value: T) => void> = [];
@@ -33,11 +35,11 @@ jest.mock('vscode', () => {
         window: { showWarningMessage: async () => undefined },
         commands: { executeCommand: async () => undefined },
     };
-}, { virtual: true });
+});
 
-jest.mock('../../../core/constants', () => ({
-    ...jest.requireActual('../../../core/constants'),
-    isSystemPath: () => false,
+vi.mock('../../../core/constants', async () => ({
+    ...(await vi.importActual<typeof import('../../../core/constants')>('../../../core/constants')),
+    isSystemPath: () => false
 }));
 
 import { Solution } from '../../../core/Solution';
@@ -53,7 +55,7 @@ describe('Solution reload and the active configuration', () => {
     let dir: string;
     let file: string;
     let solution: Solution | undefined;
-    let shown: jest.SpyInstance;
+    let shown: MockInstance;
 
     beforeEach(() => {
         watchers.length = 0;
@@ -65,13 +67,13 @@ describe('Solution reload and the active configuration', () => {
         const values = new Map<string, unknown>();
         UnloadedProjects.initialize({ get: (key: string) => values.get(key), update: async (key: string, value: unknown) => { values.set(key, value); } } as never);
         // No MSBuild in the unit tests
-        jest.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
-        shown = jest.spyOn(Project.prototype, 'showConfiguration').mockResolvedValue(undefined as never);
+        vi.spyOn(ProjectItemsService.instance, 'evaluate').mockResolvedValue(undefined);
+        shown = vi.spyOn(Project.prototype, 'showConfiguration').mockResolvedValue(undefined as never);
     });
 
     afterEach(() => {
         solution?.dispose();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 

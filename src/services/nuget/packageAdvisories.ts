@@ -95,7 +95,11 @@ export async function readTargetAdvisories(target: string, sourceArgs: readonly 
         try {
             // `--source` only for the vulnerable list: deprecation data comes from the configured feeds as before
             const extra = flag === '--vulnerable' ? sourceArgs : [];
-            return (await execDotnet(['list', target, 'package', flag, '--include-transitive', '--no-restore', '--format', 'json', ...extra], { timeout })).stdout;
+            const started = Date.now();
+            log.debug(`dotnet list package ${flag} started for ${path.basename(target)}`);
+            const { stdout } = await execDotnet(['list', target, 'package', flag, '--include-transitive', '--no-restore', '--format', 'json', ...extra], { timeout });
+            log.debug(`dotnet list package ${flag} done for ${path.basename(target)} in ${Date.now() - started} ms`);
+            return stdout;
         } catch (error) {
             // The reason from the CLI's output ("Failed to fetch results from V2 feed at ..."): the exception only says "Command failed"
             log.warn(`dotnet list package ${flag} failed for ${path.basename(target)}: ${cliFailureReason(error)}`);

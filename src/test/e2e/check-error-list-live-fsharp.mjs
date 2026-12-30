@@ -8,7 +8,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, installExtension, openSolutionExplorer, settle, check, part, runCommand, tempRoot } from './lib.mjs';
+import { launch, installExtension, openSolutionExplorer, settle, check, part, runCommand, tempRoot, appFramework } from './lib.mjs';
+
+// The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
+const tfm = appFramework();
 
 /** A fresh copy of the F# solution in the temp folder */
 function prepareFsharp() {
@@ -19,7 +22,7 @@ function prepareFsharp() {
     writeFileSync(join(folder, '.vscode/settings.json'), '{}');
     writeFileSync(join(folder, 'FsLive/FsLive.fsproj'), `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>${tfm}</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Lib.fs" />
@@ -44,7 +47,7 @@ async function run(ws, { ionide }) {
         // Only the compiler's diagnostics from Ionide (no analyzers that add infos of their own)
         userSettings: ionide ? { 'FSharp.unusedOpensAnalyzer': false, 'FSharp.unusedDeclarationsAnalyzer': false, 'FSharp.simplifyNameAnalyzer': false } : {},
     });
-    const dll = join(ws.folder, 'FsLive/bin/Debug/net10.0/FsLive.dll');
+    const dll = join(ws.folder, `FsLive/bin/Debug/${tfm}/FsLive.dll`);
     const frameWith = async selector => {
         for (let i = 0; i < 60; i++) {
             for (const f of win.frames()) if (await f.locator(selector).count().catch(() => 0) > 0) return f;

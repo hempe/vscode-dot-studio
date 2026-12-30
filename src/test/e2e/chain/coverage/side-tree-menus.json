@@ -1,0 +1,119 @@
+{
+  "tree-menus-audit:${k} Shop.Extra goes into the solution, nested under tests": [
+    "step:S-tree-menus.2/extra-nested-under-tests",
+    "step:S-tree-menus.5/extra-nested-under-tests"
+  ],
+  "tree-menus-audit:${k} and shows under tests in the tree": [
+    "step:S-tree-menus.2/extra-in-the-tree",
+    "step:S-tree-menus.5/extra-in-the-tree"
+  ],
+  "tree-menus-audit:${k} says \"Shop.Extra.csproj is already in the solution.\"": [
+    "step:S-tree-menus.2/already-in-the-solution",
+    "step:S-tree-menus.5/already-in-the-solution"
+  ],
+  "tree-menus-audit:${k} and writes nothing": [
+    "step:S-tree-menus.2/already-writes-nothing",
+    "step:S-tree-menus.5/already-writes-nothing"
+  ],
+  "tree-menus-audit:${k} Add > New Solution Folder writes tools": [
+    "step:S-tree-menus.2/new-solution-folder",
+    "step:S-tree-menus.5/new-solution-folder"
+  ],
+  "tree-menus-audit:${k} Rename makes it build-tools in the file": [
+    "step:S-tree-menus.2/rename-solution-folder",
+    "step:S-tree-menus.5/rename-solution-folder"
+  ],
+  "tree-menus-audit:${k} Cut on Shop.Extra, Paste on build-tools moves it there": [
+    "step:S-tree-menus.2/cut-paste-project",
+    "step:S-tree-menus.5/cut-paste-project"
+  ],
+  "tree-menus-audit:${k} Remove asks, naming the project in it": [
+    "step:S-tree-menus.2/remove-asks",
+    "step:S-tree-menus.5/remove-asks"
+  ],
+  "tree-menus-audit:${k} the folder and Shop.Extra leave the solution file": [
+    "step:S-tree-menus.2/folder-leaves-the-file",
+    "step:S-tree-menus.5/folder-leaves-the-file"
+  ],
+  "tree-menus-audit:${k} and the tree": [
+    "step:S-tree-menus.2/folder-leaves-the-tree",
+    "step:S-tree-menus.5/folder-leaves-the-tree"
+  ],
+  "tree-menus-audit:${k} the project's files stay on disk": [
+    "step:S-tree-menus.2/files-stay-on-disk",
+    "step:S-tree-menus.5/files-stay-on-disk"
+  ],
+  "tree-menus-audit:${k} Add > Existing Item... on the solution puts README.md into \"Solution Items\"": "step:S-tree-menus.5/existing-item-on-the-sln",
+  "tree-menus-audit:${k} the file is renamed on disk": [
+    "step:S-tree-menus.2/item-renamed-on-disk",
+    "step:S-tree-menus.5/item-renamed-on-disk"
+  ],
+  "tree-menus-audit:${k} and in the solution file": [
+    "step:S-tree-menus.2/item-renamed-in-the-solution",
+    "step:S-tree-menus.5/item-renamed-in-the-solution"
+  ],
+  "tree-menus-audit:${k} and the tree#2": [
+    "step:S-tree-menus.2/item-renamed-in-the-tree",
+    "step:S-tree-menus.5/item-renamed-in-the-tree"
+  ],
+  "tree-menus-audit:${k} the nine projects of the sample": [
+    "step:S-tree-menus.2/nine-projects",
+    "step:S-tree-menus.5/nine-projects"
+  ],
+  "tree-menus-audit:${k} the .sln keeps its CRLF line ends after all these edits": "step:S-tree-menus.5/sln-keeps-crlf",
+  "tree-menus-audit:(lib/Legacy built)": "step:S-tree-menus.2/legacy-built",
+  "tree-menus-audit:Legacy.dll becomes a <Reference> with its HintPath": "step:S-tree-menus.2/reference-with-hintpath",
+  "tree-menus-audit:Dependencies > Assemblies shows Legacy": "step:S-tree-menus.2/assemblies-shows-legacy",
+  "tree-menus-audit:the same dll again warns": "step:S-tree-menus.2/same-dll-warns",
+  "tree-menus-audit:and writes nothing": "step:S-tree-menus.2/same-dll-writes-nothing",
+  "tree-menus-audit:dotnet build of Shop.Worker with the reference succeeds": "step:S-tree-menus.2/worker-builds",
+  "tree-menus-audit:(Shop.Core.Tests is not restored yet)": "step:S-tree-menus.2/tests-not-restored-yet",
+  "tree-menus-audit:Restore Dependencies on Shop.Core.Tests writes its obj/project.assets.json": "step:S-tree-menus.2/restore-writes-assets",
+  "tree-menus-audit:Shop.Core and Shop.Generators unloaded": "step:S-tree-menus.2/core-and-generators-unloaded",
+  "tree-menus-audit:Load Entire Dependency Tree on Shop.Web loads Shop.Core and Shop.Generators (through Shop.Core) again": "step:S-tree-menus.2/load-entire-dependency-tree",
+  "tree-menus-audit:Ctrl+C on Discounts, Ctrl+V on Catalog copies the folder with its files": "step:S-tree-menus.2/copy-folder",
+  "tree-menus-audit:the originals stay": "step:S-tree-menus.2/originals-stay",
+  "tree-menus-audit:Ctrl+V of a folder onto itself makes no copy inside it": "step:S-tree-menus.2/no-copy-into-itself",
+  "tree-menus-audit:and says why, as Visual Studio does (#122)": "step:S-tree-menus.2/says-why",
+  "tree-menus-audit:Ctrl+C right after a click on the folder Orders copies Orders, not Catalog focused before (#121)": "step:S-tree-menus.2/copy-right-after-click-folder",
+  "tree-menus-audit:Ctrl+C right after a click on the file Product.cs copies Product.cs, not Order.cs focused before (#121)": "step:S-tree-menus.2/copy-right-after-click-file",
+  "dependencies:Shop.Core shows Microsoft.NETCore.App only": "step:S-tree-menus.1/core-netcore-only",
+  "dependencies:and it is not in the .csproj": "step:S-tree-menus.1/not-in-the-csproj",
+  "dependencies:Shop.Web has its Dependencies": "step:S-tree-menus.1/web-has-dependencies",
+  "dependencies:Shop.Web shows Microsoft.NETCore.App and Microsoft.AspNetCore.App": "step:S-tree-menus.1/web-frameworks",
+  "dependencies:over Dependencies the pointer is link": "step:S-tree-menus.1/link-over-dependencies",
+  "dependencies:the drop adds a ProjectReference to Shop.Web.csproj": "step:S-tree-menus.1/drop-adds-reference",
+  "dependencies:dropping it again says it is already referenced": "step:S-tree-menus.1/already-referenced",
+  "dependencies:Shop.Web onto Shop.Core's Dependencies would be circular": "step:S-tree-menus.1/circular",
+  "dependencies:over Dependencies > Projects the pointer is link": "step:S-tree-menus.1/link-over-projects",
+  "dependencies:a library dropped onto Projects is referenced": "step:S-tree-menus.1/library-onto-projects",
+  "dependencies:Shop.Core (${tfm}) onto Old (net8.0): the SDK's message": "step:S-tree-menus.1/incompatible-framework",
+  "dependencies:and Old.csproj is unchanged": "step:S-tree-menus.1/old-unchanged",
+  "dependencies:Shop.Core's Frameworks lists Microsoft.WindowsDesktop.App within 30 s, without a reload": "step:S-tree-menus.1/windows-desktop-shows",
+  "dependencies:next to Microsoft.NETCore.App": "step:S-tree-menus.1/next-to-netcore",
+  "linked-files:the linked file's menu has Remove Link and no Exclude From Project": "step:S-tree-menus.3/remove-link-in-the-menu",
+  "linked-files:Remove Link takes the line out of the project file (the rest as it was)": "step:S-tree-menus.3/remove-link-takes-the-line",
+  "linked-files:the file stays in Shared/": "step:S-tree-menus.3/file-stays",
+  "linked-files:and the node leaves the tree": "step:S-tree-menus.3/node-leaves-the-tree",
+  "linked-files:with the link back the node shows again": "step:S-tree-menus.3/link-back-shows",
+  "linked-files:Delete asks \"Delete the linked file 'Shared.cs'?\" with the real path": "step:S-tree-menus.3/delete-asks-with-the-path",
+  "linked-files:with the buttons Remove Link and Delete": "step:S-tree-menus.3/delete-buttons",
+  "linked-files:Remove Link there does the same as the menu: the file stays, the link goes": "step:S-tree-menus.3/remove-link-in-the-question",
+  "linked-files:link back": "step:S-tree-menus.3/link-back",
+  "linked-files:the Delete key asks the same question": "step:S-tree-menus.3/delete-key-asks",
+  "linked-files:Delete moves Shared/Shared.cs to the trash (gone from its folder)": "step:S-tree-menus.3/delete-moves-to-trash",
+  "linked-files:link back (file restored)": "step:S-tree-menus.3/link-back-file-restored",
+  "linked-files:the linked file and a file of the project selected, Delete: the question names the linked file": "step:S-tree-menus.3/several-selected-names-the-linked-file",
+  "linked-files:Escape changes nothing": "step:S-tree-menus.3/escape-changes-nothing",
+  "linked-files:a file linked by two projects: Remove Link asks which project": "step:S-tree-menus.3/two-projects-asks-which",
+  "linked-files:the Helpers folder of the link shows under Shop.Worker": "step:S-tree-menus.4/helpers-folder-shows",
+  "linked-files:with Util.cs in it": "step:S-tree-menus.4/util-in-it",
+  "linked-files:after Ctrl+Shift+B Util.cs has the warning marker": "step:S-tree-menus.4/util-warning-marker",
+  "linked-files:and so has its Helpers folder": "step:S-tree-menus.4/helpers-warning-marker",
+  "linked-files:and the project Shop.Worker": "step:S-tree-menus.4/project-warning-marker",
+  "linked-files:Helpers collapsed (Util.cs hidden) keeps the marker": "step:S-tree-menus.4/collapsed-keeps-the-marker",
+  "linked-files:the build restored Shop.Core.XUnit2Tests": "step:S-tree-menus.4/xunit2-restored",
+  "linked-files:Shop.Core.XUnit2Tests shows its rows": "step:S-tree-menus.4/xunit2-rows",
+  "linked-files:without xunit.abstractions.dll and xunit.runner.visualstudio.testadapter.dll": "step:S-tree-menus.4/no-hidden-package-links",
+  "linked-files:a normal linked file still shows (Shop.Worker's Helpers\\Util.cs)": "step:S-tree-menus.4/linked-file-still-shows"
+}

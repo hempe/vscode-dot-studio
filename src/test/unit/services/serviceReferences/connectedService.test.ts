@@ -149,7 +149,7 @@ describe('a ConnectedService.json as Visual Studio writes it (byte order mark, G
         folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'svcref-')));
         fs.writeFileSync(path.join(folder, 'ConnectedService.json'), vsText);
     });
-    afterEach(() => fs.rmSync(folder, { recursive: true }));
+    afterEach(() => { fs.rmSync(folder, { recursive: true }); });
 
     it('is written back unchanged: the byte order mark, CRLF and the keys besides ExtendedData stay', () => {
         expect(serializeServiceReference(readServiceReference(folder))).toBe(vsText);

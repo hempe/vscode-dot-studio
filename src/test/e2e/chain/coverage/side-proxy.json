@@ -1,0 +1,22 @@
+{
+  "nuget-proxy:${label}: the manager opens": ["step:S-proxy.3/the-manager-opens", "step:S-proxy-env.2/the-manager-opens", "step:S-proxy.4/the-manager-opens", "step:S-proxy.5/the-manager-opens"],
+  "nuget-proxy:${label}: Installed lists Proxy.Lib": ["step:S-proxy.3/installed-lists-proxy-lib", "step:S-proxy-env.2/installed-lists-proxy-lib", "step:S-proxy.4/installed-lists-proxy-lib", "step:S-proxy.5/installed-lists-proxy-lib"],
+  "nuget-proxy:${label}: Updates offers Proxy.Lib 2.0.0": ["step:S-proxy.3/updates-offers-proxy-lib-2-0", "step:S-proxy-env.2/updates-offers-proxy-lib-2-0", "step:S-proxy.4/updates-offers-proxy-lib-2-0", "step:S-proxy.5/updates-offers-proxy-lib-2-0"],
+  "nuget-proxy:${label}: Browse finds Proxy.Lib and Proxy.Other": ["step:S-proxy.3/browse-finds-proxy-lib-and-proxy", "step:S-proxy-env.2/browse-finds-proxy-lib-and-proxy", "step:S-proxy.4/browse-finds-proxy-lib-and-proxy", "step:S-proxy.5/browse-finds-proxy-lib-and-proxy"],
+  "nuget-proxy:${label}: Update writes Proxy.Lib 2.0.0 into App.csproj": ["step:S-proxy.3/update-writes-proxy-lib-2-0", "step:S-proxy-env.2/update-writes-proxy-lib-2-0"],
+  "nuget-proxy:${label}: its restore fetched 2.0.0 through the proxy": ["step:S-proxy.3/its-restore-fetched-2-0-0", "step:S-proxy-env.2/its-restore-fetched-2-0-0"],
+  "nuget-proxy:dotnet restore without the proxy's credentials fails": "step:S-proxy.2/dotnet-restore-without-the-proxy-s",
+  "nuget-proxy:dotnet restore with them in HTTP_PROXY works": "step:S-proxy.2/dotnet-restore-with-them-in-http",
+  "nuget-proxy:and went through the proxy": "step:S-proxy.2/and-went-through-the-proxy",
+  "nuget-proxy:the extension's requests went through the proxy with the credentials": "step:S-proxy.3/the-extension-s-requests-went-through",
+  "nuget-proxy:none was sent without them": "step:S-proxy.3/none-was-sent-without-them",
+  "nuget-proxy:the ${httpsHere ? 'https' : 'http'} feed restores through the proxy": "step:S-proxy-env.1/the-feed-restores-through-the-proxy",
+  "nuget-proxy:the extension's requests went through the proxy": "step:S-proxy-env.2/the-extension-s-requests-went-through",
+  "nuget-proxy:the details of the internal package show": "step:S-proxy.4/the-details-of-the-internal-package",
+  "nuget-proxy:without a source Browse says there is none to search": "step:S-proxy.4/without-a-source-browse-says-there",
+  "nuget-proxy:no request went to nuget.org (extension host or window)": "step:S-proxy.4/no-request-went-to-nuget-org",
+  "nuget-proxy:the internal feed was asked through the proxy": "step:S-proxy.4/the-internal-feed-was-asked-through",
+  "nuget-proxy:VS Code asks for the proxy's credentials": "step:S-proxy.5/vs-code-asks-for-the-proxy",
+  "nuget-proxy:after the proxy refused a request without them": "step:S-proxy.5/after-the-proxy-refused-a-request",
+  "nuget-proxy:the extension's tunnels to the feed carried them": "step:S-proxy.5/the-extension-s-tunnels-to-the"
+}

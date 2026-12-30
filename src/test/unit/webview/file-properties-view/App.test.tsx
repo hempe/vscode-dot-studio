@@ -5,6 +5,8 @@ import { App } from '../../../../webview/file-properties-view/App';
 import { resetTranslations } from '../../../../webview/shared/i18n';
 import { FILE_METADATA } from '../../../../types/fileMetadataCatalog';
 import type { FileMetadataStatus, FilePropertiesRequest, FilePropertiesState } from '../../../../types/fileProperties';
+import { filePropertiesRequests, FilePropertiesMessage } from '../../../../types/fileProperties';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const root = path.join(__dirname, '../../../../..');
 const text = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -28,10 +30,10 @@ function setup(initial: FilePropertiesState | undefined = state()) {
     return sent;
 }
 const choose = (label: string, option: string) => {
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    fireEvent.click(screen.getByRole('combobox', { name: label }));
     fireEvent.click(screen.getByRole('option', { name: option }));
 };
-const shown = (label: string) => screen.getByRole('button', { name: label }).textContent;
+const shown = (label: string) => screen.getByRole('combobox', { name: label }).textContent;
 const badgeOf = (label: string) => screen.getByLabelText(label).closest('.pp-field')?.querySelector('.pp-badge')?.textContent;
 
 afterEach(() => {
@@ -73,7 +75,7 @@ describe('file Properties tab', () => {
     it('shows a value it does not offer (Copy if different, a typo) as an extra option', () => {
         setup(state({ metadata: metadata({ CopyToOutputDirectory: { value: 'IfDifferent', origin: 'declared' } }) }));
         expect(shown('Copy to Output Directory')).toContain('Copy if different');
-        fireEvent.click(screen.getByRole('button', { name: 'Copy to Output Directory' }));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Copy to Output Directory' }));
         expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Copy if different', 'Do not copy', 'Copy always', 'Copy if newer']);
         cleanup();
         setup(state({ metadata: metadata({ CopyToOutputDirectory: { value: 'Sometimes', origin: 'declared' } }) }));
@@ -145,7 +147,7 @@ describe('file Properties tab', () => {
     it('waits for MSBuild before writing: pending disables the fields and says so', () => {
         setup(state({ evaluation: 'pending' }));
         expect(screen.getByRole('status').textContent).toBe('Asking MSBuild for the item of the file...');
-        expect((screen.getByRole('button', { name: 'Build Action' }) as HTMLButtonElement).disabled).toBe(true);
+        expect((screen.getByRole('combobox', { name: 'Build Action' }) as HTMLButtonElement).disabled).toBe(true);
         expect((screen.getByLabelText('Custom Tool') as HTMLInputElement).readOnly).toBe(true);
     });
 
@@ -154,7 +156,7 @@ describe('file Properties tab', () => {
         expect(screen.getByRole('status').textContent).toBe('MSBuild did not answer: the values shown are the ones in the project file.');
         send({ type: 'state', state: state({ evaluation: 'outdated' }) });
         expect(screen.getByRole('status').textContent).toBe('The project file has unsaved changes: save it to see the values MSBuild uses.');
-        expect((screen.getByRole('button', { name: 'Build Action' }) as HTMLButtonElement).disabled).toBe(false);
+        expect((screen.getByRole('combobox', { name: 'Build Action' }) as HTMLButtonElement).disabled).toBe(false);
     });
 
     it('a file the project does not contain: the reason, File Name and Full Path only', () => {
@@ -201,7 +203,7 @@ describe('file Properties tab', () => {
         resetTranslations();
         setup(state({ linked: true }));
         expect(screen.getByRole('heading', { name: '杂项' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: '生成操作' })).toBeTruthy();
+        expect(screen.getByRole('combobox', { name: '生成操作' })).toBeTruthy();
         expect(shown('复制到输出目录')).toContain('不复制');
         expect(screen.getByText('链接的文件')).toBeTruthy();
     });
@@ -218,5 +220,21 @@ describe('file Properties tab translations', () => {
             ...FILE_METADATA.flatMap(d => [d.label, d.description, ...Object.values(d.valueLabels ?? {})]),
             ...messages, ...app,
         ])).toEqual([]);
+    });
+});
+
+describe('the contract with FilePropertiesPanel', () => {
+    requestContract(filePropertiesRequests, {
+        ready: { type: 'ready' },
+        setItemType: { type: 'setItemType', itemType: 'Content' },
+        setMetadata: { type: 'setMetadata', name: 'CopyToOutputDirectory', value: 'PreserveNewest' },
+        openFile: { type: 'openFile', file: '/repo/App/App.csproj', line: 12 },
+    });
+    pageContract<FilePropertiesMessage>({
+        state: { type: 'state', state: state() },
+        writeResult: { type: 'writeResult', tag: 'CopyToOutputDirectory', ok: false, message: 'The change was not written.', line: 4 },
+    }, () => {
+        render(<App api={{ postMessage: () => undefined }} />);
+        send({ type: 'state', state: state() });
     });
 });

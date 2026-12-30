@@ -1,15 +1,17 @@
-jest.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }), { virtual: true });
-const mockRead = jest.fn();
+vi.mock('vscode', () => ({ workspace: { workspaceFolders: [] }, window: {}, commands: {}, env: {} }));
+const mockRead = vi.fn();
 const whole = (advisories: unknown, complete = true) => ({ advisories, complete });
-jest.mock('../../../../services/nuget/packageAdvisories', () => ({
-    ...jest.requireActual('../../../../services/nuget/packageAdvisories'),
-    readTargetAdvisories: (...args: unknown[]) => mockRead(...args),
+vi.mock('../../../../services/nuget/packageAdvisories', async () => ({
+    ...(await vi.importActual<typeof import('../../../../services/nuget/packageAdvisories')>('../../../../services/nuget/packageAdvisories')),
+    readTargetAdvisories: (...args: unknown[]) => mockRead(...args)
 }));
-const mockUnloaded = jest.fn();
-jest.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockUnloaded(...args) } }));
-jest.mock('../../../../services/solution/solutionService', () => ({
+const mockUnloaded = vi.fn();
+vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockUnloaded(...args) } }));
+vi.mock('../../../../services/solution/solutionService', () => ({
     SolutionService: { getActiveSolution: () => ({ solutionPath: '/w/App.sln', projects: new Map([['/w/A.csproj', {}], ['/w/B.csproj', {}], ['/w/C.csproj', {}]]) }) },
 }));
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { waitFor } from '@testing-library/react';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
@@ -22,7 +24,7 @@ describe('NuGetManagerService.getAdvisories', () => {
     beforeEach(() => {
         (NuGetManagerService as any).advisoryCache.clear();
         (NuGetManagerService as any).advisoryRuns.clear();
-        jest.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([{ name: 'nuget.org', url: 'https://www.nuget.org/api/v2/', enabled: true, isLocal: false }]);
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([{ name: 'nuget.org', url: 'https://www.nuget.org/api/v2/', enabled: true, isLocal: false }]);
         mockRead.mockReset().mockImplementation(perTarget);
         mockUnloaded.mockReset().mockImplementation((_solution: string, project: string) => project === '/w/B.csproj');
     });
@@ -67,5 +69,84 @@ describe('NuGetManagerService.getAdvisories', () => {
         const again = await NuGetManagerService.getAdvisories(solution);
         expect(again).toBe(good);
         expect(NuGetManagerService.getCachedAdvisories(solution)).toBe(good);
+    });
+});
+
+// The feeds' details of the transitive packages (~100 lookups from nuget.org) ran beside `dotnet list package --vulnerable/--deprecated`
+// once the lists stopped waiting for them: they wait for that read now, so the vulnerable and deprecated labels come first
+describe('NuGetManagerService.advisoryReadSettled', () => {
+    const solution = { type: 'solution' as const, target: '/w/App.sln' };
+    let finish: () => void;
+    let settled: boolean;
+    const settle = (startWithin?: number, atMost?: number) => {
+        settled = false;
+        return NuGetManagerService.advisoryReadSettled(solution, startWithin, atMost).then(() => { settled = true; });
+    };
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        (NuGetManagerService as any).advisoryCache.clear();
+        (NuGetManagerService as any).advisoryRuns.clear();
+        vi.spyOn(PackageBrowseService, 'getPackageSources').mockResolvedValue([]);
+        mockRead.mockReset().mockImplementation(() => new Promise(resolve => { finish = () => resolve(whole({})); }));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('waits for the read that runs now', async () => {
+        const run = NuGetManagerService.getAdvisories(solution);
+        const waiting = settle();
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(settled).toBe(false);
+        finish();
+        await run;
+        await waiting;
+        expect(settled).toBe(true);
+    });
+
+    it('waits for a read that starts a moment later (the manager asks 0.8 s after the lists)', async () => {
+        const waiting = settle();
+        await vi.advanceTimersByTimeAsync(800);
+        const run = NuGetManagerService.getAdvisories(solution);
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(settled).toBe(false);
+        finish();
+        await run;
+        await waiting;
+        expect(settled).toBe(true);
+        expect((NuGetManagerService as any).advisoryWaiters.size).toBe(0);
+    });
+
+    it('no read starts: does not wait longer than the start window', async () => {
+        const waiting = settle(3000);
+        await vi.advanceTimersByTimeAsync(2999);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await waiting;
+        expect(settled).toBe(true);
+        expect((NuGetManagerService as any).advisoryWaiters.size).toBe(0);
+    });
+
+    it('a read that takes long (minutes on a big solution) is waited for at most atMost', async () => {
+        void NuGetManagerService.getAdvisories(solution);
+        const waiting = settle(3000, 30000);
+        await vi.advanceTimersByTimeAsync(29999);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await waiting;
+        expect(settled).toBe(true);
+        finish();
+    });
+
+    it("another manager's read is not waited for", async () => {
+        void NuGetManagerService.getAdvisories({ type: 'project', target: '/w/A.csproj' });
+        const waiting = settle(3000);
+        await vi.advanceTimersByTimeAsync(3000);
+        await waiting;
+        expect(settled).toBe(true);
+        finish();
     });
 });

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const env = {
     /** What `dotnet dev-certs` prints, or an error to fail with */
     output: '[]' as string | Error,
@@ -18,7 +19,7 @@ const env = {
     editorFolder: undefined as { name: string; uri: { fsPath: string } } | undefined,
 };
 
-jest.mock('child_process', () => ({
+vi.mock('child_process', () => ({
     execFile: (_file: string, args: string[], _options: unknown, callback: (error: Error | null, stdout: string) => void) => {
         env.execCalls.push(args);
         const done = () => env.output instanceof Error ? callback(env.output, '') : callback(null, env.output);
@@ -30,7 +31,7 @@ jest.mock('child_process', () => ({
     },
 }));
 
-jest.mock('vscode', () => ({
+vi.mock('vscode', () => ({
     workspace: {
         getConfiguration: () => ({ get: () => env.setting }),
         get workspaceFolders() { return env.folders; },
@@ -47,7 +48,7 @@ jest.mock('vscode', () => ({
         },
         onDidCloseTerminal: (listener: (terminal: any) => void) => { env.closeListeners.push(listener); return { dispose: () => undefined }; },
     },
-}), { virtual: true });
+}));
 
 const cert = (trust: string) => JSON.stringify([{
     IsHttpsDevelopmentCertificate: true, TrustLevel: trust,
@@ -58,22 +59,22 @@ const http = { applicationUrl: 'http://localhost:5181' };
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0)); // deliberate: drains the promise chain of fully mocked calls (no timer, no I/O): one macrotask is enough, on any machine
 
 /** A fresh module state per test: the check is once per session, kept in the module */
-function load() {
-    jest.resetModules();
-    return require('../../../../../services/debug/devCert/devCertCheck') as typeof import('../../../../../services/debug/devCert/devCertCheck');
+async function load() {
+    vi.resetModules();
+    return (await import('../../../../../services/debug/devCert/devCertCheck'));
 }
 
 describe('devCertCheck', () => {
     let mod: typeof import('../../../../../services/debug/devCert/devCertCheck');
-    const context = () => ({
+    const context = () => (({
         globalState: { get: () => env.dismissed, update: async (key: string, value: unknown) => { env.updates.push([key, value]); } },
-        subscriptions: [] as unknown[],
-    }) as any;
+        subscriptions: [] as unknown[]
+    }) as any);
 
-    beforeEach(() => {
+    beforeEach(async () => {
         Object.assign(env, { output: '[]', hold: undefined, execCalls: [], setting: true, dismissed: false, updates: [], warnings: [], infos: [],
             answer: undefined, buttons: [], terminals: [], closeListeners: [], folders: [], editorFolder: undefined });
-        mod = load();
+        mod = (await load());
         mod.initDevCertCheck(context());
     });
 
@@ -103,7 +104,7 @@ describe('devCertCheck', () => {
         await flush();
         expect(env.warnings).toEqual([]);
 
-        mod = load();
+        mod = (await load());
         mod.initDevCertCheck(context());
         env.output = cert('Partial');
         mod.checkDevCertificateBeforeStart([https]);
@@ -124,7 +125,7 @@ describe('devCertCheck', () => {
     });
 
     it('does nothing before the extension initialised it', async () => {
-        load().checkDevCertificateBeforeStart([https]);
+        (await load()).checkDevCertificateBeforeStart([https]);
         await flush();
         expect(env.execCalls).toEqual([]);
     });
@@ -188,7 +189,7 @@ describe('devCertCheck', () => {
         expect(env.updates).toEqual([['shinobi.devCert.dismissed', true]]);
 
         env.updates = [];
-        mod = load();
+        mod = (await load());
         mod.initDevCertCheck(context());
         env.answer = 'Not Now';
         mod.checkDevCertificateBeforeStart([https]);
@@ -203,7 +204,7 @@ describe('devCertCheck', () => {
             for (const [name, expected] of [['linux', true], ['win32', false]] as const) {
                 Object.defineProperty(process, 'platform', { value: name });
                 env.warnings = [];
-                mod = load();
+                mod = (await load());
                 mod.initDevCertCheck(context());
                 env.output = cert('None');
                 mod.checkDevCertificateBeforeStart([https]);
@@ -246,7 +247,9 @@ describe('devCertCheck', () => {
         const os = require('os') as typeof import('os');
         const path = require('path') as typeof import('path');
         let workspace: string;
-        const folder = () => ({ uri: { fsPath: workspace } }) as any;
+        const folder = () => (({
+            uri: { fsPath: workspace }
+        }) as any);
         const resolve = (config: Record<string, unknown>) =>
             new mod.DevCertDebugConfigurationProvider().resolveDebugConfiguration(folder(), config as any);
 
@@ -257,7 +260,7 @@ describe('devCertCheck', () => {
                 profiles: { http: { commandName: 'Project', ...http }, https: { commandName: 'Project', ...https } },
             }));
         });
-        afterEach(() => fs.rmSync(workspace, { recursive: true, force: true }));
+        afterEach(() => { fs.rmSync(workspace, { recursive: true, force: true }); });
 
         it('checks a launch with an https launch profile and returns the configuration unchanged', async () => {
             const config = { type: 'coreclr', request: 'launch', name: 'Startup', launchSettingsProfile: 'https', cwd: '${workspaceFolder}/src/Web' };

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as path from 'path';
 import { waitFor } from '@testing-library/react';
 import { UnloadedProjects } from '../../../../services/solution/unloadedProjects';
@@ -48,7 +49,7 @@ describe('UnloadedProjects with a solution filter open', () => {
     });
 
     it('changes several projects in one go, with one notification', async () => {
-        const changed = jest.fn();
+        const changed = vi.fn();
         const sub = UnloadedProjects.onDidChange(changed);
         await UnloadedProjects.setUnloadedMany(sln, [web, core], true);
         expect(UnloadedProjects.list(sln).sort()).toEqual([core, web].sort());

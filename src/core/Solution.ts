@@ -3,19 +3,15 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { SolutionFileParser } from '../parsers/solutionFileParser';
 import { SolutionFolderEditor, SolutionEditHost } from './solutionFolderEditor';
-import { renameProjectInSln, renameProjectInSlnx, retargetProjectReferences } from '../parsers/projectRename';
+import { retargetProjectReferences } from '../parsers/projectRename';
 import { SolutionFile, SolutionProject } from '../types/solution';
-import { ISolutionFileHandler, createSolutionFileHandler } from '../handlers';
-import { DebugConfigService } from '../services/debug/debugConfigService';
-import { StartupChoice } from '../services/debug/startupProfiles/startupChoice';
+import { ISolutionEditor, ISolutionFileHandler, createSolutionFileHandler } from '../handlers';
 import { configurationProjectsOf, readConfigurationModel } from '../services/build/configurationManager/configurationManager';
 import { ConfigurationModel } from '../services/build/configurationManager/model';
 import { BuildConfiguration } from '../services/build/buildConfiguration';
 import { Project } from './Project';
 import { logger } from './logger';
 import { globLiteral } from '../services/shared/globLiteral';
-import { SimpleDebounceManager } from '../services/shared/debounceManager';
-import { workspaceFolderOf } from '../services/solution/workspaceFolders';
 import { UnloadedProjects } from '../services/solution/unloadedProjects';
 import { pathKey } from '../services/project/items/projectItems';
 import { FrameworkChoice } from '../services/project/frameworkChoice';
@@ -24,9 +20,7 @@ import { FILE_GONE_MS } from './fileGone';
 import { SaveCancelledError } from './saveCancelled';
 import { dotnetSlnAdd } from '../services/solution/dotnetSlnAdd';
 import { keepSolutionTextStyle } from '../services/shared/keepSolutionTextStyle';
-import { dotnetSlnAddHandles, projectFileKind, slnProjectTypeGuid, slnxProjectType } from '../parsers/projectKind';
-import { SolutionFileEditor } from '../parsers/solutionFileEditor';
-import { SolutionXFileEditor } from '../parsers/solutionXFileEditor';
+import { dotnetSlnAddHandles, projectFileKind } from '../parsers/projectKind';
 import * as crypto from 'crypto';
 
 /** A reload that read the solution file empty or half written (#32) reads it again after this long when no further event comes */
@@ -46,16 +40,29 @@ export interface SolutionFileItem {
     relativePath: string;
 }
 
-/** Line ending used by the file, so line-based edits don't mix CRLF and LF */
-const eolOf = (content: string) => content.includes('\r\n') ? '\r\n' : '\n';
-
 const log = logger('Solution');
+
+/**
+ * Where the solution reads the startup project and the framework of the Startup configuration (launch.json): handed in by
+ * `SolutionService.setStartupReader` (wired in extension.ts to debug's `startupState`, which caches them and watches the files),
+ * so the model does not import debug. `onDidChange`: the startup state changed; the solution fires its own `onDidChange` then.
+ */
+export interface StartupReader {
+    project(): string | null;
+    framework(): string | null;
+    onDidChange?(listener: () => void): { dispose(): void };
+}
+
+/** No startup state: a solution nobody gave a reader (the tests) */
+const noStartup: StartupReader = { project: () => null, framework: () => null };
 
 export class Solution {
     private _disposables: vscode.Disposable[] = [];
     private _changeEmitter = new vscode.EventEmitter<void>();
-    private _fileWatcher?: vscode.FileSystemWatcher;
-    private _launchJsonWatcher?: vscode.FileSystemWatcher;
+    /** The solution file's watcher and its listeners: replaced together when the solution moves to another file (`retarget`) */
+    private _fileWatch: vscode.Disposable[] = [];
+    /** Per project: the forwarding of its events, released when the project is */
+    private _projectSubscriptions = new Map<string, vscode.Disposable[]>();
     private _solutionFile?: SolutionFile;
     private _solutionText = '';
     private _configurationModel?: ConfigurationModel;
@@ -66,13 +73,6 @@ export class Solution {
     private _fileTree: Record<string, SolutionFileTreeNode> = {}; // Solution files tree structure
     private _isInitialized = false;
     private _handler: ISolutionFileHandler;
-
-    // Cached startup project and framework from launch.json
-    private _cachedStartupProject: string | null = null;
-    private _cachedFramework: string | null = null;
-
-    // Debounce manager for launch.json changes
-    private _launchJsonDebouncer: SimpleDebounceManager;
 
     public readonly onDidChange = this._changeEmitter.event;
 
@@ -113,25 +113,14 @@ export class Solution {
     private _reloading: Promise<void> | undefined;
     private _reloadAgain = false;
     private _disposed = false;
+    private readonly _startupReader: StartupReader;
+    private _startupFrameworkRead = false;
 
-    constructor(private _solutionPath: string, options: { temporary?: boolean } = {}) {
+    constructor(private _solutionPath: string, options: { temporary?: boolean; startupReader?: StartupReader } = {}) {
         this._temporary = !!options.temporary;
+        this._startupReader = options.startupReader ?? noStartup;
         // Create the appropriate file handler based on file extension
         this._handler = createSolutionFileHandler(_solutionPath);
-        // Initialize debouncer for launch.json changes
-        this._launchJsonDebouncer = new SimpleDebounceManager(async () => {
-            log.debug('launch.json changed, refreshing startup project and framework cache...');
-
-            try {
-                await this.refreshLaunchJsonCache();
-
-                // Notify UI that solution has changed (this will trigger tree refresh)
-                log.debug('Firing solution change event to notify UI...');
-                this._changeEmitter.fire();
-            } catch (error) {
-                log.error('Error handling launch.json change:', error);
-            }
-        }, 100);
 
         this.ready = this.initialize();
         // Callers that need the outcome await `ready`; don't report an unhandled rejection meanwhile
@@ -141,13 +130,9 @@ export class Solution {
     /** What the folder editor needs of this solution */
     private editHost(): SolutionEditHost {
         return {
-            handler: () => this._handler,
             solutionFile: () => this._solutionFile,
             solutionPath: () => this._solutionPath,
-            isSlnx: () => this.isSlnx,
-            parse: () => this.parseSolutionFile(),
-            editSlnx: edit => this.editSlnx(edit),
-            editSlnLines: edit => this.editSlnLines(edit),
+            edit: change => this.edit(change),
             getSolutionItems: project => this.getSolutionItems(project),
         };
     }
@@ -182,7 +167,6 @@ export class Solution {
         this._solutionPath = solutionPath;
         this._temporary = false;
         this._handler = createSolutionFileHandler(solutionPath);
-        this._fileWatcher?.dispose();
         this.setupFileWatcher();
         await this.parseSolutionFile();
         this._shownConfigurationKey = this.configurationKey();
@@ -216,8 +200,16 @@ export class Solution {
             // Set up file watcher for the solution file
             this.setupFileWatcher();
 
-            // Set up file watcher for launch.json
-            this.setupLaunchJsonWatcher();
+            // The startup state (launch.json, tasks.json) is watched and cached by its owner (debug's startupState): what shows
+            // the solution hears of its changes through the solution's onDidChange
+            const startupChanges = this._startupReader.onDidChange?.(() => {
+                if (!this._disposed) {
+                    this._changeEmitter.fire();
+                }
+            });
+            if (startupChanges) {
+                this._disposables.push(startupChanges);
+            }
 
             // A reloaded project is read again (project file, MSBuild's items, open folders); the others return their cached list
             this._disposables.push(UnloadedProjects.onDidChange(() => this.evaluateProjects()));
@@ -232,8 +224,8 @@ export class Solution {
             // Initialize projects
             await this.initializeProjects();
 
-            // Load initial startup project and framework from launch.json
-            await this.refreshLaunchJsonCache();
+            // The framework of the Startup configuration counts from now on (the projects were set up without it, as before)
+            this._startupFrameworkRead = true;
 
             this._isInitialized = true;
             log.info(`Initialized solution: ${path.basename(this._solutionPath)}`);
@@ -244,72 +236,29 @@ export class Solution {
     }
 
     private setupFileWatcher(): void {
+        disposeAll(this._fileWatch);
         // Watch the solution file for changes: a pattern on its folder (its path as a string would be a glob, which a folder named
         // "App [old]" or "{copy}" never matches, and VS Code drops events outside the workspace for string patterns)
-        this._fileWatcher = vscode.workspace.createFileSystemWatcher(
+        const watcher = vscode.workspace.createFileSystemWatcher(
             new vscode.RelativePattern(vscode.Uri.file(path.dirname(this._solutionPath)), globLiteral(path.basename(this._solutionPath))));
 
         // A file replaced on disk (git checkout, `sed -i`, an editor's safe write) comes as a deletion followed by a creation
         // or a change (VS Code's watcher sometimes merges them into a change): each of those reloads the solution
-        this._fileWatcher.onDidCreate(this.handleSolutionFileChanged, this, this._disposables);
-        this._fileWatcher.onDidChange(this.handleSolutionFileChanged, this, this._disposables);
-        this._fileWatcher.onDidDelete(this.handleSolutionFileDeleted, this, this._disposables);
+        watcher.onDidCreate(this.handleSolutionFileChanged, this, this._fileWatch);
+        watcher.onDidChange(this.handleSolutionFileChanged, this, this._fileWatch);
+        watcher.onDidDelete(this.handleSolutionFileDeleted, this, this._fileWatch);
 
-        this._disposables.push(this._fileWatcher);
+        this._fileWatch.push(watcher);
     }
 
-    private setupLaunchJsonWatcher(): void {
-        // Get workspace folder to watch launch.json
-        const workspaceFolder = workspaceFolderOf(this._solutionPath);
-        if (!workspaceFolder) {
-            log.warn('No workspace folder found, cannot watch launch.json');
-            return;
+    /** A project leaves the solution (or the solution closes): it and the forwarding of its events are released */
+    private disposeProject(projectPath: string, project: Project): void {
+        const subscriptions = this._projectSubscriptions.get(projectPath);
+        if (subscriptions) {
+            disposeAll(subscriptions);
+            this._projectSubscriptions.delete(projectPath);
         }
-
-        // Watch the launch.json file for changes (a pattern on the folder, as for the solution file)
-        this._launchJsonWatcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(vscode.Uri.file(workspaceFolder.uri.fsPath), '.vscode/launch.json'));
-
-        this._launchJsonWatcher.onDidChange(this.handleLaunchJsonChanged, this, this._disposables);
-        this._launchJsonWatcher.onDidCreate(this.handleLaunchJsonChanged, this, this._disposables);
-        this._launchJsonWatcher.onDidDelete(this.handleLaunchJsonDeleted, this, this._disposables);
-
-        this._disposables.push(this._launchJsonWatcher);
-    }
-
-    private async handleLaunchJsonChanged(): Promise<void> {
-        log.debug('launch.json change detected, debouncing...');
-        this._launchJsonDebouncer.trigger();
-    }
-
-    private handleLaunchJsonDeleted(): void {
-        log.debug('launch.json deleted, clearing cache');
-        this._cachedStartupProject = null;
-        this._cachedFramework = null;
-
-        // Notify UI that solution has changed
-        this._changeEmitter.fire();
-    }
-
-    private async refreshLaunchJsonCache(): Promise<void> {
-        try {
-            log.debug('Calling DebugConfigService.getStartupProject()...');
-            const startupProject = DebugConfigService.getStartupProject();
-            log.debug(`DebugConfigService returned startup project: ${startupProject}`);
-
-            const framework = DebugConfigService.getActiveFramework();
-            log.debug(`DebugConfigService returned framework: ${framework}`);
-
-            this._cachedStartupProject = startupProject;
-            this._cachedFramework = framework;
-
-            log.debug(`Refreshed launch.json cache - startup project: ${startupProject}, framework: ${framework}`);
-            log.debug(`Cached startup project is now: ${this._cachedStartupProject}`);
-        } catch (error) {
-            log.error('Error refreshing launch.json cache:', error);
-            this._cachedStartupProject = null;
-            this._cachedFramework = null;
-        }
+        project.dispose();
     }
 
     /** Asks each project for its items again: those already evaluated for what they are asked now return their cached list */
@@ -432,7 +381,7 @@ export class Solution {
      * without its root does not parse), or no project at all while the solution has some (taken on the retry: every project removed)
      */
     private incompleteReason(text: string, file: SolutionFile): 'no header' | 'no projects' | undefined {
-        if (!this.isSlnx && !text.includes('Microsoft Visual Studio Solution File')) {
+        if (this._handler.missingHeader(text)) {
             return 'no header';
         }
         if (this._projects.size > 0 && !file.projects.some(project => SolutionFileParser.isProject(project))) {
@@ -562,7 +511,7 @@ export class Solution {
             if (keepExisting && wanted.get(projectPath) === project.name) {
                 continue;
             }
-            project.dispose();
+            this.disposeProject(projectPath, project);
             this._projects.delete(projectPath);
         }
 
@@ -578,20 +527,21 @@ export class Solution {
 
                 try {
                     const project = new Project(absolutePath, solutionProject, () => UnloadedProjects.isUnloaded(this._solutionPath, absolutePath),
-                        () => [...this._projects.keys()]);
+                        () => [...this._projects.keys()], () => this.getActiveFramework());
 
                     // Subscribe to project changes
-                    project.onDidChange(() => {
-                        log.debug(`Project ${project.name} changed, forwarding to solution`);
-                        this._changeEmitter.fire(); // Forward to solution listeners
-                    });
-                    project.onDidChangeFrameworks(() => this._projectFrameworksEmitter.fire(absolutePath));
+                    this._projectSubscriptions.set(absolutePath, [
+                        project.onDidChange(() => {
+                            log.debug(`Project ${project.name} changed, forwarding to solution`);
+                            this._changeEmitter.fire(); // Forward to solution listeners
+                        }),
+                        project.onDidChangeFrameworks(() => this._projectFrameworksEmitter.fire(absolutePath)),
+                    ]);
 
                     this._projects.set(absolutePath, project);
 
-                    // Wait for project initialization
-                    const projectInitPromise = this.waitForProjectInitialization(project, solutionProject.name);
-                    projectPromises.push(projectInitPromise);
+                    // Its `ready` settles when its initialization ended (never rejects)
+                    projectPromises.push(project.ready);
                 } catch (error) {
                     log.error(`Failed to initialize project ${solutionProject.name}:`, error);
                 }
@@ -603,23 +553,6 @@ export class Solution {
         log.debug(`All ${projectPromises.length} projects initialized`);
         // The unloaded projects and an open filter's session follow the solution's projects
         UnloadedProjects.syncProjects(this._solutionPath, [...this._projects.keys()], this._isInitialized);
-    }
-
-    /**
-     * Waits for a project to finish initializing
-     */
-    private async waitForProjectInitialization(project: Project, projectName: string): Promise<void> {
-        let retries = 0;
-        while (!project.isInitialized && retries < 50) { // Wait up to 5 seconds
-            await new Promise(resolve => setTimeout(resolve, 100));
-            retries++;
-        }
-
-        if (project.isInitialized) {
-            log.debug(`Project ${projectName} initialized successfully`);
-        } else {
-            log.warn(`Project ${projectName} initialization timed out`);
-        }
     }
 
     /** The length of `dir` when `target` is `dir` or inside it (compared whole path segments, case-insensitive where the file system is), else undefined */
@@ -708,15 +641,22 @@ export class Solution {
         return SolutionFileParser.isDotNetProject(project);
     }
 
-    private get isSlnx(): boolean {
-        return this._handler.fileType === '.slnx';
+    /** The solution file's format, for the configuration code */
+    private get format(): 'sln' | 'slnx' {
+        return this._handler.fileType === '.slnx' ? 'slnx' : 'sln';
     }
 
     /**
-     * Applies a text edit to the .slnx file and re-parses it
+     * Changes the solution file with one of its format's edits (`ISolutionEditor`): reads its text, writes what `change` returns and
+     * re-parses it, one edit at a time. `file` is the model of the last parse, for edits that need the folders' hierarchy.
      */
-    private async editSlnx(edit: (content: string) => string): Promise<void> {
-        await this.editSolutionText(edit);
+    private async edit(change: (content: string, file: SolutionFile, editor: ISolutionEditor) => string): Promise<void> {
+        await this.ensureSaved();
+        await this.queueEdit(async () => {
+            const content = await this._handler.read();
+            await this._handler.write(change(content, this._solutionFile ?? emptySolutionFile, this._handler.editor));
+            await this.parseSolutionFile();
+        });
     }
 
     /**
@@ -726,7 +666,7 @@ export class Solution {
         await this.ensureSaved();
         await this.queueEdit(async () => {
             const content = await this._handler.read();
-            await this._handler.write(edit(content, this.isSlnx ? 'slnx' : 'sln'));
+            await this._handler.write(edit(content, this.format));
             await this.parseSolutionFile();
         });
     }
@@ -751,18 +691,8 @@ export class Solution {
      * The solution's configurations, platforms and project mappings, read from the text of the last parse
      */
     get configurationModel(): ConfigurationModel {
-        this._configurationModel ??= readConfigurationModel(this.isSlnx ? 'slnx' : 'sln', this._solutionText, this.configurationProjects);
+        this._configurationModel ??= readConfigurationModel(this.format, this._solutionText, this.configurationProjects);
         return this._configurationModel;
-    }
-
-    /** Reads the .sln, applies a line edit, writes it with the file's line endings and re-parses */
-    private async editSlnLines(edit: (lines: string[]) => string[]): Promise<void> {
-        await this.ensureSaved();
-        await this.queueEdit(async () => {
-            const content = await this._handler.read();
-            await this._handler.write(edit(content.split(/\r?\n/)).join(eolOf(content)));
-            await this.parseSolutionFile();
-        });
     }
 
     /**
@@ -825,29 +755,13 @@ export class Solution {
     private async writeProjectEntry(projectPath: string, solutionFolderPath?: string): Promise<void> {
         const solutionDir = path.dirname(this._solutionPath);
         const relativePath = path.relative(solutionDir, projectPath).split(path.sep).join('/');
-        const segments = solutionFolderPath ? solutionFolderPath.split(/[\\/]/).filter(Boolean) : [];
-        if (this.isSlnx) {
-            await this.editSlnx(content => SolutionXFileEditor.addProject(content, segments, relativePath, slnxProjectType(projectPath)));
-            return;
-        }
-        const parentGuid = solutionFolderPath
-            ? this.getSolutionFolders().find(folder => this.getSolutionFolderPath(folder.guid) === segments.join('/'))?.guid
-            : undefined;
-        if (solutionFolderPath && !parentGuid) {
-            throw new Error(t('Solution folder \'{0}\' not found.', solutionFolderPath));
-        }
         const xml = await fs.promises.readFile(projectPath, 'utf8').catch(() => '');
         const ownGuid = /<ProjectGuid>\s*\{?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\}?\s*<\/ProjectGuid>/i.exec(xml)?.[1];
         // A copied project keeps the GUID of its original: that one is taken, it gets a new one
         const taken = (guid: string) => (this._solutionFile?.projects ?? []).some(project => project.guid.toUpperCase() === guid);
         const own = ownGuid && `{${ownGuid.toUpperCase()}}`;
         const guid = own && !taken(own) ? own : `{${crypto.randomUUID().toUpperCase()}}`;
-        await this.editSlnLines(lines => SolutionFileEditor.addProjectEntry(lines, {
-            typeGuid: slnProjectTypeGuid(projectPath),
-            name: path.basename(projectPath, path.extname(projectPath)),
-            relativePath,
-            guid,
-        }, parentGuid));
+        await this.edit((content, file, editor) => editor.addProject(content, file, { projectPath, relativePath, guid, folderPath: solutionFolderPath }));
     }
 
     /**
@@ -878,9 +792,7 @@ export class Solution {
         try {
             await this.queueEdit(async () => {
                 const content = await this._handler.read();
-                await this._handler.write(this.isSlnx
-                    ? renameProjectInSlnx(content, relative(projectPath), relative(newPath))
-                    : renameProjectInSln(content, relative(projectPath), relative(newPath), name));
+                await this._handler.write(this._handler.editor.renameProject(content, relative(projectPath), relative(newPath), name));
                 solutionBefore = content;
             });
 
@@ -932,11 +844,7 @@ export class Solution {
             if (!entry) {
                 throw new Error(t('{0} is not in the solution', path.basename(projectPath)));
             }
-            if (this.isSlnx) {
-                await this.editSlnx(content => SolutionXFileEditor.removeProject(content, entry.path));
-            } else {
-                await this.editSlnLines(lines => SolutionFileEditor.removeProject(lines, entry.guid));
-            }
+            await this.edit((content, _file, editor) => editor.removeProject(content, entry));
 
             log.debug(`Successfully removed project from solution: ${projectPath}`);
 
@@ -1006,12 +914,9 @@ export class Solution {
         this.cancelGoneTimer();
         this.cancelIncompleteTimer();
 
-        // Dispose debounce manager
-        this._launchJsonDebouncer.dispose();
-
         // Dispose all projects
-        for (const project of this._projects.values()) {
-            project.dispose();
+        for (const [projectPath, project] of this._projects) {
+            this.disposeProject(projectPath, project);
         }
         this._projects.clear();
 
@@ -1023,10 +928,8 @@ export class Solution {
         this._closeEmitter.dispose();
 
         // Dispose file watcher and other disposables
-        for (const disposable of this._disposables) {
-            disposable.dispose();
-        }
-        this._disposables = [];
+        disposeAll(this._fileWatch);
+        disposeAll(this._disposables);
 
         this._isInitialized = false;
     }
@@ -1034,69 +937,23 @@ export class Solution {
     /**
      * Sets the startup project for the solution
      */
-    /** `askForProfile`: pick the launch profile when the project has several (Set as Startup Project); otherwise `launchProfile` or the configured one */
-    async setStartupProject(projectPath: string, askForProfile = true, launchProfile?: string): Promise<void> {
-        try {
-            // Normalize the path for comparison (handle both absolute and relative paths)
-            const solutionDir = path.dirname(this._solutionPath);
-            const normalizedProjectPath = path.isAbsolute(projectPath)
-                ? path.relative(solutionDir, projectPath)
-                : projectPath;
-
-            // Find the project by normalized path
-            const project = this._solutionFile?.projects.find(p => {
-                // Normalize solution file path for comparison (handle different path separators)
-                const normalizedSolutionPath = p.path.replace(/\\/g, '/');
-                const normalizedInputPath = normalizedProjectPath.replace(/\\/g, '/');
-                return normalizedSolutionPath === normalizedInputPath;
-            });
-
-            if (!project) {
-                log.error(`Project not found. Looking for: ${normalizedProjectPath}`);
-                log.error(`Available projects:`, this._solutionFile?.projects.map(p => p.path));
-                throw new Error(`Project not found: ${projectPath}`);
-            }
-
-            // Update launch.json with the new startup project (this is now the source of truth)
-            log.debug(`About to update launch.json with startup project: ${projectPath}`);
-            if (await DebugConfigService.updateStartupConfiguration(projectPath, undefined, askForProfile, launchProfile)) {
-                // Like Visual Studio, a single startup project replaces a multi-project startup profile
-                await StartupChoice.chooseSingle(this.solutionPath);
-            }
-            log.debug(`Finished updating launch.json`);
-
-            // Note: No need to emit change event here - the launch.json file watcher will handle UI updates
-
-            log.debug(`Set startup project: ${projectPath} (${project.guid})`);
-        } catch (error) {
-            log.error('Error setting startup project:', error);
-            throw error;
-        }
+    /** The solution file's entry for a project, by its absolute path or its path relative to the solution (Set as Startup Project) */
+    findSolutionProject(projectPath: string): SolutionProject | undefined {
+        // Normalize the path for comparison (handle both absolute and relative paths)
+        const solutionDir = path.dirname(this._solutionPath);
+        const normalizedProjectPath = (path.isAbsolute(projectPath) ? path.relative(solutionDir, projectPath) : projectPath).replace(/\\/g, '/');
+        // Normalize solution file path for comparison (handle different path separators)
+        return this._solutionFile?.projects.find(p => p.path.replace(/\\/g, '/') === normalizedProjectPath);
     }
 
-    /**
-     * Gets the current startup project from cache, refreshing if needed
-     */
+    /** The startup project, from the startup reader (which caches it) */
     getStartupProject(): string | null {
-        log.debug(`getStartupProject() called, cached value: ${this._cachedStartupProject}`);
-
-        // Check if we need to refresh the cache synchronously
-        const freshStartupProject = DebugConfigService.getStartupProject();
-        if (freshStartupProject !== this._cachedStartupProject) {
-            log.debug(`Cache is stale (${this._cachedStartupProject} vs ${freshStartupProject}), updating...`);
-            this._cachedStartupProject = freshStartupProject;
-        }
-
-        log.debug(`getStartupProject() returning: ${this._cachedStartupProject}`);
-        return this._cachedStartupProject;
+        return this._startupReader.project();
     }
 
-    /**
-     * Gets the current active framework from cache
-     */
+    /** The framework F5 runs: the solution-wide choice of Select Framework, else the Startup configuration's once the solution is loaded */
     getActiveFramework(): string | null {
-        // The solution-wide choice of Select Framework; else the framework of the Startup configuration
-        return FrameworkChoice.get(this._solutionPath) ?? this._cachedFramework;
+        return FrameworkChoice.get(this._solutionPath) ?? (this._startupFrameworkRead ? this._startupReader.framework() : null);
     }
 
     /**
@@ -1112,5 +969,15 @@ export class Solution {
 
         await Promise.all(refreshPromises);
         log.debug('All project file trees refreshed');
+    }
+}
+
+/** The model an edit gets before the solution file was ever parsed */
+const emptySolutionFile: SolutionFile = { formatVersion: '', projects: [], globalSections: [], nestedProjects: [] };
+
+/** Disposes each and empties the list (it can be filled again) */
+function disposeAll(disposables: vscode.Disposable[]): void {
+    for (const disposable of disposables.splice(0)) {
+        disposable.dispose();
     }
 }

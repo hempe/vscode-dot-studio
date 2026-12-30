@@ -1,0 +1,11 @@
+{
+  "tabs-follow-solution:Configuration Manager opens on Contoso (Shop.Web in the grid)": "step:S-tree-solutions.1/configuration-manager-on-contoso",
+  "tabs-follow-solution:Configure Startup Projects opens": "step:S-tree-solutions.1/startup-projects-open",
+  "tabs-follow-solution:and shows the startup choices": "step:S-tree-solutions.1/startup-choices",
+  "tabs-follow-solution:Open Solution switched the Solution Explorer to Other": "step:S-tree-solutions.2/switched-to-other",
+  "tabs-follow-solution:after Open Solution the Configuration Manager grid lists only Other's project": "step:S-tree-solutions.2/grid-lists-only-other",
+  "tabs-follow-solution:and the startup projects tab no longer lists Contoso's projects": "step:S-tree-solutions.2/startup-no-contoso-projects",
+  "tabs-follow-solution:the list shows Other's configurations (Debug, Release)": "step:S-tree-solutions.3/lists-other-configurations",
+  "tabs-follow-solution:an edit of Contoso.slnx does not reach the tab (OldOne is not listed)": "step:S-tree-solutions.3/contoso-edit-does-not",
+  "tabs-follow-solution:an edit of Other.slnx shows in the tab (NewOne is listed)": "step:S-tree-solutions.3/other-edit-shows"
+}

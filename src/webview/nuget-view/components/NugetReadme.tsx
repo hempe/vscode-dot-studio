@@ -86,7 +86,9 @@ export default function NugetReadme({ packageId, version, readmeUrl }: NugetRead
             padding: '16px',
             fontSize: '13px',
             lineHeight: '1.5',
-            color: 'var(--vscode-foreground)'
+            color: 'var(--vscode-foreground)',
+            // Whatever the README does with its styles, it is drawn inside this box (it cannot cover the buttons)
+            contain: 'paint'
         }}>
             <Markdown
                 options={{

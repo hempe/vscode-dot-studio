@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../../../webview/refactor-view/App';
 import { ExtractInterfaceForm, ExtractPartialForm, RefactorForm, RefactorRequest } from '../../../../types/refactoring';
+import { refactorRequests, RefactorMessage } from '../../../../types/refactoring';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const form: ExtractInterfaceForm = {
     kind: 'extractInterface',
@@ -116,4 +118,16 @@ describe('refactoring form: the colour theme changes while it is open', () => {
         expect(method.style.color).toBe('rgb(121, 94, 38)');
         expect(screen.getByLabelText('Interface name')).toHaveValue('IBasket');
     });
+});
+
+describe('the contract with RefactoringPanel', () => {
+    requestContract(refactorRequests, {
+        ready: { type: 'ready' },
+        submit: { type: 'submit', choice: { kind: 'extractInterface', interfaceName: 'IOrders', memberIds: ['m1'], newFile: true } },
+        cancel: { type: 'cancel' },
+    });
+    pageContract<RefactorMessage>({
+        form: { type: 'form', title: 'Extract Interface', form: partial, palette: { keyword: '#569cd6' } },
+        palette: { type: 'palette', palette: { keyword: '#0000ff' } },
+    }, () => { setup(); });
 });

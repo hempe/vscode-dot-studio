@@ -1,5 +1,7 @@
 // Debug Test (VSTest): the test host may only run once the breakpoints are set, not as soon as the attach is answered
 // (check-multi-target-tests on Windows ran past its breakpoint in 2 of 5 runs, 51485340842)
+import { describe, expect, it, vi } from "vitest";
+
 import { attachAndWaitForBreakpoints, type AttachDebugApi } from '../../../../services/testing/attachReady';
 
 type Tracker = { onDidSendMessage?: (m: unknown) => void; onExit?: () => void };
@@ -50,14 +52,14 @@ describe('attachAndWaitForBreakpoints', () => {
     });
 
     it('goes on after the time limit (a debugger without configurationDone)', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const debug = fakeDebug();
             const result = attachAndWaitForBreakpoints(debug.api, undefined, { type: 'coreclr', request: 'attach', name: 'x' }, 1000);
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(await result).toBe(true);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 

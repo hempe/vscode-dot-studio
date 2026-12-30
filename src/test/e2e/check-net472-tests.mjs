@@ -93,7 +93,10 @@ for (const [path, text] of Object.entries(files)) {
 }
 execSync('dotnet restore Fx.slnx', { cwd: folder, stdio: 'ignore' });
 
-const { app, win } = await launch({ work, folder }, { csharp: true, args: ['--password-store=basic'] });
+// Windows: only Microsoft's C# extension (its clr debugger), as in chain/side/netfx.mjs. With both (CI links the Open VSX one too when
+// another check of the job needs it) each registers the clr type and whichever activates first gets it: under the Open VSX one's
+// netcoredbg, which debugs .NET (Core) only, Debug Test ran Fx2Adds in 31 ms without stopping (Windows CI run 52580225804)
+const { app, win } = await launch({ work, folder }, { csharp: true, ...(windows ? { microsoftOnly: true } : {}), args: ['--password-store=basic'] });
 try {
     await settle(win, await openSolutionExplorer(win));
     const testingTab = win.locator('.activitybar [role=tab]:has(a[aria-label^="Testing"])');

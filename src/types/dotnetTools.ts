@@ -1,4 +1,5 @@
 import type { NuGetPackage } from './nuget';
+import { MessageSchema, is } from './messageSchema';
 
 /** Messages of the Manage .NET Tools tab (`webview/nuget-view/ToolsApp.tsx` ⇄ `providers/DotnetToolsPanel.ts`) */
 
@@ -47,3 +48,18 @@ export type DotnetToolsMessage =
     | { readonly type: 'commands'; readonly id: string; readonly version: string; readonly commands: string[] }
     | { readonly type: 'busy'; readonly busy: boolean }
     | { readonly type: 'error'; readonly message: string };
+
+const toolScope = is.literal('local', 'global');
+
+/** The tab's requests as `DotnetToolsPanel` checks them where they arrive (see messageSchema.ts) */
+export const dotnetToolsRequests: MessageSchema<DotnetToolsRequest> = {
+    ready: {},
+    refresh: {},
+    search: { query: is.string, source: is.string, requestId: is.number },
+    install: { id: is.string, version: is.optional(is.string), scope: toolScope },
+    update: { id: is.string, version: is.optional(is.string), scope: toolScope, from: is.string },
+    uninstall: { id: is.string, scope: toolScope },
+    restore: {},
+    commands: { id: is.string, version: is.string, source: is.optional(is.string) },
+    openManifest: { path: is.string },
+};

@@ -1,12 +1,25 @@
 # Credits: features from other Solution Explorers
 
-Shinobi brings the good ideas of other MIT-licensed Solution Explorers for VS Code into one extension, in Visual Studio's way where Visual Studio has one, and tested like the rest (unit tests, integration tests with the real `dotnet`, automated checks in the real VS Code). This page lists what we took or are taking from each project, and its state. Most entries are ideas built our own way; where code was copied, the entry says so, the file names its source, and its MIT notice is in `THIRD_PARTY_NOTICES.txt` (that covers the copied code only).
+Shinobi brings the good ideas of other MIT-licensed Solution Explorers for VS Code into one extension, in Visual Studio's way where Visual Studio has one. They are tested like the rest (unit tests, integration tests with the real `dotnet`, automated checks in the real VS Code).
 
-States: **Done** (with the release it came in) · **Planned** · **On request** (built when someone asks for it) · **Not planned** (with the reason).
+This page lists what we took or are taking from each project, and its state.
+
+Most entries are ideas built our own way. Where code was copied, the entry says so, the file names its source, and its MIT notice is in `THIRD_PARTY_NOTICES.txt` (that covers the copied code only).
+
+The licences of everything the package contains: [Privacy and licences](privacy.md#licences).
+
+States:
+
+- **Done** (with the release it came in)
+- **Planned**
+- **On request** (built when someone asks for it)
+- **Not planned** (with the reason)
 
 ## C# Solution Explorer (jomblebee)
 
-[Jomblebee/csharp-solution-explorer](https://github.com/Jomblebee/csharp-solution-explorer), MIT. Its Solution Explorer, Dependencies, NuGet manager, tests view, item templates, project commands, startup project and file nesting were already part of Shinobi.
+[Jomblebee/csharp-solution-explorer](https://github.com/Jomblebee/csharp-solution-explorer), MIT.
+
+Its Solution Explorer, Dependencies, NuGet manager, tests view, item templates, project commands, startup project and file nesting were already part of Shinobi.
 
 | Feature | State | Ours |
 |---|---|---|
@@ -29,7 +42,9 @@ States: **Done** (with the release it came in) · **Planned** · **On request** 
 
 ## vscode-solution-explorer (Fernando Escolar)
 
-[fernandoescolar/vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer), MIT, the Solution Explorer many VS Code users started with. Most of what it does was already part of Shinobi: opening and finding solutions, the tree, file and folder commands, solution folders and items, projects, references, packages, the NuGet sources, build, run, test, pack and publish, Sync Namespaces, file nesting, drag and drop, the startup project. Project files are edited in place, keeping their formatting.
+[fernandoescolar/vscode-solution-explorer](https://github.com/fernandoescolar/vscode-solution-explorer), MIT, the Solution Explorer many VS Code users started with.
+
+Most of what it does was already part of Shinobi: opening and finding solutions, the tree, file and folder commands, solution folders and items, projects, references, packages, the NuGet sources, build, run, test, pack and publish, Sync Namespaces, file nesting, drag and drop, the startup project. Project files are edited in place, keeping their formatting.
 
 | Feature | State | Ours |
 |---|---|---|
@@ -66,5 +81,8 @@ Checked 2026-12-04, ideas only (no code taken):
 | Feature | From | State | Ours |
 |---|---|---|---|
 | Entity Framework: Generate SQL Script..., Update Database to Migration... | [DotNav](https://github.com/nguyentuan0307/DotNav) (MIT) | Done, 1.3.0 | [Entity Framework](entity-framework.md) |
-| Entity Framework: List Migrations, Bundle Migrations, Optimize DbContext | DotNav | On request | [Roadmap](roadmap.md#on-request) |
+| Entity Framework: List Migrations, Bundle Migrations, Optimize DbContext | DotNav | Done, 1.5.0 | [Entity Framework](entity-framework.md) |
 | Projects outside the opened folder as workspace folders | [VS Solution Explorer](https://github.com/Andrea-Bruno/vs-solution-explorer) (MIT, a fork of C# Solution Explorer) | On request | [Roadmap](roadmap.md#on-request) |
+| NuGet manager: Update Patch / Update Minor / Update All, each update marked with its size | [lazydotnet](https://github.com/ckob/lazydotnet) (MIT) | Done, 1.9.0 | [NuGet](nuget.md#updates-by-size) |
+| NuGet manager: fix a vulnerable transitive package by updating the package that brings it | [SharpLsp](https://github.com/Nimblesite/SharpLsp) (MIT) | Done, 1.9.0 | [NuGet](nuget.md#fixing-a-vulnerable-transitive-package) |
+| Move a package many projects reference into `Directory.Build.props` | [SharpLsp](https://github.com/Nimblesite/SharpLsp) (MIT) | Done, 1.9.0 | [NuGet](nuget.md#move-shared-packages-to-directorybuildprops) |

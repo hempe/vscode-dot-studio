@@ -5,6 +5,7 @@ import { SolutionFile } from '../types/solution';
 import { SolutionFileParser } from '../parsers/solutionFileParser';
 import { logger } from '../core/logger';
 import { sln } from '../core/utils';
+import { slnEditor } from './SlnEditor';
 
 const log = logger('SolutionFileHandler');
 
@@ -13,6 +14,7 @@ const log = logger('SolutionFileHandler');
  */
 export class SolutionFileHandler implements ISolutionFileHandler {
     public readonly fileType = '.sln' as const;
+    public readonly editor = slnEditor;
 
     constructor(public readonly filePath: string) {
         if (sln(filePath) !== '.sln') {
@@ -52,5 +54,9 @@ export class SolutionFileHandler implements ISolutionFileHandler {
             log.error(`Error parsing solution file: ${this.filePath}`, error);
             throw error;
         }
+    }
+
+    missingHeader(content: string): boolean {
+        return !content.includes('Microsoft Visual Studio Solution File');
     }
 }

@@ -7,6 +7,7 @@ import { ProjectActionCmd } from '../../../types/commands/project-action';
 import { NodeIdString } from '../../../types/nodeId';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../build/dotnetTaskProvider';
 import { runTask } from '../../build/runTask';
+import { runBuildTask } from '../../build/upToDate/fastUpToDate';
 import { multiDeleteQuestion } from '../../project/items/linkedItems';
 import { clipboard, projectsLinking, solutionClipboard } from './fileActions';
 import { removeDependencyFromCsproj } from './referenceActions';
@@ -112,7 +113,9 @@ export async function handleMultiAction(action: ProjectActionCmd['action'], node
             case 'clean':
                 // One after the other, like Visual Studio's Build Selection
                 for (const node of nodes) {
-                    const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action, target: node.path }));
+                    const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action, target: node.path });
+                    // Build skips a project that is up to date (fast up-to-date check, #162)
+                    const exitCode = await (action === 'build' ? runBuildTask(task) : runTask(task));
                     if (exitCode !== 0) {
                         break;
                     }

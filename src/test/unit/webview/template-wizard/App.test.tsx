@@ -1,6 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { App, initialValues } from '../../../../webview/template-wizard/App';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { App, initialValues, templateLanguages } from '../../../../webview/template-wizard/App';
 import { WizardInit, WizardMessage, WizardRequest, WizardTemplate } from '../../../../types/templateWizard';
+import { wizardRequests } from '../../../../types/templateWizard';
+import { pageContract, requestContract } from '../../helpers/contractTest';
 
 const webapi: WizardTemplate = {
     id: 'Microsoft.Web.WebApi.CSharp.10.0', name: 'ASP.NET Core Web API', shortName: 'webapi', language: 'C#',
@@ -91,6 +93,66 @@ describe('template wizard', () => {
     });
 });
 
+describe('languages, as Visual Studio\'s language filter (#195)', () => {
+    const variant = (template: WizardTemplate, language: string, id: string): WizardTemplate => ({ ...template, id, language, recent: false });
+    const consoleCs: WizardTemplate = {
+        id: 'Microsoft.Common.Console.CSharp.10.0', name: 'Console App', shortName: 'console', language: 'C#',
+        description: 'A console app', tags: ['Common', 'Console'], defaultName: 'ConsoleApp1', needsName: true, options: [],
+    };
+    const blank: WizardTemplate = { id: 'Microsoft.Standard.QuickStarts.Solution', name: 'Solution File', tags: ['Solution'], description: '', defaultName: 'Solution1', needsName: false, options: [] };
+    const templates = [
+        blank, consoleCs, variant(consoleCs, 'F#', 'Microsoft.Common.Console.FSharp.10.0'), variant(consoleCs, 'VB', 'Microsoft.Common.Console.VisualBasic.10.0'),
+        { ...classlib, recent: false }, variant(classlib, 'VB', 'Microsoft.Common.Library.VisualBasic.10.0'),
+    ];
+    const rows = () => within(screen.getByRole('listbox', { name: 'Templates' })).getAllByRole('option').map(o => o.textContent);
+    const pickLanguage = (label: string) => {
+        fireEvent.click(screen.getByRole('combobox', { name: 'Language' }));
+        fireEvent.click(within(screen.getByRole('listbox', { name: 'Language' })).getByText(label));
+    };
+
+    it('starts with the language used last and lists that language\'s templates (and those without a language)', () => {
+        renderWizard({ ...projectInit, templates, language: 'VB' });
+        expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('Visual Basic');
+        expect(rows()).toEqual(['Solution FileSolution', 'Console AppVisual Basic · Common, Console', 'Class LibraryVisual Basic · Common, Library']);
+    });
+
+    it('offers All languages and C#, F#, Visual Basic in Visual Studio\'s order; each language\'s template is its own entry', () => {
+        renderWizard({ ...projectInit, templates, language: 'C#' });
+        fireEvent.click(screen.getByRole('combobox', { name: 'Language' }));
+        expect(within(screen.getByRole('listbox', { name: 'Language' })).getAllByRole('option').map(o => o.textContent))
+            .toEqual(['All languages', 'C#', 'F#', 'Visual Basic']);
+        fireEvent.click(within(screen.getByRole('listbox', { name: 'Language' })).getByText('All languages'));
+        expect(rows().filter(row => row?.startsWith('Console App'))).toEqual([
+            'Console AppC# · Common, Console', 'Console AppF# · Common, Console', 'Console AppVisual Basic · Common, Console',
+        ]);
+    });
+
+    it('creates the template of the chosen language and sends the filter to remember', () => {
+        const { sent } = renderWizard({ ...projectInit, templates, language: 'C#' });
+        pickLanguage('F#');
+        expect(rows()).toEqual(['Solution FileSolution', 'Console AppF# · Common, Console']);
+        fireEvent.doubleClick(screen.getByText('Console App'));
+        fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Tool' } });
+        fireEvent.click(screen.getByText('Create'));
+        expect(sent[sent.length - 1]).toMatchObject({ type: 'create', templateId: 'Microsoft.Common.Console.FSharp.10.0', name: 'Tool', language: 'F#' });
+    });
+
+    it('shows all languages when the one used last has no templates, and no filter for one language or for items', () => {
+        renderWizard({ ...projectInit, templates, language: 'Q#' });
+        expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('All languages');
+        cleanup();
+        renderWizard(projectInit);
+        expect(screen.queryByRole('button', { name: 'Language' })).toBeNull();
+        cleanup();
+        renderWizard({ kind: 'item', title: 'Add New Item', templates, location: '/p', preferredValues: {}, language: 'C#' });
+        expect(screen.queryByRole('button', { name: 'Language' })).toBeNull();
+    });
+
+    it('lists the languages C# first, then F# and Visual Basic, then others', () => {
+        expect(templateLanguages([variant(consoleCs, 'VB', 'a'), variant(consoleCs, 'Q#', 'b'), consoleCs, blank, variant(consoleCs, 'F#', 'c')])).toEqual(['C#', 'F#', 'VB', 'Q#']);
+    });
+});
+
 describe('initialValues', () => {
     it('prefers wizard values the option allows, else the defaults', () => {
         expect(initialValues(webapi, { framework: 'net8.0' })).toEqual({ framework: 'net8.0', 'use-controllers': false, 'client-id': '1111' });
@@ -130,3 +192,17 @@ describe('initialValues', () => {
     });
 });
 
+describe('the contract with TemplateWizardPanel', () => {
+    requestContract(wizardRequests, {
+        ready: { type: 'ready' },
+        create: { type: 'create', templateId: 'classlib', name: 'Lib', location: 'src', values: { framework: 'net8.0', 'use-program-main': true }, solutionName: 'App', sameDirectory: false },
+        browseFolder: { type: 'browseFolder', current: 'src' },
+        cancel: { type: 'cancel' },
+    });
+    pageContract<WizardMessage>({
+        init: { type: 'init', payload: projectInit },
+        busy: { type: 'busy', busy: true },
+        folderPicked: { type: 'folderPicked', path: '/repo/src' },
+        error: { type: 'error', message: 'dotnet new failed.' },
+    }, () => { renderWizard(projectInit); });
+});

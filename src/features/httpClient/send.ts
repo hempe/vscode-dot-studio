@@ -1,5 +1,5 @@
 // Sends a resolved request with Node's http/https, as Visual Studio's HttpClient does: redirects followed (a 301/302 after a POST and
-// a 303 become a GET), a compressed body unpacked, the headers in the case the server wrote them. A localhost URL accepts the
+// a 303 become a GET), a compressed body unpacked (64 MB of it at most), the headers in the case the server wrote them. A localhost URL accepts the
 // ASP.NET Core development certificate also where Node does not trust it (Linux: Node has its own certificate list).
 import * as http from 'http';
 import * as https from 'https';
@@ -23,16 +23,22 @@ export interface HttpResponse {
     elapsedMs: number;
     /** The URL that answered (after redirects) */
     url: string;
+    /** The body was larger than the limit (as it came or unpacked) and holds only its start */
+    cut?: boolean;
 }
 
 export interface SendOptions {
     timeoutMs?: number;
     signal?: AbortSignal;
+    /** The most bytes of a body kept, as it came and unpacked (default MAX_RESPONSE_BYTES) */
+    maxBodyBytes?: number;
 }
 
 /** HttpClient's default */
 const DEFAULT_TIMEOUT_MS = 100_000;
 const MAX_REDIRECTS = 50;
+/** The most bytes of a response body kept: a few KB of gzip can unpack to gigabytes */
+export const MAX_RESPONSE_BYTES = 64 * 1024 * 1024;
 
 export const isLocalhost = (host: string) => /^(localhost|127(\.\d+){3}|\[::1\]|::1)$/i.test(host);
 
@@ -109,30 +115,52 @@ function once(request: OutgoingRequest, options: SendOptions): Promise<Omit<Http
             signal: options.signal,
             ...(url.protocol === 'https:' && isLocalhost(url.hostname) ? { rejectUnauthorized: false } : {}),
         }, incoming => {
+            const maxBytes = options.maxBodyBytes ?? MAX_RESPONSE_BYTES;
             const chunks: Buffer[] = [];
-            incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
-            incoming.on('error', reject);
-            incoming.on('end', () => {
+            let size = 0;
+            let cut = false;
+            let finished = false;
+            const finish = () => {
+                if (finished) {
+                    return;
+                }
+                finished = true;
                 const raw = incoming.rawHeaders;
                 const responseHeaders: HttpHeader[] = [];
                 for (let i = 0; i + 1 < raw.length; i += 2) {
                     responseHeaders.push({ name: raw[i], value: raw[i + 1] });
                 }
-                let content: Buffer = Buffer.concat(chunks);
-                try {
-                    content = decode(content, String(incoming.headers['content-encoding'] ?? ''));
-                } catch {
-                    // shown as it came
-                }
-                resolve({
+                const content: Buffer = Buffer.concat(chunks);
+                const answer = (body: Buffer, bodyCut: boolean) => resolve({
                     status: incoming.statusCode ?? 0,
                     statusText: incoming.statusMessage ?? '',
                     httpVersion: incoming.httpVersion,
                     headers: responseHeaders,
-                    body: content,
+                    body,
                     url: url.toString(),
+                    cut: bodyCut,
                 });
+                decode(content, String(incoming.headers['content-encoding'] ?? ''), maxBytes, cut).then(
+                    decoded => answer(decoded.body, cut || decoded.cut),
+                    () => answer(content, cut), // shown as it came
+                );
+            };
+            incoming.on('data', (chunk: Buffer) => {
+                if (cut) {
+                    return;
+                }
+                const room = maxBytes - size;
+                chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+                size += Math.min(chunk.length, room);
+                if (chunk.length > room) {
+                    // The rest is not read: the connection is closed
+                    cut = true;
+                    finish();
+                    incoming.destroy();
+                }
             });
+            incoming.on('error', error => { if (!finished) { reject(error); } });
+            incoming.on('end', finish);
         });
         outgoing.setTimeout(timeoutMs, () => outgoing.destroy(new Error(t('No response within {0} ms', timeoutMs))));
         outgoing.on('error', reject);
@@ -140,11 +168,57 @@ function once(request: OutgoingRequest, options: SendOptions): Promise<Omit<Http
     });
 }
 
-function decode(body: Buffer, encoding: string): Buffer {
-    switch (encoding.trim().toLowerCase()) {
-        case 'gzip': return zlib.gunzipSync(body);
-        case 'deflate': return zlib.inflateSync(body);
-        case 'br': return zlib.brotliDecompressSync(body);
-        default: return body;
+/**
+ * The body unpacked as its Content-Encoding says, at most `maxBytes` of it (then `cut`). A body cut while it came ends in the
+ * middle of the packed stream: what was unpacked until then is kept.
+ */
+function decode(body: Buffer, encoding: string, maxBytes: number, inputCut = false): Promise<{ body: Buffer; cut: boolean }> {
+    const unpack = (() => {
+        switch (encoding.trim().toLowerCase()) {
+            case 'gzip': return zlib.createGunzip();
+            case 'deflate': return zlib.createInflate();
+            case 'br': return zlib.createBrotliDecompress();
+            default: return undefined;
+        }
+    })();
+    if (!unpack) {
+        return Promise.resolve({ body, cut: false });
     }
+    return new Promise((resolve, reject) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        let done = false;
+        unpack.on('data', (chunk: Buffer) => {
+            if (done) {
+                return;
+            }
+            const room = maxBytes - size;
+            if (chunk.length > room) {
+                chunks.push(chunk.subarray(0, room));
+                done = true;
+                unpack.destroy();
+                resolve({ body: Buffer.concat(chunks), cut: true });
+                return;
+            }
+            chunks.push(chunk);
+            size += chunk.length;
+        });
+        unpack.on('end', () => {
+            if (!done) {
+                done = true;
+                resolve({ body: Buffer.concat(chunks), cut: false });
+            }
+        });
+        unpack.on('error', error => {
+            if (!done) {
+                done = true;
+                if (inputCut) {
+                    resolve({ body: Buffer.concat(chunks), cut: true });
+                } else {
+                    reject(error);
+                }
+            }
+        });
+        unpack.end(body);
+    });
 }
