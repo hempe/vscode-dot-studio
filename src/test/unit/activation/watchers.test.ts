@@ -153,7 +153,7 @@ describe('registerWatchers', () => {
         const deps = fakeDeps();
         registerWatchers(subscriptions, deps);
         expect(mockWatchers.map(watcher => watcher.glob)).toEqual([
-            '**/*.[sS][lL][nN]*', '**/*.*proj', '**/Properties/launchSettings.json', '**/Directory.{Build.props,Build.targets,Packages.props}',
+            '**/*.[sS][lL][nN]*', '**/*.*[pP][rR][oO][jJ]', '**/Properties/launchSettings.json', '**/Directory.{Build.props,Build.targets,Packages.props}',
             '**/.vscode/{launch,tasks}.json',
         ]);
         // each watcher and its three listeners

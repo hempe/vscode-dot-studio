@@ -81,7 +81,7 @@
       "unit": [
         "src/test/unit/core/**",
         "src/test/unit/handlers/**",
-        "src/test/unit/parsers/**",
+        "src/test/unit/parsers/**", "src/test/unit/wiring/**",
         "src/test/unit/services/shared/**",
         "src/test/unit/webview/shared/**",
         "src/test/unit/webview/providers/views/**",

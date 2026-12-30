@@ -78,15 +78,15 @@ describe('registerStartup', () => {
         expect(deps.startup.invalidate).not.toHaveBeenCalled();
     });
 
-    it('invalidates the Startup configuration for the settings launch.json carries, not for others', () => {
+    it('invalidates the Startup configuration for the settings launch.json and tasks.json carry, not for others', () => {
         const { deps, events } = fakeDeps();
         registerStartup([], deps);
         events.configuration.fire(settingsChange('shinobi.solutionExplorer.fileNesting'));
         expect(deps.startup.invalidate).not.toHaveBeenCalled();
-        for (const section of ['shinobi.debug.console', 'shinobi.build.maxCpuCount', 'shinobi.build.reuseNodes']) {
+        for (const section of ['shinobi.debug.console', 'shinobi.build.maxCpuCount', 'shinobi.build.reuseNodes', 'shinobi.build.emitGeneratedFiles']) {
             events.configuration.fire(settingsChange(section));
         }
-        expect(deps.startup.invalidate.mock.calls).toEqual([['settings'], ['settings'], ['settings']]);
+        expect(deps.startup.invalidate.mock.calls).toEqual([['settings'], ['settings'], ['settings'], ['settings']]);
     });
 });
 
