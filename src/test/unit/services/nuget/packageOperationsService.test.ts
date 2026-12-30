@@ -4,18 +4,22 @@ vi.mock('../../../../services/nuget/dotnetCli', async () => ({
     execDotnet: vi.fn()
 }));
 vi.mock('../../../../services/nuget/feedAuth', () => ({ reportRejectedInOutput: vi.fn() }));
+vi.mock('../../../../services/nuget/staleAssetsCache', () => ({ guardAssetsCaches: vi.fn() }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: vi.fn() } }));
 
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { execDotnet } from '../../../../services/nuget/dotnetCli';
 import { reportRejectedInOutput } from '../../../../services/nuget/feedAuth';
 import { PackageOperationsService } from '../../../../services/nuget/packageOperationsService';
+import { guardAssetsCaches } from '../../../../services/nuget/staleAssetsCache';
+import { SolutionService } from '../../../../services/solution/solutionService';
 
 const run = execDotnet as Mock;
 const ok = (stdout = '', stderr = '') => run.mockResolvedValueOnce({ stdout, stderr });
 const fail = (message: string, extra: Record<string, string> = {}) => run.mockRejectedValueOnce(Object.assign(new Error(message), extra));
 
-beforeEach(() => { run.mockReset(); (reportRejectedInOutput as Mock).mockReset(); PackageOperationsService.busyRetryWaitsMs = [0, 0, 0]; });
+beforeEach(() => { run.mockReset(); (guardAssetsCaches as Mock).mockReset(); (SolutionService.getActiveSolution as Mock).mockReset(); (reportRejectedInOutput as Mock).mockReset(); PackageOperationsService.busyRetryWaitsMs = [0, 0, 0]; });
 const BUSY = { stdout: "error: The process cannot access the file 'C:\\w\\App.csproj' because it is being used by another process.", stderr: '' };
 
 describe('PackageOperationsService', () => {
@@ -103,6 +107,30 @@ describe('PackageOperationsService', () => {
             ok('error-pages\nRestore succeeded in 1s');
             expect(await PackageOperationsService.restorePackages('/w/App.sln')).toMatchObject({ success: true, message: 'Successfully restored packages for App.sln' });
             expect(run.mock.calls[0][0]).toEqual(['restore', '/w/App.sln']);
+        });
+
+        // The C# server's design-time build of the edited project file may write its assets cache after this restore (SDK bug)
+        it('checks the assets caches of the restored project afterwards, from the time the restore started', async () => {
+            ok();
+            const before = Date.now();
+            await PackageOperationsService.restorePackages('/w/App/App.csproj');
+            expect(guardAssetsCaches).toHaveBeenCalledTimes(1);
+            const [projects, since] = (guardAssetsCaches as Mock).mock.calls[0];
+            expect(projects).toEqual(['/w/App/App.csproj']);
+            expect(since).toBeGreaterThanOrEqual(before);
+            expect(since).toBeLessThanOrEqual(Date.now());
+        });
+
+        it('a restored solution: the open solution\'s projects; another solution, a failed or cancelled restore: nothing', async () => {
+            (SolutionService.getActiveSolution as Mock).mockReturnValue({ solutionPath: '/w/App.sln', projects: new Map([['a', { projectPath: '/w/A/A.csproj' }], ['b', { projectPath: '/w/B/B.csproj' }]]) });
+            ok();
+            await PackageOperationsService.restorePackages('/w/App.sln');
+            expect((guardAssetsCaches as Mock).mock.calls[0][0]).toEqual(['/w/A/A.csproj', '/w/B/B.csproj']);
+            ok();
+            await PackageOperationsService.restorePackages('/w/Other.sln');
+            fail('boom');
+            await PackageOperationsService.restorePackages('/w/App/App.csproj');
+            expect(guardAssetsCaches).toHaveBeenCalledTimes(1);
         });
 
         it('reports a command that fails, with its message', async () => {
