@@ -17,7 +17,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { prepareWorkspace, launch, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalBuffer, terminalText, solutionToolbar, appFramework } from './lib.mjs';
+import { prepareWorkspace, launch, extensionsHome, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalBuffer, terminalText, solutionToolbar, appFramework } from './lib.mjs';
 import { treeMatchesDisk, openErrorList, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
 import { knownWatchCrash } from './upstream-crashes.mjs';
@@ -108,7 +108,13 @@ const fetchText = (url, ms = 3000) => fetch(url, { signal: AbortSignal.timeout(m
 
 // Restored before the start, as the other F5 checks do (its output on a failure)
 try { execSync('dotnet restore Contoso.slnx', { cwd: ws.folder, encoding: 'utf8', timeout: 300000 }); } catch (error) { console.log(`FAIL  dotnet restore: ${(error.stdout ?? '').slice(-1500)} ${(error.stderr ?? '').slice(-500)}`); process.exit(1); }
-const { app, win } = await launch(ws, { csharp: true, args: ['--password-store=basic'] });
+/**
+ * One C# extension: Microsoft's in VS Code when it is installed (CI has both; with both each registers coreclr, and F5 on Linux CI
+ * 52596673723 started the app without its launch profile, on port 5000, where /css/site.css was a 404 throughout), else the Open VSX one
+ */
+const msInstalled = !!process.env.CODE_EXECUTABLE && existsSync(join(extensionsHome, '.vscode', 'extensions'))
+    && readdirSync(join(extensionsHome, '.vscode', 'extensions')).some(name => name.startsWith('ms-dotnettools.csharp-'));
+const { app, win } = await launch(ws, { csharp: true, ...(msInstalled ? { microsoftOnly: true } : {}), args: ['--password-store=basic'] });
 
 /** The processes of this copy's app (and dotnet watch / dotnet run of it), { pid, cmd } */
 function processes() {
