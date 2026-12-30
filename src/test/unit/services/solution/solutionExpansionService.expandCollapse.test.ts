@@ -310,6 +310,27 @@ describe('Collapse All', () => {
     });
 });
 
+describe('open rows remembered below a node expanded by hand', () => {
+    // A solution opened expanded the first time shows its projects closed; the folders remembered open in one (from an earlier
+    // solution file of the same projects, a .slnx next to a .sln) open with their contents when the project is expanded
+    it('a remembered open folder and its open subfolder come with their contents, not as empty open rows', async () => {
+        const nodes = tree();
+        const context = makeContext([ids.solution, ids.pages, ids.shared]);
+        await SolutionExpansionService.handleExpandNode(ids.project, nodes, async () => undefined, context as never);
+        expect(find(nodes, ids.pages)?.expanded).toBe(true);
+        expect(names(find(nodes, ids.pages)?.children)).toEqual(['Shared', 'Index.cshtml']);
+        expect(find(nodes, ids.shared)?.expanded).toBe(true);
+        expect(names(find(nodes, ids.shared)?.children)).toEqual(['_Layout.cshtml']);
+    });
+
+    it('folders not remembered open stay closed and are not read', async () => {
+        const nodes = tree();
+        await SolutionExpansionService.handleExpandNode(ids.project, nodes, async () => undefined, makeContext([ids.solution]) as never);
+        expect(!!find(nodes, ids.pages)?.expanded).toBe(false);
+        expect(project.getFolderChildren).not.toHaveBeenCalled();
+    });
+});
+
 describe('restoring the open nodes after a reload', () => {
     it('reopens a project with its Dependencies and their categories', async () => {
         const nodes = tree();

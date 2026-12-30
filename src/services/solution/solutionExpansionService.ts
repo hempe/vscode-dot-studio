@@ -195,6 +195,9 @@ export class SolutionExpansionService {
             // nested files (Index.cshtml.cs under Index.cshtml) come with their parent
             const loadsChildren = !['solution', 'file', 'solutionItem', 'generatedFile'].includes(node.type);
             await this._updateNodeExpansionState(nodeId, true, loadsChildren ? children : undefined, cachedSolutionData, false, expandedIds);
+            if (cachedSolutionData) {
+                await this._loadOpenDescendants(SolutionTreeService.findNodeById(nodeId, cachedSolutionData), expandedIds, cachedSolutionData);
+            }
 
             // Update expansion state in persistent storage
             const expandedNodes = this.getExpandedNodePaths(cachedSolutionData || []);
@@ -479,6 +482,24 @@ export class SolutionExpansionService {
                 updates.hasChildren = children.length > 0;
             }
             SolutionTreeService.updateNodeInTree(cachedSolutionData, nodeId, updates, expandedIds);
+        }
+    }
+
+    /**
+     * The rows below a node expanded by hand that are remembered open (marked open by `updateNodeInTree`) get their children, parents
+     * first: without them they showed as open rows with nothing in them (a project of a solution shown the first time, whose folders
+     * were open under another solution file of the same projects)
+     */
+    private static async _loadOpenDescendants(node: ProjectNode | null | undefined, expandedIds: Set<NodeIdString>, treeData: ProjectNode[]): Promise<void> {
+        for (const child of node?.children ?? []) {
+            if (!expandedIds.has(child.nodeId)) {
+                continue;
+            }
+            child.expanded = true;
+            if (!child.children?.length && !['solution', 'file', 'solutionItem', 'generatedFile'].includes(child.type)) {
+                await this._loadChildrenForNode(child.nodeId, child.type, treeData);
+            }
+            await this._loadOpenDescendants(SolutionTreeService.findNodeById(child.nodeId, treeData), expandedIds, treeData);
         }
     }
 
