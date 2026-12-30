@@ -64,18 +64,18 @@ export class RequestQueue {
 
         this.currentlyRunning++;
         const started = Date.now();
-        const report = (outcome: string) => {
+        const logTimes = (succeeded: boolean) => {
             if (this.name && item.label !== undefined) {
-                log.debug(`${this.name}: ${item.label} waited ${started - item.queuedAt} ms in the queue, ${outcome} in ${Date.now() - started} ms`);
+                log.debug(`${this.name}: ${item.label} waited ${started - item.queuedAt} ms in the queue, ${succeeded ? 'done' : 'failed'} in ${Date.now() - started} ms`);
             }
         };
 
         try {
             const result = await item.task();
-            report('done');
+            logTimes(true);
             item.resolve(result);
         } catch (error) {
-            report('failed');
+            logTimes(false);
             item.reject(error);
         } finally {
             this.currentlyRunning--;
