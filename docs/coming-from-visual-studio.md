@@ -80,7 +80,7 @@ Debugging and navigation keys are mostly the same as Visual Studio's (F5, F9, F1
 The debugger comes from the C# extension, and the two have different ones:
 
 - **Microsoft's** `ms-dotnettools.csharp` brings vsdbg, Visual Studio's debugger engine. Its licence allows it only in Microsoft's VS Code.
-- **The Open VSX one** `muhammad-sammy.csharp` brings Samsung's open-source netcoredbg. It is the one in VSCodium, Cursor, Windsurf and other Open VSX editors.
+- **The Open VSX one** `muhammad-sammy.csharp` brings Samsung's open-source netcoredbg. It is the one in VSCodium and other Open VSX editors.
 
 What each does with Visual Studio's debugging features:
 

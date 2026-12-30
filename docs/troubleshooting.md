@@ -50,7 +50,7 @@ Problems with IntelliSense, the refactorings and F5, most of them caused by the 
 **"A C# extension is needed" / "F5 debugs with the debugger of a C# extension".** Install the C# extension; it provides the debugger:
 
 - **VS Code:** `ms-dotnettools.csharp`.
-- **VSCodium, Cursor, Windsurf and other Open VSX editors**, where Microsoft's is not licensed: `muhammad-sammy.csharp`.
+- **VSCodium and other Open VSX editors**, where Microsoft's is not licensed: `muhammad-sammy.csharp`.
 
 The first message comes when the solution opens. F5 without a C# extension does not start and asks again in a dialog with **Install ms-dotnettools.csharp** (VS Code's own "Configured debug type 'coreclr' is not supported" no longer shows). Ctrl+F5 runs the startup project without a C# extension (no debugger, its output in the Debug Console).
 

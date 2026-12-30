@@ -1,6 +1,6 @@
 # Shinobi .NET Studio Documentation
 
-A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, templates and Publish for .NET.
+A Visual Studio-style workflow in VS Code and VSCodium: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, templates and Publish for .NET.
 
 One page per area:
 
@@ -47,9 +47,9 @@ From installing to the first build, run and test.
 
 The extension runs on top of an editor, the .NET SDK and a C# extension:
 
-- **VS Code** 1.106 or later, or **VSCodium**, **Positron** / another Open VSX editor (Cursor and Windsurf should work; not tried past their login screens)
+- **VS Code** 1.106 or later, or **VSCodium** or **Positron** (other Open VSX editors are not tested)
 - The **.NET SDK** 8.0 or later; .slnx solutions need 9.0.200 or later
-- A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium, Cursor and Windsurf (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio).
+- A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium and other Open VSX editors (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio).
   - It provides C# editing (IntelliSense, live errors, navigation, refactorings) and the debugger; this extension provides the Visual Studio parts around them.
   - C# Dev Kit is not needed.
 
@@ -69,10 +69,7 @@ Every change is tested on **Linux and Windows**: the unit tests and every check 
 - **VSCodium** (the newest release) **with `muhammad-sammy.csharp`**: one check (`check-vscodium.mjs`), on Linux and Windows. It installs both from the `.vsix` as a user does, then: the warning when the C# extension is missing or turned off, the Solution Explorer, the NuGet manager, F5 stopping at a breakpoint, the live Error List.
 - **Positron**: the same check, on Linux, on our machines only (not on CI).
 
-Expected to work, not tested:
-
-- **Cursor and Windsurf** (with `muhammad-sammy.csharp`): they install from Open VSX like VSCodium, but both need an account, so no check can run in them. The extension loads behind their login screens (Cursor 3.29, Windsurf 3.12, November 2026); nothing further was tried.
-- Other editors that install from Open VSX.
+Not tested: other editors that install from Open VSX.
 
 Microsoft's C# extension is not tested outside Microsoft's VS Code: its license allows it only there.
 

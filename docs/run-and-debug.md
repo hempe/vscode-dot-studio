@@ -133,7 +133,7 @@ Start New Instance uses the project's first launch profile and newest framework;
 
 ### Start Without Debugging with the Open VSX C# extension
 
-The debugger of the Open VSX C# extension (`muhammad-sammy.csharp`, used in VSCodium, Cursor and Windsurf), netcoredbg, ignores "without debugging" and would attach anyway. So Ctrl+F5, Start Without Debugging and the projects of a startup profile set to Start without debugging are started by the extension itself:
+The debugger of the Open VSX C# extension (`muhammad-sammy.csharp`, used in VSCodium and other Open VSX editors), netcoredbg, ignores "without debugging" and would attach anyway. So Ctrl+F5, Start Without Debugging and the projects of a startup profile set to Start without debugging are started by the extension itself:
 
 - the program runs without a debugger, with its launch profile's arguments, environment and URLs;
 - its output goes to the Debug Console (the browser still opens when the app reports its URL);
