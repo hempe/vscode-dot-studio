@@ -91,6 +91,7 @@ describe('the inventory: every file watcher of the extension is listed', () => {
         'src/webview/providers/DotnetToolsPanel.ts': { count: 1, files: 'dotnet-tools.json' },
         'src/webview/providers/EditorConfigEditorProvider.ts': { count: 1, files: '.editorconfig' },
         'src/webview/providers/FilePropertiesPanel.ts': { count: 1, files: "the file's project file" },
+        'src/webview/providers/PublishPanel.ts': { count: 1, files: 'Properties/PublishProfiles/*.pubxml and .pubxml.user' },
         'src/webview/providers/ProjectPropertiesPanel.ts': { count: 1, files: 'the project file, launchSettings.json, Directory.Build.props/targets' },
         'src/webview/providers/StartupProjectsPanel.ts': { count: 2, files: '.slnLaunch, .slnLaunch.user and the projects\' launchSettings.json' },
         'src/webview/providers/ResxEditorProvider.ts': { count: 1, files: 'the .resx files of the folder' },

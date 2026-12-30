@@ -40,6 +40,39 @@ export function normalize(settings: FolderSettings, hostRuntime: string): Folder
     };
 }
 
+/**
+ * Settings being edited, rebased on the profile read from disk again: a field the user has not changed takes the value from disk,
+ * one they changed keeps theirs until Save or Cancel (like the fields of the other editors, see shared/useDraft.ts)
+ */
+export function rebase<T extends object>(base: T, edited: T, next: T): T {
+    const result = { ...next } as unknown as Record<string, unknown>;
+    const was = base as unknown as Record<string, unknown>;
+    const mine = edited as unknown as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(was), ...Object.keys(mine)])) {
+        if (mine[key] === was[key]) {
+            continue;
+        }
+        if (mine[key] === undefined) {
+            delete result[key];
+        } else {
+            result[key] = mine[key];
+        }
+    }
+    return result as unknown as T;
+}
+
+/** A form's settings, started from `initial` and following it when the profile changes on disk (`adjust` keeps them consistent) */
+function useProfileSettings<T extends object>(initial: T, adjust: (settings: T) => T = settings => settings) {
+    const [settings, setSettings] = useState(initial);
+    const [base, setBase] = useState(initial);
+    // Adjusted while rendering (React's pattern for state that follows a prop): no frame shows the old values
+    if (JSON.stringify(base) !== JSON.stringify(initial)) {
+        setBase(initial);
+        setSettings(adjust(rebase(base, settings, initial)));
+    }
+    return [settings, setSettings] as const;
+}
+
 const fileOptions = (settings: FolderSettings) => [
     settings.deleteExistingFiles && t('Delete existing files'),
     settings.singleFile && t('Single file'),
@@ -95,7 +128,7 @@ const ContainerForm: React.FC<{
     onSave(settings: ContainerSettings): void;
     onCancel?: () => void;
 }> = ({ init, initial, title, submit, onSave, onCancel }) => {
-    const [settings, setSettings] = useState(initial);
+    const [settings, setSettings] = useProfileSettings(initial);
     const update = (changes: Partial<ContainerSettings>) => setSettings(current => ({ ...current, ...changes }));
     const problems = containerProblems(settings);
     const archive = settings.archiveOutputPath !== undefined;
@@ -139,7 +172,7 @@ const SettingsForm: React.FC<{
     /** An Azure App Service profile: no folder and no file options (the app is the target) */
     azure?: boolean;
 }> = ({ init, initial, pickedFolder, onBrowse, onSave, onCancel, azure }) => {
-    const [settings, setSettings] = useState(initial);
+    const [settings, setSettings] = useProfileSettings(initial, edited => normalize(edited, init.hostRuntime));
     const update = (changes: Partial<FolderSettings>) => setSettings(current => normalize({ ...current, ...changes }, init.hostRuntime));
     useEffect(() => {
         if (pickedFolder !== undefined) {
@@ -433,24 +466,37 @@ export const App: React.FC<{ api: PublishApi }> = ({ api }) => {
     const [azureAccount, setAzureAccount] = useState<AzureAccountState>();
     const [azureApps, setAzureApps] = useState<AzureAppsState>();
 
+    /** The profiles read again. A result is for the settings it ran with: a profile saved with other settings since drops it (a .tar.gz saved, then a registry: the tab said Pushed) */
+    const showProfiles = (payload: PublishInit) => {
+        setInit(previous => {
+            const settingsOf = (data: PublishInit | undefined, name: string) => {
+                const found = data?.profiles.find(p => p.name === name);
+                return found ? JSON.stringify([found.target, found.settings, found.container, found.azure]) : undefined;
+            };
+            setStatus(current => Object.fromEntries(Object.entries(current)
+                .filter(([name, kept]) => kept.kind === 'publishing' || settingsOf(previous, name) === settingsOf(payload, name))));
+            return payload;
+        });
+    };
+
     useHostMessages<PublishMessage>({
         init: message => {
-            // A result is for the settings it ran with: a profile saved with other settings since drops it (a .tar.gz saved,
-            // then a registry: the tab said Pushed)
-            setInit(previous => {
-                const settingsOf = (data: PublishInit | undefined, name: string) => {
-                    const found = data?.profiles.find(p => p.name === name);
-                    return found ? JSON.stringify([found.target, found.settings, found.container, found.azure]) : undefined;
-                };
-                setStatus(current => Object.fromEntries(Object.entries(current)
-                    .filter(([name, kept]) => kept.kind === 'publishing' || settingsOf(previous, name) === settingsOf(message.payload, name))));
-                return message.payload;
-            });
+            showProfiles(message.payload);
             setSelected(current => message.payload.selected
                 ?? (message.payload.profiles.some(p => p.name === current) ? current : message.payload.profiles[0]?.name));
             setMode('summary');
             setPickedFolder(undefined);
             setError(undefined);
+        },
+        changed: message => {
+            // Changed on disk: what the user does stays (the selected profile, settings being edited, a new profile being made)
+            showProfiles(message.payload);
+            if (!message.payload.profiles.some(p => p.name === selected)) {
+                // The selected profile is gone (deleted, renamed): its settings with it
+                setSelected(message.payload.profiles[0]?.name);
+                setMode(current => current === 'new' ? 'new' : 'summary');
+                setPickedFolder(undefined);
+            }
         },
         publishing: message => {
             setStatus(current => ({ ...current, [message.profile]: { kind: 'publishing', ...(message.step ? { step: message.step } : {}) } }));

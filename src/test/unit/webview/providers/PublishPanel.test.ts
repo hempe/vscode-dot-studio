@@ -24,6 +24,9 @@ const mockWindow = {
     showErrorMessage: vi.fn(),
 };
 const mockOpenExternal = vi.fn();
+/** The tab's file watchers: their pattern and listeners; `fire` plays a change on disk */
+interface FakeWatcher { base: string; pattern: string; listeners: Record<'create' | 'change' | 'delete', Listener[]>; disposed: boolean }
+const mockWatchers: FakeWatcher[] = [];
 const mockClipboard = vi.fn();
 
 vi.mock('vscode', () => ({
@@ -54,6 +57,18 @@ vi.mock('vscode', () => ({
         showOpenDialog: (...args: unknown[]) => mockWindow.showOpenDialog(...args),
         showErrorMessage: (...args: unknown[]) => mockWindow.showErrorMessage(...args),
     },
+    workspace: {
+        createFileSystemWatcher: (glob: { base: string; pattern: string }) => {
+            const watcher: FakeWatcher = { base: glob.base, pattern: glob.pattern, listeners: { create: [], change: [], delete: [] }, disposed: false };
+            mockWatchers.push(watcher);
+            const on = (kind: keyof FakeWatcher['listeners']) => (listener: Listener) => {
+                watcher.listeners[kind].push(listener);
+                return { dispose: () => { watcher.listeners[kind] = watcher.listeners[kind].filter(each => each !== listener); } };
+            };
+            return { onDidCreate: on('create'), onDidChange: on('change'), onDidDelete: on('delete'), dispose: () => { watcher.disposed = true; } };
+        },
+    },
+    RelativePattern: class { constructor(readonly base: string, readonly pattern: string) { } },
     env: { openExternal: (...args: unknown[]) => mockOpenExternal(...args), clipboard: { writeText: (...args: unknown[]) => mockClipboard(...args) } },
     ViewColumn: { Active: -1 },
     Uri: { joinPath: () => ({}), file: (fsPath: string) => ({ fsPath }), parse: (url: string) => ({ url }) },
@@ -78,8 +93,22 @@ vi.mock('../../../../services/build/dotnetTaskProvider', () => ({
 vi.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
 /** The open solution's file (the solution's folder bounds what Delete existing files may empty) */
 let mockSolutionPath: string | undefined;
+/** The open solution's projects (the tab closes when its project leaves them) */
+let mockProjects: string[] = [];
+const mockSolutionChanged: Listener[] = [];
+const mockActiveSolutionChanged: Listener[] = [];
+const mockSwitching = { value: false };
+const mockSolution = {
+    get solutionPath() { return mockSolutionPath; },
+    get projects() { return new Map(mockProjects.map(project => [project, {}])); },
+    onDidChange: (listener: Listener) => { mockSolutionChanged.push(listener); return { dispose: () => mockSolutionChanged.splice(mockSolutionChanged.indexOf(listener) >>> 0, 1) }; },
+};
 vi.mock('../../../../services/solution/solutionService', () => ({
-    SolutionService: { getActiveSolution: () => mockSolutionPath === undefined ? undefined : { solutionPath: mockSolutionPath } },
+    SolutionService: {
+        getActiveSolution: () => mockSolutionPath === undefined ? undefined : mockSolution,
+        onDidChangeActiveSolution: (listener: Listener) => { mockActiveSolutionChanged.push(listener); return { dispose: () => mockActiveSolutionChanged.splice(mockActiveSolutionChanged.indexOf(listener) >>> 0, 1) }; },
+        get switching() { return mockSwitching.value; },
+    },
 }));
 
 import { PublishPanel } from '../../../../webview/providers/PublishPanel';
@@ -115,6 +144,9 @@ beforeEach(() => {
     fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk" />');
     profiles = path.join(root, 'App', 'Properties', 'PublishProfiles');
     mockSolutionPath = path.join(root, 'App.sln');
+    mockProjects = [project];
+    mockSwitching.value = false;
+    mockWatchers.length = 0;
     stateStore = {};
 
     mockTasks.length = 0;
@@ -669,6 +701,125 @@ describe('Publish tab', () => {
             await open();
             await browse(undefined);
             expect(panel().posted.filter(message => message.type === 'folderPicked')).toEqual([]);
+        });
+    });
+
+    describe('follows the publish profiles on disk', () => {
+        const watcher = () => mockWatchers.find(each => !each.disposed && each.pattern.includes('PublishProfiles'))!;
+        /** A change on disk the tab's watcher reports */
+        const fire = (kind: 'create' | 'change' | 'delete', file: string) => watcher().listeners[kind].forEach(listener => listener({ fsPath: file }));
+        const changes = () => panel().posted.filter(message => message.type === 'changed');
+        const lastChange = () => changes()[changes().length - 1]?.payload;
+
+        it('watches the .pubxml and .pubxml.user files of the project\'s Properties/PublishProfiles', async () => {
+            await open();
+            expect(watcher().base).toBe(path.dirname(project));
+            expect(watcher().pattern).toBe('Properties/PublishProfiles/*.{pubxml,pubxml.user}');
+        });
+
+        it('a profile created, changed or deleted outside the tab shows in it', async () => {
+            await open();
+            const file = writeProfile('Nightly', { configuration: 'Debug' });
+            fire('create', file);
+            await vi.waitFor(() => expect(lastChange()?.profiles.map((p: any) => p.name)).toEqual(['Nightly']));
+            expect(lastChange().profiles[0].settings.configuration).toBe('Debug');
+
+            writeProfile('Nightly', { configuration: 'Release' });
+            fire('change', file);
+            await vi.waitFor(() => expect(lastChange()?.profiles[0].settings.configuration).toBe('Release'));
+
+            fs.rmSync(file);
+            fire('delete', file);
+            await vi.waitFor(() => expect(lastChange()?.profiles).toEqual([]));
+            // An update from disk is no answer to the page: it does not pick a profile (the page keeps its own)
+            expect(changes().every(message => message.payload.selected === undefined)).toBe(true);
+        });
+
+        it('a .pubxml.user changed outside the tab reads the profiles again', async () => {
+            const file = writeProfile('FolderProfile');
+            await open();
+            fs.writeFileSync(`${file}.user`, '<Project />');
+            fire('change', `${file}.user`);
+            await vi.waitFor(() => expect(changes()).toHaveLength(1));
+        });
+
+        it('a burst of changes (a git checkout) reads the profiles once', async () => {
+            await open();
+            const files = ['A', 'B', 'C'].map(name => writeProfile(name));
+            files.forEach(file => fire('create', file));
+            await vi.waitFor(() => expect(lastChange()?.profiles).toHaveLength(3));
+            expect(changes()).toHaveLength(1);
+        });
+
+        it('the tab\'s own write is not read back as a change from outside (no loop, the page keeps its state)', async () => {
+            const file = writeProfile('FolderProfile');
+            await open();
+            await panel().receive({ type: 'saveSettings', profile: 'FolderProfile', settings: { ...defaultFolderSettings('net10.0'), configuration: 'Debug' } });
+            fire('change', file);
+            // The tab answered its own write with init; the watcher's report of the same write posts nothing more
+            await new Promise(resolve => setTimeout(resolve, PublishPanel.followDelay + 20)); // deliberate: checks that nothing more comes (no event to wait for)
+            expect(changes()).toEqual([]);
+        });
+
+        it('stops watching when the tab closes', async () => {
+            await open();
+            const watched = watcher();
+            panel().dispose();
+            expect(watched.disposed).toBe(true);
+        });
+    });
+
+    describe('follows its project', () => {
+        it('closes when the project leaves the solution', async () => {
+            await open();
+            const tab = panel();
+            mockProjects = [];
+            mockSolutionChanged.forEach(listener => listener(undefined));
+            PublishPanel.show(ctx, project);
+            // Shown again: a new tab, the old one closed
+            expect(mockPanels).toHaveLength(2);
+            expect(mockPanels[0]).toBe(tab);
+        });
+
+        it('stays open while the project is in the solution', async () => {
+            await open();
+            mockSolutionChanged.forEach(listener => listener(undefined));
+            PublishPanel.show(ctx, project);
+            expect(mockPanels).toHaveLength(1);
+        });
+
+        it('closes when the project file is deleted (the solution reports it once it stayed gone)', async () => {
+            await open();
+            fs.rmSync(project);
+            mockSolutionChanged.forEach(listener => listener(undefined));
+            PublishPanel.show(ctx, project);
+            expect(mockPanels).toHaveLength(2);
+        });
+
+        it('closes with the solution, and when another solution without the project is opened', async () => {
+            await open();
+            mockSolutionPath = undefined;
+            mockActiveSolutionChanged.forEach(listener => listener(undefined));
+            PublishPanel.show(ctx, project);
+            expect(mockPanels).toHaveLength(2);
+
+            mockSolutionPath = path.join(root, 'Other.sln');
+            mockProjects = [];
+            mockActiveSolutionChanged.forEach(listener => listener(undefined));
+            PublishPanel.show(ctx, project);
+            expect(mockPanels).toHaveLength(3);
+        });
+
+        it('waits while Open Solution switches (the old solution is gone before the new one is read)', async () => {
+            await open();
+            mockSolutionPath = undefined;
+            mockSwitching.value = true;
+            mockActiveSolutionChanged.forEach(listener => listener(undefined));
+            mockSolutionPath = path.join(root, 'App.sln');
+            mockSwitching.value = false;
+            mockActiveSolutionChanged.forEach(listener => listener(undefined));
+            PublishPanel.show(ctx, project);
+            expect(mockPanels).toHaveLength(1);
         });
     });
 });

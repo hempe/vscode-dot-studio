@@ -4,7 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { logger } from '../../core/logger';
 import { PublishInit, PublishMessage, PublishRequest, publishRequests } from '../../types/publish';
-import { OpenPanels, PanelHost } from './panelHost';
+import { followActiveSolution, OpenPanels, PanelHost } from './panelHost';
+import { OwnWrites } from '../../services/shared/ownWrites';
 import type { FeatureContext } from '../../features/featureContext';
 import {
     applySettings, defaultFolderSettings, folderProfileXml, listProfiles, newProfileName, profileNameProblem, profilesFolder, PublishProfile, publishDirOf, publishDirOverride, clearPublishFolder, deletesOutsideSolution,
@@ -28,6 +29,11 @@ import { zipFolder } from '../../services/build/publish/zipFolder';
 import { SolutionService } from '../../services/solution/solutionService';
 
 const log = logger('PublishPanel');
+
+const sameFile = (a: string, b: string) => {
+    const key = (file: string) => process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file);
+    return key(a) === key(b);
+};
 
 /** Target runtimes Visual Studio offers for Folder profiles, besides "Portable" */
 const RUNTIMES = ['win-x64', 'win-x86', 'win-arm64', 'osx-x64', 'osx-arm64', 'linux-x64', 'linux-arm64', 'linux-musl-x64', 'linux-musl-arm64'];
@@ -56,6 +62,8 @@ export class PublishPanel {
     private static readonly open = new OpenPanels<PublishPanel>();
     /** How long to wait between two asks for the state of a deployment (tests: 0) */
     static pollDelay = 2000;
+    /** How long changes on disk are gathered before the profiles are read again (a git checkout writes many at once) */
+    static followDelay = 100;
 
     /** Opens (or shows) the Publish tab of a project */
     static show(ctx: FeatureContext, projectPath: string): void {
@@ -73,6 +81,51 @@ export class PublishPanel {
         this.projectName = path.basename(projectPath, path.extname(projectPath));
         this.host = new PanelHost({ viewType: 'shinobi.publish', title: t('Publish: {0}', this.projectName), extensionUri, bundle: 'publish-view', log });
         this.host.onRequest(publishRequests, (request: PublishRequest) => this.handle(request));
+        this.followProfiles();
+        // The tab belongs to the solution: it closes with it, when the project leaves it, or when its project file stayed gone
+        // (the project fires a change once the file stayed deleted; a file replaced on disk comes back at once)
+        followActiveSolution(this.host, SolutionService, solution => [solution.onDidChange(() => this.closeUnlessInSolution())], () => {
+            // Open Solution disposes the old solution before it loads the new one: the tab waits for the new one
+            if (!SolutionService.getActiveSolution() && SolutionService.switching) {
+                return;
+            }
+            this.closeUnlessInSolution();
+        });
+    }
+
+    private closeUnlessInSolution(): void {
+        const solution = SolutionService.getActiveSolution();
+        const inSolution = !!solution && [...solution.projects.keys()].some(project => sameFile(project, this.projectPath));
+        if (!inSolution || !fs.existsSync(this.projectPath)) {
+            this.host.dispose();
+        }
+    }
+
+    /**
+     * Follows the profiles on disk (.pubxml and Visual Studio's .pubxml.user): one created, changed or deleted outside the tab is
+     * shown in it. The tab's own writes answer with `init` themselves and are skipped here.
+     */
+    private followProfiles(): void {
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(path.dirname(this.projectPath), 'Properties/PublishProfiles/*.{pubxml,pubxml.user}'));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const changed = (file: vscode.Uri) => {
+            if (OwnWrites.isOwn(file.fsPath)) {
+                return;
+            }
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                timer = undefined;
+                void this.payload().then(payload => this.host.isDisposed ? undefined : this.post({ type: 'changed', payload }))
+                    .catch(error => log.error('The publish profiles could not be read:', error));
+            }, PublishPanel.followDelay);
+        };
+        this.host.register(watcher, watcher.onDidCreate(changed), watcher.onDidChange(changed), watcher.onDidDelete(changed), { dispose: () => clearTimeout(timer) });
+    }
+
+    /** Writes a profile and remembers it as the tab's own write (the watcher skips it) */
+    private async writeProfile(file: string, text: string): Promise<void> {
+        await fs.promises.writeFile(file, text, 'utf8');
+        OwnWrites.record(file);
     }
 
     private post(message: PublishMessage): Thenable<boolean> {
@@ -157,6 +210,10 @@ export class PublishPanel {
     }
 
     private async init(selected?: string): Promise<void> {
+        await this.post({ type: 'init', payload: await this.payload(selected) });
+    }
+
+    private async payload(selected?: string): Promise<PublishInit> {
         const frameworks = await extractTargetFrameworks(this.projectPath);
         const lastPublished = this.lastPublished();
         const defaultRepository = this.defaultRepository();
@@ -185,7 +242,7 @@ export class PublishPanel {
             newContainer: defaultContainerSettings(),
             defaultRepository,
         };
-        await this.post({ type: 'init', payload });
+        return payload;
     }
 
     private async handle(request: PublishRequest): Promise<void> {
@@ -235,8 +292,8 @@ export class PublishPanel {
                 const frameworks = await extractTargetFrameworks(this.projectPath);
                 const folder = profilesFolder(this.projectPath);
                 await fs.promises.mkdir(folder, { recursive: true });
-                await fs.promises.writeFile(path.join(folder, `${name}.pubxml`),
-                    folderProfileXml({ ...defaultFolderSettings(frameworks[0]), publishDir: request.publishDir }), 'utf8');
+                await this.writeProfile(path.join(folder, `${name}.pubxml`),
+                    folderProfileXml({ ...defaultFolderSettings(frameworks[0]), publishDir: request.publishDir }));
                 await this.init(name);
                 break;
             }
@@ -245,8 +302,8 @@ export class PublishPanel {
                 const name = containerProfileName(request.settings, listProfiles(this.projectPath).map(p => p.name));
                 const folder = profilesFolder(this.projectPath);
                 await fs.promises.mkdir(folder, { recursive: true });
-                await fs.promises.writeFile(path.join(folder, `${name}.pubxml`),
-                    containerProfileXml(request.settings, this.defaultRepository(), isConsoleProject(this.projectXml())), 'utf8');
+                await this.writeProfile(path.join(folder, `${name}.pubxml`),
+                    containerProfileXml(request.settings, this.defaultRepository(), isConsoleProject(this.projectXml())));
                 await this.init(name);
                 break;
             }
@@ -254,7 +311,7 @@ export class PublishPanel {
             case 'saveContainerSettings': {
                 const profile = this.profile(request.profile);
                 const xml = await fs.promises.readFile(profile.path, 'utf8');
-                await fs.promises.writeFile(profile.path, applyContainerSettings(xml, request.settings, this.defaultRepository()), 'utf8');
+                await this.writeProfile(profile.path, applyContainerSettings(xml, request.settings, this.defaultRepository()));
                 await this.init(profile.name);
                 break;
             }
@@ -270,7 +327,7 @@ export class PublishPanel {
             case 'saveSettings': {
                 const profile = this.profile(request.profile);
                 const xml = await fs.promises.readFile(profile.path, 'utf8');
-                await fs.promises.writeFile(profile.path, applySettings(xml, request.settings), 'utf8');
+                await this.writeProfile(profile.path, applySettings(xml, request.settings));
                 await this.init(profile.name);
                 break;
             }
@@ -288,9 +345,11 @@ export class PublishPanel {
                 }
                 const target = path.join(path.dirname(profile.path), `${name.trim()}.pubxml`);
                 await fs.promises.rename(profile.path, target);
+                OwnWrites.record(target);
                 // Visual Studio's per-user settings of the profile go along
                 if (fs.existsSync(`${profile.path}.user`)) {
                     await fs.promises.rename(`${profile.path}.user`, `${target}.user`);
+                    OwnWrites.record(`${target}.user`);
                 }
                 await this.init(name.trim());
                 break;
@@ -356,7 +415,7 @@ export class PublishPanel {
                 const name = azureProfileName(request.app, listProfiles(this.projectPath).map(p => p.name));
                 const folder = profilesFolder(this.projectPath);
                 await fs.promises.mkdir(folder, { recursive: true });
-                await fs.promises.writeFile(path.join(folder, `${name}.pubxml`), azureProfileXml(request.app, request.configuration), 'utf8');
+                await this.writeProfile(path.join(folder, `${name}.pubxml`), azureProfileXml(request.app, request.configuration));
                 await this.init(name);
                 break;
             }
@@ -364,7 +423,7 @@ export class PublishPanel {
             case 'saveAzureSettings': {
                 const profile = this.profile(request.profile);
                 const xml = await fs.promises.readFile(profile.path, 'utf8');
-                await fs.promises.writeFile(profile.path, applyAzureBuildSettings(xml, request.settings), 'utf8');
+                await this.writeProfile(profile.path, applyAzureBuildSettings(xml, request.settings));
                 await this.init(profile.name);
                 break;
             }
