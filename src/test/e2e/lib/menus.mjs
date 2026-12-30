@@ -9,7 +9,7 @@ export async function contextMenu(win, frame, name, path) {
 /** Picks an item of the open context menu (labels down through submenus) */
 /** The pause before the first click into a context menu that a right-click opened (its mouse-up would be taken as a click). Was
  *  600 ms; S-templates and S-drag-drop (31 menus) passed with 150 on Linux (2026-12-29); 250 leaves room for Windows (unverified) */
-export const MENU_OPEN_MS = Number(process.env.PW_MENU_OPEN_MS ?? 250);
+const MENU_OPEN_MS = Number(process.env.PW_MENU_OPEN_MS ?? 250);
 
 export async function pickMenu(win, path) {
     try {
