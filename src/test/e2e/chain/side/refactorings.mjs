@@ -135,9 +135,8 @@ function freshCopy(id, check, files) {
             const differ = `${git(ctx.ws.folder, ['diff', '--name-only', 'refs/tags/start'])}${git(ctx.ws.folder, ['ls-files', '--others', '--exclude-standard'])}`.trim();
             backToStart(ctx);
             if (files) writeFiles(ctx, files(ctx));
-            // deliberate: nothing shows that the C# server has read the files again; a pause before the next input, only when files changed
-            // (it was 5 s on each of the six, also when the step before changed nothing: 30 s, 2026-12-30)
-            if (differ || files) await ctx.win.waitForTimeout(5000);
+            // (the pause was on each of the six, also when the step before changed nothing: 30 s, 2026-12-30)
+            if (differ || files) await ctx.win.waitForTimeout(5000); // deliberate: nothing shows that the C# server has read the changed files again
         },
         expect: [{ id: `${id}/fresh`, check: async ctx => ({ ok: Object.entries(files?.(ctx) ?? {}).every(([path, text]) => existsSync(ctx.at(path)) && readFileSync(ctx.at(path), 'utf8') === text), detail: 'a file of the check is missing' }) }],
     };
