@@ -3,6 +3,7 @@
 ## 2.0.0
 Unreleased.
 ### Fixed
+- **A solution opened for the first time shows expanded**, as in Visual Studio: its projects and solution folders are listed (each of them closed) instead of a closed solution row. This holds for Open Solution..., a solution filter, a solution New Project made and a temporary solution. A solution shown before opens as you left it, also with its row closed, and a renamed solution file keeps its row as it was ([Solution Explorer](docs/solution-explorer.md#the-tree)).
 - **Project files with an upper-case extension** (`App.CSPROJ`) are seen when they change on disk, as solution files already were (#101).
 - **Turning `shinobi.nuget.checkForUpdates` on or off** updates the Solution Explorer's "available" notes at once.
 - **Changing `shinobi.build.emitGeneratedFiles`** writes the F5 build task in tasks.json again, as the other build settings do.

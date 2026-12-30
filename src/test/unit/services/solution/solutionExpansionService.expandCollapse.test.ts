@@ -67,13 +67,14 @@ const makeProject = () => {
 
 let project: ReturnType<typeof makeProject>;
 
+/** The open rows under their key; the solutions shown before (a second key) count as shown, as in a workspace that has used the tree */
 const makeContext = (saved: NodeIdString[] = []) => {
-    let state = saved;
+    const values = new Map<string, unknown>([['solutionTreeExpanded', saved], ['solutionTreeShown', [ids.solution]]]);
     return {
-        saved: () => state,
+        saved: () => values.get('solutionTreeExpanded') as NodeIdString[],
         workspaceState: {
-            get: (_key: string, fallback: unknown) => state ?? fallback,
-            update: vi.fn((_key: string, value: NodeIdString[]) => { state = value; return Promise.resolve(); }),
+            get: (key: string, fallback: unknown) => values.has(key) ? values.get(key) : fallback,
+            update: vi.fn((key: string, value: unknown) => { values.set(key, value); return Promise.resolve(); }),
         },
     };
 };
