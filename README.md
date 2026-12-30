@@ -329,7 +329,7 @@ What the extension needs to run:
 
 - VS Code 1.106 or later, or VSCodium, Positron or another Open VSX editor (Cursor and Windsurf should work, see above; [which editors and C# extensions are tested](docs/README.md#tested-systems))
 - The .NET SDK 8.0 or later; `.slnx` solutions need 9.0.200 or later
-- Linux, Windows and macOS: the unit tests run on all three; the checks in the real VS Code all run on Linux and Windows, and on macOS (Apple silicon) a set for what differs there: keys, paths, the keychain, the debugger ([which ones](docs/README.md#tested-systems)). macOS: Tested too, but not on every release. Last full run: none yet.
+- Linux, Windows and macOS: the unit tests run on all three; the checks in the real VS Code all run on Linux and Windows, and on macOS (Apple silicon) a set for what differs there: keys, paths, the keychain, the debugger ([which ones](docs/README.md#tested-systems)). macOS: Tested too, but not on every release. Last full run: none yet. Known there, not yet tried on a real Mac: the Open VSX C# extension's debugger may start nothing ([#192](https://github.com/hempe/vscode-dot-studio/issues/192)), and breakpoints may not be hit after Attach to Process and in Debug Test ([#196](https://github.com/hempe/vscode-dot-studio/issues/196)).
 - A C# extension, for editing C# and debugging:
   - in VS Code: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`)
   - in VSCodium, Cursor, Windsurf and other Open VSX editors: [its open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`, with the netcoredbg debugger). The license of Microsoft's C# extension and its debugger allows them only in Visual Studio Code and Visual Studio.

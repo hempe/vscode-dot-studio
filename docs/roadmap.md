@@ -89,7 +89,8 @@ Skipped (Visual Studio Enterprise only, deprecated, or covered by VS Code and it
 **Before the outreach** (may come after the release)
 
 - [ ] **One full macOS chain run on 2.0**, and its date in the README (the item above)
-- [ ] **#192 and #196 tried on a real Mac** ([#192](https://github.com/hempe/vscode-dot-studio/issues/192): netcoredbg, F5 starts nothing; [#196](https://github.com/hempe/vscode-dot-studio/issues/196): breakpoints not hit after Attach to Process and in Debug Test): fixed, or listed in the README as known issues
+- [ ] **#192 and #196 listed in the README as known issues** ([#192](https://github.com/hempe/vscode-dot-studio/issues/192): netcoredbg, F5 starts nothing; [#196](https://github.com/hempe/vscode-dot-studio/issues/196): breakpoints not hit after Attach to Process and in Debug Test); they block neither the release nor the outreach
+- [ ] **#192 and #196 tried on a real Mac** (no Mac before 2027-01-16): then fixed, or their known-issue lines made more precise
 - [ ] **Website and screenshots match 2.0**; the public test numbers come from CI and count only checks that ran and passed
 
 **Release**
