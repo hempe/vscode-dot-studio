@@ -132,13 +132,26 @@ export function matrix(config, chapterIds, oses, { chapters, budget, tfm } = {})
         if (expanded.unknown.length) throw new Error(selectionError(expanded.unknown, config, chapterIds));
         chapters = expanded.chapters;
         const minutes = Number(budget) > 0 ? Number(budget) : 150;
-        // the lanes' own settings for the chapters asked: a lane's env whenever one of its chapters is among them (also in "1-11"), a lane's C#
-        // extension when every chapter asked is that lane's
-        const asked = parseChapterList(chapters).map(String);
-        const of = lane => ids(lane.chapters);
-        const env = Object.assign({}, ...config.lanes.filter(l => of(l).some(id => asked.includes(id))).map(l => l.env ?? {}));
-        const csharp = config.lanes.find(l => l.csharp && asked.length && asked.every(id => of(l).includes(id)))?.csharp;
-        return { start: [], lanes: oses.map(os => entry(os, { name: 'chapters', chapters, env, csharp }, minutes, tfm)) };
+        // the lanes' own settings for the chapters asked: a chapter gets its lane's env and C# extension. Chapters of lanes with
+        // different C# extensions go into one job each (per system): a lane installs only the extensions its chapters want (an Open
+        // VSX one beside Microsoft's would be linked into every launch with { csharp: true }), so one job for "7,debug" would have
+        // installed Microsoft's alone and S-blazor's Open VSX steps found none (run 52825558389)
+        const lanes = resolveLanes(config, chapterIds);
+        const laneOf = id => lanes.find(l => ids(l.chapters).includes(id));
+        const groups = new Map();
+        for (const id of parseChapterList(chapters).map(String)) {
+            const lane = laneOf(id);
+            const csharp = lane?.csharp ?? '';
+            if (!groups.has(csharp)) groups.set(csharp, { chapters: [], env: {} });
+            const group = groups.get(csharp);
+            group.chapters.push(id);
+            Object.assign(group.env, lane?.env ?? {});
+        }
+        const jobs = [...groups].map(([csharp, g], i) => ({
+            name: i === 0 ? 'chapters' : `chapters-${csharp.replace(/,/g, '-') || 'microsoft'}`,
+            chapters: groups.size === 1 ? chapters : g.chapters.join(','), env: g.env, csharp,
+        }));
+        return { start: [], lanes: oses.flatMap(os => jobs.map(job => entry(os, job, minutes, tfm))) };
     }
     const errors = laneErrors(config, chapterIds);
     if (errors.length) throw new Error(`lanes.json does not fit the scenario:\n  ${errors.join('\n  ')}`);

@@ -101,6 +101,14 @@ describe('chain lanes: the rules', () => {
         expect(r).toEqual({ envs: ['net11.0', 'net11.0', 'net11.0', 'net11.0', 'net11.0'], one: { PW_TFM: 'net12.0' }, plain: {}, refused: 'tfm: "11" is not a target framework like net11.0' });
     });
 
+    it('splits a dispatch over lanes with different C# extensions into one job each, with each lane\'s extension (run 52825558389)', async () => {
+        const r = await run(`return lanes.matrix(${fake}, ${fakeIds}, ['ubuntu-latest'], { chapters: '7,S-vsx,S-a', tfm: 'net11.0' }).lanes.map(l => [l.name, l.chapters, l.csharp, l.env]);`);
+        expect(r).toEqual([
+            ['chapters', '7,S-a', '', { PW_TFM: 'net11.0' }],
+            ['chapters-open-vsx', 'S-vsx', 'open-vsx', { PW_TFM: 'net11.0' }],
+        ]);
+    });
+
     it('takes a lane name among the chapters a dispatch names, with that lane\'s settings', async () => {
         const r = await run(`const c = ${fake}; return [lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { chapters: 'vsx' }), lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { chapters: 'start,7' })];`);
         expect(r[0].lanes[0]).toMatchObject({ chapters: 'S-vsx', csharp: 'open-vsx' });

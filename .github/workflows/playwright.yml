@@ -131,7 +131,7 @@ jobs:
       log: ${{ inputs.log }}
       tfm: ${{ inputs.tfm }}
 
-  # The checks input "chain": the chain in the lanes of chain/lanes.json per system; "chain:<CHAPTERS>": one job per system with them (chain.yml)
+  # The checks input "chain": the chain in the lanes of chain/lanes.json per system; "chain:<CHAPTERS>": one job per system with them, one per C# extension when their lanes install different ones (chain.yml)
   chain-linux:
     needs: list
     if: needs.list.outputs.chain == 'true' && needs.list.outputs.linux == 'true'

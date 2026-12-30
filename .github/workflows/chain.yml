@@ -5,7 +5,7 @@ name: The chain
 # runs chapters 1-2 and keeps their checkpoints; the lanes of chain/lanes.json download them and each runs its chapters in a VS Code of
 # its own (the runner restores checkpoint-2); a last job writes the run's summary (failed steps per lane, chain:status per check).
 # By hand (Actions > The chain > Run workflow, once this file is on master; before that a branch goes through playwright.yml with the
-# checks input `chain`): one system (macOS only this way), the lanes, or with `chapters` one job that runs just those (as before the lanes).
+# checks input `chain`): one system (macOS only this way), the lanes, or with `chapters` one job that runs just those (one per C# extension their lanes install, lanes.mjs matrix).
 on:
   pull_request:
     branches: [master]

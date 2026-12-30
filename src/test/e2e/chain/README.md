@@ -50,7 +50,7 @@ screen is 1920x1080 (at 1024x768 the Solution Explorer's toolbar hides buttons t
 artifact `chain-<os>-<lane>`; a last job lists the failed assertions per lane and runs `chain:status` over all summaries. By hand
 (`workflow_dispatch`, or from a branch before the file is on master: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
 os=windows-latest`) it runs the lanes for one system, or with `chapters` (`checks=chain:3,7`, `checks=chain:web`, or several entries
-`checks="chain:start chain:7"`, joined) one job with those. DEVELOPER.md, "CI", has the rest.
+`checks="chain:start chain:7"`, joined) one job with those (one per C# extension when their lanes install different ones, `csharp` in `lanes.json`). DEVELOPER.md, "CI", has the rest.
 
 A run of nothing is no pass: CHAPTERS with a name that is no chapter and no lane fails the plan job (and `run.mjs`) with the valid
 names, `chain` mixed with check files in `checks` fails the list job, and a run in which no assertion passed, failed or showed its known
