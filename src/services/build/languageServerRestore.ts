@@ -67,9 +67,16 @@ export interface RestoreWaitOptions {
     readonly settleQuietMs: number;
     /** ...but no longer than this after the restore (a server that keeps logging must not stop builds for long) */
     readonly settleMaxMs: number;
+    /**
+     * A reload without a restore: a project file just saved (the Properties tab, an edit) makes the server load that project again, a
+     * design-time build that writes files in obj the build writes too (Shop.Web's obj/.../rpswa.dswa.cache.json: "being used by another
+     * process", Windows run 51855735277). Visual Studio builds after its design-time builds. A build whose server logged less than
+     * settleQuietMs ago waits until the log has been quiet that long, but no longer than this.
+     */
+    readonly reloadMaxMs: number;
 }
 
-export const DEFAULT_WAIT: RestoreWaitOptions = { deadlineMs: 5 * 60_000, pollMs: 1000, graceMs: 3000, quietLogMs: 60_000, settleQuietMs: 3000, settleMaxMs: 60_000 };
+export const DEFAULT_WAIT: RestoreWaitOptions = { deadlineMs: 5 * 60_000, pollMs: 1000, graceMs: 3000, quietLogMs: 60_000, settleQuietMs: 3000, settleMaxMs: 60_000, reloadMaxMs: 20_000 };
 
 /** Splits a command line into words, with "quoted" words (Windows' `"C:\Program Files\dotnet\dotnet.exe" restore "C:\a b\x.slnx"`) */
 function words(commandLine: string): string[] {
@@ -95,6 +102,9 @@ export async function waitForServerRestore(deps: RestoreWaitDeps, show: (phase: 
     /** Whether the wait saw a restore whose reload it has not seen end yet, and when that restore ended */
     let settling = false;
     let restoreEnded: number | undefined;
+    /** How long the settling may take: settleMaxMs after a restore, reloadMaxMs for a reload the wait found running */
+    let settleMaxMs = options.settleMaxMs;
+    let lookedForReload = false;
     for (;;) {
         if (cancelled()) {
             return 'cancelled';
@@ -118,14 +128,26 @@ export async function waitForServerRestore(deps: RestoreWaitDeps, show: (phase: 
             sawLoading = false;
             settling = true;
             restoreEnded = undefined;
+            settleMaxMs = options.settleMaxMs;
             await deps.sleep(options.pollMs);
             continue;
+        }
+        if (!lookedForReload && !settling) {
+            // once, before a build that found nothing else to wait for: a server that is logging right now reloads a project
+            lookedForReload = true;
+            const age = await deps.logAge();
+            if (age !== undefined && age < options.settleQuietMs) {
+                settling = true;
+                restoreEnded = deps.now();
+                settleMaxMs = options.reloadMaxMs;
+            }
         }
         if (settling) {
             restoreEnded ??= deps.now();
             const age = await deps.logAge();
-            if (age !== undefined && age < options.settleQuietMs && deps.now() - restoreEnded < options.settleMaxMs) {
+            if (age !== undefined && age < options.settleQuietMs && deps.now() - restoreEnded < settleMaxMs) {
                 show('loading');
+                waited = true;
                 await deps.sleep(options.pollMs);
                 continue;
             }

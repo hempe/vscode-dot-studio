@@ -63,6 +63,31 @@ describe('waitForServerRestore', () => {
         expect(server.now).toBe(44_000 + DEFAULT_WAIT.settleQuietMs);
     });
 
+    test('a reload without a restore (a project file just saved, its log written right now): waits until the log is quiet, then builds', async () => {
+        // the server's design-time build of Shop.Web writes obj/.../rpswa.dswa.cache.json: a build beside it failed on Windows ("being
+        // used by another process", 5.21 in Windows run 51855735277). The reload logs until 4 s; nothing restores.
+        const server = fakeServer(now => ({ logAge: now < 4000 ? 0 : now - 4000 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading']);
+        expect(server.now).toBe(4000 + DEFAULT_WAIT.settleQuietMs);
+    });
+
+    test('a log written 2 s ago and quiet since: waits only the rest of the quiet time', async () => {
+        const server = fakeServer(now => ({ logAge: 2000 + now }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading']);
+        expect(server.now).toBe(DEFAULT_WAIT.settleQuietMs - 2000);
+    });
+
+    test('a log that keeps being written without a restore holds the build only reloadMaxMs', async () => {
+        const server = fakeServer(() => ({ logAge: 0 }));
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(server.now).toBe(DEFAULT_WAIT.reloadMaxMs);
+    });
+
     test('a log that never goes quiet after the restore holds the build only settleMaxMs', async () => {
         const server = fakeServer(now => ({ restoring: now < 40_000, logAge: 0 }));
         const { show } = phases();

@@ -10,6 +10,7 @@ import {
     fsharpItemsUnder, insertFsharpItem, isFsharpProject, moveCompileItem, moveFsharpItems, Placement, removeFsharpItems, renameFsharpItems,
 } from '../../project/items/fsharpOrder';
 import { listFilesUnder } from '../../project/items/projectItemEdits';
+import { writeFileRetrying } from '../../shared/writeFileRetrying';
 
 const log = logger('CompileOrder');
 
@@ -26,7 +27,7 @@ async function editProjectFile(projectPath: string, edit: (content: string) => s
     if (edited === undefined || edited === content) {
         return false;
     }
-    await fs.promises.writeFile(projectPath, edited, 'utf8');
+    await writeFileRetrying(projectPath, edited);
     await SolutionService.getActiveSolution()?.projects.get(projectPath)?.reevaluateItems();
     return true;
 }

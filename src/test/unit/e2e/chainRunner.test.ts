@@ -583,3 +583,37 @@ describe('chain runner: P0 features for the migration', () => {
         expect(r[3]).toBe('UNTIL=5.1: no such step in the chapters of this run (4, S-cpm)');
     });
 });
+
+describe('ctx.waitFor\'s poll (runner/poll.mjs)', () => {
+    const withPoll = (body: string) => run(`const { poll } = await import(${JSON.stringify(url('poll.mjs'))}); ${body}`);
+
+    it('a condition that never answers ends the wait at its end plus the grace, as a no, and says so', async () => {
+        // S-editorconfig.1 (Linux CI 51855894645, 52806346401): one such call held the step 120 s, with no line saying where
+        const r = await withPoll(`const hung = []; const start = Date.now();
+            const ok = await poll(() => new Promise(() => {}), 0.2, 50, { graceMs: 100, onHung: s => hung.push(s) });
+            return { ok, hung, ms: Date.now() - start };`);
+        expect(r.ok).toBe(false);
+        expect(r.hung).toEqual([0.2]);
+        expect(r.ms).toBeGreaterThanOrEqual(250);
+        expect(r.ms).toBeLessThan(2000);
+    });
+
+    it('a condition that turns true is a yes; one that throws is a no until the end, not hung', async () => {
+        const r = await withPoll(`let n = 0; const hung = [];
+            const yes = await poll(() => ++n >= 3, 5, 10);
+            const no = await poll(() => { throw new Error('frame detached'); }, 0.1, 20, { graceMs: 50, onHung: s => hung.push(s) });
+            return { yes, n, no, hung };`);
+        expect(r).toEqual({ yes: true, n: 3, no: false, hung: [] });
+    });
+
+    it('a slow condition that answers within the grace still counts', async () => {
+        const r = await withPoll(`return await poll(() => new Promise(resolve => setTimeout(() => resolve(true), 150)), 0.05, 10, { graceMs: 1000 });`);
+        expect(r).toBe(true);
+    });
+
+    it('a step that is over ends the wait with its message', async () => {
+        const r = await withPoll(`try { await poll(() => false, 5, 10, { stopped: () => true, stopMessage: 'step 2.4 is over' }); return 'went on'; }
+            catch (error) { return error.message; }`);
+        expect(r).toBe('step 2.4 is over');
+    });
+});

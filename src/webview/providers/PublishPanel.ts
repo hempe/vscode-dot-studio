@@ -27,6 +27,7 @@ import { authDeps, azureHttp } from '../../services/build/publish/azureServices'
 import { deployZip } from '../../services/build/publish/kuduDeploy';
 import { zipFolder } from '../../services/build/publish/zipFolder';
 import { SolutionService } from '../../services/solution/solutionService';
+import { writeFileRetrying } from '../../services/shared/writeFileRetrying';
 
 const log = logger('PublishPanel');
 
@@ -195,7 +196,7 @@ export class PublishPanel {
             return false;
         }
         try {
-            await fs.promises.writeFile(this.projectPath, result.text, 'utf8');
+            await writeFileRetrying(this.projectPath, result.text);
         } catch (error) {
             // A read-only project file (a lock, file permissions): the same message as for a layout it can't take
             log.warn(`Could not write ${this.projectPath}:`, error);
@@ -279,6 +280,8 @@ export class PublishPanel {
                 }
                 const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(profile.target === 'Container' ? { container: true } : {}), ...(configuration ? { configuration } : {}) }));
                 const succeeded = exitCode === 0;
+                // what the tab's result rests on (twice on Windows CI the tab said Pushed after error CONTAINER1013, the terminal printed no exit code)
+                log.info(`Publish of ${path.basename(this.projectPath)} (${profile.name}) ended with exit code ${exitCode}`);
                 if (succeeded) {
                     await this.state.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
                 }

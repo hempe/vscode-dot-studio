@@ -31,12 +31,21 @@ async function save(ctx) {
     await ctx.L.runCommand(ctx.win, 'File: Save');
     await ctx.waitFor(async () => await dirtyTabs(ctx) === 0, 15, 250);
 }
-/** The designer's frame (its tab strip), or undefined */
+/** A frame's count of `selector`, 0 when the frame does not answer within `ms`: locator.count() has no timeout and waits for the frame's
+ *  document, which a webview frame still loading right after the start may not have yet (S-editorconfig.1 held its 120 s on Linux CI) */
+const countIn = (frame, selector, ms = 2000) => {
+    let timer;
+    return Promise.race([
+        frame.locator(selector).count().catch(() => 0),
+        new Promise(resolve => { timer = setTimeout(() => resolve(0), ms); }),
+    ]).finally(() => clearTimeout(timer));
+};
+/** The designer's frame (its tab strip), or undefined; only webview frames are asked (the designer's page is a webview's inner frame) */
 async function designer(ctx, seconds = 30) {
     let found;
     await ctx.waitFor(async () => {
-        for (const frame of ctx.win.frames()) {
-            if (await frame.locator('[data-testid=tab-codeStyle]').count().catch(() => 0) > 0) { found = frame; return true; }
+        for (const frame of ctx.win.frames().filter(f => f.url().includes('fake.html'))) {
+            if (await countIn(frame, '[data-testid=tab-codeStyle]') > 0) { found = frame; return true; }
         }
         return false;
     }, seconds, 300);

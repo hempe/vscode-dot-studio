@@ -3,6 +3,8 @@
 ## 2.0.0
 Unreleased.
 ### Fixed
+- **Build right after the C# extension reloads a project:** the build waits until the language server has been quiet for a moment (at most 20 s), so it no longer collides with the server's own build over files in `obj` (on Windows a locked static web assets cache failed the build).
+- **Windows: project file edits while the C# extension reads the file** (Include In Project, Exclude From Project, references, compile order and others) are tried again instead of failing with "resource busy or locked".
 - **NuGet: a package installed while the C# extension reloads the project could still be missing in the next build** (CS0246): the language server's background build could leave a package cache from before the restore, which the .NET SDK then kept using. After each restore the extension now checks the projects it restored and makes the SDK read the package list again when that cache is stale.
 - **Startup profiles:** one change to `Contoso.slnLaunch` or `.slnLaunch.user` (a profile added, applied or deleted) rewrites `launch.json` and `tasks.json` once; a file event reported twice no longer writes them a second time, over changes made in between.
 - **Project files with an upper-case extension** (`App.CSPROJ`) are seen when they change on disk, as solution files already were (#101).

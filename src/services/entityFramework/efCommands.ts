@@ -26,6 +26,7 @@ import {
 import { isRefusal, setProperty } from '../../parsers/projectPropertyWriter';
 import { queryProperties } from '../project/properties/msbuildProperties';
 import { runTask } from '../build/runTask';
+import { writeFileRetrying } from '../shared/writeFileRetrying';
 
 /** What Run of the Entity Framework form needs from VS Code and the tools; replaced in tests */
 export interface EfDeps {
@@ -541,7 +542,7 @@ export const vscodeDeps: EfDeps = {
             return;
         }
         if (written.outcome !== 'unchanged') {
-            await fs.promises.writeFile(project, written.text);
+            await writeFileRetrying(project, written.text);
             void vscode.window.showInformationMessage(t('{0}: added <{1}>true</{1}>. Without it an SDK-style .NET Framework project embeds the migrations\' .resx files under their file names, and Update Database cannot find them.',
                 nameOf(project), RESOURCE_CONVENTION));
         }

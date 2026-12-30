@@ -20,6 +20,7 @@ import { errorReason } from '../../../core/errorReason';
 import { deleteToTrash } from '../../shared/deleteToTrash';
 import { Placement } from '../../project/items/fsharpOrder';
 import { addToFsharpProject, owningProject, pastedInFsharpProjects, removeFromFsharpProject } from './compileOrderActions';
+import { writeFileRetrying } from '../../shared/writeFileRetrying';
 
 const log = logger('fileActions');
 
@@ -131,7 +132,7 @@ export async function handleRemoveMissingItem(nodeId: NodeId): Promise<void> {
             vscode.window.showWarningMessage(t('{0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.', name, path.basename(projectPath)));
             return;
         }
-        await fs.promises.writeFile(projectPath, edit.content, 'utf8');
+        await writeFileRetrying(projectPath, edit.content);
         await project.reevaluateItems();
     } catch (error) {
         log.error(`Remove from Project failed for ${filePath}:`, error);
@@ -170,7 +171,7 @@ export async function handleRemoveLink(nodeId: NodeId): Promise<void> {
             vscode.window.showWarningMessage(t('The link to {0} is not an item of its own in {1}: a wildcard or another file (Directory.Build.props, an import) adds it. Remove it there.', name, path.basename(projectPath)));
             return;
         }
-        await fs.promises.writeFile(projectPath, edit.content, 'utf8');
+        await writeFileRetrying(projectPath, edit.content);
         await project.reevaluateItems();
     } catch (error) {
         log.error(`Remove Link failed for ${filePath}:`, error);
@@ -269,7 +270,7 @@ export async function handleAddExistingItemAsLink(nodeId: NodeId): Promise<void>
         const content = await fs.promises.readFile(projectPath, 'utf8');
         const edited = linkEdit(content, projectDir, targetDir, outside);
         if (edited !== content) {
-            await fs.promises.writeFile(projectPath, edited, 'utf8');
+            await writeFileRetrying(projectPath, edited);
         }
         await project.reevaluateItems();
     } catch (error) {
@@ -368,7 +369,7 @@ export async function handleItemMembership(nodeId: NodeId, exclude: boolean): Pr
             ? excludeEdit(content, projectDir, target, isFolder, items!)
             : includeEdit(content, projectDir, target, isFolder, filesUnder, newItems);
         if (edited !== content) {
-            await fs.promises.writeFile(projectPath, edited, 'utf8');
+            await writeFileRetrying(projectPath, edited);
         }
         await project.reevaluateItems();
         const after = await ProjectItemsService.instance.evaluate(projectPath);
