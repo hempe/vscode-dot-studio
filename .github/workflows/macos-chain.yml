@@ -1,7 +1,8 @@
 name: Scheduled macOS chain
 
-# GitHub's macOS runners are scarce: a full macOS chain run often gets no runner for some lanes. A few times a day this starts one for
-# the latest release tag (v*, pre-releases included) until one has finished on the tag's commit; while one is queued or running it waits.
+# GitHub's macOS runners are scarce: a full macOS chain run often gets no runner for some lanes. A few times a day this re-runs those
+# lanes in the same run (or starts a full run when there is none) for the latest release tag (v*, pre-releases included) until one has
+# finished on the tag's commit; while one is queued or running it waits.
 # The rule is in scripts/ci/macosChain.js (unit-tested); the job summary says the tag, what it found and what it did.
 # By hand: Actions > Scheduled macOS chain > Run workflow (gh workflow run macos-chain.yml), with dry_run to only look.
 on:

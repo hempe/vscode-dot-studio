@@ -308,7 +308,14 @@ After a Windows run the integrator re-packs `lanes.json` from the lanes' minutes
 
 ### Scheduled macOS chain
 
-macOS runners are scarce, so a full macOS chain run often has lanes that never got a runner. **Scheduled macOS chain** (`macos-chain.yml`, three times a day) starts a full macOS chain run on the latest release tag (`v*`, pre-releases too) until one has finished there: every macOS lane ended in success or failure, none cancelled or skipped. While one is queued or running it waits; after 6 runs that did not finish it gives up and says so. Its job summary names the tag, the runs it found and what it did; the rule is in `scripts/ci/macosChain.js`.
+macOS runners are scarce, so a full macOS chain run often has lanes that never got a runner. **Scheduled macOS chain** (`macos-chain.yml`, three times a day) looks at the latest release tag (`v*`, pre-releases too):
+
+- no full macOS chain run on its commit: it starts one;
+- a run whose lanes were cancelled or skipped: it re-runs just those lanes in the same run (lanes that passed or failed stay);
+- a run or re-run queued or running: it waits;
+- every macOS lane of the run's latest attempt ended in success or failure: finished, nothing more for that tag.
+
+After 10 re-run rounds it gives up. Its job summary names the tag, the runs it found, the lanes still missing and what it did; the rule is in `scripts/ci/macosChain.js`.
 
 By hand: Actions > Scheduled macOS chain > Run workflow, or `gh workflow run macos-chain.yml` (`-f dry_run=true` only looks).
 
