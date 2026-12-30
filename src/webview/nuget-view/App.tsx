@@ -41,7 +41,7 @@ export const App: React.FC = () => {
         // Starts as the setting shinobi.nuget.includePrerelease says (passed on the root element)
         () => initialNuGetState(document.getElementById('root')?.dataset.includePrerelease === 'true'));
     const {
-        data, searchTerm, hasSearched, loading, operationRunning, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
+        data, searchTerm, hasSearched, loading, refreshing, operationRunning, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
         activeTab, advisories, managedSources, sourcesError, pickedFolder, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
         selectedPackage, selectedIndex, filterTerm, selectedProjects, selectedVersion, packageIcons, requestedIcons, failedIcons,
         packageReadmes, requestedReadmes, listSource, announcement,
@@ -65,6 +65,8 @@ export const App: React.FC = () => {
     const selectedItemRef = React.useRef<HTMLDivElement>(null);
     // The lists of the project files while the feeds are asked (#199): the rows without the feeds' details say they are coming
     const feedsPending = data.feedsPending ?? 0;
+    // The update lists are being read: after Refresh until its lists come, and while the sources are asked (#199, #223)
+    const updatesReading = refreshing || feedsPending > 0;
     const waitingForDetails = (pkg: LocalNuGetPackage): string | undefined =>
         feedsPending > 0 && !pkg.sourceName && !pkg.sourceNames ? t('Loading details...') : undefined;
 
@@ -123,6 +125,21 @@ export const App: React.FC = () => {
     const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource).map(fromChosenFeed)
         .filter(pkg => !listSource || !pkg.sourceVersions || hasUpdate(pkg));
 
+    // A selected row still waiting for the feeds' details asks for its own (#224): they come in about a second, the complete lists
+    // only once every package was looked up. Once per package while the feeds are asked
+    const askedDetails = React.useRef(new Set<string>());
+    useEffect(() => {
+        if (feedsPending === 0) {
+            askedDetails.current.clear();
+            return;
+        }
+        const key = selectedPackage?.id.toLowerCase();
+        if (selectedPackage && key && waitingForDetails(selectedPackage) && !askedDetails.current.has(key)) {
+            askedDetails.current.add(key);
+            sendToNuGetBackend({ type: 'getPackageDetails', payload: { packageId: selectedPackage.id } });
+        }
+    }, [selectedPackage, feedsPending]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // Fetch data when includePrerelease changes
     useEffect(() => {
         sendToNuGetBackend({ type: 'getNuGetData', payload: { includePrerelease } });
@@ -132,6 +149,7 @@ export const App: React.FC = () => {
     const toReducer = (message: NuGetUiCmd) => dispatch({ type: 'host', message });
     useHostMessages<NuGetUiCmd, Exclude<NuGetUiCmd['type'], 'dependencyPaths' | 'vulnerabilityFix'>>({
         nugetOpenAt: toReducer,
+        nugetSettings: toReducer,
         nugetData: message => {
             // One request for the advisories for a burst of data messages (an install sends several); not for the lists of the project
             // files (#199): `dotnet list package --vulnerable/--deprecated` reads the feeds too, and beside the lists' own lookups it
@@ -152,6 +170,7 @@ export const App: React.FC = () => {
         packageAdvisories: toReducer,
         packageSourceVersions: toReducer,
         transitiveDetails: toReducer,
+        packageDetails: toReducer,
         packageIcon: toReducer,
         packageReadme: toReducer,
         installComplete: toReducer,
@@ -872,7 +891,7 @@ export const App: React.FC = () => {
                     packages={filteredUpdates}
                     // Until the first data comes (Initializing...) the list is loading, not empty
                     // ... and while the feeds are asked (#199): only they know the newer versions
-                    loading={loading || initializing || feedsPending > 0}
+                    loading={loading || initializing || updatesReading}
                     emptyMessage={t('No updates available')}
                     loadingMessage={feedsPending > 0
                         ? t(feedsPending === 1 ? 'Checking {0} package source...' : 'Checking {0} package sources...', feedsPending)
@@ -1159,7 +1178,7 @@ export const App: React.FC = () => {
         { id: 'sources', content: sourcesView }
     ];
 
-    const shouldShowLoadingBar = loading || initializing || consolidateLoading;
+    const shouldShowLoadingBar = loading || initializing || consolidateLoading || updatesReading;
 
     return (
         <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>

@@ -109,11 +109,50 @@ describe('NuGet manager', () => {
         expect(mockSent.find(message => message.type === 'getPackageIcon')?.payload).toMatchObject({ packageId: 'Serilog' });
     });
 
+    it('a selected row waiting for the feeds asks for its own details once, and shows them when they come (#224)', () => {
+        render(<App />);
+        mockSent.length = 0;
+        post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0', projects: [project] }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
+        // Installed selects its first row
+        expect(mockSent.filter(message => message.type === 'getPackageDetails')).toEqual([{ type: 'getPackageDetails', payload: { packageId: 'Serilog' } }]);
+
+        post({ type: 'packageDetails', payload: { packageId: 'Serilog', details: { description: 'Simple .NET logging', authors: ['Serilog Contributors'], sourceName: 'nuget.org', versions: ['4.0.0', '1.0.0'] } } });
+        expect(screen.queryByText('Loading details...')).toBeNull();
+        expect(screen.getAllByText(/Simple \.NET logging/).length).toBeGreaterThan(0);
+        expect(mockSent.filter(message => message.type === 'getPackageDetails')).toHaveLength(1);
+    });
+
     it('one package source: the singular', () => {
         render(<App />);
         post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
         fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
         expect(screen.getByText('Checking 1 package source...')).toBeTruthy();
+    });
+
+    it('Updates shows its loading state while the lists are read again after Refresh, also with a filter (#223)', () => {
+        const { container } = render(<App />);
+        const loadingBar = () => container.querySelector('[style*="loading-progress"]');
+        const nunit = { ...pkg('NUnit'), version: '3.0.0', versions: ['4.0.0', '3.0.0'], projects: [project] };
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [] } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        fireEvent.change(screen.getAllByPlaceholderText('Filter packages with updates...')[0], { target: { value: 'NUnit' } });
+        expect(screen.getByText('No updates available')).toBeTruthy();
+        expect(loadingBar()).toBeNull();
+
+        // Refresh: until the lists come (a feed can take 30 s), not "No updates available" but the loading state
+        fireEvent.click(screen.getAllByRole('button').find(candidate => candidate.parentElement?.getAttribute('title') === 'Refresh')!);
+        expect(screen.queryByText('No updates available')).toBeNull();
+        expect(screen.getByText('Checking for updates...')).toBeTruthy();
+        expect(loadingBar()).not.toBeNull();
+
+        // the lists of the project files: the sources are still asked, the bar stays
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 2 } });
+        expect(screen.getByText('Checking 2 package sources...')).toBeTruthy();
+        expect(loadingBar()).not.toBeNull();
+
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [nunit] } });
+        expect(screen.getAllByText('NUnit').length).toBeGreaterThan(0);
+        expect(loadingBar()).toBeNull();
     });
 
     it('says it is loading until the first data comes, not "No packages installed" or "No updates available"', () => {

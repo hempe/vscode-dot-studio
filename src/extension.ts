@@ -27,6 +27,7 @@ import { registerNewSourceFilesForLanguageServer } from './services/shared/langu
 import { registerNetcoredbgCheck } from './services/debug/run/netcoredbgCheck';
 import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { reportRejectedAfterFailedBuild } from './services/nuget/feedAuth';
+import { watchTerminalPackageCommands } from './services/nuget/terminalPackageCommands';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { reportPacked } from './services/build/pack';
@@ -350,6 +351,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}copy`, (row?: ErrorListRowContext) => errorList.copy(row)),
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}showErrorHelp`, (row?: ErrorListRowContext) => errorList.showErrorHelp(row)),
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}goToLocation`, (row?: ErrorListRowContext) => errorList.goToLocation(row)),
+        // A terminal's dotnet add/remove package: the NuGet manager's background dotnet list package waits for it (#226)
+        watchTerminalPackageCommands(vscode.window),
         // Another file nesting mode regroups the files of every project
         vscode.workspace.onDidChangeConfiguration(async event => {
             if (event.affectsConfiguration('shinobi.solutionExplorer.fileNesting')) {

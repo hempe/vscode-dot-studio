@@ -361,3 +361,13 @@ describe('enhanceWithInstalledInfo', () => {
         expect(results[1].projects).toBeUndefined();
     });
 });
+
+describe('nugetReducer: a NuGet setting changed while the manager is open (#225)', () => {
+    it('Include prerelease and the Sources tab follow the settings', () => {
+        const state = run(start({ data: { installedPackages: [pkg('A')], manageSources: false } }),
+            host({ type: 'nugetSettings', payload: { includePrerelease: true, manageSources: true } }));
+        expect(state.includePrerelease).toBe(true);
+        expect(state.data.manageSources).toBe(true);
+        expect(state.data.installedPackages?.map(p => p.id)).toEqual(['A']);
+    });
+});

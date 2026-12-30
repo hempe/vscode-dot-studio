@@ -1,7 +1,7 @@
 // The Sources tab messages: only with the setting, validated and confirmed on the host
 let enabled = false;
 const mockVscode = vi.hoisted(() => ({ showWarningMessage: vi.fn(), showOpenDialog: vi.fn() }));
-vi.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: vi.fn(() => ({})) } }));
+vi.mock('vscode', () => ({ window: mockVscode, Uri: { joinPath: vi.fn(() => ({})) }, workspace: { onDidChangeConfiguration: () => ({ dispose() { } }) } }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => enabled } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => undefined } }));
 vi.mock('../../../../services/solution/workspaceFolders', () => ({ solutionWorkspaceFolder: () => undefined }));

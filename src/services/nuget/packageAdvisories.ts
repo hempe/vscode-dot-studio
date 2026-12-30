@@ -2,6 +2,7 @@ import * as path from 'path';
 import { cliFailureReason, execDotnet } from './dotnetCli';
 import { advisoryKey, PackageAdvisories, PackageAdvisory, PackageSource, upgradeNuGetOrgUrl } from '../../types/nuget';
 import { logger } from '../../core/logger';
+import { untilNoPackageCommand } from './terminalPackageCommands';
 
 const log = logger('PackageAdvisories');
 
@@ -95,6 +96,8 @@ export async function readTargetAdvisories(target: string, sourceArgs: readonly 
         try {
             // `--source` only for the vulnerable list: deprecation data comes from the configured feeds as before
             const extra = flag === '--vulnerable' ? sourceArgs : [];
+            // Not while a terminal's dotnet add/remove package writes a project file (#226)
+            await untilNoPackageCommand();
             const started = Date.now();
             log.debug(`dotnet list package ${flag} started for ${path.basename(target)}`);
             const { stdout } = await execDotnet(['list', target, 'package', flag, '--include-transitive', '--no-restore', '--format', 'json', ...extra], { timeout });

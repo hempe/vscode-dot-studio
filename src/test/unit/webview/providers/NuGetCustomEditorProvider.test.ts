@@ -6,6 +6,7 @@ vi.mock('vscode', () => ({
         showErrorMessage: vi.fn(),
     },
     ProgressLocation: { Notification: 15 },
+    workspace: { onDidChangeConfiguration: () => ({ dispose() { } }) },
     Uri: { joinPath: vi.fn(() => ({})) },
 }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
