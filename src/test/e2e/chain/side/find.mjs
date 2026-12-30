@@ -305,7 +305,7 @@ export default {
                 ctx.record('create-new-project-opens-wizard', !!wizard);
                 const cancel = wizard?.getByRole('button', { name: 'Cancel', exact: true });
                 if (cancel && await cancel.count()) await cancel.click();
-                else await win.locator('.tabs-container .tab.active .codicon-close').first().click();
+                else await win.locator('.tabs-container .tab.active .tab-actions .action-label').first().click(); // the close button (codicon-close-small, no longer codicon-close)
                 ctx.record('cancelled-wizard-closes', await ctx.waitFor(async () => !(await L.editorTabs(win)).some(t => /New Project/i.test(t)), 10, 250), json(await L.editorTabs(win)));
                 const left = entries(ctx);
                 ctx.record('nothing-created', left.includes('index.js') && left.includes('package.json') && left.every(name => ['.vscode', 'index.js', 'package.json'].includes(name)), left.join(','));
