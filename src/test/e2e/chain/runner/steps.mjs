@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { checkPose, pose } from './capture.mjs';
 import { firstLine, guard } from './session.mjs';
-import { timedLib, timing } from './timing.mjs';
+import { callSite, timedLib, timing } from './timing.mjs';
 import { addKnownIssue, addNotApplicable, addRecord, earlyRecord, recordOf, undeclaredRecords } from './records.mjs';
 import { systemOf } from './needs.mjs';
 import { withKnownIssue } from './summary.mjs';
+import { HUNG_GRACE_MS, poll } from './poll.mjs';
 
 /**
  * The context a step's `run` and `check` get:
@@ -57,15 +58,15 @@ export function makeContext(session, guardState, state, { step, chapter, capture
         step,
         chapter,
         note: text => console.log(`NOTE  ${step.id}: ${text}`),
-        waitFor: (condition, seconds = 30, interval = 500) => timed(timing.phase('poll', async () => {
-            const end = Date.now() + seconds * 1000;
-            for (;;) {
-                if (guardState.revoked) throw new Error(`step ${step.id} is over`);
-                if (await Promise.resolve().then(condition).catch(() => false)) return true;
-                if (Date.now() >= end) return false;
-                await new Promise(resolve => setTimeout(resolve, interval));
-            }
-        }, { timeout: seconds * 1000, what: 'ctx.waitFor' })),
+        waitFor: (condition, seconds = 30, interval = 500) => {
+            // the call site, taken now (the stack inside the poll is another)
+            const here = new Error();
+            return timed(timing.phase('poll', () => poll(condition, seconds, interval, {
+                stopped: () => guardState.revoked,
+                stopMessage: `step ${step.id} is over`,
+                onHung: s => console.log(`      ctx.waitFor: its condition did not answer within ${s} s and ${HUNG_GRACE_MS / 1000} s more; counted as no (${callSite(here.stack).caller})`),
+            }), { timeout: seconds * 1000, what: 'ctx.waitFor' }));
+        },
         file: (path, expected, seconds = 30) => timed(timing.phase('poll', () => L.waitForFileContent(at(path), expected, { seconds }), { timeout: seconds * 1000, what: 'ctx.file' }, r => !!r?.ok)),
         /** a deliberate pause (nothing to wait for), with why: measured and listed by its call site (raw waitForTimeout in chain
          *  code is held at its baseline, chainWaits.test.ts) */
