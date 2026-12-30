@@ -129,11 +129,12 @@ export async function contextMenuOn(win, row, path) {
 }
 
 /** Starts a rename in the tree (the row's Rename menu item), types the name and presses Enter */
-export async function renameRow(win, frame, name, newName) {
+export async function renameRow(win, frame, name, newName, { pause = 1500 } = {}) {
     await contextMenu(win, frame, name, ['Rename']);
     const input = frame.locator('input[type="text"]').first();
     await input.waitFor({ timeout: 8000 });
     await input.fill(newName);
     await input.press('Enter');
-    await win.waitForTimeout(1500);
+    // a caller that waits for the rename's result itself (a file, a message) passes pause 0
+    if (pause) await win.waitForTimeout(pause);
 }

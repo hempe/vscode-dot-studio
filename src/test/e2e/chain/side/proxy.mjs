@@ -196,8 +196,13 @@ export default {
                 await L.runCommand(win, 'Developer: Reload Window');
                 await ctx.waitFor(async () => await win.locator('.monaco-workbench').count() > 0, 60);
                 // the first request through the proxy brings the login (the check's VS Code made one at its start); when none came by
-                // itself, the solution's NuGet manager makes one
-                let login = await L.modal(win, 20);
+                // itself, the solution's NuGet manager makes one. "By itself" is over once the solution is open (the extension started and
+                // read it): a short look then, not 20 s (it ran its 20 s, 2026-12-30: nothing went through the proxy at the start)
+                let login = await L.modal(win, 1);
+                if (!login) {
+                    await L.settle(win, await ctx.tree());
+                    login = await L.modal(win, 3);
+                }
                 if (!login) {
                     await L.runCommand(win, '.NET: Open NuGet Package Manager for Solution').catch(() => {});
                     login = await L.modal(win, 70);

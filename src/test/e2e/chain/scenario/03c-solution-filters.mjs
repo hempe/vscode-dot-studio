@@ -327,7 +327,10 @@ export default {
                 ctx.record('core-warning-listed', await ctx.waitFor(async () => live(await problems('CoreWarning.cs', 'WorkerWarning.cs')), 120, 500), json(await problems('CoreWarning.cs', 'WorkerWarning.cs')));
                 // the server analyses project by project; before #64's Reload Window Shop.Worker's came within a second of Shop.Core's: none
                 // may come within 5 s
-                const workerShowed = await ctx.waitFor(async () => (await problems('WorkerWarning.cs', 'CoreWarning.cs')).length > 0, 5, 500);
+                // only WorkerWarning.cs's own file row counts: when the filter had not applied within problems()'s 5 s, CoreWarning.cs's rows
+                // were still listed and counted as Shop.Worker's (a local run, 2026-12-30: the list was [] once the filter applied)
+                const workerRows = async () => (await problems('WorkerWarning.cs', 'CoreWarning.cs')).filter(row => row.startsWith('WorkerWarning.cs'));
+                const workerShowed = await ctx.waitFor(async () => (await workerRows()).length > 0, 5, 500);
                 ctx.record('no-worker-warning', !workerShowed, json(await problems('WorkerWarning.cs', 'CoreWarning.cs')));
                 await filter.fill('');
                 await win.keyboard.press('Control+Shift+m');

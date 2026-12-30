@@ -184,7 +184,11 @@ export async function search(win, manager, query) {
     await win.waitForTimeout(300);
     await box.press('Enter');
     if (process.env.CPM_DEBUG) console.log(`search box: ${await box.inputValue().catch(e => e.message)}`);
-    await until(win, async () => !/Browse \(0\)/.test(await text(manager)), 30);
+    // until the search has answered: rows, or the empty list's 'No results found for "<query>"' (Enter shows "Searching for packages..."
+    // at once, so an earlier search's message is gone by then). Waiting for rows only ran its 30 s on every search that rightly finds
+    // nothing (an expired token, a feed that wants credentials: 2026-12-30, 30 s each in S-company-feeds.3, .8, .9, .10)
+    const noResults = `No results found for "${query.trim()}"`;
+    await until(win, async () => { const shown = await text(manager); return !/Browse \(0\)/.test(shown) || (shown.includes(noResults) && !shown.includes('Searching for packages...')); }, 30);
 }
 
 /** lib.mjs's launch arguments that make the extension's log channel keep its debug lines (each evaluation logs its start and end there) */
