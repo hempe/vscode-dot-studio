@@ -415,6 +415,120 @@ describe('Project file tree with the item overlay', () => {
         }
     });
 
+    // #229: the watchers dropped files by their extension (.log, .bak, .tmp...) or folder (build, packages, coverage), which the tree shows
+    describe('files the watchers used to skip (#229)', () => {
+        const SHOWN = ['notes.log', 'backup.bak', 'data.cache', 'native.dll', 'tool.exe', 'App.pdb', 'scratch.tmp', 'scratch.temp',
+            path.join('build', 'Build.cs'), path.join('packages', 'readme.txt'), path.join('coverage', 'notes.md')];
+        const fileSystemChange = (project: Project) =>
+            vi.spyOn(project as unknown as { handleFileSystemChange(file: string, change: string): Promise<void> }, 'handleFileSystemChange');
+
+        test.each(SHOWN)('a new %s that stays reaches the tree and evaluates once', async name => {
+            withItems();
+            fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+            const project = await newProject();
+            const evaluate = ProjectItemsService.instance.evaluate as Mock;
+            evaluate.mockClear();
+            const change = fileSystemChange(project);
+            vi.useFakeTimers();
+            try {
+                await create(project, name);
+                expect(change).toHaveBeenCalledWith(path.join(dir, name), 'created');
+                await vi.advanceTimersByTimeAsync(1000);
+                expect(evaluate).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        test.each(SHOWN)('a deleted %s reaches the tree', async name => {
+            withItems();
+            fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+            fs.writeFileSync(path.join(dir, name), '');
+            const project = await newProject();
+            const change = fileSystemChange(project);
+            await remove(project, name);
+            expect(change).toHaveBeenCalledWith(path.join(dir, name), 'deleted');
+        });
+
+        test('temporary files gone again before the burst ends (an editor\'s safe save) evaluate nothing', async () => {
+            withItems();
+            const project = await newProject();
+            const evaluate = ProjectItemsService.instance.evaluate as Mock;
+            evaluate.mockClear();
+            vi.useFakeTimers();
+            try {
+                for (const name of ['Program.cs~RF1a2b3c.TMP', 'scratch.tmp', '4913', 'Program.cs.bak']) {
+                    await create(project, name);
+                    await remove(project, name);
+                }
+                await vi.advanceTimersByTimeAsync(1000);
+                expect(evaluate).not.toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        test('a burst with a temporary file gone again and a new file that stays evaluates once', async () => {
+            withItems();
+            const project = await newProject();
+            const evaluate = ProjectItemsService.instance.evaluate as Mock;
+            evaluate.mockClear();
+            vi.useFakeTimers();
+            try {
+                await create(project, 'scratch.tmp');
+                await create(project, 'New.cs');
+                await remove(project, 'scratch.tmp');
+                await vi.advanceTimersByTimeAsync(1000);
+                expect(evaluate).toHaveBeenCalledTimes(1);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        test('a temporary file a folder read saw as new, gone again before the burst ends, evaluates nothing', async () => {
+            withItems();
+            evaluatedAt(Date.now() - 60000);
+            const project = await newProject();
+            const evaluate = ProjectItemsService.instance.evaluate as Mock;
+            evaluate.mockClear();
+            fs.rmSync(path.join(dir, 'Old.cs'));
+            fs.writeFileSync(path.join(dir, 'scratch.tmp'), '');
+            vi.useFakeTimers();
+            try {
+                await project.loadFolderChildren(dir);
+                await remove(project, 'scratch.tmp');
+                await vi.advanceTimersByTimeAsync(1000);
+                expect(evaluate).not.toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        test('a .user file (the SDK never includes one) only redraws the tree: it shows with Show All Files, no evaluation', async () => {
+            withItems();
+            evaluatedAt(Date.now() - 60000);
+            const project = await newProject();
+            const evaluate = ProjectItemsService.instance.evaluate as Mock;
+            evaluate.mockClear();
+            // the folder's only unlisted file: its read sees it as new
+            fs.rmSync(path.join(dir, 'Old.cs'));
+            const change = fileSystemChange(project);
+            vi.useFakeTimers();
+            try {
+                await create(project, 'App.csproj.user');
+                expect(change).toHaveBeenCalledWith(path.join(dir, 'App.csproj.user'), 'created');
+                await project.loadFolderChildren(dir);
+                await vi.advanceTimersByTimeAsync(1000);
+                expect(evaluate).not.toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+            }
+            (ShowAllFiles.isOn as Mock).mockReturnValue(true);
+            const nodes = await project.loadFolderChildren(dir);
+            expect(nodes.find(node => node.name === 'App.csproj.user')?.itemState).toBe('excluded');
+        });
+    });
+
     test('dispose cancels a pending evaluation', async () => {
         withItems();
         const project = await newProject();
