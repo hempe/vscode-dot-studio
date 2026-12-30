@@ -185,9 +185,6 @@ export function testingView(win) {
     /** Runs `start`, waits for the run's end, then walks the view until every leaf `ready(entries)` accepts it; the last walk */
     const runAndRead = async (start, ready, seconds = 300) => {
         await start();
-        // the Cancel button waitForRunEnd watches is in the Testing view's title: another view in the side bar (Run and Debug after a
-        // Debug Test) hid it, and the wait for the run's start ran its 20 s (6.43, 2026-12-30)
-        await show();
         await waitForRunEnd(seconds);
         let entries = [];
         await waitFor(async () => { entries = await walk(); return ready(entries); }, 60);

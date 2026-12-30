@@ -219,6 +219,9 @@ export default {
                 renameSync(ctx.at('RunSettings', 'team.runsettings'), ctx.at('RunSettings', 'team.runsettings.renamed'));
                 const t = await testing(ctx);
                 await t.clearResults();
+                // the Testing view in the side bar again (6.42's Debug Test left Run and Debug there): the Cancel button the run's wait
+                // watches is in its title, and the wait for the run's start ran its 20 s (2026-12-30)
+                await t.show();
                 const entries = await t.runAndRead(() => ctx.L.runCommand(ctx.win, 'Test: Run All Tests'), allRan(t), 600);
                 ctx.record('still-run', allRan(t)(entries), brief(t.leaves(entries)));
                 ctx.record('param-fails', t.leaves(entries, 'A >').find(e => e.name === 'Param')?.state === 'failed', brief(t.leaves(entries, 'A >')));
