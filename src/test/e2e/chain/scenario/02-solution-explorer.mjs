@@ -36,7 +36,8 @@ async function newProjectWizard(ctx, seconds = 120) {
     }, seconds);
     return found;
 }
-const activeTab = ctx => ctx.win.locator('.tabs-container .tab.active .label-name').first().textContent().then(t => t.trim(), () => '');
+// (1 s: with no editor open the read waited the default 30 s, so a 20 s ctx.waitFor on it took 30: 2.19, 2026-12-29)
+const activeTab = ctx => ctx.win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).then(t => t.trim(), () => '');
 const slnx = ctx => readFileSync(ctx.at('Contoso.slnx'), 'utf8');
 /** The modal dialog (window.dialogStyle custom) once it shows */
 const dialog = ctx => ctx.win.locator('.monaco-dialog-box');

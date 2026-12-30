@@ -18,6 +18,9 @@ const fixtureText = (ctx, file) => readFileSync(join(ctx.L.repo, 'src/__fixtures
 
 /** Developer: Reload Window, then the Solution Explorer with AnyProjectTypes at its top (the old check's second launch()) */
 async function reloadWindow(ctx) {
+    return (ctx.phase ?? ((kind, fn) => fn()))('reload', () => reloadWindowUntimed(ctx), { what: 'Developer: Reload Window' });
+}
+async function reloadWindowUntimed(ctx) {
     await ctx.L.runCommand(ctx.win, 'Developer: Reload Window');
     let tree;
     const ok = await ctx.waitFor(async () => {

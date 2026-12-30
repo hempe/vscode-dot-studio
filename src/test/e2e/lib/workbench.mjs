@@ -119,8 +119,10 @@ export async function runCommand(win, title, attempts = 3) {
         await openQuickInput(win, 'Control+Shift+p');
         // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
         await win.mouse.move(1, 1);
-        await win.keyboard.type(title);
-        await win.waitForTimeout(900);
+        // one input event, not a key per character (the palette filtered again on each, which was slow to watch on long titles)
+        await win.keyboard.insertText(title);
+        // the list filters to the title: until its row is the focused one, at most 900 ms (the fixed 900 ms took 20-30 s of a lane)
+        for (let i = 0; i < 18 && (await focused.textContent({ timeout: 200 }).catch(() => ''))?.trim() !== title; i++) await win.waitForTimeout(50);
         // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
         // focused for "Debug: Start Debugging" and opened its picker instead); a title that is no row's whole label keeps the first row
         let ran = false;
@@ -163,7 +165,7 @@ export async function openFileByName(win, name, attempts = 3) {
         await win.keyboard.press('Control+p');
         if (!await widget.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) continue;
         await win.mouse.move(1, 1);
-        await win.keyboard.type(name);
+        await win.keyboard.insertText(name);
         await until(async () => (await widget.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
         await win.keyboard.press('Enter');
         if (await until(active, 15)) return true;
@@ -171,19 +173,20 @@ export async function openFileByName(win, name, attempts = 3) {
     return false;
 }
 
-/** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait */
+/** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait (`seconds` 0: looked at once) */
 export async function quickInput(win, seconds = 15) {
     const widget = win.locator('.quick-input-widget');
-    for (let i = 0; i < seconds * 4; i++) {
+    for (let i = 0; ; i++) {
         if (await widget.isVisible().catch(() => false)) return widget;
+        if (i >= seconds * 4) return undefined;
         await win.waitForTimeout(250);
     }
-    return undefined;
 }
 
-/** The rows the open quick pick shows (label with description) */
-export async function quickItems(win) {
-    const widget = await quickInput(win);
+/** The rows the open quick pick shows (label with description), [] when none opens within `seconds`. Whether a pick is open NOW (a
+ *  "nothing asks" check, a failure's detail): `seconds` 0; the default 15 s wait made each such check 15 s long (S-find: 160 s a run) */
+export async function quickItems(win, seconds = 15) {
+    const widget = await quickInput(win, seconds);
     if (!widget) return [];
     await win.waitForTimeout(300);
     // label, description and detail with spaces between them

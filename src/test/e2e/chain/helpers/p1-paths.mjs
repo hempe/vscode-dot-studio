@@ -24,7 +24,10 @@ export async function treeWithRoot(ctx, root, seconds = 120) {
  * Developer: Reload Window (what an old check's new launch() did after it changed the folder), then the Solution Explorer with `root` at
  * its top
  */
-export async function reloadWindow(ctx, root, { seconds = 180 } = {}) {
+export async function reloadWindow(ctx, root, options) {
+    return (ctx.phase ?? ((kind, fn) => fn()))('reload', () => reloadWindowUntimed(ctx, root, options), { what: 'Developer: Reload Window' });
+}
+async function reloadWindowUntimed(ctx, root, { seconds = 180 } = {}) {
     await ctx.win.evaluate(() => { window.__shinobiBeforeReload = true; });
     const back = async () => await ctx.win.evaluate(() => window.__shinobiBeforeReload !== true)
         && await ctx.win.locator('.activitybar').first().isVisible();
@@ -40,7 +43,8 @@ export async function reloadWindow(ctx, root, { seconds = 180 } = {}) {
 
 /** Runs a command with the chapter's environment (steps-lib.mjs homeEnv) in any folder `cwd` (absolute); { code, out } */
 export function runAt(ctx, cwd, command, args, { env = {}, seconds = 300 } = {}) {
-    return new Promise(resolve => {
+    // measured as a dotnet command (runner/timing.mjs)
+    return (ctx.phase ?? ((kind, fn) => fn()))('dotnet', () => new Promise(resolve => {
         const child = spawn(command, args, { cwd, env: { ...homeEnv(ctx), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
         let out = '';
         child.stdout.on('data', d => { out += d; });
@@ -48,7 +52,7 @@ export function runAt(ctx, cwd, command, args, { env = {}, seconds = 300 } = {})
         const timer = setTimeout(() => { child.kill('SIGKILL'); out += `\n(killed after ${seconds} s)`; }, seconds * 1000);
         child.on('error', error => { clearTimeout(timer); resolve({ code: -1, out: `${out}${error.message}` }); });
         child.on('close', code => { clearTimeout(timer); resolve({ code, out }); });
-    });
+    }), { what: `${command} ${args.slice(0, 3).join(' ')}` });
 }
 
 /** The window's title (`window.title` is `${rootName}` in the chain's profile: the opened folder's name) */

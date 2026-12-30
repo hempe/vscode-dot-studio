@@ -228,8 +228,10 @@ export async function mouseOffTree(win, frame) {
 export async function expandPath(win, frame, names) {
     // The tree can be rebuilt right after a row opened (a project finished loading, a slow machine): then it is opened again
     for (let attempt = 1; ; attempt++) {
-        await expandPathOnce(win, frame, names);
-        await settle(win, frame, 1000, 10000);
+        // every row open already: nothing changed, nothing to settle (the 1 s quiet wait of an expandPath on open rows was most of
+        // the "nothing happens" seconds between steps, S-any-project-types.2)
+        if (!await expandPathOnce(win, frame, names)) return;
+        await settle(win, frame, 600, 10000);
         const closed = [];
         for (const name of names) {
             const icon = rowByName(frame, name).locator('.expand-icon').first();
@@ -239,13 +241,16 @@ export async function expandPath(win, frame, names) {
     }
 }
 
+/** Opens the collapsed rows of the path; whether it opened any */
 async function expandPathOnce(win, frame, names) {
+    let changed = false;
     for (const name of names) {
         const row = rowByName(frame, name);
         await row.waitFor({ timeout: 30000 });
         // A row that is open already is left alone (a click on a selected row can toggle it)
         const collapsed = () => row.locator('.expand-icon').first().evaluate(e => e.style.transform.includes('rotate(0deg)')).catch(() => false);
         if (!await collapsed()) continue;
+        changed = true;
         // The tree is rebuilt now and then (a setting, a file change): a click on a row that went away is tried again
         for (let attempt = 1; ; attempt++) {
             await closeHint(win, frame);
@@ -253,10 +258,13 @@ async function expandPathOnce(win, frame, names) {
         }
         // The mouse left on a row with problems opens its hint (DiagnosticsHint) after 0.3 s, over the row below
         await mouseOffTree(win, frame);
-        if (await collapsed()) { await win.keyboard.press('ArrowRight'); await win.waitForTimeout(600); }
+        // (until the chevron turns, at most 600 ms: the fixed 600 ms pause each took cost 30 s in the start-and-paths lane)
+        const opened = async () => { for (let i = 0; i < 12 && await collapsed(); i++) await win.waitForTimeout(50); };
+        if (await collapsed()) { await win.keyboard.press('ArrowRight'); await opened(); }
         // A file with nested files opens in an editor on a click, which takes the keys: its chevron opens it
-        if (await collapsed()) { await row.locator('.expand-icon').first().click(); await win.waitForTimeout(600); }
+        if (await collapsed()) { await row.locator('.expand-icon').first().click(); await opened(); }
     }
+    return changed;
 }
 
 /** { depth, expandable } of the visible row with this name, or null. */
@@ -271,8 +279,10 @@ export async function rowInfo(frame, name) {
     }), undefined, { timeout: 2000 }).catch(() => null);
 }
 
-/** Waits until the rows have not changed for a while (the tree is rebuilt after a setting or a file change). */
-export async function settle(win, frame, quietMs = 2000, timeout = 30000) {
+/** Waits until the rows have not changed for a while (the tree is rebuilt after a setting or a file change). The default quiet time was
+ *  2 s (every bare settle at least 2.3 s, also when nothing changed: 86 s of the start-and-paths lane); a caller that knows of a late
+ *  rebuild passes a longer one */
+export async function settle(win, frame, quietMs = 800, timeout = 30000) {
     const snap = () => frame.locator('.tree-node').allTextContents().then(t => t.join('|'), () => '');
     let last = await snap(), since = Date.now();
     const end = Date.now() + timeout;

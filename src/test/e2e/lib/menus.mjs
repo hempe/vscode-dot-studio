@@ -7,6 +7,10 @@ export async function contextMenu(win, frame, name, path) {
 }
 
 /** Picks an item of the open context menu (labels down through submenus) */
+/** The pause before the first click into a context menu that a right-click opened (its mouse-up would be taken as a click). Was
+ *  600 ms; S-templates and S-drag-drop (31 menus) passed with 150 on Linux (2026-12-29); 250 leaves room for Windows (unverified) */
+export const MENU_OPEN_MS = Number(process.env.PW_MENU_OPEN_MS ?? 250);
+
 export async function pickMenu(win, path) {
     try {
         await pickMenuItems(win, path);
@@ -21,14 +25,16 @@ async function pickMenuItems(win, path) {
     for (const [i, label] of path.entries()) {
         const item = win.locator('.context-view .monaco-menu:visible .action-item').filter({ has: win.locator('.action-label', { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).last();
         await item.waitFor({ timeout: 8000 });
-        // A menu ignores a click that comes right after it opened (the mouse-up of the right-click)
-        await win.waitForTimeout(600);
+        // The first level ignores a click that comes right after it opened (the mouse-up of the right-click): MENU_OPEN_MS there only.
+        // A submenu opened by our own hover has no such mouse-up; its items are clicked as soon as they show (these fixed pauses,
+        // 600 ms per level and 600 or 200 ms after each hover, were 58 s of the start-and-paths lane's 46 menu picks)
+        if (i === 0) await win.waitForTimeout(MENU_OPEN_MS);
         await item.hover({ timeout: 8000 });
-        await win.waitForTimeout(i < path.length - 1 ? 600 : 200);
         if (i < path.length - 1) {
-            // A submenu: until it is open, as menuLabels does (a hover alone left Entity Framework's closed, locally and on Windows CI run
-            // 50932481970): off the item and back, then the right arrow
+            // A submenu: until it is open (the hover opens it after VS Code's delay), polled; then as menuLabels does (a hover alone
+            // left Entity Framework's closed, locally and on Windows CI run 50932481970): off the item and back, then the right arrow
             const menus = win.locator('.context-view .monaco-menu:visible');
+            for (let j = 0; j < 20 && await menus.count() < i + 2; j++) await win.waitForTimeout(50);
             for (let attempt = 0; attempt < 3 && await menus.count() < i + 2; attempt++) {
                 const box = await item.boundingBox();
                 if (box) await win.mouse.move(box.x + box.width / 2, box.y + box.height * 2, { steps: 3 });
@@ -38,7 +44,18 @@ async function pickMenuItems(win, path) {
                 for (let j = 0; j < 20 && await menus.count() < i + 2; j++) await win.waitForTimeout(150);
             }
         }
-        if (i === path.length - 1) {
+        if (i === path.length - 1 && i > 0) {
+            // In a submenu a click right after it opened is ignored too (2026-12-29: Add > New Item... highlighted, the click did nothing):
+            // the hover has focused the item, Enter runs it; a click only when the menu is still open a second later (past the time a
+            // new menu ignores clicks)
+            await win.keyboard.press('Enter');
+            const menu = win.locator('.context-view .monaco-menu:visible').first();
+            const stillOpen = await menu.waitFor({ state: 'hidden', timeout: 1000 }).then(() => false, () => true);
+            if (stillOpen && await item.isVisible().catch(() => false)) {
+                const box = await item.boundingBox();
+                if (box) await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+            }
+        } else if (i === path.length - 1) {
             const box = await item.boundingBox();
             await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
         }

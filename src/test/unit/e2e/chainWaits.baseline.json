@@ -1,0 +1,278 @@
+{
+  "chain/csharp-tour.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/helpers/p12.mjs": {
+    "pauses": 1,
+    "swallowed": 1
+  },
+  "chain/helpers/p3-grid.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/helpers/p6.mjs": {
+    "pauses": 1,
+    "swallowed": 1
+  },
+  "chain/helpers/p7-netfx.mjs": {
+    "pauses": 2,
+    "swallowed": 0
+  },
+  "chain/helpers/p7.mjs": {
+    "pauses": 1,
+    "swallowed": 0
+  },
+  "chain/helpers/p8-debug-console.mjs": {
+    "pauses": 2,
+    "swallowed": 0
+  },
+  "chain/helpers/p8-exceptions.mjs": {
+    "pauses": 3,
+    "swallowed": 3
+  },
+  "chain/helpers/p8.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/helpers/p9.mjs": {
+    "pauses": 1,
+    "swallowed": 2
+  },
+  "chain/language-tour.mjs": {
+    "pauses": 1,
+    "swallowed": 0
+  },
+  "chain/runner/capture.mjs": {
+    "pauses": 0,
+    "swallowed": 3
+  },
+  "chain/runner/session.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/01-from-nothing.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/03b-error-list.mjs": {
+    "pauses": 0,
+    "swallowed": 4
+  },
+  "chain/scenario/03c-solution-filters.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/03e-unload-language-server.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/04-nuget.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/04b-cpm.mjs": {
+    "pauses": 1,
+    "swallowed": 0
+  },
+  "chain/scenario/04c-nuget-more.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/05f-file-properties.mjs": {
+    "pauses": 1,
+    "swallowed": 0
+  },
+  "chain/scenario/05g-file-properties-more.mjs": {
+    "pauses": 1,
+    "swallowed": 0
+  },
+  "chain/scenario/06b-test-explorer.mjs": {
+    "pauses": 3,
+    "swallowed": 0
+  },
+  "chain/scenario/07-run-and-debug.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/08-web-and-data.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/08c-publish.mjs": {
+    "pauses": 2,
+    "swallowed": 0
+  },
+  "chain/scenario/09-refactorings.mjs": {
+    "pauses": 10,
+    "swallowed": 1
+  },
+  "chain/scenario/10b-external-changes.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/scenario/11-ui-sweep.mjs": {
+    "pauses": 2,
+    "swallowed": 1
+  },
+  "chain/scenario/11b-review-fixes.mjs": {
+    "pauses": 23,
+    "swallowed": 0
+  },
+  "chain/side/blazor.mjs": {
+    "pauses": 5,
+    "swallowed": 0
+  },
+  "chain/side/code-coverage.mjs": {
+    "pauses": 3,
+    "swallowed": 0
+  },
+  "chain/side/company-feeds.mjs": {
+    "pauses": 4,
+    "swallowed": 0
+  },
+  "chain/side/configurations.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/side/cpm.mjs": {
+    "pauses": 22,
+    "swallowed": 0
+  },
+  "chain/side/dotnet-watch.mjs": {
+    "pauses": 12,
+    "swallowed": 0
+  },
+  "chain/side/drag-drop.mjs": {
+    "pauses": 5,
+    "swallowed": 0
+  },
+  "chain/side/endpoints.mjs": {
+    "pauses": 8,
+    "swallowed": 0
+  },
+  "chain/side/entity-framework.mjs": {
+    "pauses": 2,
+    "swallowed": 0
+  },
+  "chain/side/feeds.mjs": {
+    "pauses": 0,
+    "swallowed": 4
+  },
+  "chain/side/find.mjs": {
+    "pauses": 0,
+    "swallowed": 3
+  },
+  "chain/side/global-json.mjs": {
+    "pauses": 0,
+    "swallowed": 2
+  },
+  "chain/side/grpc.mjs": {
+    "pauses": 9,
+    "swallowed": 1
+  },
+  "chain/side/inline-values.mjs": {
+    "pauses": 3,
+    "swallowed": 1
+  },
+  "chain/side/namespaces.mjs": {
+    "pauses": 1,
+    "swallowed": 1
+  },
+  "chain/side/netfx.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/side/odd-paths.mjs": {
+    "pauses": 2,
+    "swallowed": 0
+  },
+  "chain/side/offline.mjs": {
+    "pauses": 3,
+    "swallowed": 0
+  },
+  "chain/side/openapi.mjs": {
+    "pauses": 0,
+    "swallowed": 2
+  },
+  "chain/side/refactorings.mjs": {
+    "pauses": 13,
+    "swallowed": 0
+  },
+  "chain/side/reverse-engineer.mjs": {
+    "pauses": 3,
+    "swallowed": 0
+  },
+  "chain/side/scaffolding.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/side/service-reference-config.mjs": {
+    "pauses": 2,
+    "swallowed": 0
+  },
+  "chain/side/service-references.mjs": {
+    "pauses": 1,
+    "swallowed": 0
+  },
+  "chain/side/startup-profiles.mjs": {
+    "pauses": 21,
+    "swallowed": 2
+  },
+  "chain/side/templates.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/side/test-frameworks.mjs": {
+    "pauses": 4,
+    "swallowed": 0
+  },
+  "chain/side/tree-items.mjs": {
+    "pauses": 0,
+    "swallowed": 1
+  },
+  "chain/side/tree-menus.mjs": {
+    "pauses": 12,
+    "swallowed": 1
+  },
+  "cpm-lib.mjs": {
+    "pauses": 10,
+    "swallowed": 0
+  },
+  "lib-external-changes.mjs": {
+    "pauses": 2,
+    "swallowed": 1
+  },
+  "lib-refactor.mjs": {
+    "pauses": 19,
+    "swallowed": 2
+  },
+  "lib-testing.mjs": {
+    "pauses": 16,
+    "swallowed": 0
+  },
+  "lib/drag.mjs": {
+    "pauses": 2,
+    "swallowed": 0
+  },
+  "lib/language.mjs": {
+    "pauses": 1,
+    "swallowed": 0
+  },
+  "lib/menus.mjs": {
+    "pauses": 11,
+    "swallowed": 0
+  },
+  "lib/terminal.mjs": {
+    "pauses": 1,
+    "swallowed": 0
+  },
+  "lib/tree.mjs": {
+    "pauses": 8,
+    "swallowed": 3
+  },
+  "lib/workbench.mjs": {
+    "pauses": 17,
+    "swallowed": 1
+  }
+}

@@ -8,6 +8,7 @@ import { extensionWithoutRefactorings } from '../../lib-refactor.mjs';
 import { emulateLinuxWindow, fitWindow, LINUX_SIDEBAR_WIDTH, sidebarWidth, sizeWindow } from './capture.mjs';
 import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
 import { ownHomeEnv } from './fixtures.mjs';
+import { instrumentPlaywright } from './timing.mjs';
 
 /**
  * The profile of every chain run (capture.sh's settings): the tested state and the photographed state are the same. THEME picks the
@@ -118,6 +119,8 @@ export class Session {
         this.app = app;
         this.win = win;
         this.closed = false;
+        // fixed pauses and locator waits measured by caller (runner/timing.mjs), once per run
+        instrumentPlaywright(win);
         this.pid = app.process()?.pid;
         app.once('close', () => { this.closed = true; });
         win.once('crash', () => { this.closed = true; });
@@ -244,7 +247,8 @@ export class Session {
         const win = this.win;
         const say = [];
         for (let i = 0; i < 3; i++) await win.keyboard.press('Escape').catch(() => {});
-        const dialog = await L.modal(win, 1).catch(() => undefined);
+        // a dialog of the step is there already: looked for once, not waited for (L.modal(win, 1) made every reset 1 s longer)
+        const dialog = await win.locator('.monaco-dialog-box').count().catch(() => 0) ? await L.modal(win, 1).catch(() => undefined) : undefined;
         if (dialog) {
             const cancel = dialog.buttons.find(b => /^(Cancel|Close|No|Don't Save|OK)$/.test(b)) ?? dialog.buttons.at(-1);
             say.push(`dialog "${dialog.text.slice(0, 80)}" answered ${cancel}`);
@@ -257,8 +261,10 @@ export class Session {
             await toolbar.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
         }
         if ((await win.locator('.tabs-container .tab, .modal-editor-part').count().catch(() => 0)) > 0) {
+            // the Save question comes only for an editor with unsaved changes (L.modal(win, 2) every time made each reset 2 s longer)
+            const dirty = await win.locator('.tabs-container .tab.dirty').count().catch(() => 1);
             await L.runCommand(win, 'View: Close All Editors').catch(() => {});
-            const save = await L.modal(win, 2).catch(() => undefined);
+            const save = dirty ? await L.modal(win, 2).catch(() => undefined) : undefined;
             if (save) {
                 say.push('unsaved editors closed without saving');
                 await save.press(save.buttons.find(b => /Don't Save|Do not save/i.test(b)) ?? save.buttons.at(-1)).catch(() => {});

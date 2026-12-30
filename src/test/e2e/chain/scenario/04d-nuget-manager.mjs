@@ -169,8 +169,9 @@ export default {
                 ctx.record('updates-shows-the-labels-too', await waitText(ctx, manager, /Newtonsoft\.Json[\s\S]{0,400}?vulnerable: high/i, 60));
                 await manager.getByRole('tab', { name: 'Installed' }).click();
                 await manager.locator('span[title="Refresh"] button').click();
-                // (the lists reload: the labels go and come back)
-                await ctx.waitFor(async () => !/Newtonsoft\.Json[\s\S]{0,400}?vulnerable: high/i.test(await bodyText(manager)), 5, 200);
+                // (the lists reload: the labels go and come back. They did not visibly go in 2026-12-29's run, so this ran its whole
+                // 5 s; 2 s is enough to see a reload start)
+                await ctx.waitFor(async () => !/Newtonsoft\.Json[\s\S]{0,400}?vulnerable: high/i.test(await bodyText(manager)), 2, 200);
                 ctx.record('after-refresh-the-labels-come-back', await waitText(ctx, manager, /Newtonsoft\.Json[\s\S]{0,400}?vulnerable: high/i, 60));
             },
             expect: recorded(['the-solution-explorer-has-rows', 'the-solution-explorer-allows-no-unsafe-eval', 'the-manager-opens', 'the-manager-allows-no-unsafe-eval',

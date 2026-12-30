@@ -17,7 +17,7 @@
 //   CHAIN_SCENARIO_DIR      another folder with scenario/ and side/ (default this one)
 //   UNTIL=4.7               stop after that step (passed or not; no checkpoint of its chapter is saved): work on one step
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const L = await import('../lib.mjs');
@@ -35,8 +35,33 @@ const { captureMode, captureLine } = await import('./runner/capture-rules.mjs');
 const { videoMode, videoChapters, tourProblems } = await import('./runner/video-rules.mjs');
 const { TourVideo } = await import('./runner/video.mjs');
 const { TOUR_VIDEO } = await import('./tour-video.mjs');
+const { timing, timingTable, timingMarkdown } = await import('./runner/timing.mjs');
+// CHAIN_SHOT_SLOW=10: a screenshot (slow-<step>-<n>.png in CHAIN_OUT) of each wait still running after 10 s, to see what the window shows
+if (Number(process.env.CHAIN_SHOT_SLOW) > 0) {
+    let shots = 0;
+    timing.slowAfter = Number(process.env.CHAIN_SHOT_SLOW);
+    timing.onSlow = async (step, what) => {
+        const file = join(out, `slow-${String(step).replace(/[^\w.-]+/g, '-')}-${++shots}.png`);
+        if (await session?.screenshot(file)) console.log(`NOTE  ${step}: ${what} still waiting after ${timing.slowAfter} s, screenshot ${file}`);
+    };
+}
 
 const started = Date.now();
+// every line of the run's log ends with the seconds since the run started (` @123s`): a gap between two lines is time a step or the
+// runner spent without saying so. At the end, not the start: CI greps the lines by their first word (chain-lane/action.yml)
+{
+    const log = console.log.bind(console);
+    console.log = (...args) => {
+        const text = args.map(a => (typeof a === 'string' ? a : String(a))).join(' ');
+        if (!text.trim()) return log(text);
+        // seconds since the process started (performance.timeOrigin): the imports and the HOME set-up before the first line count too
+        const at = ` @${Math.round((Date.now() - performance.timeOrigin) / 1000)}s`;
+        // on the first line with text (a line that starts with a newline, such as CHAPTER's, gets it on its own text)
+        const lead = text.length - text.trimStart().length;
+        const nl = text.indexOf('\n', lead);
+        log(nl < 0 ? `${text}${at}` : `${text.slice(0, nl)}${at}${text.slice(nl)}`);
+    };
+}
 const scenarioDir = process.env.CHAIN_SCENARIO_DIR ?? import.meta.dirname;
 const chapters = await loadScenario(scenarioDir);
 const byId = id => chapters.find(c => String(c.id) === String(id));
@@ -106,14 +131,26 @@ let ws;
 let lastMark;
 let lastCheckpoint = null;
 let launchKey;
+// CHAIN_WARM=1 (prototype, 2.3 plan step 1): a side tour that starts from the same fixture with the same options as the one before it
+// keeps that one's VS Code: the window calmed, its processes killed, the workspace back at its `start` mark (git reset, clean -fdx), the
+// HOME of ownHome restored, then Developer: Reload Window (a fresh extension host). CHAIN_WARM=keep: no reload (the extension host, its
+// C# server and their memory stay). What a reset cannot undo is checked and said (WARM-LEAK) or makes it a cold start (WARM-COLD).
+const warm = ['1', 'keep'].includes(process.env.CHAIN_WARM ?? '') ? process.env.CHAIN_WARM : undefined;
+let warmKey;
+let warmBase;
+const W = warm ? await import('./runner/warm.mjs') : undefined;
 
 const parseSettings = text => { try { return JSON.parse(text ?? '{}'); } catch { return {}; } };
 
 /** VS Code (again) on the workspace, with the settings kept at the mark */
 async function startSession(chapter, settingsAt) {
-    if (session) await session.stop();
+    if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
     session = new Session(ws, chapter.launch ?? {}, sessionOptions);
-    await session.start(settingsAt ? parseSettings(C.markSettings(ws.folder, settingsAt)) : {});
+    // the start of VS Code said before and after: a stall there (the profile template, a language pack, an install) shows in the log
+    console.log(`LAUNCH VS Code for ${chapter.id}${settingsAt ? ` at ${settingsAt}` : ''}`);
+    const t0 = Date.now();
+    await timing.runnerPhase('launch', chapter.id, undefined, () => session.start(settingsAt ? parseSettings(C.markSettings(ws.folder, settingsAt)) : {}));
+    console.log(`LAUNCH done in ${Math.round((Date.now() - t0) / 100) / 10} s`);
     launchKey = JSON.stringify(chapter.launch ?? {});
     await session.reopen(chapter.editors).catch(error => console.log(`NOTE  could not reopen the chapter's editors: ${firstLine(error)}`));
 }
@@ -122,13 +159,17 @@ async function startSession(chapter, settingsAt) {
 async function restartAt(chapter, name, why, step) {
     console.log(`RESTART after ${why}${step ? ` in ${step.id}` : ''}: back to ${name}`);
     events.push({ type: 'restart', step: step?.id, reason: why, to: name });
-    await session.stop();
-    C.resetTo(ws.folder, name, {});
+    await timing.runnerPhase('stop', chapter.id, step?.id, () => session.stop());
+    await timing.runnerPhase('restart', chapter.id, step?.id, async () => C.resetTo(ws.folder, name, {}));
     await startSession(chapter, name);
 }
 
 /** After a failed step (or a detour): the window calmed, the step's processes killed, the workspace and settings back at the mark */
 async function resetTo(chapter, name, before, step) {
+    const t0 = Date.now();
+    try { await resetToUntimed(chapter, name, before, step); } finally { timing.runner.push({ kind: 'reset', chapter: String(chapter.id), step: String(step.id), seconds: Math.round((Date.now() - t0) / 100) / 10 }); }
+}
+async function resetToUntimed(chapter, name, before, step) {
     const said = await session.calm().catch(error => [`calming the window failed: ${firstLine(error)}`]);
     const killed = session.killStartedSince(before);
     try {
@@ -149,13 +190,28 @@ async function resetTo(chapter, name, before, step) {
 async function prepare(chapter) {
     const from = checkpointOf(chapter);
     if (!from) {
-        if (session) await session.stop();
-        ws = fixtureOf(chapter).prepare(L);
-        C.initRepo(ws.folder);
+        const key = JSON.stringify([chapter.from, chapter.fixture ?? null, chapter.launch ?? {}]);
+        if (warm && session && !session.closed && ws && warmKey === key) {
+            const cold = await timing.runnerPhase('warm', chapter.id, undefined, () => W.warmStart({ session, ws, base: warmBase, reload: warm === '1', L, C, chapter }));
+            if (!cold) {
+                lastMark = 'start';
+                lastCheckpoint = null;
+                events.push({ type: 'warm', chapter: chapter.id });
+                console.log(`START ${chapter.from} (warm: the VS Code of the chapter before, workspace reset to start) in ${ws.folder}`);
+                return;
+            }
+            console.log(`WARM-COLD ${chapter.id}: ${cold}`);
+        }
+        warmKey = key;
+        if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
+        const t0 = Date.now();
+        await timing.runnerPhase('fixture', chapter.id, undefined, async () => { ws = fixtureOf(chapter).prepare(L); C.initRepo(ws.folder); });
+        console.log(`FIXTURE ${chapter.from} copied and committed in ${Math.round((Date.now() - t0) / 100) / 10} s`);
         session = undefined;
         await startSession(chapter);
-        C.mark(ws.folder, 'start', { settingsFile: session.settingsFile });
+        await timing.runnerPhase('mark', chapter.id, undefined, async () => C.mark(ws.folder, 'start', { settingsFile: session.settingsFile }));
         lastMark = 'start';
+        if (warm) warmBase = await W.snapshot({ session, ws });
         console.log(`START ${chapter.from} in ${ws.folder}`);
         return;
     }
@@ -167,10 +223,10 @@ async function prepare(chapter) {
     } else {
         const file = tarballOf(from);
         if (!existsSync(file)) throw new Error(`no ${name} to start chapter ${chapter.id} from (${file})`);
-        if (session) await session.stop();
+        if (session) await timing.runnerPhase('stop', chapter.id, undefined, () => session.stop());
         const work = mkdtempSync(join(L.tempRoot, 'shinobi-pw-'));
         ws = { work, folder: join(work, fixtureOf(rootChapter(from)).folder) };
-        C.restoreTarball(file, ws.folder);
+        await timing.runnerPhase('restore', chapter.id, undefined, async () => C.restoreTarball(file, ws.folder));
         session = undefined;
         events.push({ type: 'restore', checkpoint: name, file });
         console.log(`RESTORE ${name} from ${file} into ${ws.folder}`);
@@ -214,7 +270,7 @@ async function runChapter(chapter) {
         for (const line of r.results) console.log(resultLine(line));
         if (r.hung || session.closed) await restartAt(chapter, lastMark, r.hung ? 'a hang' : 'VS Code closed or crashed', step);
         else if (r.failed || step.detour) await resetTo(chapter, lastMark, before, step);
-        else { C.mark(ws.folder, `after-${step.id}`, { settingsFile: session.settingsFile }); lastMark = `after-${step.id}`; }
+        else { await timing.runnerPhase('mark', chapter.id, step.id, async () => C.mark(ws.folder, `after-${step.id}`, { settingsFile: session.settingsFile })); lastMark = `after-${step.id}`; }
         if (String(step.id) === String(until)) throw new Until();
     }
     const name = `checkpoint-${chapter.id}`;
@@ -223,7 +279,7 @@ async function runChapter(chapter) {
     lastCheckpoint = String(chapter.id);
     if (Number.isInteger(chapter.id)) {
         const file = tarballOf(chapter.id);
-        C.saveTarball(ws.folder, file);
+        await timing.runnerPhase('checkpoint', chapter.id, undefined, async () => C.saveTarball(ws.folder, file));
         console.log(`CHECKPOINT ${name} saved: ${file}`);
     }
 }
@@ -252,6 +308,7 @@ const changed = captures.report.filter(c => c.status !== 'same');
 writeFileSync(join(out, 'summary.json'), JSON.stringify({
     ...summary.json, plan: { restore: plan.restore, chapters: sequence.map(s => s.chapter.id) }, workspace: ws?.folder,
     ...(captures.on ? { capture: { mode, images: captures.report, changed: changed.map(c => c.file) } } : {}),
+    timing: timing.json(summary.json.seconds),
 }, null, 2));
 console.log(`\nSUMMARY ${summary.counts.pass} passed, ${summary.counts.fail} failed, ${summary.counts['not-run']} not run, ${summary.counts.xfail} known issues (XFAIL), ${events.filter(e => e.type === 'reset').length} reset(s), ${events.filter(e => e.type === 'restart').length} restart(s) in ${summary.json.seconds} s`);
 for (const line of summary.lines.filter(l => !l.startsWith('PASS'))) console.log(line);
@@ -261,5 +318,10 @@ if (captures.on) {
     for (const entry of captures.report) console.log(captureLine(entry));
 }
 for (const line of videoLines) console.log(line);
+for (const line of timingTable(timing)) console.log(line);
+// CI: the same in the job's summary page
+if (process.env.GITHUB_STEP_SUMMARY) {
+    try { appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n${timingMarkdown(timing, `Where the time went (${sequence.map(s => s.chapter.id).join(', ')}; ${summary.json.seconds} s)`)}`); } catch (error) { console.log(`NOTE  no timing in the job summary: ${firstLine(error)}`); }
+}
 console.log(`summary ${join(out, 'summary.json')}`);
 process.exit(summary.exitCode || (exitCode ? 1 : 0));

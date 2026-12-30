@@ -41,7 +41,8 @@ export async function takeDragEvents(frame) {
  * one line, and forgets it; `label` names the drag; `frame`: the tree's frame or a locator in it. dragover is logged by the tree only when its row or effect changes.
  */
 export async function printDragLog(frame, label) {
-    const entries = await frame.evaluate(() => { const taken = window.__shinobiDragLog; if (taken) window.__shinobiDragLog = []; return taken; }).catch(e => [{ error: String(e) }]);
+    // (a locator that no longer matches gives up after 2 s instead of the default 30)
+    const entries = await frame.evaluate(() => { const taken = window.__shinobiDragLog; if (taken) window.__shinobiDragLog = []; return taken; }, undefined, { timeout: 2000 }).catch(e => [{ error: String(e).split('\n')[0] }]);
     if (!entries) return; // recordDragEvents was not called in that frame
     const t0 = entries[0]?.t ?? 0;
     const text = entries.map(({ t, page, event, ...rest }) => `${(t ?? t0) - t0} ${page ? `page:${page}` : `tree:${event}`} ${JSON.stringify(rest)}`).join(' | ');
@@ -78,6 +79,9 @@ export async function startRowDrag(win, from, to) {
  * `hold` ms more there first; `ctrl` holds Control from the start of the drag (a copy).
  */
 export async function dragRow(win, from, to, { hold = 300, ctrl = false, atTarget, settleMs = 2000 } = {}) {
+    // the names read before the drop: afterwards the moved row is somewhere else (or in a closed folder), and a read of it waited the
+    // locator's 30 s for a row that was not there (2.19 took 36 s, 2026-12-29)
+    const label = `${await from.textContent({ timeout: 2000 }).catch(() => '?')} onto ${await to.textContent({ timeout: 2000 }).catch(() => '?')}`;
     const b = await startRowDrag(win, from, to);
     if (ctrl) await win.keyboard.down('Control');
     await win.mouse.move(b.x, b.y - 3, { steps: 12 });
@@ -87,5 +91,5 @@ export async function dragRow(win, from, to, { hold = 300, ctrl = false, atTarge
     await win.mouse.up();
     if (ctrl) await win.keyboard.up('Control');
     await win.waitForTimeout(settleMs);
-    await printDragLog(from, `${await from.textContent().catch(() => '?')} onto ${await to.textContent().catch(() => '?')}`);
+    await printDragLog(to, label);
 }

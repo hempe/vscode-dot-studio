@@ -74,8 +74,11 @@ export async function fresh(ctx) {
     if (await win.locator('.tabs-container .tab').count() > 0) {
         // a palette command: the focus out of a webview first (unstick)
         await unstick(ctx);
+        // the Save question comes only for an editor with unsaved changes (waited for every time, it made each fresh() 2 s longer:
+        // 36 s of the nuget lane)
+        const dirty = await win.locator('.tabs-container .tab.dirty').count().catch(() => 1);
         await L.runCommand(win, 'View: Close All Editors');
-        const save = await L.modal(win, 2);
+        const save = dirty ? await L.modal(win, 2) : undefined;
         if (save) await save.press(save.buttons.find(b => /Don't Save/i.test(b)) ?? save.buttons.at(-1));
         await ctx.waitFor(async () => await win.locator('.tabs-container .tab').count() === 0, 10, 200);
     }
@@ -95,7 +98,7 @@ export async function quickOpen(ctx, path) {
             await L.openQuickInput(win, 'Control+p');
             // the mouse off the list: a row's hover covers the row below and takes the click
             await win.mouse.move(1, 1);
-            await win.keyboard.type(path);
+            await win.keyboard.insertText(path);
             await L.pickQuick(win, new RegExp(`^${escapeRegExp(name)}\\b`), 15);
         } catch (error) {
             problem = String(error?.message ?? error).split('\n')[0];
@@ -114,7 +117,10 @@ export const editorText = async ctx => (await ctx.win.locator('.editor-group-con
 export async function pickTemplate(ctx, wizard, template) {
     const search = wizard.getByPlaceholder('Search templates');
     await search.click();
-    await search.pressSequentially(template, { delay: 30 });
+    // typed key by key for the eye only where a GIF or the tour video is recorded; otherwise in one go
+    const recording = (process.env.CAPTURE && !/^(0|off|false)$/.test(process.env.CAPTURE)) || (process.env.VIDEO && process.env.VIDEO !== '0');
+    if (recording) await search.pressSequentially(template, { delay: 30 });
+    else await search.fill(template);
     const option = wizard.locator('[role=listbox] [role=option]').filter({ hasText: new RegExp(`^${escapeRegExp(template)}`) }).first();
     await option.waitFor({ timeout: 15000 });
     await option.click();
@@ -156,13 +162,14 @@ export async function csharpSettled(ctx, seconds = 240) {
     };
     const started = Date.now();
     let quiet = 0;
-    return ctx.waitFor(() => {
+    const wait = () => ctx.waitFor(() => {
         const text = csharpLog(ctx);
         if (!text && Date.now() - started > 30000) return true;
         // twice in a row a second apart: the restore starts a moment after the first load
         quiet = settled(text) ? quiet + 1 : 0;
         return quiet >= 2;
     }, seconds, 1000);
+    return ctx.phase ? ctx.phase('csharp', wait, { what: 'csharpSettled' }) : wait();
 }
 
 /** Do Not Disturb is on: the status bar's bell is crossed out (bell-slash, bell-slash-dot). It is kept in the window's storage, so a reset
@@ -275,7 +282,7 @@ export function homeEnv(ctx) {
 
 /** Runs a command in the workspace (or `cwd` below it) with homeEnv; { code, out } once it ended (at most `seconds`, then killed) */
 export function runIn(ctx, command, args, { cwd = '', seconds = 300 } = {}) {
-    return new Promise(resolve => {
+    const run = () => new Promise(resolve => {
         const child = spawn(command, args, { cwd: ctx.at(cwd), env: homeEnv(ctx), stdio: ['ignore', 'pipe', 'pipe'] });
         let out = '';
         child.stdout.on('data', d => { out += d; });
@@ -284,6 +291,7 @@ export function runIn(ctx, command, args, { cwd = '', seconds = 300 } = {}) {
         child.on('error', error => { clearTimeout(timer); resolve({ code: -1, out: `${out}${error.message}` }); });
         child.on('close', code => { clearTimeout(timer); resolve({ code, out }); });
     });
+    return ctx.phase ? ctx.phase('dotnet', run, { what: `${command} ${args.slice(0, 3).join(' ')}` }) : run();
 }
 
 /** A webview's frame whose text matches (the NuGet manager, a form), or undefined after `seconds` */
@@ -356,4 +364,15 @@ export async function expandTests(ctx, names) {
  * failed before it. Plain `expect` entries can stand beside them. An assertion the old check made only under a condition that does not
  * hold in this run is `ctx.notApplicable('<slug>', '<why>')` (NOT RUN, "n/a: <why>"), never a `ctx.record(slug, true)`.
  */
+/**
+ * A "nothing happens" check: true when `present` never became true within `ms` (polled every 250 ms). The one place such a wait is
+ * stated: ABSENT_MS is the shortest the chain waits for something not to come (it came within a second when it did, #142's pick)
+ */
+export const ABSENT_MS = 2000;
+export async function absentFor(ctx, present, ms = ABSENT_MS) {
+    return !await ctx.waitFor(present, ms / 1000, 250);
+}
+/** Whether a quick pick (with a row matching `pattern`, any row without one) is open now in `win` (no wait: quickItems(win, 0)) */
+export const pickOpen = (ctx, win = ctx.win, pattern) => async () => (await ctx.L.quickItems(win, 0)).some(item => !pattern || pattern.test(item));
+
 export const recorded = slugs => slugs.map(slug => ({ id: slug, recorded: true, check: async ctx => ctx.recorded(slug) }));

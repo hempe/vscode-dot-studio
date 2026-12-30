@@ -53,6 +53,9 @@ export async function windowOn(ctx, app, folderName, seconds = 60) {
  * solution, survives a reload as it does a restart). Waits until the page has really been reloaded and the workbench is back.
  */
 export async function reloadWindow(ctx) {
+    return ctx.phase ? ctx.phase('reload', () => reloadWindowUntimed(ctx), { what: 'Developer: Reload Window' }) : reloadWindowUntimed(ctx);
+}
+async function reloadWindowUntimed(ctx) {
     await ctx.win.evaluate(() => { window.__shinobiBeforeReload = true; });
     const back = async () => await ctx.win.evaluate(() => window.__shinobiBeforeReload !== true)
         && await ctx.win.locator('.monaco-workbench .part.activitybar').first().isVisible();

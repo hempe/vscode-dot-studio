@@ -42,7 +42,6 @@ export default {
                     await withSettings(ctx, { 'shinobi.nuget.includePrerelease': on });
                     // the setting is read when the manager opens: until VS Code has the file's new value
                     await ctx.waitFor(async () => JSON.parse(read(ctx, SETTINGS)).hasOwnProperty('shinobi.nuget.includePrerelease'), 10);
-                    await L.runCommand(win, '.NET: Open NuGet Package Manager for Solution');
                     const findBox = async () => {
                         for (const f of win.frames()) {
                             const c = f.getByText('Include prerelease').first().locator('xpath=..').locator('input[type=checkbox]').first();
@@ -50,12 +49,21 @@ export default {
                         }
                         return undefined;
                     };
+                    // The manager reads the setting when it opens, and VS Code takes a moment to read the changed settings file: opened
+                    // right away (runCommand no longer pads 900 ms) it showed the value before, 2026-12-29. A manager that shows the old
+                    // value is closed and opened again, as a user would; up to three times
                     let box;
-                    await ctx.waitFor(async () => !!(box = await findBox()), 30);
+                    let checked;
+                    let ok = false;
+                    for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
+                        if (attempt > 1) { ctx.note(`the manager opened with Include prerelease ${checked} for the setting ${on}: again (${attempt})`); await closeAll(ctx); }
+                        await L.runCommand(win, '.NET: Open NuGet Package Manager for Solution');
+                        await ctx.waitFor(async () => !!(box = await findBox()), 30);
+                        if (!box) break;
+                        ok = await ctx.waitFor(async () => (checked = await box.isChecked({ timeout: 1000 })) === on, 5);
+                    }
                     ctx.record('the-nuget-manager-shows-include-prerelease', !!box);
                     if (!box) continue;
-                    let checked;
-                    const ok = await ctx.waitFor(async () => (checked = await box.isChecked({ timeout: 1000 })) === on, 15);
                     ctx.record('include-prerelease-is-checked', ok, `setting ${on}: ${checked}`);
                 }
                 await closeAll(ctx);
