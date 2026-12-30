@@ -58,6 +58,17 @@ The brief you were given says what to do, on which branch, and which display or 
 - **Shell safety:** never `rm -rf` inside a chained command, and never with a glob. Make a fresh folder (`mktemp -d`) instead of clearing one; delete with a full path, as a command of its own.
 - **Wait loops** always have a deadline (`timeout 2h bash -c '...'`). `until ! pgrep -f X` never ends (pgrep matches the loop itself): wait on a file or a PID. Stop every background loop you started.
 
+## Work so you can be killed at any moment
+
+The machine can reboot, freeze or be paused at any time, and the session that started you may be gone afterwards. Work so that a new agent can pick up where you stopped, from what is on disk and on GitHub:
+
+- **Your own branch from the first minute**, pushed right away (an empty WIP commit is fine), in your own worktree.
+- **Commit and push after every step that works**, not at the end. Nothing important lives only in your head or in a terminal.
+- **A note of where you are:** keep `NOTES.md` in your work folder (outside the repository): the task, what's done, what's next, what you found (causes, run IDs, measurements). Update it at each push.
+- **Long runs leave their results on disk** (logs, `summary.json`) in your work folder, so a run that finished while you were gone still counts.
+- **Small steps that can be repeated:** a step run twice does no harm (no half-written files, temp folders made fresh, no state only in memory).
+- **Resuming:** read your `NOTES.md`, `git log` of your branch and the last run's output first; don't start over.
+
 ## Git
 
 - **Commit and push often:** after every meaningful change, before every long run, and at least every 15 minutes. A `WIP: <what>` commit on your own branch is fine (say in its message if tests fail). Results outside git (logs, measurements) go into your work folder, never only into a temp folder.
