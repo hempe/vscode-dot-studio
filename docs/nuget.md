@@ -321,6 +321,8 @@ The Transitive packages section covers every target framework of every project, 
 
 The labels come from `dotnet list package --vulnerable` and `--deprecated`, which ask your feeds (private feeds that publish vulnerability data included, as NuGet Audit does on restore). So they appear a few seconds after the lists, once per refresh. They need a restored project and the feeds; without them the labels are missing, and the lists work as before.
 
+While a terminal in VS Code runs `dotnet add package`, `dotnet remove package` or `dotnet package add|remove`, the manager does not start these reads; they follow when the command ends. On Windows a project file read at the moment the command writes it made the command fail with "being used by another process". This needs VS Code's shell integration in that terminal (on by default).
+
 A manager that opens again lists the packages of the project files at once (see *A feed that does not answer* under [Private feeds](#private-feeds)), with the labels of the last vulnerability read, which the new read replaces when the feeds have answered (kept in memory for the session). Only in the moment before the project files are read does it show the lists of the last time, read-only, under *Showing the last result while the lists are read again...*.
 
 The lists do not wait for the feeds to describe the transitive packages (one lookup each, a hundred or more on a restored solution). Their descriptions, authors and versions fill in after the vulnerable and deprecated labels, which come first.
