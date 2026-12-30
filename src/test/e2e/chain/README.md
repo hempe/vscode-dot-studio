@@ -525,7 +525,7 @@ check's own extra files, then one step per part of the old check. `side/refactor
 server's own entries only. Chapter 9 took check-code-cleanup.mjs (9.27-9.39),
 check-refactorings-load.mjs (9.40), check-rename-symbol-file.mjs (9.41) and check-refactor-real-solution.mjs's Contoso part (9.42).
 
-The language tours, one per language of `scripts/languages.js` (`side/chinese.mjs` S-chinese, `side/german.mjs` S-german...), are one
+The language tours, one per language of `scripts/languages.js` (`side/chinese.mjs` S-chinese, `side/german.mjs` S-german, `side/spanish.mjs` S-spanish, `side/portuguese.mjs` S-portuguese), are one
 tour (`language-tour.mjs`, `languageTour(code)`) that starts VS Code in that language (`launch.locale`: its language pack, for Chinese
 MS-CEINTL.vscode-language-pack-zh-hans, in the run's extensions folder, VS Code started once to register it, `lib/language.mjs`) and walks
 check-chinese.mjs's parts and the interface half of check-refactorings-chinese.mjs, the expected texts read from the language's files by
