@@ -301,7 +301,8 @@ export function exceptionTour(kind) {
                     ctx.record('the-category-row-shows-continue-when', (await t.categoryRow().innerText()).includes('Continue when unhandled in user code'));
                     const started = await t.start();
                     ctx.record('f5-starts-the-app-in-the', started.ok, started.detail);
-                    const quiet = await t.nextStop(5);
+                    // an expected "no": the Demo throws all three types every round (300 ms apart), so 3 s are about ten rounds without a stop
+                    const quiet = await t.nextStop(3);
                     ctx.record('with-every-type-continuing-and-nothing', !quiet && t.round() > 2, `${quiet?.type ?? 'no stop'}, round ${t.round()}`);
                     await t.setThrown(IOE, true);
                     const after = await t.stops(3, 10);
