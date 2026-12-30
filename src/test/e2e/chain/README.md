@@ -78,6 +78,7 @@ export default {
         expect: [{ id: '2.4/excluded-greyed', check: async ctx => ({ ok: true, detail: '...' }) }],
         capture: { file: 'docs/images/show-all-files.png', crop: 'tree', shows: ctx => [/* locators */] },   // optional, see "Captures"
         detour: false,             // true: the workspace goes back to the mark before this step afterwards
+        cleanup: '2.2',            // a clean-up step: the first step of the scene it undoes (see "What happens on a failure")
     }],
 };
 ```
@@ -200,6 +201,20 @@ user settings are copied to `.git/chain/after-<step>.settings.json`. When a step
 2. the processes the step started below VS Code are killed (dotnet run, watch, test hosts, terminal shells);
 3. `git reset --hard` and `git clean -fd` to the last mark (not `-x`: `bin` and `obj` stay), the settings written back;
 4. the chapter's `editors` are reopened, and the next step runs.
+
+**A clean-up step** puts the sample back after a scene. It says where its scene began: `cleanup: '<step>'`, the ID of the scene's first
+step (an earlier step of the same chapter). When it fails (or hangs):
+
+- the workspace and settings go to the mark that scene step started from, the state the clean-up aims at, not to the clean-up's own
+  start. That start still has what the clean-up should have removed: a failed 7.8 kept `Contoso.slnLaunch.user` and the "Startup"
+  profile, and 7.41-7.44 failed after it;
+- the processes started below VS Code since the scene's first step are killed;
+- the `RESET` line says so (`RESET to after-7.2 (a clean-up: the state before 7.3)`), and the next reset goes back there too.
+
+What a reset cannot do: build outputs (`bin`, `obj`) are not part of a mark, so a clean-up's "built again" or "restored" is left to the
+steps after it; servers the step code started itself (feeds, proxies) are not below VS Code. Every step titled "Clean-up" names its
+scene, except those that only close views (6.5, 7.16, 7.22) or stop such servers; the unit test (`chainRunner.test.ts`) checks the main
+chapters. A detour and `cleanup` exclude each other.
 
 A step that used up its budget while the window no longer answers (a hang), or a VS Code that closed or crashed, is a restart: VS Code
 is stopped and killed with its process tree, the workspace reset to the last mark, VS Code started again with the mark's settings.

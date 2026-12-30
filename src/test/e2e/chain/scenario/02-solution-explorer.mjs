@@ -458,7 +458,7 @@ export default {
             },
         },
         {
-            id: '2.14', title: 'Clean-up: the files of the Sync Namespaces scene are gone again', budget: 60,
+            id: '2.14', title: 'Clean-up: the files of the Sync Namespaces scene are gone again', budget: 60, cleanup: '2.12',
             tour: { do: '(the sample as it was: the three files deleted, the C# files the sync changed put back)', expect: 'Neither file nor the .editorconfig is left; the C# files are as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -551,7 +551,7 @@ export default {
             },
         },
         {
-            id: '2.17', title: 'Clean-up: Shop.Core as in the sample again', budget: 60,
+            id: '2.17', title: 'Clean-up: Shop.Core as in the sample again', budget: 60, cleanup: '2.15',
             tour: { do: '(the sample as it was: Legacy deleted, Shop.Core.csproj put back)', expect: 'Shop.Core.csproj is as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -644,7 +644,7 @@ export default {
             },
         },
         {
-            id: '2.20', title: 'Clean-up: the solution and Shop.Core as in the sample again', budget: 60,
+            id: '2.20', title: 'Clean-up: the solution and Shop.Core as in the sample again', budget: 60, cleanup: '2.18',
             tour: { do: '(the sample as it was: Contoso.slnx put back, Coupon.cs deleted)', expect: 'Shop.Generators is in src again; no Coupon.cs.' },
             run: async ctx => {
                 await fresh(ctx);

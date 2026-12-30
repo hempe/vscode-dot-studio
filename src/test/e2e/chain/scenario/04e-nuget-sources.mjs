@@ -403,7 +403,7 @@ export default {
             expect: recorded(['a-source-of-a-read-only-machine-wide-file-is-listed-with-it', 'remove-says-that-it-needs-administrator-rights', 'the-read-only-file-is-unchanged-and-the-source-still-listed']),
         },
         {
-            id: '4.41', title: 'Clean-up: no nuget.config, Sources setting or machine-wide config, the feeds stopped; Shop.Core and Shop.Worker as in the sample, restored', budget: 420,
+            id: '4.41', title: 'Clean-up: no nuget.config, Sources setting or machine-wide config, the feeds stopped; Shop.Core and Shop.Worker as in the sample, restored', budget: 420, cleanup: '4.35',
             tour: { do: '(the sample as it was: nuget.config, the setting and PrivLib gone, `dotnet restore`)', expect: 'The solution restores from nuget.org.' },
             run: async ctx => {
                 const p = paths(ctx);

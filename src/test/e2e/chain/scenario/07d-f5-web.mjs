@@ -56,7 +56,7 @@ export default {
                 'it-does-not-answer-on', 'the-output-says-hosting-environment-development', 'the-output-says-now-listening-on']),
         },
         {
-            id: '7.61', title: "Stop (the debug toolbar's button) ends Shop.Web; clean-up: the sample's settings, launch.json and tasks.json", budget: 120,
+            id: '7.61', title: "Stop (the debug toolbar's button) ends Shop.Web; clean-up: the sample's settings, launch.json and tasks.json", budget: 120, cleanup: '7.60',
             tour: { do: 'Click **Stop** in the debug toolbar; set **shinobi.debug.console** back.', expect: 'Port 5184 is free again.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 await stopDebugging(ctx);

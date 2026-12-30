@@ -147,7 +147,7 @@ export default {
             expect: recorded(['tab-closes', 'from-context-menu', 'tab-closes-again', 'from-toolbar-menu']),
         },
         {
-            id: '3.51', title: 'Clean-up: Contoso.slnx and the project files as in the sample again', budget: 60,
+            id: '3.51', title: 'Clean-up: Contoso.slnx and the project files as in the sample again', budget: 60, cleanup: '3.46',
             tour: { do: '(the sample as it was: the tab closed, Contoso.slnx and the project files put back)', expect: 'Contoso.slnx and the project files are as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);

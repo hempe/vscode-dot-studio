@@ -108,7 +108,7 @@ export default {
             expect: recorded(['the-preview-lists-the-kept-version', 'cancel-in-the-preview-writes-nothing', 'directory-packages-props-is-written', 'the-nunit-project-keeps-17-14', 'the-central-version-is-17-14', 'the-restore-is-reported-as-done']),
         },
         {
-            id: '4.202', title: 'Clean-up: the sample restored again after the conversions (their edits were undone with the detours)', budget: 420,
+            id: '4.202', title: 'Clean-up: the sample restored again after the conversions (their edits were undone with the detours)', budget: 420, cleanup: '4.200',
             tour: { do: '(`dotnet restore`)', expect: 'The solution restores; no Directory.Packages.props.' },
             run: async ctx => {
                 await fresh(ctx);

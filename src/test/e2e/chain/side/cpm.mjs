@@ -74,8 +74,8 @@ async function cpmAgain(ctx) {
 }
 const isFixture = ctx => TRACKED.every(rel => read(ctx, rel) === fixtureText(ctx, rel)) && ADDED.every(rel => !existsSync(ctx.at(rel)));
 /** A clean-up step after steps that built on each other */
-const cleanUp = (id, what) => ({
-    id, title: `Clean-up: the cpm files as in the fixture again (${what}), restored`, budget: 240,
+const cleanUp = (id, what, scene) => ({
+    id, title: `Clean-up: the cpm files as in the fixture again (${what}), restored`, budget: 240, cleanup: scene,
     tour: { do: '(the fixture as it was, `dotnet restore`)', expect: 'The project files are as in the fixture; the solution restores.' },
     run: cpmAgain,
     expect: [{ id: `${id}/fixture-again`, check: async ctx => ({ ok: isFixture(ctx) && ctx.state.restored?.code === 0, detail: ctx.state.restored?.out?.slice(-600) }) }],
@@ -207,7 +207,7 @@ const CONSOLIDATE = [
         },
         expect: recorded(['polly-is-listed-again', 'the-confirmation-names-polly-8-2', 'packages-extra-props-gets-polly-8', 'legacy-gets-8-2-0', 'directory-packages-props-gets-no-polly']),
     },
-    cleanUp('S-cpm.6', 'after Consolidate'),
+    cleanUp('S-cpm.6', 'after Consolidate', 'S-cpm.2'),
 ];
 
 // ---- check-nuget-feeds.mjs, its part consolidate: Consolidate's Package source filter with two feeds (Polly on a second feed too) ----
@@ -595,7 +595,7 @@ const GLOBAL_UNINSTALL = [
         },
         expect: recorded(['no-question-while-app-still-uses', 'optout-csproj-loses-serilog', 'then-it-asks', 'directory-packages-props-loses-serilog', 'app-csproj-loses-serilog']),
     },
-    cleanUp('S-cpm.17', 'after the global package and Uninstall'),
+    cleanUp('S-cpm.17', 'after the global package and Uninstall', 'S-cpm.7'),
 ];
 
 // ---- check-cpm-install-update.mjs ----
@@ -784,7 +784,7 @@ const INSTALL_UPDATE = [
         },
         expect: recorded(['the-solution-builds-with-what-the']),
     },
-    cleanUp('S-cpm.26', 'after install and update'),
+    cleanUp('S-cpm.26', 'after install and update', 'S-cpm.18'),
 ];
 
 // ---- check-cpm-review-fixes.mjs (the first two parts; the third, Open Solution of another solution, is S-cpm.41) ----
@@ -1044,7 +1044,7 @@ const REVIEW_TREE = [
         },
         expect: recorded(['remove-on-serilog-in-app-optout', 'no-question-about-the-packageversion-yet', 'directory-packages-props-keeps-serilog', 'remove-on-serilog-in-optout-its', 'remove-takes-the-packageversion-out', 'and-the-packagereference-out-of-optout']),
     },
-    cleanUp('S-cpm.34', 'after the tree\'s edits'),
+    cleanUp('S-cpm.34', 'after the tree\'s edits', 'S-cpm.27'),
 ];
 
 // ---- check-cpm-version-property.mjs ----
@@ -1192,7 +1192,7 @@ const VERSION_PROPERTY = [
         },
         expect: recorded(['updates-offers-serilog-4-1-0', 'asked-again', 'serilog-gets-version-4-1-0', 'the-property-and-serilog-sinks-console']),
     },
-    cleanUp('S-cpm.40', 'after the version property'),
+    cleanUp('S-cpm.40', 'after the version property', 'S-cpm.35'),
 ];
 
 // ---- check-cpm-review-fixes.mjs, its third part: Open Solution of another solution (last: the Solution Explorer shows Other afterwards) ----

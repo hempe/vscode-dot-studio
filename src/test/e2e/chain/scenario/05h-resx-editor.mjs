@@ -606,7 +606,7 @@ export default {
             expect: recorded(['build-passes', 'satellites']),
         },
         {
-            id: '5.93', title: 'Clean-up: Shop.Web/Resources as the sample has it', budget: 60,
+            id: '5.93', title: 'Clean-up: Shop.Web/Resources as the sample has it', budget: 60, cleanup: '5.70',
             tour: { do: '(the files of 5.70 and Strings.it.resx taken out)', expect: 'Resources shows Labels.resx and Texts.cs again, no Strings.resx.' },
             run: async ctx => {
                 await freshP6(ctx, fresh);
@@ -700,7 +700,7 @@ export default {
             expect: recorded(['keys-in-time', 'no-long-task', 'typed-saved']),
         },
         {
-            id: '5.97', title: 'Clean-up: no large Strings.resx', budget: 60,
+            id: '5.97', title: 'Clean-up: no large Strings.resx', budget: 60, cleanup: '5.94',
             tour: { do: '(the large files taken out)', expect: 'Resources shows no Strings.resx.' },
             run: async ctx => {
                 await freshP6(ctx, fresh);

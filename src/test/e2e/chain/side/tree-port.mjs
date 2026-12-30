@@ -301,7 +301,7 @@ export default {
             expect: recorded(['adds-user-secrets-id', 'opens-secrets-json', 'secrets-empty-in-home', 'value-reaches-app', 'second-time-same']),
         },
         {
-            id: `${ID}.13`, title: 'Clean-up: the workspace as after the .slnx came back (NewConsole, NewWeb and the edits gone)', budget: 120,
+            id: `${ID}.13`, title: 'Clean-up: the workspace as after the .slnx came back (NewConsole, NewWeb and the edits gone)', budget: 120, cleanup: `${ID}.9`,
             tour: { do: '(the workspace as before the Pack steps)', expect: 'No NewConsole or NewWeb; Contoso.slnx, Shop.Core and Shop.Web as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);

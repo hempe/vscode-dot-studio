@@ -284,7 +284,7 @@ export default {
             expect: recorded([...STOPPED, 'continue-to-end', 'every-result']),
         },
         {
-            id: '6.29', title: 'Clean-up: no debug session, no breakpoint, Extra and More deleted', budget: 120,
+            id: '6.29', title: 'Clean-up: no debug session, no breakpoint, Extra and More deleted', budget: 120, cleanup: '6.20',
             tour: { do: '(Debug: Stop; Debug: Remove All Breakpoints; Extra and More deleted)', expect: 'Shop.Core.XUnit2Tests has its own tests only.' },
             run: async ctx => {
                 const d = debuggerOf(ctx);

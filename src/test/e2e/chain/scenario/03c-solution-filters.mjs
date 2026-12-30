@@ -369,7 +369,7 @@ export default {
             expect: recorded(['three-of-n', 'server-opens-with-worker', 'no-reload-offered', 'still-three-after-reload', 'worker-loaded', 'slnf-unchanged']),
         },
         {
-            id: '3.45', title: 'Clean-up: Contoso.slnx open again (Reload Window: the server with every project), the filters and the added files gone', budget: 240,
+            id: '3.45', title: 'Clean-up: Contoso.slnx open again (Reload Window: the server with every project), the filters and the added files gone', budget: 240, cleanup: '3.34',
             tour: { do: '(the sample as it was: Contoso.slnx opened, Shop.slnf, Web.slnf, the three .cs files and .vs deleted, the settings put back, the window reloaded)', expect: 'The solution row says Contoso with every project.' },
             run: async ctx => {
                 await fresh(ctx);

@@ -563,7 +563,7 @@ export default {
             expect: recorded(['palette-manage-net-tools-opens-the-tab', 'palette-restore-tools-says-the-tools-are-restored', 'palette-restore-tools-says-there-is-no-tool-manifest']),
         },
         {
-            id: '4.61', title: 'Clean-up: the sample\'s tool manifest (dotnet-ef restored), no NuGet.Config, no global tools, the feed stopped', budget: 420,
+            id: '4.61', title: 'Clean-up: the sample\'s tool manifest (dotnet-ef restored), no NuGet.Config, no global tools, the feed stopped', budget: 420, cleanup: '4.45',
             tour: { do: '(the sample as it was: its dotnet-tools.json, no NuGet.Config, `dotnet tool restore`)', expect: 'dotnet-ef is restored.' },
             run: async ctx => {
                 const k = kit(ctx);

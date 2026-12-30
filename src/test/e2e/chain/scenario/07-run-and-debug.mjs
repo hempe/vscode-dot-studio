@@ -311,7 +311,7 @@ export default {
             },
         },
         {
-            id: '7.8', title: 'Clean-up: no startup profile; launch.json and tasks.json as in the sample, Shop.Web the startup project again', budget: 120,
+            id: '7.8', title: 'Clean-up: no startup profile; launch.json and tasks.json as in the sample, Shop.Web the startup project again', budget: 120, cleanup: '7.3',
             tour: { do: '(the sample as it was: the profile file deleted, launch.json and tasks.json put back)', expect: 'The status bar says Shop.Web: http.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -395,7 +395,7 @@ export default {
             },
         },
         {
-            id: '7.11', title: 'Clean-up: the app on port 5181 stopped', budget: 60,
+            id: '7.11', title: 'Clean-up: the app on port 5181 stopped', budget: 60, cleanup: '7.9',
             tour: { do: '(the app stopped)', expect: 'Nothing answers on port 5181.' },
             run: async ctx => { stopAttachApp(); },
             expect: [{ id: '7.11/stopped', check: async ctx => ({ ok: await ctx.waitFor(async () => await fetchText('http://localhost:5181/') === undefined, 30), detail: 'port 5181 still answers' }) }],
@@ -466,7 +466,7 @@ export default {
             },
         },
         {
-            id: '7.14', title: 'Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample', budget: 90,
+            id: '7.14', title: 'Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample', budget: 90, cleanup: '7.12',
             tour: { do: 'Run **Terminal: Kill All Terminals**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 await ctx.L.clearToasts(ctx.win);
@@ -607,7 +607,7 @@ export default {
             },
         },
         {
-            id: '7.20', title: 'Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib', budget: 90,
+            id: '7.20', title: 'Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib', budget: 90, cleanup: '7.18',
             tour: { do: 'Run **Terminal: Kill All Terminals**; close the editors.', expect: 'dotnet watch and the app end; port 5184 is free; the sample as it was.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 // the browser's page (its own web contents) keeps the window's keyboard focus after 7.19 (a click on a tab does not take it
