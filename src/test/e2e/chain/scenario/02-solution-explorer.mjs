@@ -594,7 +594,7 @@ export default {
             id: '2.19', title: 'Drag a file onto a folder (Update Namespace) and a project onto a solution folder', budget: 180,
             tour: {
                 do: 'Drag **Coupon.cs** onto **Pricing**, answer **Update Namespace**; drag **Shop.Generators** onto **tools**.',
-                expect: 'Coupon.cs moves into Pricing with `namespace Shop.Core.Pricing;` and opens; Shop.Generators moves into tools, which opens with it selected.',
+                expect: 'Coupon.cs moves into Pricing with `namespace Shop.Core.Pricing;`, Pricing opens with it selected; Shop.Generators moves into tools, which opens with it selected.',
                 doc: 'docs/solution-explorer.md#drag-and-drop',
             },
             run: async ctx => {
@@ -606,7 +606,10 @@ export default {
                 await ctx.hold(2);
                 await dialog(ctx).getByRole('button', { name: 'Update Namespace', exact: true }).click();
                 await ctx.file('src/Shop.Core/Pricing/Coupon.cs', /^namespace Shop\.Core\.Pricing;$/m, 60);
-                await ctx.waitFor(async () => await activeTab(ctx) === 'Coupon.cs', 20, 200);
+                // Pricing open with Coupon.cs selected (docs: the node it went into is open, the moved nodes selected once the project is
+                // evaluated again). Not "Coupon.cs opens in an editor": nothing promises that, and that wait ran its 20 s each run (2026-12-30)
+                ctx.state.movedSelected = await ctx.waitFor(async () => await isOpen(ctx, tree, 'Pricing')
+                    && await row('Coupon.cs').getAttribute('aria-selected', { timeout: 1000 }).catch(() => null) === 'true', 20, 200);
                 await ctx.hold(1);
                 await ctx.L.dragRow(ctx.win, row('Shop.Generators'), row('tools'), { hold: 1500, settleMs: 0 });
                 await ctx.file('Contoso.slnx', /<Folder Name="\/tools\/">\s*<Project Path="src\/Shop\.Generators\/Shop\.Generators\.csproj"/, 30);
@@ -616,6 +619,7 @@ export default {
                 await ctx.hold(1);
             },
             expect: [
+                { id: '2.19/moved-file-selected', check: async ctx => ({ ok: !!ctx.state.movedSelected, detail: `Pricing open with Coupon.cs selected: ${!!ctx.state.movedSelected}` }) },
                 { id: '2.19/namespace-question', check: async ctx => ({ ok: /Update namespace in 'Coupon\.cs'\?/.test(ctx.state.question ?? '') && /Shop\.Core\.Pricing/.test(ctx.state.question), detail: ctx.state.question }) },
                 {
                     id: '2.19/file-moved-and-updated',
