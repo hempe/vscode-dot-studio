@@ -284,7 +284,9 @@ const DISPLAY = [
             const manager = await L.openNuGetManager(win);
             ctx.record('the-solution-s-manager-opens', !!manager);
             await openTab(win, manager, 'Installed');
-            if (!await until(win, async () => /Serilog/.test(await text(manager)) && /by Feed Author/.test(await text(manager)), 60)) console.log(`      RUNCMD_DEBUG cpm installed: ${(await text(manager)).slice(0, 1500)}`);
+            // until the feed's details are in (its author): the test feed (lib/nuget.mjs startFeed) answers "Me", not the packages' own
+            // "Feed Author", which the wait looked for and so ran its 60 s each run (2026-12-30: the list said "Pollyby Me")
+            await until(win, async () => /Serilog/.test(await text(manager)) && /\bby Me\b/.test(await text(manager)), 60);
             let body = await text(manager);
             ctx.record('installed-lists-the-four-packages', ['Newtonsoft.Json', 'Polly', 'Serilog', SOURCELINK].every(id => body.includes(id)), body.slice(0, 800));
             ctx.record('installed-no-unknown', !/Unknown/i.test(body), body.slice(0, 1200));
