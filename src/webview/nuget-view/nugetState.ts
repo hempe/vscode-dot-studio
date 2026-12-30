@@ -323,6 +323,27 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
                 selectedPackage: state.selectedPackage ? withLateSources([state.selectedPackage], late)[0] : state.selectedPackage,
             };
         }
+        case 'packageDetails': {
+            // The feeds' details of one package asked for while the lists wait for the feeds (#224): its rows that still wait get them
+            const { packageId, details } = message.payload;
+            if (!details) {
+                return state;
+            }
+            const id = packageId.toLowerCase();
+            const fill = <T extends LocalNuGetPackage>(entry: T): T =>
+                entry.id.toLowerCase() === id && !entry.sourceName && !entry.sourceNames ? { ...entry, ...details } : entry;
+            const fillAll = <T extends LocalNuGetPackage>(entries: readonly T[] | null | undefined) => entries?.map(fill) ?? entries;
+            return {
+                ...state,
+                data: {
+                    ...state.data,
+                    installedPackages: fillAll(state.data.installedPackages) as typeof state.data.installedPackages,
+                    transitivePackages: fillAll(state.data.transitivePackages),
+                    updatesAvailable: fillAll(state.data.updatesAvailable),
+                },
+                selectedPackage: state.selectedPackage && fill(state.selectedPackage),
+            };
+        }
         case 'transitiveDetails': {
             // The lists came without the feeds' details of the transitive packages (they took the longest): here they are
             const details = new Map(message.payload.packages.map(entry => [entry.id.toLowerCase(), entry] as const));

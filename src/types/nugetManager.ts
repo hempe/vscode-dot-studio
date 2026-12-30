@@ -26,6 +26,15 @@ export declare type GetPackageIconCmd = {
     }
 }
 
+/**
+ * The feeds' details of one package, asked when a row still waiting for them is selected: they come in about a second, where the
+ * complete lists wait for every package (#224)
+ */
+export declare type GetPackageDetailsCmd = {
+    readonly type: 'getPackageDetails',
+    readonly payload: { readonly packageId: string }
+}
+
 export declare type GetNuGetDataCmd = {
     readonly type: 'getNuGetData'
     readonly payload: {
@@ -162,6 +171,7 @@ export declare type NuGetSourcesCmd =
 export declare type NuGetBackendCmd =
     GetPackageReadmeCmd |
     GetPackageIconCmd |
+    GetPackageDetailsCmd |
     GetNuGetDataCmd |
     SearchPackagesCmd |
     InstallPackageCmd |
@@ -185,6 +195,7 @@ const packageVersion = { payload: is.object<{ readonly packageId: string; readon
 export const nugetBackendSchema: MessageSchema<NuGetBackendCmd> = {
     getPackageReadme: packageVersion,
     getPackageIcon: packageVersion,
+    getPackageDetails: { payload: is.object<GetPackageDetailsCmd['payload']>({ packageId: is.string }) },
     getNuGetData: prerelease,
     searchPackages: { payload: is.object<SearchPackagesCmd['payload']>({ query: is.string, source: is.optional(is.string), requestId: is.optional(is.number) }) },
     installPackage: {
@@ -268,6 +279,15 @@ export declare type PackageSourceVersionsCmd = {
     readonly type: 'packageSourceVersions',
     readonly payload: {
         readonly packages: readonly LateSources[]
+    }
+}
+
+/** The feeds' details of one package (getPackageDetails): `details` null when no feed has it or none answered */
+export declare type PackageDetailsCmd = {
+    readonly type: 'packageDetails',
+    readonly payload: {
+        readonly packageId: string,
+        readonly details: Partial<LocalNuGetPackage> | null
     }
 }
 
@@ -426,5 +446,6 @@ export declare type NuGetUiCmd =
     PackageAdvisoriesCmd |
     PackageSourceVersionsCmd |
     TransitiveDetailsCmd |
+    PackageDetailsCmd |
     PackageSourcesCmd |
     SourceFolderPickedCmd;

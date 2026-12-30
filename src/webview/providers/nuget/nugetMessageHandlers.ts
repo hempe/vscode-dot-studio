@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { Settings } from '../../../services/shared/settings';
 import { addSource, listManagedSources, removeSource, setSourceEnabled, sourceProblem } from '../../../services/nuget/sourceManagement';
 import { NuGetDataOptions, NuGetLists, NuGetManagerService } from '../../../services/nuget/nugetManagerService';
+import { PackageBrowseService } from '../../../services/nuget/packageBrowseService';
 import { SolutionService } from '../../../services/solution/solutionService';
 import { logger } from '../../../core/logger';
 import { InstalledPackage, LocalNuGetPackage } from '../../../types/nuget';
@@ -562,6 +563,28 @@ export async function handleBulkConsolidatePackages(message: BulkConsolidatePack
             }
         });
     }
+}
+
+/** The fields of a package that come from the feeds (what the complete lists add to the lists of the project files) */
+export const FEED_FIELDS = ['description', 'authors', 'iconUrl', 'projectUrl', 'licenseUrl', 'tags', 'totalDownloads', 'versions',
+    'source', 'sourceName', 'sourceNames', 'sourceVersions', 'folderSource'] as const;
+
+/**
+ * The feeds' details of one package, for a selected row still waiting for them (#224): one lookup, outside the queue of the lists' lookups
+ * (it shares their requests and cache), so it comes in about a second instead of when every package was looked up
+ */
+export async function getPackageDetails(packageId: string, webview: vscode.Webview): Promise<void> {
+    let details: Partial<LocalNuGetPackage> | null = null;
+    try {
+        const found = await PackageBrowseService.getPackageDetails(packageId);
+        if (found) {
+            const record = found as unknown as Record<string, unknown>;
+            details = Object.fromEntries(FEED_FIELDS.filter(field => record[field] !== undefined).map(field => [field, record[field]])) as Partial<LocalNuGetPackage>;
+        }
+    } catch (error) {
+        log.debug(`Details of ${packageId}: ${errorReason(error)}`);
+    }
+    sendToNuGetUi(webview, { type: 'packageDetails', payload: { packageId, details } });
 }
 
 /**

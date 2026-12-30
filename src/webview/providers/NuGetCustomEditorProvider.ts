@@ -19,7 +19,7 @@ import { assertNever } from '../../core/assertNever';
 import type { NuGetViewData } from '../../types/nugetManager';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 
-import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost, pickSourceFolder, cancelOperation } from './nuget/nugetMessageHandlers';
+import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, getPackageDetails, FEED_FIELDS, NuGetHost, pickSourceFolder, cancelOperation } from './nuget/nugetMessageHandlers';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import type { NugetOpenAtCmd } from '../../types/nugetManager';
@@ -31,10 +31,6 @@ const log = logger('NuGetCustomEditorProvider');
 
 /** How long the lists of the project files wait for the complete ones before they go out alone (#199): no flicker when the feeds' details are cached */
 const LOCAL_LISTS_GRACE_MS = 300;
-
-/** What a package's entry has from the feeds (PackageSharedService.enrichWithBrowseMetadata) */
-const FEED_FIELDS = ['description', 'authors', 'iconUrl', 'projectUrl', 'licenseUrl', 'tags', 'totalDownloads', 'versions',
-    'source', 'sourceName', 'sourceNames', 'sourceVersions', 'folderSource'] as const;
 
 /** The lists of the project files with what the last complete lists had from the feeds for the same packages (Refresh keeps them shown) */
 export function withKnownDetails(local: NuGetViewData, known: NuGetViewData | undefined): NuGetViewData {
@@ -327,6 +323,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
 
                 case 'bulkConsolidatePackages':
                     await handleBulkConsolidatePackages(message, webview, context, this._host);
+                    break;
+
+                case 'getPackageDetails':
+                    await getPackageDetails(message.payload.packageId, webview);
                     break;
 
                 case 'getPackageIcon':

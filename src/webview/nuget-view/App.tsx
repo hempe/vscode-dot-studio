@@ -125,6 +125,21 @@ export const App: React.FC = () => {
     const filteredUpdates = filterPackages(ensureArray(data.updatesAvailable), filterTerm).filter(fromListSource).map(fromChosenFeed)
         .filter(pkg => !listSource || !pkg.sourceVersions || hasUpdate(pkg));
 
+    // A selected row still waiting for the feeds' details asks for its own (#224): they come in about a second, the complete lists
+    // only once every package was looked up. Once per package while the feeds are asked
+    const askedDetails = React.useRef(new Set<string>());
+    useEffect(() => {
+        if (feedsPending === 0) {
+            askedDetails.current.clear();
+            return;
+        }
+        const key = selectedPackage?.id.toLowerCase();
+        if (selectedPackage && key && waitingForDetails(selectedPackage) && !askedDetails.current.has(key)) {
+            askedDetails.current.add(key);
+            sendToNuGetBackend({ type: 'getPackageDetails', payload: { packageId: selectedPackage.id } });
+        }
+    }, [selectedPackage, feedsPending]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // Fetch data when includePrerelease changes
     useEffect(() => {
         sendToNuGetBackend({ type: 'getNuGetData', payload: { includePrerelease } });
@@ -155,6 +170,7 @@ export const App: React.FC = () => {
         packageAdvisories: toReducer,
         packageSourceVersions: toReducer,
         transitiveDetails: toReducer,
+        packageDetails: toReducer,
         packageIcon: toReducer,
         packageReadme: toReducer,
         installComplete: toReducer,

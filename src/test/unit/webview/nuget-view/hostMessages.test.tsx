@@ -181,6 +181,19 @@ const recorded: { [K in NuGetUiCmd['type']]: Recorded<Extract<NuGetUiCmd, { type
         },
         shows: () => expect(shownRow('Acme.Core')).toContain('Acme Corp'),
     },
+    packageDetails: {
+        message: { type: 'packageDetails', payload: { packageId: 'Acme.Logging', details: { authors: ['Acme Corp'], description: 'Logs', sourceName: 'nuget.org', versions: ['1.0.0'] } } },
+        loaded: true,
+        before: () => {
+            // The lists of the project files: the feeds are still asked, the row waits for its details (#224)
+            post({ type: 'nugetData', payload: { ...data.payload, installedPackages: [{ id: 'Acme.Logging', currentVersion: '1.0.0', version: '1.0.0' } as any], feedsPending: 1 } });
+            expect(shownRow('Acme.Logging')).toContain('Loading details...');
+        },
+        shows: () => {
+            expect(shownRow('Acme.Logging')).not.toContain('Loading details...');
+            expect(shownRow('Acme.Logging')).toContain('Acme Corp');
+        },
+    },
     packageSources: {
         message: { type: 'packageSources', payload: { sources: [{ name: 'Company Feed', url: 'https://pkgs.example.org/index.json', enabled: true, file: '/repo/nuget.config' }] } },
         loaded: true,

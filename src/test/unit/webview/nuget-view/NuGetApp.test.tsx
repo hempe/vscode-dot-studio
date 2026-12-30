@@ -109,6 +109,19 @@ describe('NuGet manager', () => {
         expect(mockSent.find(message => message.type === 'getPackageIcon')?.payload).toMatchObject({ packageId: 'Serilog' });
     });
 
+    it('a selected row waiting for the feeds asks for its own details once, and shows them when they come (#224)', () => {
+        render(<App />);
+        mockSent.length = 0;
+        post({ type: 'nugetData', payload: { installedPackages: [{ id: 'Serilog', currentVersion: '1.0.0', version: '1.0.0', projects: [project] }], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });
+        // Installed selects its first row
+        expect(mockSent.filter(message => message.type === 'getPackageDetails')).toEqual([{ type: 'getPackageDetails', payload: { packageId: 'Serilog' } }]);
+
+        post({ type: 'packageDetails', payload: { packageId: 'Serilog', details: { description: 'Simple .NET logging', authors: ['Serilog Contributors'], sourceName: 'nuget.org', versions: ['4.0.0', '1.0.0'] } } });
+        expect(screen.queryByText('Loading details...')).toBeNull();
+        expect(screen.getAllByText(/Simple \.NET logging/).length).toBeGreaterThan(0);
+        expect(mockSent.filter(message => message.type === 'getPackageDetails')).toHaveLength(1);
+    });
+
     it('one package source: the singular', () => {
         render(<App />);
         post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 1 } });

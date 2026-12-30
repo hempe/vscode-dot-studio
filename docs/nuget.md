@@ -649,7 +649,7 @@ Credentials in `NuGet.Config` and in `NuGetPackageSourceCredentials_<name>` come
 - *rejected the credentials (HTTP 401)*
 - *TLS (https) failed: ...* (a proxy that replaces certificates, a feed without https)
 
-Installed does not wait for the feeds, as in Visual Studio. It lists the packages and versions the project files and the last restore give at once, each row saying *Loading details...* until the feeds' description, versions and icon arrive. Updates says *Checking 2 package sources...* until the feeds have answered (or their 30 s are up). The progress bar at the top runs meanwhile, also after **Refresh** and with a filter typed in.
+Installed does not wait for the feeds, as in Visual Studio. It lists the packages and versions the project files and the last restore give at once, each row saying *Loading details...* until the feeds' description, versions and icon arrive. A row you select while it waits asks for its own details at once; they show in about a second, before the rest of the list has them. Updates says *Checking 2 package sources...* until the feeds have answered (or their 30 s are up). The progress bar at the top runs meanwhile, also after **Refresh** and with a filter typed in.
 
 Versions and updates of a feed that did not answer stay missing, so an empty Updates tab under that note does not mean up to date.
 
