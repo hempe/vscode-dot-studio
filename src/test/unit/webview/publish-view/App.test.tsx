@@ -329,6 +329,77 @@ describe('Publish tab', () => {
     });
 });
 
+describe('profiles changed on disk (another editor, git)', () => {
+    const changed = (data: PublishInit) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'changed', payload: data } })); });
+    const withProfile = (overrides: object) => init({ selected: undefined, profiles: [
+        { name: 'Ftp', target: 'FTP', settings, publishFolder: '/repo/Web/x' },
+        { name: 'FolderProfile', target: 'Folder', publishFolder: '/repo/Web/bin/Release/net10.0/publish', settings: { ...settings, ...overrides } },
+    ] });
+
+    it('the summary and the profile list show the new values; the selected profile stays', () => {
+        setup(init());
+        changed(init({ selected: undefined, profiles: [
+            { name: 'FolderProfile', target: 'Folder', settings: { ...settings, configuration: 'Debug' }, publishFolder: '/repo/Web/bin/Release/net10.0/publish' },
+            { name: 'Ftp', target: 'FTP', settings, publishFolder: '/repo/Web/x' },
+            { name: 'Nightly', target: 'Folder', settings, publishFolder: '/repo/Web/nightly' },
+        ] }));
+        expect(summary()['Configuration']).toBe('Debug');
+        fireEvent.click(screen.getByLabelText('Publish profile'));
+        expect(screen.getAllByRole('option').map(o => o.getAttribute('data-value'))).toEqual(['FolderProfile', 'Ftp', 'Nightly']);
+    });
+
+    it('open settings keep what the user changed; the fields they did not touch take the values from disk', () => {
+        const sent = setup(init());
+        fireEvent.click(screen.getByRole('button', { name: 'Show all settings' }));
+        choose('Target framework', 'net8.0');
+
+        changed(withProfile({ configuration: 'Debug', targetFramework: 'net10.0', deleteExistingFiles: true }));
+
+        // Still editing: the form did not close
+        expect(screen.getByLabelText('Target framework')).toHaveProperty('value', 'net8.0');
+        expect(screen.getByLabelText('Configuration')).toHaveProperty('value', 'Debug');
+        expect(screen.getByLabelText('Delete all existing files prior to publish')).toHaveProperty('checked', true);
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(last(sent)).toEqual({
+            type: 'saveSettings',
+            profile: 'FolderProfile',
+            settings: { ...settings, configuration: 'Debug', targetFramework: 'net8.0', deleteExistingFiles: true },
+        });
+    });
+
+    it('open container settings keep what the user typed', () => {
+        const container = { registry: 'localhost:5000', tag: 'latest', runtimeIdentifier: 'linux-x64', configuration: 'Release' };
+        const profile = (overrides: object) => ({ name: 'localhost_5000', target: 'Container', settings, publishFolder: '/repo/Web', container: { ...container, ...overrides } });
+        const sent = setup(init({ profiles: [profile({})], selected: 'localhost_5000' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Show all settings' }));
+        fireEvent.change(screen.getByLabelText('Tag'), { target: { value: '2.0' } });
+
+        changed(init({ profiles: [profile({ registry: 'ghcr.io', tag: '1.5' })], selected: undefined }));
+
+        expect(screen.getByLabelText('Tag')).toHaveProperty('value', '2.0');
+        expect(screen.getByLabelText('Registry')).toHaveProperty('value', 'ghcr.io');
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect((last(sent) as any).settings).toEqual({ ...container, registry: 'ghcr.io', tag: '2.0' });
+    });
+
+    it('the selected profile deleted on disk: the tab shows the first one left (the settings it edited are gone)', () => {
+        setup(init());
+        fireEvent.click(screen.getByRole('button', { name: 'Show all settings' }));
+        changed(init({ selected: undefined, profiles: [{ name: 'Ftp', target: 'FTP', settings, publishFolder: '/repo/Web/x' }] }));
+        expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+        expect(screen.getByLabelText('Publish profile').textContent).toContain('Ftp');
+    });
+
+    it('a new profile being made stays open', () => {
+        setup(init());
+        fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
+        const before = document.body.innerHTML;
+        changed(withProfile({ configuration: 'Debug' }));
+        expect(screen.queryByRole('button', { name: 'Show all settings' })).toBeNull();
+        expect(document.body.innerHTML).toBe(before);
+    });
+});
+
 describe('the contract with PublishPanel', () => {
     requestContract(publishRequests, {
         ready: { type: 'ready' },
@@ -351,6 +422,7 @@ describe('the contract with PublishPanel', () => {
     });
     pageContract<PublishMessage>({
         init: { type: 'init', payload: init() },
+        changed: { type: 'changed', payload: init() },
         publishing: { type: 'publishing', profile: init().profiles[0]?.name ?? 'FolderProfile' },
         published: { type: 'published', profile: init().profiles[0]?.name ?? 'FolderProfile', succeeded: true },
         folderPicked: { type: 'folderPicked', path: '/repo/out' },

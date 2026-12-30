@@ -67,6 +67,11 @@ const FOLLOWING: Record<string, Follows> = {
         follows: ['createFileSystemWatcher(', 'onDidSaveTextDocument('],
         tests: 'ResxEditorProvider.test.ts',
     },
+    'PublishPanel.ts': {
+        shows: "a project's publish profiles (Properties/PublishProfiles/*.pubxml, .pubxml.user); closes when the project leaves the solution or its file stayed deleted",
+        follows: ["'Properties/PublishProfiles/*.{pubxml,pubxml.user}'", 'createFileSystemWatcher(', 'solution.onDidChange(', 'followActiveSolution('],
+        tests: 'PublishPanel.test.ts ("follows the publish profiles on disk", "follows its project"), publish-view/App.test.tsx ("profiles changed on disk")',
+    },
     'ErrorListViewProvider.ts': {
         shows: "the solution's errors and warnings",
         follows: ['_diagnostics.onDidChange('],
@@ -94,7 +99,6 @@ const NOT_FOLLOWING: Record<string, string> = {
     'ServiceReferenceConfigPanel.ts': 'a dialog (a service reference\'s options)',
     'TemplateWizardPanel.ts': 'a dialog (New Project)',
     'UnusedReferencesPanel.ts': 'a dialog (Remove Unused References)',
-    'PublishPanel.ts': "reads the publish profiles when it opens and before each action (Visual Studio's Publish page reads them when it opens)",
     'nativeContextMenu.ts': 'no view: the context menu commands',
     'nugetEditorUri.ts': 'no view: the NuGet editor\'s URIs',
     'panelHost.ts': 'no view: the helper behind the panels (followActiveSolution)',
