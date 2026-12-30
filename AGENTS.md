@@ -38,6 +38,7 @@ The brief you were given says what to do, on which branch, and which display or 
 - **Wait for the thing.** Never sleep a fixed time and then assert once. Wait for the condition with a deadline (`waitFor`, a polling helper, file content), or use fake timers. A short pause inside a polling loop is fine.
 - **Windows writes files late.** A file may exist empty first and get its content later (EBUSY/EPERM meanwhile). Wait until it exists and has the expected content (a closing tag, a namespace line, JSON that parses), then assert.
 - **A wait whose result nobody checks** is a bug in the test: check what the docs promise, or remove it.
+- **A check that fails now and then** gets its cause found and fixed, not retried away. A rerun only tells runner trouble (no runner, a 503 from the Marketplace) from a real failure; a pass on the rerun doesn't close the question.
 - **Waiting for "nothing happens"** (an expected no): keep it as short as the product's own timing allows and say why in a comment.
 
 ## Running VS Code and apps

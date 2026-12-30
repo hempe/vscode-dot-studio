@@ -76,7 +76,9 @@ Expected to work, not tested:
 
 Microsoft's C# extension is not tested outside Microsoft's VS Code: its license allows it only there.
 
-On **macOS** (Apple silicon) the unit tests run too, and a set of those checks for what macOS does differently:
+On **macOS** (Apple silicon): Tested too, but not on every release. Last full run: none yet.
+
+The unit tests run there too, and a set of those checks for what macOS does differently:
 
 - **the keys:** Cmd where VS Code has it, Cmd+Backspace for Delete in the Solution Explorer
 - **paths:** the temp folder is a link there
@@ -88,7 +90,7 @@ The other checks are not run on macOS (GitHub has too few macOS runners for all 
 
 The set (`src/test/e2e/macos-checks.txt`): activation, attach, dev-cert, dotnet-watch.
 
-The other checks moved into the chain (`src/test/e2e/chain`), the checks of the Solution Explorer's tree and of the solution's watchers among them (its side tours S-tree-*, S-fsharp-order and S-odd-paths). The chain runs whole on macOS once per release.
+The other checks moved into the chain (`src/test/e2e/chain`), the checks of the Solution Explorer's tree and of the solution's watchers among them (its side tours S-tree-*, S-fsharp-order and S-odd-paths).
 
 Known on macOS, from those runs (both need a try on a real Mac):
 

@@ -472,6 +472,8 @@ Moved on at the 1.8 gate (2026-12-24): #68 and the three green full Playwright r
 
 What changed for users is in the [changelog](../CHANGELOG.md#190). Moved here from the roadmap on 2026-12-25, before 1.9's pull request into master.
 
+Also in 1.9.0, merged after that move (2026-12-26): [#167](https://github.com/hempe/vscode-dot-studio/issues/167) **EditorConfig designer** ([editorconfig-designer.md](editorconfig-designer.md)); taken off the 2.3 list on 2026-12-30.
+
 Built in 1.9 from the On request list: [#89](https://github.com/hempe/vscode-dot-studio/issues/89) Update to Latest Version, [#91](https://github.com/hempe/vscode-dot-studio/issues/91) Add Package..., [#92](https://github.com/hempe/vscode-dot-studio/issues/92) the "no source" label, [#93](https://github.com/hempe/vscode-dot-studio/issues/93) the problem hint's links per severity, [#96](https://github.com/hempe/vscode-dot-studio/issues/96) scroll bars that fade, [#97](https://github.com/hempe/vscode-dot-studio/issues/97) Tidying up VS Code, [#98](https://github.com/hempe/vscode-dot-studio/issues/98) Hot Reload on Ctrl+F5.
 
 Moved on (2026-12-25): the chained Playwright checks, the before-and-after measurements, three green full runs in a row ("No flaky check") and the Azure publish from Windows went to 2.0 ("What 1.9 left").
