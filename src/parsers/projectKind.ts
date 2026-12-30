@@ -143,8 +143,11 @@ export type ProjectFileKind = 'dotnet' | 'javascript' | 'sql' | 'msbuild';
 const MSBUILD_PROJECT_FILE = /\.\w*proj$/i;
 const NOT_MSBUILD = /\.(vdproj|vcproj)$/i;
 
-/** Every project file, for the file watchers (a `.projitems` is not one: its shared project is) */
-export const PROJECT_FILE_GLOB = '**/*.*proj';
+/**
+ * Every project file, for the file watchers (a `.projitems` is not one: its shared project is); in any case, as the solution
+ * watcher's (#101: Windows file systems ignore case, the glob does not everywhere: App.CSPROJ was never seen)
+ */
+export const PROJECT_FILE_GLOB = '**/*.*[pP][rR][oO][jJ]';
 
 /** What Add Existing Project offers (a file dialog filters by extension, not by pattern) */
 export const PROJECT_FILE_EXTENSIONS: readonly string[] = [
