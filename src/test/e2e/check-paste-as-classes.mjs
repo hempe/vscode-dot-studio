@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     tempRoot, launch, check, part, runCommand, openContextMenu, pickMenu, waitForToast, waitForFileContent, readText,
-    screenshotFailure, editorTabs,
+    screenshotFailure, editorTabs, appFramework,
 } from './lib.mjs';
 
 const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 4; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await new Promise(r => setTimeout(r, 250)); } return false; };
@@ -16,7 +16,7 @@ const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 4; i++
 const work = mkdtempSync(join(tempRoot, 'shinobi-pw-'));
 const folder = join(work, 'Dto');
 mkdirSync(folder, { recursive: true });
-writeFileSync(join(folder, 'Dto.csproj'), '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n');
+writeFileSync(join(folder, 'Dto.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${appFramework()}</TargetFramework>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n`);
 const models = join(folder, 'Models.cs');
 // Line 3: four spaces, where the classes go
 writeFileSync(models, 'namespace Dto\n{\n    \n}\n');

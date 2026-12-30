@@ -298,7 +298,7 @@ The check's own HOME gets links to the runner's login keychain (`lib/home.mjs`, 
 
 - **Start job:** per system it runs chapters 1-2 and keeps chapter 2's checkpoint as an artifact (`checkpoints-<os>`).
 - **Lanes:** `src/test/e2e/chain/lanes.json` (`3,10`, `4,5,6`, `7`, `8`, `9,11`, the side tours, the Open VSX C# extension's tour; `chain/lanes.mjs` turns it into the job matrix, a side tour no lane names goes to the lane with `rest: true`). Each downloads the checkpoint and runs its chapters in a job of its own, within its `budget` minutes per system.
-- **Chapter 7's lane** runs on `PW_TFM=net10.0` (the debugger, #132), so it makes chapter 2 itself; the others follow the SDK's framework.
+- **Framework:** every lane follows the SDK's framework (`appFramework()`: net11.0 on CI), chapter 7 and the debugger tours too; a dispatch's `tfm` input (e.g. `-f tfm=net10.0`) sets `PW_TFM` for all of its jobs.
 - **Kept checks:** beside the lanes, the checks not in the chain yet (`kept-checks.json`) run through `playwright-os.yml` in packs of up to 60 minutes (`ci-chunks.mjs`).
 - **Summary:** a last job lists per lane its counts and failed assertions, and `chain:status` per check. Each lane's artifact `chain-<os>-<lane>` has `summary.json`, the failures' screenshots and window logs, and the output (`chain-output.txt`).
 

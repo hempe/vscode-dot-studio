@@ -114,35 +114,38 @@ export function chainChecks(input) {
     return { chain: true, chapters: lists.join(',') };
 }
 
-const entry = (os, lane, budget) => ({
+const entry = (os, lane, budget, tfm) => ({
     os, system: systemOf(os), name: lane.name, chapters: lane.chapters, budget, timeout: budget + SETUP_MINUTES,
-    env: lane.env ?? {}, csharp: lane.csharp ?? '',
+    env: { ...lane.env, ...(tfm ? { PW_TFM: tfm } : {}) }, csharp: lane.csharp ?? '',
 });
 
 /**
  * The job matrix: { start: [entry], lanes: [entry] } for the runners `oses` (ubuntu-latest...). With `chapters` (a dispatch that names
- * them) one lane per system runs them (budget `budget`, no start job), as the one-job chain did.
+ * them) one lane per system runs them (budget `budget`, no start job), as the one-job chain did. `tfm` (the workflows' tfm input): PW_TFM
+ * of every job, over a lane's own env (empty: each lane's env, else the SDK's framework, frameworks.mjs appFramework()).
  */
-export function matrix(config, chapterIds, oses, { chapters, budget } = {}) {
+export function matrix(config, chapterIds, oses, { chapters, budget, tfm } = {}) {
+    tfm = String(tfm ?? '').trim();
+    if (tfm && !/^net\d+\.\d+$/.test(tfm)) throw new Error(`tfm: "${tfm}" is not a target framework like net11.0`);
     if (String(chapters ?? '').trim()) {
         const expanded = expandChapters(chapters, config, chapterIds);
         if (expanded.unknown.length) throw new Error(selectionError(expanded.unknown, config, chapterIds));
         chapters = expanded.chapters;
         const minutes = Number(budget) > 0 ? Number(budget) : 150;
-        // the lanes' own settings for the chapters asked: chapter 7's PW_TFM whenever 7 is among them (also in "1-11"), a lane's C#
+        // the lanes' own settings for the chapters asked: a lane's env whenever one of its chapters is among them (also in "1-11"), a lane's C#
         // extension when every chapter asked is that lane's
         const asked = parseChapterList(chapters).map(String);
         const of = lane => ids(lane.chapters);
         const env = Object.assign({}, ...config.lanes.filter(l => of(l).some(id => asked.includes(id))).map(l => l.env ?? {}));
         const csharp = config.lanes.find(l => l.csharp && asked.length && asked.every(id => of(l).includes(id)))?.csharp;
-        return { start: [], lanes: oses.map(os => entry(os, { name: 'chapters', chapters, env, csharp }, minutes)) };
+        return { start: [], lanes: oses.map(os => entry(os, { name: 'chapters', chapters, env, csharp }, minutes, tfm)) };
     }
     const errors = laneErrors(config, chapterIds);
     if (errors.length) throw new Error(`lanes.json does not fit the scenario:\n  ${errors.join('\n  ')}`);
     const lanes = resolveLanes(config, chapterIds).filter(l => l.chapters);
     return {
-        start: oses.map(os => entry(os, config.start, config.start.budget[systemOf(os)])),
-        lanes: oses.flatMap(os => lanes.map(lane => entry(os, lane, lane.budget[systemOf(os)]))),
+        start: oses.map(os => entry(os, config.start, config.start.budget[systemOf(os)], tfm)),
+        lanes: oses.flatMap(os => lanes.map(lane => entry(os, lane, lane.budget[systemOf(os)], tfm))),
     };
 }
 
@@ -202,10 +205,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const config = JSON.parse(readFileSync(join(here, 'lanes.json'), 'utf8'));
     const [command, ...args] = process.argv.slice(2);
     if (command === 'matrix') {
-        const [oses, chapters, budget] = args;
+        const [oses, chapters, budget, tfm] = args;
         let m;
         try {
-            m = matrix(config, await chapterIdsOf(here), ids(oses), { chapters, budget });
+            m = matrix(config, await chapterIdsOf(here), ids(oses), { chapters, budget, tfm });
         } catch (error) {
             console.error(`::error::${String(error.message).replace(/\n\s*/g, ' ')}`);
             process.exit(1);
@@ -229,7 +232,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         if (command === 'status-args') process.stdout.write(`${statusArgs(files).join(' ')}\n`);
         else process.stdout.write(report(Object.fromEntries(Object.entries(files).map(([n, f]) => [n, f ? JSON.parse(readFileSync(f, 'utf8')) : undefined]))));
     } else {
-        console.error('usage: node lanes.mjs matrix <os,...> [<CHAPTERS> [<budget>]] | checks-input <checks> | check | report <dir> | status-args <dir>');
+        console.error('usage: node lanes.mjs matrix <os,...> [<CHAPTERS> [<budget> [<tfm>]]] | checks-input <checks> | check | report <dir> | status-args <dir>');
         process.exit(2);
     }
 }

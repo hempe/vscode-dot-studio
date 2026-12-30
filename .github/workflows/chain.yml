@@ -35,6 +35,10 @@ on:
         description: 'VS Code log level (PW_LOG), e.g. "shinobi.dotnet-studio=trace" (empty: the default)'
         required: false
         default: ''
+      tfm:
+        description: 'Target framework of the apps in every job (PW_TFM, src/test/e2e/frameworks.mjs), e.g. "net10.0"; empty: the SDK''s own version (net11.0 on CI)'
+        required: false
+        default: ''
   workflow_call:
     inputs:
       os:
@@ -53,6 +57,10 @@ on:
         required: false
         default: false
       log:
+        type: string
+        required: false
+        default: ''
+      tfm:
         type: string
         required: false
         default: ''
@@ -93,12 +101,13 @@ jobs:
           OS: ${{ inputs.os }}
           CHAPTERS: ${{ inputs.chapters }}
           BUDGET: ${{ inputs.budget }}
+          TFM: ${{ inputs.tfm }}
         run: |
           if [ -n "$OS" ]; then systems="$OS"; else systems=ubuntu-latest,windows-latest; fi
           echo "systems=$(node -p 'JSON.stringify(process.argv[1].split(","))' "$systems")" >> "$GITHUB_OUTPUT"
           # into a file first: a pipe into tee would hide node's exit code (this shell has no pipefail), and an unknown chapter or
           # lane name must fail this job, not pass it with nothing to run
-          node lanes.mjs matrix "$systems" "$CHAPTERS" "$BUDGET" > "$RUNNER_TEMP/matrix" || exit 1
+          node lanes.mjs matrix "$systems" "$CHAPTERS" "$BUDGET" "$TFM" > "$RUNNER_TEMP/matrix" || exit 1
           cat "$RUNNER_TEMP/matrix" | tee -a "$GITHUB_OUTPUT"
       # The checks not in the chain yet (kept-checks.json, the 1.9 cut line): in jobs of up to 60 budget minutes (ci-chunks.mjs); on
       # macOS only those of macos-checks.txt. Pull requests and pushes always; by hand when asked (kept)
@@ -162,7 +171,7 @@ jobs:
           retention-days: 3
 
   # Each lane of lanes.json per system (or, by hand with chapters, the one job): from the start job's checkpoint when it has one (the
-  # key is the scenario's files, the fixture and the framework: a lane with another PW_TFM, chapter 7's, runs chapter 2 itself first)
+  # key is the scenario's files, the fixture and the framework: a lane with a PW_TFM of its own would run chapter 2 itself first)
   lane:
     name: The chain, ${{ matrix.lane.name }} (${{ matrix.lane.os }})
     needs: [plan, start]
@@ -215,6 +224,7 @@ jobs:
       timeouts: ${{ matrix.os == 'macos-latest' && needs.plan.outputs.kept_mac_timeouts || needs.plan.outputs.kept_timeouts }}
       parallel: ${{ matrix.os == 'macos-latest' && 2 || 256 }}
       log: ${{ inputs.log }}
+      tfm: ${{ inputs.tfm }}
 
   # The run's summary: per lane its counts and failed assertions, and chain:status per check over all lanes and systems
   report:

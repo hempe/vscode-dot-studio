@@ -6,7 +6,8 @@
 // inline-values.png (7.15), the site's hotreload.gif (7.19: the page in VS Code's own browser, not Firefox as capture.sh had it);
 // CM5: exception-settings.png (7.21).
 //
-// The apps are the sample's (net10.0): netcoredbg cannot debug a .NET 11 app on this machine. CHAIN_DOTNET_ROOT: a .NET SDK that VS Code
+// The apps are the sample's, on appFramework() like every chapter's (net11.0 on CI; net10.0 where netcoredbg cannot debug the machine's
+// source-built runtime 11, frameworks.mjs debuggableRuntime). CHAIN_DOTNET_ROOT: a .NET SDK that VS Code
 // and its terminals use first (PATH and DOTNET_ROOT) in this chapter: dotnet watch of a source-built SDK 11 (Linux distributions) crashes
 // a net10 app (#132), Microsoft's SDK does not; without it the machine's dotnet runs.
 //

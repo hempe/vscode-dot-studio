@@ -46,9 +46,9 @@ describe('chain lanes: lanes.json against the scenario', () => {
         expect(r).toEqual({ errors: [], missing: [], twice: [] });
     });
 
-    it('keeps chapter 7 and the side tours of the debug lane on net10.0 and nothing else', async () => {
-        const r = await run(`return lanes.matrix(config, ids, ['ubuntu-latest']).lanes.filter(l => Object.keys(l.env).length).map(l => [l.chapters, l.env]);`);
-        expect(r).toEqual([['7', { PW_TFM: 'net10.0' }], ['S-debug-console,S-exceptions-vsdbg,S-blazor,S-startup-profiles,S-inline-values,S-dotnet-watch', { PW_TFM: 'net10.0' }]]);
+    it('pins no lane to a framework: every lane follows the SDK\'s (appFramework()), chapter 7 and the debug lane too', async () => {
+        const r = await run(`return lanes.matrix(config, ids, ['ubuntu-latest']).lanes.filter(l => l.env.PW_TFM).map(l => [l.chapters, l.env]);`);
+        expect(r).toEqual([]);
     });
 });
 
@@ -90,6 +90,15 @@ describe('chain lanes: the rules', () => {
         const r = await run(`const c = ${fake}; return [lanes.matrix(c, ${fakeIds}, ['windows-latest'], { chapters: '1-7', budget: '60' }), lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { chapters: 'S-vsx' })];`);
         expect(r[0]).toEqual({ start: [], lanes: [{ os: 'windows-latest', system: 'windows', name: 'chapters', chapters: '1-7', budget: 60, timeout: 85, env: { PW_TFM: 'net10.0' }, csharp: '' }] });
         expect(r[1].lanes[0]).toMatchObject({ chapters: 'S-vsx', budget: 150, env: {}, csharp: 'open-vsx' });
+    });
+
+    it('puts the tfm input into every job\'s env, over a lane\'s own PW_TFM, and refuses one that is not a framework', async () => {
+        const r = await run(`const c = ${fake};
+            const all = lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { tfm: 'net11.0' });
+            const one = lanes.matrix(c, ${fakeIds}, ['windows-latest'], { chapters: '7', tfm: ' net12.0 ' });
+            let refused = ''; try { lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { tfm: '11' }); } catch (e) { refused = e.message; }
+            return { envs: [...all.start, ...all.lanes].map(l => l.env.PW_TFM), one: one.lanes[0].env, plain: lanes.matrix(c, ${fakeIds}, ['ubuntu-latest'], { tfm: '' }).lanes[0].env, refused };`);
+        expect(r).toEqual({ envs: ['net11.0', 'net11.0', 'net11.0', 'net11.0', 'net11.0'], one: { PW_TFM: 'net12.0' }, plain: {}, refused: 'tfm: "11" is not a target framework like net11.0' });
     });
 
     it('takes a lane name among the chapters a dispatch names, with that lane\'s settings', async () => {

@@ -42,8 +42,10 @@ lanes (`lanes.json`, turned into the job matrix by `lanes.mjs`): a start job per
 checkpoint as an artifact, each lane downloads it and runs its chapters in a job of its own (`3,10`, `4,5,6`, `7`, `8`, `9,11`, the
 side tours, and `S-open-vsx-csharp` in a job that installs only the Open VSX C# extension). A new main chapter needs a lane in
 `lanes.json` (`chainLanes.test.ts` fails without one); a new side tour goes to the lane with `rest: true` until the lanes are re-packed.
-Chapter 7's lane sets `PW_TFM=net10.0` (the steps debug a net10.0 app, #132); with another framework the checkpoint key differs, so that
-lane makes chapter 2 itself first. Every other lane runs on the SDK's framework (`appFramework()`), like the checks. On Windows the
+Every lane runs on the SDK's framework (`appFramework()`, net11.0 on CI), like the checks, chapter 7 and the debug lane too (on a machine
+whose runtime 11 netcoredbg can't debug, `appFramework()` takes the newest one below it). The workflows' `tfm` input (`-f tfm=net10.0`)
+sets `PW_TFM` for every job of a run; a lane with a `PW_TFM` of its own in `lanes.json` would make chapter 2 itself first (another
+framework is another checkpoint key). On Windows the
 screen is 1920x1080 (at 1024x768 the Solution Explorer's toolbar hides buttons the steps click). Each lane keeps `CHAIN_OUT` as the
 artifact `chain-<os>-<lane>`; a last job lists the failed assertions per lane and runs `chain:status` over all summaries. By hand
 (`workflow_dispatch`, or from a branch before the file is on master: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
@@ -365,8 +367,8 @@ runs in its lane `configurations`. A side tour for a project whose evaluation fa
 The run and debug checks (migration package P8) continue chapter 7 in `scenario/07b-status-bar.mjs` (the startup project in the status
 bar, a class library as startup project), `scenario/07c-startup-tab.mjs` (Configure Startup Projects through the tab, shared profiles),
 `scenario/07d-f5-web.mjs` (F5 on a web project with its launch profile) and `scenario/07e-attach.mjs` (Attach to Process). Their side
-tours need other C# extensions or starts of their own, so they run in two lanes: `debug` (Microsoft's C# extension and the Open VSX one,
-`PW_TFM=net10.0`) has `side/debug-console.mjs` (S-debug-console, where the console goes with vsdbg), `side/exceptions-vsdbg.mjs`
+tours need other C# extensions or starts of their own, so they run in two lanes: `debug` (Microsoft's C# extension and the Open VSX one)
+has `side/debug-console.mjs` (S-debug-console, where the console goes with vsdbg), `side/exceptions-vsdbg.mjs`
 (S-exceptions-vsdbg, Exception Settings with vsdbg), `side/blazor.mjs` (S-blazor, Blazor WebAssembly debugging in the browser),
 `side/startup-profiles.mjs` (S-startup-profiles, several startup projects; Linux only, as the old check), `side/inline-values.mjs`
 (S-inline-values) and `side/dotnet-watch.mjs` (S-dotnet-watch, Hot Reload without the C# extension); vsdbg runs only in Microsoft's VS
