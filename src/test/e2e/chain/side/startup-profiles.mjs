@@ -261,9 +261,29 @@ async function start(ws) {
         await L.pickQuick(win, pattern);
         await win.waitForTimeout(1500);
     };
+    /**
+     * What this window shows when a start brought nothing (the runner's failure screenshot and logs are of its own window, not this one):
+     * the debug toolbar, an open quick pick, the notifications, the focused element, the startup project's status bar item, the
+     * terminal's last lines; a screenshot of this window into PW_SHOTS
+     */
+    const why = async label => {
+        const text = async locator => (await locator.allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+        const shot = join(process.env.PW_SHOTS ?? L.tempRoot, `startup-profiles-${label}.png`);
+        await win.screenshot({ path: shot }).catch(() => {});
+        return JSON.stringify({
+            debugging: await toolbar.isVisible().catch(() => false),
+            quickPick: await text(win.locator('.quick-input-widget:visible .quick-input-title, .quick-input-widget:visible .monaco-list-row')),
+            notifications: await text(win.locator('.notification-toast-container .notification-list-item-message')),
+            focus: await win.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName}.${String(e.className).slice(0, 80)}` : ''; }).catch(() => ''),
+            startup: await text(win.locator('.statusbar-item[id$="shinobi.startupProject"]')),
+            terminal: (await L.terminalText(win).catch(() => '')).slice(-600),
+            builds: builds(),
+            shot,
+        });
+    };
     return {
         app, win, waitFor, cli, cliJson, builds, header, launchJson, opened, toolbar, paused, statusLine, activeTab, shopWeb, openFile, breakpointAt,
-        key, runAndDebug, showSolutionExplorer, sessions, debugConsole, stopAll, killLeftovers, selectProfile,
+        key, runAndDebug, showSolutionExplorer, sessions, debugConsole, stopAll, killLeftovers, selectProfile, why,
     };
 }
 
@@ -546,7 +566,8 @@ export default {
                 // Shop.Cli is the startup project now (above); its breakpoint is set
                 resetRun(ws, s);
                 await s.key('Control+F5');
-                ctx.record('ctrl-f5-runs-shop-cli-without', await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180), JSON.stringify(s.cli()));
+                const ctrlF5 = await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180);
+                ctx.record('ctrl-f5-runs-shop-cli-without', ctrlF5, ctrlF5 ? JSON.stringify(s.cli()) : `started.json ${JSON.stringify(s.cli())}; ${await s.why('6-ctrl-f5')}`);
                 await win.waitForTimeout(2000); // deliberate: without the debugger nothing may stop; a stop would come within this
                 ctx.record('ctrl-f5-its-breakpoint-does-not', !await s.paused());
                 let result = await s.stopAll();
