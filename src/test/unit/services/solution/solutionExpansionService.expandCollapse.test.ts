@@ -67,13 +67,14 @@ const makeProject = () => {
 
 let project: ReturnType<typeof makeProject>;
 
+/** The open rows under their key; the solutions shown before (a second key) count as shown, as in a workspace that has used the tree */
 const makeContext = (saved: NodeIdString[] = []) => {
-    let state = saved;
+    const values = new Map<string, unknown>([['solutionTreeExpanded', saved], ['solutionTreeShown', [ids.solution]]]);
     return {
-        saved: () => state,
+        saved: () => values.get('solutionTreeExpanded') as NodeIdString[],
         workspaceState: {
-            get: (_key: string, fallback: unknown) => state ?? fallback,
-            update: vi.fn((_key: string, value: NodeIdString[]) => { state = value; return Promise.resolve(); }),
+            get: (key: string, fallback: unknown) => values.has(key) ? values.get(key) : fallback,
+            update: vi.fn((key: string, value: unknown) => { values.set(key, value); return Promise.resolve(); }),
         },
     };
 };
@@ -306,6 +307,27 @@ describe('Collapse All', () => {
         expect(nodes[0].expanded).toBe(true);
         expect(nodes[0].children!.map(n => n.expanded)).toEqual([false, false]);
         expect(context.saved()).toEqual([ids.solution]);
+    });
+});
+
+describe('open rows remembered below a node expanded by hand', () => {
+    // A solution opened expanded the first time shows its projects closed; the folders remembered open in one (from an earlier
+    // solution file of the same projects, a .slnx next to a .sln) open with their contents when the project is expanded
+    it('a remembered open folder and its open subfolder come with their contents, not as empty open rows', async () => {
+        const nodes = tree();
+        const context = makeContext([ids.solution, ids.pages, ids.shared]);
+        await SolutionExpansionService.handleExpandNode(ids.project, nodes, async () => undefined, context as never);
+        expect(find(nodes, ids.pages)?.expanded).toBe(true);
+        expect(names(find(nodes, ids.pages)?.children)).toEqual(['Shared', 'Index.cshtml']);
+        expect(find(nodes, ids.shared)?.expanded).toBe(true);
+        expect(names(find(nodes, ids.shared)?.children)).toEqual(['_Layout.cshtml']);
+    });
+
+    it('folders not remembered open stay closed and are not read', async () => {
+        const nodes = tree();
+        await SolutionExpansionService.handleExpandNode(ids.project, nodes, async () => undefined, makeContext([ids.solution]) as never);
+        expect(!!find(nodes, ids.pages)?.expanded).toBe(false);
+        expect(project.getFolderChildren).not.toHaveBeenCalled();
     });
 });
 

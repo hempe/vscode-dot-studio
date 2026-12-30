@@ -15,6 +15,8 @@ The tree has these kinds of nodes:
 | Folder, file | What is in the project's folder. SDK-style projects include files by location, and so does the tree (`bin`, `obj` and similar are left out) |
 | Dependencies | The project's references, see below |
 
+A solution opened for the first time shows expanded, as in Visual Studio: its projects and solution folders are listed, each of them closed. After that the tree opens as you left it, also with the solution row closed.
+
 ### Adding solution items
 
 **Solution items** are added as in Visual Studio. Right-click the solution or a solution folder > **Add** > **New Item...** (Ctrl+Shift+A) creates a file next to the solution. You can create:

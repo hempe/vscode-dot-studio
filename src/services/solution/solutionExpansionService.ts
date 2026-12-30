@@ -12,6 +12,14 @@ import { contributedChildren } from './treeNodeContributors';
 
 const log = logger('SolutionExpansionService');
 
+/** The open rows of the tree, by node id (workspace state) */
+const EXPANDED_KEY = 'solutionTreeExpanded';
+/** The solutions this workspace has shown, by node id: one not in it opens expanded, as in Visual Studio */
+const SHOWN_KEY = 'solutionTreeShown';
+
+/** What the expansion state needs of the extension context */
+type StateContext = Pick<vscode.ExtensionContext, 'workspaceState'>;
+
 /** Where a drop went and what it moved or copied, to show them once the tree is rebuilt */
 export interface DropResult {
     /** The node the drop went into (for a file target the folder or project it is in) */
@@ -187,6 +195,9 @@ export class SolutionExpansionService {
             // nested files (Index.cshtml.cs under Index.cshtml) come with their parent
             const loadsChildren = !['solution', 'file', 'solutionItem', 'generatedFile'].includes(node.type);
             await this._updateNodeExpansionState(nodeId, true, loadsChildren ? children : undefined, cachedSolutionData, false, expandedIds);
+            if (cachedSolutionData) {
+                await this._loadOpenDescendants(SolutionTreeService.findNodeById(nodeId, cachedSolutionData), expandedIds, cachedSolutionData);
+            }
 
             // Update expansion state in persistent storage
             const expandedNodes = this.getExpandedNodePaths(cachedSolutionData || []);
@@ -475,6 +486,24 @@ export class SolutionExpansionService {
     }
 
     /**
+     * The rows below a node expanded by hand that are remembered open (marked open by `updateNodeInTree`) get their children, parents
+     * first: without them they showed as open rows with nothing in them (a project of a solution shown the first time, whose folders
+     * were open under another solution file of the same projects)
+     */
+    private static async _loadOpenDescendants(node: ProjectNode | null | undefined, expandedIds: Set<NodeIdString>, treeData: ProjectNode[]): Promise<void> {
+        for (const child of node?.children ?? []) {
+            if (!expandedIds.has(child.nodeId)) {
+                continue;
+            }
+            child.expanded = true;
+            if (!child.children?.length && !['solution', 'file', 'solutionItem', 'generatedFile'].includes(child.type)) {
+                await this._loadChildrenForNode(child.nodeId, child.type, treeData);
+            }
+            await this._loadOpenDescendants(SolutionTreeService.findNodeById(child.nodeId, treeData), expandedIds, treeData);
+        }
+    }
+
+    /**
      * Gets all expanded node IDs from the tree (prioritizes nodeId over path)
      */
     private static getExpandedNodePaths(nodes: ProjectNode[]): Set<NodeIdString> {
@@ -500,15 +529,71 @@ export class SolutionExpansionService {
     /**
      * Saves expansion state to workspace storage
      */
-    static saveExpansionState(expandedNodes: Set<NodeIdString>, context: vscode.ExtensionContext): void {
-        context.workspaceState.update('solutionTreeExpanded', Array.from(expandedNodes));
+    static saveExpansionState(expandedNodes: Set<NodeIdString>, context: StateContext): void {
+        void context.workspaceState.update(EXPANDED_KEY, Array.from(expandedNodes));
     }
 
     /**
      * Gets expansion state from workspace storage
      */
-    static getExpansionState(context: vscode.ExtensionContext): Set<NodeIdString> {
-        return new Set<NodeIdString>(context.workspaceState.get<NodeIdString[]>('solutionTreeExpanded', []) ?? []);
+    static getExpansionState(context: StateContext): Set<NodeIdString> {
+        return new Set<NodeIdString>(context.workspaceState.get<NodeIdString[]>(EXPANDED_KEY, []) ?? []);
+    }
+
+    /** The workspace state, for what runs without the extension context (a renamed solution) */
+    private static _state?: vscode.Memento;
+
+    static initialize(state: vscode.Memento): void {
+        this._state = state;
+    }
+
+    /**
+     * Visual Studio shows a solution opened for the first time expanded: its row open with its projects and solution folders listed,
+     * those closed. The solutions this workspace has shown are remembered, so a solution row closed on purpose stays closed.
+     * A workspace from a version that did not remember them (open rows but no record) counts the solution as shown: its rows stay as they were.
+     */
+    private static _openNewSolutions(treeData: ProjectNode[], expanded: Set<NodeIdString>, context: StateContext): void {
+        const recorded = context.workspaceState.get<NodeIdString[]>(SHOWN_KEY);
+        const shown = new Set<NodeIdString>(recorded ?? []);
+        let opened = false;
+        let added = false;
+        for (const node of treeData) {
+            if (node.type !== 'solution' || shown.has(node.nodeId)) {
+                continue;
+            }
+            shown.add(node.nodeId);
+            added = true;
+            if (recorded === undefined && expanded.size > 0) {
+                continue;
+            }
+            expanded.add(node.nodeId);
+            opened = true;
+        }
+        if (opened) {
+            this.saveExpansionState(expanded, context);
+        }
+        if (added) {
+            void context.workspaceState.update(SHOWN_KEY, [...shown]);
+        }
+    }
+
+    /** A renamed solution file keeps its solution row as it was (its node id changes with its path) */
+    static async solutionRenamed(oldPath: string, newPath: string): Promise<void> {
+        const state = this._state;
+        if (!state) {
+            return;
+        }
+        const oldId = NodeIdService.generateSolutionId(oldPath);
+        const newId = NodeIdService.generateSolutionId(newPath);
+        const recorded = state.get<NodeIdString[]>(SHOWN_KEY);
+        if (recorded?.includes(oldId)) {
+            await state.update(SHOWN_KEY, [...recorded.filter(id => id !== oldId), newId]);
+        }
+        const expanded = this.getExpansionState({ workspaceState: state });
+        if (expanded.delete(oldId)) {
+            expanded.add(newId);
+            await state.update(EXPANDED_KEY, [...expanded]);
+        }
     }
 
     /**
@@ -533,6 +618,7 @@ export class SolutionExpansionService {
 
             // Get saved expansion paths from workspace state
             const expansionPaths = this.getExpansionState(context);
+            this._openNewSolutions(treeData, expansionPaths, context);
 
             if (!expansionPaths || expansionPaths.size === 0) {
                 return;

@@ -14,7 +14,10 @@ describe('SolutionExpansionService Dependencies Persistence Fix', () => {
             const temporaryId = NodeIdService.generateTemporaryId('file', '/workspace');
             const saved: string[][] = [];
             const context = {
-                workspaceState: { get: () => [projectId, temporaryId], update: (_key: string, value: string[]) => { saved.push(value); return Promise.resolve(); } },
+                workspaceState: {
+                    get: (key: string, fallback?: unknown) => key === 'solutionTreeExpanded' ? [projectId, temporaryId] : fallback,
+                    update: (key: string, value: string[]) => { if (key === 'solutionTreeExpanded') { saved.push(value); } return Promise.resolve(); },
+                },
             } as any;
             const tree: ProjectNode[] = [{ type: 'solution', name: 'S', nodeId: NodeIdService.generateSolutionId('/workspace/S.sln'), expanded: true,
                 children: [{ type: 'project', name: 'ProjectA', nodeId: projectId, expanded: false }] }];

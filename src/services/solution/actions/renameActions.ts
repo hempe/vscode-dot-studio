@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import { logger } from '../../../core/logger';
 import { SolutionService } from '../solutionService';
 import { UnloadedProjects } from '../unloadedProjects';
+import { SolutionExpansionService } from '../solutionExpansionService';
 import { filterHash, retargetSolutionFilter } from '../solutionFilter';
 import { NodeId } from '../nodeIdService';
 import { updateNamespacesAfterMove } from '../../code/namespaceAfterMove';
@@ -50,6 +51,8 @@ export async function renameSolution(solutionPath: string, newName: string): Pro
     await fs.promises.rename(solutionPath, newPath);
     // The unloaded projects are the solution's: they follow it
     await UnloadedProjects.rename(solutionPath, newPath);
+    // Its solution row stays open or closed as it was (not opened as a solution shown for the first time)
+    await SolutionExpansionService.solutionRenamed(solutionPath, newPath);
     let reopen = newPath;
     if (filter) {
         // A solution filter open: it names the new file and stays open, with what the user loaded and unloaded
