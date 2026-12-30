@@ -22,6 +22,7 @@ import { dotnetSlnAdd } from '../services/solution/dotnetSlnAdd';
 import { keepSolutionTextStyle } from '../services/shared/keepSolutionTextStyle';
 import { dotnetSlnAddHandles, projectFileKind } from '../parsers/projectKind';
 import * as crypto from 'crypto';
+import { writeFileRetrying } from '../services/shared/writeFileRetrying';
 
 /** A reload that read the solution file empty or half written (#32) reads it again after this long when no further event comes */
 export const INCOMPLETE_RETRY_MS = 500;
@@ -803,7 +804,7 @@ export class Solution {
                 const xml = await fs.promises.readFile(project.projectPath, 'utf8');
                 const updated = retargetProjectReferences(xml, path.dirname(project.projectPath), projectPath, newPath);
                 if (updated !== xml) {
-                    await fs.promises.writeFile(project.projectPath, updated, 'utf8');
+                    await writeFileRetrying(project.projectPath, updated);
                     projectsBefore.push({ file: project.projectPath, text: xml });
                 }
             }

@@ -570,6 +570,24 @@ describe('Exclude From Project and Include In Project', () => {
         expect(ui.warnings).toEqual([]);
     });
 
+    it('Exclude writes the project file once another process lets go of it (Windows: EBUSY while MSBuild reads it)', async () => {
+        // Windows run 51969586898 (2.16): Exclude 3.5 s after Include failed with EBUSY, the C# server's reload was reading Shop.Core.csproj
+        addProject(projectPath, projectXml());
+        fs.writeFileSync(target, '');
+        evaluations(new ProjectItems(path.dirname(projectPath), [entry(target, 'Compile')]), new ProjectItems(path.dirname(projectPath), []));
+        const write = fs.promises.writeFile.bind(fs.promises);
+        let busy = 2;
+        vi.spyOn(fs.promises, 'writeFile').mockImplementation(async (...args: Parameters<typeof fs.promises.writeFile>) => {
+            if (args[0] === projectPath && busy-- > 0) {
+                throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${projectPath}'`), { code: 'EBUSY' });
+            }
+            return write(...args);
+        });
+        await handleItemMembership(file(target), true);
+        expect(ui.errors).toEqual([]);
+        expect(fs.readFileSync(projectPath, 'utf8')).toContain('<Compile Remove="Old.cs" />');
+    });
+
     it('Include deletes the Remove item that excluded the file', async () => {
         addProject(projectPath, projectXml('  <ItemGroup>\n    <Compile Remove="Old.cs" />\n  </ItemGroup>\n'));
         fs.writeFileSync(target, '');

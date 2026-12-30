@@ -9,6 +9,7 @@ import { ProjectFileEditor } from '../../parsers/projectFileEditor';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 import { BACKGROUND_MSBUILD_ARGS } from '../build/buildOptions';
+import { writeFileRetrying } from '../shared/writeFileRetrying';
 
 const execFileAsync = promisify(execFile);
 const log = logger('UserSecrets');
@@ -58,7 +59,7 @@ export async function manageUserSecrets(projectPath: string): Promise<void> {
         }
         if (!id) {
             id = randomUUID();
-            await fs.promises.writeFile(projectPath, ProjectFileEditor.addUserSecretsId(content, id), 'utf8');
+            await writeFileRetrying(projectPath, ProjectFileEditor.addUserSecretsId(content, id));
             log.info(`Added UserSecretsId ${id} to ${projectPath}`);
         }
 

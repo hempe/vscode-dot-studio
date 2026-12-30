@@ -10,6 +10,7 @@ import { removeDependencyEdit } from '../../project/dependencyRemoval';
 import { centralPackageOperations } from '../../../features/loaders';
 import { t } from '../../../core/i18n';
 import { errorReason } from '../../../core/errorReason';
+import { writeFileRetrying } from '../../shared/writeFileRetrying';
 
 const log = logger('referenceActions');
 
@@ -136,7 +137,7 @@ export async function handleAddAssemblyReference(nodeId: NodeId): Promise<void> 
         }
 
         if (added.length > 0) {
-            await fs.promises.writeFile(projectPath, content, 'utf8');
+            await writeFileRetrying(projectPath, content);
             const projectName = path.basename(projectPath, path.extname(projectPath));
             log.info(`Added assembly references to ${projectName}: ${added.join(', ')}`);
         }
@@ -231,7 +232,7 @@ export async function removeDependencyFromCsproj(projectPath: string, category: 
             log.warn(`Dependency '${dependencyName}' not found in project file`);
             return false;
         }
-        await fs.promises.writeFile(projectPath, edited, 'utf8');
+        await writeFileRetrying(projectPath, edited);
         log.info(`Removed ${category} '${dependencyName}' from ${projectPath}`);
         return true;
     } catch (error) {

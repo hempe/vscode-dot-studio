@@ -8,6 +8,7 @@ import type { FeatureContext } from '../../features/featureContext';
 import { removeReferencesEdit } from '../../services/references/unusedReferences';
 import { UnusedReferenceRow, UnusedReferencesMessage, UnusedReferencesRequest, unusedReferencesRequests } from '../../types/unusedReferences';
 import { OpenPanels, PanelHost } from './panelHost';
+import { writeFileRetrying } from '../../services/shared/writeFileRetrying';
 
 const log = logger('UnusedReferencesPanel');
 
@@ -59,7 +60,7 @@ export class UnusedReferencesPanel {
             const content = await fs.promises.readFile(this.projectPath, 'utf8');
             const edit = removeReferencesEdit(content, path.dirname(this.projectPath), chosen);
             if (edit.removed > 0) {
-                await fs.promises.writeFile(this.projectPath, edit.content, 'utf8');
+                await writeFileRetrying(this.projectPath, edit.content);
             }
             log.info(`Removed ${edit.removed} references from ${this.projectPath}`);
             void vscode.window.showInformationMessage(edit.removed === 1

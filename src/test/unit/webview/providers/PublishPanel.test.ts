@@ -395,7 +395,7 @@ describe('Publish tab', () => {
             writeContainer('ContainerProfile', containerProfileXml(defaultContainerSettings('x64'), 'app', true));
             mockWindow.showInformationMessage.mockResolvedValueOnce('Add and Publish');
             await open();
-            const write = vi.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
+            const write = vi.spyOn(fs.promises, 'writeFile').mockRejectedValueOnce(Object.assign(new Error('EROFS: read-only file system'), { code: 'EROFS' }));
             try {
                 await panel().receive({ type: 'publish', profile: 'ContainerProfile' });
             } finally {

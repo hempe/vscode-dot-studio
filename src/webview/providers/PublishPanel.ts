@@ -27,6 +27,7 @@ import { authDeps, azureHttp } from '../../services/build/publish/azureServices'
 import { deployZip } from '../../services/build/publish/kuduDeploy';
 import { zipFolder } from '../../services/build/publish/zipFolder';
 import { SolutionService } from '../../services/solution/solutionService';
+import { writeFileRetrying } from '../../services/shared/writeFileRetrying';
 
 const log = logger('PublishPanel');
 
@@ -195,7 +196,7 @@ export class PublishPanel {
             return false;
         }
         try {
-            await fs.promises.writeFile(this.projectPath, result.text, 'utf8');
+            await writeFileRetrying(this.projectPath, result.text);
         } catch (error) {
             // A read-only project file (a lock, file permissions): the same message as for a layout it can't take
             log.warn(`Could not write ${this.projectPath}:`, error);
