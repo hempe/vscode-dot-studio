@@ -114,13 +114,15 @@ function tools(ctx, kind) {
             await waitFor(async () => await groups.count() === 1, 5);
             await L.runCommand(win, 'View: Two Columns Editor Layout');
             await waitFor(async () => await groups.count() === 2, 5);
+            // The tab opens in the active group: the second one must be active first. Focus Second Editor Group from the palette left
+            // the first one active (the tab opened on the left, and the wait for it on the right ran its 10 s, 2026-12-30): a click into
+            // the empty group if it is not
+            const secondActive = async () => /\bactive\b/.test(await groups.nth(1).getAttribute('class').catch(() => '') ?? '');
             await L.runCommand(win, 'View: Focus Second Editor Group');
+            if (!await waitFor(secondActive, 2)) await groups.nth(1).click().catch(() => {});
+            await waitFor(secondActive, 5);
             await L.runCommand(win, '.NET: Exception Settings');
-            if (!await waitFor(() => inGroup(1), 10)) {
-                const all = [];
-                for (let i = 0; i < await groups.count(); i++) all.push(await groups.nth(i).locator('.tab .label-name').allTextContents().catch(e => [String(e)]));
-                ctx.note(`DIAG openTab: groups ${JSON.stringify(all)}; ${await groups.evaluateAll(gs => gs.map(g => g.className).join(' | '))}`);
-            }
+            await waitFor(() => inGroup(1), 10);
             await L.runCommand(win, 'View: Lock Editor Group');
         } else {
             await L.runCommand(win, '.NET: Exception Settings');
