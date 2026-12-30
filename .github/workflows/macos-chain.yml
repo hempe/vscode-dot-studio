@@ -1,0 +1,42 @@
+name: Scheduled macOS chain
+
+# GitHub's macOS runners are scarce: a full macOS chain run often gets no runner for some lanes. A few times a day this starts one for
+# the latest release tag (v*, pre-releases included) until one has finished on the tag's commit; while one is queued or running it waits.
+# The rule is in scripts/ci/macosChain.js (unit-tested); the job summary says the tag, what it found and what it did.
+# By hand: Actions > Scheduled macOS chain > Run workflow (gh workflow run macos-chain.yml), with dry_run to only look.
+on:
+  schedule:
+    - cron: '23 1,9,17 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only look and write the summary, start nothing'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+
+# Two starts at once could both find no run and start two
+concurrency:
+  group: macos-chain-schedule
+  cancel-in-progress: false
+
+jobs:
+  start:
+    name: Start a macOS chain run if needed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: node scripts/ci/macosChain.js
