@@ -2,6 +2,34 @@
 import { join } from 'node:path';
 import { firstLine, shotsDir } from './env.mjs';
 
+/**
+ * A promise with a deadline: its value, or `fallback` once `ms` passed. For Playwright calls that have no timeout of their own (a
+ * frame's count, evaluate, addStyleTag: they wait for the frame's script context or a page event without end). One of them, called
+ * while S-templates.4 settled the tree after an F# project was added, never came back on Windows CI (run 52785300314): the step
+ * stood still for the rest of its 420 s budget without a line
+ */
+export function withDeadline(promise, ms, fallback) {
+    let timer;
+    return Promise.race([
+        Promise.resolve(promise).finally(() => clearTimeout(timer)),
+        new Promise(resolve => { timer = setTimeout(() => resolve(fallback), ms); }),
+    ]);
+}
+
+/**
+ * Adds CSS to a webview's page. Not Playwright's addStyleTag: it waits for the style element's load event, without a timeout; this
+ * one only appends the element (once per id), and gives up after 5 s
+ */
+export async function addStyle(frame, css, id = 'pw-style') {
+    await withDeadline(frame.evaluate(([text, key]) => {
+        if (document.getElementById(key)) return;
+        const style = document.createElement('style');
+        style.id = key;
+        style.textContent = text;
+        document.head.appendChild(style);
+    }, [css, id]).catch(() => {}), 5000);
+}
+
 /** Shows the Solution Explorer and returns the frame of its webview. */
 export async function openSolutionExplorer(win) {
     // The activity bar item toggles the side bar: click it only when it is not open yet
@@ -11,26 +39,67 @@ export async function openSolutionExplorer(win) {
     const sideBar = win.locator('.part.sidebar');
     const open = async () => (await tab.getAttribute('aria-expanded')) === 'true' && await sideBar.isVisible();
     if (!await open()) await tab.click();
-    for (let i = 0; i < 60; i++) {
-        if (i % 10 === 9 && !await open()) await tab.click();
+    // At most 90 s (it had 60 rounds of up to 5 s per frame: S-templates.4 on Windows CI stood still in here for the rest of its 420 s
+    // budget, run 52826022473); every round looks at all frames at once, each for 5 s at most, and says which ones did not answer
+    const started = Date.now();
+    let seen = [];
+    let told = false;
+    let nudged = 0;
+    // the parts that took over 2 s, said when the whole call took over 3 s
+    const parts = [];
+    for (let i = 0; Date.now() - started < 90000; i++) {
+        if (i % 10 === 9 && !await open()) await tab.click({ timeout: 10000 }).catch(() => {});
         // Every webview's content frame is a fake.html: the Solution Explorer's is the one with rows. Not the first one: a window that
         // reopens with the NuGet manager's editor can list that one first (check-nuget-advisories.mjs on Windows, run 50408482202)
-        let frame;
-        for (const f of win.frames().filter(f => f.url().includes('fake.html'))) {
-            if (await f.locator('[data-vscode-context]').count().catch(() => 0) > 0) { frame = f; break; }
+        // Views first (their host page says purpose=webviewView): an editor's webview can't be the tree, and the wizard that was just
+        // closed (Add New Item, Add New Project) did not answer for 5 s on Windows while VS Code took it down (every such call 5 s, CI
+        // run 52829406314); the other frames only when no view has rows
+        const frames = win.frames().filter(f => !f.isDetached() && f.url().includes('fake.html'));
+        const isView = f => /[?&]purpose=webviewView\b/.test(f.parentFrame()?.url() ?? '');
+        const probe = list => Promise.all(list.map(async f => ({ f, rows: await withDeadline(f.locator('[data-vscode-context]').count().catch(e => `error ${firstLine(e)}`), 5000, 'no answer in 5 s') })));
+        const t0 = Date.now();
+        seen = await probe(frames.filter(isView));
+        if (!seen.some(s => typeof s.rows === 'number' && s.rows > 0)) seen = seen.concat(await probe(frames.filter(f => !isView(f))));
+        if (Date.now() - t0 > 2000) parts.push(`frames ${Date.now() - t0} ms`);
+        const frame = seen.find(s => typeof s.rows === 'number' && s.rows > 0)?.f;
+        if (!told && seen.some(s => typeof s.rows !== 'number')) {
+            told = true;
+            console.log(`      openSolutionExplorer: ${await describeFrames(seen)}`);
+        }
+        // Diagnosis while the Solution Explorer does not answer (the cause of run 52826022473 is not known yet): what brings it back.
+        // The runner's reset (Escape, Close All Editors) did there
+        if (!seen.some(s => typeof s.rows === 'number' && s.rows > 0)) {
+            const waited = Date.now() - started;
+            if (nudged === 0 && waited > 30000) { nudged = 1; console.log('      openSolutionExplorer: no rows after 30 s, Escape pressed'); await win.keyboard.press('Escape').catch(() => {}); }
+            if (nudged === 1 && waited > 60000) { nudged = 2; console.log('      openSolutionExplorer: no rows after 60 s, side bar closed and opened again'); await tab.click({ timeout: 10000 }).catch(() => {}); await sideBar.waitFor({ state: 'hidden', timeout: 5000 }).then(() => {}, () => {}); await tab.click({ timeout: 10000 }).catch(() => {}); }
         }
         if (frame) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
-            await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
+            const timed = async (name, work) => { const t = Date.now(); await work(); if (Date.now() - t > 2000) parts.push(`${name} ${Date.now() - t} ms`); };
+            await timed('style', () => addStyle(frame, '.diagnostics-hint { pointer-events: none !important; }', 'pw-hint-pass-through'));
             // The mouse stays where it clicked the activity bar item, and the Testing item appears there once the tests load (the item
             // moves down): its hover then stays beside the activity bar and covers the chevrons of the rows at its height (Outer > Inner
             // in the old nested-projects check, now S-tree-basics: on 1.9 the toolbar takes two lines and the rows start 24 px lower). The mouse goes onto the
             // side bar's title, in the workbench: a move into the webview leaves the workbench's mouse on the activity bar (tried: the
             // hover still showed), until the hover is gone
-            const title = await win.locator('.part.sidebar .composite.title').first().boundingBox({ timeout: 5000 }).catch(() => null);
+            let title = null;
+            await timed('title', async () => { title = await win.locator('.part.sidebar .composite.title').first().boundingBox({ timeout: 5000 }).catch(() => null); });
             if (title) await win.mouse.move(title.x + title.width / 2, title.y + title.height / 2, { steps: 3 });
-            await win.locator('.workbench-hover:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+            // ...but only for a hover over the tree: on Windows a hover elsewhere stayed (every call after a wizard closed waited its
+            // 5 s, CI run 52831503828), and it covers nothing the checks click; its text and place are said
+            await timed('hover', async () => {
+                const tree = await withDeadline(frame.frameElement().then(e => e.boundingBox()).catch(() => null), 2000, null);
+                const hovers = await win.locator('.workbench-hover:visible').evaluateAll(list => list.map(h => {
+                    const r = h.getBoundingClientRect();
+                    return { x: r.x, y: r.y, width: r.width, height: r.height, text: (h.textContent ?? '').trim().slice(0, 60) };
+                })).catch(() => []);
+                const over = b => !tree || (b.x < tree.x + tree.width && b.x + b.width > tree.x && b.y < tree.y + tree.height && b.y + b.height > tree.y);
+                const covering = hovers.filter(over);
+                for (const h of hovers.filter(h => !over(h))) console.log(`      openSolutionExplorer: a hover beside the tree is left alone: "${h.text}" at ${Math.round(h.x)},${Math.round(h.y)}`);
+                if (covering.length) await win.locator('.workbench-hover:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+            });
+            if (Date.now() - started > 3000) console.log(`      openSolutionExplorer took ${Date.now() - started} ms: ${parts.join(', ') || 'no single part over 2 s'}; ${await describeFrames(seen)}`);
             // PW_NARROW_SIDEBAR=1: the side bar at its narrowest, so the toolbar's buttons are in its `...` menu (solutionToolbar's menu path)
             if (process.env.PW_NARROW_SIDEBAR && await sideBar.isVisible()) await narrowSideBar(win, frame);
             return frame;
@@ -38,7 +107,19 @@ export async function openSolutionExplorer(win) {
         await win.waitForTimeout(500);
     }
     await win.screenshot({ path: join(shotsDir, 'pw-fail.png') });
-    throw new Error('the Solution Explorer did not show any rows');
+    throw new Error(`the Solution Explorer did not show any rows within 90 s: ${await describeFrames(seen)}`);
+}
+
+/** The webview frames looked at and what each answered (rows, an error, no answer); for one that did not answer, whether it runs a
+ *  script at all and its document's state: which frame stopped answering, and how */
+async function describeFrames(seen) {
+    if (!seen.length) return 'no webview frame';
+    const parts = await Promise.all(seen.map(async ({ f, rows }) => {
+        const owner = f.parentFrame()?.url().match(/[?&]extensionId=([^&]+)/)?.[1] ?? '?';
+        const state = typeof rows === 'number' ? '' : `, script: ${await withDeadline(f.evaluate(() => `${document.readyState} ${document.visibilityState} focus=${document.hasFocus()} nodes=${document.querySelectorAll('[data-vscode-context]').length}`).catch(e => `error ${firstLine(e)}`), 3000, 'no answer in 3 s')}`;
+        return `${f.isDetached() ? 'detached ' : ''}${f.url().replace(/^.*\/fake\.html\??/, 'fake.html?').slice(0, 60)} (${owner}): ${typeof rows === 'number' ? `${rows} rows` : rows}${state}`;
+    }));
+    return parts.join('; ');
 }
 
 /**
@@ -283,7 +364,8 @@ export async function rowInfo(frame, name) {
  *  2 s (every bare settle at least 2.3 s, also when nothing changed: 86 s of the start-and-paths lane); a caller that knows of a late
  *  rebuild passes a longer one */
 export async function settle(win, frame, quietMs = 800, timeout = 30000) {
-    const snap = () => frame.locator('.tree-node').allTextContents().then(t => t.join('|'), () => '');
+    // a read that does not come back within 10 s counts as a change (the loop goes on to its own end)
+    const snap = () => withDeadline(frame.locator('.tree-node').allTextContents().then(t => t.join('|'), () => ''), 10000, `stuck ${Date.now()}`);
     let last = await snap(), since = Date.now();
     const end = Date.now() + timeout;
     while (Date.now() < end) {

@@ -27,7 +27,7 @@ export { runAndFetch, sh, startServer } from './lib/processes.mjs';
 // NuGet: a local feed, the package manager's page
 export { openNuGetManager, startFeed } from './lib/nuget.mjs';
 // The Solution Explorer's tree
-export { closeHint, closeWorkbenchHover, dragSideBarTo, expandAll, expandPath, mouseOffTree, narrowSideBar, openSolutionExplorer, reopen, rowByName, rowInfo, rows, rowsNamed, settle, sideBarWidth, solutionToolbar } from './lib/tree.mjs';
+export { addStyle, closeHint, closeWorkbenchHover, dragSideBarTo, expandAll, expandPath, mouseOffTree, narrowSideBar, openSolutionExplorer, reopen, rowByName, rowInfo, rows, rowsNamed, settle, sideBarWidth, solutionToolbar, withDeadline } from './lib/tree.mjs';
 // Its context menus and Rename
 export { contextMenu, contextMenuOn, menuLabels, openContextMenu, pickMenu, renameRow } from './lib/menus.mjs';
 // Dragging rows

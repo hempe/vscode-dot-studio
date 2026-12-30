@@ -85,6 +85,40 @@ describe('chain timing', () => {
         expect(r).toEqual({ caller: 'lib/tree.mjs:281', origin: 'chain/side/find.mjs:120' });
     });
 
+    it('names the call site on Windows too: backslash paths, file:///D:/ URLs and a root with a drive letter', async () => {
+        const r = await run(`const root = 'D:\\\\a\\\\repo\\\\src\\\\test\\\\e2e';
+            const back = T.callSite(['Error',
+                '    at expandPathOnce (D:\\\\a\\\\repo\\\\src\\\\test\\\\e2e\\\\lib\\\\tree.mjs:245:19)',
+                '    at Object.run (d:\\\\a\\\\repo\\\\src\\\\test\\\\e2e\\\\chain\\\\side\\\\templates.mjs:249:29)',
+            ].join('\\n'), root);
+            const url = T.callSite(['Error',
+                '    at settle (file:///D:/a/repo/src/test/e2e/lib/tree.mjs:281:19)',
+                '    at async Object.run (file:///D:/a/repo/src/test/e2e/chain/side/templates.mjs:236:17)',
+                '    at async file:///D:/a/repo/src/test/e2e/chain/runner/steps.mjs:100:23',
+            ].join('\\n'), '/D:/a/repo/src/test/e2e');
+            return { back, url };`);
+        expect(r.back).toEqual({ caller: 'lib/tree.mjs:245', origin: 'chain/side/templates.mjs:249' });
+        expect(r.url).toEqual({ caller: 'lib/tree.mjs:281', origin: 'chain/side/templates.mjs:236' });
+    });
+
+    it('a step past its budget says which waits were still running and where (STUCK); a step that ended says nothing', async () => {
+        const r = await run(`${clock}
+            t.stepStart('S-x.4', 'S-x');
+            await t.phase('poll', async () => { tick(1); return true; }, { what: 'openSolutionExplorer' });
+            // never comes back: the budget ends the step while it waits
+            void t.phase('settle', () => { tick(2); return t.phase('action', () => new Promise(() => {}), { what: 'locator.allTextContents' }); }, { what: 'settle' });
+            tick(417);
+            const stuck = t.stepEnd('budget');
+            t.stepStart('S-x.5', 'S-x');
+            void t.phase('poll', () => new Promise(() => {}), { what: 'findFrame' });
+            t.stepEnd('done');
+            return { warned, stuck };`);
+        expect(r.warned).toHaveLength(2);
+        expect(r.warned[0]).toMatch(/^STUCK S-x\.4: settle still running after 419 s at /);
+        expect(r.warned[1]).toMatch(/^STUCK S-x\.4: locator\.allTextContents still running after 417 s at /);
+        expect(r.stuck.result).toBe('budget');
+    });
+
     it("sums per chapter with the runner's own work, lists the top sinks and writes the table and its Markdown", async () => {
         const r = await run(`${clock}
             await t.runnerPhase('launch', 'S-x', undefined, async () => { tick(12); });

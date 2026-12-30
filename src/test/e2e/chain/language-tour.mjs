@@ -73,7 +73,7 @@ export function languageTour(code) {
             return false;
         }, 60);
         if (!frame) throw new Error('the Solution Explorer did not show any rows');
-        await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
+        await ctx.L.addStyle(frame, '.diagnostics-hint { pointer-events: none !important; }', 'pw-hint-pass-through');
         return frame;
     }
 

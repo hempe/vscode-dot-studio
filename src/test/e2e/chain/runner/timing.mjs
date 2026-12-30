@@ -9,12 +9,12 @@
 // outermost; nesting is followed per async chain (AsyncLocalStorage). Two waits side by side (Promise.all) are both counted, which the
 // steps rarely do. Events are summed per step and call site, so summary.json stays small.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const als = new AsyncLocalStorage();
 // the call sites need the frames up to the chapter's line (lib helpers call each other a few levels deep)
 if (Error.stackTraceLimit < 30) Error.stackTraceLimit = 30;
-const e2eRoot = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+const e2eRoot = fileURLToPath(new URL('../..', import.meta.url)).replace(/[\\/]$/, '');
 
 /** The kinds a step's time is split into (the rest is what none of them covers: node code, file reads, Playwright reads) */
 export const KINDS = ['launch', 'reload', 'pause', 'poll-ok', 'poll-timeout', 'settle', 'action', 'action-timeout', 'csharp', 'dotnet'];
@@ -28,12 +28,16 @@ export const SLOW_SECONDS = 5;
 
 /** The first frames of the stack in src/test/e2e that are not this file nor the runner's wrappers: { caller, origin } */
 export function callSite(stack = new Error().stack, root = e2eRoot) {
+    // Windows' frames are D:\a\...\tree.mjs:245:19 or file:///D:/a/.../tree.mjs:245:19 (and the root /D:/a/... from a URL): compared with
+    // forward slashes, without the slash before the drive and the drive's case (no call site at all on Windows before 2026-12-30)
+    const norm = path => (/^file:/.test(path) ? decodeURI(path.replace(/^file:\/\//, '')) : path).replace(/\\/g, '/').replace(/^\/(?=[A-Za-z]:)/, '').replace(/^[a-z](?=:)/, d => d.toUpperCase());
+    const base = norm(root);
     const frames = String(stack).split('\n').slice(1)
-        .map(line => /\(?((?:file:\/\/)?\/[^():]+):(\d+):\d+\)?\s*$/.exec(line.trim()))
+        .map(line => /\(?((?:file:\/\/)?(?:\/?[A-Za-z]:)?[\\/][^():]+):(\d+):\d+\)?\s*$/.exec(line.trim()))
         .filter(Boolean)
-        .map(m => ({ file: m[1].replace(/^file:\/\//, ''), line: Number(m[2]) }))
-        .filter(f => f.file.startsWith(root) && !/node_modules/.test(f.file))
-        .map(f => ({ ...f, rel: relative(root, f.file).split(sep).join('/') }))
+        .map(m => ({ file: norm(m[1]), line: Number(m[2]) }))
+        .filter(f => f.file.startsWith(`${base}/`) && !/node_modules/.test(f.file))
+        .map(f => ({ ...f, rel: f.file.slice(base.length + 1) }))
         .filter(f => !/^chain\/runner\/(timing|steps)\.mjs$/.test(f.rel));
     const at = f => (f ? `${f.rel}:${f.line}` : '?');
     // origin: the chapter's own line (a side tour, a scenario file, its helpers or steps-lib) that led to the call
@@ -55,7 +59,7 @@ export class Timing {
 
     /** A step starts: the phases from now on are its own until stepEnd */
     stepStart(step, chapter) {
-        this.current = { step: String(step), chapter: String(chapter), started: this.now(), kinds: {}, sites: new Map() };
+        this.current = { step: String(step), chapter: String(chapter), started: this.now(), kinds: {}, sites: new Map(), open: new Set() };
     }
 
     /** The step is over (its budget or its end); returns its record */
@@ -63,6 +67,14 @@ export class Timing {
         const c = this.current;
         if (!c) return undefined;
         this.current = undefined;
+        // a step past its budget: the waits still running, outermost first, say where it stood (a wait without a limit that never
+        // came back, such as S-templates.4 on Windows CI run 52785300314, left no other line)
+        if (result === 'budget') {
+            for (const open of c.open) {
+                const { caller, origin } = callSite(open.here?.stack);
+                this.warn(`STUCK ${c.step}: ${open.what ?? open.kind} still running after ${round((this.now() - open.t0) / 1000)} s at ${origin}${caller !== origin ? ` -> ${caller}` : ''}`);
+            }
+        }
         const seconds = (this.now() - c.started) / 1000;
         const covered = Object.values(c.kinds).reduce((a, b) => a + b, 0);
         const sites = [...c.sites.values()].map(v => ({ ...v, s: round(v.s), max: round(v.max) })).sort((a, b) => b.s - a.s);
@@ -85,6 +97,8 @@ export class Timing {
         // CHAIN_SHOT_SLOW=<s>: a screenshot of what the window shows while an outermost wait is still running after s seconds
         const shot = c && !parent && this.onSlow && this.slowAfter && kind !== 'pause'
             ? setTimeout(() => { void Promise.resolve(this.onSlow(c.step, detail.what ?? kind)).catch(() => {}); }, this.slowAfter * 1000) : undefined;
+        const open = c ? { kind, what: detail.what, t0, here } : undefined;
+        if (open) c.open.add(open);
         let result;
         let threw = false;
         try {
@@ -95,6 +109,7 @@ export class Timing {
             throw error;
         } finally {
             if (shot) clearTimeout(shot);
+            if (open) c.open.delete(open);
             if (c && c === this.current) this.count(c, kind, parent, t0, detail, threw, result, ok, here);
         }
     }

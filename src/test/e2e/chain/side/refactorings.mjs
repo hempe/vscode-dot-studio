@@ -894,12 +894,20 @@ export default {
             run: async ctx => {
                 await fresh(ctx);
                 backToStart(ctx);
+                // Our restore only once the C# server has reloaded Zoo.Core with the package (and run its own restore). Run beside that
+                // reload, the server's design-time build read the old project.assets.json, our restore wrote the new one, and the build
+                // wrote obj/.../Zoo.Core.assets.cache (without Newtonsoft.Json) after it: newer than the assets file, so every later
+                // dotnet build trusted it and failed with CS0246 'Newtonsoft' (step 42, a local Linux run 2026-12-30; the SDK takes
+                // that cache when it is newer than the assets file and the project's settings match). One writer of the assets file
+                // after the server's load: no stale cache.
+                if (!await csharpSettled(ctx, 240)) ctx.note('the C# server was still busy before the package was added');
                 const loadsBefore = await loads(ctx);
                 writeFiles(ctx, realSolutionFiles(ctx));
-                const restore = await runIn(ctx, 'dotnet', ['restore', 'Refactor.slnx', '-nologo', '-v', 'q'], { seconds: 300 });
-                if (restore.code !== 0) ctx.note(`dotnet restore: ${restore.out.slice(-400)}`);
                 const reloaded = await ctx.waitFor(async () => await loads(ctx) > loadsBefore, 240, 1000);
                 if (!await csharpSettled(ctx, 240)) ctx.note('the C# server did not finish its restore');
+                const restore = await runIn(ctx, 'dotnet', ['restore', 'Refactor.slnx', '-nologo', '-v', 'q'], { seconds: 300 });
+                if (restore.code !== 0) ctx.note(`dotnet restore: ${restore.out.slice(-400)}`);
+                if (!await csharpSettled(ctx, 240)) ctx.note('the C# server did not settle after the restore');
                 ctx.record('server-reloaded', reloaded && restore.code === 0, `${restore.out.slice(-300)}; loads ${loadsBefore} -> ${await loads(ctx)}`);
             },
             expect: recorded(['server-reloaded']),
