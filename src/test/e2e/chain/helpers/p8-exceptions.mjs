@@ -91,8 +91,9 @@ function tools(ctx, kind) {
     /** F5 (the launch configuration Demo App): whether the app runs in the debugger */
     const start = async () => {
         if (await toolbar().isVisible().catch(() => false)) await stopSession();
-        await win.locator('.part.editor').first().click({ position: { x: 300, y: 200 }, timeout: 5000 })
-            .catch(error => ctx.note(`DIAG the editor area took no click: ${String(error?.message).slice(0, 800)}`));
+        // the keyboard out of the Exception Settings tab for the palette: a click on an empty spot of the status bar. A click into the
+        // editor area at 300,200 landed on the tab's webview when it filled the area (S-exceptions-netcoredbg.10: 30 s to the limit, 2026-12-30)
+        await L.freeFocus(win);
         await L.runCommand(win, 'Debug: Start Debugging');
         const running = await waitFor(async () => await toolbar().isVisible().catch(() => false), 60);
         const rounds = await waitFor(async () => round() >= 0, 60);
@@ -115,7 +116,11 @@ function tools(ctx, kind) {
             await waitFor(async () => await groups.count() === 2, 5);
             await L.runCommand(win, 'View: Focus Second Editor Group');
             await L.runCommand(win, '.NET: Exception Settings');
-            await waitFor(() => inGroup(1), 10);
+            if (!await waitFor(() => inGroup(1), 10)) {
+                const all = [];
+                for (let i = 0; i < await groups.count(); i++) all.push(await groups.nth(i).locator('.tab .label-name').allTextContents().catch(e => [String(e)]));
+                ctx.note(`DIAG openTab: groups ${JSON.stringify(all)}; ${await groups.evaluateAll(gs => gs.map(g => g.className).join(' | '))}`);
+            }
             await L.runCommand(win, 'View: Lock Editor Group');
         } else {
             await L.runCommand(win, '.NET: Exception Settings');
