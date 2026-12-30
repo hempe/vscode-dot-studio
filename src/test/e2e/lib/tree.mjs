@@ -39,13 +39,29 @@ export async function openSolutionExplorer(win) {
     const sideBar = win.locator('.part.sidebar');
     const open = async () => (await tab.getAttribute('aria-expanded')) === 'true' && await sideBar.isVisible();
     if (!await open()) await tab.click();
-    for (let i = 0; i < 60; i++) {
-        if (i % 10 === 9 && !await open()) await tab.click();
+    // At most 90 s (it had 60 rounds of up to 5 s per frame: S-templates.4 on Windows CI stood still in here for the rest of its 420 s
+    // budget, run 52826022473); every round looks at all frames at once, each for 5 s at most, and says which ones did not answer
+    const started = Date.now();
+    let seen = [];
+    let told = false;
+    let nudged = 0;
+    for (let i = 0; Date.now() - started < 90000; i++) {
+        if (i % 10 === 9 && !await open()) await tab.click({ timeout: 10000 }).catch(() => {});
         // Every webview's content frame is a fake.html: the Solution Explorer's is the one with rows. Not the first one: a window that
         // reopens with the NuGet manager's editor can list that one first (check-nuget-advisories.mjs on Windows, run 50408482202)
-        let frame;
-        for (const f of win.frames().filter(f => f.url().includes('fake.html'))) {
-            if (await withDeadline(f.locator('[data-vscode-context]').count().catch(() => 0), 5000, 0) > 0) { frame = f; break; }
+        const frames = win.frames().filter(f => !f.isDetached() && f.url().includes('fake.html'));
+        seen = await Promise.all(frames.map(async f => ({ f, rows: await withDeadline(f.locator('[data-vscode-context]').count().catch(e => `error ${firstLine(e)}`), 5000, 'no answer in 5 s') })));
+        const frame = seen.find(s => typeof s.rows === 'number' && s.rows > 0)?.f;
+        if (!told && seen.some(s => /^no answer/.test(String(s.rows)))) {
+            told = true;
+            console.log(`      openSolutionExplorer: ${await describeFrames(seen)}`);
+        }
+        // Diagnosis while the Solution Explorer does not answer (the cause of run 52826022473 is not known yet): what brings it back.
+        // The runner's reset (Escape, Close All Editors) did there
+        if (!seen.some(s => typeof s.rows === 'number' && s.rows > 0)) {
+            const waited = Date.now() - started;
+            if (nudged === 0 && waited > 30000) { nudged = 1; console.log('      openSolutionExplorer: no rows after 30 s, Escape pressed'); await win.keyboard.press('Escape').catch(() => {}); }
+            if (nudged === 1 && waited > 60000) { nudged = 2; console.log('      openSolutionExplorer: no rows after 60 s, side bar closed and opened again'); await tab.click({ timeout: 10000 }).catch(() => {}); await sideBar.waitFor({ state: 'hidden', timeout: 5000 }).then(() => {}, () => {}); await tab.click({ timeout: 10000 }).catch(() => {}); }
         }
         if (frame) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
@@ -66,7 +82,19 @@ export async function openSolutionExplorer(win) {
         await win.waitForTimeout(500);
     }
     await win.screenshot({ path: join(shotsDir, 'pw-fail.png') });
-    throw new Error('the Solution Explorer did not show any rows');
+    throw new Error(`the Solution Explorer did not show any rows within 90 s: ${await describeFrames(seen)}`);
+}
+
+/** The webview frames looked at and what each answered (rows, an error, no answer); for one that did not answer, whether it runs a
+ *  script at all and its document's state: which frame stopped answering, and how */
+async function describeFrames(seen) {
+    if (!seen.length) return 'no webview frame';
+    const parts = await Promise.all(seen.map(async ({ f, rows }) => {
+        const owner = f.parentFrame()?.url().match(/[?&]extensionId=([^&]+)/)?.[1] ?? '?';
+        const state = typeof rows === 'number' ? '' : `, script: ${await withDeadline(f.evaluate(() => `${document.readyState} ${document.visibilityState} focus=${document.hasFocus()} nodes=${document.querySelectorAll('[data-vscode-context]').length}`).catch(e => `error ${firstLine(e)}`), 3000, 'no answer in 3 s')}`;
+        return `${f.isDetached() ? 'detached ' : ''}${f.url().replace(/^.*\/fake\.html\??/, 'fake.html?').slice(0, 60)} (${owner}): ${typeof rows === 'number' ? `${rows} rows` : rows}${state}`;
+    }));
+    return parts.join('; ');
 }
 
 /**
