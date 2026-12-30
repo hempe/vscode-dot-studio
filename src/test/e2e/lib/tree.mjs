@@ -86,7 +86,19 @@ export async function openSolutionExplorer(win) {
             let title = null;
             await timed('title', async () => { title = await win.locator('.part.sidebar .composite.title').first().boundingBox({ timeout: 5000 }).catch(() => null); });
             if (title) await win.mouse.move(title.x + title.width / 2, title.y + title.height / 2, { steps: 3 });
-            await timed('hover', () => win.locator('.workbench-hover:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {}));
+            // ...but only for a hover over the tree: on Windows a hover elsewhere stayed (every call after a wizard closed waited its
+            // 5 s, CI run 52831503828), and it covers nothing the checks click; its text and place are said
+            await timed('hover', async () => {
+                const tree = await withDeadline(frame.frameElement().then(e => e.boundingBox()).catch(() => null), 2000, null);
+                const hovers = await win.locator('.workbench-hover:visible').evaluateAll(list => list.map(h => {
+                    const r = h.getBoundingClientRect();
+                    return { x: r.x, y: r.y, width: r.width, height: r.height, text: (h.textContent ?? '').trim().slice(0, 60) };
+                })).catch(() => []);
+                const over = b => !tree || (b.x < tree.x + tree.width && b.x + b.width > tree.x && b.y < tree.y + tree.height && b.y + b.height > tree.y);
+                const covering = hovers.filter(over);
+                for (const h of hovers.filter(h => !over(h))) console.log(`      openSolutionExplorer: a hover beside the tree is left alone: "${h.text}" at ${Math.round(h.x)},${Math.round(h.y)}`);
+                if (covering.length) await win.locator('.workbench-hover:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+            });
             if (Date.now() - started > 3000) console.log(`      openSolutionExplorer took ${Date.now() - started} ms: ${parts.join(', ') || 'no single part over 2 s'}; ${await describeFrames(seen)}`);
             // PW_NARROW_SIDEBAR=1: the side bar at its narrowest, so the toolbar's buttons are in its `...` menu (solutionToolbar's menu path)
             if (process.env.PW_NARROW_SIDEBAR && await sideBar.isVisible()) await narrowSideBar(win, frame);
