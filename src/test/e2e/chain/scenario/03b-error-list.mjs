@@ -189,7 +189,7 @@ export default {
                     ctx.record('hint-says-1-warning', hint, await hintLink.innerText({ timeout: 2000 }).catch(() => '(no hint)'));
                     await hintLink.click();
                 } finally {
-                    await tree.addStyleTag({ content: PASS_THROUGH });
+                    await ctx.L.addStyle(tree, PASS_THROUGH, 'pw-hint-pass-through');
                 }
                 const chip = el.locator('.toolbar .toggle.scope');
                 generatorsNotRun(ctx, 'chip-click-whole-solution');
@@ -275,7 +275,7 @@ export default {
                     await hintName.click();
                     ctx.record('name-lists-all-four', await ctx.waitFor(async () => (await codes(el)).length === 4 && await chipText() === 'Shop.Core', 15, 250), `${json(await codes(el))} ${await chipText()}`);
                 } finally {
-                    await tree.addStyleTag({ content: PASS_THROUGH });
+                    await ctx.L.addStyle(tree, PASS_THROUGH, 'pw-hint-pass-through');
                 }
                 await chip.click();
                 ctx.record('chip-whole-solution', await ctx.waitFor(async () => await chip.count() === 0 && (await codes(el)).length === 4, 15, 250), json(await codes(el)));

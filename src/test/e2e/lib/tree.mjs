@@ -2,6 +2,34 @@
 import { join } from 'node:path';
 import { firstLine, shotsDir } from './env.mjs';
 
+/**
+ * A promise with a deadline: its value, or `fallback` once `ms` passed. For Playwright calls that have no timeout of their own (a
+ * frame's count, evaluate, addStyleTag: they wait for the frame's script context or a page event without end). One of them, called
+ * while S-templates.4 settled the tree after an F# project was added, never came back on Windows CI (run 52785300314): the step
+ * stood still for the rest of its 420 s budget without a line
+ */
+export function withDeadline(promise, ms, fallback) {
+    let timer;
+    return Promise.race([
+        Promise.resolve(promise).finally(() => clearTimeout(timer)),
+        new Promise(resolve => { timer = setTimeout(() => resolve(fallback), ms); }),
+    ]);
+}
+
+/**
+ * Adds CSS to a webview's page. Not Playwright's addStyleTag: it waits for the style element's load event, without a timeout; this
+ * one only appends the element (once per id), and gives up after 5 s
+ */
+export async function addStyle(frame, css, id = 'pw-style') {
+    await withDeadline(frame.evaluate(([text, key]) => {
+        if (document.getElementById(key)) return;
+        const style = document.createElement('style');
+        style.id = key;
+        style.textContent = text;
+        document.head.appendChild(style);
+    }, [css, id]).catch(() => {}), 5000);
+}
+
 /** Shows the Solution Explorer and returns the frame of its webview. */
 export async function openSolutionExplorer(win) {
     // The activity bar item toggles the side bar: click it only when it is not open yet
@@ -17,12 +45,12 @@ export async function openSolutionExplorer(win) {
         // reopens with the NuGet manager's editor can list that one first (check-nuget-advisories.mjs on Windows, run 50408482202)
         let frame;
         for (const f of win.frames().filter(f => f.url().includes('fake.html'))) {
-            if (await f.locator('[data-vscode-context]').count().catch(() => 0) > 0) { frame = f; break; }
+            if (await withDeadline(f.locator('[data-vscode-context]').count().catch(() => 0), 5000, 0) > 0) { frame = f; break; }
         }
         if (frame) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
-            await frame.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
+            await addStyle(frame, '.diagnostics-hint { pointer-events: none !important; }', 'pw-hint-pass-through');
             // The mouse stays where it clicked the activity bar item, and the Testing item appears there once the tests load (the item
             // moves down): its hover then stays beside the activity bar and covers the chevrons of the rows at its height (Outer > Inner
             // in the old nested-projects check, now S-tree-basics: on 1.9 the toolbar takes two lines and the rows start 24 px lower). The mouse goes onto the
@@ -283,7 +311,8 @@ export async function rowInfo(frame, name) {
  *  2 s (every bare settle at least 2.3 s, also when nothing changed: 86 s of the start-and-paths lane); a caller that knows of a late
  *  rebuild passes a longer one */
 export async function settle(win, frame, quietMs = 800, timeout = 30000) {
-    const snap = () => frame.locator('.tree-node').allTextContents().then(t => t.join('|'), () => '');
+    // a read that does not come back within 10 s counts as a change (the loop goes on to its own end)
+    const snap = () => withDeadline(frame.locator('.tree-node').allTextContents().then(t => t.join('|'), () => ''), 10000, `stuck ${Date.now()}`);
     let last = await snap(), since = Date.now();
     const end = Date.now() + timeout;
     while (Date.now() < end) {

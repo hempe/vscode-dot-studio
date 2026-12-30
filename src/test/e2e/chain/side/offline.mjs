@@ -63,7 +63,7 @@ async function reloadedTree(ctx) {
         return false;
     }, 30, 500);
     if (!found) throw new Error('the Solution Explorer did not show rows after the reload');
-    await found.addStyleTag({ content: '.diagnostics-hint { pointer-events: none !important; }' }).catch(() => {});
+    await ctx.L.addStyle(found, '.diagnostics-hint { pointer-events: none !important; }', 'pw-hint-pass-through');
     return found;
 }
 

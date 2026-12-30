@@ -894,7 +894,8 @@ export default {
                 // reload, the server's design-time build read the old project.assets.json, our restore wrote the new one, and the build
                 // wrote obj/.../Zoo.Core.assets.cache (without Newtonsoft.Json) after it: newer than the assets file, so every later
                 // dotnet build trusted it and failed with CS0246 'Newtonsoft' (step 42, a local Linux run 2026-12-30; the SDK takes
-                // that cache when it is newer than the assets file and the project's settings match). One writer of the assets file after the server's load: no stale cache.
+                // that cache when it is newer than the assets file and the project's settings match). One writer of the assets file
+                // after the server's load: no stale cache.
                 if (!await csharpSettled(ctx, 240)) ctx.note('the C# server was still busy before the package was added');
                 const loadsBefore = await loads(ctx);
                 writeFiles(ctx, realSolutionFiles(ctx));
