@@ -22,6 +22,8 @@ export interface NuGetState {
     readonly freshData: boolean;
     /** An install, update, uninstall or search runs */
     readonly loading: boolean;
+    /** Refresh was asked and its lists have not come yet (a feed can take 30 s): Updates shows its loading state, not the old list's "No updates" (#223) */
+    readonly refreshing: boolean;
     /** An install, update, uninstall or consolidation runs (not a search): the manager offers Cancel (#198) */
     readonly operationRunning: boolean;
     /** What a screen reader is told of an install, uninstall, update or consolidation (a live region): its start and its end */
@@ -119,6 +121,7 @@ export function initialNuGetState(includePrerelease: boolean): NuGetState {
         stale: false,
         freshData: false,
         loading: false,
+        refreshing: false,
         operationRunning: false,
         announcement: '',
         errorMessage: null,
@@ -251,6 +254,8 @@ function nugetData(state: NuGetState, payload: NuGetViewData): NuGetState {
             : {}),
         initializing: !!payload.stale,
         stale: !!payload.stale,
+        // The lists read again came (those of the project files say themselves that the sources are still asked)
+        refreshing: state.refreshing && !!payload.stale,
         // The lists of the project files (#199) are not the complete ones: Updates is known only once the feeds answered
         freshData: state.freshData || (!payload.stale && !payload.feedsPending),
     };
@@ -284,7 +289,7 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
             };
         case 'error':
             // Nothing is waiting any more: the loading bar stops and the buttons work again
-            return { ...state, loading: false, operationRunning: false, consolidateLoading: false, initializing: false, errorMessage: message.payload.message };
+            return { ...state, loading: false, refreshing: false, operationRunning: false, consolidateLoading: false, initializing: false, errorMessage: message.payload.message };
         case 'packageSources':
             return {
                 ...state,
@@ -424,7 +429,7 @@ export function nugetReducer(state: NuGetState, action: NuGetAction): NuGetState
             return { ...state, errorMessage: null };
         case 'refreshRequested':
             // The host drops its caches: the late feeds are asked again with the lists
-            return { ...state, lateSources: new Map(), errorMessage: null, consolidateLoaded: false };
+            return { ...state, lateSources: new Map(), errorMessage: null, consolidateLoaded: false, refreshing: true };
         case 'operationStarted':
             return { ...state, loading: true, operationRunning: true, announcement: action.announce };
         case 'bulkConsolidateStarted':

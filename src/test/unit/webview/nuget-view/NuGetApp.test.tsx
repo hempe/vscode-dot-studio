@@ -116,6 +116,32 @@ describe('NuGet manager', () => {
         expect(screen.getByText('Checking 1 package source...')).toBeTruthy();
     });
 
+    it('Updates shows its loading state while the lists are read again after Refresh, also with a filter (#223)', () => {
+        const { container } = render(<App />);
+        const loadingBar = () => container.querySelector('[style*="loading-progress"]');
+        const nunit = { ...pkg('NUnit'), version: '3.0.0', versions: ['4.0.0', '3.0.0'], projects: [project] };
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [] } });
+        fireEvent.click(screen.getByRole('tab', { name: 'Updates' }));
+        fireEvent.change(screen.getAllByPlaceholderText('Filter packages with updates...')[0], { target: { value: 'NUnit' } });
+        expect(screen.getByText('No updates available')).toBeTruthy();
+        expect(loadingBar()).toBeNull();
+
+        // Refresh: until the lists come (a feed can take 30 s), not "No updates available" but the loading state
+        fireEvent.click(screen.getAllByRole('button').find(candidate => candidate.parentElement?.getAttribute('title') === 'Refresh')!);
+        expect(screen.queryByText('No updates available')).toBeNull();
+        expect(screen.getByText('Checking for updates...')).toBeTruthy();
+        expect(loadingBar()).not.toBeNull();
+
+        // the lists of the project files: the sources are still asked, the bar stays
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [], feedsPending: 2 } });
+        expect(screen.getByText('Checking 2 package sources...')).toBeTruthy();
+        expect(loadingBar()).not.toBeNull();
+
+        post({ type: 'nugetData', payload: { installedPackages: [], projects: [project], searchResults: [], updatesAvailable: [nunit] } });
+        expect(screen.getAllByText('NUnit').length).toBeGreaterThan(0);
+        expect(loadingBar()).toBeNull();
+    });
+
     it('says it is loading until the first data comes, not "No packages installed" or "No updates available"', () => {
         render(<App />);
         expect(screen.getByText('Loading installed packages...')).toBeTruthy();

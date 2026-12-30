@@ -41,7 +41,7 @@ export const App: React.FC = () => {
         // Starts as the setting shinobi.nuget.includePrerelease says (passed on the root element)
         () => initialNuGetState(document.getElementById('root')?.dataset.includePrerelease === 'true'));
     const {
-        data, searchTerm, hasSearched, loading, operationRunning, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
+        data, searchTerm, hasSearched, loading, refreshing, operationRunning, errorMessage, selectedSource, initializing, stale, openAt, freshData, includePrerelease,
         activeTab, advisories, managedSources, sourcesError, pickedFolder, advisoryFilter, transitiveExpanded, consolidateLoading, consolidateLoaded,
         selectedPackage, selectedIndex, filterTerm, selectedProjects, selectedVersion, packageIcons, requestedIcons, failedIcons,
         packageReadmes, requestedReadmes, listSource, announcement,
@@ -65,6 +65,8 @@ export const App: React.FC = () => {
     const selectedItemRef = React.useRef<HTMLDivElement>(null);
     // The lists of the project files while the feeds are asked (#199): the rows without the feeds' details say they are coming
     const feedsPending = data.feedsPending ?? 0;
+    // The update lists are being read: after Refresh until its lists come, and while the sources are asked (#199, #223)
+    const updatesReading = refreshing || feedsPending > 0;
     const waitingForDetails = (pkg: LocalNuGetPackage): string | undefined =>
         feedsPending > 0 && !pkg.sourceName && !pkg.sourceNames ? t('Loading details...') : undefined;
 
@@ -873,7 +875,7 @@ export const App: React.FC = () => {
                     packages={filteredUpdates}
                     // Until the first data comes (Initializing...) the list is loading, not empty
                     // ... and while the feeds are asked (#199): only they know the newer versions
-                    loading={loading || initializing || feedsPending > 0}
+                    loading={loading || initializing || updatesReading}
                     emptyMessage={t('No updates available')}
                     loadingMessage={feedsPending > 0
                         ? t(feedsPending === 1 ? 'Checking {0} package source...' : 'Checking {0} package sources...', feedsPending)
@@ -1160,7 +1162,7 @@ export const App: React.FC = () => {
         { id: 'sources', content: sourcesView }
     ];
 
-    const shouldShowLoadingBar = loading || initializing || consolidateLoading;
+    const shouldShowLoadingBar = loading || initializing || consolidateLoading || updatesReading;
 
     return (
         <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
