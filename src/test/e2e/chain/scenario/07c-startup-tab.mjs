@@ -13,9 +13,19 @@ const parsed = (ctx, path) => { try { return JSON.parse(read(ctx, path).replace(
 const slash = p => (p ?? '').replace(/\\/g, '/');
 const startupText = async ctx => (await ctx.win.locator('.statusbar-item[id$="shinobi.startupProject"]').innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ').trim();
 
-/** The tab's frame (kept in ctx.state.tab; found again after a reset) */
+/**
+ * The tab's frame (kept in ctx.state.tab; found again after a reset). The reset after a failed step closes every editor (the window
+ * calmed): the tab is opened again from the palette, so the next steps fail on what they check, not on an undefined frame (PR #220,
+ * run 52785300314: 7.42-7.44 threw "Cannot read properties of undefined (reading 'getByRole')" after 7.41 failed)
+ */
 async function tab(ctx) {
-    if (!ctx.state.tab || !await ctx.state.tab.locator('body').count().catch(() => 0)) ctx.state.tab = await ctx.L.findFrame(ctx.win, /Configure Startup Projects/, 30);
+    if (ctx.state.tab && await ctx.state.tab.locator('body').count().catch(() => 0)) return ctx.state.tab;
+    ctx.state.tab = await ctx.L.findFrame(ctx.win, /Configure Startup Projects/, 5);
+    if (!ctx.state.tab) {
+        await ctx.L.runCommand(ctx.win, 'Configure Startup Projects...');
+        ctx.state.tab = await ctx.L.findFrame(ctx.win, /Configure Startup Projects/, 30);
+    }
+    if (!ctx.state.tab) throw new Error('the Configure Startup Projects tab is not open, and Configure Startup Projects... did not open it');
     return ctx.state.tab;
 }
 async function pick(page, label, option) {

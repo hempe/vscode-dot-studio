@@ -3,6 +3,7 @@
 ## 2.0.0
 Unreleased.
 ### Fixed
+- **Startup profiles:** one change to `Contoso.slnLaunch` or `.slnLaunch.user` (a profile added, applied or deleted) rewrites `launch.json` and `tasks.json` once; a file event reported twice no longer writes them a second time, over changes made in between.
 - **Project files with an upper-case extension** (`App.CSPROJ`) are seen when they change on disk, as solution files already were (#101).
 - **Turning `shinobi.nuget.checkForUpdates` on or off** updates the Solution Explorer's "available" notes at once.
 - **Changing `shinobi.build.emitGeneratedFiles`** writes the F5 build task in tasks.json again, as the other build settings do.

@@ -6,7 +6,7 @@ import { DebugConfigService, ProfileProjectLaunch } from '../debugConfigService'
 import { hasStartupProfileConfiguration, removeStartupProfileConfiguration } from '../launch/launchFiles';
 import { SolutionService } from '../../solution/solutionService';
 import { UnloadedProjects } from '../../solution/unloadedProjects';
-import { StartupProfile } from './slnLaunch';
+import { slnLaunchPaths, StartupProfile } from './slnLaunch';
 import { ActiveProfileRef, ProfileFile, ProfileSource, readStartupProfiles, StartupChoice } from './startupChoice';
 import { t } from '../../../core/i18n';
 import { startupState } from '../startupState';
@@ -161,8 +161,22 @@ async function writeProfileStartup(profile: StartupProfile, solutionPath: string
     );
 }
 
+/**
+ * The startup profile files of a solution as they are on disk (their texts, or that they are missing): what a rewrite of the Startup
+ * configuration read. A watcher event for files that still are what the last rewrite read changes nothing F5 starts
+ */
+function profileFilesKey(solutionPath: string): string {
+    const read = (file: string) => { try { return fs.readFileSync(file, 'utf8'); } catch { return '\u0000missing'; } };
+    const files = slnLaunchPaths(solutionPath);
+    return JSON.stringify([path.normalize(solutionPath), read(files.shared), read(files.user)]);
+}
+
+/** The profile files the last rewrite read (profileFilesKey), read before the profile is resolved */
+let readProfileFiles: string | undefined;
+
 async function doRefreshStartup(): Promise<void> {
     const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+    readProfileFiles = solutionPath ? profileFilesKey(solutionPath) : undefined;
     const resolved = solutionPath ? StartupChoice.resolve(solutionPath) : { kind: 'single' as const };
     if (resolved.kind === 'unreadable') {
         // Likely being edited: F5 keeps starting what it started before
@@ -210,13 +224,22 @@ export function refreshStartup(): Promise<void> {
     return refreshing;
 }
 
-/** A .slnLaunch file of the active solution was created, changed or deleted */
+/**
+ * A .slnLaunch file of the active solution was created, changed or deleted: the Startup configuration is written again, unless the
+ * files are still what the last rewrite read. VS Code may report one change more than once, a second apart (PR #220, chain run
+ * 52785300314: a deleted Contoso.slnLaunch.user rewrote launch.json and tasks.json twice, the second time over the user's own files);
+ * Apply in Configure Startup Projects rewrites before its own file event comes. True when the tree has to show it.
+ */
 export async function startupProfilesChanged(filePath: string): Promise<boolean> {
     const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
     if (!solutionPath || !/\.slnLaunch(\.user)?$/i.test(filePath)) {
         return false;
     }
     StartupChoice.updateContext(solutionPath);
+    if (profileFilesKey(solutionPath) === readProfileFiles) {
+        log.debug(`${path.basename(filePath)}: the startup profiles are as the last rewrite read them`);
+        return false;
+    }
     await startupState.invalidate('startup profiles');
     return true;
 }

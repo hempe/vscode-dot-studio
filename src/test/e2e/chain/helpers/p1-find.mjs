@@ -106,7 +106,7 @@ export async function createNewProject(ctx, win, name, { sameDirectory = false }
 }
 
 /** The screenshot (every window) and the newest logs of a VS Code of the step's own, as `fail-<step>-own-<name>` in the run's output */
-async function keepOwnWindow(ctx, current, work, name) {
+export async function keepOwnWindow(ctx, current, work, name) {
     const base = join(ctx.out, `fail-${ctx.step.id.replace(/[^\w.-]+/g, '-')}-own-${name}`);
     const shots = [];
     for (const [i, page] of current.app.windows().entries()) {
