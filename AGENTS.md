@@ -7,6 +7,7 @@ The brief you were given says what to do, on which branch, and which display or 
 ## Who does what
 
 - **The main session** plans, writes the briefs, starts and watches the agents (and CI), reviews their work, merges it into the release branch, and releases. It edits docs, the roadmap, the changelog, this file and the website, but writes no code.
+- **Keep the machine busy.** Whenever an agent finishes, or the running ones only wait (CI, a long run), the main session starts the next unblocked items from the release's list without asking, as many as the machine's memory allows (each agent with its own display, branch and folders). An item that only waits for a merge is not blocked: start it and merge later.
 - **Agents** do the work: features, bug fixes, tests, Playwright checks, chain steps, scripts.
 - **At the merge, the cheaper path wins.** Something small that breaks when finished work is merged (a conflict, a failing test, a missing file), the main session fixes itself; something strange, random or big goes back to the agent.
 
