@@ -229,6 +229,7 @@ GitHub runs these workflows:
 - a nightly **C# extension check** (`csharp-server.yml`);
 - the **Playwright checks** not in the chain yet, by hand (`playwright.yml`, one system per `playwright-os.yml` run);
 - **the chain**, the end-to-end gate (`chain.yml`);
+- a **scheduled macOS chain** run for the latest release tag (`macos-chain.yml`);
 - the **Release** when a GitHub Release is published (`release.yml`, see [RELEASING.md](RELEASING.md));
 - the website on GitHub **Pages** when `site/` changes on master (`pages.yml`).
 
@@ -304,6 +305,19 @@ The check's own HOME gets links to the runner's login keychain (`lib/home.mjs`, 
 By hand: Actions > The chain > Run workflow once the file is on master (`chapters` set: one job with those; `kept`: the kept checks too). From a branch before that, Actions > Playwright checks with `checks` set to `chain` (the lanes) or `chain:3,7` (one job; lane names of `chain/lanes.json` work too, `chain:web`, and several `chain:` entries are joined; an unknown name fails the run instead of running nothing): `gh workflow run playwright.yml --ref <branch> -f checks=chain -f os=windows-latest`.
 
 After a Windows run the integrator re-packs `lanes.json` from the lanes' minutes. Same rules as the rest: Linux runs locally, CI by hand is for Windows and macOS.
+
+### Scheduled macOS chain
+
+macOS runners are scarce, so a full macOS chain run often has lanes that never got a runner. **Scheduled macOS chain** (`macos-chain.yml`, three times a day) looks at the latest release tag (`v*`, pre-releases too):
+
+- no full macOS chain run on its commit: it starts one;
+- a run whose lanes were cancelled or skipped: it re-runs just those lanes in the same run (lanes that passed or failed stay);
+- a run or re-run queued or running: it waits;
+- every macOS lane of the run's latest attempt ended in success or failure: finished, nothing more for that tag.
+
+After 10 re-run rounds it gives up. Its job summary names the tag, the runs it found, the lanes still missing and what it did; the rule is in `scripts/ci/macosChain.js`.
+
+By hand: Actions > Scheduled macOS chain > Run workflow, or `gh workflow run macos-chain.yml` (`-f dry_run=true` only looks).
 
 ## Screenshots
 
