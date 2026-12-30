@@ -45,14 +45,24 @@ export async function openSolutionExplorer(win) {
     let seen = [];
     let told = false;
     let nudged = 0;
+    // the parts that took over 2 s, said when the whole call took over 3 s
+    const parts = [];
     for (let i = 0; Date.now() - started < 90000; i++) {
         if (i % 10 === 9 && !await open()) await tab.click({ timeout: 10000 }).catch(() => {});
         // Every webview's content frame is a fake.html: the Solution Explorer's is the one with rows. Not the first one: a window that
         // reopens with the NuGet manager's editor can list that one first (check-nuget-advisories.mjs on Windows, run 50408482202)
+        // Views first (their host page says purpose=webviewView): an editor's webview can't be the tree, and the wizard that was just
+        // closed (Add New Item, Add New Project) did not answer for 5 s on Windows while VS Code took it down (every such call 5 s, CI
+        // run 52829406314); the other frames only when no view has rows
         const frames = win.frames().filter(f => !f.isDetached() && f.url().includes('fake.html'));
-        seen = await Promise.all(frames.map(async f => ({ f, rows: await withDeadline(f.locator('[data-vscode-context]').count().catch(e => `error ${firstLine(e)}`), 5000, 'no answer in 5 s') })));
+        const isView = f => /[?&]purpose=webviewView\b/.test(f.parentFrame()?.url() ?? '');
+        const probe = list => Promise.all(list.map(async f => ({ f, rows: await withDeadline(f.locator('[data-vscode-context]').count().catch(e => `error ${firstLine(e)}`), 5000, 'no answer in 5 s') })));
+        const t0 = Date.now();
+        seen = await probe(frames.filter(isView));
+        if (!seen.some(s => typeof s.rows === 'number' && s.rows > 0)) seen = seen.concat(await probe(frames.filter(f => !isView(f))));
+        if (Date.now() - t0 > 2000) parts.push(`frames ${Date.now() - t0} ms`);
         const frame = seen.find(s => typeof s.rows === 'number' && s.rows > 0)?.f;
-        if (!told && seen.some(s => /^no answer/.test(String(s.rows)))) {
+        if (!told && seen.some(s => typeof s.rows !== 'number')) {
             told = true;
             console.log(`      openSolutionExplorer: ${await describeFrames(seen)}`);
         }
@@ -66,15 +76,18 @@ export async function openSolutionExplorer(win) {
         if (frame) {
             // The problems hint (DiagnosticsHint) of a row with warnings covers the row below while the mouse rests there: clicks go through it
             // (no check uses the hint itself)
-            await addStyle(frame, '.diagnostics-hint { pointer-events: none !important; }', 'pw-hint-pass-through');
+            const timed = async (name, work) => { const t = Date.now(); await work(); if (Date.now() - t > 2000) parts.push(`${name} ${Date.now() - t} ms`); };
+            await timed('style', () => addStyle(frame, '.diagnostics-hint { pointer-events: none !important; }', 'pw-hint-pass-through'));
             // The mouse stays where it clicked the activity bar item, and the Testing item appears there once the tests load (the item
             // moves down): its hover then stays beside the activity bar and covers the chevrons of the rows at its height (Outer > Inner
             // in the old nested-projects check, now S-tree-basics: on 1.9 the toolbar takes two lines and the rows start 24 px lower). The mouse goes onto the
             // side bar's title, in the workbench: a move into the webview leaves the workbench's mouse on the activity bar (tried: the
             // hover still showed), until the hover is gone
-            const title = await win.locator('.part.sidebar .composite.title').first().boundingBox({ timeout: 5000 }).catch(() => null);
+            let title = null;
+            await timed('title', async () => { title = await win.locator('.part.sidebar .composite.title').first().boundingBox({ timeout: 5000 }).catch(() => null); });
             if (title) await win.mouse.move(title.x + title.width / 2, title.y + title.height / 2, { steps: 3 });
-            await win.locator('.workbench-hover:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+            await timed('hover', () => win.locator('.workbench-hover:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {}));
+            if (Date.now() - started > 3000) console.log(`      openSolutionExplorer took ${Date.now() - started} ms: ${parts.join(', ') || 'no single part over 2 s'}; ${await describeFrames(seen)}`);
             // PW_NARROW_SIDEBAR=1: the side bar at its narrowest, so the toolbar's buttons are in its `...` menu (solutionToolbar's menu path)
             if (process.env.PW_NARROW_SIDEBAR && await sideBar.isVisible()) await narrowSideBar(win, frame);
             return frame;
