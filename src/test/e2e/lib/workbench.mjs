@@ -113,8 +113,21 @@ export async function openQuickInput(win, key = 'Control+Shift+p') {
 export async function runCommand(win, title, attempts = 3) {
     const widget = win.locator('.quick-input-widget');
     const open = () => widget.isVisible().catch(() => false);
-    const focused = win.locator('.quick-input-list .monaco-list-row.focused .label-name').first();
-    const label = new RegExp(`^\\s*${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+    const focusedRow = win.locator('.quick-input-list .monaco-list-row.focused').first();
+    // A row's titles: its label, and in a VS Code in another language the English original below it (the meta label's aria-label). The
+    // English title alone never matched there: each call waited out both loops (S-chinese, S-german...: 50 ms x 522 in a run, 2026-12-30)
+    // and then pressed Enter on the first row, which the English words had matched ("Alle Editoren in der Gruppe schließen" for
+    // "View: Close All Editors")
+    const titles = row => row.evaluate(e => [
+        e.querySelector('.label-name')?.textContent ?? '',
+        e.querySelector('.quick-input-list-label-meta .monaco-icon-label')?.getAttribute('aria-label') ?? '',
+    ].map(t => t.trim()), undefined, { timeout: 500 }).catch(() => []);
+    const isTitle = async row => (await titles(row)).includes(title);
+    const matchingRow = async () => {
+        const rows = win.locator('.quick-input-list .monaco-list-row');
+        for (let i = 0, n = await rows.count().catch(() => 0); i < n; i++) if (await isTitle(rows.nth(i))) return rows.nth(i);
+        return undefined;
+    };
     for (let attempt = 1; ; attempt++) {
         await openQuickInput(win, 'Control+Shift+p');
         // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
@@ -122,20 +135,20 @@ export async function runCommand(win, title, attempts = 3) {
         // one input event, not a key per character (the palette filtered again on each, which was slow to watch on long titles)
         await win.keyboard.insertText(title);
         // the list filters to the title: until its row is the focused one, at most 900 ms (the fixed 900 ms took 20-30 s of a lane)
-        for (let i = 0; i < 18 && (await focused.textContent({ timeout: 200 }).catch(() => ''))?.trim() !== title; i++) await win.waitForTimeout(50);
-        if (process.env.RUNCMD_DEBUG) console.log(`      RUNCMD_DEBUG ${title}: ${await win.locator('.quick-input-list .monaco-list-row.focused').first().evaluate(e => e.outerHTML.slice(0, 1500)).catch(e => e.message)}`);
+        for (let i = 0; i < 18 && !await isTitle(focusedRow); i++) await win.waitForTimeout(50);
+        if (process.env.RUNCMD_DEBUG && !await isTitle(focusedRow)) console.log(`      RUNCMD_DEBUG ${title}: focused ${JSON.stringify(await titles(focusedRow))}`);
         // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
         // focused for "Debug: Start Debugging" and opened its picker instead); a title that is no row's whole label keeps the first row
         let ran = false;
-        for (let i = 0; i < 8 && await open() && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() !== title; i++) {
-            const row = win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).first();
-            if (await row.count()) { ran = await row.click({ timeout: 3000 }).then(() => true, () => false); break; }
+        for (let i = 0; i < 8 && await open() && !await isTitle(focusedRow); i++) {
+            const row = await matchingRow();
+            if (row) { ran = await row.click({ timeout: 3000 }).then(() => true, () => false); break; }
             await win.waitForTimeout(250);
         }
         if (ran) return;
-        if (await open() && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() === title) { await win.keyboard.press('Enter'); return; }
+        if (await open() && await isTitle(focusedRow)) { await win.keyboard.press('Enter'); return; }
         // the first row for a title that is no row's whole label (as before), unless the palette is gone or its row could not be clicked
-        if (await open() && await win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).count() === 0) {
+        if (await open() && !await matchingRow()) {
             await win.keyboard.press('Enter');
             return;
         }

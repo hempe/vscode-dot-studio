@@ -284,7 +284,7 @@ const DISPLAY = [
             const manager = await L.openNuGetManager(win);
             ctx.record('the-solution-s-manager-opens', !!manager);
             await openTab(win, manager, 'Installed');
-            await until(win, async () => /Serilog/.test(await text(manager)) && /by Feed Author/.test(await text(manager)), 60);
+            if (!await until(win, async () => /Serilog/.test(await text(manager)) && /by Feed Author/.test(await text(manager)), 60)) console.log(`      RUNCMD_DEBUG cpm installed: ${(await text(manager)).slice(0, 1500)}`);
             let body = await text(manager);
             ctx.record('installed-lists-the-four-packages', ['Newtonsoft.Json', 'Polly', 'Serilog', SOURCELINK].every(id => body.includes(id)), body.slice(0, 800));
             ctx.record('installed-no-unknown', !/Unknown/i.test(body), body.slice(0, 1200));

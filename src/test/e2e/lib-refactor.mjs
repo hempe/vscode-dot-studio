@@ -87,8 +87,13 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
     // Until the file's tab is the active one: a Quick Open that something closed again (the Solution Explorer's location applied at
     // startup did, #67) opened no editor, and the check then pressed Ctrl+. on nothing (check-refactorings-chinese.mjs in run 50408482202)
     let opened = false;
-    for (let attempt = 0; attempt < 3 && !opened; attempt++) {
+    // A file written a moment ago is not in Quick Open's file search yet ("No matching results"): that is seen at once (its only row is
+    // no file) and Quick Open opened again, which searches again. It used to wait 15 s for the row and then 20 s for a tab after an Enter
+    // on that message (S-spanish.13, S-portuguese.13: about 35 s each, 2026-12-30); the second opening found the file.
+    const fileRows = win.locator('.quick-input-widget .monaco-list-row .monaco-icon-label.file-icon');
+    for (let attempt = 0; attempt < 8 && !opened; attempt++) {
         await win.keyboard.press('Escape');
+        if (attempt > 0) await win.waitForTimeout(1000); // the pause between two searches: a retry, not an assertion
         await win.keyboard.press('Control+p');
         await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
         await win.keyboard.type(path.split('/').slice(-2).join('/'));
@@ -96,11 +101,17 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
         // pressed Enter on no rows). Not just once a row has its name: the recently opened files are listed before the typed text is
         // searched, and Enter then opened the one at the top (Animal.cs for Dog.cs, check-refactor-use-base-type in run 50481418173)
         const selected = win.locator('.quick-input-widget .monaco-list-row.focused .label-name').first();
-        for (let i = 0; i < 60; i++) {
-            if ((await selected.innerText({ timeout: 500 }).catch(() => '')).trim() === name) break;
+        let found = false, noFile = 0;
+        for (let i = 0; i < 60 && !found; i++) {
+            found = (await selected.innerText({ timeout: 500 }).catch(() => '')).trim() === name;
+            if (found) break;
+            // rows but none of them a file: the "no results" message (8 looks, 2 s, as the search may still be under way)
+            const rows = await win.locator('.quick-input-widget .monaco-list-row').count().catch(() => 0);
+            noFile = rows > 0 && await fileRows.count().catch(() => 0) === 0 ? noFile + 1 : 0;
+            if (noFile >= 8) break;
             await win.waitForTimeout(250);
         }
-        if (process.env.RUNCMD_DEBUG) console.log(`      RUNCMD_DEBUG quick open ${name}: ${JSON.stringify(await win.locator('.quick-input-widget .monaco-list-row').allInnerTexts().catch(e => e.message))} focused ${await win.locator('.quick-input-widget .monaco-list-row.focused').first().evaluate(e => e.outerHTML.slice(0, 1200)).catch(e => e.message)}`);
+        if (!found) { console.log(`      Ctrl+P did not list ${path} (attempt ${attempt + 1})`); continue; }
         await win.keyboard.press('Enter');
         for (let i = 0; i < 20 && !opened; i++) {
             opened = (await activeTab.innerText({ timeout: 1000 }).catch(() => '')).trim() === name;

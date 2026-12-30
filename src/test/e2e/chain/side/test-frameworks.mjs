@@ -329,7 +329,7 @@ export default {
                 const dll = join(dir, 'bin', 'Debug', 'net8.0', 'Extra.dll');
                 // the extension reads the changed solution before the build starts: until the Solution Explorer shows Extra
                 const tree = await ctx.tree();
-                await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Extra').count() > 0, 30);
+                if (!await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Extra').count() > 0, 30)) ctx.note(`DEBUG the tree has no Extra: ${JSON.stringify((await tree.locator('[data-vscode-context]').allInnerTexts().catch(e => [e.message])).map(t => t.replace(/\s+/g, ' ').trim()).slice(0, 30))}`);
                 await t.show();
                 await win.keyboard.press('Control+Shift+b');
                 ctx.record('builds-with-extra', await ctx.waitFor(() => existsSync(dll), 120, 1000));

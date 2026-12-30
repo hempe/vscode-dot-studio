@@ -10,6 +10,7 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { csharpSettled, fresh, json, recorded, runIn } from '../steps-lib.mjs';
 import { R, backToStart, escAndCancel, escAndCancelSlugs } from '../helpers/p12.mjs';
+import { git } from '../runner/checkpoints.mjs';
 
 const DOC = 'docs/enhanced-refactorings.md';
 const KEEPER = 'Zoo.Core/Keepers/Keeper.cs';
@@ -130,9 +131,13 @@ function freshCopy(id, check, files) {
         tour: { do: 'Close every editor; put the Zoo files back as they were.', expect: 'The fixture as at the start.', doc: DOC },
         run: async ctx => {
             await fresh(ctx);
+            // the files that differ from the start (tracked and new): none, and no files of the check's own, leaves the server nothing to read
+            const differ = `${git(ctx.ws.folder, ['diff', '--name-only', 'refs/tags/start'])}${git(ctx.ws.folder, ['ls-files', '--others', '--exclude-standard'])}`.trim();
             backToStart(ctx);
             if (files) writeFiles(ctx, files(ctx));
-            await ctx.win.waitForTimeout(5000); // deliberate: nothing shows that the C# server has read the files again; a pause before the next input
+            // deliberate: nothing shows that the C# server has read the files again; a pause before the next input, only when files changed
+            // (it was 5 s on each of the six, also when the step before changed nothing: 30 s, 2026-12-30)
+            if (differ || files) await ctx.win.waitForTimeout(5000);
         },
         expect: [{ id: `${id}/fresh`, check: async ctx => ({ ok: Object.entries(files?.(ctx) ?? {}).every(([path, text]) => existsSync(ctx.at(path)) && readFileSync(ctx.at(path), 'utf8') === text), detail: 'a file of the check is missing' }) }],
     };

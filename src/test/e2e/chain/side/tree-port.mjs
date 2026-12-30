@@ -482,6 +482,7 @@ export default {
                 const opened = await ctx.waitFor(async () => (await ctx.L.editorTabs(ctx.win)).includes('Error.cshtml'), 2, 250);
                 ctx.record('off-opens-nothing', !opened, json(await ctx.L.editorTabs(ctx.win)));
                 await ctx.L.solutionToolbar(ctx.win, tree).click('Preview Selected Items');
+                if (process.env.RUNCMD_DEBUG) console.log(`      RUNCMD_DEBUG tabs ${JSON.stringify(await ctx.L.editorTabs(ctx.win))} close ${await tab.locator('.codicon-close').count()} ${await tab.first().evaluate(e => e.outerHTML.slice(0, 1500)).catch(e => e.message)}`);
                 await tab.locator('.codicon-close').click().catch(() => undefined);
             },
             expect: recorded(['click-shows-in-tab', 'preview-tab-italic', 'focus-stays-in-tree', 'off-opens-nothing']),
@@ -518,6 +519,7 @@ export default {
                 const opened = await ctx.waitFor(async () => (await ctx.L.editorTabs(ctx.win)).some(tab => /Add New Item/.test(tab)), 10, 250);
                 ctx.record('ctrl-shift-a', opened, json(await ctx.L.editorTabs(ctx.win)));
                 // the tab's close button (the wizard has the keyboard focus: a palette command would land in its search box)
+                if (process.env.RUNCMD_DEBUG) console.log(`      RUNCMD_DEBUG tabs ${JSON.stringify(await ctx.L.editorTabs(ctx.win))} ${await ctx.win.locator('.tabs-container .tab', { hasText: 'Add New Item' }).first().evaluate(e => e.outerHTML.slice(0, 1500)).catch(e => e.message)}`);
                 await ctx.win.locator('.tabs-container .tab', { hasText: 'Add New Item' }).locator('.codicon-close').click().catch(() => undefined);
             },
             expect: recorded(['ctrl-shift-a']),

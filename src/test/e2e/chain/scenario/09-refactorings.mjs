@@ -308,11 +308,14 @@ async function cleanupOpen(ctx, name) {
         await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
         await win.keyboard.type(name);
         try {
-            await L.pickQuick(win, new RegExp(`^${name.split('/').pop().replace(/\./g, '\\.')}\\b`));
+            // 4 s per look, then Quick Open again: its search does not list a file it lacked until it is opened again (9.35 waited 15 s
+            // twice, 34 s, 2026-12-30; the languages' Quick Open showed "No matching results" for 15 s and the file on the next opening)
+            await L.pickQuick(win, new RegExp(`^${name.split('/').pop().replace(/\./g, '\\.')}\\b`), 4);
             break;
         } catch (error) {
+            console.log(`      Quick Open of ${name} (attempt ${attempt}): ${error.message.slice(0, 200)}`);
             await win.keyboard.press('Escape');
-            if (attempt >= 4) throw error;
+            if (attempt >= 10) throw error;
         }
     }
     await until(ctx, async () => (await L.editorTabs(win)).includes(name.split('/').pop()), 10);

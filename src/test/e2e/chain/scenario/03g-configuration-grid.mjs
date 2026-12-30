@@ -160,7 +160,7 @@ export default {
                 ctx.L.writeSln(ctx.ws, 'Contoso.sln', { '': ['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Web/Shop.Web.csproj'] });
                 await openSolution(ctx, 'Contoso.sln');
                 const tree = await ctx.tree();
-                if (!await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Shop.Web').count() > 0 && await ctx.L.rowByName(tree, 'Shop.Api').count() === 0, 60, 500)) ctx.note('the tree did not show Contoso.sln');
+                if (!await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Shop.Web').count() > 0 && await ctx.L.rowByName(tree, 'Shop.Api').count() === 0, 60, 500)) ctx.note(`the tree did not show Contoso.sln: ${JSON.stringify((await tree.locator('[data-vscode-context]').allInnerTexts().catch(e => [e.message])).map(t => t.replace(/\s+/g, ' ').trim()).slice(0, 20))}`);
                 await configurations(ctx, 'sln');
             },
             expect: recorded(SLUGS),
