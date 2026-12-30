@@ -18,7 +18,7 @@ The open tab follows the profile files. A `.pubxml` (or `.pubxml.user`) added, e
 - **Settings you are editing** keep what you changed. The fields you did not touch take the values from disk. **Save** writes your changes, **Cancel** drops them.
 - **The selected profile deleted or renamed**: the tab shows the first profile left.
 
-The tab closes when its project leaves the solution, when its project file is deleted, or when the solution closes. This matches the project's Properties tab.
+The tab closes when its project leaves the solution, when its project file is deleted, or when the solution closes.
 
 ## Publishing
 
