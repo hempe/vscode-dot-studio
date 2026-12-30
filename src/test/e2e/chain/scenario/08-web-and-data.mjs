@@ -328,7 +328,7 @@ export default {
             },
         },
         {
-            id: '8.19', title: 'Clean-up: the Zip Deploy profile deleted, the stand-in for Azure stopped', budget: 60,
+            id: '8.19', title: 'Clean-up: the Zip Deploy profile deleted, the stand-in for Azure stopped', budget: 60, cleanup: '8.2',
             tour: { do: '(the sample as it was: the tab closed, PublishProfiles deleted)', expect: 'Shop.Web has no publish profile.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -426,7 +426,7 @@ export default {
             },
         },
         {
-            id: '8.6', title: 'Clean-up: Shop.Api stopped, Endpoints Explorer folded', budget: 60,
+            id: '8.6', title: 'Clean-up: Shop.Api stopped, Endpoints Explorer folded', budget: 60, cleanup: '8.4',
             tour: { do: '(Shop.Api stopped; Endpoints Explorer folded again, so the tree has its height)', expect: 'Nothing answers on 5280.' },
             run: async ctx => {
                 stopApi();
@@ -556,7 +556,7 @@ export default {
             },
         },
         {
-            id: '8.22', title: 'Clean-up: Shop.Web as in the sample (no Views, Program.cs back)', budget: 60,
+            id: '8.22', title: 'Clean-up: Shop.Web as in the sample (no Views, Program.cs back)', budget: 60, cleanup: '8.7',
             tour: { do: '(the sample as it was: the tab closed, Views deleted, Program.cs put back)', expect: 'Shop.Web is as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -649,7 +649,7 @@ export default {
             },
         },
         {
-            id: '8.9', title: 'Clean-up: Shop.Web as in the sample (no gRPC reference, no Protos), restored', budget: 420,
+            id: '8.9', title: 'Clean-up: Shop.Web as in the sample (no gRPC reference, no Protos), restored', budget: 420, cleanup: '8.15',
             tour: { do: '(the sample as it was: Shop.Web.csproj put back, Protos deleted, `dotnet restore`)', expect: 'Shop.Web is as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -737,7 +737,7 @@ export default {
             },
         },
         {
-            id: '8.25', title: 'Clean-up: Shop.Web as in the sample (no OpenAPI reference), restored; the document no longer served', budget: 420,
+            id: '8.25', title: 'Clean-up: Shop.Web as in the sample (no OpenAPI reference), restored; the document no longer served', budget: 420, cleanup: '8.23',
             tour: { do: '(the sample as it was: Shop.Web.csproj put back, OpenAPIs deleted, `dotnet restore`)', expect: 'Shop.Web is as in the sample.' },
             run: async ctx => {
                 await ctx.win.keyboard.press('Escape');
@@ -787,7 +787,7 @@ export default {
             },
         },
         {
-            id: '8.27', title: 'Clean-up: no Connected Services folder in Shop.Web', budget: 60,
+            id: '8.27', title: 'Clean-up: no Connected Services folder in Shop.Web', budget: 60, cleanup: '8.26',
             tour: { do: '(the sample as it was: the tab closed, Connected Services deleted)', expect: 'Shop.Web is as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -926,7 +926,7 @@ export default {
             },
         },
         {
-            id: '8.14', title: 'Clean-up: Shop.Web as in the sample (no Orders, no AddOrders, no shop.db), restored', budget: 420,
+            id: '8.14', title: 'Clean-up: Shop.Web as in the sample (no Orders, no AddOrders, no shop.db), restored', budget: 420, cleanup: '8.10',
             tour: { do: '(the sample as it was: the model change and the migration taken out, shop.db deleted, `dotnet restore`)', expect: 'Shop.Web is as in the sample.' },
             run: async ctx => {
                 await ctx.win.keyboard.press('Escape');
@@ -1042,7 +1042,7 @@ export default {
             },
         },
         {
-            id: '8.31', title: 'Clean-up: the wizard cancelled; no shop.db or efpt.config.json, the tool manifest as in the sample', budget: 60,
+            id: '8.31', title: 'Clean-up: the wizard cancelled; no shop.db or efpt.config.json, the tool manifest as in the sample', budget: 60, cleanup: '8.28',
             tour: { do: '(the sample as it was: **Cancel**, shop.db and efpt.config.json deleted, the tool manifest put back)', expect: 'Shop.Core and the tool manifest are as in the sample.' },
             run: async ctx => {
                 await ctx.win.keyboard.press('Escape');
@@ -1087,7 +1087,7 @@ export default {
             },
         },
         {
-            id: '8.34', title: 'Clean-up: Shop.Web stopped, launch.json as in the sample', budget: 90,
+            id: '8.34', title: 'Clean-up: Shop.Web stopped, launch.json as in the sample', budget: 90, cleanup: '8.32',
             tour: { do: '(**Shift+F5**; launch.json put back)', expect: 'Nothing runs; launch.json is as in the sample.' },
             run: async ctx => {
                 await ctx.L.runCommand(ctx.win, 'Debug: Stop').catch(() => {});

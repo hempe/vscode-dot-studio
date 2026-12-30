@@ -540,7 +540,7 @@ export default {
             },
         },
         {
-            id: '4.9', title: 'Clean-up: Shop.Core.csproj as in the sample again', budget: 60,
+            id: '4.9', title: 'Clean-up: Shop.Core.csproj as in the sample again', budget: 60, cleanup: '4.6',
             tour: { do: '(the sample as it was: Serilog taken out)', expect: 'Shop.Core.csproj is as in the sample.' },
             run: async ctx => {
                 await ctx.win.keyboard.press('Escape');
@@ -664,7 +664,7 @@ export default {
             },
         },
         {
-            id: '4.12', title: 'Clean-up: the project files and Contoso.slnx as in the sample, no Directory.Packages.props, restored', budget: 420,
+            id: '4.12', title: 'Clean-up: the project files and Contoso.slnx as in the sample, no Directory.Packages.props, restored', budget: 420, cleanup: '4.10',
             tour: { do: '(the sample as it was: the conversion undone, `dotnet restore`)', expect: 'The project files are as in the sample; the solution restores.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -804,7 +804,7 @@ export default {
             },
         },
         {
-            id: '4.15', title: 'Clean-up: notifications on again; the project files as in the sample, no Directory.Packages.props, restored', budget: 420,
+            id: '4.15', title: 'Clean-up: notifications on again; the project files as in the sample, no Directory.Packages.props, restored', budget: 420, cleanup: '4.13',
             tour: { do: '(the sample as it was: Do Not Disturb off, Central Package Management undone, `dotnet restore`)', expect: 'The project files are as in the sample; the solution restores.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -936,7 +936,7 @@ export default {
             },
         },
         {
-            id: '4.22', title: 'Clean-up: no packages folder, nuget.config or Sources setting; restored', budget: 420,
+            id: '4.22', title: 'Clean-up: no packages folder, nuget.config or Sources setting; restored', budget: 420, cleanup: '4.19',
             tour: { do: '(the sample as it was: packages/, nuget.config and the setting gone, `dotnet restore`)', expect: 'The solution restores from nuget.org.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -1004,7 +1004,7 @@ export default {
             ],
         },
         {
-            id: '4.63', title: 'Clean-up: Shop.Web.csproj as in the sample again, restored', budget: 420,
+            id: '4.63', title: 'Clean-up: Shop.Web.csproj as in the sample again, restored', budget: 420, cleanup: '4.62',
             tour: { do: '(the editors closed; Shop.Web.csproj as in the sample; `dotnet restore`)', expect: 'The solution restores from nuget.org.' },
             run: async ctx => {
                 await fresh(ctx);

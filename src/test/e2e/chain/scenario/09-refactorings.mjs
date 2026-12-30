@@ -718,7 +718,7 @@ export default {
             capture: gif('site/assets/images/refactor.gif', 'Worker.cs', { box: { x: 470, y: 35, width: 1020, height: 525 } }),
         },
         {
-            id: '9.26', title: 'Clean-up: the sample\'s C# files as in the repository, no editor', budget: 60,
+            id: '9.26', title: 'Clean-up: the sample\'s C# files as in the repository, no editor', budget: 60, cleanup: '9.2',
             tour: { do: '(the sample as it was)', expect: 'Every C# file of src and tests as in the repository.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -1001,7 +1001,7 @@ export default {
             expect: recorded(['restore-error', 'show-output']),
         },
         {
-            id: '9.39', title: 'Clean-up: Code Cleanup\'s files and projects gone, the solution and the sample\'s files as before 9.27', budget: 120,
+            id: '9.39', title: 'Clean-up: Code Cleanup\'s files and projects gone, the solution and the sample\'s files as before 9.27', budget: 120, cleanup: '9.27',
             tour: { do: '(the sample as it was)', expect: 'No messy files, no Legacy8 or Broken in Contoso.slnx, every C# file as in the repository.' },
             run: async ctx => {
                 await fresh(ctx);

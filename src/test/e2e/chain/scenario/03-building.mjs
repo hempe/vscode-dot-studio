@@ -441,7 +441,7 @@ export default {
             },
         },
         {
-            id: '3.8', title: 'Clean-up: Contoso.slnx and the project files as in the sample again', budget: 60,
+            id: '3.8', title: 'Clean-up: Contoso.slnx and the project files as in the sample again', budget: 60, cleanup: '3.6',
             tour: { do: '(the sample as it was: the tab closed, Contoso.slnx and the project files put back)', expect: 'Contoso.slnx and the project files are as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -566,7 +566,7 @@ export default {
             },
         },
         {
-            id: '3.22', title: 'Clean-up: Contoso.slnx and Shop.Worker.csproj as in the sample again', budget: 60,
+            id: '3.22', title: 'Clean-up: Contoso.slnx and Shop.Worker.csproj as in the sample again', budget: 60, cleanup: '3.18',
             tour: { do: '(the sample as it was: the tab closed, Contoso.slnx and the project files put back)', expect: 'Contoso.slnx and the project files are as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -682,7 +682,7 @@ export default {
             ],
         },
         {
-            id: '3.13', title: 'Clean-up: Contoso.slnx open again, Shop.slnf gone', budget: 120,
+            id: '3.13', title: 'Clean-up: Contoso.slnx open again, Shop.slnf gone', budget: 120, cleanup: '3.9',
             tour: { do: 'Run **.NET: Open Solution...**, pick **Contoso.slnx**; delete Shop.slnf.', expect: 'The solution row says Contoso with every project.', doc: 'docs/solution-explorer.md' },
             run: async ctx => {
                 await fresh(ctx);
@@ -786,7 +786,7 @@ export default {
             },
         },
         {
-            id: '3.16', title: 'Clean-up: the workspace settings as before, no .vs folder', budget: 60,
+            id: '3.16', title: 'Clean-up: the workspace settings as before, no .vs folder', budget: 60, cleanup: '3.14',
             tour: { do: '(the sample as it was: the settings the unload changed put back, .vs deleted)', expect: 'The workspace settings are as before the unload.' },
             run: async ctx => {
                 await fresh(ctx);

@@ -398,7 +398,7 @@ export default {
                 'no-content-security-policy-message-in-the-console', 'no-securitypolicyviolation-in-the-webviews', 'a-violation-made-on-purpose-is-heard']),
         },
         {
-            id: '4.34', title: 'Clean-up: Shop.Core, Shop.Worker and Contoso.slnx as in the sample, no Shop.Legacy; restored', budget: 420,
+            id: '4.34', title: 'Clean-up: Shop.Core, Shop.Worker and Contoso.slnx as in the sample, no Shop.Legacy; restored', budget: 420, cleanup: '4.28',
             tour: { do: '(the sample as it was: the packages and Shop.Legacy taken out, `dotnet restore`)', expect: 'The solution restores.' },
             run: async ctx => {
                 await fresh(ctx);

@@ -395,7 +395,7 @@ export default {
             expect: recorded(['switches-to-other', 'unpressed-for-other', 'back-on-contoso', 'pressed-again-for-contoso']),
         },
         {
-            id: 'S-tree-items.11', title: 'Clean-up: Show All Files off, Shop.Core as in the sample, Other.slnx gone', budget: 90,
+            id: 'S-tree-items.11', title: 'Clean-up: Show All Files off, Shop.Core as in the sample, Other.slnx gone', budget: 90, cleanup: 'S-tree-items.7',
             tour: { do: '(Show All Files off; the files of the Show All Files part deleted, Shop.Core.csproj put back)', expect: 'Contoso as the sample, Show All Files unpressed.' },
             run: async ctx => {
                 const tree = await ctx.tree();

@@ -6,9 +6,10 @@ import { pathToFileURL } from 'node:url';
 import { OVERLAYS } from './capture-rules.mjs';
 import { FIXTURE_NAMES, GENERIC_FIXTURE, fixtureProblems } from './fixtures.mjs';
 import { gateProblems, SYSTEMS } from './needs.mjs';
+import { cleanupProblems } from './resets.mjs';
 
 const CHAPTER_KEYS = new Set(['id', 'title', 'from', 'fixture', 'leaves', 'steps', 'launch', 'editors', 'only', 'needs']);
-const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour', 'only', 'needs', 'knownIssue']);
+const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour', 'cleanup', 'only', 'needs', 'knownIssue']);
 const TOUR_KEYS = new Set(['do', 'expect', 'doc']);
 // recorded: an assertion recorded from inside `run` (ctx.record), declared with steps-lib.mjs's recorded([...slugs])
 const EXPECT_KEYS = new Set(['id', 'check', 'recorded']);
@@ -113,6 +114,7 @@ export function validateScenario(parts) {
             if (step.expect !== undefined && !Array.isArray(step.expect)) errors.push(`${at}: expect must be a list`);
             if (!step.run && !(step.expect?.length)) errors.push(`${at}: has neither run nor expect`);
             if (step.detour !== undefined && typeof step.detour !== 'boolean') errors.push(`${at}: detour must be true or false`);
+            for (const e of cleanupProblems(chapter.steps, index)) errors.push(`${at}: ${e}`);
             for (const e of gateProblems(step)) errors.push(`${at}: ${e}`);
             if (step.knownIssue !== undefined) {
                 const k = step.knownIssue;

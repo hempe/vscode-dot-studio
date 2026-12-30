@@ -104,7 +104,7 @@ export default {
             expect: recorded(['setting-out', 'server-opens-solution', 'nothing-offered']),
         },
         {
-            id: '3.54', title: 'Clean-up: the settings as before, no .vs folder, every project loaded', budget: 60,
+            id: '3.54', title: 'Clean-up: the settings as before, no .vs folder, every project loaded', budget: 60, cleanup: '3.52',
             tour: { do: '(the sample as it was: the settings put back, .vs deleted)', expect: 'Every project is loaded.' },
             run: async ctx => {
                 await fresh(ctx);

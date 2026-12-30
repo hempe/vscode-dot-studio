@@ -419,7 +419,7 @@ export default {
             expect: recorded(['go-to-location', 'at-line-6']),
         },
         {
-            id: '3.33', title: 'Clean-up: Broken.cs gone, built again (0 errors, 2 warnings)', budget: 360,
+            id: '3.33', title: 'Clean-up: Broken.cs gone, built again (0 errors, 2 warnings)', budget: 360, cleanup: '3.23',
             tour: { do: '(the sample as it was: Broken.cs deleted, **Ctrl+Shift+B**)', expect: 'The status bar item says 0 errors and 2 warnings.' },
             run: async ctx => {
                 await fresh(ctx);

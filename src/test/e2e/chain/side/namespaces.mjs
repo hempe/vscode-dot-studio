@@ -542,7 +542,7 @@ const syncOnSteps = [
         expect: recorded(['the-run-of-25-files-gets', 'cancel-stops-it-the-summary-says', 'the-files-after-that-keep-their']),
     },
     {
-        id: `${ID}.15`, title: 'Clean-up: the files of the Sync Namespaces steps are gone again', budget: 90,
+        id: `${ID}.15`, title: 'Clean-up: the files of the Sync Namespaces steps are gone again', budget: 90, cleanup: `${ID}.11`,
         tour: { do: '(the sample as before S-namespaces.11: its files deleted, the changed ones put back)', expect: 'No Billing, Bulk, Jobs or .editorconfig left.' },
         run: async ctx => {
             await fresh(ctx);

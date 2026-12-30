@@ -233,7 +233,7 @@ export default {
             expect: recorded(['still-run', 'param-fails', 'sleeps-passed', 'says-cant-read']),
         },
         {
-            id: '6.44', title: 'Clean-up: RunSettings/ out of Contoso.slnx and deleted', budget: 120,
+            id: '6.44', title: 'Clean-up: RunSettings/ out of Contoso.slnx and deleted', budget: 120, cleanup: '6.40',
             tour: { do: '(Contoso.slnx back as it was; RunSettings/ deleted)', expect: 'The Testing view lists Contoso\'s three test projects only.' },
             run: async ctx => {
                 await debuggerOf(ctx).stopLeftover();

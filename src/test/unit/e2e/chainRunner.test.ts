@@ -372,6 +372,75 @@ describe('chain runner: checkpoints on a temp repository', () => {
     });
 });
 
+describe('chain runner: where a reset goes (a clean-up step goes to the state its scene started from)', () => {
+    const resets = JSON.stringify(url('resets.mjs'));
+
+    it('a normal step and a detour go back to their own start; a clean-up to the start of its scene, with that start\'s processes', async () => {
+        const r = await run(`
+            const R = await import(${resets});
+            const starts = new Map();
+            R.noteStart(starts, { id: '7.3' }, { mark: 'after-7.2', before: new Set([1]) });
+            R.noteStart(starts, { id: '7.7' }, { mark: 'after-7.6', before: new Set([1, 2]) });
+            R.noteStart(starts, { id: '7.8' }, { mark: 'after-7.7', before: new Set([1, 2, 3]) });
+            const own = { lastMark: 'after-7.7', before: new Set([1, 2, 3]), starts };
+            const plain = (t) => ({ ...t, before: [...t.before] });
+            return {
+                normal: plain(R.resetTarget({ id: '7.7' }, own)),
+                detour: plain(R.resetTarget({ id: '7.7', detour: true }, own)),
+                cleanup: plain(R.resetTarget({ id: '7.8', cleanup: '7.3' }, own)),
+                unknown: plain(R.resetTarget({ id: '7.8', cleanup: '7.4' }, own)),
+            };`);
+        expect(r.normal).toEqual({ mark: 'after-7.7', before: [1, 2, 3] });
+        expect(r.detour).toEqual({ mark: 'after-7.7', before: [1, 2, 3] });
+        expect(r.cleanup).toEqual({ mark: 'after-7.2', before: [1], cleanup: '7.3' });
+        expect(r.unknown.mark).toBe('after-7.7');
+        expect(r.unknown.note).toMatch(/7\.4 did not run/);
+    });
+
+    it('a clean-up step that fails resets the workspace to the files and settings of its scene\'s start (a temp repository)', async () => {
+        const r = await run(`
+            const R = await import(${resets});
+            const ws = join(dir, 'ws'); fs.mkdirSync(ws);
+            const settings = join(dir, 'settings.json');
+            fs.writeFileSync(join(ws, 'launch.json'), 'sample'); fs.writeFileSync(settings, '{}');
+            checkpoints.initRepo(ws);
+            checkpoints.mark(ws, 'after-7.2', { settingsFile: settings });
+            const starts = new Map();
+            R.noteStart(starts, { id: '7.3' }, { mark: 'after-7.2', before: new Set() });
+            // the scene: a profile written, a setting changed, both marked
+            fs.writeFileSync(join(ws, 'launch.json'), 'compound'); fs.writeFileSync(join(ws, 'Contoso.slnLaunch.user'), 'Startup');
+            fs.writeFileSync(settings, '{"a":1}');
+            checkpoints.mark(ws, 'after-7.7', { settingsFile: settings });
+            // the clean-up fails half-way
+            fs.rmSync(join(ws, 'Contoso.slnLaunch.user'));
+            const back = R.resetTarget({ id: '7.8', cleanup: '7.3' }, { lastMark: 'after-7.7', before: new Set(), starts });
+            checkpoints.resetTo(ws, back.mark, { settingsFile: settings });
+            return { mark: back.mark, launch: fs.readFileSync(join(ws, 'launch.json'), 'utf8'), user: fs.existsSync(join(ws, 'Contoso.slnLaunch.user')), settings: fs.readFileSync(settings, 'utf8') };`);
+        expect(r).toEqual({ mark: 'after-7.2', launch: 'sample', user: false, settings: '{}' });
+    });
+
+    it('validates cleanup: an earlier step of the chapter, not with detour', async () => {
+        const ok = await run(`const c = ${chapter()}; c.steps[1].cleanup = '2.4';
+            return scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: c }]).errors;`);
+        expect(ok).toEqual([]);
+        const r = await run(`const c = ${chapter()};
+            c.steps[0].cleanup = '2.6';
+            c.steps[1].cleanup = '2.4'; c.steps[1].detour = true;
+            return scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: c }]).errors;`);
+        const text = r.join('\n');
+        expect(text).toMatch(/step 2\.4: cleanup must be the ID of an earlier step of its chapter/);
+        expect(text).toMatch(/step 2\.6: cleanup and detour exclude each other/);
+    });
+
+    it('every step titled "Clean-up" of the main chapters names the start of its scene, except the ones that only close views', async () => {
+        const r = await run(`
+            const chapters = await scenario.loadScenario(${JSON.stringify(resolve(__dirname, '../../e2e/chain'))});
+            return chapters.filter(c => /^\\d+$/.test(String(c.id))).flatMap(c => c.steps).filter(s => /^Clean-up\\b/i.test(s.title) && s.cleanup === undefined).map(s => s.id);`);
+        // the view-only clean-ups: nothing in the workspace or below VS Code to undo
+        expect(r).toEqual(['6.5', '7.16', '7.22']);
+    });
+});
+
 describe('chain runner: what a reset kills', () => {
     it('parses ps output and picks the processes a step started below VS Code, not VS Code\'s own or the language servers', async () => {
         const r = await run(`

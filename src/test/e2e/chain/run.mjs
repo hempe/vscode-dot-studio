@@ -30,6 +30,7 @@ const C = await import('./runner/checkpoints.mjs');
 const { summarize, resultLine } = await import('./runner/summary.mjs');
 const { Session, firstLine } = await import('./runner/session.mjs');
 const { runStep } = await import('./runner/steps.mjs');
+const { noteStart, resetTarget } = await import('./runner/resets.mjs');
 const { Captures } = await import('./runner/capture.mjs');
 const { captureMode, captureLine } = await import('./runner/capture-rules.mjs');
 const { videoMode, videoChapters, tourProblems } = await import('./runner/video-rules.mjs');
@@ -164,12 +165,13 @@ async function restartAt(chapter, name, why, step) {
     await startSession(chapter, name);
 }
 
-/** After a failed step (or a detour): the window calmed, the step's processes killed, the workspace and settings back at the mark */
-async function resetTo(chapter, name, before, step) {
+/** After a failed step (or a detour): the window calmed, the step's processes killed, the workspace and settings back at the mark
+ *  (`cleanup`: a failed clean-up step goes to the state before the scene it undoes, that step's ID; runner/resets.mjs) */
+async function resetTo(chapter, name, before, step, cleanup) {
     const t0 = Date.now();
-    try { await resetToUntimed(chapter, name, before, step); } finally { timing.runner.push({ kind: 'reset', chapter: String(chapter.id), step: String(step.id), seconds: Math.round((Date.now() - t0) / 100) / 10 }); }
+    try { await resetToUntimed(chapter, name, before, step, cleanup); } finally { timing.runner.push({ kind: 'reset', chapter: String(chapter.id), step: String(step.id), seconds: Math.round((Date.now() - t0) / 100) / 10 }); }
 }
-async function resetToUntimed(chapter, name, before, step) {
+async function resetToUntimed(chapter, name, before, step, cleanup) {
     const said = await session.calm().catch(error => [`calming the window failed: ${firstLine(error)}`]);
     const killed = session.killStartedSince(before);
     try {
@@ -181,8 +183,8 @@ async function resetToUntimed(chapter, name, before, step) {
         return;
     }
     await session.reopen(chapter.editors).catch(error => console.log(`NOTE  could not reopen the chapter's editors: ${firstLine(error)}`));
-    events.push({ type: 'reset', step: step.id, to: name, killed, said });
-    console.log(`RESET to ${name}${killed.length ? `; killed ${killed.length} process(es) the step started` : ''}${said.length ? `; ${said.join(', ')}` : ''}`);
+    events.push({ type: 'reset', step: step.id, to: name, killed, said, ...(cleanup ? { cleanup } : {}) });
+    console.log(`RESET to ${name}${cleanup ? ` (a clean-up: the state before ${cleanup})` : ''}${killed.length ? `; killed ${killed.length} process(es) the step started` : ''}${said.length ? `; ${said.join(', ')}` : ''}`);
     for (const line of killed) console.log(`      killed ${line}`);
 }
 
@@ -254,9 +256,12 @@ async function runChapter(chapter) {
     }
     await prepare(chapter);
     const state = {};
+    // where each step of the chapter started (mark, processes): a failed clean-up step goes back to the start of its scene
+    const starts = new Map();
     for (const step of chapter.steps) {
         const stepSkip = skipReason(step, { missing });
         if (stepSkip) {
+            noteStart(starts, step, { mark: lastMark, before: session.processes() });
             console.log(`STEP  ${step.id} ${step.title} (not run: ${stepSkip})`);
             for (const line of notRunResults(step, stepSkip)) { results.push(line); console.log(resultLine(line)); }
             if (String(step.id) === String(until)) throw new Until();
@@ -264,12 +269,15 @@ async function runChapter(chapter) {
         }
         if (session.closed) await restartAt(chapter, lastMark, 'VS Code closed or crashed', step);
         const before = session.processes();
+        noteStart(starts, step, { mark: lastMark, before });
         console.log(`STEP  ${step.id} ${step.title}${step.detour ? ' (detour)' : ''}`);
         const r = await runStep(session, { step, chapter, state, budgetScale, out, captures, video });
         results.push(...r.results);
         for (const line of r.results) console.log(resultLine(line));
-        if (r.hung || session.closed) await restartAt(chapter, lastMark, r.hung ? 'a hang' : 'VS Code closed or crashed', step);
-        else if (r.failed || step.detour) await resetTo(chapter, lastMark, before, step);
+        const back = r.hung || session.closed || r.failed || step.detour ? resetTarget(step, { lastMark, before, starts }) : undefined;
+        if (back?.note) console.log(`NOTE  ${step.id}: ${back.note}`);
+        if (r.hung || session.closed) { await restartAt(chapter, back.mark, r.hung ? 'a hang' : 'VS Code closed or crashed', step); lastMark = back.mark; }
+        else if (r.failed || step.detour) { await resetTo(chapter, back.mark, back.before, step, back.cleanup); lastMark = back.mark; }
         else { await timing.runnerPhase('mark', chapter.id, step.id, async () => C.mark(ws.folder, `after-${step.id}`, { settingsFile: session.settingsFile })); lastMark = `after-${step.id}`; }
         if (String(step.id) === String(until)) throw new Until();
     }

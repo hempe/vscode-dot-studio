@@ -288,7 +288,7 @@ export default {
             expect: recorded(['both-tabs', 'tree-other', 'web-tab-closes', 'core-tab-stays', 'core-answers']),
         },
         {
-            id: '5.38', title: 'Clean-up: Contoso.slnx opened again, without Multi and Pinned; no Other.slnx', budget: 120,
+            id: '5.38', title: 'Clean-up: Contoso.slnx opened again, without Multi and Pinned; no Other.slnx', budget: 120, cleanup: '5.30',
             tour: { do: '(**.NET: Open Solution...** > Contoso; the files of 5.30 and Other.slnx taken out, the editor settings of 5.36 too)', expect: 'The tree shows Contoso with its projects as the sample has them.' },
             run: async ctx => {
                 await freshP6(ctx, fresh);

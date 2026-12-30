@@ -171,7 +171,7 @@ export default {
             expect: recorded(['the-single-radio-goes-back-to']),
         },
         {
-            id: '7.45', title: 'Clean-up: no startup profile; Shop.Web: http the startup project; launch.json and tasks.json as in the sample', budget: 120,
+            id: '7.45', title: 'Clean-up: no startup profile; Shop.Web: http the startup project; launch.json and tasks.json as in the sample', budget: 120, cleanup: '7.40',
             tour: { do: '(the profile files deleted; Shop.Web with http picked in the status bar; the sample\'s launch.json and tasks.json)', expect: 'The status bar says Shop.Web: http.' },
             run: async ctx => {
                 const { win, L } = ctx;

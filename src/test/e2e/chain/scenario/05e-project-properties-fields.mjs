@@ -348,7 +348,7 @@ export default {
                 'delete-removes', 'file-kept', 'dotnet-run']),
         },
         {
-            id: '5.46', title: 'Clean-up: Contoso.slnx opened again; no Fields folder', budget: 120,
+            id: '5.46', title: 'Clean-up: Contoso.slnx opened again; no Fields folder', budget: 120, cleanup: '5.40',
             tour: { do: '(**.NET: Open Solution...** > Contoso; the Fields folder deleted)', expect: 'The tree shows Contoso.' },
             run: async ctx => {
                 await freshP6(ctx, fresh);

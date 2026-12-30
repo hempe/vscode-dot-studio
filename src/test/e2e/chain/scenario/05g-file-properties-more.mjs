@@ -271,7 +271,7 @@ export default {
             expect: recorded(['page', 'wpf-actions']),
         },
         {
-            id: '5.68', title: 'Clean-up: Contoso.slnx and Shop.Core as the sample has them', budget: 60,
+            id: '5.68', title: 'Clean-up: Contoso.slnx and Shop.Core as the sample has them', budget: 60, cleanup: '5.60',
             tour: { do: '(the projects and files of 5.60 taken out)', expect: 'src shows no Shop.Multi and no Shop.Wpf.' },
             run: async ctx => {
                 await freshP6(ctx, fresh);

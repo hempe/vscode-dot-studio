@@ -138,7 +138,7 @@ export default {
             expect: recorded(SLUGS),
         },
         {
-            id: '3.57', title: 'Clean-up: Contoso.slnx and the project files as in the sample, Shop.Core and Shop.Web built again', budget: 600,
+            id: '3.57', title: 'Clean-up: Contoso.slnx and the project files as in the sample, Shop.Core and Shop.Web built again', budget: 600, cleanup: '3.56',
             tour: { do: '(the sample as it was: the tab closed, the files put back, built)', expect: 'Contoso.slnx is as in the sample; Shop.Web has its Debug output.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -174,7 +174,7 @@ export default {
             expect: recorded(SLUGS),
         },
         {
-            id: '3.59', title: 'Clean-up: Contoso.slnx open again, Contoso.sln gone, built', budget: 600,
+            id: '3.59', title: 'Clean-up: Contoso.slnx open again, Contoso.sln gone, built', budget: 600, cleanup: '3.58',
             tour: { do: '(the sample as it was: Contoso.sln deleted, Contoso.slnx back and opened, built)', expect: 'The solution row says Contoso with every project.' },
             run: async ctx => {
                 await fresh(ctx);
