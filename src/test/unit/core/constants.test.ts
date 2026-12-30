@@ -28,10 +28,18 @@ describe('isSystemPath', () => {
 });
 
 describe('isExcluded', () => {
-    it('ignores skipped folders below the folder it is given', () => {
+    it('ignores tooling output and metadata below the folder it is given: bin, obj, node_modules, .git, .vs, .vscode', () => {
         for (const file of ['/r/App/bin/Debug/App.runtimeconfig.json', '/r/App/obj/Gen.cs', '/r/App/node_modules/a/App.csproj', '/r/App/.git/HEAD',
-            '/r/App/.vs/x', '/r/App/.vscode/launch.json', '/r/packages/Lib/Lib.csproj', '/r/App/TestResults/x.trx', '/r/App/coverage/x.json', '/r/build/x.csproj']) {
+            '/r/App/.vs/x', '/r/App/.vscode/launch.json']) {
             expect(isExcluded(file, '/r')).toBe(true);
+        }
+    });
+
+    // #229: the tree shows them (a project includes files from build, packages...; SDK projects include .log, .bak, .dll...)
+    it('keeps files in build, packages, coverage, TestResults and .nuget, and build leftovers by extension', () => {
+        for (const file of ['/r/packages/Lib/Lib.csproj', '/r/App/TestResults/x.trx', '/r/App/coverage/x.json', '/r/build/x.csproj', '/r/.nuget/x.txt',
+            '/r/App/App.csproj.user', '/r/App/notes.log', '/r/App/App.pdb', '/r/App/lib/native.dll', '/r/App/x.tmp', '/r/App/x.bak']) {
+            expect(isExcluded(file, '/r')).toBe(false);
         }
     });
 
@@ -43,9 +51,9 @@ describe('isExcluded', () => {
         expect(isExcluded('/home/u/obj/Shared/Shared.cs', '/home/u/repo')).toBe(false);
     });
 
-    it('still ignores build and editor leftovers by extension', () => {
-        expect(isExcluded('/r/App/App.csproj.user', '/r')).toBe(true);
-        expect(isExcluded('/r/App/App.pdb')).toBe(true);
+    it('still ignores the swap files of editors', () => {
+        expect(isExcluded('/r/App/.Program.cs.swp', '/r')).toBe(true);
+        expect(isExcluded('/r/App/Program.cs~', '/r')).toBe(true);
     });
 });
 

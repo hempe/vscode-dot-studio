@@ -236,14 +236,12 @@ describe("a project's folders: the skip rule of its watchers keeps the files the
         expect(isExcluded(path.join('/repo/Web', file), '/repo/Web')).toBe(false);
     });
 
-    // Found by this table (#229): files the tree shows whose creation and deletion the project's watchers skip, by their extension
-    // (SKIP_FILE_EXTENSIONS) or their folder (SKIP_DIRECTORIES: build, packages, coverage show when the project includes files from
-    // them): a new notes.log shows only after the folder is read again, a deleted one stays. Visual Studio shows them (SDK projects
-    // include every file of the folder). Not fixed here: following them means an MSBuild evaluation for every new file, editors'
-    // temporary files included.
+    // Found by this table (#229): files the tree shows whose creation and deletion the project's watchers skipped, by their extension
+    // or their folder (build, packages, coverage show when the project includes files from them). Visual Studio shows them (SDK projects
+    // include every file of the folder); Project.items.test.ts checks that a temporary file gone again costs no evaluation
     const SKIPPED_BUT_SHOWN = ['notes.log', 'backup.bak', 'data.cache', 'native.dll', 'tool.exe', 'Web.pdb', 'scratch.tmp', 'scratch.temp', 'Web.csproj.user',
         'build/Build.cs', 'packages/readme.txt', 'coverage/notes.md'];
-    it.fails.each(SKIPPED_BUT_SHOWN)('%s (known issue #229)', file => {
+    it.each(SKIPPED_BUT_SHOWN)('%s (#229)', file => {
         expect(isExcluded(path.join('/repo/Web', file), '/repo/Web')).toBe(false);
     });
 
