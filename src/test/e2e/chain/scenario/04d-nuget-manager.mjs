@@ -18,7 +18,8 @@ const PACKAGES = [['Newtonsoft.Json', '12.0.1'], ['WindowsAzure.Storage', '9.3.3
 
 /** The solution's NuGet manager: the open one, else opened from the palette */
 async function solutionManager(ctx) {
-    const open = await ctx.L.findFrame(ctx.win, /Browse\s+Installed\s+Updates/, 3).catch(() => undefined);
+    // one look: a manager left open by the step before is loaded already (3 s of looking cost every step that starts without one)
+    const open = await ctx.L.findFrame(ctx.win, /Browse\s+Installed\s+Updates/, 0.5).catch(() => undefined);
     if (open) return open;
     await ctx.L.clearToasts(ctx.win);
     return ctx.L.openNuGetManager(ctx.win);

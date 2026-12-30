@@ -289,10 +289,17 @@ export async function waitForNotification(win, pattern, seconds = 60) {
     }
 }
 
-/** Closes every notification toast */
-export async function clearToasts(win) {
+/**
+ * Closes every notification toast: while one is there, its close button with a short click, up to `seconds`. A toast that goes away
+ * on its own between the look and the click costs that click's 1 s, not the 30 s action timeout (step 4.60 waited 30 s, 2026-12-30)
+ */
+export async function clearToasts(win, seconds = 5) {
     await win.keyboard.press('Escape');
-    for (const close of await win.locator('.notification-toast .codicon-notifications-clear, .notification-toast .codicon-close').all()) await close.click().catch(() => {});
+    const close = win.locator('.notification-toast .codicon-notifications-clear, .notification-toast .codicon-close').first();
+    const deadline = Date.now() + seconds * 1000;
+    while (Date.now() < deadline && await close.isVisible().catch(() => false)) {
+        await close.click({ timeout: 1000 }).catch(() => {});
+    }
 }
 
 /** The open modal dialog (window.dialogStyle custom): its message and a function to press one of its buttons */
