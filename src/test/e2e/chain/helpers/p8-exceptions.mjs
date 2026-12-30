@@ -33,6 +33,9 @@ const THROW_LINES = { 14: IOE, 16: ORDER, 17: NSE };
 const FILTERS = { microsoft: { all: 'All Exceptions', unhandled: 'User-Unhandled Exceptions' }, 'open-vsx': { all: 'all', unhandled: 'user-unhandled' } };
 const FIXTURE = { folder: 'Demo', settings: { 'files.readonlyInclude': { '**/*.cs': true } } };
 
+/** The attribute resume() puts on the exception widget of the stop it continues from */
+const SEEN = 'data-chain-seen';
+
 /** The helpers of the old check, bound to the step's ctx; `kind` 'microsoft' (vsdbg) or 'open-vsx' (netcoredbg) */
 function tools(ctx, kind) {
     const { win, L } = ctx;
@@ -44,16 +47,25 @@ function tools(ctx, kind) {
     /** The exception widget's text at the stop (the type from the marker in its message) */
     const stopInfo = async () => {
         let text = '';
-        await waitFor(async () => /-MARK/.test(text = (await win.locator('.exception-widget').allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ').trim()), 10);
+        await waitFor(async () => /-MARK/.test(text = (await win.locator(`.exception-widget:not([${SEEN}])`).allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ').trim()), 10);
         const marker = Object.keys(TYPES).find(key => text.includes(key));
         return { type: marker ? TYPES[marker] : `? ${text.slice(0, 160)}`, text };
     };
     const nextStop = async seconds => await waitFor(paused, seconds) ? stopInfo() : undefined;
+    /**
+     * Continues from a stop. The stop's exception widget is marked first and resuming waits until that widget is gone: VS Code closes it
+     * on continue and makes a new one for the next stop, which stopInfo reads (it skips marked ones). The two swallowed throws come
+     * milliseconds apart, so "not paused" was rarely seen between two stops: waiting for it and then for no widget at all ran 5 s + 3 s
+     * to the limit per stop (S-exceptions-netcoredbg: 50 times, 200 s a run, 2026-12-30)
+     */
     const resume = async () => {
+        const marked = await win.locator('.exception-widget').evaluateAll((widgets, seen) => {
+            widgets.forEach(widget => widget.setAttribute(seen, ''));
+            return widgets.length;
+        }, SEEN).catch(() => 0);
         await continueButton().click();
-        await waitFor(async () => !await paused(), 5);
-        // the widget of the stop before must be gone, or the next stop reads it
-        await waitFor(async () => await win.locator('.exception-widget').count() === 0, 3);
+        if (marked > 0) await waitFor(async () => await win.locator(`.exception-widget[${SEEN}]`).count() === 0, 5);
+        else await waitFor(async () => !await paused(), 5);
     };
     const stops = async (count, seconds = 10) => {
         const types = [];
@@ -79,7 +91,8 @@ function tools(ctx, kind) {
     /** F5 (the launch configuration Demo App): whether the app runs in the debugger */
     const start = async () => {
         if (await toolbar().isVisible().catch(() => false)) await stopSession();
-        await win.locator('.part.editor').first().click({ position: { x: 300, y: 200 } }).catch(() => {});
+        await win.locator('.part.editor').first().click({ position: { x: 300, y: 200 }, timeout: 5000 })
+            .catch(error => ctx.note(`DIAG the editor area took no click: ${String(error?.message).slice(0, 800)}`));
         await L.runCommand(win, 'Debug: Start Debugging');
         const running = await waitFor(async () => await toolbar().isVisible().catch(() => false), 60);
         const rounds = await waitFor(async () => round() >= 0, 60);

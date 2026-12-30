@@ -27,7 +27,10 @@ async function runAndRead(ctx, t, start, keys, seconds = 240) {
 /** The Testing view walked until each of Contoso's test projects shows its tests (discovery can end a moment after a refresh) */
 async function walkAll(ctx, t) {
     let entries = [];
-    await ctx.waitFor(async () => { entries = await t.walk(300); return PROJECTS.every(p => t.leaves(entries, `${p} >`).length >= 3); }, 120, 1000);
+    const shown = () => PROJECTS.map(p => `${p} ${t.leaves(entries, `${p} >`).length}`).join(', ');
+    if (!await ctx.waitFor(async () => { entries = await t.walk(300); return PROJECTS.every(p => t.leaves(entries, `${p} >`).length >= 3); }, 120, 1000)) {
+        ctx.note(`DIAG walkAll: not every test project shows its tests: ${shown()}; ${brief(t.leaves(entries)).slice(0, 600)}`);
+    }
     return entries;
 }
 
