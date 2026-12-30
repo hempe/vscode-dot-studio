@@ -132,6 +132,7 @@ export const App: React.FC = () => {
     const toReducer = (message: NuGetUiCmd) => dispatch({ type: 'host', message });
     useHostMessages<NuGetUiCmd, Exclude<NuGetUiCmd['type'], 'dependencyPaths' | 'vulnerabilityFix'>>({
         nugetOpenAt: toReducer,
+        nugetSettings: toReducer,
         nugetData: message => {
             // One request for the advisories for a burst of data messages (an install sends several); not for the lists of the project
             // files (#199): `dotnet list package --vulnerable/--deprecated` reads the feeds too, and beside the lists' own lookups it

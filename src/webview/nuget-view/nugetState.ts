@@ -260,6 +260,13 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
     switch (message.type) {
         case 'nugetOpenAt':
             return { ...state, openAt: message.payload };
+        case 'nugetSettings':
+            // The settings as they are now: Include prerelease follows (the lists are read again for it), and the Sources tab
+            return {
+                ...state,
+                includePrerelease: message.payload.includePrerelease,
+                data: { ...state.data, manageSources: message.payload.manageSources },
+            };
         case 'nugetData':
             return nugetData(state, message.payload);
         case 'searchResults':

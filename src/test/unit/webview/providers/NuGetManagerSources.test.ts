@@ -1,6 +1,6 @@
 // The Browse dropdown's sources: a manager opened (or refreshed) right after another read reads them again (#63); the Sources tab
 // follows the setting also in the lists of the last time
-vi.mock('vscode', () => ({ window: {}, Uri: { joinPath: vi.fn(() => ({})) } }));
+vi.mock('vscode', () => ({ window: {}, Uri: { joinPath: vi.fn(() => ({})) }, workspace: { onDidChangeConfiguration: () => ({ dispose() { } }) } }));
 const manageSources = vi.fn(() => false);
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => manageSources() } }));
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) } }));

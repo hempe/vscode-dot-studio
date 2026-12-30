@@ -50,8 +50,9 @@ export default {
                         return undefined;
                     };
                     // The manager reads the setting when it opens, and VS Code takes a moment to read the changed settings file: opened
-                    // right away (runCommand no longer pads 900 ms) it showed the value before, 2026-12-29. A manager that shows the old
-                    // value is closed and opened again, as a user would; up to three times
+                    // right away (runCommand no longer pads 900 ms) it showed the value before, 2026-12-29. Fixed by #225 (an open manager
+                    // follows the setting's change), so the retries below should no longer happen: they stay as a guard, and a note
+                    // "again (2)" in the log means #225 is back. A manager that shows the old value is closed and opened again; up to three times
                     let box;
                     let checked;
                     let ok = false;

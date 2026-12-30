@@ -10,6 +10,7 @@ vi.mock('vscode', () => ({
         withProgress: vi.fn((_options: unknown, task: () => Promise<unknown>) => task()),
         showErrorMessage: vi.fn(),
     },
+    workspace: { onDidChangeConfiguration: () => ({ dispose() { } }) },
     commands: { executeCommand: vi.fn() },
     ProgressLocation: { Notification: 15 },
     Uri: {

@@ -13,6 +13,7 @@ const listening = (name: string) => (mockListeners[name] ?? []).length;
 vi.mock('vscode', () => ({
     window: { showWarningMessage: vi.fn(), showErrorMessage: vi.fn() },
     commands: { executeCommand: vi.fn(async () => undefined) },
+    workspace: { onDidChangeConfiguration: () => ({ dispose() { } }) },
     Uri: { joinPath: vi.fn(() => ({})) },
 }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));

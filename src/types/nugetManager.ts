@@ -305,6 +305,17 @@ export declare type NugetOpenAtCmd = {
     readonly payload: { readonly packageId: string }
 }
 
+/** A NuGet setting changed while the manager is open: it follows (#225) */
+export declare type NugetSettingsCmd = {
+    readonly type: 'nugetSettings',
+    readonly payload: {
+        /** `shinobi.nuget.includePrerelease`: Include prerelease takes it */
+        readonly includePrerelease: boolean,
+        /** `shinobi.nuget.packageSources`: the Sources tab shows */
+        readonly manageSources: boolean
+    }
+}
+
 export declare type ConsolidatePackagesCmd = {
     readonly type: 'consolidatePackages',
     readonly payload: {
@@ -402,6 +413,7 @@ export declare type NuGetUiCmd =
     SearchResultsCmd |
     NugetDataCmd |
     NugetOpenAtCmd |
+    NugetSettingsCmd |
     ConsolidatePackagesCmd |
     InstallCompleteCmd |
     UninstallCompleteCmd |

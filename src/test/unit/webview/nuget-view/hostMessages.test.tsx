@@ -73,6 +73,11 @@ const recorded: { [K in NuGetUiCmd['type']]: Recorded<Extract<NuGetUiCmd, { type
         before: container => expect(selected(container)).toBe('Serilog'),
         shows: container => expect(selected(container)).toBe('Newtonsoft.Json'),
     },
+    nugetSettings: {
+        message: { type: 'nugetSettings', payload: { includePrerelease: false, manageSources: true } }, loaded: true,
+        before: () => expect(screen.queryByRole('tab', { name: 'Sources' })).toBeNull(),
+        shows: () => expect(screen.getByRole('tab', { name: 'Sources' })).toBeTruthy(),
+    },
     searchResults: {
         message: { type: 'searchResults', payload: { searchResults: [pkg('Serilog.Sinks.Console'), pkg('Serilog.Sinks.File')] } }, loaded: true,
         before: searching,

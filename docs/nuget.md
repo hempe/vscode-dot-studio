@@ -26,7 +26,7 @@ By keyboard the tabs are one Tab stop (Left/Right switch tabs), and so is the pa
 
 Above the lists are the package source, **Include prerelease** and **Refresh**; on the right, the details of the selected package.
 
-- **Include prerelease** adds prerelease versions.
+- **Include prerelease** adds prerelease versions. It starts as the setting `shinobi.nuget.includePrerelease` says; changing the setting changes it in the open managers too.
 - **Refresh** (the button right of Include prerelease, on every tab) drops the cached answers of the feeds and reads the lists again, and searches again in Browse. Use it after publishing a package or when a feed was unreachable.
 - **The details pane** shows the description, the versions, the package's authors, tags, project URL and license, and its README. Unlike Visual Studio's, it does not list the package's dependencies.
 

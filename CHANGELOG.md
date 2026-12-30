@@ -3,6 +3,7 @@
 ## 2.0.0
 Unreleased.
 ### Fixed
+- **NuGet manager: opened right after a settings change, it showed the old value** ([#225](https://github.com/hempe/vscode-dot-studio/issues/225)): VS Code takes a moment to read a changed settings file, and a manager opened within it took `shinobi.nuget.includePrerelease` (and `shinobi.nuget.packageSources`) as they were. Open managers now follow a change of these settings: Include prerelease takes the new value and the lists are read again, the Sources tab shows or goes ([NuGet](docs/nuget.md)).
 - **NuGet: the log says how long a request waited in our queues** ([#227](https://github.com/hempe/vscode-dot-studio/issues/227)): the package metadata and the icon/README downloads log, at the debug level, the time each package waited for its turn next to the time it took, and every feed request its own time, so a slow step shows whether our queue or the feed was slow.
 ### Known issues
 - **.NET 11 projects: CS8795 in the editor for `[LoggerMessage]` methods** ([#221](https://github.com/hempe/vscode-dot-studio/issues/221)): the C# extension's language server runs on .NET 10 and can't load the source generators of .NET 11, so the editor (Problems, Error List) reports a partial method without its implementation that the build doesn't have. Building and running are not affected. Not ours to fix; it is on our list of fixes to contribute upstream.
