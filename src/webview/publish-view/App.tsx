@@ -45,9 +45,9 @@ export function normalize(settings: FolderSettings, hostRuntime: string): Folder
  * one they changed keeps theirs until Save or Cancel (like the fields of the other editors, see shared/useDraft.ts)
  */
 export function rebase<T extends object>(base: T, edited: T, next: T): T {
-    const result: Record<string, unknown> = { ...next };
-    const was = base as Record<string, unknown>;
-    const mine = edited as Record<string, unknown>;
+    const result = { ...next } as unknown as Record<string, unknown>;
+    const was = base as unknown as Record<string, unknown>;
+    const mine = edited as unknown as Record<string, unknown>;
     for (const key of new Set([...Object.keys(was), ...Object.keys(mine)])) {
         if (mine[key] === was[key]) {
             continue;
@@ -58,7 +58,7 @@ export function rebase<T extends object>(base: T, edited: T, next: T): T {
             result[key] = mine[key];
         }
     }
-    return result as T;
+    return result as unknown as T;
 }
 
 /** A form's settings, started from `initial` and following it when the profile changes on disk (`adjust` keeps them consistent) */
