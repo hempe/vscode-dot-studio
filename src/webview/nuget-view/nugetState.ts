@@ -332,12 +332,12 @@ function hostMessage(state: NuGetState, message: NuGetUiCmd): NuGetState {
             const id = packageId.toLowerCase();
             const fill = <T extends LocalNuGetPackage>(entry: T): T =>
                 entry.id.toLowerCase() === id && !entry.sourceName && !entry.sourceNames ? { ...entry, ...details } : entry;
-            const fillAll = <T extends LocalNuGetPackage>(entries: readonly T[] | null | undefined) => entries?.map(fill) ?? entries;
+            const fillAll = <T extends LocalNuGetPackage>(entries: T[] | null | undefined): T[] | null | undefined => entries?.map(fill) ?? entries;
             return {
                 ...state,
                 data: {
                     ...state.data,
-                    installedPackages: fillAll(state.data.installedPackages) as typeof state.data.installedPackages,
+                    installedPackages: fillAll(state.data.installedPackages),
                     transitivePackages: fillAll(state.data.transitivePackages),
                     updatesAvailable: fillAll(state.data.updatesAvailable),
                 },
