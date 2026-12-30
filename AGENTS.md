@@ -4,6 +4,11 @@ How AI agents (and the people running them) work here. [CLAUDE.md](CLAUDE.md) sa
 
 The brief you were given says what to do, on which branch, and which display or folders are yours. Where it and this file disagree, the brief wins.
 
+## Who does what
+
+- **The main session** plans, writes the briefs, starts and watches the agents (and CI), reviews their work, merges it into the release branch, and releases. It edits docs, the roadmap, the changelog, this file and the website, but writes no code.
+- **Agents** write all code: product, unit tests, Playwright checks, chain steps, scripts; a one-line fix too. A review finding goes back to the agent that wrote the code, or to a new one.
+
 ## Before you start
 
 - Read CLAUDE.md and this file.
