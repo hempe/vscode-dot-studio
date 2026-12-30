@@ -3,6 +3,7 @@
 ## 2.0.0
 Unreleased.
 ### Fixed
+- **NuGet: a package installed while the C# extension reloads the project could still be missing in the next build** (CS0246): the language server's background build could leave a package cache from before the restore, which the .NET SDK then kept using. After each restore the extension now checks the projects it restored and makes the SDK read the package list again when that cache is stale.
 - **Startup profiles:** one change to `Contoso.slnLaunch` or `.slnLaunch.user` (a profile added, applied or deleted) rewrites `launch.json` and `tasks.json` once; a file event reported twice no longer writes them a second time, over changes made in between.
 - **Project files with an upper-case extension** (`App.CSPROJ`) are seen when they change on disk, as solution files already were (#101).
 - **Turning `shinobi.nuget.checkForUpdates` on or off** updates the Solution Explorer's "available" notes at once.
