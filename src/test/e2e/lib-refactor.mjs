@@ -100,6 +100,7 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
             if ((await selected.innerText({ timeout: 500 }).catch(() => '')).trim() === name) break;
             await win.waitForTimeout(250);
         }
+        if (process.env.RUNCMD_DEBUG) console.log(`      RUNCMD_DEBUG quick open ${name}: ${JSON.stringify(await win.locator('.quick-input-widget .monaco-list-row').allInnerTexts().catch(e => e.message))} focused ${await win.locator('.quick-input-widget .monaco-list-row.focused').first().evaluate(e => e.outerHTML.slice(0, 1200)).catch(e => e.message)}`);
         await win.keyboard.press('Enter');
         for (let i = 0; i < 20 && !opened; i++) {
             opened = (await activeTab.innerText({ timeout: 1000 }).catch(() => '')).trim() === name;

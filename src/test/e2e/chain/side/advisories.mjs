@@ -111,7 +111,8 @@ const offline = async (ctx, on) => { ctx.state.feed.offline(on); if (on) await d
 export default {
     id: 'S-advisories', title: 'NuGet vulnerabilities and transitive packages (Acme)', from: 'empty',
     leaves: 'Acme restored; the feed stopped',
-    launch: { csharp: true, ownHome: true },
+    // the extension's debug lines: S-advisories.5 waits for the end of the vulnerability read ("dotnet list package --vulnerable done for")
+    launch: { csharp: true, ownHome: true, args: ['--log=shinobi.dotnet-studio:debug'] },
     steps: [
         {
             id: 'S-advisories.1', title: 'Acme: a local feed with vulnerability data (a vulnerable Pkcs 9.0.11), five projects reaching it directly, through a package and through projects; the window reloaded', budget: 600,
@@ -365,13 +366,20 @@ export default {
                 await L.runCommand(win, 'Developer: Reload Window');
                 await ctx.waitFor(async () => await win.locator('.monaco-workbench').count() > 0, 60);
                 await ctx.tree();
+                const { extensionLog } = await cpmLib();
+                const reads = flag => extensionLog(ctx.ws).filter(line => line.includes(`dotnet list package ${flag} done for`) || line.includes(`dotnet list package ${flag} failed for`)).length;
+                const readsBefore = { vulnerable: reads('--vulnerable'), deprecated: reads('--deprecated') };
                 const manager = await openManager(ctx);
                 await openTab(win, manager, 'Installed');
                 const listed = await ctx.waitFor(async () => /Top-level packages \(2\)/.test(await text(manager)), 90);
                 const body = await text(manager);
                 ctx.record('the-lists-show-from-the-restore', listed && body.includes('Acme.Security') && body.includes(PKCS), body.slice(0, 600));
-                // no label and no error box may come while the read fails offline: watched for 20 s
-                await ctx.waitFor(async () => /vulnerable: /.test(await text(manager)), 20, 1000);
+                // no label and no error box may come while the read fails offline: watched until the read is over (both lists of `dotnet
+                // list package` logged their end), a label would come right then (watching a fixed 20 s ran out each run, 2026-12-30)
+                const readOver = await ctx.waitFor(async () => reads('--vulnerable') > readsBefore.vulnerable && reads('--deprecated') > readsBefore.deprecated
+                    || /vulnerable: /.test(await text(manager)), 120, 500);
+                if (!readOver) ctx.note('the extension did not log the end of the vulnerability read within 120 s');
+                await win.waitForTimeout(1000); // deliberate: the read's answer reaches the page a moment after its log line
                 const later = await text(manager);
                 ctx.record('no-labels', !/vulnerable: /.test(later), later.slice(0, 600));
                 // since 1.9 the manager names a feed it could not read above its lists (the offline probe): that note, naming the feed, is the

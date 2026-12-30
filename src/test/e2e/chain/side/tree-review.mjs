@@ -417,7 +417,8 @@ export default {
                 const slnxText = read(ctx, 'Contoso.slnx');
                 for (const [what, row] of [['a file', 'Order.cs'], ['a folder', 'Orders'], ['a project', 'Shop.Worker'], ['a solution item', 'README.md']]) {
                     for (const [name, reason] of BAD) {
-                        await L.renameRow(win, tree, row, name);
+                        // no pause after Enter: the refusal's message is waited for (28 renames x 1.5 s fixed, 42 s, 2026-12-30)
+                        await L.renameRow(win, tree, row, name, { pause: 0 });
                         const toast = await L.waitForToast(win, new RegExp(`Cannot rename to "${escapeRegExp(name)}": ${reason.source}`), 10);
                         ctx.record('rename-refused-with-reason', !!toast, `${what} (${row}) to "${name}": ${await toastTexts(ctx)}`);
                         await L.clearToasts(win);
