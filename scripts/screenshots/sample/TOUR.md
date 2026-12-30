@@ -1843,7 +1843,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [project-properties.md](../../../docs/project-properties.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **11.108** Files written and deleted during a build: afterwards the tree shows the files on disk and none of the deleted
-  - Do: Expand Shop.Core > Orders; Build Shop.Core and meanwhile write Note1.cs to Note10.cs, deleting Note2.cs and Note6.cs.
+  - Do: Expand Shop.Core > Orders; write Note1.cs; Build Shop.Core and meanwhile write Note2.cs to Note10.cs, deleting Note2.cs and Note6.cs.
   - Expect: After the build Orders shows exactly the files on disk.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
