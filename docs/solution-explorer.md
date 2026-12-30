@@ -62,6 +62,8 @@ The tree follows changes on disk: new, deleted and renamed files, edited project
 - **Replaced files:** a solution or project file replaced rather than edited in place (`git checkout` of a branch where it differs, `sed -i`, an editor that saves to a new file and renames it) is read again with the open rows kept, as in Visual Studio.
 - **Deleted solution file:** a solution file deleted for good (gone for more than 1.5 seconds) closes the solution, and it opens again when the file comes back.
 - **Deleted project file:** the project shows as unavailable until the file is back.
+- **Every kind of file:** `.log`, `.bak`, `.dll`, `.tmp` files and the like come and go too, and so do files in a `build`, `packages` or `coverage` folder the project includes files from. A `.user` file shows only with Show All Files, as in Visual Studio.
+- **Temporary files:** a new file the project doesn't list yet makes MSBuild read the project again, once per burst of changes. A file that is gone again by then (the temporary file an editor writes while saving) costs nothing.
 
 A `.sln` opened in the editor is highlighted (sections, project lines, GUIDs, configurations; the grammar is from vscode-solution-explorer); a `.slnx` is XML and VS Code highlights it as such.
 
