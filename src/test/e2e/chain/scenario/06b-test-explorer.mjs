@@ -27,7 +27,10 @@ async function runAndRead(ctx, t, start, keys, seconds = 240) {
 /** The Testing view walked until each of Contoso's test projects shows its tests (discovery can end a moment after a refresh) */
 async function walkAll(ctx, t) {
     let entries = [];
-    await ctx.waitFor(async () => { entries = await t.walk(300); return PROJECTS.every(p => t.leaves(entries, `${p} >`).length >= 3); }, 120, 1000);
+    const shown = () => PROJECTS.map(p => `${p} ${t.leaves(entries, `${p} >`).length}`).join(', ');
+    if (!await ctx.waitFor(async () => { entries = await t.walk(300); return PROJECTS.every(p => t.leaves(entries, `${p} >`).length >= 3); }, 120, 1000)) {
+        ctx.note(`not every test project shows its tests (leaves per project): ${shown()}`);
+    }
     return entries;
 }
 
@@ -192,9 +195,12 @@ export default {
                 rmSync(`${project}/bin`, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
                 const t = await testing(ctx);
                 await t.clearResults();
-                const keys = t.leaves(await walkAll(ctx, t), 'Shop.Core.XUnit2Tests >').map(e => e.key);
-                const entries = await runAndRead(ctx, t, () => fromTree(ctx, ['Contoso', 'tests'], 'Shop.Core.XUnit2Tests', 'Run Tests'), keys);
-                const mine = t.leaves(entries, 'Shop.Core.XUnit2Tests >');
+                // No tests listed before the run: with bin deleted the project has no build of its configuration, and the view lists it as
+                // "not built yet" without tests (docs/tests.md). Waiting for its tests here (walkAll) ran its 120 s each run (2026-12-30);
+                // the run below builds it in Release and the walk after it waits for both tests' results
+                const mine = t.leaves(await t.runAndRead(() => fromTree(ctx, ['Contoso', 'tests'], 'Shop.Core.XUnit2Tests', 'Run Tests'),
+                    entries => ['NoDiscountBelowTen', 'FailsOnPurpose'].every(name => DONE.includes(t.leaves(entries, 'Shop.Core.XUnit2Tests >').find(e => e.name === name)?.state)), 240),
+                'Shop.Core.XUnit2Tests >');
                 ctx.record('results', mine.find(e => e.name === 'NoDiscountBelowTen')?.state === 'passed' && mine.find(e => e.name === 'FailsOnPurpose')?.state === 'failed', brief(mine));
                 ctx.record('built-in-release', existsSync(`${project}/bin/Release`) && !existsSync(`${project}/bin/Debug`), `Release ${existsSync(`${project}/bin/Release`)}, Debug ${existsSync(`${project}/bin/Debug`)}`);
             },

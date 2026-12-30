@@ -287,7 +287,7 @@ export function debugConsoleTour(kind) {
                                 return false;
                             }, 20, 1000);
                             await L.pickQuick(win, /^Hello only/);
-                            await ctx.file('.vscode/launch.json', text => /"compounds"/.test(text), 20);
+                            await ctx.file('.vscode/launch.json', text => /"compounds"\s*:\s*\[\s*\{/.test(text), 20);
                             await L.runCommand(win, 'Debug: Start Debugging');
                         }
                         const ran = await t.waitFor(async () => t.startedInfo() !== undefined, 300);
@@ -309,7 +309,9 @@ export function debugConsoleTour(kind) {
                     }
                     // back to the single startup project for the step below
                     rmSync(ctx.at('Demo.slnLaunch'), { force: true });
-                    await ctx.file('.vscode/launch.json', text => !/"compounds"/.test(text), 20);
+                    // the profile's "Startup" compound removed: the extension leaves an empty "compounds": [] behind, so "no compounds key" ran
+                    // its 20 s each run (2026-12-30); an entry in the array is what has to go
+                    await ctx.file('.vscode/launch.json', text => !/"compounds"\s*:\s*\[\s*\{/.test(text), 20);
                 },
                 expect: recorded(['hello-starts', 'the-debugger-stops-at-the-breakpoint', 'no-debugger-stops-it', 'externalterminal-the-app-s-output-is', ...(honoursConsole ? [] : NETCOREDBG),
                     'stop-ends-the-debug-session-and']),

@@ -36,7 +36,9 @@ const pack = (ctx, version) => runWith(ctx, 'dotnet', ['pack', '-c', 'Release', 
 /** The solution's manager with its controls (the step's own, as the check had them) */
 async function managerOf(ctx) {
     const { win, L } = ctx;
-    const manager = await L.findFrame(win, /Browse\s+Installed\s+Updates/, 3).catch(() => undefined) ?? await L.openNuGetManager(win);
+    // one look for a manager already open (the step before left it): a loaded webview is there at once, 3 s of looking only cost a step
+    // that starts from fresh() (4.36: 3 s each run)
+    const manager = await L.findFrame(win, /Browse\s+Installed\s+Updates/, 0.5).catch(() => undefined) ?? await L.openNuGetManager(win);
     if (!manager) throw new Error('the NuGet manager did not open');
     const until = async (fn, seconds = 30) => ctx.waitFor(fn, seconds, 500);
     const body = () => manager.locator('body').innerText();

@@ -116,7 +116,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop)
 - **2.19** Drag a file onto a folder (Update Namespace) and a project onto a solution folder
   - Do: Drag **Coupon.cs** onto **Pricing**, answer **Update Namespace**; drag **Shop.Generators** onto **tools**.
-  - Expect: Coupon.cs moves into Pricing with `namespace Shop.Core.Pricing;` and opens; Shop.Generators moves into tools, which opens with it selected.
+  - Expect: Coupon.cs moves into Pricing with `namespace Shop.Core.Pricing;`, Pricing opens with it selected; Shop.Generators moves into tools, which opens with it selected.
   - docs: [solution-explorer.md#drag-and-drop](../../../docs/solution-explorer.md#drag-and-drop), image: [drag-and-drop.gif](../../../docs/images/drag-and-drop.gif)
 - **2.20** Clean-up: the solution and Shop.Core as in the sample again
   - Do: (the sample as it was: Contoso.slnx put back, Coupon.cs deleted)
@@ -1843,7 +1843,7 @@ Each step is one of the chain's (`src/test/e2e/chain`), which does and checks th
   - docs: [project-properties.md](../../../docs/project-properties.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).
 - **11.108** Files written and deleted during a build: afterwards the tree shows the files on disk and none of the deleted
-  - Do: Expand Shop.Core > Orders; Build Shop.Core and meanwhile write Note1.cs to Note10.cs, deleting Note2.cs and Note6.cs.
+  - Do: Expand Shop.Core > Orders; write Note1.cs; Build Shop.Core and meanwhile write Note2.cs to Note10.cs, deleting Note2.cs and Note6.cs.
   - Expect: After the build Orders shows exactly the files on disk.
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
   - Undo it afterwards (the chain puts the folder back as it was before this step).

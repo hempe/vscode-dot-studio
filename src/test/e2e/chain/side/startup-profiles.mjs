@@ -127,12 +127,14 @@ async function start(ws) {
         for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
     const { app, win } = launched;
+    /** Polls until the condition holds or `seconds` have passed (a deadline: a slow condition counted 500 ms per look before) */
     const waitFor = async (condition, seconds) => {
-        for (let i = 0; i < seconds * 2; i++) {
+        const deadline = Date.now() + seconds * 1000;
+        for (;;) {
             if (await condition()) return true;
-            await win.waitForTimeout(500);
+            if (Date.now() >= deadline) return false;
+            await win.waitForTimeout(250);
         }
-        return false;
     };
     const cliJson = join(ws.folder, 'src/Shop.Cli/started.json');
     const cli = () => { try { return JSON.parse(readFileSync(cliJson, 'utf8')); } catch { return undefined; } };
@@ -781,8 +783,10 @@ export default {
                 await L.runCommand(win, 'View: Close All Editors');
                 resetRun(ws, s);
                 await s.key('F5');
-                const asked = await s.waitFor(async () => (await L.quickItems(win)).some(i => SELECT_DEBUGGER.test(i)), 5);
-                ctx.record('f5-asks-no-select-a-debugger', !asked, JSON.stringify(await L.quickItems(win)));
+                // An expected "no": VS Code opens "Select a debugger" at once on F5 when nothing resolves; 5 s of looking at the pick as it
+                // is NOW (quickItems' default waited 15 s for a pick per look: 150 s per step, 2026-12-30)
+                const asked = await s.waitFor(async () => (await L.quickItems(win, 0)).some(i => SELECT_DEBUGGER.test(i)), 5);
+                ctx.record('f5-asks-no-select-a-debugger', !asked, JSON.stringify(await L.quickItems(win, 0)));
                 if (asked) await win.keyboard.press('Escape');
                 ctx.record('f5-starts-shop-web', await s.waitFor(() => answers(ws.url), 300));
                 ctx.record('and-not-shop-cli', !s.cli());
@@ -813,8 +817,10 @@ export default {
                 ctx.record('launch-json-starts-shop-web', await s.waitFor(async () => /Shop\.Web\.dll/.test(s.launchJson()) && !/"compounds"[\s\S]*"Startup"/.test(s.launchJson()), 20), s.launchJson());
                 resetRun(ws, s);
                 await s.key('F5');
-                const asked = await s.waitFor(async () => (await L.quickItems(win)).some(i => SELECT_DEBUGGER.test(i)), 5);
-                ctx.record('f5-asks-no-select-a-debugger', !asked, JSON.stringify(await L.quickItems(win)));
+                // An expected "no": VS Code opens "Select a debugger" at once on F5 when nothing resolves; 5 s of looking at the pick as it
+                // is NOW (quickItems' default waited 15 s for a pick per look: 150 s per step, 2026-12-30)
+                const asked = await s.waitFor(async () => (await L.quickItems(win, 0)).some(i => SELECT_DEBUGGER.test(i)), 5);
+                ctx.record('f5-asks-no-select-a-debugger', !asked, JSON.stringify(await L.quickItems(win, 0)));
                 if (asked) await win.keyboard.press('Escape');
                 ctx.record('f5-starts-shop-web', await s.waitFor(() => answers(ws.url), 300));
                 const { ended, gone } = await s.stopAll();

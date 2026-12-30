@@ -41,7 +41,9 @@ function kit(ctx) {
 /** The .NET Tools tab's frame and its controls (the open one, else opened from the palette) */
 async function toolsTab(ctx, open = true) {
     const { win, L } = ctx;
-    let manager = await L.findFrame(win, /Tool manifest:[\s\S]*Browse\s+Installed\s+Updates|no \.NET tools yet[\s\S]*Browse\s+Installed\s+Updates/, 3).catch(() => undefined);
+    // open: one look for the tab already open (else the palette opens it, no 3 s of looking first); not open: the step's own action
+    // opens it, so the tab gets its 3 s
+    let manager = await L.findFrame(win, /Tool manifest:[\s\S]*Browse\s+Installed\s+Updates|no \.NET tools yet[\s\S]*Browse\s+Installed\s+Updates/, open ? 0.5 : 3).catch(() => undefined);
     if (!manager && open) {
         await L.runCommand(win, '.NET: Manage .NET Tools...');
         manager = await L.findFrame(win, /Browse\s+Installed\s+Updates/, 30);
@@ -217,9 +219,13 @@ export default {
                         writeFileSync(settingsPath, JSON.stringify({ ...JSON.parse(original), 'workbench.colorTheme': name, 'workbench.colorCustomizations': colors ?? {} }, null, 2));
                         const workbench = win.locator('.monaco-workbench');
                         await ctx.waitFor(async () => kind.test(await workbench.getAttribute('class', { timeout: 1000 }).catch(() => '') ?? ''), 10, 250);
-                        // the webview's colours follow the theme class a moment later: until a tab's colour is the theme's (it changes with each)
-                        const before = JSON.stringify((await texts()).slice(0, 3).map(t => t.color));
-                        await ctx.waitFor(async () => JSON.stringify((await texts()).slice(0, 3).map(t => t.color)) !== before, colors ? 2 : 5, 250);
+                        // the webview follows a moment later: until its body has the theme's kind and its badge colour is the one set. Not "the
+                        // texts' colours changed": the first theme is the one already shown and the last one changes only the badge, so that wait
+                        // ran out each time (17 s, 2026-12-30)
+                        const webKind = /High Contrast/.test(name) ? 'vscode-high-contrast' : /Light/.test(name) ? 'vscode-light' : 'vscode-dark';
+                        const badge = colors?.['badge.foreground']?.toLowerCase();
+                        await ctx.waitFor(async () => await manager.evaluate(([cls, want]) => document.body.classList.contains(cls)
+                            && (!want || getComputedStyle(document.documentElement).getPropertyValue('--vscode-badge-foreground').trim().toLowerCase() === want), [webKind, badge]).catch(() => false), 10, 250);
                         const seen = [];
                         for (const tab of ['Installed', 'Browse']) {
                             await manager.getByRole('tab', { name: tab, exact: true }).click();

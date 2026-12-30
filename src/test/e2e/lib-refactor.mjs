@@ -83,7 +83,7 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
     if (line < 0) throw new Error(`${needle} is not in ${path}`);
     const column = lines[line].indexOf(needle) + offset + 1;
     const name = path.split('/').pop();
-    const activeTab = win.locator('.editor-group-container.active .tab.active .label-name').first();
+    const activeTab = win.locator('.editor-group-container.active .tab.active .label-name');
     // Until the file's tab is the active one: a Quick Open that something closed again (the Solution Explorer's location applied at
     // startup did, #67) opened no editor, and the check then pressed Ctrl+. on nothing (check-refactorings-chinese.mjs in run 50408482202)
     let opened = false;
@@ -95,15 +95,15 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
         // Enter once the file's row is the selected one (the search can take longer after a start, check-refactorings-chinese.mjs once
         // pressed Enter on no rows). Not just once a row has its name: the recently opened files are listed before the typed text is
         // searched, and Enter then opened the one at the top (Animal.cs for Dog.cs, check-refactor-use-base-type in run 50481418173)
-        const selected = win.locator('.quick-input-widget .monaco-list-row.focused .label-name').first();
-        for (let i = 0; i < 60; i++) {
-            if ((await selected.innerText({ timeout: 500 }).catch(() => '')).trim() === name) break;
-            await win.waitForTimeout(250);
-        }
+        // Both polls read what is there now (allInnerTexts does not wait): innerText with a timeout waited its 1 s on every look while
+        // no tab was active yet (11.25 and the language tours: 20-40 times a run, 2026-12-30)
+        const selected = win.locator('.quick-input-widget .monaco-list-row.focused .label-name');
+        const isNow = async locator => (await locator.allInnerTexts().catch(() => [])).some(text => text.trim() === name);
+        for (const deadline = Date.now() + 15000; Date.now() < deadline && !await isNow(selected);) await win.waitForTimeout(100);
         await win.keyboard.press('Enter');
-        for (let i = 0; i < 20 && !opened; i++) {
-            opened = (await activeTab.innerText({ timeout: 1000 }).catch(() => '')).trim() === name;
-            if (!opened) await win.waitForTimeout(250);
+        for (const deadline = Date.now() + 15000; Date.now() < deadline && !opened;) {
+            opened = await isNow(activeTab);
+            if (!opened) await win.waitForTimeout(100);
         }
         if (!opened) console.log(`      Ctrl+P did not open ${path} (attempt ${attempt + 1})`);
     }
