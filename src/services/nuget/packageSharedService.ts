@@ -11,7 +11,7 @@ const log = logger('PackageSharedService');
  */
 export class PackageSharedService {
 
-    private static readonly queue = new RequestQueue(10);
+    private static readonly queue = new RequestQueue(10, 'Package metadata');
 
     /**
      * Enrich packages with metadata using the browse API
@@ -48,7 +48,7 @@ export class PackageSharedService {
                     continue; // Retry
                 }
             }
-        })));
+        }, packageId)));
 
         // Merge basic package data with metadata
         return basicPackages.map(pkg => {
