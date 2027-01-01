@@ -632,7 +632,7 @@ export default {
                 // here the first time (its row open, its project listed and closed)
                 ctx.record('core-project-closed', rows.length === 2 && rows[0].expanded && !rows[1].expanded, json(rows));
             },
-            expect: recorded(['switches-to-core', 'core-one-project']),
+            expect: recorded(['switches-to-core', 'core-one-project', 'core-project-closed']),
         },
     ],
 };
