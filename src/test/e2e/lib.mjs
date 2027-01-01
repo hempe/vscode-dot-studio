@@ -38,6 +38,8 @@ export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActive
 export { AXE_TAGS, runAxe } from './lib/axe.mjs';
 // Terminals
 export { DOTNET_IN_TERMINAL, terminalBuffer, terminalText } from './lib/terminal.mjs';
+// Whether the .NET in use is source-built (a distribution's package): the known issues #132 and #221 are only there
+export { PLACEHOLDER_VERSION, dotnetRootOnPath, generatorsNotLoaded221, sdkInUse, sdkVersionOf, sourceBuiltFile, sourceBuiltGenerators, targetingPack, watchCrashes132 } from './lib/sdk.mjs';
 // The checks' Ctrl shortcuts spelled for macOS (Cmd there)
 export { key, mac } from './keys.mjs';
 // Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs

@@ -5,6 +5,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { appFrameworkMajor } from '../../frameworks.mjs';
+import { watchCrashes132 } from '../../lib/sdk.mjs';
 
 /**
  * The folder of the browser stand-in, first in PATH of the VS Code a chapter starts (launch.env): an `xdg-open` that records the URL
@@ -98,6 +100,15 @@ export async function stopDebugging(ctx, seconds = 30) {
 
 /** The SDK chapter 7 puts first (CHAIN_DOTNET_ROOT: Microsoft's, #132), or undefined for the machine's */
 export const chainSdk = () => process.env.CHAIN_DOTNET_ROOT || undefined;
+/**
+ * A step's knownIssue for a step that runs the app under dotnet watch (#132): only where the SDK in use (chainSdk(), else the PATH's
+ * dotnet) is a source-built SDK 11 and the app targets an older .NET (lib/sdk.mjs); with Microsoft's SDK the step counts for real
+ */
+export const WATCH_SOURCE_BUILT = {
+    on: ['linux', 'windows', 'macos'], issue: 132,
+    why: 'dotnet watch of a source-built .NET SDK 11 ends a net10.0 app at its start (Microsoft\'s SDK does not)',
+    when: () => watchCrashes132(appFrameworkMajor(), { root: chainSdk() }),
+};
 /** The environment of a program started outside VS Code: never on the desktop (no DISPLAY, no browser, no session bus), with the chapter's SDK */
 export function outsideEnv(extra = {}) {
     const env = { ...process.env, BROWSER: 'true', DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1', DBUS_SESSION_BUS_ADDRESS: 'disabled:', MSBUILDDISABLENODEREUSE: '1' };

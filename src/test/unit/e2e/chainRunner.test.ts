@@ -267,13 +267,27 @@ describe('chain runner: summary', () => {
         expect(r.none.map((x: { result: string }) => x.result)).toEqual(['fail', 'pass', 'not-run', 'not-run']);
     });
 
+    it('a step\'s knownIssue with `when` applies only where it says true (a kind of .NET, e.g. a source-built SDK, #132)', async () => {
+        const r = await run(`
+            const results = [{ step: '7.13', assertion: '7.13/run', title: 'watch', result: 'fail', seconds: 30, detail: 'no page' }];
+            const known = when => ({ on: ['linux', 'windows', 'macos'], issue: 132, why: 'source-built SDK 11', when: () => when });
+            return { yes: summary.withKnownIssue(results, known(true), 'linux'), no: summary.withKnownIssue(results, known(false), 'linux') };`);
+        expect(r.yes[0].result).toBe('xfail');
+        expect(r.yes[0].detail).toBe('#132 source-built SDK 11: no page');
+        expect(r.no[0].result).toBe('fail');
+    });
+
     it('a step\'s knownIssue is validated: systems, an issue number and why', async () => {
         const r = await run(`
             const ok = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['macos'], issue: 192, why: 'netcoredbg' },")} }]).errors;
             const bad = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['mac'], issue: '192' },")} }]).errors;
-            return { ok, bad };`);
+            const when = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['linux'], issue: 132, why: 'watch', when: () => true },")} }]).errors;
+            const badWhen = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['linux'], issue: 132, why: 'watch', when: true },")} }]).errors;
+            return { ok, bad, when, badWhen };`);
         expect(r.ok).toEqual([]);
         expect(r.bad.join(' | ')).toMatch(/knownIssue/);
+        expect(r.when).toEqual([]);
+        expect(r.badWhen.join(' | ')).toMatch(/knownIssue.when must be a function/);
     });
 
     it('writes one PASS/FAIL line per assertion and exit code 1 when any failed', async () => {

@@ -31,7 +31,7 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_CHECKPOINTS` | where checkpoint tarballs are kept (default `<tmp>/shinobi-chain-checkpoints`) |
 | `CHAIN_OUT` | where `summary.json`, failure screenshots and logs go (default a new `<tmp>/shinobi-chain-out-*`) |
 | `CHAIN_SCENARIO_DIR` | another folder with `scenario/` and `side/` (the runner's own tests of `START=`) |
-| `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
+| `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own. Without it on a source-built SDK 11, the dotnet watch steps are XFAIL #132 |
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
 | `CHAIN_SHOT_SLOW=10` | a screenshot (`slow-<step>-<n>.png` in `CHAIN_OUT`) of every wait still running after that many seconds: what the window showed while a step stood still |
 | `CHAIN_WARM=1` | prototype, not for CI: a side tour from the same fixture with the same launch options as the one before reuses its VS Code (workspace reset by git, HOME put back, window reloaded; `keep`: no reload). What it cannot reset is said (`WARM-LEAK`) |
@@ -638,6 +638,10 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
 - **A whole step that fails on a system for such a bug** (F5 under the Open VSX debugger on macOS, #192): `knownIssue: { on: ['macos'],
   issue: 192, why: '<what fails>' }` on the step. There its failures, and what did not run because the step failed, are XFAIL "#<issue>
   <why>: <detail>"; passes stay passes; the runner still resets after the step. Elsewhere it changes nothing.
+- **A bug of one kind of .NET, not of a system**: `when: () => <boolean>` on the step's `knownIssue` as well; the mark applies only where
+  it says true. The bugs of a source-built .NET SDK 11 (a Linux distribution's package) use `lib/sdk.mjs`: dotnet watch of a net10 app
+  (#132, `WATCH_SOURCE_BUILT` in `helpers/p8.mjs` on 7.13, 7.18, 7.19 and the S-dotnet-watch steps that run the app) and the language
+  server's source generators on net11 (#221, `generatorsNotLoaded221` in 3.23, 3.25 and 3.27). With Microsoft's SDK those steps count for real.
 
 ## Migrating a check: chain:status and chain:port
 
