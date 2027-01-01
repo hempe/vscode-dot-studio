@@ -69,7 +69,8 @@ let project: ReturnType<typeof makeProject>;
 
 /** The open rows of the solution, stored as for a solution shown before (a workspace that has used the tree) */
 const makeContext = (saved: NodeIdString[] = []) => {
-    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { [expansionStateKey(solutionPath)]: saved }]]);
+    // with the old key as this version keeps it: the open rows of the solution open now
+    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { [expansionStateKey(solutionPath)]: saved }], ['solutionTreeExpanded', saved]]);
     return {
         saved: () => (values.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]>)[expansionStateKey(solutionPath)],
         workspaceState: {

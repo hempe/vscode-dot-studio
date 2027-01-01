@@ -35,7 +35,10 @@ describe('moving an open solution folder keeps it and the folders in it open (.s
         const stored = new Set<NodeIdString>();
         const context = { workspaceState: {
             get: () => ({ [expansionStateKey('/ws/S.slnx')]: [...stored] }),
-            update: (_k: string, v: Record<string, NodeIdString[]>) => { stored.clear(); v[expansionStateKey('/ws/S.slnx')].forEach(id => stored.add(id)); return Promise.resolve(); },
+            update: (k: string, v: Record<string, NodeIdString[]>) => {
+                if (k === 'solutionTreeExpandedBySolution') { stored.clear(); v[expansionStateKey('/ws/S.slnx')].forEach(id => stored.add(id)); }
+                return Promise.resolve();
+            },
         } } as never;
         const docs = nodes[0].children![1];
         const libs = nodes[0].children![0].children![0];
