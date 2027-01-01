@@ -269,6 +269,8 @@ The `Startup` entry in `launch.json` uses the C# extension's `blazorwasm` debug 
 
 **Stop** ends the app, as in Visual Studio. On Linux and macOS, a standalone .NET 11 app's development server (the Gateway) outlives the debugging that Microsoft's C# extension stops; the extension stops it then, so the next F5 gets the port.
 
+When the app's debugging ends by itself (the app exits or crashes), the browser's debugging ends with it. Before, the browser stayed open and its debugger kept saying "Browser connection failed, will retry" until you stopped it.
+
 **With the Open VSX C# extension** (`muhammad-sammy.csharp`), the extension sets `csharp.wasm.debug.useVSDbg` to `false` in the workspace settings when you make a Blazor WebAssembly app the startup project and the setting has no value yet. With `false` it uses the app's debugging proxy (`/_framework/debug/ws-proxy`), and breakpoints hit.
 
 That C# extension has no Microsoft debugger (vsdbg), which its default way of debugging WebAssembly in .NET 9 and later needs. With the default, the app did not start.
