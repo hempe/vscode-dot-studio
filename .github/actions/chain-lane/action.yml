@@ -116,6 +116,8 @@ runs:
         CHAPTERS: ${{ inputs.chapters }}
         PW_BUDGET: ${{ inputs.budget }}
         PW_LOG: ${{ inputs.log }}
+        # a RESOURCES line a minute (free memory and disk, the biggest and busiest processes: run-check.mjs, resources.mjs)
+        PW_RESOURCES: 60
         LANE: ${{ inputs.name }}
       run: |
         mkdir -p "$CHAIN_OUT" "$CHAIN_CHECKPOINTS"

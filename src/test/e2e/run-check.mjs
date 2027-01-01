@@ -17,6 +17,7 @@ import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { logResources } from './resources.mjs';
 
 const file = process.argv[2] ?? 'spike.mjs';
 const name = basename(file);
@@ -27,6 +28,11 @@ const started = Date.now();
 
 const runId = randomUUID();
 const child = spawn(process.execPath, [file, ...process.argv.slice(3)], { stdio: ['inherit', 'pipe', 'pipe', 'ipc'], env: { ...process.env, SHINOBI_CHECK_RUN: runId } });
+
+// PW_RESOURCES=<seconds>: a RESOURCES line (free memory and disk, the processes with the most memory and CPU) that often, from here: it
+// still comes when the check itself hangs (resources.mjs; the chain's CI lanes set 60)
+const resourceSeconds = Number(process.env.PW_RESOURCES || 0);
+const stopResources = resourceSeconds > 0 ? logResources(line => console.log(line), resourceSeconds * 1000, { started }) : () => {};
 
 /** The work folders the check announced ({ type: 'work-folder', path }), only folders below the temp folder (never the checkout or home) */
 const workFolders = new Set();
@@ -199,6 +205,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 }
 
 const { code, signal } = await exited;
+stopResources();
 if (!overBudget) {
     clearTimeout(timer);
     process.exit(code ?? (signal ? 1 : 0));
