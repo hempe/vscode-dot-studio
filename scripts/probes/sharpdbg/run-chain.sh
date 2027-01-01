@@ -4,6 +4,8 @@ R=/home/hempe/.cache/shinobi-agents/sharpdbg
 label=$1; chapters=$2; adapter=${3:-netcoredbg}; shift 3
 case $adapter in
   sharpdbg) export PW_DEBUG_ADAPTER='["/usr/bin/dotnet","'$R'/bin/sharpdbg/SharpDbg.Cli.dll","--interpreter=vscode"]' ;;
+  sharpdbg-log) export PW_DEBUG_ADAPTER='["/usr/bin/dotnet","'$R'/bin/sharpdbg/SharpDbg.Cli.dll","--interpreter=vscode","--engineLogging='$R'/logs/sharpdbg-engine-'$label'.log"]' ;;
+  sharpdbg-fix) export PW_DEBUG_ADAPTER='["/usr/bin/dotnet","'$R'/bin/sharpdbg-fix/SharpDbg.Cli.dll","--interpreter=vscode","--engineLogging='$R'/logs/sharpdbg-engine-'$label'.log"]' ;;
   clrdbg) export PW_DEBUG_ADAPTER='["/usr/bin/dotnet","'$R'/bin/clrdbg-patched/clrdbg.dll"]' ;;
   *) unset PW_DEBUG_ADAPTER ;;
 esac

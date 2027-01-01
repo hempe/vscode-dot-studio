@@ -1,0 +1,90 @@
+From 8bbebe67a375bec1e0cbf1f12e89a1a9baa7568e Mon Sep 17 00:00:00 2001
+From: probe <probe@localhost>
+Date: Fri, 1 Jan 2027 19:57:08 +0100
+Subject: [PATCH] Send terminated after a terminate request
+
+Terminate ends the debugger's session (Dispose unsubscribes from the runtime's callbacks and drops queued events), so the
+debuggee's ExitProcess was never reported and no 'terminated' event followed a 'terminate' request. VS Code's Stop sends
+terminate first (supportsTerminateRequest) and keeps the session until 'terminated' arrives; only a second Stop disconnects.
+A Debug Test run that ends its session with one vscode.debug.stopDebugging call stayed attached forever.
+Send 'terminated' once the terminate response is out. Test: TerminateTests.Terminate_RunningDebuggee_SendsTerminatedEvent.
+---
+ src/SharpDbg.Application/DebugAdapter.cs   |  7 +++--
+ tests/SharpDbg.Cli.Tests/TerminateTests.cs | 36 ++++++++++++++++++++++
+ 2 files changed, 41 insertions(+), 2 deletions(-)
+ create mode 100644 tests/SharpDbg.Cli.Tests/TerminateTests.cs
+
+diff --git a/src/SharpDbg.Application/DebugAdapter.cs b/src/SharpDbg.Application/DebugAdapter.cs
+index 2422f5c..bdcc4cc 100644
+--- a/src/SharpDbg.Application/DebugAdapter.cs
++++ b/src/SharpDbg.Application/DebugAdapter.cs
+@@ -111,7 +111,7 @@ public class DebugAdapter : IDapRequestHandler
+ 		GotoTargetsArguments args => Respond(args, HandleGotoTargetsAsync),
+ 		GotoArguments args => Respond(args, a => HandleGotoAsync(a, context)),
+ 		DisconnectArguments args => Respond(args, a => HandleDisconnectAsync(a, context)),
+-		TerminateArguments args => Respond(args, HandleTerminateAsync),
++		TerminateArguments args => Respond(args, a => HandleTerminateAsync(a, context)),
+ 		ExceptionInfoArguments args => Respond(args, HandleExceptionInfoAsync),
+ 		VsCustomMessageArguments args => Respond(args, HandleVsCustomMessage),
+ 		_ => NotSupported(request),
+@@ -846,11 +846,14 @@ public class DebugAdapter : IDapRequestHandler
+ 		return result;
+ 	}
+ 
+-	private ValueTask<DapResult<TerminateResponse>> HandleTerminateAsync(TerminateArguments arguments)
++	private ValueTask<DapResult<TerminateResponse>> HandleTerminateAsync(TerminateArguments arguments, DapRequestContext context)
+ 	{
+ 		return RunLocked<TerminateResponse>("Failed to terminate", () =>
+ 		{
+ 			_debugger.Terminate();
++			// Terminate ends the debugger's session, so the debuggee's exit is no longer reported. The client keeps the session until it
++			// gets 'terminated' (VS Code's first Stop sends terminate, only a second one disconnect): send it once the response is out
++			context.OnResponseSent(() => Connection.SendEvent(new TerminatedEvent()));
+ 			return new TerminateResponse();
+ 		});
+ 	}
+diff --git a/tests/SharpDbg.Cli.Tests/TerminateTests.cs b/tests/SharpDbg.Cli.Tests/TerminateTests.cs
+new file mode 100644
+index 0000000..8fe4e32
+--- /dev/null
++++ b/tests/SharpDbg.Cli.Tests/TerminateTests.cs
+@@ -0,0 +1,36 @@
++using AwesomeAssertions;
++using SharpDbg.Cli.Tests.Helpers;
++using SharpDbg.DapProtocol;
++
++namespace SharpDbg.Cli.Tests;
++
++public class TerminateTests(ITestOutputHelper testOutputHelper)
++{
++	// A client ends the session when it gets 'terminated': VS Code's Stop sends terminate first and waits for it
++	[Fact]
++	public async Task Terminate_RunningDebuggee_SendsTerminatedEvent()
++	{
++		var (host, adapter) = TestHelper.GetLaunchDebugProtocolHostInProc(testOutputHelper);
++		using var _ = adapter;
++		using var __ = host;
++		var program = Path.JoinFromGitRoot("artifacts", "bin", "DebuggableConsoleApp", "debug", "DebuggableConsoleApp.dll");
++		var gotoFile = Path.JoinFromGitRoot("tests", "DebuggableConsoleApp", "GotoClass.cs");
++
++		await host
++			.WithInitializeRequest()
++			.WithLaunchRequest(program, stopAtEntry: false, justMyCode: true)
++			.WaitForInitializedEvent();
++		host
++			.WithBreakpointsRequest([8], gotoFile)
++			.WithConfigurationDoneRequest();
++		var stop = await host.WaitForStoppedEvent();
++		host
++			.WithClearBreakpointsRequest(gotoFile)
++			.WithContinueRequest(stop.ThreadId!.Value);
++
++		host.SendRequestSync(new TerminateArguments());
++
++		var terminated = await host.WaitForEvent<TerminatedEvent>(timeout: TimeSpan.FromSeconds(10));
++		terminated.Should().NotBeNull();
++	}
++}
+-- 
+2.56.1
+

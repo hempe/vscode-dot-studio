@@ -4,6 +4,7 @@
 // Work folder layout (made by setup.sh): bin/netcoredbg, bin/sharpdbg, clrdbg/, work/Probe, work/Contoso, work/BlazorSrv.
 // Prints one line per finding and writes <root>/results/<adapter>-<tfm>.json.
 import { spawn, execFileSync } from 'node:child_process';
+import { createServer } from 'node:net';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -419,6 +420,84 @@ await scenario('console-vscode', async set => {
     for (const pid of app) try { process.kill(Number(pid), 'SIGKILL'); } catch { /* gone */ }
     try { d.terminalShell?.kill('SIGKILL'); } catch { /* gone */ }
     return d;
+});
+
+await scenario('mtp', async set => {
+    // Debug Test of a Microsoft.Testing.Platform project (xunit v3) as our extension starts it: a launch of the test dll. Console mode
+    // here (no --server): one test, a breakpoint in it, Continue; the session must end when the tests are done
+    const dir = join(ROOT, 'work/Contoso/tests/Shop.Core.Tests');
+    const file = join(dir, 'Orders/OrderTests.cs');
+    const line = Number(execFileSync('grep', ['-n', 'var order = new Order();', file], { encoding: 'utf8' }).split(':')[0]);
+    const d = set(await start({ launch: base({ program: join(dir, 'bin/Debug/net10.0/Shop.Core.Tests.dll'), cwd: dir, args: ['-method', '*SumsTheLines'], env: { TESTINGPLATFORM_TELEMETRY_OPTOUT: '1' } }), file, breakpoints: [{ line }] }));
+    const s = await d.stopped(60000);
+    const f = s && (await d.frames(s.body.threadId))[0];
+    const t = Date.now();
+    if (s) await d.req('continue', { threadId: s.body.threadId });
+    const end = await d.event(e => e.event === 'terminated', 60000);
+    const exited = d.events.find(e => e.event === 'exited') ?? (end ? 'before terminated' : undefined);
+    record('mtp.debugTest (console mode)', f?.line === line && end ? 'works' : 'no', `stop at ${f?.line ?? 'none'} (bp ${line}); terminated ${end ? `after ${Date.now() - t} ms` : 'NOT within 60 s'}; exited event ${JSON.stringify(exited)?.slice(0, 80)}; output: ${JSON.stringify(d.output.split('\n').filter(l => /passed|failed|Test run/i.test(l)).slice(-2))}`);
+    return d;
+});
+
+await scenario('mtp-server', async set => {
+    // Debug Test as our extension runs it (src/services/testing/testingPlatformClient.ts): the test app in server mode connects to us
+    // (--server --client-host --client-port), we send initialize and testing/runTests, it stops at the breakpoint, Continue, the run
+    // answers, we send exit: the app ends and the debug session must end with it
+    const dir = join(ROOT, 'work/Contoso/tests/Shop.Core.Tests');
+    const file = join(dir, 'Orders/OrderTests.cs');
+    const line = Number(execFileSync('grep', ['-n', 'var order = new Order();', file], { encoding: 'utf8' }).split(':')[0]);
+    let socket, buf = Buffer.alloc(0), id = 0;
+    const pendingRpc = new Map();
+    const server = createServer(s => {
+        socket = s;
+        s.on('data', chunk => {
+            buf = Buffer.concat([buf, chunk]);
+            for (;;) {
+                const h = buf.indexOf('\r\n\r\n'); if (h < 0) break;
+                const len = Number(/Content-Length: (\d+)/i.exec(buf.slice(0, h).toString())[1]); if (buf.length < h + 4 + len) break;
+                const m = JSON.parse(buf.slice(h + 4, h + 4 + len).toString()); buf = buf.slice(h + 4 + len);
+                if (m.method === undefined && pendingRpc.has(m.id)) { pendingRpc.get(m.id)(m); pendingRpc.delete(m.id); }
+                else if (m.method !== undefined && m.id !== undefined) rpcSend({ id: m.id, result: null });
+            }
+        });
+    });
+    const rpcSend = m => { const b = Buffer.from(JSON.stringify({ jsonrpc: '2.0', ...m })); socket.write(Buffer.concat([Buffer.from(`Content-Length: ${b.length}\r\n\r\n`), b])); };
+    const rpc = (method, params) => new Promise(r => { const i = ++id; pendingRpc.set(i, r); rpcSend({ id: i, method, params }); });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const port = server.address().port;
+    const d = set(await start({ launch: base({ program: join(dir, 'bin/Debug/net10.0/Shop.Core.Tests.dll'), cwd: dir, args: ['--server', '--client-host', '127.0.0.1', '--client-port', String(port)], env: { TESTINGPLATFORM_TELEMETRY_OPTOUT: '1' } }), file, breakpoints: [{ line }] }));
+    for (let k = 0; k < 120 && !socket; k++) await new Promise(r => setTimeout(r, 250));
+    if (!socket) { record('mtp.debugTest (server mode)', 'no', 'the test app never connected'); server.close(); return d; }
+    await rpc('initialize', { processId: process.pid, clientInfo: { name: 'probe', version: '1' }, capabilities: { testing: { debuggerProvider: false } } });
+    const run = rpc('testing/runTests', { runId: crypto.randomUUID() });
+    const s = await d.stopped(60000);
+    const f = s && (await d.frames(s.body.threadId))[0];
+    if (s) await d.req('continue', { threadId: s.body.threadId });
+    const ran = await Promise.race([run.then(() => true), new Promise(r => setTimeout(() => r(false), 30000))]);
+    const t = Date.now();
+    rpcSend({ method: 'exit', params: {} });
+    const end = await d.event(e => e.event === 'terminated', 30000);
+    const exited = d.events.find(e => e.event === 'exited');
+    let alive = '';
+    try { alive = execFileSync('pgrep', ['-f', 'Shop.Core.Tests.dll --server'], { encoding: 'utf8' }).trim(); } catch { /* none */ }
+    record('mtp.debugTest (server mode)', f?.line === line && ran && end ? 'works' : 'no', `stop at ${f?.line ?? 'none'} (bp ${line}); run answered ${ran}; after exit: terminated ${end ? `after ${Date.now() - t} ms` : 'NOT within 30 s'}, exited ${JSON.stringify(exited?.body ?? null)}, test app still running: ${alive || 'no'}`);
+    server.close(); socket.destroy();
+    return d;
+});
+
+await scenario('terminate', async set => {
+    // VS Code's first Stop (and our test runner's end of a Debug Test, vscode.debug.stopDebugging) sends `terminate` when the adapter
+    // announces supportsTerminateRequest, and keeps the session until the adapter sends `terminated` (a second Stop sends disconnect)
+    for (const [label, args, settle] of [['running app', ['wait'], 1500], ['app already exiting', [], 0]]) {
+        const d = set(await start({ launch: base({ args }), breakpoints: [] }));
+        if (settle) await new Promise(r => setTimeout(r, settle));
+        const t = Date.now();
+        const r = await d.req('terminate', {}, 10000);
+        const end = await d.event(e => e.event === 'terminated', 10000);
+        record(`terminate (${label})`, end ? 'works' : 'no', `terminate answered ${r.success} ${r.message ?? ''}; terminated event ${end ? `after ${Date.now() - t} ms` : 'NOT within 10 s'}`);
+        await d.end();
+    }
+    return undefined;
 });
 
 await scenario('console', async set => {
