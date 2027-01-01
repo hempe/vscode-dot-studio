@@ -19,7 +19,7 @@
 // - without .vscode: the profile only, F5 builds once and starts both; a launch.json as 0.1.1 wrote it; Single in Configure Startup
 //   Projects: "F5 starts Shop.Web ..."; the profile picked and its file deleted: the message names Shop.Web and F5 starts it
 import { execSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { recorded } from '../steps-lib.mjs';
@@ -278,6 +278,13 @@ async function start(ws) {
             startup: await text(win.locator('.statusbar-item[id$="shinobi.startupProject"]')),
             terminal: (await L.terminalText(win).catch(() => '')).slice(-600),
             builds: builds(),
+            launchJson: launchJson().replace(/\s+/g, ' ').slice(0, 1500),
+            startupPreBuild: (() => { try { return JSON.stringify(JSON.parse(readFileSync(join(ws.folder, '.vscode/tasks.json'), 'utf8')).tasks?.filter(task => /^StartupPreBuild/.test(task.label)).map(task => task.args)); } catch (error) { return String(error); } })(),
+            // every started.json below the workspace (a Shop.Cli that ran in another folder), and the Shop.Cli processes with their folder
+            startedFiles: execSync(`find '${ws.folder}' -name started.json -not -path '*/node_modules/*' 2>/dev/null || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean),
+            processes: execSync("pgrep -af 'Shop\\.Cli' || true", { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
+                .map(line => { const pid = line.split(' ')[0]; try { return `${line.slice(0, 160)} (in ${readlinkSync(`/proc/${pid}/cwd`)})`; } catch { return line.slice(0, 160); } }),
+            logs: (() => { const to = join(process.env.PW_SHOTS ?? L.tempRoot, `startup-profiles-${label}-logs`); try { cpSync(join(ws.work, 'profile', 'logs'), to, { recursive: true }); return to; } catch (error) { return String(error); } })(),
             shot,
         });
     };
