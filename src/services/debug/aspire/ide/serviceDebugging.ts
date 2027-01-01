@@ -250,12 +250,15 @@ function register(): void {
     for (const type of SERVICE_SESSION_TYPES) {
         vscode.debug.registerDebugAdapterTrackerFactory(type, { createDebugAdapterTracker: session => new Tracker(session) });
     }
+    const describe = (session: vscode.DebugSession) =>
+        `${session.id} "${session.name}" ${session.type} run=${session.configuration[SERVICE_RUN_KEY]} endpoint=${session.configuration[APPHOST_ENDPOINT_KEY]} parent=${session.parentSession?.id}`;
     vscode.debug.onDidStartDebugSession(session => {
         const runId = session.configuration[SERVICE_RUN_KEY];
         const appHost = appHostOf(session);
         if (!appHost) {
             return;
         }
+        log.info(`Session started: ${describe(session)}`);
         if (typeof runId === 'string') {
             const run = appHost.runs.get(runId);
             if (run) {
@@ -268,6 +271,9 @@ function register(): void {
     });
     vscode.debug.onDidTerminateDebugSession(session => {
         const appHost = appHostOf(session);
+        if (appHost) {
+            log.info(`Session ended: ${describe(session)}; the AppHost's is ${appHost.session?.id}`);
+        }
         if (!appHost || session.configuration[SERVICE_RUN_KEY] || appHost.session?.id !== session.id) {
             return;
         }

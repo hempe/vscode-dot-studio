@@ -4,7 +4,9 @@
 // (SOLUTION and ASPIRE_CLI, when set, name a starter folder and the folder of an `aspire` command instead). Variants (VARIANT):
 //   open-vsx   (default, the one CI runs) the Open VSX C# extension (muhammad-sammy.csharp, csharp: 'open-vsx'): Set as Startup Project writes
 //              a coreclr "Startup" whose serverReadyAction waits for the dashboard's login URL; F5 stops at a breakpoint in AppHost.cs and
-//              the browser gets the dashboard with its token (not the first "Now listening on"); Stop ends everything; Ctrl+F5 the same
+//              the browser gets the dashboard with its token (not the first "Now listening on"); the services run in debug sessions of
+//              their own (our IDE session endpoint, src/services/debug/aspire/ide) and F5 stops at a breakpoint in ApiService; Stop ends
+//              everything; Ctrl+F5 the same, the services without the debugger
 //   ms-aspire  Microsoft's VS Code (CODE_EXECUTABLE) with Microsoft's C# extension and Microsoft's Aspire extension (from EXT_DIR):
 //              "Startup" is the Aspire extension's `aspire` configuration; F5 stops in AppHost.cs and in ApiService (a service the AppHost
 //              starts), the dashboard opens with its token; Stop ends everything. Local only (CI does not install the Aspire extension)
@@ -437,11 +439,21 @@ try {
             let state;
             const stopped = await waitFor(async () => { state = await pausedState(); return state.paused; }, 30);
             console.log(`      after GET /weatherforecast: ${JSON.stringify(state)}`);
-            if (withAspireExtension) {
-                check('the debugger stops at the breakpoint in ApiService (a service the AppHost starts)', stopped && state.file === 'Program.cs', JSON.stringify(state));
-            } else {
-                // Documented: with a coreclr launch the services run without a debugger
-                check('as documented, the services run without the debugger (coreclr launch)', !stopped, JSON.stringify(state));
+            // Microsoft's Aspire extension, or our IDE session endpoint with the coreclr launch (the services start in debug sessions of their own)
+            check('the debugger stops at the breakpoint in ApiService (a service the AppHost starts)', stopped && state.file === 'Program.cs', JSON.stringify(state));
+            if (!withAspireExtension) {
+                // As in Visual Studio, each service is a session of its own: the Call Stack lists ApiService's and Web's beside the AppHost's
+                await showRunAndDebug();
+                const sessions = await texts(win.locator('.debug-call-stack .monaco-list-row .session'));
+                console.log(`      Call Stack sessions: ${JSON.stringify(sessions)}`);
+                check('the Call Stack has a session for each service (AspireShop.ApiService, AspireShop.Web)',
+                    ['AspireShop.ApiService', 'AspireShop.Web'].every(name => sessions.some(session => session.includes(name))), JSON.stringify(sessions));
+                if (!windows) {
+                    const api = named(processes(), 'AspireShop.ApiService')[0];
+                    const parent = api ? execSync(`ps -o args= -p $(ps -o ppid= -p ${api.pid})`, { encoding: 'utf8', timeout: 30000 }).trim() : '';
+                    console.log(`      ApiService's parent: ${parent.slice(0, 200)}`);
+                    check('ApiService was started by the debugger (netcoredbg), not by DCP', /netcoredbg/i.test(parent), parent);
+                }
             }
             if (stopped) await win.keyboard.press('F5');
             console.log(`      GET /weatherforecast -> ${await pending}`);
