@@ -9,13 +9,22 @@ import { NodeType, ProjectNode } from '../../types';
 import { Project } from '../../core/Project';
 import { NodeIdString } from '../../types/nodeId';
 import { contributedChildren } from './treeNodeContributors';
+import { pathKey } from '../project/items/projectItems';
 
 const log = logger('SolutionExpansionService');
 
-/** The open rows of the tree, by node id (workspace state) */
-const EXPANDED_KEY = 'solutionTreeExpanded';
-/** The solutions this workspace has shown, by node id: one not in it opens expanded, as in Visual Studio */
-const SHOWN_KEY = 'solutionTreeShown';
+/**
+ * The open rows of the tree per solution, as Visual Studio keeps them in each solution's .suo: solution file (or the solution filter
+ * that was opened) → node ids (workspace state)
+ */
+const EXPANDED_BY_SOLUTION_KEY = 'solutionTreeExpandedBySolution';
+/** Before 2.0: one set of open rows for every solution of the workspace (moved to the solution open when it is first read) */
+const LEGACY_EXPANDED_KEY = 'solutionTreeExpanded';
+/** Before 2.0: the solutions this workspace had shown, by node id (read once, with the set above) */
+const LEGACY_SHOWN_KEY = 'solutionTreeShown';
+
+/** The key of a solution or filter file in the stored map: case does not count where the file system ignores it */
+const solutionKey = (file: string) => pathKey(path.normalize(file));
 
 /** What the expansion state needs of the extension context */
 type StateContext = Pick<vscode.ExtensionContext, 'workspaceState'>;
@@ -527,17 +536,62 @@ export class SolutionExpansionService {
     }
 
     /**
-     * Saves expansion state to workspace storage
+     * The file the open rows are remembered for: the solution filter when one is open (Visual Studio keeps a filter's user options
+     * apart from its solution's), else the solution file. Undefined without an open solution.
      */
+    private static _stateFile(): { file: string; solutionPath: string } | undefined {
+        const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+        if (!solutionPath) {
+            return undefined;
+        }
+        return { file: UnloadedProjects.activeFilter(solutionPath)?.filterPath ?? solutionPath, solutionPath };
+    }
+
+    private static _all(state: vscode.Memento): Record<string, NodeIdString[]> {
+        return state.get<Record<string, NodeIdString[]>>(EXPANDED_BY_SOLUTION_KEY) ?? {};
+    }
+
+    /** Saves the open rows of the open solution (or filter) */
     static saveExpansionState(expandedNodes: Set<NodeIdString>, context: StateContext): void {
-        void context.workspaceState.update(EXPANDED_KEY, Array.from(expandedNodes));
+        const target = this._stateFile();
+        if (!target) {
+            return;
+        }
+        const all = this._all(context.workspaceState);
+        void context.workspaceState.update(EXPANDED_BY_SOLUTION_KEY, { ...all, [solutionKey(target.file)]: Array.from(expandedNodes) });
     }
 
     /**
-     * Gets expansion state from workspace storage
+     * The open rows of the open solution (or filter). One not shown before opens expanded, as in Visual Studio: its row open with
+     * its projects and solution folders listed, those closed; that is remembered at once, so a solution row closed on purpose stays
+     * closed. A workspace from before 2.0 (one set for all solutions) gives its set to the solution open when it is first read.
      */
     static getExpansionState(context: StateContext): Set<NodeIdString> {
-        return new Set<NodeIdString>(context.workspaceState.get<NodeIdString[]>(EXPANDED_KEY, []) ?? []);
+        const target = this._stateFile();
+        if (!target) {
+            return new Set();
+        }
+        const state = context.workspaceState;
+        const all = this._all(state);
+        const stored = all[solutionKey(target.file)];
+        if (stored) {
+            return new Set(stored);
+        }
+        const solutionId = NodeIdService.generateSolutionId(target.solutionPath);
+        const legacy = state.get<NodeIdString[]>(LEGACY_EXPANDED_KEY);
+        const legacyShown = state.get<NodeIdString[]>(LEGACY_SHOWN_KEY);
+        const expanded = new Set<NodeIdString>(legacy ?? []);
+        // Shown before: recorded as such, or (a version that did not record them) open rows remembered
+        const shown = legacyShown ? legacyShown.includes(solutionId) : expanded.size > 0;
+        if (!shown) {
+            expanded.add(solutionId);
+        }
+        void state.update(EXPANDED_BY_SOLUTION_KEY, { ...all, [solutionKey(target.file)]: [...expanded] });
+        if (legacy !== undefined || legacyShown !== undefined) {
+            void state.update(LEGACY_EXPANDED_KEY, undefined);
+            void state.update(LEGACY_SHOWN_KEY, undefined);
+        }
+        return expanded;
     }
 
     /** The workspace state, for what runs without the extension context (a renamed solution) */
@@ -548,36 +602,9 @@ export class SolutionExpansionService {
     }
 
     /**
-     * Visual Studio shows a solution opened for the first time expanded: its row open with its projects and solution folders listed,
-     * those closed. The solutions this workspace has shown are remembered, so a solution row closed on purpose stays closed.
-     * A workspace from a version that did not remember them (open rows but no record) counts the solution as shown: its rows stay as they were.
+     * A renamed solution file keeps its open rows: they move to the new file, and its solution row (whose node id changes with its
+     * path) stays open or closed as it was, also in the sets of its filters
      */
-    private static _openNewSolutions(treeData: ProjectNode[], expanded: Set<NodeIdString>, context: StateContext): void {
-        const recorded = context.workspaceState.get<NodeIdString[]>(SHOWN_KEY);
-        const shown = new Set<NodeIdString>(recorded ?? []);
-        let opened = false;
-        let added = false;
-        for (const node of treeData) {
-            if (node.type !== 'solution' || shown.has(node.nodeId)) {
-                continue;
-            }
-            shown.add(node.nodeId);
-            added = true;
-            if (recorded === undefined && expanded.size > 0) {
-                continue;
-            }
-            expanded.add(node.nodeId);
-            opened = true;
-        }
-        if (opened) {
-            this.saveExpansionState(expanded, context);
-        }
-        if (added) {
-            void context.workspaceState.update(SHOWN_KEY, [...shown]);
-        }
-    }
-
-    /** A renamed solution file keeps its solution row as it was (its node id changes with its path) */
     static async solutionRenamed(oldPath: string, newPath: string): Promise<void> {
         const state = this._state;
         if (!state) {
@@ -585,15 +612,17 @@ export class SolutionExpansionService {
         }
         const oldId = NodeIdService.generateSolutionId(oldPath);
         const newId = NodeIdService.generateSolutionId(newPath);
-        const recorded = state.get<NodeIdString[]>(SHOWN_KEY);
-        if (recorded?.includes(oldId)) {
-            await state.update(SHOWN_KEY, [...recorded.filter(id => id !== oldId), newId]);
+        const all: Record<string, NodeIdString[]> = {};
+        for (const [file, ids] of Object.entries(this._all(state))) {
+            all[file] = ids.map(id => id === oldId ? newId : id);
         }
-        const expanded = this.getExpansionState({ workspaceState: state });
-        if (expanded.delete(oldId)) {
-            expanded.add(newId);
-            await state.update(EXPANDED_KEY, [...expanded]);
+        const oldKey = solutionKey(oldPath);
+        const newKey = solutionKey(newPath);
+        if (oldKey !== newKey && all[oldKey]) {
+            all[newKey] = all[oldKey];
+            delete all[oldKey];
         }
+        await state.update(EXPANDED_BY_SOLUTION_KEY, all);
     }
 
     /**
@@ -618,7 +647,6 @@ export class SolutionExpansionService {
 
             // Get saved expansion paths from workspace state
             const expansionPaths = this.getExpansionState(context);
-            this._openNewSolutions(treeData, expansionPaths, context);
 
             if (!expansionPaths || expansionPaths.size === 0) {
                 return;

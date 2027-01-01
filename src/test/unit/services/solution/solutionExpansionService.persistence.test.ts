@@ -5,6 +5,7 @@ import { NodeIdService } from '../../../../services/solution/nodeIdService';
 
 // Mock vscode and context
 vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/workspace/S.sln', getProject: () => undefined }) } }));
 
 describe('SolutionExpansionService Dependencies Persistence Fix', () => {
 
@@ -15,8 +16,8 @@ describe('SolutionExpansionService Dependencies Persistence Fix', () => {
             const saved: string[][] = [];
             const context = {
                 workspaceState: {
-                    get: (key: string, fallback?: unknown) => key === 'solutionTreeExpanded' ? [projectId, temporaryId] : fallback,
-                    update: (key: string, value: string[]) => { if (key === 'solutionTreeExpanded') { saved.push(value); } return Promise.resolve(); },
+                    get: (key: string, fallback?: unknown) => key === 'solutionTreeExpandedBySolution' ? { '/workspace/S.sln': [projectId, temporaryId] } : fallback,
+                    update: (key: string, value: Record<string, string[]>) => { if (key === 'solutionTreeExpandedBySolution') { saved.push(value['/workspace/S.sln']); } return Promise.resolve(); },
                 },
             } as any;
             const tree: ProjectNode[] = [{ type: 'solution', name: 'S', nodeId: NodeIdService.generateSolutionId('/workspace/S.sln'), expanded: true,
@@ -71,7 +72,7 @@ describe('SolutionExpansionService Dependencies Persistence Fix', () => {
             await SolutionExpansionService.restoreExpansionStates(incompleteTreeData, mockContext);
 
             // Verify that expansion state was read from workspace
-            expect(mockContext.workspaceState.get).toHaveBeenCalledWith('solutionTreeExpanded', []);
+            expect(mockContext.workspaceState.get).toHaveBeenCalledWith('solutionTreeExpandedBySolution');
 
             // The key test: The method should not throw errors and should complete successfully
             // even when trying to restore expansion state for nodes that don't exist yet

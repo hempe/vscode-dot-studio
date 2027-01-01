@@ -4920,7 +4920,7 @@ Each starts in a folder of its own (not this one).
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
 - **S-tree-port.28** Open in Solution Explorer on Core.slnx in VS Code's Explorer switches the tree to it
   - Do: Add `Core.slnx` with Shop.Core; in the Explorer right-click **Core.slnx** > **Open in Solution Explorer**.
-  - Expect: The tree shows Core with its one project.
+  - Expect: The tree shows Core with its one project, closed (the rows open in Contoso stay Contoso's).
   - docs: [solution-explorer.md](../../../docs/solution-explorer.md)
 
 ### Solution Explorer review fixes: tracking, hover, names, references, Delete (S-tree-review)

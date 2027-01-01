@@ -7,7 +7,7 @@ const mockGrpcChildren = vi.fn();
 const mockGetActiveSolution = vi.fn();
 const mockIsUnloaded = vi.fn();
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockGetActiveSolution() } }));
-vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockIsUnloaded(...args) } }));
+vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockIsUnloaded(...args), activeFilter: () => undefined } }));
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,11 +67,11 @@ const makeProject = () => {
 
 let project: ReturnType<typeof makeProject>;
 
-/** The open rows under their key; the solutions shown before (a second key) count as shown, as in a workspace that has used the tree */
+/** The open rows of the solution, stored as for a solution shown before (a workspace that has used the tree) */
 const makeContext = (saved: NodeIdString[] = []) => {
-    const values = new Map<string, unknown>([['solutionTreeExpanded', saved], ['solutionTreeShown', [ids.solution]]]);
+    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { [solutionPath]: saved }]]);
     return {
-        saved: () => values.get('solutionTreeExpanded') as NodeIdString[],
+        saved: () => (values.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]>)[solutionPath],
         workspaceState: {
             get: (key: string, fallback: unknown) => values.has(key) ? values.get(key) : fallback,
             update: vi.fn((key: string, value: unknown) => { values.set(key, value); return Promise.resolve(); }),
@@ -388,7 +388,8 @@ describe('restoring the open nodes after a reload', () => {
         mockGetActiveSolution.mockReturnValue(undefined);
         const nodes = tree();
         await SolutionExpansionService.restoreExpansionStates(nodes, makeContext([ids.project]) as never);
-        expect(find(nodes, ids.project)?.expanded).toBe(true);
+        // The open rows are the solution's: without one there are none to restore
+        expect(find(nodes, ids.project)?.expanded).toBeFalsy();
         expect(project.getRootChildren).not.toHaveBeenCalled();
     });
 });
