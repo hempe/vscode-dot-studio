@@ -61,3 +61,6 @@ docs/superpowers/
 # Throwaway Playwright probes (kept locally to rerun an investigation)
 src/test/e2e/*.tmp.mjs
 
+
+# node compile cache written under a literal "undefined\temp" when TEMP is unset (a test faking win32 on Linux)
+undefined*/
