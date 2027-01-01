@@ -3,7 +3,7 @@
 // The open rows are remembered per solution (Visual Studio's .suo): another solution in the same workspace has its own.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { NodeIdString } from '../../../../types/nodeId';
 import { ProjectNode } from '../../../../types';
@@ -58,7 +58,7 @@ beforeEach(() => {
 
 /** The open rows stored for a solution or filter file */
 const storedFor = (state: ReturnType<typeof memento>, file: string) =>
-    (state.store.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]> | undefined)?.[file];
+    (state.store.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]> | undefined)?.[expansionStateKey(file)];
 
 describe('a solution shown for the first time', () => {
 
@@ -218,15 +218,14 @@ describe('the open rows of each solution', () => {
 });
 
 describe('a workspace from before 2.0 (one set of open rows for all its solutions)', () => {
-    it('gives its open rows to the solution open when it is first read, and drops the old keys', async () => {
+    it('gives its open rows to the solution open when it is first read, and keeps the old key (an older version reads it)', async () => {
         const state = memento({ solutionTreeExpanded: [solutionId, projectId], solutionTreeShown: [solutionId] });
         const nodes = tree();
         await SolutionExpansionService.restoreExpansionStates(nodes, contextOf(state));
         expect(nodes[0].expanded).toBe(true);
         expect(nodes[0].children!.map(n => !!n.expanded)).toEqual([false, true]);
         expect(storedFor(state, solutionPath)).toEqual([solutionId, projectId]);
-        expect(state.store.get('solutionTreeExpanded')).toBeUndefined();
-        expect(state.store.get('solutionTreeShown')).toBeUndefined();
+        expect(state.store.get('solutionTreeExpanded')).toEqual([solutionId, projectId]);
     });
 
     it('a solution row closed on purpose stays closed', async () => {
@@ -253,5 +252,50 @@ describe('a workspace from before 2.0 (one set of open rows for all its solution
         await SolutionExpansionService.restoreExpansionStates(nodes, contextOf(state));
         expect(nodes[0].expanded).toBe(true);
         expect(nodes[0].children!.map(n => !!n.expanded)).toEqual([false, false]);
+    });
+});
+
+describe('going back to a version before 2.0 (it reads the one set of open rows)', () => {
+    const legacy = (state: ReturnType<typeof memento>) => state.store.get('solutionTreeExpanded');
+
+    it('the old key holds the open rows of the solution open now, changed with them', async () => {
+        const state = memento();
+        await SolutionExpansionService.restoreExpansionStates(tree(), contextOf(state));
+        expect(legacy(state)).toEqual([solutionId]);
+        await SolutionExpansionService.handleExpandNode(projectId, tree(), async () => undefined, contextOf(state));
+        expect(legacy(state)).toEqual([solutionId, projectId]);
+        await SolutionExpansionService.handleCollapseNode(projectId, tree(), async () => undefined, contextOf(state));
+        expect(legacy(state)).toEqual([solutionId]);
+    });
+
+    it('follows the solution that is open: another one writes its own rows there, and the first one its rows again', async () => {
+        const state = memento();
+        await SolutionExpansionService.restoreExpansionStates(tree(), contextOf(state));
+        await SolutionExpansionService.handleExpandNode(projectId, tree(), async () => undefined, contextOf(state));
+        active.path = '/ws/Core.slnx';
+        const coreId = NodeIdService.generateSolutionId(active.path);
+        await SolutionExpansionService.restoreExpansionStates(tree(coreId), contextOf(state));
+        expect(legacy(state)).toEqual([coreId]);
+        active.path = solutionPath;
+        await SolutionExpansionService.restoreExpansionStates(tree(), contextOf(state));
+        expect(legacy(state)).toEqual([solutionId, projectId]);
+    });
+
+    it('the old key, kept up to date, is not taken for a solution shown the first time', async () => {
+        const state = memento();
+        await SolutionExpansionService.restoreExpansionStates(tree(), contextOf(state));
+        await SolutionExpansionService.handleExpandNode(projectId, tree(), async () => undefined, contextOf(state));
+        active.path = '/ws/Core.slnx';
+        const nodes = tree(NodeIdService.generateSolutionId(active.path));
+        await SolutionExpansionService.restoreExpansionStates(nodes, contextOf(state));
+        expect(nodes[0].children!.map(n => !!n.expanded)).toEqual([false, false]);
+    });
+
+    it('a renamed solution file: the old key names its new solution row', async () => {
+        const state = memento();
+        await SolutionExpansionService.restoreExpansionStates(tree(), contextOf(state));
+        SolutionExpansionService.initialize(state as never);
+        await SolutionExpansionService.solutionRenamed(solutionPath, '/ws/Shop.sln');
+        expect(legacy(state)).toEqual([NodeIdService.generateSolutionId('/ws/Shop.sln')]);
     });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as path from 'path';
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
@@ -10,9 +10,9 @@ vi.mock('../../../../services/solution/solutionService', () => ({ SolutionServic
 
 /** The workspace state with the open solution shown before; `saved`: its open rows */
 const context = () => {
-    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { '/repo/App.slnx': [] }]]);
+    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { [expansionStateKey('/repo/App.slnx')]: [] }]]);
     return {
-        get saved() { return (values.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]>)['/repo/App.slnx']; },
+        get saved() { return (values.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]>)[expansionStateKey('/repo/App.slnx')]; },
         workspaceState: {
             get: (key: string, fallback?: unknown) => values.has(key) ? values.get(key) : fallback,
             update: (key: string, value: unknown) => { values.set(key, value); },

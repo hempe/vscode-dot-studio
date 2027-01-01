@@ -18,13 +18,17 @@ const log = logger('SolutionExpansionService');
  * that was opened) → node ids (workspace state)
  */
 const EXPANDED_BY_SOLUTION_KEY = 'solutionTreeExpandedBySolution';
-/** Before 2.0: one set of open rows for every solution of the workspace (moved to the solution open when it is first read) */
+/**
+ * Before 2.0: one set of open rows for every solution of the workspace. Given to the solution open when the map above is first made,
+ * and kept after that as the open rows of the solution open now: what a version before 2.0 reads when someone goes back to it
+ */
 const LEGACY_EXPANDED_KEY = 'solutionTreeExpanded';
-/** Before 2.0: the solutions this workspace had shown, by node id (read once, with the set above) */
+/** 2.0 before its release: the solutions this workspace had shown, by node id (read once, with the set above; no release reads it) */
 const LEGACY_SHOWN_KEY = 'solutionTreeShown';
 
 /** The key of a solution or filter file in the stored map: case does not count where the file system ignores it */
-const solutionKey = (file: string) => pathKey(path.normalize(file));
+export const expansionStateKey = (file: string) => pathKey(path.normalize(file));
+const solutionKey = expansionStateKey;
 
 /** What the expansion state needs of the extension context */
 type StateContext = Pick<vscode.ExtensionContext, 'workspaceState'>;
@@ -558,7 +562,17 @@ export class SolutionExpansionService {
             return;
         }
         const all = this._all(context.workspaceState);
-        void context.workspaceState.update(EXPANDED_BY_SOLUTION_KEY, { ...all, [solutionKey(target.file)]: Array.from(expandedNodes) });
+        const ids = Array.from(expandedNodes);
+        void context.workspaceState.update(EXPANDED_BY_SOLUTION_KEY, { ...all, [solutionKey(target.file)]: ids });
+        void context.workspaceState.update(LEGACY_EXPANDED_KEY, ids);
+    }
+
+    /** The old key holds the open rows of the solution open now (a version before 2.0 reads them) */
+    private static _mirror(state: vscode.Memento, ids: readonly NodeIdString[]): void {
+        const legacy = state.get<NodeIdString[]>(LEGACY_EXPANDED_KEY);
+        if (!legacy || legacy.length !== ids.length || legacy.some((id, i) => id !== ids[i])) {
+            void state.update(LEGACY_EXPANDED_KEY, [...ids]);
+        }
     }
 
     /**
@@ -575,11 +589,14 @@ export class SolutionExpansionService {
         const all = this._all(state);
         const stored = all[solutionKey(target.file)];
         if (stored) {
+            this._mirror(state, stored);
             return new Set(stored);
         }
         const solutionId = NodeIdService.generateSolutionId(target.solutionPath);
-        const legacy = state.get<NodeIdString[]>(LEGACY_EXPANDED_KEY);
-        const legacyShown = state.get<NodeIdString[]>(LEGACY_SHOWN_KEY);
+        // The old set is a solution's only before the map exists (a workspace from before 2.0); after that it mirrors the open solution
+        const migrating = state.get(EXPANDED_BY_SOLUTION_KEY) === undefined;
+        const legacy = migrating ? state.get<NodeIdString[]>(LEGACY_EXPANDED_KEY) : undefined;
+        const legacyShown = migrating ? state.get<NodeIdString[]>(LEGACY_SHOWN_KEY) : undefined;
         const expanded = new Set<NodeIdString>(legacy ?? []);
         // Shown before: recorded as such, or (a version that did not record them) open rows remembered
         const shown = legacyShown ? legacyShown.includes(solutionId) : expanded.size > 0;
@@ -587,8 +604,8 @@ export class SolutionExpansionService {
             expanded.add(solutionId);
         }
         void state.update(EXPANDED_BY_SOLUTION_KEY, { ...all, [solutionKey(target.file)]: [...expanded] });
-        if (legacy !== undefined || legacyShown !== undefined) {
-            void state.update(LEGACY_EXPANDED_KEY, undefined);
+        this._mirror(state, [...expanded]);
+        if (legacyShown !== undefined) {
             void state.update(LEGACY_SHOWN_KEY, undefined);
         }
         return expanded;
@@ -623,6 +640,10 @@ export class SolutionExpansionService {
             delete all[oldKey];
         }
         await state.update(EXPANDED_BY_SOLUTION_KEY, all);
+        const legacy = state.get<NodeIdString[]>(LEGACY_EXPANDED_KEY);
+        if (legacy?.includes(oldId)) {
+            await state.update(LEGACY_EXPANDED_KEY, legacy.map(id => id === oldId ? newId : id));
+        }
     }
 
     /**
