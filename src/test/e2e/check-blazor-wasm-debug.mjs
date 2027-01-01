@@ -103,12 +103,20 @@ function workspace() {
 
 /** The debugging of one VS Code window: breakpoints, F5, where it stopped */
 function debugging(win, folder) {
+    // A deadline, not a count of rounds: a round of stopsAt's condition takes a second or more (Windows CI run 53180295297: its
+    // "300 s" took 615 s and used up the check's budget)
     const waitFor = async (condition, seconds) => {
-        for (let i = 0; i < seconds * 2; i++) {
+        const deadline = Date.now() + seconds * 1000;
+        do {
             if (await condition()) return true;
-            await win.waitForTimeout(500);
-        }
+            await win.waitForTimeout(500); // deliberate: the pause between two looks
+        } while (Date.now() < deadline);
         return false;
+    };
+    const debugConsole = async () => {
+        await runCommand(win, 'Debug: Focus on Debug Console View').catch(() => {});
+        await win.waitForTimeout(500); // deliberate: the view's rows render
+        return (await win.locator('.repl .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(-25);
     };
     const editor = () => win.locator('.editor-group-container.active .monaco-editor').first();
     const glyphs = () => editor().locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count();
@@ -144,7 +152,7 @@ function debugging(win, folder) {
         stack: (await win.locator('.debug-call-stack .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()),
     });
     /** Waits for the stop in `file` at `line`; `where` 'browser' or 'server' is told by the session that paused */
-    const stopsAt = async (label, file, line, where, seconds = 300) => {
+    const stopsAt = async (label, file, line, where, seconds = 180) => {
         let now;
         // The browser that never came up ("Unable to launch browser: ... Could not find any debuggable target", Linux CI run 52580225804)
         // ends the wait at once: nothing stops in the browser's code after that, and the time budget went on waiting
@@ -164,7 +172,10 @@ function debugging(win, folder) {
         const pausedRow = now.stack.find(row => /paused on breakpoint/i.test(row)) ?? 'not on screen';
         const inServer = now.stack.some(row => /^(\.NET Application Server|Main Thread|Thread\b|<No name>).*paused/i.test(row));
         console.log(`      ${label}: ${JSON.stringify({ ...now, stack: now.stack.slice(0, 6) })}`);
-        if (!stopped) await screenshotFailure(win);
+        if (!stopped) {
+            await screenshotFailure(win);
+            console.log(`      debug console: ${JSON.stringify(await debugConsole())}`);
+        }
         check(`${label}: stops in ${file} at line ${line}`, stopped, browserFailed || JSON.stringify(now));
         if (stopped) check(`${label}: in the ${where}'s code (${pausedRow})`, where === 'server' ? inServer : !inServer, JSON.stringify(now.stack));
         return stopped;

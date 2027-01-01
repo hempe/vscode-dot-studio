@@ -22,6 +22,7 @@ import { dirname, join, relative } from 'node:path';
 import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 import { spellKeys } from './keys.mjs';
+import { state } from './lib/watchdog.mjs';
 
 // The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
 const tfm = appFramework();
@@ -101,6 +102,8 @@ async function start(folder, { disable = [], profile: named } = {}) {
     const app = await launchEditor();
     const win = await app.firstWindow();
     spellKeys(app, win);
+    // the watchdog's screenshot when the time budget runs out (lib's launch() sets it; this start is the check's own)
+    state.lastWindow = win;
     const close = app.close.bind(app);
     const shot = join(shotsDir, `pw-codium-last-${launches}.png`);
     app.close = async () => { if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {}); return close(); };
@@ -144,6 +147,22 @@ async function inWindow(name, folder, options, fn) {
         const { app, win } = await start(folder, options);
         try { await fn(win); } catch (e) { await screenshotFailure(win); diagnose(); throw e; } finally { await app.close(); }
     });
+}
+
+/** After F5 did not start the app: what the window shows (a dialog, the notifications, the terminal, the Debug Console, the debug
+ *  toolbar) and the logs of the window (diagnose) */
+async function f5Diagnostics(win, shotName) {
+    await win.screenshot({ path: join(shotsDir, shotName) }).catch(() => {});
+    const texts = async selector => (await win.locator(selector).allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    console.log(`      dialog: ${JSON.stringify(await texts('.monaco-dialog-box'))}`);
+    console.log(`      notifications: ${JSON.stringify(await toasts(win).catch(() => []))}`);
+    console.log(`      debug toolbar: ${await win.locator('.debug-toolbar').isVisible().catch(() => false)}; call stack: ${JSON.stringify((await texts('.debug-call-stack .monaco-list-row')).slice(0, 8))}`);
+    console.log(`      terminal tabs: ${JSON.stringify(await texts('.terminal-tabs-entry, .single-terminal-tab'))}`);
+    console.log(`      terminal:\n${(await terminalText(win)).split('\n').filter(line => line.trim()).slice(-40).map(line => `        ${line}`).join('\n')}`);
+    await runCommand(win, 'Debug: Focus on Debug Console View').catch(() => {});
+    await win.waitForTimeout(500);
+    console.log(`      debug console: ${JSON.stringify((await texts('.repl .monaco-list-row')).slice(-30))}`);
+    diagnose();
 }
 
 /** A part inside a window's part, with a screenshot of that window when it fails */
@@ -350,13 +369,13 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         // The build (preLaunchTask) and the start under the debugger. The launch profile http says appPort (a free one, see above); without
         // it ASP.NET Core takes :5000. Asked for a static file, which does not reach the breakpoint.
         const probe = port => fetch(`http://localhost:${port}/favicon.ico`, { signal: AbortSignal.timeout(2000) }).then(() => port, () => undefined);
+        // A deadline, not a count of rounds (a round is a second plus two probes of up to 2 s each). The start takes 7 to 15 s on the
+        // runners; 90 s leave the time to say why within the check's budget (Windows CI run 53180295297: nothing answered in 150 s)
         let port;
-        for (let i = 0; i < 180 && !port; i++) { await win.waitForTimeout(1000); port = await probe(appPort) ?? await probe(5000); }
+        const deadline = Date.now() + 90000;
+        while (!port && Date.now() < deadline) { port = await probe(appPort) ?? await probe(5000); if (!port) await win.waitForTimeout(1000); }
         const started = !!port && await toolbar.isVisible();
-        if (!started) {
-            await win.screenshot({ path: join(shotsDir, 'pw-fail-codium-f5-start.png') }).catch(() => {});
-            console.log(`terminal:\n${await terminalText(win)}`);
-        }
+        if (!started) await f5Diagnostics(win, 'pw-fail-codium-f5-start.png');
         check('F5 starts Shop.Web under netcoredbg (the debug toolbar shows, the app answers)', started, `port ${port}`);
         // Known bug (found by this check, 2026-12-13, not fixed here): the configuration names the launch profile with `launchSettingsProfile`, which only
         // Microsoft's debugger (vsdbg) reads; netcoredbg ignores it, so the profile's applicationUrl, environmentVariables
