@@ -31,7 +31,10 @@ interface ServiceRun {
     /** The session is restarting (Restart on it): its adapter's end is not the run's end */
     restarting: boolean;
     exitCode?: number;
+    /** Stopped by DCP (the dashboard's Stop, a restart) or with the AppHost: not the user's Stop */
     stopRequested: boolean;
+    /** The debugger said the process ended (a disconnect after that is VS Code's, not the user's Stop) */
+    exited: boolean;
 }
 
 /** One debugged AppHost: its endpoint, its session and the services it started */
@@ -65,7 +68,7 @@ class AppHostRun implements RunSessionHandler {
         const settingsFile = path.join(path.dirname(projectPath), 'Properties', 'launchSettings.json');
         const settings = fs.existsSync(settingsFile) ? readLaunchSettings(fs.readFileSync(settingsFile, 'utf8')).settings : undefined;
         const start = serviceStart(request, settings, this.appHost.profile);
-        const run: ServiceRun = { runId, name: serviceName(projectPath), restarting: false, stopRequested: false };
+        const run: ServiceRun = { runId, name: serviceName(projectPath), restarting: false, stopRequested: false, exited: false };
         this.runs.set(runId, run);
         try {
             const framework = await determineTargetFramework(projectPath);
@@ -74,19 +77,16 @@ class AppHostRun implements RunSessionHandler {
             }
             const program = await resolveTargetPath(projectPath, start.buildConfiguration, framework);
             if (!fs.existsSync(program)) {
-                throw new Error(t('The output of {0} was not found: {1}', run.name, program));
+                throw new Error(t('{0} was not started, its output was not found: {1}', run.name, program));
             }
             if (run.stopRequested) {
                 return;
             }
             const config = serviceDebugConfiguration({ start, program, runId, endpointId: this.id });
             log.info(`Starting ${run.name} (${runId}): ${JSON.stringify({ ...config, env: Object.keys(start.env) })}`);
-            const started = await vscode.debug.startDebugging(this.folder, config, {
-                parentSession: this.session,
-                // As Visual Studio: Stop and Restart on a service's session stop and restart the AppHost with all its services
-                lifecycleManagedByParent: true,
-                compact: false,
-            });
+            // Under the AppHost's session in the Call Stack. Not lifecycleManagedByParent: VS Code would then end the AppHost whenever a
+            // service's session is terminated, also for the dashboard's Stop of one service (the user's Stop is handled by the tracker)
+            const started = await vscode.debug.startDebugging(this.folder, config, { parentSession: this.session, compact: false });
             if (!started) {
                 throw new Error(t('The debugger did not start {0}.', run.name));
             }
@@ -153,7 +153,7 @@ function buildService(projectPath: string, configuration: string, framework: str
         execFile('dotnet', args, { cwd: path.dirname(projectPath), env: { ...process.env, ...BUILD_ENV }, timeout: 10 * 60 * 1000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
             if (error) {
                 const output = `${stdout}${stderr}`.trim().split(/\r?\n/).filter(line => /error|warning MSB/i.test(line)).slice(0, 20).join('\n');
-                reject(new Error(t('The build of {0} failed:\n{1}', serviceName(projectPath), output || error.message)));
+                reject(new Error(t('{0} was not started, its build failed:\n{1}', serviceName(projectPath), output || error.message)));
             } else {
                 resolve();
             }
@@ -191,8 +191,14 @@ class Tracker implements vscode.DebugAdapterTracker {
     constructor(private readonly session: vscode.DebugSession) { }
 
     onWillReceiveMessage(message: DapMessage): void {
-        if (message.type === 'request' && (message.command === 'disconnect' || message.command === 'terminate') && message.arguments?.restart) {
-            const service = serviceOf(this.session);
+        if (message.type === 'request' && ['disconnect', 'terminate', 'restart'].includes(message.command ?? '')) {
+            log.info(`${this.session.name} (${this.session.id}) gets ${message.command} ${JSON.stringify(message.arguments ?? {})}`);
+        }
+        if (message.type !== 'request' || (message.command !== 'disconnect' && message.command !== 'terminate')) {
+            return;
+        }
+        const service = serviceOf(this.session);
+        if (message.arguments?.restart) {
             if (service) {
                 service.run.restarting = true;
             }
@@ -200,12 +206,19 @@ class Tracker implements vscode.DebugAdapterTracker {
             if (appHost) {
                 appHost.restarting = true;
             }
+        } else if (service && !service.run.stopRequested && !service.run.exited && service.appHost.session) {
+            // The user's Stop on a service (Shift+F5 while it is focused): as Visual Studio's Stop Debugging, the AppHost and all its services
+            log.info(`Stop on ${service.run.name}: the AppHost and its services stop`);
+            void vscode.debug.stopDebugging(service.appHost.session);
         }
     }
 
     onDidSendMessage(message: DapMessage): void {
         if (message.type !== 'event') {
             return;
+        }
+        if (message.event === 'process' || message.event === 'exited' || message.event === 'terminated') {
+            log.info(`${this.session.name} (${this.session.id}) says ${message.event} ${JSON.stringify(message.body ?? {})}`);
         }
         const service = serviceOf(this.session);
         if (!service) {
@@ -217,12 +230,20 @@ class Tracker implements vscode.DebugAdapterTracker {
             appHost.endpoint.notify({ notification_type: 'processRestarted', session_id: run.runId, pid: message.body.systemProcessId });
         } else if (message.event === 'output' && typeof message.body?.output === 'string' && (message.body.category === 'stdout' || message.body.category === 'stderr')) {
             appHost.endpoint.notify({ notification_type: 'serviceLogs', session_id: run.runId, is_std_err: message.body.category === 'stderr', log_message: logMessage(message.body.output) });
-        } else if (message.event === 'exited' && typeof message.body?.exitCode === 'number') {
-            run.exitCode = message.body.exitCode;
+        } else if (message.event === 'exited' || message.event === 'terminated') {
+            run.exited = true;
+            if (typeof message.body?.exitCode === 'number') {
+                run.exitCode = message.body.exitCode;
+            }
         }
     }
 
+    onError(error: Error): void {
+        log.info(`${this.session.name} (${this.session.id}): adapter error ${error.message}`);
+    }
+
     onExit(code: number | undefined): void {
+        log.info(`${this.session.name} (${this.session.id}): adapter exited with ${code}`);
         const service = serviceOf(this.session);
         if (!service) {
             return;
@@ -231,6 +252,7 @@ class Tracker implements vscode.DebugAdapterTracker {
         if (run.restarting && !run.stopRequested) {
             // Restarted: the new adapter reports the new process
             run.restarting = false;
+            run.exited = false;
             return;
         }
         run.exitCode ??= code;
