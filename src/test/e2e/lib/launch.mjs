@@ -53,6 +53,21 @@ export const extensionsHome = process.env.PW_EXTENSIONS_HOME ?? realHome;
  *  and drops a link made after that */
 export function linkCSharp({ work }, csharp, { microsoftOnly = false } = {}) {
     mkdirSync(join(work, 'extensions'), { recursive: true });
+    // PW_CSHARP_HOST: the folder of an unpacked vscode-roslyn-host (<publisher>.<name>-<version>) instead of every C# extension, to run
+    // checks with the host as the only C# provider (no Microsoft C# tooling). PW_HOST_STORAGE: a folder for its global storage, linked
+    // into the run's profile, so the server and netcoredbg it downloads are fetched once and not by every start
+    if (process.env.PW_CSHARP_HOST) {
+        const host = process.env.PW_CSHARP_HOST;
+        const name = host.split(/[\\/]/).pop();
+        if (!existsSync(join(work, 'extensions', name))) symlinkSync(host, join(work, 'extensions', name));
+        if (process.env.PW_HOST_STORAGE) {
+            const storage = join(work, 'profile', 'User', 'globalStorage', name.replace(/-\d[\w.-]*$/, ''));
+            mkdirSync(dirname(storage), { recursive: true });
+            if (!existsSync(storage)) symlinkSync(process.env.PW_HOST_STORAGE, storage);
+        }
+        console.log(`C# provider: ${name} (vscode-roslyn-host), no C# extension`);
+        return;
+    }
     const openVsx = csharp === 'open-vsx';
     const preRelease = csharp === 'pre-release';
     // microsoftOnly: without the Open VSX one, which registers the same debug types (two blazorwasm providers would each start the app)
