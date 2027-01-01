@@ -342,8 +342,15 @@ function sessionLog(ctx, namePart) {
 /** The Roslyn version of the linked C# extension's server (from its deps file), e.g. [5, 14] */
 function roslynVersion(ctx) {
     const extensions = join(ctx.ws.work, 'extensions');
-    for (const name of existsSync(extensions) ? readdirSync(extensions).filter(n => /\.csharp-/.test(n)) : []) {
-        const deps = join(extensions, name, '.roslyn', 'Microsoft.CodeAnalysis.LanguageServer.deps.json');
+    // the C# extensions ship the server in .roslyn; vscode-roslyn-host (PW_CSHARP_HOST) downloads it into its global storage
+    const hostStorage = join(ctx.ws.work, 'profile', 'User', 'globalStorage', 'placeholder.csharp-language-server', 'roslyn');
+    const hostServers = existsSync(hostStorage) ? readdirSync(hostStorage).flatMap(version => {
+        const dir = join(hostStorage, version);
+        try { return readdirSync(dir).map(rid => join(dir, rid)); } catch { return []; } // a lease file, not a version folder
+    }) : [];
+    const servers = [...(existsSync(extensions) ? readdirSync(extensions).filter(n => /\.csharp-/.test(n)).map(name => join(extensions, name, '.roslyn')) : []), ...hostServers];
+    for (const server of servers) {
+        const deps = join(server, 'Microsoft.CodeAnalysis.LanguageServer.deps.json');
         if (!existsSync(deps)) continue;
         const common = Object.keys(JSON.parse(readFileSync(deps, 'utf8')).libraries ?? {}).find(n => n.startsWith('Microsoft.CodeAnalysis.Common/'));
         if (common) return common.split('/')[1].split('.').slice(0, 2).map(Number);
