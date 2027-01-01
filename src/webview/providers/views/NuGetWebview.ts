@@ -66,15 +66,6 @@ export class NuGetWebview {
         body .vscrui-button .vscrui-icon {
             color: inherit;
         }
-        @keyframes loading-progress {
-            0% {
-                transform: translateX(-100%);
-            }
-            100% {
-                transform: translateX(calc(100vw + 100%));
-            }
-        }
-
         /* Checkboxes (components/Checkbox.tsx): VS Code's look; the native checkbox is invisible under the drawn box, so the keyboard
            focus is drawn around the box */
         .checkbox { display: inline-flex; align-items: center; position: relative; cursor: pointer; user-select: none; font-size: 13px; color: var(--vscode-foreground); }
