@@ -98,7 +98,7 @@ export async function quickOpen(ctx, path) {
             await L.openQuickInput(win, 'Control+p');
             // the mouse off the list: a row's hover covers the row below and takes the click
             await win.mouse.move(1, 1);
-            await win.keyboard.insertText(path);
+            if (!await L.typeIntoQuickInput(win, path)) throw new Error('Quick Open closed before the path was typed');
             await L.pickQuick(win, new RegExp(`^${escapeRegExp(name)}\\b`), 15);
         } catch (error) {
             problem = String(error?.message ?? error).split('\n')[0];

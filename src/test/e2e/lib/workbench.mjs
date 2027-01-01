@@ -110,6 +110,18 @@ export async function openQuickInput(win, key = 'Control+Shift+p') {
  * webview that finished loading took the focus: Linux CI 51841314562, 3.51, right after 3.50 opened the Configuration Manager; the row
  * was there, then its click waited 30 s for it), the palette is opened again, up to `attempts` times.
  */
+/**
+ * Puts text into the open quick input's own box, in one input event, after its prefix ('>' of the palette): never into what has the
+ * keyboard. Typed at the keyboard, a quick input that closed meanwhile (a webview took the focus) left the text in the editor (Windows
+ * CI 53151807555, check-file-based-app: "View: Focus Active Editor Group" in hello.cs, which then did not build). Whether it went in.
+ */
+export async function typeIntoQuickInput(win, text) {
+    const input = win.locator('.quick-input-widget .quick-input-box input').first();
+    return input.inputValue({ timeout: 1000 })
+        .then(value => input.fill(`${value.startsWith('>') ? '>' : ''}${text}`, { timeout: 3000 }))
+        .then(() => true, () => false);
+}
+
 export async function runCommand(win, title, attempts = 3) {
     const widget = win.locator('.quick-input-widget');
     const open = () => widget.isVisible().catch(() => false);
@@ -132,8 +144,14 @@ export async function runCommand(win, title, attempts = 3) {
         await openQuickInput(win, 'Control+Shift+p');
         // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
         await win.mouse.move(1, 1);
-        // one input event, not a key per character (the palette filtered again on each, which was slow to watch on long titles)
-        await win.keyboard.insertText(title);
+        // one input event, not a key per character (the palette filtered again on each, which was slow to watch on long titles), into the
+        // palette's own box (typeIntoQuickInput)
+        if (!await typeIntoQuickInput(win, title) || !await open()) {
+            if (attempt >= attempts) throw new Error(`the command palette closed before "${title}" was typed (${attempts} tries)`);
+            console.log(`      runCommand "${title}": the palette closed before the title was typed; once more`);
+            if (await open()) await win.keyboard.press('Escape');
+            continue;
+        }
         // the list filters to the title: until its row is the focused one, at most 900 ms (the fixed 900 ms took 20-30 s of a lane)
         for (let i = 0; i < 18 && !await isTitle(focusedRow); i++) await win.waitForTimeout(50);
         // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
@@ -178,7 +196,7 @@ export async function openFileByName(win, name, attempts = 3) {
         await win.keyboard.press('Control+p');
         if (!await widget.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) continue;
         await win.mouse.move(1, 1);
-        await win.keyboard.insertText(name);
+        if (!await typeIntoQuickInput(win, name)) continue;
         await until(async () => (await widget.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
         await win.keyboard.press('Enter');
         if (await until(active, 15)) return true;
