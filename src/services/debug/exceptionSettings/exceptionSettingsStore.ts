@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { DEFAULT_SETTINGS, EditorFilters, ExceptionSettings, NO_TYPES, ALL_TYPES } from '../../../types/exceptionFilters';
+import { csharpBackendKind } from '../../shared/csharpBackend';
 
 const SETTINGS_KEY = 'shinobi.exceptionSettings';
 const EDITOR_KEY = 'shinobi.exceptionSettings.editorFilters';
@@ -42,12 +43,12 @@ export class ExceptionSettingsStore {
         if (stored) {
             return stored;
         }
-        // Microsoft's debugger has User-Unhandled Exceptions ticked by default, netcoredbg nothing (probe 2026-12-17)
-        const microsoft = !!vscode.extensions.getExtension('ms-dotnettools.csharp');
-        const fork = !!vscode.extensions.getExtension('muhammad-sammy.csharp');
+        // Microsoft's debugger has User-Unhandled Exceptions ticked by default, netcoredbg (the Open VSX extension's, the host's) nothing
+        // (probe 2026-12-17)
+        const backend = csharpBackendKind();
         return {
-            filters: { thrown: NO_TYPES, userUnhandled: microsoft ? ALL_TYPES : NO_TYPES },
-            debugger: microsoft ? 'vsdbg' : fork ? 'netcoredbg' : 'unknown',
+            filters: { thrown: NO_TYPES, userUnhandled: backend === 'microsoft' ? ALL_TYPES : NO_TYPES },
+            debugger: backend === 'microsoft' ? 'vsdbg' : backend ? 'netcoredbg' : 'unknown',
         };
     }
 

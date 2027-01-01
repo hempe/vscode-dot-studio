@@ -20,6 +20,15 @@ export const CSHARP_EXTENSIONS = {
 } as const;
 
 /**
+ * vscode-roslyn-host: the Roslyn language server and netcoredbg as an extension with an API, no Microsoft C# tooling (not published yet:
+ * the id is its manifest's `publisher.name` today). A C# provider of its own kind, see csharpBackend.ts
+ */
+export const ROSLYN_HOST_EXTENSION = 'placeholder.csharp-language-server';
+
+/** The debug type of the host's debugger (netcoredbg), its `csharpLanguageServer.dotnet`; also in its API as `debugType` */
+export const HOST_DEBUG_TYPE = 'csharpLanguageServer.dotnet';
+
+/**
  * JetBrains' ReSharper for VS Code. JetBrains advise turning Microsoft's C# extension off next to it; it brings its own language
  * server and a `coreclr` debugger (after its setup and with a licence), but not the Roslyn server our refactorings, namespace updates,
  * Attach to Process and the Error List's live results use (probed 2026-12-19 with 2026.3.2, docs/troubleshooting.md)
@@ -72,8 +81,9 @@ export async function startCSharpExtension<T = unknown>(): Promise<T | undefined
     }
 }
 
+/** Whether a C# provider is installed: one of the C# extensions, or the host (vscode-roslyn-host) */
 export function hasCSharpExtension(): boolean {
-    return Object.values(CSHARP_EXTENSIONS).some(id => vscode.extensions.getExtension(id) !== undefined);
+    return [...Object.values(CSHARP_EXTENSIONS), ROSLYN_HOST_EXTENSION].some(id => vscode.extensions.getExtension(id) !== undefined);
 }
 
 /** The extension to suggest: Microsoft's in VS Code, the open source one in other editors */

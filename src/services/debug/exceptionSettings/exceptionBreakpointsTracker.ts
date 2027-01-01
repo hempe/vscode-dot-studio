@@ -4,11 +4,12 @@ import {
     DEFAULT_FILTER_IDS, ExceptionBreakpointsArgs, FilterIds, breaksOn, editorFiltersOf, exceptionTypeOf, filterIdsOf, isDefault, mergeRequest,
 } from '../../../types/exceptionFilters';
 import { ExceptionDebugger, ExceptionSettingsStore } from './exceptionSettingsStore';
+import { DOTNET_DEBUG_TYPES } from '../../shared/csharpBackend';
 
 const log = logger('ExceptionSettings');
 
-/** The debug types of the C# extensions' debuggers (vsdbg and netcoredbg both answer to `coreclr`) */
-const DEBUG_TYPES = ['coreclr'];
+/** The debug types of the .NET debuggers: the C# extensions' (vsdbg and netcoredbg both answer to `coreclr`) and the host's netcoredbg */
+const DEBUG_TYPES = DOTNET_DEBUG_TYPES;
 
 /** Context key: the full type name of the exception the debugger stopped on (empty when not stopped on one) */
 export const STOPPED_EXCEPTION_CONTEXT = 'shinobi.debug.stoppedOnException';

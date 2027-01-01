@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { ChildProcess, spawn } from 'child_process';
 import { splitArguments } from '../monoDebug';
 import { readLaunchProfiles } from '../launch/launchProfiles';
-import { CSHARP_EXTENSIONS, csharpExtensionInUse } from '../../shared/csharpExtensionCheck';
+import { backendDebuggerIsNetcoredbg } from '../../shared/csharpBackend';
 
 /**
  * "Start without debugging" for the Open VSX C# extension: its debugger (netcoredbg) ignores `noDebug` and starts the program under
@@ -61,12 +61,13 @@ export function runCommandFor(config: RunConfiguration): RunCommand {
 }
 
 /**
- * Whether the debugger of `coreclr` is netcoredbg: the Open VSX C# extension is the one in use (alone, or with Microsoft's outside
- * Microsoft's VS Code, where Microsoft's debugger can't run; csharpExtensionInUse). It ignores `noDebug` (see above) and
- * `launchSettingsProfile` (muhammad-sammy.csharp 11.10.5 has no code for it: F5 started a web app on port 5000 in Production, 2026-12-15)
+ * Whether the .NET debugger is netcoredbg: the Open VSX C# extension is the one in use (alone, or with Microsoft's outside
+ * Microsoft's VS Code, where Microsoft's debugger can't run; csharpExtensionInUse), or the host (vscode-roslyn-host) is the C# backend.
+ * It ignores `noDebug` (see above) and `launchSettingsProfile` (muhammad-sammy.csharp 11.10.5 has no code for it: F5 started a web app
+ * on port 5000 in Production, 2026-12-15; the host's type takes only program, args, cwd, env and stopAtEntry)
  */
 export function debuggerIsNetcoredbg(): boolean {
-    return csharpExtensionInUse()?.id === CSHARP_EXTENSIONS.openSource;
+    return backendDebuggerIsNetcoredbg();
 }
 
 /**

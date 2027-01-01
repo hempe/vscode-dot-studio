@@ -5,6 +5,7 @@ import { logger } from '../../../core/logger';
 import { SolutionService } from '../../solution/solutionService';
 import { solutionWorkspaceFolder } from '../../solution/workspaceFolders';
 import { hasCSharpExtension, recommendedCSharpExtension } from '../../shared/csharpExtensionCheck';
+import { csharpDebugType } from '../../shared/csharpBackend';
 import { decodeWindowsProcessOutput, parsePsOutput, parseWindowsProcesses, ProcessEntry, WINDOWS_PROCESS_SCRIPT } from './processList';
 import { parseLsof, parseNetstat, parseSs, PortsByPid } from './listeningPorts';
 import { findDotnetProcesses, SolutionProjectRef } from './dotnetProcesses';
@@ -134,7 +135,7 @@ export async function attachToProcess(): Promise<void> {
     log.info(`Attaching to ${chosen.label}`);
     const started = await vscode.debug.startDebugging(solutionWorkspaceFolder(), {
         name: `Attach: ${chosen.label}`,
-        type: 'coreclr',
+        type: csharpDebugType(),
         request: 'attach',
         processId: chosen.pid,
     });

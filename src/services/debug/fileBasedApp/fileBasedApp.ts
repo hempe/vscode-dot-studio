@@ -116,11 +116,14 @@ export function findGlobalJson(folder: string, exists: (file: string) => boolean
     }
 }
 
-/** The `coreclr` launch for the built file: started in the file's folder, as `dotnet run app.cs` there would */
-export function fileLaunchConfiguration(filePath: string, program: string, console: string): Record<string, unknown> {
+/**
+ * The `coreclr` launch for the built file: started in the file's folder, as `dotnet run app.cs` there would. `type`: the C# backend's
+ * (csharpDebugType: the host's own type when vscode-roslyn-host is the backend)
+ */
+export function fileLaunchConfiguration(filePath: string, program: string, console: string, type = 'coreclr'): Record<string, unknown> {
     return {
         name: path.basename(filePath),
-        type: 'coreclr',
+        type,
         request: 'launch',
         program,
         args: [],

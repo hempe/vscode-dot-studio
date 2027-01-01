@@ -21,6 +21,7 @@ import { OwnWrites } from './services/shared/ownWrites';
 import { logger as loggerFn } from './core/logger';
 import { checkDotnetSdk, SdkDebugConfigurationProvider } from './services/shared/dotnetSdkCheck';
 import { STARTUP_DEBUG_TYPES } from './services/debug/launch/startupBuild';
+import { registerHostDebugType } from './services/debug/run/hostDebugType';
 import { NoCSharpDebugConfigurationProvider } from './services/debug/run/noCSharpDebugger';
 import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
 import { registerNewSourceFilesForLanguageServer } from './services/shared/languageServerNewFiles';
@@ -331,6 +332,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
         // Without a C# extension: F5 says which one to install (or enable), Ctrl+F5 runs without a debugger
         vscode.debug.registerDebugConfigurationProvider('coreclr', new NoCSharpDebugConfigurationProvider(context.globalStorageUri)),
+        // The host (vscode-roslyn-host) as the C# backend: coreclr goes to its debugger, with Ctrl+F5 and the launch profile as for netcoredbg
+        ...registerHostDebugType([new RunWithoutDebuggerProvider()]),
         // Not started without a usable .NET SDK (the one global.json asks for): says what is missing instead of a build that fails
         ...STARTUP_DEBUG_TYPES.map(type => vscode.debug.registerDebugConfigurationProvider(type, new SdkDebugConfigurationProvider())),
         // A class library as startup project (#135): F5 and Ctrl+F5 say Visual Studio's message before anything is built (any debug type: clr, mono too)

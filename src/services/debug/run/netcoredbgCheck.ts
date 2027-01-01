@@ -5,7 +5,7 @@ import * as path from 'path';
 import { logger } from '../../../core/logger';
 import { t } from '../../../core/i18n';
 import { CSHARP_EXTENSIONS } from '../../shared/csharpExtensionCheck';
-import { debuggerIsNetcoredbg } from './runWithoutDebugger';
+import { csharpBackendKind } from '../../shared/csharpBackend';
 import { whenDotnet } from '../../shared/dotnetPresence';
 
 const log = logger('NetcoredbgCheck');
@@ -88,9 +88,12 @@ export async function makeNetcoredbgExecutable(extensionPath: string, platform: 
     await fs.promises.chmod(file, (mode & 0o7777) | 0o111);
 }
 
-/** The folder of the Open VSX C# extension when it is the debugger of `coreclr` (Microsoft's not installed), else undefined */
+/**
+ * The folder of the Open VSX C# extension when it is the debugger of `coreclr` (Microsoft's not installed), else undefined. Not the
+ * host's netcoredbg: the host downloads its own and checks it itself
+ */
 function openVsxExtensionPath(): string | undefined {
-    return debuggerIsNetcoredbg() ? vscode.extensions.getExtension(CSHARP_EXTENSIONS.openSource)?.extensionPath : undefined;
+    return csharpBackendKind() === 'openSource' ? vscode.extensions.getExtension(CSHARP_EXTENSIONS.openSource)?.extensionPath : undefined;
 }
 
 /** The notification on screen, so the activation and an F5 right after it don't show two */

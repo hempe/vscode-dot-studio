@@ -1,17 +1,14 @@
 import * as vscode from 'vscode';
-import { csharpExtensionInUse, startCSharpExtension } from '../shared/csharpExtensionCheck';
+import * as path from 'path';
+import { csharpBackendDescription, csharpBackendKind, roslynHostApi, serverRequestSender } from '../shared/csharpBackend';
+import { isSolutionFilter } from '../solution/solutionFilter';
 import { logger } from '../../core/logger';
 import { t } from '../../core/i18n';
 
 const log = logger('CSharpServer');
 
-/** The part of the C# extension's exports we use (its "experimental" API: requests to the Roslyn language server) */
-interface CSharpApi {
-    experimental?: { sendServerRequest?<R>(type: { method: string; numberOfParams: number; parameterStructures: string }, params: unknown, token: vscode.CancellationToken): Promise<R> };
-}
-
 /**
- * Our .NET assemblies for the C# extension's language server: the same refactorings built for servers with Roslyn 5.13 or later
+ * Our .NET assemblies for the C# backend's language server: the same refactorings built for servers with Roslyn 5.13 or later
  * (a new handler API) and for older ones, both with the assembly name Shinobi.Refactorings. Each is activated with
  * `server/_vs_activateExtension` in this order until one lists handlers; the other is not activated (its types do not load in that
  * server, which it logs as an error with a ReflectionTypeLoadException).
@@ -20,6 +17,7 @@ interface CSharpApi {
  * assembly of a name there and refused the second with "... conflicts with extension loaded from .../roslyn-5.13" (Roslyn's
  * ExtensionAssemblyManager). That was harmless, the second was activated all the same from its own folder, but it read like an error.
  * The server finds a handler by its message name among all activated assemblies; the `assemblyFilePath` sent with a request is not read.
+ * The host (vscode-roslyn-host) reads the same manifest entry, and takes the first through its API too (loadIntoHost).
  */
 export const SERVER_EXTENSION_PATHS = ['out/server-extension/roslyn-5.13/Shinobi.Refactorings.dll', 'out/server-extension/Shinobi.Refactorings.dll'];
 
@@ -40,27 +38,23 @@ const messageOf = (error: unknown): string => error instanceof Error ? error.mes
  */
 const isNoHandler = (error: unknown, handler: string): boolean => NO_HANDLER.test(messageOf(error)) || messageOf(error).includes(handler);
 
-function csharpExtension(): vscode.Extension<CSharpApi> | undefined {
-    return csharpExtensionInUse<CSharpApi>();
-}
-
-async function api(): Promise<CSharpApi | undefined> {
-    return startCSharpExtension<CSharpApi>();
-}
-
 /**
- * Has the C# language server open a solution or solution filter now. The extension sends `solution/open` as a notification and
- * reads `dotnet.defaultSolution` only at its first start (a restart reopens what it had), and its API only sends requests: the server
- * dispatches by method name, so the request reaches the same handler. False when there is no server or it refused.
+ * Has the C# language server open a solution or solution filter now. The C# extensions send `solution/open` as a notification and
+ * read `dotnet.defaultSolution` only at their first start (a restart reopens what it had), and their API only sends requests: the server
+ * dispatches by method name, so the request reaches the same handler. The host opens a solution through its API (restarting its server
+ * when it had loaded another: no projects are kept, #64); a solution filter goes to it as the filter's projects (`projects`), as its
+ * openSolution takes only .sln and .slnx. False when there is no server or it refused.
  */
-export async function openInLanguageServer(solutionPath: string): Promise<boolean> {
-    const send = (await api())?.experimental?.sendServerRequest;
+export async function openInLanguageServer(solutionPath: string, projects?: readonly string[]): Promise<boolean> {
+    if (csharpBackendKind() === 'host') {
+        return openInHost(solutionPath, projects);
+    }
+    const send = await serverRequestSender();
     if (!send) {
         return false;
     }
     try {
-        const sent = send<unknown>({ method: 'solution/open', numberOfParams: 1, parameterStructures: 'byName' },
-            { solution: vscode.Uri.file(solutionPath).toString() }, new vscode.CancellationTokenSource().token);
+        const sent = send<unknown>('solution/open', { solution: vscode.Uri.file(solutionPath).toString() });
         // A handler without an answer must not hold the caller forever: no answer within a while counts as taken
         await Promise.race([sent, new Promise(resolve => setTimeout(resolve, 15000))]);
         return true;
@@ -68,6 +62,47 @@ export async function openInLanguageServer(solutionPath: string): Promise<boolea
         log.warn(`The C# language server did not open ${solutionPath}:`, error);
         return false;
     }
+}
+
+/** openInLanguageServer for the host: its openSolution, or openProjects for a solution filter */
+async function openInHost(solutionPath: string, projects: readonly string[] | undefined): Promise<boolean> {
+    try {
+        const api = await roslynHostApi();
+        if (!api) {
+            return false;
+        }
+        if (isSolutionFilter(solutionPath)) {
+            if (!projects?.length) {
+                return false;
+            }
+            await api.openProjects(projects);
+        } else {
+            await api.openSolution(solutionPath);
+        }
+        return true;
+    } catch (error) {
+        log.warn(`The C# language server of the host did not open ${solutionPath}:`, error);
+        return false;
+    }
+}
+
+/**
+ * The host (vscode-roslyn-host) loads our assembly into its server with `--extension` (its API addServerExtensions, or our manifest's
+ * csharpExtensionLoadPaths, which it reads too): Roslyn loads the refactoring providers of an assembly only at its start. Nothing when
+ * its server lists the assembly already, or when the host has no such API (then `server/_vs_activateExtension` loads the handlers alone).
+ */
+export async function loadIntoHost(extensionPath: string, relativePath: string = SERVER_EXTENSION_PATHS[0]): Promise<vscode.Disposable | undefined> {
+    const api = await roslynHostApi();
+    if (!api?.addServerExtensions) {
+        return undefined;
+    }
+    const assembly = path.join(extensionPath, relativePath);
+    const same = (file: string) => path.normalize(file).toLowerCase() === path.normalize(assembly).toLowerCase();
+    if (api.status.serverExtensions?.some(same)) {
+        return undefined;
+    }
+    log.info(`Loading ${assembly} into the host's language server`);
+    return api.addServerExtensions([assembly]);
 }
 
 /** The server runs but cannot use our assemblies (a C# extension whose server changed the extension API): the refactorings are off */
@@ -118,20 +153,18 @@ export class CSharpServer {
 
     constructor(private readonly assemblyPaths: readonly string[]) {}
 
-    /** True when a C# extension with the server API is installed */
+    /** True when a C# backend with the server API is installed (a C# extension with its experimental API, or the host) */
     static async isAvailable(): Promise<boolean> {
-        return !!(await api())?.experimental?.sendServerRequest;
+        return !!(await serverRequestSender());
     }
 
     private async send<R>(method: string, params: unknown): Promise<R> {
-        const send = (await api())?.experimental?.sendServerRequest;
+        const send = await serverRequestSender();
         if (!send) {
             throw new Error(t('The C# extension is not available (or too old to send requests to its language server).'));
         }
         log.debug(`${method} ${JSON.stringify(params)}`);
-        // The extension passes the first argument to vscode-languageclient as it is, which wants a RequestType (a string
-        // reads as a request with no method name, and the server dies on the malformed message): its shape is enough
-        return send<R>({ method, numberOfParams: 1, parameterStructures: 'byName' }, params, new vscode.CancellationTokenSource().token);
+        return send<R>(method, params);
     }
 
     /**
@@ -290,8 +323,7 @@ export class CSharpServer {
     private warn(detail: string): void {
         if (!this.warned) {
             this.warned = true;
-            const extension = csharpExtension();
-            const installed = extension ? `${extension.id} ${extension.packageJSON?.version ?? ''}`.trim() : undefined;
+            const installed = csharpBackendDescription();
             const version = installed ?? 'the C# extension'; // for the log and the issue, which stay English
             log.warn(`The language server of ${version} cannot use the refactorings: ${detail}`);
             const report = t('Report Issue');

@@ -8,6 +8,7 @@ import { runTask } from '../../build/runTask';
 import { BUILD_ENV } from '../../build/buildEnvironment';
 import { BuildConfiguration } from '../../build/buildConfiguration';
 import { Settings } from '../../shared/settings';
+import { csharpDebugType } from '../../shared/csharpBackend';
 import {
     FILE_BASED_APP_SDK_MAJOR, fileBuildArgs, fileConfiguration, fileLaunchConfiguration, fileRunArgs, fileTargetPathArgs, findGlobalJson,
     isInside, parseTargetPath, sdkMajor,
@@ -186,5 +187,5 @@ export async function startFile(noDebug: boolean, uri?: vscode.Uri): Promise<voi
         return;
     }
     log.info(`Debugging ${filePath}: ${program}`);
-    await vscode.debug.startDebugging(folder, fileLaunchConfiguration(filePath, program, Settings.debugConsole()) as vscode.DebugConfiguration);
+    await vscode.debug.startDebugging(folder, fileLaunchConfiguration(filePath, program, Settings.debugConsole(), csharpDebugType()) as vscode.DebugConfiguration);
 }

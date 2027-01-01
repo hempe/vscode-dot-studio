@@ -36,6 +36,7 @@ import { assetsPackages, chooseCoverageCollector, CODE_COVERAGE_PACKAGE, Coverag
 import { parseTrx } from './codeCoverage/trx';
 import { locateClass } from './classLocation';
 import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
+import { backendDebugType } from '../shared/csharpBackend';
 import { findMissingRuntime, missingRuntimeMessage } from './missingRuntime';
 import { DebounceManager } from '../shared/debounceManager';
 import { attachAndWaitForBreakpoints } from './attachReady';
@@ -152,7 +153,7 @@ async function startInDebugger(project: TestProject, args: string[], environment
         }
     });
     const started = await vscode.debug.startDebugging(solutionWorkspaceFolder(), {
-        type: testDebugType(project, process.platform) ?? 'coreclr',
+        type: backendDebugType(testDebugType(project, process.platform) ?? 'coreclr'),
         request: 'launch',
         name,
         program: project.targetPath,
@@ -187,7 +188,7 @@ async function startVsTestConsole(project: TestProject, port: number): Promise<T
 
 async function attachToTestHost(project: TestProject, processId: number): Promise<boolean> {
     return attachAndWaitForBreakpoints(vscode.debug, solutionWorkspaceFolder(), {
-        type: testDebugType(project, process.platform) ?? 'coreclr',
+        type: backendDebugType(testDebugType(project, process.platform) ?? 'coreclr'),
         request: 'attach',
         name: `Debug tests: ${path.parse(project.projectPath).name}`,
         processId,
