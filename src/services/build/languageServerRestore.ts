@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { t } from '../../core/i18n';
 import { logger } from '../../core/logger';
 import { startCSharpExtension } from '../shared/csharpExtensionCheck';
+import { csharpBackendKind, HostServerStatus, roslynHostApi } from '../shared/csharpBackend';
 import { whenDotnet } from '../shared/dotnetPresence';
 import { parsePsOutput, parseWindowsProcesses } from '../debug/attach/processList';
 
@@ -52,6 +53,11 @@ export interface RestoreWaitDeps {
     logAge(): Promise<number | undefined>;
     /** The command lines of the processes whose parent is `pid` */
     childCommandLines(pid: number): Promise<string[]>;
+    /**
+     * Whether the server restores now, when its backend says so itself (the host's status: "Restoring packages…"); undefined: not known
+     * that way, the server's child processes tell (the C# extensions)
+     */
+    restoringNow?(): boolean | undefined;
     now(): number;
     sleep(ms: number): Promise<void>;
 }
@@ -190,6 +196,10 @@ export async function waitForServerRestore(deps: RestoreWaitDeps, show: (phase: 
 }
 
 async function restoring(deps: RestoreWaitDeps, options: RestoreWaitOptions, waiting: boolean): Promise<boolean> {
+    const told = deps.restoringNow?.();
+    if (told !== undefined) {
+        return told;
+    }
     const pid = deps.serverPid();
     if (!pid) {
         if (!waiting) {
@@ -260,8 +270,45 @@ interface CSharpApi {
     };
 }
 
+/** The parts of the host's API (vscode-roslyn-host) the wait uses: its status, which says what the server does */
+export interface HostStatusSource {
+    readonly status: HostServerStatus;
+    readonly onDidChangeStatus: vscode.Event<HostServerStatus>;
+}
+
+/** The host's server loads: it starts, or loads the solution or its projects ("Loading solution…", "Initializing projects…") */
+export function hostLoading(status: HostServerStatus | undefined): boolean {
+    return !!status && (status.phase === 'starting' || status.phase === 'restarting' || /^(Loading|Initializing)/i.test(status.activity ?? ''));
+}
+
+/** The host's server restores packages ("Restoring packages…"; the host restores before it loads and when the server asks) */
+export function hostRestoring(status: HostServerStatus | undefined): boolean {
+    return !!status && /^Restoring/i.test(status.activity ?? '');
+}
+
+/** The wait's view of the host's server (no process id and no log: its status says what it does) */
+export function hostWaitDeps(source: HostStatusSource | undefined, query: (pid: number) => Promise<string[]> = childCommandLines): RestoreWaitDeps {
+    return {
+        serverPid: () => undefined,
+        loading: () => hostLoading(source?.status),
+        logAge: async () => undefined,
+        childCommandLines: query,
+        restoringNow: () => hostRestoring(source?.status),
+        now: () => Date.now(),
+        sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
+    };
+}
+
 /** Follows the C# extension's server of this window */
 export class ServerWatch {
+    /** The host, when it is the C# backend: its status replaces the C# extension's events, process and log */
+    private host: HostStatusSource | undefined;
+
+    attachHost(host: HostStatusSource | undefined): void {
+        this.host = host;
+        log.debug(`C# backend: the host, ${host ? 'with' : 'without'} an API`);
+    }
+
     private api: CSharpApi | undefined;
     private state: number | undefined;
     private warmedUp = false;
@@ -302,6 +349,9 @@ export class ServerWatch {
     }
 
     deps(): RestoreWaitDeps {
+        if (this.host) {
+            return hostWaitDeps(this.host, this.query);
+        }
         return {
             serverPid: () => {
                 try {
@@ -414,6 +464,11 @@ export function registerLanguageServerRestoreWait(context: Pick<vscode.Extension
         vscode.commands.registerCommand(BUILD_WITHOUT_WAITING_COMMAND, () => waits.forEach(wait => wait.cancel())),
         vscode.debug.registerDebugConfigurationProvider('*', waitBeforePreLaunchTask),
         whenDotnet(() => {
+            if (csharpBackendKind() === 'host') {
+                void roslynHostApi().then(api => watch.attachHost(api),
+                    error => log.debug(`The host did not start: ${error instanceof Error ? error.message : String(error)}`));
+                return;
+            }
             void startCSharpExtension<CSharpApi>().then(api => {
                 const subscription = watch.attach(api);
                 if (subscription) {

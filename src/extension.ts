@@ -22,6 +22,7 @@ import { logger as loggerFn } from './core/logger';
 import { checkDotnetSdk, SdkDebugConfigurationProvider } from './services/shared/dotnetSdkCheck';
 import { STARTUP_DEBUG_TYPES } from './services/debug/launch/startupBuild';
 import { registerHostDebugType } from './services/debug/run/hostDebugType';
+import { backendCommand } from './services/shared/csharpBackend';
 import { NoCSharpDebugConfigurationProvider } from './services/debug/run/noCSharpDebugger';
 import { checkCSharpExtensionWhenDotnet } from './services/shared/csharpExtensionCheck';
 import { registerNewSourceFilesForLanguageServer } from './services/shared/languageServerNewFiles';
@@ -296,7 +297,7 @@ export function activate(context: vscode.ExtensionContext) {
         if (!solution) {
             return Promise.resolve();
         }
-        return applyPickedFramework(documents, solution, solutionPath => FrameworkChoice.get(solutionPath), (command, ...args) => vscode.commands.executeCommand(command, ...args));
+        return applyPickedFramework(documents, solution, solutionPath => FrameworkChoice.get(solutionPath), (command, ...args) => vscode.commands.executeCommand(backendCommand(command), ...args));
     };
 
     // The features' commands (src/activation/contributions/) and the Solution Explorer's context menu commands (core/contextMenus.ts)

@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { csharpExtensionInUse } from './csharpExtensionCheck';
+import { csharpBackendKind } from './csharpBackend';
 import { SolutionDiscovery } from '../solution/solutionDiscovery';
 import { syncLanguageServerSolution } from './languageServerSolution';
 import { languageServerFilterPath, unloadSetting } from './languageServerUnload';
@@ -79,8 +80,34 @@ export async function writeDefaultSolution(folder: string, relative: string | un
     await vscode.workspace.getConfiguration('dotnet').update('defaultSolution', value, vscode.ConfigurationTarget.Workspace);
 }
 
+/** What the host was last told to load (see openInHost), so a second call for the same does not restart its server */
+let hostLoads: string | undefined;
+
+/**
+ * The host (vscode-roslyn-host) as the C# backend: its server loads what the Solution Explorer has open, as Visual Studio has one solution
+ * for everything. No question and no setting: the host takes the solution through its API (and restarts its server for another one, so
+ * nothing of the last one stays loaded, #64). While projects are unloaded it loads the others (its openSolution takes no solution filter).
+ */
+async function loadInHost(solutionPath: string, projectPaths: readonly string[]): Promise<void> {
+    const loaded = projectPaths.filter(project => !UnloadedProjects.isUnloaded(solutionPath, project));
+    const filter = loaded.length < projectPaths.length && loaded.length > 0;
+    const target = filter ? JSON.stringify(loaded) : solutionPath;
+    if (hostLoads === target) {
+        return;
+    }
+    hostLoads = target;
+    const opened = await openInLanguageServer(filter ? languageServerFilterPath(path.dirname(solutionPath), solutionPath) : solutionPath, loaded);
+    if (!opened) {
+        hostLoads = undefined;
+    }
+}
+
 /** After the Solution Explorer switched to another solution: offer to load it in the C# language server too */
 export async function offerLanguageServerSolution(solutionPath: string, projectPaths: readonly string[]): Promise<void> {
+    if (csharpBackendKind() === 'host') {
+        await loadInHost(solutionPath, projectPaths).catch(error => log.warn('Could not hand the solution to the host:', error));
+        return;
+    }
     try {
         const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
         const extension = csharpExtensionInUse();
@@ -118,6 +145,10 @@ export async function offerLanguageServerSolution(solutionPath: string, projectP
  * setting goes back. The server restarts when what it should load changed.
  */
 export async function applyUnloadedToLanguageServer(solutionPath: string, projectPaths: readonly string[]): Promise<void> {
+    if (csharpBackendKind() === 'host') {
+        await loadInHost(solutionPath, projectPaths).catch(error => log.warn('Could not hand the unloaded projects to the host:', error));
+        return;
+    }
     try {
         const extension = csharpExtensionInUse();
         if (!extension || vscode.workspace.getConfiguration('dotnet').get<boolean>('server.useOmnisharp', false)) {

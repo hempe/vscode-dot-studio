@@ -4,7 +4,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { t } from '../../core/i18n';
 import { recentLog } from '../../core/recentLog';
-import { CSHARP_EXTENSIONS } from '../shared/csharpExtensionCheck';
+import { CSHARP_EXTENSIONS, ROSLYN_HOST_EXTENSION } from '../shared/csharpExtensionCheck';
 import { SolutionService } from '../solution/solutionService';
 import { buildReport, homeFolderVariants, issueUrl, redactSecrets, replaceHomeFolder, ReportInfo } from './issueReport';
 
@@ -37,7 +37,7 @@ export async function collectReportInfo(extension: vscode.Extension<unknown>, op
         description: options.description,
         editor: { name: vscode.env.appName, version: vscode.version, host: vscode.env.appHost, remote: vscode.env.remoteName, language: vscode.env.language },
         extension: { id: extension.id, version: version(extension) },
-        csharp: Object.values(CSHARP_EXTENSIONS).flatMap(id => {
+        csharp: [...Object.values(CSHARP_EXTENSIONS), ROSLYN_HOST_EXTENSION].flatMap(id => {
             const csharp = vscode.extensions.getExtension(id);
             return csharp ? [{ id, version: version(csharp), active: csharp.isActive }] : [];
         }),

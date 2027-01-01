@@ -9,6 +9,7 @@ import { LIVE_EXTENSIONS, LiveDiagnostics, PROJECT_SUFFIX } from './liveDiagnost
 import { logger } from '../../core/logger';
 import { isCutPath, remapCutPaths, SolutionFiles } from './cutBuildPath';
 import { respellEntries } from '../shared/linkedFolders';
+import { CSHARP_EXTENSIONS, ROSLYN_HOST_EXTENSION } from '../shared/csharpExtensionCheck';
 
 const log = logger('Diagnostics');
 
@@ -133,9 +134,9 @@ function openTabFiles(): Set<string> {
     return files;
 }
 
-/** The extensions whose language server reports on open files: C# (Microsoft's or the Open VSX one), F# (Ionide) */
+/** The extensions whose language server reports on open files: C# (Microsoft's, the Open VSX one or the host), F# (Ionide) */
 const LANGUAGE_SERVERS: readonly (readonly [RegExp, readonly string[]])[] = [
-    [/\.cs$/i, ['ms-dotnettools.csharp', 'muhammad-sammy.csharp']],
+    [/\.cs$/i, [CSHARP_EXTENSIONS.microsoft, CSHARP_EXTENSIONS.openSource, ROSLYN_HOST_EXTENSION]],
     [/\.fsi?$/i, ['Ionide.Ionide-fsharp']],
 ];
 

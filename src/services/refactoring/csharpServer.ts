@@ -91,12 +91,11 @@ async function openInHost(solutionPath: string, projects: readonly string[] | un
  * csharpExtensionLoadPaths, which it reads too): Roslyn loads the refactoring providers of an assembly only at its start. Nothing when
  * its server lists the assembly already, or when the host has no such API (then `server/_vs_activateExtension` loads the handlers alone).
  */
-export async function loadIntoHost(extensionPath: string, relativePath: string = SERVER_EXTENSION_PATHS[0]): Promise<vscode.Disposable | undefined> {
+export async function loadIntoHost(assembly: string): Promise<vscode.Disposable | undefined> {
     const api = await roslynHostApi();
     if (!api?.addServerExtensions) {
         return undefined;
     }
-    const assembly = path.join(extensionPath, relativePath);
     const same = (file: string) => path.normalize(file).toLowerCase() === path.normalize(assembly).toLowerCase();
     if (api.status.serverExtensions?.some(same)) {
         return undefined;
@@ -150,6 +149,8 @@ export class CSharpServer {
     private incompatible: ServerExtensionIncompatibleError | undefined;
     /** The user was told that the refactorings cannot run in this server */
     private warned = false;
+    /** The host was asked to load our assembly into its server (loadIntoHost) */
+    private hostLoaded = false;
 
     constructor(private readonly assemblyPaths: readonly string[]) {}
 
@@ -202,6 +203,15 @@ export class CSharpServer {
 
     /** Activates the assemblies in order and stops at the first whose activation lists handlers (the build for this server's Roslyn) */
     private async register(force: boolean): Promise<void> {
+        if (!this.hostLoaded && this.assemblyPaths.length > 0 && csharpBackendKind() === 'host') {
+            // Once per window: the host keeps the assembly in its list across restarts of its server
+            this.hostLoaded = true;
+            try {
+                await loadIntoHost(this.assemblyPaths[0]);
+            } catch (error) {
+                log.warn(`The host did not load ${this.assemblyPaths[0]}:`, error);
+            }
+        }
         const errors: unknown[] = [];
         for (const [index, assemblyFilePath] of this.assemblyPaths.entries()) {
             try {

@@ -101,6 +101,17 @@ export function backendDebugType(type: string): string {
 /** The .NET debug types a session of ours can have: `coreclr` and the host's */
 export const DOTNET_DEBUG_TYPES: readonly string[] = ['coreclr', HOST_DEBUG_TYPE];
 
+/** The C# extensions' commands we run and the host's commands that take the same arguments (vscode-roslyn-host README, "Its names") */
+const HOST_COMMANDS: Readonly<Record<string, string>> = {
+    'csharp.changeProjectContext': 'csharpLanguageServer.changeProjectContext',
+    'dotnet.restartServer': 'csharpLanguageServer.restart',
+};
+
+/** A C# extension's command as the backend has it: the host's own id when the host is the backend, else as it is */
+export function backendCommand(command: string): string {
+    return csharpBackendKind() === 'host' ? HOST_COMMANDS[command] ?? command : command;
+}
+
 /** Starts the host (when installed) and returns its API; undefined without it or when it has no API we know */
 export async function roslynHostApi(): Promise<RoslynHostApi | undefined> {
     const extension = vscode.extensions.getExtension<RoslynHostApi>(ROSLYN_HOST_EXTENSION);

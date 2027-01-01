@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
-import { csharpExtensionInUse } from './csharpExtensionCheck';
+import { runningServerRequestSender } from './csharpBackend';
 import { logger } from '../../core/logger';
 
 const log = logger('LanguageServerNewFiles');
@@ -82,11 +82,6 @@ export class ProjectChangeBatch {
     }
 }
 
-/** What we use of the C# extension's API: a request to its language server */
-interface CSharpApi {
-    experimental?: { sendServerRequest?<R>(type: { method: string; numberOfParams: number; parameterStructures: string }, params: unknown, token: vscode.CancellationToken): Promise<R> };
-}
-
 /** FileChangeType.Changed of the language server protocol */
 const CHANGED = 2;
 
@@ -96,16 +91,14 @@ const CHANGED = 2;
  * reaches its notification handler; it may not answer, so the caller is not held.
  */
 export async function reloadProjectsInLanguageServer(projects: readonly string[]): Promise<void> {
-    const extension = csharpExtensionInUse<CSharpApi>();
-    const send = extension?.isActive ? extension.exports?.experimental?.sendServerRequest : undefined;
+    const send = runningServerRequestSender();
     if (!send || projects.length === 0) {
         return;
     }
     log.info(`Asking the C# language server to load ${projects.map(p => path.basename(p)).join(', ')} again for a new or removed file`);
     try {
-        const sent = send<unknown>({ method: 'workspace/didChangeWatchedFiles', numberOfParams: 1, parameterStructures: 'byName' },
-            { changes: projects.map(project => ({ uri: vscode.Uri.file(project).toString(), type: CHANGED })) },
-            new vscode.CancellationTokenSource().token);
+        const sent = send<unknown>('workspace/didChangeWatchedFiles',
+            { changes: projects.map(project => ({ uri: vscode.Uri.file(project).toString(), type: CHANGED })) });
         await Promise.race([sent, new Promise(resolve => setTimeout(resolve, 15000))]);
     } catch (error) {
         log.warn('The C# language server did not take the project change:', error);

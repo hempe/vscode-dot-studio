@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { logger } from '../../core/logger';
-import { CSHARP_EXTENSIONS, startCSharpExtension } from '../shared/csharpExtensionCheck';
+import { CSHARP_EXTENSIONS, ROSLYN_HOST_EXTENSION, startCSharpExtension } from '../shared/csharpExtensionCheck';
+import { csharpBackendKind, roslynHostApi } from '../shared/csharpBackend';
 import { whenDotnet } from '../shared/dotnetPresence';
 
 const log = logger('RenameRelay');
@@ -76,7 +77,7 @@ export function renameRelay(skip: () => boolean = () => false): vscode.RenamePro
  * The C# extension is started for that only once the window is a .NET one (`whenDotnet`).
  */
 export function registerRenameRelay(context: vscode.ExtensionContext, skip?: () => boolean): void {
-    const ids = Object.values(CSHARP_EXTENSIONS).filter(id => vscode.extensions.getExtension(id));
+    const ids = [...Object.values(CSHARP_EXTENSIONS), ROSLYN_HOST_EXTENSION].filter(id => vscode.extensions.getExtension(id));
     if (ids.length === 0) {
         return;
     }
@@ -103,6 +104,23 @@ export function registerRenameRelay(context: vscode.ExtensionContext, skip?: () 
     context.subscriptions.push(whenDotnet(() => {
         // One C# extension only: with both installed, starting the second fails on the first one's commands, or runs a second server
         // that loads the solution too (check-unload-language-server saw every project twice)
+        // The host registers its rename provider once its server runs: registered again then (its status says "running")
+        if (csharpBackendKind() === 'host') {
+            void roslynHostApi().then(api => {
+                if (api?.status.phase === 'running') {
+                    register();
+                }
+                const subscription = api?.onDidChangeStatus(status => {
+                    if (status.phase === 'running') {
+                        register();
+                    }
+                });
+                if (subscription) {
+                    context.subscriptions.push(subscription);
+                }
+            }, error => log.debug(`The host did not start: ${error instanceof Error ? error.message : String(error)}`));
+            return;
+        }
         void startCSharpExtension()
             .then(api => (api as { initializationFinished?: () => Promise<void> } | undefined)?.initializationFinished?.())
             .then(register, error => log.debug(`The C# extension did not start: ${error instanceof Error ? error.message : String(error)}`));
