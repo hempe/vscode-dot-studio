@@ -63,7 +63,7 @@ describe('the adapter of a run without a debugger', () => {
     const events = (sent: any[]) => sent.filter(m => m.type === 'event').map(m => m.event);
 
     it('starts the program on launch, with its environment, in a process group of its own', () => {
-        const { starts, sent, request } = setup();
+        const { child, starts, sent, request } = setup();
         request('initialize');
         request('launch');
         request('configurationDone');

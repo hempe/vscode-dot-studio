@@ -35,6 +35,9 @@ const env = {
     trackerFactories: new Map<string, { createDebugAdapterTracker(session: FakeSession): TrackerLike | undefined }>(),
     startResult: true,
     output: '' as string,
+    /** Processes the fake system has (process.kill(pid, 0) finds them) and the signals sent */
+    alive: new Set<number>(),
+    kills: [] as Array<[number, string | number | undefined]>,
 };
 
 let sessionCount = 0;
@@ -124,7 +127,18 @@ describe('Aspire service debugging (the VS Code side)', () => {
     const serviceSession = (name: string) => [...live.keys()].find(s => s.name === name)!;
 
     beforeEach(async () => {
-        Object.assign(env, { started: [], stopped: [], errors: [], builds: [], buildFails: undefined, startListeners: [], endListeners: [], trackerFactories: new Map(), startResult: true, output: '' });
+        Object.assign(env, { started: [], stopped: [], errors: [], builds: [], buildFails: undefined, startListeners: [], endListeners: [], trackerFactories: new Map(), startResult: true, output: '', alive: new Set(), kills: [] });
+        // No real process is ever signalled: the fake system's
+        vi.spyOn(process, 'kill').mockImplementation(((pid: number, signal?: string | number) => {
+            env.kills.push([pid, signal]);
+            if (!env.alive.has(pid)) {
+                throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+            }
+            if (signal !== 0) {
+                env.alive.delete(pid);
+            }
+            return true;
+        }) as typeof process.kill);
         live.clear();
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aspire-service-debugging-'));
         api = project('Shop.Api', { profiles: { https: { commandName: 'Project', applicationUrl: 'https://localhost:7001', environmentVariables: { FROM_PROFILE: '1' } } } });
@@ -139,6 +153,7 @@ describe('Aspire service debugging (the VS Code side)', () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         dcp.socket.destroy();
         endSession(appHostSession);
         fs.rmSync(dir, { recursive: true, force: true });
@@ -218,11 +233,29 @@ describe('Aspire service debugging (the VS Code side)', () => {
         expect(dcp.notifications()).toEqual([{ notification_type: 'sessionTerminated', session_id: runId }]);
     });
 
-    it('the user\'s Stop on a service stops the AppHost with all its services (Visual Studio\'s Stop Debugging)', async () => {
+    it('the user\'s Stop on a service stops the AppHost with all its services once it has ended (Visual Studio\'s Stop Debugging)', async () => {
         await runSession(api);
         const service = serviceSession('Shop.Api');
-        clientSends(service, { type: 'request', command: 'disconnect', arguments: { terminateDebuggee: true } });
+        clientSends(service, { type: 'request', command: 'terminate', arguments: {} });
+        // Not at once: VS Code would disconnect the service while its debugger still ends it
+        expect(env.stopped).toEqual([]);
+        adapterSays(service, { type: 'event', event: 'terminated' });
+        endSession(service);
         expect(env.stopped).toEqual([appHostSession]);
+    });
+
+    it('a service\'s process still running after its session ended (the debugger detached) is ended; one that is gone is left alone', async () => {
+        await runSession(api);
+        const service = serviceSession('Shop.Api');
+        env.alive.add(777);
+        adapterSays(service, { type: 'event', event: 'process', body: { systemProcessId: 777 } });
+        endSession(service);
+        expect(env.kills).toEqual([[777, 0], [777, 'SIGTERM']]);
+        const web = project('Shop.Web');
+        await runSession(web);
+        adapterSays(serviceSession('Shop.Web'), { type: 'event', event: 'process', body: { systemProcessId: 778 } });
+        endSession(serviceSession('Shop.Web'));
+        expect(env.kills.slice(2)).toEqual([[778, 0]]);
     });
 
     it('a service that ended by itself (VS Code disconnects after the adapter said so) does not stop the AppHost', async () => {

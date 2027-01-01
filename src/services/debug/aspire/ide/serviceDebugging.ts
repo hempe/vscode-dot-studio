@@ -35,6 +35,8 @@ interface ServiceRun {
     stopRequested: boolean;
     /** The debugger said the process ended (a disconnect after that is VS Code's, not the user's Stop) */
     exited: boolean;
+    /** The user stopped it (Stop while it was focused): the AppHost stops once it has ended */
+    userStopped: boolean;
 }
 
 /** One debugged AppHost: its endpoint, its session and the services it started */
@@ -68,7 +70,7 @@ class AppHostRun implements RunSessionHandler {
         const settingsFile = path.join(path.dirname(projectPath), 'Properties', 'launchSettings.json');
         const settings = fs.existsSync(settingsFile) ? readLaunchSettings(fs.readFileSync(settingsFile, 'utf8')).settings : undefined;
         const start = serviceStart(request, settings, this.appHost.profile);
-        const run: ServiceRun = { runId, name: serviceName(projectPath), restarting: false, stopRequested: false, exited: false };
+        const run: ServiceRun = { runId, name: serviceName(projectPath), restarting: false, stopRequested: false, exited: false, userStopped: false };
         this.runs.set(runId, run);
         try {
             const framework = await determineTargetFramework(projectPath);
@@ -188,6 +190,9 @@ interface DapMessage {
 
 /** Forwards a service session's process ID, output and end to DCP; sees Restart on the AppHost's session */
 class Tracker implements vscode.DebugAdapterTracker {
+    /** The process the debugger started for a service (its `process` event) */
+    private pid: number | undefined;
+
     constructor(private readonly session: vscode.DebugSession) { }
 
     onWillReceiveMessage(message: DapMessage): void {
@@ -206,10 +211,12 @@ class Tracker implements vscode.DebugAdapterTracker {
             if (appHost) {
                 appHost.restarting = true;
             }
-        } else if (service && !service.run.stopRequested && !service.run.exited && service.appHost.session) {
+        } else if (service && !service.run.stopRequested && !service.run.exited) {
             // The user's Stop on a service (Shift+F5 while it is focused): as Visual Studio's Stop Debugging, the AppHost and all its services
-            log.info(`Stop on ${service.run.name}: the AppHost and its services stop`);
-            void vscode.debug.stopDebugging(service.appHost.session);
+            // stop, once this one has ended (a stop of the AppHost at once made VS Code disconnect this session while netcoredbg was still
+            // ending it, and the process was left running)
+            log.info(`Stop on ${service.run.name}: the AppHost and its services stop after it`);
+            service.run.userStopped = true;
         }
     }
 
@@ -226,6 +233,7 @@ class Tracker implements vscode.DebugAdapterTracker {
         }
         const { appHost, run } = service;
         if (message.event === 'process' && typeof message.body?.systemProcessId === 'number') {
+            this.pid = message.body.systemProcessId;
             run.restarting = false;
             appHost.endpoint.notify({ notification_type: 'processRestarted', session_id: run.runId, pid: message.body.systemProcessId });
         } else if (message.event === 'output' && typeof message.body?.output === 'string' && (message.body.category === 'stdout' || message.body.category === 'stderr')) {
@@ -244,6 +252,9 @@ class Tracker implements vscode.DebugAdapterTracker {
 
     onExit(code: number | undefined): void {
         log.info(`${this.session.name} (${this.session.id}): adapter exited with ${code}`);
+        if (this.session.configuration[SERVICE_RUN_KEY]) {
+            endLeftover(this.session.name, this.pid);
+        }
         const service = serviceOf(this.session);
         if (!service) {
             return;
@@ -257,7 +268,45 @@ class Tracker implements vscode.DebugAdapterTracker {
         }
         run.exitCode ??= code;
         appHost.serviceEnded(run);
+        if (run.userStopped && appHost.session) {
+            void vscode.debug.stopDebugging(appHost.session);
+        }
     }
+}
+
+/** Whether a process is still there */
+function isRunning(pid: number): boolean {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (error) {
+        return (error as NodeJS.ErrnoException).code === 'EPERM';
+    }
+}
+
+/**
+ * A service's debug session ended and its process is still there (the debugger detached instead of ending it): it is ended, as the
+ * debugger would have (SIGTERM, then SIGKILL after 5 s; Windows ends it at once)
+ */
+export function endLeftover(name: string, pid: number | undefined, kill: (pid: number, signal?: NodeJS.Signals) => void = process.kill.bind(process), running: (pid: number) => boolean = isRunning): void {
+    if (pid === undefined || !running(pid)) {
+        return;
+    }
+    log.info(`${name} (${pid}) still runs after its debug session ended: it is ended`);
+    try {
+        kill(pid, 'SIGTERM');
+    } catch {
+        return;
+    }
+    setTimeout(() => {
+        if (running(pid)) {
+            try {
+                kill(pid, 'SIGKILL');
+            } catch {
+                // gone
+            }
+        }
+    }, 5000).unref?.();
 }
 
 let registered = false;

@@ -435,9 +435,30 @@ try {
                 // As in Visual Studio, each service is a session of its own: the Call Stack lists ApiService's and Web's beside the AppHost's.
                 // Web starts once ApiService is healthy (WaitFor in AppHost.cs) and is built first
                 await showRunAndDebug();
+                // The Call Stack's rows are drawn only as far as they are on screen (the AppHost's threads come first): the sessions are
+                // collected while paging through the list
+                const sessionRows = async () => {
+                    const found = new Set();
+                    const list = win.locator('.debug-call-stack .monaco-list').first();
+                    await list.locator('.monaco-list-row').first().click().catch(() => {});
+                    await win.keyboard.press('Home');
+                    for (let page = 0; page < 20; page++) {
+                        // The services' sessions are children of the AppHost's: open a session row that is closed
+                        for (const row of await win.locator('.debug-call-stack .monaco-list-row[aria-expanded="false"]:has(.session)').all()) {
+                            await row.locator('.monaco-tl-twistie').click().catch(() => {});
+                        }
+                        const before = found.size;
+                        (await texts(win.locator('.debug-call-stack .monaco-list-row .session'))).forEach(text => found.add(text));
+                        const last = await win.locator('.debug-call-stack .monaco-list-row').last().getAttribute('data-index').catch(() => null);
+                        await win.keyboard.press('PageDown');
+                        const after = await win.locator('.debug-call-stack .monaco-list-row').last().getAttribute('data-index').catch(() => null);
+                        if (after === last && found.size === before) break;
+                    }
+                    return [...found];
+                };
                 let sessions = [];
                 const both = await waitFor(async () => {
-                    sessions = await texts(win.locator('.debug-call-stack .monaco-list-row .session'));
+                    sessions = await sessionRows();
                     return ['AspireShop.ApiService', 'AspireShop.Web'].every(name => sessions.some(session => session.includes(name)));
                 }, 120);
                 console.log(`      Call Stack sessions: ${JSON.stringify(sessions)}`);
