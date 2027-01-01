@@ -63,9 +63,11 @@ export function hasRoslynHost(): boolean {
 
 /** The backend of this window (see CSharpBackendKind), or undefined when none is installed */
 export function csharpBackendKind(): CSharpBackendKind | undefined {
-    const extension = csharpExtensionInUse();
-    if (extension) {
-        return extension.id === CSHARP_EXTENSIONS.microsoft ? 'microsoft' : 'openSource';
+    const extensions = Object.values(CSHARP_EXTENSIONS).filter(installed);
+    // With both C# extensions only one runs: the one that runs, or the one for this editor (csharpExtensionInUse)
+    const id = extensions.length > 1 ? csharpExtensionInUse()?.id : extensions[0];
+    if (id) {
+        return id === CSHARP_EXTENSIONS.microsoft ? 'microsoft' : 'openSource';
     }
     return hasRoslynHost() ? 'host' : undefined;
 }

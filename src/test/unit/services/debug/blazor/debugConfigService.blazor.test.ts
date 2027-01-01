@@ -11,6 +11,8 @@ const env = {
     /** Only the Open VSX C# extension (netcoredbg) */
     netcoredbg: false,
     settingUpdates: [] as unknown[][],
+    /** The C# backend (csharpBackend.ts): 'host' for vscode-roslyn-host, which has no blazorwasm debug type */
+    backend: 'microsoft' as string | undefined,
 };
 
 vi.mock('vscode', () => ({
@@ -43,6 +45,11 @@ vi.mock('../../../../../services/debug/blazor/chromiumBrowser', () => ({
 vi.mock('../../../../../services/debug/run/runWithoutDebugger', async () => ({
     ...(await vi.importActual<typeof import('../../../../../services/debug/run/runWithoutDebugger')>('../../../../../services/debug/run/runWithoutDebugger')),
     debuggerIsNetcoredbg: () => env.netcoredbg
+}));
+
+vi.mock('../../../../../services/shared/csharpBackend', async () => ({
+    ...(await vi.importActual<typeof import('../../../../../services/shared/csharpBackend')>('../../../../../services/shared/csharpBackend')),
+    csharpBackendKind: () => env.backend,
 }));
 
 vi.mock('../../../../../services/build/buildConfiguration', () => ({
@@ -98,6 +105,7 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         env.warnings = [];
         env.started = [];
         env.netcoredbg = false;
+        env.backend = 'microsoft';
         env.settingUpdates = [];
         fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
         launchJsonPath = path.join(env.workspacePath, '.vscode', 'launch.json');
@@ -149,6 +157,20 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         await DebugConfigService.refreshStartupConfiguration();
         expect(env.warnings).toHaveLength(1);
         expect(env.warnings[0]).toContain('No Chromium-based browser');
+    });
+
+    it('with the host (vscode-roslyn-host), which has no blazorwasm debug type: the server in its debugger, the browser code not debugged, said once', async () => {
+        env.backend = 'host';
+        const projectPath = hosted();
+        await DebugConfigService.updateStartupConfiguration(projectPath);
+        // coreclr in launch.json, for the team's other C# extensions; the host's debugger takes it at the start (HostDebugTypeProvider)
+        expect(startup()).toMatchObject({ type: 'coreclr', program: '${workspaceFolder}/WebApp/bin/Debug/net10.0/WebApp.dll', launchSettingsProfile: 'http' });
+        await DebugConfigService.refreshStartupConfiguration();
+        expect(env.warnings).toHaveLength(1);
+        expect(env.warnings[0]).toContain('vscode-roslyn-host');
+        expect(env.settingUpdates).toEqual([]);
+        await DebugConfigService.updateStartupConfiguration(standalone());
+        expect(startup()).toMatchObject({ type: 'dotnet-run', program: 'dotnet', args: ['run', '--no-build', '--launch-profile', 'http'] });
     });
 
     it('a standalone app without a browser runs its development server', async () => {

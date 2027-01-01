@@ -66,6 +66,8 @@ vi.mock('../../../../../services/shared/csharpExtensionCheck', () => ({
     hasCSharpExtension: () => csharp,
     recommendedCSharpExtension: () => 'ms-dotnettools.csharp',
 }));
+// Microsoft's C# extension: a coreclr attach (with the host, its own type: csharpBackend.test.ts)
+vi.mock('../../../../../services/shared/csharpBackend', () => ({ csharpDebugType: () => 'coreclr' }));
 
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 

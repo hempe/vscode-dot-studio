@@ -115,8 +115,8 @@ beforeEach(async () => {
 });
 
 describe('ExceptionBreakpoints: the request to the debugger', () => {
-    it('registers for coreclr sessions', () => {
-        expect(mockFactories.map(entry => entry.type)).toEqual(['coreclr']);
+    it('registers for coreclr sessions and the host\'s (vscode-roslyn-host, netcoredbg)', () => {
+        expect(mockFactories.map(entry => entry.type)).toEqual(['coreclr', 'csharpLanguageServer.dotnet']);
     });
 
     it('reads the filter ids and the debugger from initialize, and records the Breakpoints section VS Code sends', async () => {

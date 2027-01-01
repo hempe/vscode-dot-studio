@@ -10,7 +10,7 @@ vi.mock('vscode', () => {
         };
         fire(value: T) { this.listeners.forEach(listener => listener(value)); }
     }
-    return { EventEmitter, extensions: { getExtension: (id: string) => mockExtensions.has(id) ? {} : undefined } };
+    return { EventEmitter, env: { uriScheme: 'vscode' }, extensions: { getExtension: (id: string) => mockExtensions.has(id) ? { id } : undefined } };
 });
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

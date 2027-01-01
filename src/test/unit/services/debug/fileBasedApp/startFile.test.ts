@@ -45,6 +45,8 @@ vi.mock('vscode', () => {
     }
     return {
         Uri, Task, ProcessExecution, CustomExecution, EventEmitter,
+        // Microsoft's C# extension: coreclr (csharpBackend.ts)
+        extensions: { getExtension: (id: string) => id === 'ms-dotnettools.csharp' ? { id } : undefined },
         TaskScope: { Workspace: 'workspace' },
         TaskRevealKind: { Always: 1 },
         TaskPanelKind: { Dedicated: 2 },
