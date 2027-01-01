@@ -72,6 +72,7 @@ The machine can reboot, freeze or be paused at any time, and the session that st
 ## Git
 
 - **Commit and push often:** after every meaningful change, before every long run, and at least every 15 minutes. A `WIP: <what>` commit on your own branch is fine (say in its message if tests fail). Results outside git (logs, measurements) go into your work folder, never only into a temp folder.
+- **Commit only what you meant to.** Before every commit, look at `git status`: no caches, temp folders, logs or test output (a test that faked Windows on Linux once committed 561 cache files under a folder named `undefined\temp`, and every Windows checkout failed). Add files by name, not with `git add -A` on the whole tree.
 - **No merge, no pull request** unless your brief says so. The main session merges.
 - **Spikes and probes** stay on `probe/...` branches, never in `master`.
 
