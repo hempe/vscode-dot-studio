@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, goToLine, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 import { spellKeys } from './keys.mjs';
 import { state } from './lib/watchdog.mjs';
@@ -334,12 +334,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         check('after the build: CS0168 and CS8602', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
         await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
         await win.locator('.tab.active', { hasText: 'Order.cs' }).waitFor({ timeout: 15000 });
-        await win.waitForTimeout(3000);
-        await win.keyboard.press('Control+g');
-        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-        await win.keyboard.type('15');
-        await win.keyboard.press('Enter');
-        await win.waitForTimeout(500);
+        if (!await goToLine(win, 15)) throw new Error('Go to Line did not reach line 15 of Order.cs');
         // Delete Line by its name: its key differs between editors (Positron adds RStudio's keys)
         await runCommand(win, 'Delete Line');
         listed = await waitFor(['CS8602']);
@@ -363,10 +358,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         await win.keyboard.type('Index.cshtml.cs');
         await pickQuick(win, /^Index\.cshtml\.cs/);
         await win.locator('.tab.active', { hasText: 'Index.cshtml.cs' }).waitFor({ timeout: 15000 });
-        await win.waitForTimeout(1000);
-        await win.keyboard.press('Control+g');
-        await win.keyboard.type('11');
-        await win.keyboard.press('Enter');
+        if (!await goToLine(win, 11)) throw new Error('Go to Line did not reach line 11 of Index.cshtml.cs');
         await win.keyboard.press('F9');
         await checkEventually('a breakpoint is set', () => win.locator('.codicon-debug-breakpoint').count(), n => n > 0);
 

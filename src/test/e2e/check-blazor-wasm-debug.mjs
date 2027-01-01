@@ -21,7 +21,7 @@ import { execSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts, templateFramework } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, goToLine, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts, templateFramework } from './lib.mjs';
 
 // The apps, once; each VS Code gets a copy
 const source = mkdtempSync(join(tempRoot, 'shinobi-blazor-src-'));
@@ -120,16 +120,20 @@ function debugging(win, folder) {
     };
     const editor = () => win.locator('.editor-group-container.active .monaco-editor').first();
     const glyphs = () => editor().locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count();
+    // Waits for each step (Quick Open's row of the file, its tab, the line): typed before Go to Line opened, the digits went into the
+    // file. By its path: WasmApp and WebApp.Client both have a Counter.razor
     const openFile = async (file, line) => {
+        const name = file.split('/').pop();
+        const folder = file.split('/').slice(0, -1).join('\\');
+        const quick = win.locator('.quick-input-widget');
+        const firstRow = async () => (await quick.locator('.quick-input-list .monaco-list-row').first().innerText({ timeout: 1000 }).catch(() => '')).replace(/\//g, '\\');
         await win.keyboard.press('Control+p');
+        await quick.waitFor({ state: 'visible', timeout: 10000 });
         await win.keyboard.type(file);
-        await win.waitForTimeout(1500);
+        if (!await waitFor(async () => { const row = await firstRow(); return row.includes(name) && row.includes(folder); }, 15)) throw new Error(`Quick Open shows no ${file}`);
         await win.keyboard.press('Enter');
-        await win.waitForTimeout(2000);
-        await win.keyboard.press('Control+g');
-        await win.keyboard.type(String(line));
-        await win.keyboard.press('Enter');
-        await win.waitForTimeout(500);
+        if (!await waitFor(async () => (await win.locator('.tabs-container .tab.active .label-name').first().innerText().catch(() => '')).trim() === name, 15)) throw new Error(`${file} did not open`);
+        if (!await goToLine(win, line)) throw new Error(`Go to Line did not reach line ${line} of ${file}`);
     };
     const setBreakpoint = async (file, line) => {
         await openFile(file, line);

@@ -204,6 +204,28 @@ export async function openFileByName(win, name, attempts = 3) {
     return false;
 }
 
+/**
+ * Go to Line (Ctrl+G) in the active editor; true when the cursor is at the line (the status bar's "Ln"). Waits for the input box before
+ * typing the number: typed before it opened, the digits go into the file (and F5, which saves before it builds, builds the broken file)
+ */
+export async function goToLine(win, line, seconds = 10) {
+    const widget = win.locator('.quick-input-widget');
+    const cursorLine = async () => Number((await win.locator('.statusbar').innerText({ timeout: 1000 }).catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
+    for (let attempt = 0; attempt < 2; attempt++) {
+        await win.keyboard.press('Control+g');
+        if (!await widget.waitFor({ state: 'visible', timeout: seconds * 1000 }).then(() => true, () => false)) continue;
+        await win.keyboard.type(String(line));
+        await win.keyboard.press('Enter');
+        await widget.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+        const deadline = Date.now() + seconds * 1000;
+        do {
+            if (await cursorLine() === line) return true;
+            await win.waitForTimeout(250); // deliberate: the pause between two looks at the status bar
+        } while (Date.now() < deadline);
+    }
+    return false;
+}
+
 /** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait (`seconds` 0: looked at once) */
 export async function quickInput(win, seconds = 15) {
     const widget = win.locator('.quick-input-widget');
