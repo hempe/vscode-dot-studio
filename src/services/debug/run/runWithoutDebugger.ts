@@ -143,6 +143,10 @@ export class RunAdapter implements vscode.DebugAdapter {
             this.respond(request, undefined, `Could not start ${this.run.command}: ${error instanceof Error ? error.message : error}`);
             return;
         }
+        if (this.child.pid !== undefined) {
+            // The process ID, as a debugger reports it (an Aspire AppHost's dashboard shows it for a service run without debugging)
+            this.event('process', { name: this.run.command, systemProcessId: this.child.pid, isLocalProcess: true, startMethod: 'launch' });
+        }
         this.child.stdout?.on('data', data => this.output('stdout', String(data)));
         this.child.stderr?.on('data', data => this.output('stderr', String(data)));
         this.child.on('error', error => { this.output('stderr', `${error.message}\n`); this.end(); });

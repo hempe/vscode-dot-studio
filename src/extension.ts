@@ -40,6 +40,7 @@ import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
 import { dotnetFound } from './services/shared/dotnetPresence';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck } from './services/debug/devCert/devCertCheck';
+import { AspireServiceDebuggingProvider } from './services/debug/aspire/serviceDebuggingProvider';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
 import { registerFileBasedAppContext } from './services/debug/fileBasedApp/fileBasedAppContext';
 import { ExceptionBreakpoints } from './services/debug/exceptionSettings/exceptionBreakpointsTracker';
@@ -329,6 +330,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),
+        // F5 on an Aspire AppHost: its services start in debug sessions of their own (the IDE execution protocol)
+        vscode.debug.registerDebugConfigurationProvider('coreclr', new AspireServiceDebuggingProvider()),
         // Without a C# extension: F5 says which one to install (or enable), Ctrl+F5 runs without a debugger
         vscode.debug.registerDebugConfigurationProvider('coreclr', new NoCSharpDebugConfigurationProvider(context.globalStorageUri)),
         // Not started without a usable .NET SDK (the one global.json asks for): says what is missing instead of a build that fails

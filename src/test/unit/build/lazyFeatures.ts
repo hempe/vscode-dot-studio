@@ -18,6 +18,9 @@ export const lazyFeatures: string[] = [
     'services/build/sdk/globalJson.ts',
     'webview/providers/ScaffoldWizardPanel.ts',
     'services/aspire/orchestrationCommand.ts',
+    // F5 on an Aspire AppHost: the IDE session endpoint that debugs its services
+    'services/debug/aspire/ide/serviceDebugging.ts',
+    'services/debug/aspire/ide/sessionEndpoint.ts',
     'features/httpClient/httpClientFeature.ts',
     'features/endpoints/endpointsFeature.ts',
     'webview/providers/OptionsPanel.ts',

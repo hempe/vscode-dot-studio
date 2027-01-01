@@ -41,7 +41,7 @@ export interface Frame {
 
 /** Cuts frames out of the bytes as they come (a frame may span chunks, a chunk may hold several), unmasking the client's */
 export class FrameReader {
-    private buffer = Buffer.alloc(0);
+    private buffer: Buffer = Buffer.alloc(0);
 
     push(chunk: Buffer): Frame[] {
         this.buffer = this.buffer.length ? Buffer.concat([this.buffer, chunk]) : chunk;
