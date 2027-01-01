@@ -38,6 +38,7 @@ vi.mock('../../../../../services/code/namespaceService', async () => ({
 }));
 
 import { runSyncNamespaces, syncFileNamespace } from '../../../../../services/code/namespaceSync/runSyncNamespaces';
+import { setLogSink } from '../../../../../core/logger';
 
 let dir: string;
 beforeEach(() => {
@@ -70,6 +71,24 @@ describe('runSyncNamespaces', () => {
         await runSyncNamespaces({ kind: 'folder', path: dir });
         expect(showInformationMessage.mock.calls[0][0]).toContain('Sync namespaces of 1 file in');
         expect(executeCommand).not.toHaveBeenCalled();
+    });
+
+    it('logs each progress message, so the last one (shown for a moment before the summary) can be checked afterwards', async () => {
+        for (const name of ['a.cs', 'b.cs', 'c.cs']) {
+            fs.writeFileSync(path.join(dir, name), 'namespace Demo;\nclass A {}\n');
+        }
+        const lines: string[] = [];
+        const keep = (message: string) => { lines.push(message); };
+        setLogSink({ trace: keep, debug: keep, info: keep, warn: keep, error: keep });
+        try {
+            await runSyncNamespaces({ kind: 'folder', path: dir });
+        } finally {
+            setLogSink(undefined);
+        }
+        const progress = lines.filter(line => /Sync Namespaces progress/.test(line));
+        expect(progress).toHaveLength(3);
+        expect(progress[0]).toMatch(/1 of 3: a\.cs$/);
+        expect(progress[2]).toMatch(/3 of 3: c\.cs$/);
     });
 
     it('asks the server at a column inside the name and reports that it offered no fix', async () => {

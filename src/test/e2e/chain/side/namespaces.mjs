@@ -457,22 +457,18 @@ const syncOnSteps = [
             const tree = await start(ctx, MOVE_PATH);
             await csharpSettled(ctx, 300);
             const fineBefore = statSync(ctx.at('src/Shop.Core/Billing/Fine.cs')).mtimeMs;
-            // the files the progress names, watched in the window
-            await win.evaluate(() => {
-                window.__files = [];
-                new MutationObserver(() => {
-                    for (const toast of document.querySelectorAll('.notification-toast')) {
-                        const match = /\d+ of \d+: [^\s]+\.cs/.exec(toast.textContent ?? '');
-                        if (match && !window.__files.includes(match[0])) window.__files.push(match[0]);
-                    }
-                }).observe(document.body, { childList: true, subtree: true, characterData: true });
-            });
+            // the files the progress names: from the extension's log (it logs each progress message), not sampled in the window: the
+            // last one shows only a moment before the summary replaces it
+            const { extensionLog } = await import('../../cpm-lib.mjs');
+            const logBefore = extensionLog(ctx.ws).length;
+            const progressLines = () => extensionLog(ctx.ws).slice(logBefore).map(line => /Sync Namespaces progress: (\d+ of \d+: .*)$/.exec(line)?.[1]).filter(Boolean);
             await ctx.waitFor(async () => await L.rowByName(tree, 'Billing').count() > 0, 30);
             const first = await syncWhenLoaded(ctx, tree, 'Billing', summary => /Synced namespaces/.test(summary));
             ctx.record('sync-namespaces-on-a-folder-asks', /Sync namespaces of 3 files in Billing/.test(first?.question ?? ''), first?.question);
             ctx.record('the-summary-counts-2-of-3', /Synced namespaces in 2 of 3 files/.test(first?.summary ?? '') && !/failed/.test(first?.summary ?? ''), first?.summary);
-            const named = await win.evaluate(() => window.__files);
-            ctx.record('the-progress-named-the-files', named.some(text => /of 3: .*Invoice\.cs/.test(text)) && named.some(text => /of 3: .*TaxRule\.cs/.test(text)), json(named));
+            const namesBoth = lines => lines.some(text => /of 3: .*Invoice\.cs/.test(text)) && lines.some(text => /of 3: .*TaxRule\.cs/.test(text));
+            await ctx.waitFor(() => namesBoth(progressLines()), 10, 250); // the log reaches its file a moment after the summary
+            ctx.record('the-progress-named-the-files', namesBoth(progressLines()), json(progressLines()));
             const invoice = await ctx.file('src/Shop.Core/Billing/Invoice.cs', /^namespace Shop\.Core\.Billing;\r?$/m, 30);
             ctx.record('the-file-scoped-namespace-is-changed', invoice.ok, invoice.text);
             const tax = await ctx.file('src/Shop.Core/Billing/Tax/TaxRule.cs', t => /^namespace Shop\.Core\.Billing\.Tax\s*\{/m.test(t) && /public class TaxRule/.test(t), 30);
