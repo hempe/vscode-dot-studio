@@ -518,7 +518,12 @@ try {
                 const before = apiPids();
                 const appHostBefore = named(processes(), 'AspireShop.AppHost/bin').map(p => p.pid);
                 await showRunAndDebug();
-                await win.locator('.debug-call-stack .monaco-list-row .session').filter({ hasText: /^\s*Startup\b/ }).first().click({ timeout: 5000 }).catch(() => {});
+                // The Call Stack's first row is the AppHost's session: selected with the keyboard (the list is scrolled to the service that stopped)
+                await runCommand(win, 'Run and Debug: Focus on Call Stack View').catch(() => {});
+                await win.keyboard.press('Home');
+                await win.keyboard.press('Enter');
+                const focused = await win.locator('.debug-call-stack .monaco-list-row.selected .session').first().innerText({ timeout: 5000 }).catch(() => '');
+                console.log(`      selected in the Call Stack: ${focused.replace(/\s+/g, ' ')}`);
                 await runCommand(win, 'Debug: Restart');
                 // The AppHost.cs breakpoint may stop it again at the start
                 let state;
