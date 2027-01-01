@@ -472,23 +472,20 @@ try {
         });
 
         if (!withAspireExtension) {
-            await part('Restart on the AppHost', async () => {
-                const before = named(processes(), 'AspireShop.ApiService/bin').map(p => p.pid);
-                // The AppHost's session in focus (its row in the Call Stack), then Restart: the AppHost starts again with the same IDE
-                // session endpoint, the old services end, and the new AppHost's services are debugged again
-                await showRunAndDebug();
-                await win.locator('.debug-call-stack .monaco-list-row:has(.session)').filter({ hasText: /^\s*Startup/ }).first().click().catch(() => {});
-                await runCommand(win, 'Debug: Restart');
-                let state;
-                const atAppHost = await waitFor(async () => { state = await pausedState(); return state.paused && state.file === 'AppHost.cs'; }, 180);
-                console.log(`      after Restart: ${JSON.stringify(state)}`);
-                if (atAppHost) await win.keyboard.press('F5');
+            const apiPids = () => named(processes(), 'AspireShop.ApiService/bin').map(p => p.pid);
+            /** After a restart: the ApiService processes of `before` end, a new one starts under the debugger and stops at the breakpoint */
+            const apiDebuggedAgain = async (label, before) => {
                 let api;
                 const again = await waitFor(async () => {
-                    api = named(processes(), 'AspireShop.ApiService/bin').find(p => !before.includes(p.pid));
-                    return !!api && !before.some(pid => named(processes(), 'AspireShop.ApiService/bin').some(p => p.pid === pid));
+                    const now = named(processes(), 'AspireShop.ApiService/bin');
+                    api = now.find(p => !before.includes(p.pid));
+                    return !!api && !now.some(p => before.includes(p.pid));
                 }, 180);
-                check('Restart on the AppHost: the old ApiService ends and a new one starts', again, JSON.stringify({ before, now: named(processes(), 'AspireShop.ApiService/bin').map(p => p.pid) }));
+                check(`${label}: the old ApiService ends and a new one starts`, again, JSON.stringify({ before, now: apiPids() }));
+                if (!windows && api) {
+                    const parent = execSync(`ps -o args= -p $(ps -o ppid= -p ${api.pid})`, { encoding: 'utf8', timeout: 30000 }).trim();
+                    check(`${label}: the new ApiService was started by the debugger`, /netcoredbg/i.test(parent), parent);
+                }
                 let url;
                 await waitFor(async () => {
                     for (const port of api ? portsOf(api.pid) : []) {
@@ -496,13 +493,41 @@ try {
                     }
                     return false;
                 }, 60);
-                if (!url) throw new Error('no URL of the restarted ApiService');
+                if (!url) throw new Error(`${label}: no URL of the new ApiService`);
                 const pending = get(`${url}/weatherforecast`, 60000);
+                let state;
                 const stopped = await waitFor(async () => { state = await pausedState(); return state.paused && state.file === 'Program.cs'; }, 30);
-                console.log(`      after GET /weatherforecast: ${JSON.stringify(state)}`);
-                check('after the restart the debugger stops at the breakpoint in ApiService again', stopped, JSON.stringify(state));
+                console.log(`      ${label}, after GET /weatherforecast: ${JSON.stringify(state)}`);
+                check(`${label}: the debugger stops at the breakpoint in ApiService again`, stopped, JSON.stringify(state));
                 if (stopped) await win.keyboard.press('F5');
                 console.log(`      GET /weatherforecast -> ${await pending}`);
+            };
+
+            // Restart with the service's session in focus (it stopped last): that service starts again, the AppHost keeps running
+            await part('Restart on ApiService', async () => {
+                const appHostBefore = named(processes(), 'AspireShop.AppHost/bin').map(p => p.pid);
+                await runCommand(win, 'Debug: Restart');
+                await apiDebuggedAgain('Restart on ApiService', apiPids());
+                check('Restart on ApiService: the AppHost keeps running (the same process)',
+                    appHostBefore.length > 0 && named(processes(), 'AspireShop.AppHost/bin').some(p => appHostBefore.includes(p.pid)));
+            });
+
+            // Restart with the AppHost's session in focus (its row in the Call Stack): the AppHost starts again with the same IDE session
+            // endpoint, its old services end and the new AppHost's services are debugged again
+            await part('Restart on the AppHost', async () => {
+                const before = apiPids();
+                const appHostBefore = named(processes(), 'AspireShop.AppHost/bin').map(p => p.pid);
+                await showRunAndDebug();
+                await win.locator('.debug-call-stack .monaco-list-row .session').filter({ hasText: /^\s*Startup\b/ }).first().click({ timeout: 5000 }).catch(() => {});
+                await runCommand(win, 'Debug: Restart');
+                // The AppHost.cs breakpoint may stop it again at the start
+                let state;
+                const atAppHost = await waitFor(async () => { state = await pausedState(); return state.paused && state.file === 'AppHost.cs'; }, 20);
+                console.log(`      after Restart: ${JSON.stringify(state)}`);
+                if (atAppHost) await win.keyboard.press('F5');
+                check('Restart on the AppHost: a new AppHost process', await waitFor(async () => named(processes(), 'AspireShop.AppHost/bin').some(p => !appHostBefore.includes(p.pid)), 120),
+                    JSON.stringify({ appHostBefore, now: named(processes(), 'AspireShop.AppHost/bin').map(p => p.pid) }));
+                await apiDebuggedAgain('Restart on the AppHost', before);
             });
         }
 

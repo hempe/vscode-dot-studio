@@ -143,8 +143,11 @@
         "aspire:each service has a debug session of its own (AspireShop.ApiService, AspireShop.Web) beside the AppHost's",
         "aspire:the debugger stops at the breakpoint in ApiService (a service the AppHost starts)",
         "aspire:ApiService was started by the debugger (netcoredbg), not by DCP",
-        "aspire:Restart on the AppHost: the old ApiService ends and a new one starts",
-        "aspire:after the restart the debugger stops at the breakpoint in ApiService again",
+        "aspire:${label}: the old ApiService ends and a new one starts",
+        "aspire:${label}: the new ApiService was started by the debugger",
+        "aspire:${label}: the debugger stops at the breakpoint in ApiService again",
+        "aspire:Restart on ApiService: the AppHost keeps running (the same process)",
+        "aspire:Restart on the AppHost: a new AppHost process",
         "aspire:Ctrl+F5: the browser gets the dashboard logged in",
         "aspire:Ctrl+F5: ApiService runs"
       ]
