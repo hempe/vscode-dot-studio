@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
     tempRoot, launch, check, part, runCommand, openContextMenu, pickMenu, waitForToast, waitForFileContent, readText,
-    screenshotFailure, editorTabs, appFramework,
+    screenshotFailure, editorTabs, appFramework, toasts,
 } from './lib.mjs';
 
 const until = async (fn, seconds = 30) => { for (let i = 0; i < seconds * 4; i++) { if (await Promise.resolve().then(fn).catch(() => false)) return true; await new Promise(r => setTimeout(r, 250)); } return false; };
@@ -85,7 +85,11 @@ try {
         await win.keyboard.press('End');
         await setClipboard(json);
         await runCommand(win, '.NET: Paste JSON As Classes');
-        await until(async () => /Rootobject/.test(await editorText().innerText({ timeout: 1000 })), 15);
+        if (!await until(async () => /Rootobject/.test(await editorText().innerText({ timeout: 1000 })), 15)) {
+            // Why not (Windows CI 53151807555: the file stayed as it was): the messages, the tabs and the editor's text
+            console.log(`      no classes in the editor: toasts ${JSON.stringify(await toasts(win))}, tabs ${JSON.stringify(await editorTabs(win))}`);
+            console.log(`      the editor: ${JSON.stringify((await editorText().innerText({ timeout: 1000 }).catch(() => '')).slice(0, 300))}`);
+        }
         await win.keyboard.press('Control+s');
         const { ok, text } = await waitForFileContent(models, /public class Color[\s\S]*listColors[\s\S]*}\n}/);
         check("Visual Studio's classes for the JSON go in at the cursor", ok
