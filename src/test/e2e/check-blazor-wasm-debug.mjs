@@ -143,7 +143,7 @@ function debugging(win, folder) {
         await win.keyboard.type(file);
         if (!await waitFor(async () => { const row = await firstRow(); return row.includes(name) && row.includes(folder); }, 15)) throw new Error(`Quick Open shows no ${file}`);
         await win.keyboard.press('Enter');
-        if (!await waitFor(async () => (await win.locator('.tabs-container .tab.active .label-name').first().innerText().catch(() => '')).trim() === name, 15)) throw new Error(`${file} did not open`);
+        if (!await waitFor(async () => (await win.locator('.tabs-container .tab.active .label-name').first().innerText({ timeout: 1000 }).catch(() => '')).trim() === name, 15)) throw new Error(`${file} did not open`);
         if (!await goToLine(win, line)) throw new Error(`Go to Line did not reach line ${line} of ${file}`);
     };
     const setBreakpoint = async (file, line) => {
