@@ -6,6 +6,7 @@
 // main process (Electron's shell.openExternal replaced) instead of a browser starting. The last step takes Broken.cs out and builds again.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { generatorsNotLoaded221 } from '../../lib/sdk.mjs';
 import { fresh, json, recorded } from '../steps-lib.mjs';
 import { build, codes, errorList, openedAt, openedUrls, recordOpenedUrls, statusBarText, statusText, toggles } from '../helpers/p3.mjs';
 
@@ -24,11 +25,13 @@ async function shownList(ctx, count = 2) {
 const marked = async ctx => (await ctx.tree()).locator('.node-name.diagnostic-warning').count().catch(() => 0);
 const rowOf = (list, code) => list.locator('tbody tr.row', { hasText: code });
 /**
- * #221: on a .NET 11 project the C# language server (on the .NET 10 runtime) cannot load .NET 11's source generators, so the editor adds
- * CS8795 and CS9113 for Shop.Worker's [LoggerMessage] method to the build's two warnings: the slugs that count the rows are a known issue there
+ * #221: with a source-built .NET SDK 11 (some Linux distributions' packages), on a .NET 11 project the C# language server (on the .NET 10
+ * runtime) cannot load .NET 11's source generators, so the editor adds CS8795 and CS9113 for Shop.Worker's [LoggerMessage] method to
+ * the build's two warnings: the slugs that count the rows are a known issue there. Microsoft's SDK builds the generators so the server
+ * loads them: there they count (lib/sdk.mjs generatorsNotLoaded221 reads the targeting pack's generators)
  */
 const generatorsNotRun = (ctx, ...slugs) => {
-    if (ctx.L.appFrameworkMajor() >= 11) for (const slug of slugs) ctx.knownIssue(slug, 221, 'the language server on .NET 10 does not run .NET 11\'s source generators (CS8795, CS9113 in Shop.Worker)');
+    if (generatorsNotLoaded221(ctx.L.appFrameworkMajor())) for (const slug of slugs) ctx.knownIssue(slug, 221, 'the language server on .NET 10 does not run the source-built SDK 11\'s source generators (CS8795, CS9113 in Shop.Worker)');
 };
 /** VS Code's question before it opens a website that is not trusted (in the page: window.dialogStyle custom): Open */
 const pressOpen = async ctx => { const ask = await ctx.L.modal(ctx.win, 5); if (ask) await ask.press('Open'); return ask; };

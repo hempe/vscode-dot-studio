@@ -121,6 +121,7 @@ export function validateScenario(parts) {
                 if (!Array.isArray(k?.on) || !k.on.length || k.on.some(system => !SYSTEMS.includes(system))) errors.push(`${at}: knownIssue.on must list systems of ${SYSTEMS.join(', ')}`);
                 if (!Number.isInteger(k?.issue) || k.issue <= 0) errors.push(`${at}: knownIssue.issue must be a GitHub issue number`);
                 if (typeof k?.why !== 'string' || !k.why) errors.push(`${at}: knownIssue.why must say what fails`);
+                if (k?.when !== undefined && typeof k.when !== 'function') errors.push(`${at}: knownIssue.when must be a function`);
             }
             if (step.tour !== undefined) {
                 for (const key of unknownKeys(step.tour, TOUR_KEYS)) errors.push(`${at}: tour: unknown key "${key}"`);
