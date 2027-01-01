@@ -154,7 +154,8 @@ export default {
                     ctx.record('enter-plus-create-one-dotnet-new', both.length === 1, json(both));
                 } finally {
                     await fresh(ctx).catch(() => {});
-                    for (const name of ['LibEnter', 'LibCreate']) { remove(ctx, name); remove(ctx, `src/${name}`); }
+                    // a project just made by dotnet new and loaded by the C# server is busy a while on Windows (EBUSY)
+                    for (const name of ['LibEnter', 'LibCreate']) { await removeWhenFree(ctx, name); await removeWhenFree(ctx, `src/${name}`); }
                 }
             },
             expect: recorded(['enter-twice-creates', 'enter-twice-one-dotnet-new', 'enter-plus-create-creates', 'enter-plus-create-one-dotnet-new']),
@@ -578,7 +579,8 @@ export default {
                 } finally {
                     await fresh(ctx).catch(() => {});
                     remove(ctx, 'global.json');
-                    remove(ctx, 'Tld');
+                    // Tld was just made by dotnet new and loaded: on Windows its folder is busy a while (EBUSY, rmdir, chain run 53159071402)
+                    await removeWhenFree(ctx, 'Tld');
                 }
             },
             expect: recorded(['wizard-opens', 'template-offers-localhost-tld', 'create-fails-error-in-wizard', 'solution-folder-removed', 'create-works-again']),
