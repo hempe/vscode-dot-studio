@@ -17,7 +17,7 @@
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
@@ -79,7 +79,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
     const launchEditor = () => electron.launch({
         executablePath: exe,
         args: [
-            '--disable-gpu', '--no-sandbox', '--password-store=basic',
+            '--disable-gpu', '--no-sandbox', '--password-store=basic', ...(process.env.PW_LOG ? [`--log=${process.env.PW_LOG}`] : []),
             `--user-data-dir=${profile}`, `--extensions-dir=${extensions}`,
             ...disable.flatMap(id => ['--disable-extension', id]),
             ...(named ? ['--profile', named.name] : []),
@@ -106,7 +106,13 @@ async function start(folder, { disable = [], profile: named } = {}) {
     state.lastWindow = win;
     const close = app.close.bind(app);
     const shot = join(shotsDir, `pw-codium-last-${launches}.png`);
-    app.close = async () => { if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {}); return close(); };
+    app.close = async () => {
+        if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {});
+        const closed = await close();
+        // PW_LOG: the window's logs (VSCodium's and every extension's) next to the screenshots, as lib's launch() keeps them
+        if (process.env.PW_LOG) { try { cpSync(join(profile, 'logs'), join(shotsDir, `codium-logs-${launches}`), { recursive: true }); } catch { /* none */ } }
+        return closed;
+    };
     await win.waitForLoadState('domcontentloaded');
     return { app, win };
 }

@@ -266,6 +266,14 @@ async function browserPage(url) {
     return undefined;
 }
 
+/** Adds `trace: true` to launch.json's Startup (the JavaScript debugger writes its log into the window's logs) */
+function traceBrowser(folder) {
+    const file = join(folder, '.vscode/launch.json');
+    const launchJson = JSON.parse(readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+    for (const configuration of launchJson.configurations) if (configuration.name === 'Startup') configuration.trace = true;
+    writeFileSync(file, JSON.stringify(launchJson, null, 4));
+}
+
 const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'exit 0' : `pkill -f "${work}" || true`); } catch { /* none */ } };
 
 // Microsoft's C# extension
@@ -295,6 +303,8 @@ const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'e
         await part('standalone: F5 stops in the browser\'s .razor and .cs', async () => {
             await d.setBreakpoint('WasmApp/Pages/Counter.razor', COUNTER_LINE);
             await d.setBreakpoint('WasmApp/Greeter.cs', GREETER_LINE);
+            // PW_LOG: the JavaScript debugger's trace of the browser (the C# extension passes `trace` on to it) in the window's logs
+            if (process.env.PW_LOG) traceBrowser(ws.folder);
             await runCommand(win, 'View: Show Run and Debug');
             await runCommand(win, 'Debug: Start Debugging');
             if (await d.stopsAt('F5 on WasmApp', 'Counter.razor', COUNTER_LINE, 'browser')) {
