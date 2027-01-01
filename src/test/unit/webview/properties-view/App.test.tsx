@@ -224,6 +224,39 @@ describe('Properties tab', () => {
         expect(sent).toContainEqual({ type: 'overrideProperty', tag: 'Version', value: '2.0.0' });
     });
 
+    // MSBuild's answer, or the override written, takes away the focused button: the keyboard user stays at the field, not the page
+    const answered = (tag: string, status: object) => state({ properties: state().properties.map(p => p.tag === tag ? { ...p, ...status } : p) });
+    it.each([
+        ['Edit anyway', 'Version', 'Package version', { origin: 'default', value: '1.0.0', editable: true, canOverride: false, note: undefined }],
+        ['Override here', 'Authors', 'Authors', { origin: 'declared', value: 'Contoso', editable: true, canOverride: false, inheritedFrom: undefined, note: undefined }],
+    ])('the focus on %s moves to its field when the state takes the button away', (button, tag, label, status) => {
+        setup();
+        page('Package');
+        screen.getByRole('button', { name: button }).focus();
+        send({ type: 'state', state: answered(tag, status) });
+        expect(screen.queryByRole('button', { name: button })).toBeNull();
+        expect(document.activeElement).toBe(screen.getByLabelText(label));
+    });
+
+    it("the focus moves to the field's remaining button when the field stays disabled", () => {
+        setup();
+        page('Build');
+        send({ type: 'state', state: answered('TreatWarningsAsErrors', { origin: 'unknown', canOverride: true, overriddenBy: undefined }) });
+        screen.getByRole('button', { name: 'Edit anyway' }).focus();
+        send({ type: 'state', state: state() });
+        expect(screen.queryByRole('button', { name: 'Edit anyway' })).toBeNull();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Directory.Build.targets' }));
+    });
+
+    it('a button that goes while the focus is elsewhere leaves the focus where it is', () => {
+        setup();
+        page('Package');
+        screen.getByRole('button', { name: 'Edit anyway' }).focus();
+        screen.getByLabelText('Authors').focus();
+        send({ type: 'state', state: answered('Version', { origin: 'default', value: '1.0.0', editable: true, canOverride: false, note: undefined }) });
+        expect(document.activeElement).toBe(screen.getByLabelText('Authors'));
+    });
+
     it('says when Directory.Build.targets overrides a value, with the file', () => {
         const sent = setup();
         page('Build');
