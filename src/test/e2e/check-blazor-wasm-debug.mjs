@@ -286,7 +286,13 @@ async function browserPage(url) {
 function traceBrowser(folder) {
     const file = join(folder, '.vscode/launch.json');
     const launchJson = JSON.parse(readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
-    for (const configuration of launchJson.configurations) if (configuration.name === 'Startup') configuration.trace = true;
+    // and no module loads in the Debug Console of the app's and the Wasm debugger's sessions (they get dotNetConfig): what they say
+    // before they end stays in the rows the check reads
+    for (const configuration of launchJson.configurations) {
+        if (configuration.name !== 'Startup') continue;
+        configuration.trace = true;
+        configuration.dotNetConfig = { ...configuration.dotNetConfig, logging: { moduleLoad: false } };
+    }
     writeFileSync(file, JSON.stringify(launchJson, null, 4));
 }
 
