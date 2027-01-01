@@ -1,0 +1,366 @@
+From d3ef7b86b0edde10422f01270c2826c0e9bb926e Mon Sep 17 00:00:00 2001
+From: probe <probe@localhost>
+Date: Fri, 1 Jan 2027 19:40:42 +0100
+Subject: [PATCH] Find the runInTerminal debuggee by a startup diagnostic port,
+ not by the client's process id
+
+VS Code answers runInTerminal with at most the terminal shell's process id (microsoft/vscode#61640), so a launch with
+console integratedTerminal or externalTerminal failed with "RunInTerminalRequest did not return a process ID" and left
+the program in the terminal suspended forever (DOTNET_DefaultDiagnosticPortSuspend=1, nobody to resume it).
+
+The debugger now listens on a diagnostic port of its own and gives it to the program (DOTNET_DiagnosticPorts=<port>,
+connect,suspend). The runtime connects there as it starts and says which process it is; the debugger attaches to that
+process and resumes it over the same connection. A client that does report a process id is logged if it differs.
+Test: LaunchTests.IntegratedTerminal_ClientReportsOnlyTheShellProcessId_StopsAtEntry, with a client that answers like
+VS Code.
+---
+ src/SharpDbg.Application/DebugAdapter.cs      | 13 ++--
+ .../Debugger/ManagedDebugger.cs               |  3 +-
+ .../ManagedDebugger_RequestHandlers.cs        | 16 ++++-
+ .../SharpDbg.Infrastructure.csproj            |  1 +
+ .../StartupDiagnosticPort.cs                  | 66 +++++++++++++++++++
+ .../Helpers/DebugAdapterProcessHelper.cs      |  8 +--
+ .../Helpers/DebugProtocolHost.cs              |  5 +-
+ .../Helpers/VsCodeTerminal.cs                 | 48 ++++++++++++++
+ tests/SharpDbg.Cli.Tests/LaunchTests.cs       | 21 ++++++
+ tests/SharpDbg.Cli.Tests/TestHelper.cs        |  8 +--
+ 10 files changed, 167 insertions(+), 22 deletions(-)
+ create mode 100644 src/SharpDbg.Infrastructure/StartupDiagnosticPort.cs
+ create mode 100644 tests/SharpDbg.Cli.Tests/Helpers/VsCodeTerminal.cs
+
+diff --git a/src/SharpDbg.Application/DebugAdapter.cs b/src/SharpDbg.Application/DebugAdapter.cs
+index 2422f5c..27190d1 100644
+--- a/src/SharpDbg.Application/DebugAdapter.cs
++++ b/src/SharpDbg.Application/DebugAdapter.cs
+@@ -319,10 +319,8 @@ public class DebugAdapter : IDapRequestHandler
+ 				},
+ 				Args = [launchInfo.Program, ..launchInfo.Arguments],
+ 				Cwd = launchInfo.Cwd ?? Environment.CurrentDirectory,
+-				Env = new Dictionary<string, string?>(launchInfo.Env.Select(kvp => KeyValuePair.Create(kvp.Key, (string?)kvp.Value)))
+-				{
+-					["DOTNET_DefaultDiagnosticPortSuspend"] = "1"
+-				},
++				// the debugger's startup diagnostic port is in launchInfo.Env (ManagedDebugger.ConfigurationDone)
++				Env = new Dictionary<string, string?>(launchInfo.Env.Select(kvp => KeyValuePair.Create(kvp.Key, (string?)kvp.Value))),
+ 				Title = $"{Path.GetFileName(programForTitle)} [DEBUG]"
+ 			};
+ 			// Called synchronously from within a request handler (launch), which is safe as responses are read independently of request dispatch
+@@ -330,10 +328,9 @@ public class DebugAdapter : IDapRequestHandler
+ 			return result switch
+ 			{
+ 				DapError error => throw new InvalidOperationException($"RunInTerminalRequest failed: {error.Message}"),
+-				// https://github.com/microsoft/vscode/issues/61640 - ProcessId will not be returned for integratedTerminal or externalTerminal
+-				// ShellProcessId will be returned for integratedTerminal but not externalTerminal
+-				RunInTerminalResponse { ProcessId: null } => throw new InvalidOperationException("RunInTerminalRequest did not return a process ID. VSCode does not return a process ID for integratedTerminal or externalTerminal. Use internalConsole instead, or use a compliant DAP client. See: https://github.com/microsoft/vscode/issues/61640"),
+-				RunInTerminalResponse response => response.ProcessId.Value,
++				// https://github.com/microsoft/vscode/issues/61640 - VS Code returns no ProcessId for integratedTerminal or externalTerminal (at most
++				// the terminal's ShellProcessId): the debuggee's runtime identifies itself on the debugger's startup diagnostic port instead
++				RunInTerminalResponse response => response.ProcessId,
+ 				null => throw new InvalidOperationException("RunInTerminalRequest returned no result")
+ 			};
+ 		};
+diff --git a/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger.cs b/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger.cs
+index 73d4a79..f57da20 100644
+--- a/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger.cs
++++ b/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger.cs
+@@ -80,7 +80,8 @@ public partial class ManagedDebugger
+ 	// hitMessage: a message that belongs only to the current hit, e.g. a condition that failed to evaluate, shown in place of the breakpoint's own
+ 	public delegate void BreakpointChangedHandler(BreakpointInfo breakpoint, string? hitMessage = null);
+ 	public event BreakpointChangedHandler? OnBreakpointChanged;
+-	public event Func<LaunchInfo, int> SendRunInTerminalRequest = null!;
++	// The process id the client reports for the program it started in a terminal, if it knows it (VS Code does not)
++	public event Func<LaunchInfo, int?> SendRunInTerminalRequest = null!;
+ 
+ 	public EvalStatus EvalStatus { get; }
+ 
+diff --git a/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs b/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs
+index ae3268a..a0110d1 100644
+--- a/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs
++++ b/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs
+@@ -172,6 +172,8 @@ public partial class ManagedDebugger
+ 	/// <summary>
+ 	/// Called when DAP configuration is complete - performs deferred launch or attach
+ 	/// </summary>
++	private static readonly TimeSpan TerminalStartupTimeout = TimeSpan.FromSeconds(60);
++
+ 	public async Task ConfigurationDone()
+ 	{
+ 		//System.Diagnostics.Debugger.Launch();
+@@ -180,10 +182,18 @@ public partial class ManagedDebugger
+ 		switch (_session)
+ 		{
+ 			case SessionState.LaunchRequested { LaunchInfo: { LaunchRequestConsoleType: LaunchRequestConsoleType.ExternalTerminal or LaunchRequestConsoleType.IntegratedTerminal } launchInfo }:
+-				var launchedProcessId = await Task.Run(() => SendRunInTerminalRequest.Invoke(launchInfo)); // get off the dispatcher thread
+-				StartAttach(launchedProcessId);
+-				await DiagnosticClientHelper.DiagnosticClientResumeRuntime(launchedProcessId);
++			{
++				// The client starts the program. Its runtime connects to this port and waits there, which tells the process apart from the
++				// terminal's shell and holds it before any user code runs, whatever process id the client reports
++				await using var startupPort = StartupDiagnosticPort.Create();
++				startupPort.AddTo(launchInfo.Env);
++				var reportedProcessId = await Task.Run(() => SendRunInTerminalRequest.Invoke(launchInfo)); // get off the dispatcher thread
++				var runtime = await startupPort.WaitForRuntime(TerminalStartupTimeout);
++				if (reportedProcessId is { } reported && reported != runtime.ProcessId) _logger?.Invoke($"The client reported process {reported}, the runtime that connected is process {runtime.ProcessId}");
++				StartAttach(runtime.ProcessId);
++				runtime.ResumeRuntime();
+ 				break;
++			}
+ 			case SessionState.LaunchRequested { LaunchInfo: var launchInfo }:
+ 				await PerformLaunch(launchInfo);
+ 				break;
+diff --git a/src/SharpDbg.Infrastructure/SharpDbg.Infrastructure.csproj b/src/SharpDbg.Infrastructure/SharpDbg.Infrastructure.csproj
+index 95cc32a..3a7a61a 100644
+--- a/src/SharpDbg.Infrastructure/SharpDbg.Infrastructure.csproj
++++ b/src/SharpDbg.Infrastructure/SharpDbg.Infrastructure.csproj
+@@ -12,6 +12,7 @@
+ 		<Publicize IncludeCompilerGeneratedMembers="false" Include="Microsoft.CodeAnalysis.CSharp" />
+ 		<Publicize IncludeCompilerGeneratedMembers="false" Include="Microsoft.CodeAnalysis.ExpressionEvaluator.ExpressionCompiler" />
+ 		<Publicize IncludeCompilerGeneratedMembers="false" Include="Microsoft.CodeAnalysis.CSharp.ExpressionEvaluator.ExpressionCompiler" />
++		<Publicize IncludeCompilerGeneratedMembers="false" Include="Microsoft.Diagnostics.NETCore.Client" MemberPattern="^Microsoft\.Diagnostics\.NETCore\.Client\.(ReversedDiagnosticsServer|IpcEndpointInfo|IpcEndpoint|DiagnosticsClient)\b.*" />
+ 		<Publicize IncludeCompilerGeneratedMembers="false" Include="ICSharpCode.Decompiler" MemberPattern="^ICSharpCode\.Decompiler\.(CSharp\.Transforms\.RemoveEmbeddedAttributes|DebugInfo)\..*" />
+ 	</ItemGroup>
+ 
+diff --git a/src/SharpDbg.Infrastructure/StartupDiagnosticPort.cs b/src/SharpDbg.Infrastructure/StartupDiagnosticPort.cs
+new file mode 100644
+index 0000000..799b054
+--- /dev/null
++++ b/src/SharpDbg.Infrastructure/StartupDiagnosticPort.cs
+@@ -0,0 +1,66 @@
++using Microsoft.Diagnostics.NETCore.Client;
++
++namespace SharpDbg.Infrastructure;
++
++/// <summary>
++/// A diagnostic port that a debuggee started by the client (runInTerminal) connects to as its runtime starts, and waits on until it is
++/// resumed (DOTNET_DiagnosticPorts, connect mode, suspended). The runtime says which process it is when it connects, so the debugger does
++/// not depend on the client knowing the process id: VS Code answers runInTerminal with the terminal shell's id at most, never the
++/// debuggee's (https://github.com/microsoft/vscode/issues/61640).
++/// </summary>
++public sealed class StartupDiagnosticPort : IAsyncDisposable
++{
++	private readonly ReversedDiagnosticsServer _server;
++
++	private StartupDiagnosticPort(string address)
++	{
++		Address = address;
++		_server = new ReversedDiagnosticsServer(address);
++		_server.Start();
++	}
++
++	/// <summary>A named pipe on Windows, a Unix domain socket in the temp folder elsewhere</summary>
++	public string Address { get; }
++
++	/// <summary>What to add to the debuggee's DOTNET_DiagnosticPorts: connect to <see cref="Address"/>, then wait to be resumed</summary>
++	public string DiagnosticPortsEntry => $"{Address},connect,suspend";
++
++	public static StartupDiagnosticPort Create()
++	{
++		var name = $"sharpdbg-{Environment.ProcessId}-{Guid.NewGuid():N}"[..40];
++		// a socket path is limited to 104 bytes on macOS, whose temp folder is already long
++		return new StartupDiagnosticPort(OperatingSystem.IsWindows() ? name : Path.Combine(Path.GetTempPath(), $"{name}.sock"));
++	}
++
++	/// <summary>Adds this port to the debuggee's environment, after any diagnostic ports it already has</summary>
++	public void AddTo(Dictionary<string, string> environment)
++	{
++		environment["DOTNET_DiagnosticPorts"] = environment.TryGetValue("DOTNET_DiagnosticPorts", out var ports) && string.IsNullOrWhiteSpace(ports) is false
++			? $"{ports};{DiagnosticPortsEntry}"
++			: DiagnosticPortsEntry;
++	}
++
++	/// <summary>Waits until the debuggee's runtime has connected; it stays suspended until <see cref="ResumeRuntime"/></summary>
++	public async Task<StartedRuntime> WaitForRuntime(TimeSpan timeout)
++	{
++		using var cts = new CancellationTokenSource(timeout);
++		try
++		{
++			var info = await _server.AcceptAsync(cts.Token);
++			return new StartedRuntime(info.ProcessId, info.Endpoint);
++		}
++		catch (OperationCanceledException) when (cts.IsCancellationRequested)
++		{
++			throw new TimeoutException($"The program started in the terminal did not connect to the debugger within {timeout.TotalSeconds:0} s ({Address})");
++		}
++	}
++
++	public async ValueTask DisposeAsync() => await _server.DisposeAsync();
++
++	public sealed class StartedRuntime(int processId, IpcEndpoint endpoint)
++	{
++		public int ProcessId { get; } = processId;
++
++		public void ResumeRuntime() => new DiagnosticsClient(endpoint).ResumeRuntime();
++	}
++}
+diff --git a/tests/SharpDbg.Cli.Tests/Helpers/DebugAdapterProcessHelper.cs b/tests/SharpDbg.Cli.Tests/Helpers/DebugAdapterProcessHelper.cs
+index c573d10..86e2018 100644
+--- a/tests/SharpDbg.Cli.Tests/Helpers/DebugAdapterProcessHelper.cs
++++ b/tests/SharpDbg.Cli.Tests/Helpers/DebugAdapterProcessHelper.cs
+@@ -29,12 +29,12 @@ public static class DebugAdapterProcessHelper
+ 		return process;
+ 	}
+ 
+-	public static DebugProtocolHost GetDebugProtocolHost(Stream inputStream, Stream outputStream, ITestOutputHelper testOutputHelper, bool terminateDebuggeeOnDispose = false)
++	public static DebugProtocolHost GetDebugProtocolHost(Stream inputStream, Stream outputStream, ITestOutputHelper testOutputHelper, bool terminateDebuggeeOnDispose = false, IDapRequestHandler? reverseRequests = null)
+ 	{
+ 		var debugProtocolHost = new DebugProtocolHost(inputStream, outputStream, terminateDebuggeeOnDispose, log: message =>
+ 		{
+ 			//testOutputHelper.WriteLine($"Log [DAP Host]: {message}");
+-		});
++		}, reverseRequests);
+ 		return debugProtocolHost;
+ 	}
+ 
+@@ -70,7 +70,7 @@ public static class DebugAdapterProcessHelper
+ 		};
+ 	}
+ 
+-	public static LaunchArguments GetLaunchRequest(string program, bool stopAtEntry, bool justMyCode = true)
++	public static LaunchArguments GetLaunchRequest(string program, bool stopAtEntry, bool justMyCode = true, string console = "internalConsole")
+ 	{
+ 		return new LaunchArguments
+ 		{
+@@ -80,7 +80,7 @@ public static class DebugAdapterProcessHelper
+ 				["type"] = "coreclr",
+ 				["program"] = program,
+ 				["cwd"] = Path.GetDirectoryName(program),
+-				["console"] = "internalConsole",
++				["console"] = console,
+ 				["justMyCode"] = justMyCode,
+ 				["stopAtEntry"] = stopAtEntry
+ 			}
+diff --git a/tests/SharpDbg.Cli.Tests/Helpers/DebugProtocolHost.cs b/tests/SharpDbg.Cli.Tests/Helpers/DebugProtocolHost.cs
+index c938f5d..cab64d6 100644
+--- a/tests/SharpDbg.Cli.Tests/Helpers/DebugProtocolHost.cs
++++ b/tests/SharpDbg.Cli.Tests/Helpers/DebugProtocolHost.cs
+@@ -17,9 +17,10 @@ public sealed class DebugProtocolHost : IDisposable
+ 	private readonly Channel<IDapEvent> _eventQueue = Channel.CreateUnbounded<IDapEvent>(new UnboundedChannelOptions { SingleReader = true });
+ 	private readonly ConcurrentQueue<IDapEvent> _receivedEvents = new();
+ 
+-	public DebugProtocolHost(Stream debugAdapterStdIn, Stream debugAdapterStdOut, bool terminateDebuggeeOnDispose = false, Action<string>? log = null)
++	/// <param name="reverseRequests">Answers the adapter's requests (runInTerminal); when null, they are answered "not supported"</param>
++	public DebugProtocolHost(Stream debugAdapterStdIn, Stream debugAdapterStdOut, bool terminateDebuggeeOnDispose = false, Action<string>? log = null, IDapRequestHandler? reverseRequests = null)
+ 	{
+-		_connection = new DapConnection(debugAdapterStdOut, debugAdapterStdIn, handler: null, new DapConnectionOptions { Log = log });
++		_connection = new DapConnection(debugAdapterStdOut, debugAdapterStdIn, handler: reverseRequests, new DapConnectionOptions { Log = log });
+ 		_terminateDebuggeeOnDispose = terminateDebuggeeOnDispose;
+ 
+ 		RecordEvents<InitializedEvent>();
+diff --git a/tests/SharpDbg.Cli.Tests/Helpers/VsCodeTerminal.cs b/tests/SharpDbg.Cli.Tests/Helpers/VsCodeTerminal.cs
+new file mode 100644
+index 0000000..fbe0d77
+--- /dev/null
++++ b/tests/SharpDbg.Cli.Tests/Helpers/VsCodeTerminal.cs
+@@ -0,0 +1,48 @@
++using System.Diagnostics;
++using SharpDbg.DapProtocol;
++
++namespace SharpDbg.Cli.Tests.Helpers;
++
++/// <summary>
++/// Answers runInTerminal as VS Code does: it runs the command in a terminal's shell and reports only that shell's process id
++/// (https://github.com/microsoft/vscode/issues/61640). The program is a child of the shell, so the reported id is not the debuggee's.
++/// </summary>
++public sealed class VsCodeTerminal : IDapRequestHandler, IDisposable
++{
++	private readonly List<Process> _shells = [];
++
++	public ValueTask<DapResponse> HandleRequestAsync(IDapRequest request, DapRequestContext context)
++	{
++		if (request is not RunInTerminalArguments arguments) return DapResponse.NotSupported(request);
++		var command = string.Join(' ', arguments.Args.Select(Quote));
++		var shell = new ProcessStartInfo(OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh")
++		{
++			WorkingDirectory = arguments.Cwd,
++			UseShellExecute = false,
++			RedirectStandardOutput = true,
++			RedirectStandardError = true
++		};
++		// not exec: the shell stays the parent of the program, as the interactive shell of a terminal does
++		foreach (var argument in OperatingSystem.IsWindows() ? ["/c", command] : new[] { "-c", $"{command}; true" }) shell.ArgumentList.Add(argument);
++		foreach (var (key, value) in arguments.Env ?? new Dictionary<string, string?>())
++		{
++			if (value is null) shell.Environment.Remove(key); else shell.Environment[key] = value;
++		}
++		var process = Process.Start(shell)!;
++		process.BeginOutputReadLine();
++		process.BeginErrorReadLine();
++		_shells.Add(process);
++		return ValueTask.FromResult(DapResponse.Success(new RunInTerminalResponse { ShellProcessId = process.Id }));
++	}
++
++	private static string Quote(string argument) => OperatingSystem.IsWindows() ? $"\"{argument}\"" : $"'{argument.Replace("'", "'\\''")}'";
++
++	public void Dispose()
++	{
++		foreach (var shell in _shells)
++		{
++			try { shell.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
++			shell.Dispose();
++		}
++	}
++}
+diff --git a/tests/SharpDbg.Cli.Tests/LaunchTests.cs b/tests/SharpDbg.Cli.Tests/LaunchTests.cs
+index d6c0cac..3de1fab 100644
+--- a/tests/SharpDbg.Cli.Tests/LaunchTests.cs
++++ b/tests/SharpDbg.Cli.Tests/LaunchTests.cs
+@@ -28,6 +28,27 @@ public class LaunchTests(ITestOutputHelper testOutputHelper)
+ 		topFrame.Source?.Path.Should().EndWith("Program.cs");
+ 	}
+ 
++	// VS Code reports only the terminal shell's process id for runInTerminal; the program must still be found, attached to and resumed
++	[Fact]
++	public async Task IntegratedTerminal_ClientReportsOnlyTheShellProcessId_StopsAtEntry()
++	{
++		using var terminal = new VsCodeTerminal();
++		var (host, adapter) = TestHelper.GetLaunchDebugProtocolHostInProc(testOutputHelper, terminal);
++		using var _ = adapter;
++		using var __ = host;
++		var program = Path.JoinFromGitRoot("artifacts", "bin", "DebuggableConsoleApp", "debug", "DebuggableConsoleApp.dll");
++
++		await host
++			.WithInitializeRequest()
++			.WithLaunchRequest(program, stopAtEntry: true, justMyCode: true, console: "integratedTerminal")
++			.WaitForInitializedEvent();
++		host.WithConfigurationDoneRequest();
++
++		var stoppedEvent = await host.WaitForStoppedEvent();
++		stoppedEvent.Reason.Should().Be(StoppedEvent.ReasonValue.Entry);
++		host.GetTopStackFrame(stoppedEvent.ThreadId!.Value).Name.Should().Contain("Main");
++	}
++
+ 	[Fact]
+ 	public async Task StopAtEntry_TopLevelStatementsEntrypointStopsInMainWithEntryReason()
+ 	{
+diff --git a/tests/SharpDbg.Cli.Tests/TestHelper.cs b/tests/SharpDbg.Cli.Tests/TestHelper.cs
+index b89a3d7..bbe6bbe 100644
+--- a/tests/SharpDbg.Cli.Tests/TestHelper.cs
++++ b/tests/SharpDbg.Cli.Tests/TestHelper.cs
+@@ -46,10 +46,10 @@ public static partial class TestHelper
+ 		}
+ 	}
+ 
+-	public static (DebugProtocolHost Host, IDisposable Adapter) GetLaunchDebugProtocolHostInProc(ITestOutputHelper testOutputHelper)
++	public static (DebugProtocolHost Host, IDisposable Adapter) GetLaunchDebugProtocolHostInProc(ITestOutputHelper testOutputHelper, IDapRequestHandler? reverseRequests = null)
+ 	{
+ 		var (input, output, adapter) = SharpDbgInMemory.NewDebugAdapterStreams(message => testOutputHelper.WriteLine($"Log [SharpDbg]: {message}"));
+-		var host = DebugAdapterProcessHelper.GetDebugProtocolHost(input, output, testOutputHelper, terminateDebuggeeOnDispose: true);
++		var host = DebugAdapterProcessHelper.GetDebugProtocolHost(input, output, testOutputHelper, terminateDebuggeeOnDispose: true, reverseRequests);
+ 		host.Run();
+ 		return (host, adapter);
+ 	}
+@@ -76,9 +76,9 @@ public static partial class TestHelper
+ 		return debugProtocolHost;
+ 	}
+ 
+-	public static DebugProtocolHost WithLaunchRequest(this DebugProtocolHost debugProtocolHost, string program, bool stopAtEntry, bool justMyCode)
++	public static DebugProtocolHost WithLaunchRequest(this DebugProtocolHost debugProtocolHost, string program, bool stopAtEntry, bool justMyCode, string console = "internalConsole")
+ 	{
+-		debugProtocolHost.SendRequestSync(DebugAdapterProcessHelper.GetLaunchRequest(program, stopAtEntry, justMyCode));
++		debugProtocolHost.SendRequestSync(DebugAdapterProcessHelper.GetLaunchRequest(program, stopAtEntry, justMyCode, console));
+ 		return debugProtocolHost;
+ 	}
+ 	public static async Task<DebugProtocolHost> WaitForInitializedEvent(this DebugProtocolHost debugProtocolHost)
+-- 
+2.56.1
+

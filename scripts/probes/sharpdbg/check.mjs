@@ -11,13 +11,14 @@ const ROOT = process.env.SHARPDBG_ROOT ?? join(process.env.HOME, '.cache/shinobi
 const ADAPTERS = {
     netcoredbg: () => [join(ROOT, 'bin/netcoredbg/netcoredbg'), ['--interpreter=vscode']],
     sharpdbg: () => ['dotnet', [join(ROOT, 'bin/sharpdbg/SharpDbg.Cli.dll'), '--interpreter=vscode']],
+    'sharpdbg-fix': () => ['dotnet', [join(ROOT, 'bin/sharpdbg-fix/SharpDbg.Cli.dll'), '--interpreter=vscode']],
     'sharpdbg-sc': () => [join(ROOT, 'bin/sharpdbg-sc/SharpDbg.Cli'), ['--interpreter=vscode']],
     clrdbg: () => ['dotnet', [join(ROOT, 'bin/clrdbg/clrdbg.dll')]],
     // clrdbg with clrdbg-pipetransport.patch: a pipeTransport without pipeProgram is not its relay mode
     'clrdbg-patched': () => ['dotnet', [join(ROOT, 'bin/clrdbg-patched/clrdbg.dll')]],
 };
 const [, , which, tfm = 'net10.0', ...wanted] = process.argv;
-const ALL = ['caps', 'first', 'locals', 'step', 'bpkinds', 'runto', 'exceptions', 'crash', 'attach', 'nodebug', 'pipefield', 'console', 'razor', 'blazor'];
+const ALL = ['caps', 'first', 'locals', 'step', 'bpkinds', 'runto', 'exceptions', 'crash', 'attach', 'nodebug', 'pipefield', 'console', 'console-vscode', 'razor', 'blazor'];
 const scenarios = wanted.length ? wanted : ALL;
 
 const probeDir = join(ROOT, 'work/Probe');
@@ -63,7 +64,14 @@ class Dap {
                 for (const w of [...this.waiters]) if (w.pred(msg)) { this.waiters.splice(this.waiters.indexOf(w), 1); this.events.splice(this.events.indexOf(msg), 1); w.resolve(msg); }
             } else if (msg.type === 'request') {
                 this.reverse.push(msg.command);
-                if (msg.command === 'runInTerminal') {
+                if (msg.command === 'runInTerminal' && this.likeVSCode) {
+                    // what VS Code does (workbench: body.shellProcessId only, never processId): the command runs in a shell of the
+                    // terminal, so the app is a child of that shell, not the process VS Code knows
+                    const quoted = msg.arguments.args.map(a => `'${String(a).replace(/'/g, `'\\''`)}'`).join(' ');
+                    const p = spawn('/bin/bash', ['-c', `${quoted}; true`], { cwd: msg.arguments.cwd, env: { ...process.env, ...Object.fromEntries(Object.entries(msg.arguments.env ?? {}).filter(([, v]) => v !== null)) }, stdio: 'ignore' });
+                    this.terminalShell = p;
+                    this.send({ type: 'response', request_seq: msg.seq, command: msg.command, success: true, body: { shellProcessId: p.pid } });
+                } else if (msg.command === 'runInTerminal') {
                     const p = spawn(msg.arguments.args[0], msg.arguments.args.slice(1), { cwd: msg.arguments.cwd, env: { ...process.env, ...(msg.arguments.env ?? {}) }, stdio: 'ignore' });
                     this.send({ type: 'response', request_seq: msg.seq, command: msg.command, success: true, body: { processId: p.pid } });
                 } else this.send({ type: 'response', request_seq: msg.seq, command: msg.command, success: false, message: 'not supported' });
@@ -117,8 +125,9 @@ class Dap {
 const base = (extra = {}) => ({ name: 'probe', type: 'coreclr', request: 'launch', program: probeDll, cwd: probeDir, args: [], env: {}, console: 'internalConsole', stopAtEntry: false, justMyCode: true, ...extra });
 
 /** launch with breakpoints in one file and exception options; returns the session and the time from spawn to configurationDone */
-async function start({ launch = base(), file = probeSrc, breakpoints = [], exceptions = { filters: [] } } = {}) {
+async function start({ launch = base(), file = probeSrc, breakpoints = [], exceptions = { filters: [] }, likeVSCode = false } = {}) {
     const d = new Dap();
+    d.likeVSCode = likeVSCode;
     await d.init();
     const l = d.req('launch', launch, 60000);
     const init = await d.event(e => e.event === 'initialized', 60000);
@@ -396,6 +405,19 @@ await scenario('pipefield', async set => {
     if (!d) return undefined;
     const s = await d.stopped(20000);
     record('launch with a pipeTransport field', s ? 'works' : 'no', s ? 'ignored, stopped at the breakpoint' : `no stop; stderr ${d.stderr.slice(-200)}`);
+    return d;
+});
+
+await scenario('console-vscode', async set => {
+    // integratedTerminal answered the way VS Code answers runInTerminal: { shellProcessId } (microsoft/vscode#61640)
+    const d = set(await start({ launch: base({ console: 'integratedTerminal' }), breakpoints: [{ line: LINES.locals }], likeVSCode: true }));
+    const s = await d.stopOrEnd(30000);
+    const f = s?.body?.threadId && (await d.frames(s.body.threadId))[0];
+    const out = d.output.split('\n').filter(l => /error|fail|process ID/i.test(l)).slice(0, 2).join(' | ');
+    const app = d.terminalShell ? execFileSync('pgrep', ['-P', String(d.terminalShell.pid)], { encoding: 'utf8' }).trim().split('\n').filter(Boolean) : [];
+    record('console.integratedTerminal (VS Code reply)', f?.line === LINES.locals ? 'works' : 'no', `stop at ${f?.line ?? 'none'}; app ${app.join(',') || 'none'} under the terminal shell ${d.terminalShell?.pid}; output: ${out}`);
+    for (const pid of app) try { process.kill(Number(pid), 'SIGKILL'); } catch { /* gone */ }
+    try { d.terminalShell?.kill('SIGKILL'); } catch { /* gone */ }
     return d;
 });
 
