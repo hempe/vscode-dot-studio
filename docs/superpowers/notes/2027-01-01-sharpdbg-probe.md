@@ -19,7 +19,7 @@ All runs: Code - OSS 1.138, `muhammad-sammy.csharp` 11.10.5, our extension from 
 
 | Run | netcoredbg | SharpDbg | clrdbg (patched, see Integration) |
 |---|---|---|---|
-| Chain chapter 7 (F5 web with launch profile, Start New Instance, Attach to Process, startup profiles, Exception Settings window; 150 assertions) | 139 passed, 0 failed | 133 passed, 3 failed: 7.15 hang (`integratedTerminal`, below), 7.32 a follow-on of it (the build terminal of 7.15 still on screen), 7.21 a toast in a capture | 139 passed, 0 failed |
+| Chain chapter 7 (F5 web with launch profile, Start New Instance, Attach to Process, startup profiles, Exception Settings window; 150 assertions) | 139 passed, 0 failed | 133 passed, 3 failed: 7.15 hang (`integratedTerminal`, fix 2), 7.32 a follow-on of it, 7.21 a toast in a capture. **With fixes 2+3: 140 passed, 1 failed** (7.72, an unrelated process of another agent in the Attach picker) | 139 passed, 0 failed |
 | Chain chapter 6 up to 6.29 (Debug Test: MTP from the gutter, VSTest theory, Solution Explorer Debug Tests on project, folder, file, solution) | 152 passed, 0 failed (401 s) | 149 passed, 3 failed (1,597 s): VSTest works; **MTP stops at the breakpoint, but after Continue the session never ends** (6.21, 6.27: tests passed, debugger still attached; 6.28 waited on it) | 152 passed, 0 failed (398 s) |
 | S-sharpdbg-probe (the #165 gaps in the editor) | 16 passed, 9 failed: no `[DebuggerDisplay]`/`[DebuggerTypeProxy]`, `text.Length`, `maybe.Value`, LINQ fail; hit count ignored | 23 passed, 2 failed (the tour's REPL read-out of `$"..."` and its logpoint typing) | 22 passed, 3 failed (same two + the LINQ read-out, which works over DAP) |
 | S-exceptions-netcoredbg (Exception Settings window, filters, conditions) | (its own lane) | EXC-S | EXC-C |
@@ -81,9 +81,10 @@ clrdbg = `546ecd1` (+ the one-line `pipeTransport` patch for the VS Code runs, s
 | Exception message (`exceptionInfo`, exception widget) | works | works | works | all three fill `details.message`; VS Code (S-sharpdbg-probe.4, the "all" filter ticked, Continue): the exception widget showed "IOE-MARK caught in user code" at the throw with all three |
 | Unhandled exception: stop + message | works | works | works | |
 | Attach to a running process (pause, frames, Disconnect leaves it running) | works | works | works | VS Code (our picker, 7.70-7.76: apphost and `dotnet Shop.Web.dll`, breakpoint stops a request, Disconnect leaves it running): all three |
-| Debug Test (VSTest: test host waits, we attach; MTP: launch) | works | **partly** | works | chapter 6 (6.21-6.28) in VS Code. SharpDbg: VSTest works; MTP stops at the breakpoint but the session never ends after Continue |
+| Debug Test (VSTest: test host waits, we attach; MTP: launch) | works | **partly** (fix 3) | works | chapter 6 (6.21-6.28) in VS Code. SharpDbg: VSTest works; MTP stops at the breakpoint but the session never ends after Continue (the `terminate` bug) |
+| Stop (`terminate` → `terminated`) | works | **no** (fix 3) | works | SharpDbg never sends `terminated` after `terminate`: VS Code's first Stop does nothing visible, a Debug Test session (ended by one `stopDebugging`) never ends. Upstream fix 3 below |
 | Ctrl+F5 (`noDebug`) | no | no | no | all three attach anyway (ATTACHED would be True); ours is unaffected: our `dotnet-run` adapter takes `noDebug` before any of them |
-| `console: integratedTerminal` (`runInTerminal`) | **no** | **no** (hangs in VS Code) | works | netcoredbg ignores it (output in the Debug Console, known). SharpDbg needs the app's process id in the `runInTerminal` response, which VS Code never sends (only `shellProcessId`): the app waits forever for ResumeStartup (VS Code, chapter 7.15: Start New Instance on Shop.Api; `launch.json` has `integratedTerminal` by our default `shinobi.debug.console`). Over DAP with a client that returns the pid it works. clrdbg runs its own small host in the terminal: works (VS Code: 7.15 passed with clrdbg in `integratedTerminal`) |
+| `console: integratedTerminal` (`runInTerminal`) | **no** | **no** (hangs in VS Code; fix 2) | works | netcoredbg ignores it (output in the Debug Console, known). SharpDbg needs the app's process id in the `runInTerminal` response, which VS Code never sends (only `shellProcessId`): the app waits forever for ResumeStartup (VS Code, chapter 7.15: Start New Instance on Shop.Api; `launch.json` has `integratedTerminal` by our default `shinobi.debug.console`). Over DAP with a client that returns the pid it works. clrdbg runs its own small host in the terminal: works (VS Code: 7.15 passed with clrdbg in `integratedTerminal`) |
 | .NET 11 app (Microsoft's runtime 11.0.1) | works | works | works | the distro's source-built runtime 11: no stop with netcoredbg or SharpDbg (local gap) |
 | Launch to first stop (adapter start → stopped, DAP, 10 runs) | 74-97 ms | 288-392 ms | 228-336 ms | in VS Code F5 → paused (already built): 0.3 s netcoredbg, 0.5 s SharpDbg, 0.5 s clrdbg |
 | Adapter memory at the first stop | 42-48 MB | 82-93 MB | 77-90 MB | |
@@ -165,7 +166,7 @@ reverse-request handler.
 **Proof.** LaunchTests: without the fix 4 passed, 1 failed (the new test: "RunInTerminalRequest did not return a process ID");
 with it 5/5. Whole suite: 163/166 with the fix, 162/165 on `main`; the same three fail on `main` here (local, unrelated:
 `EvaluationWaitsOnAnotherThread`, `AllExceptionsWithJmcDisabled_BreaksWhenHandledInExternalCode`,
-`StepIntoModuleWithoutSymbols_Decompiles`). DAP `console-vscode`: no → works. Chain 7.15 with the fixed build: CH7-FIX.
+`StepIntoModuleWithoutSymbols_Decompiles`). DAP `console-vscode`: no → works. Chain chapter 7 with the fixed build (fixes 2+3): 7.15 passed (stopped in `Quote.For`, inline values), 140 passed, 1 failed (7.72: another agent's `dotnet` process on this machine showed in the Attach picker, not the adapter); 7.32 and 7.21 passed too.
 (Tests run on Microsoft's .NET 11.0.1 runtime: the distro's source-built runtime 11 can't be debugged here.)
 
 **Issue text (draft).**
