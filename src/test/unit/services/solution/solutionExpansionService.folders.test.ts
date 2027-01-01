@@ -4,6 +4,7 @@ import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
 
 vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/ws/S.slnx' }) } }));
 
 const node = (type: string, name: string, expanded: boolean, children: ProjectNode[] = []): ProjectNode =>
     ({ type, name, nodeId: `${type}:${name}:${Math.random()}` as NodeIdString, expanded, children } as unknown as ProjectNode);
@@ -32,7 +33,10 @@ describe('moving an open solution folder keeps it and the folders in it open (.s
     it('opens the folders of the rebuilt tree by their names and remembers them, reporting any it did not find', () => {
         const nodes = tree();
         const stored = new Set<NodeIdString>();
-        const context = { workspaceState: { get: () => [...stored], update: (_k: string, v: NodeIdString[]) => { stored.clear(); v.forEach(id => stored.add(id)); return Promise.resolve(); } } } as never;
+        const context = { workspaceState: {
+            get: () => ({ '/ws/S.slnx': [...stored] }),
+            update: (_k: string, v: Record<string, NodeIdString[]>) => { stored.clear(); v['/ws/S.slnx'].forEach(id => stored.add(id)); return Promise.resolve(); },
+        } } as never;
         const docs = nodes[0].children![1];
         const libs = nodes[0].children![0].children![0];
         libs.expanded = false;

@@ -27,7 +27,7 @@ vi.mock('../../../../services/solution/solutionService', async () => {
             : [child('file', 'site.css', Ids.generateFileId('/ws/src/Web/wwwroot/css/site.css', '/ws/src/Web/Web.csproj'))],
         createFolderWatcher: (folder: string) => { (globalThis as any).watchedFolders.push(folder); },
     };
-    return { SolutionService: { getActiveSolution: () => ({ getProject: () => project }) } };
+    return { SolutionService: { getActiveSolution: () => ({ solutionPath: '/ws/S.sln', getProject: () => project }) } };
 });
 
 (globalThis as any).watchedFolders = [] as string[];
@@ -43,7 +43,7 @@ const find = (nodes: ProjectNode[], id: string): ProjectNode | undefined => {
 
 describe('restoreExpansionStates: parents before their children', () => {
     it('a project (its .csproj path is longer than its folders\' paths) loads before the open folders in it', async () => {
-        const context = { workspaceState: { get: () => [wwwrootId, cssId, projectId], update: () => Promise.resolve() } } as any;
+        const context = { workspaceState: { get: () => ({ '/ws/S.sln': [wwwrootId, cssId, projectId] }), update: () => Promise.resolve() } } as any;
         const tree: ProjectNode[] = [{ type: 'solution', name: 'S', nodeId: NodeIdService.generateSolutionId('/ws/S.sln'), expanded: true,
             children: [{ type: 'project', name: 'Web', nodeId: projectId, expanded: false }] }];
 
@@ -58,7 +58,7 @@ describe('restoreExpansionStates: parents before their children', () => {
 
     it('an open folder that comes back gets the watcher that expanding it by hand gives (files made in it later show)', async () => {
         (globalThis as any).watchedFolders = [];
-        const context = { workspaceState: { get: () => [projectId, wwwrootId, cssId], update: () => Promise.resolve() } } as any;
+        const context = { workspaceState: { get: () => ({ '/ws/S.sln': [projectId, wwwrootId, cssId] }), update: () => Promise.resolve() } } as any;
         const tree: ProjectNode[] = [{ type: 'solution', name: 'S', nodeId: NodeIdService.generateSolutionId('/ws/S.sln'), expanded: true,
             children: [{ type: 'project', name: 'Web', nodeId: projectId, expanded: false }] }];
 

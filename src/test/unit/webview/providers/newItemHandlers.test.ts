@@ -23,7 +23,7 @@ vi.mock('vscode', () => ({
     commands: { executeCommand: async () => undefined },
 }));
 
-const solution = { projects: new Map<string, unknown>() };
+const solution = { solutionPath: '/ws/App.sln', projects: new Map<string, unknown>() };
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => solution } }));
 
 // The template wizard is a webview panel of its own
@@ -55,7 +55,7 @@ let refreshes: string[];
 let state: Map<string, unknown>;
 let host: NewItemHost;
 const at = (...parts: string[]) => path.join(dir, ...parts);
-const expanded = () => (state.get('solutionTreeExpanded') ?? []) as NodeIdString[];
+const expanded = () => ((state.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]> | undefined)?.['/ws/App.sln'] ?? []) as NodeIdString[];
 
 beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => { });
@@ -69,7 +69,7 @@ beforeEach(() => {
     solution.projects = new Map([[projectPath, {}]]);
     posted = [];
     refreshes = [];
-    state = new Map();
+    state = new Map<string, unknown>([['solutionTreeExpandedBySolution', { '/ws/App.sln': [] }]]);
     host = {
         webview: { postMessage: async (message: unknown) => { posted.push(message); return true; } } as any,
         context: { workspaceState: { get: (key: string, fallback: unknown) => state.get(key) ?? fallback, update: async (key: string, value: unknown) => { state.set(key, value); } } } as any,
@@ -166,7 +166,7 @@ describe('New File: the name entered', () => {
     });
 
     it('leaves the expanded folders as they are when the folder already was', async () => {
-        state.set('solutionTreeExpanded', [parent()]);
+        state.set('solutionTreeExpandedBySolution', { '/ws/App.sln': [parent()] });
         await handleCreateFileAction(parent(), 'Order.cs', host);
         expect(expanded()).toEqual([parent()]);
     });
@@ -201,7 +201,7 @@ describe('New Folder: the name entered', () => {
     });
 
     it('refreshes once when the parent already was expanded', async () => {
-        state.set('solutionTreeExpanded', [parent()]);
+        state.set('solutionTreeExpandedBySolution', { '/ws/App.sln': [parent()] });
         await handleCreateFolderAction(parent(), 'Orders', host);
         expect(refreshes).toEqual(['folder creation: Orders']);
     });

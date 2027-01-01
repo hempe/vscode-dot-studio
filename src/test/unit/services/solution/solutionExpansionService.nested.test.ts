@@ -1,7 +1,7 @@
 vi.mock('vscode', () => ({}));
 
 const state = new Map<string, unknown>();
-vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({}) } }));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.sln' }) } }));
 
 import { describe, expect, it, vi } from "vitest";
 
