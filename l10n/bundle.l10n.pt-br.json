@@ -790,7 +790,6 @@
   "Initializing...": "Inicializando...",
   "Install": "Instalar",
   "Install Globally": "Instalar Globalmente",
-  "Install Microsoft's Aspire extension to debug the services of {0} as well: F5 then stops at breakpoints in every project the AppHost starts.": "Instale a extensão Aspire da Microsoft para depurar também os serviços de {0}: F5 então para nos pontos de interrupção de cada projeto que o AppHost inicia.",
   "Install for": "Instalar para",
   "Install for this Repository": "Instalar para este Repositório",
   "Install for:": "Instalar para:",

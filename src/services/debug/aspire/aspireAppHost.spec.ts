@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { appHostLauncher, aspireAppHostVersion, aspireLaunchConfiguration, dashboardBrowserAction, findAspireCli, globalAspireCli, globalToolsDir, isAspireAppHost, needsAspireCli, pathWith, suggestsAspireExtension } from './aspireAppHost';
+import { appHostLauncher, aspireAppHostVersion, aspireLaunchConfiguration, dashboardBrowserAction, findAspireCli, globalAspireCli, globalToolsDir, isAspireAppHost, needsAspireCli, pathWith } from './aspireAppHost';
 
 // Aspire 17's AppHost (`dotnet new aspire-starter`, 17.0.2): a plain SDK project with the AppHost package
 const APPHOST_17 = `<Project Sdk="Microsoft.NET.Sdk">
@@ -159,7 +159,7 @@ describe('aspireAppHostVersion', () => {
     });
 });
 
-describe('appHostLauncher and the Aspire extension hint', () => {
+describe('appHostLauncher', () => {
     it("uses Microsoft's Aspire extension when it and Microsoft's C# extension are installed", () => {
         expect(appHostLauncher({ microsoftCSharp: true, aspireExtension: true })).toBe('aspire');
     });
@@ -168,13 +168,6 @@ describe('appHostLauncher and the Aspire extension hint', () => {
         expect(appHostLauncher({ microsoftCSharp: true, aspireExtension: false })).toBe('coreclr');
         expect(appHostLauncher({ microsoftCSharp: false, aspireExtension: true })).toBe('coreclr');
         expect(appHostLauncher({ microsoftCSharp: false, aspireExtension: false })).toBe('coreclr');
-    });
-
-    it("suggests the Aspire extension only with Microsoft's C# extension and until Don't Ask Again", () => {
-        expect(suggestsAspireExtension({ microsoftCSharp: true, aspireExtension: false }, false)).toBe(true);
-        expect(suggestsAspireExtension({ microsoftCSharp: true, aspireExtension: false }, true)).toBe(false);
-        expect(suggestsAspireExtension({ microsoftCSharp: true, aspireExtension: true }, false)).toBe(false);
-        expect(suggestsAspireExtension({ microsoftCSharp: false, aspireExtension: false }, false)).toBe(false);
     });
 });
 

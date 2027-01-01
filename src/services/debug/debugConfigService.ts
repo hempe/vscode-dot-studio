@@ -216,7 +216,7 @@ export class DebugConfigService {
 
             // Set the "Startup" configuration as the active debug configuration
             await this.setActiveDebugConfiguration(workspaceFolder, 'Startup');
-            // Set as Startup Project (it asks for the profile): an Aspire AppHost may need the Aspire CLI, or the Aspire extension to debug its services
+            // Set as Startup Project (it asks for the profile): an Aspire AppHost may need the Aspire CLI
             if (askForProfile && isAspireAppHostFile(absoluteProjectPath)) {
                 showAppHostHints(absoluteProjectPath);
             }

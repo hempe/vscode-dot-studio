@@ -790,7 +790,6 @@
   "Initializing...": "正在初始化...",
   "Install": "安装",
   "Install Globally": "全局安装",
-  "Install Microsoft's Aspire extension to debug the services of {0} as well: F5 then stops at breakpoints in every project the AppHost starts.": "安装 Microsoft 的 Aspire 扩展，即可同时调试 {0} 的服务：按 F5 后，AppHost 启动的每个项目中的断点都会命中。",
   "Install for": "安装范围",
   "Install for this Repository": "为此仓库安装",
   "Install for:": "安装范围：",

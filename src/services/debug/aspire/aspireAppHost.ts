@@ -193,14 +193,6 @@ export function appHostLauncher(installed: InstalledExtensions): 'aspire' | 'cor
 }
 
 /**
- * Whether to suggest the Aspire extension: only with Microsoft's C# extension (with the Open VSX one it would not debug the
- * services either) and until the user chose Don't Ask Again
- */
-export function suggestsAspireExtension(installed: InstalledExtensions, dismissed: boolean): boolean {
-    return installed.microsoftCSharp && !installed.aspireExtension && !dismissed;
-}
-
-/**
  * Opens the dashboard logged in once the AppHost logs its login URL (with the token). The first "Now listening on:" an AppHost
  * logs is the dashboard's own address, whose page asks for the token.
  */

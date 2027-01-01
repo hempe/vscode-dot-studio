@@ -638,8 +638,8 @@ How it works: the AppHost's orchestrator (DCP) asks the editor to start each pro
 **Microsoft's Aspire extension** ([`microsoft-aspire.aspire-vscode`](https://marketplace.visualstudio.com/items?itemName=microsoft-aspire.aspire-vscode)) is used instead when it is installed next to Microsoft's C# extension:
 
 - the `Startup` configuration is then the Aspire extension's (`"type": "aspire"`): it runs the AppHost through the Aspire CLI and starts the services itself;
-- with Microsoft's C# extension and without the Aspire extension, a notification suggests it (**Install**, **Not Now**, **Don't Ask Again**);
-- with the Open VSX C# extension the Aspire extension does not debug anything (it looks for the ID `ms-dotnettools.csharp`), so it is not suggested.
+- it is not needed and not suggested: F5 debugs the services without it;
+- with the Open VSX C# extension it does not debug anything (it looks for the ID `ms-dotnettools.csharp`), so `Startup` stays `coreclr` then.
 
 Installing or removing the Aspire extension rewrites the `Startup` configuration with the same launch profile; the profile picker, the status bar and the `StartupPreBuild` build stay as they are.
 
@@ -662,7 +662,7 @@ The first time, when the solution has no AppHost or no ServiceDefaults, it asks 
    - a worker gets `AddServiceDefaults()` after `Host.CreateApplicationBuilder(...)` only;
    - this works for the top-level `Program.cs` the templates write; anything else (a `Startup` class, `Host.CreateDefaultBuilder`) keeps its code, and a message names the lines to add by hand;
    - the same message names the lines for an `AppHost.cs` or `Program.cs` that can't be written (read-only: a lock, file permissions);
-5. makes the new AppHost the startup project, with its first launch profile (`https` in the templates), and shows the Aspire hints of Set as Startup Project (the missing Aspire CLI, the Aspire extension).
+5. makes the new AppHost the startup project, with its first launch profile (`https` in the templates), and shows the Aspire hints of Set as Startup Project (the missing Aspire CLI).
 
 Run on a second project, it only registers it in the AppHost and does steps 3 and 4: no second AppHost, and the startup project stays. A project already registered is not added again. With several AppHosts or ServiceDefaults in the solution it asks which one.
 

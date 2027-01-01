@@ -5,20 +5,19 @@ import { logger } from '../../../core/logger';
 import { t } from '../../../core/i18n';
 import { CSHARP_EXTENSIONS } from '../../shared/csharpExtensionCheck';
 import { ensureTool } from '../../tools/toolInstallOffer';
-import { aspireAppHostVersion, findAspireCli, globalAspireCli, InstalledExtensions, isAspireAppHostFile, needsAspireCli, pathWith, suggestsAspireExtension } from './aspireAppHost';
+import { aspireAppHostVersion, findAspireCli, globalAspireCli, InstalledExtensions, isAspireAppHostFile, needsAspireCli, pathWith } from './aspireAppHost';
 
 const log = logger('AspireHints');
 
 /** Microsoft's Aspire extension (MIT; runs the AppHost through the Aspire CLI and attaches the C# debugger to every service) */
 export const ASPIRE_EXTENSION = 'microsoft-aspire.aspire-vscode';
-const DISMISSED_KEY = 'shinobi.aspire.extensionHintDismissed';
 
 let globalState: vscode.Memento | undefined;
 let environment: vscode.GlobalEnvironmentVariableCollection | undefined;
 /** What was shown in this window session: `cli:<project>`, `cli-build:<project>`, `extension` */
 const shown = new Set<string>();
 
-/** Needs the extension's global state ("Don't Ask Again"); until it is called no hint is shown */
+/** Until it is called (with the extension's context) no hint is shown */
 export function initAspireHints(context: vscode.ExtensionContext): void {
     globalState = context.globalState;
     environment = context.environmentVariableCollection;
@@ -50,8 +49,6 @@ export function installedExtensions(): InstalledExtensions {
     };
 }
 
-export const installLabel = () => t('Install');
-
 const cliMissing = (projectPath: string) => needsAspireCli(projectPath) && !findAspireCli(process.env, process.platform);
 
 /**
@@ -77,20 +74,6 @@ async function offerCliInstall(projectPath: string): Promise<void> {
     }
 }
 
-async function suggestAspireExtension(projectPath: string): Promise<void> {
-    const install = installLabel();
-    const dontAsk = t("Don't Ask Again");
-    const choice = await vscode.window.showInformationMessage(
-        t("Install Microsoft's Aspire extension to debug the services of {0} as well: F5 then stops at breakpoints in every project the AppHost starts.",
-            path.basename(projectPath, path.extname(projectPath))),
-        install, t('Not Now'), dontAsk);
-    if (choice === install) {
-        await vscode.commands.executeCommand('workbench.extensions.installExtension', ASPIRE_EXTENSION);
-    } else if (choice === dontAsk) {
-        await globalState?.update(DISMISSED_KEY, true);
-    }
-}
-
 /** Shows a hint once per window session under `key`; returns at once */
 function once(key: string, show: () => Promise<void>): void {
     if (shown.has(key)) {
@@ -101,8 +84,8 @@ function once(key: string, show: () => Promise<void>): void {
 }
 
 /**
- * Set as Startup Project on an AppHost: a missing Aspire CLI (the AppHost would not build), and with only Microsoft's C#
- * extension the suggestion of the Aspire extension (F5 debugs the services with it). Returns at once.
+ * Set as Startup Project on an AppHost: a missing Aspire CLI (the AppHost would not build). No suggestion of Microsoft's Aspire
+ * extension: F5 debugs the services without it (ide/serviceDebugging.ts). Returns at once.
  */
 export function showAppHostHints(projectPath: string): void {
     if (!globalState || !isAspireAppHostFile(projectPath)) {
@@ -110,9 +93,6 @@ export function showAppHostHints(projectPath: string): void {
     }
     if (cliMissing(projectPath)) {
         once(`cli:${projectPath}`, () => offerCliInstall(projectPath));
-    }
-    if (suggestsAspireExtension(installedExtensions(), globalState.get<boolean>(DISMISSED_KEY) === true)) {
-        once('extension', () => suggestAspireExtension(projectPath));
     }
 }
 

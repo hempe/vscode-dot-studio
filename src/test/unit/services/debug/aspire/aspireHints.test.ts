@@ -168,56 +168,16 @@ describe('aspireHints', () => {
         });
     });
 
-    describe("Microsoft's Aspire extension", () => {
-        beforeEach(() => {
-            fs.mkdirSync(path.join(dir, 'bin'));
-            fs.writeFileSync(path.join(dir, 'bin', process.platform === 'win32' ? 'aspire.exe' : 'aspire'), '');
-        });
-
-        it("with only Microsoft's C# extension: suggests it, Install installs it", async () => {
-            env.extensions = ['ms-dotnettools.csharp'];
-            env.answers = [mod.installLabel()];
-            mod.showAppHostHints(appHost);
-            await flush();
-
-            expect(env.messages).toHaveLength(1);
-            expect(env.messages[0].kind).toBe('info');
-            expect(env.messages[0].text).toContain('Shop.AppHost');
-            expect(env.commands).toEqual([['workbench.extensions.installExtension', 'microsoft-aspire.aspire-vscode']]);
-        });
-
-        it("Don't Ask Again is remembered; Not Now asks again in the next window session only", async () => {
-            env.extensions = ['ms-dotnettools.csharp'];
-            env.answers = [undefined];
-            mod.showAppHostHints(appHost);
-            mod.showAppHostHints(appHost);
-            await flush();
-            expect(env.messages).toHaveLength(1);
-
-            env.answers = [env.messages[0].buttons[env.messages[0].buttons.length - 1]];
+    it("never suggests Microsoft's Aspire extension: F5 debugs the services without it", async () => {
+        fs.mkdirSync(path.join(dir, 'bin'));
+        fs.writeFileSync(path.join(dir, 'bin', process.platform === 'win32' ? 'aspire.exe' : 'aspire'), '');
+        for (const extensions of [['ms-dotnettools.csharp'], ['muhammad-sammy.csharp']]) {
+            env.extensions = extensions;
             mod = (await load());
             mod.initAspireHints(context());
             mod.showAppHostHints(appHost);
-            await flush();
-            expect(env.updates).toEqual([['shinobi.aspire.extensionHintDismissed', true]]);
-
-            env.dismissed = true;
-            mod = (await load());
-            mod.initAspireHints({ ...context(), globalState: { get: () => env.dismissed, update: async () => undefined } });
-            mod.showAppHostHints(appHost);
-            await flush();
-            expect(env.messages).toHaveLength(2);
-        });
-
-        it('not with the Open VSX C# extension (the Aspire extension would not debug either), nor when it is installed', async () => {
-            env.extensions = ['muhammad-sammy.csharp'];
-            mod.showAppHostHints(appHost);
-            env.extensions = ['ms-dotnettools.csharp', 'microsoft-aspire.aspire-vscode'];
-            mod = (await load());
-            mod.initAspireHints({ ...context(), globalState: { get: () => false, update: async () => undefined } });
-            mod.showAppHostHints(appHost);
-            await flush();
-            expect(env.messages).toEqual([]);
-        });
+        }
+        await flush();
+        expect(env.messages).toEqual([]);
     });
 });

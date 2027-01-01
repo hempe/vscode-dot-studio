@@ -4,6 +4,8 @@
 Unreleased.
 ### Added
 - **.NET Aspire: F5 on the AppHost debugs its services too**, as in Visual Studio: a breakpoint in any project the AppHost starts stops, each service runs in a debug session of its own under the AppHost's, its output goes to the dashboard, and Stop ends the AppHost with all its services. It works with the Open VSX C# extension too and needs neither Microsoft's Aspire extension nor C# Dev Kit: the extension answers the AppHost's orchestrator through Aspire's IDE execution protocol (versions 2024-03-03, 2024-04-23 and 2025-10-01) ([Run & Debug](docs/run-and-debug.md#net-aspire)).
+### Changed
+- **No more notification suggesting Microsoft's Aspire extension** on Set as Startup Project of an AppHost: F5 debugs the services without it.
 
 ## 2.0.0
 Unreleased.
