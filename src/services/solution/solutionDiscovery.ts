@@ -76,6 +76,11 @@ export class SolutionDiscovery {
         await this.state?.update(SELECTED_KEY, undefined);
     }
 
+    /** The solution remembered for this workspace (chosen from several, or with Open Solution...), if any */
+    static remembered(): string | undefined {
+        return this.state?.get<string>(SELECTED_KEY);
+    }
+
     /** The solution to open next time (chosen from several, or with Open Solution...) */
     static async remember(solutionPath: string): Promise<void> {
         await this.state?.update(SELECTED_KEY, solutionPath);

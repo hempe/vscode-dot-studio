@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { csharpExtensionInUse } from './csharpExtensionCheck';
-import { csharpBackendKind } from './csharpBackend';
+import { csharpBackendKind, roslynHostApi } from './csharpBackend';
+import { isSolutionFilter } from '../solution/solutionFilter';
 import { SolutionDiscovery } from '../solution/solutionDiscovery';
 import { syncLanguageServerSolution } from './languageServerSolution';
 import { languageServerFilterPath, unloadSetting } from './languageServerUnload';
@@ -116,6 +117,53 @@ export async function syncHostSolution(solution: { solutionPath: string; project
         await loadInHost(solution.solutionPath, projects);
     } catch (error) {
         log.warn('Could not hand the solution to the host:', error);
+    }
+}
+
+/**
+ * What the Solution Explorer will open at the window's start, as far as it is known without asking: the solution remembered for the
+ * workspace, else the solutions directly in a workspace folder (SolutionDiscovery.discover opens one of those, and asks among several).
+ * A folder with solutions only in its subfolders opens none.
+ */
+export function expectedSolutions(roots: readonly string[], remembered: string | undefined,
+    list: (folder: string) => string[] = folder => { try { return fs.readdirSync(folder); } catch { return []; } }): string[] {
+    if (remembered && fs.existsSync(remembered)) {
+        return [remembered];
+    }
+    return roots.flatMap(root => list(root).filter(name => /\.slnx?$/i.test(name)).map(name => path.join(root, name)));
+}
+
+/**
+ * The host as the C# backend: registered as the host that opens the workspace (`opensWorkspace`), so its server's first load waits for
+ * our solution instead of loading what it finds and then restarting for ours. Only when the Solution Explorer will open a solution
+ * (expectedSolutions); told right away: the remembered or only one opens, several wait for the pick (awaitSolutionChoice). The
+ * Solution Explorer's open solution follows through syncHostSolution.
+ */
+export async function registerHostWorkspace(): Promise<vscode.Disposable | undefined> {
+    if (csharpBackendKind() !== 'host') {
+        return undefined;
+    }
+    const roots = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+    const expected = expectedSolutions(roots, SolutionDiscovery.remembered());
+    if (expected.length === 0) {
+        return undefined;
+    }
+    try {
+        const api = await roslynHostApi();
+        if (!api?.registerHost) {
+            return undefined;
+        }
+        const registration = api.registerHost({ opensWorkspace: true });
+        if (expected.length === 1 && !isSolutionFilter(expected[0]) && UnloadedProjects.list(expected[0]).length === 0) {
+            hostLoads = expected[0];
+            void api.openSolution(expected[0]).catch(error => { hostLoads = undefined; log.warn('The host did not open the solution:', error); });
+        } else if (expected.length > 1 && api.awaitSolutionChoice) {
+            void api.awaitSolutionChoice(expected).catch(error => log.warn('The host did not wait for the solution:', error));
+        }
+        return registration;
+    } catch (error) {
+        log.warn('Could not register with the host:', error);
+        return undefined;
     }
 }
 

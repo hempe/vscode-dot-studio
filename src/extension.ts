@@ -39,7 +39,7 @@ import { offerToolRestore } from './services/tools/toolRestoreOffer';
 import { vscodeWindowsTargetingDeps, WindowsTargetingOffer } from './services/project/windowsTargetingOffer';
 import { registerRenameSync } from './services/code/renameSync';
 import { workspaceHasDotnetFiles } from './services/solution/dotnetWorkspace';
-import { dotnetFound } from './services/shared/dotnetPresence';
+import { dotnetFound, whenDotnet } from './services/shared/dotnetPresence';
 import { workspaceFolderOf } from './services/solution/workspaceFolders';
 import { DevCertDebugConfigurationProvider, initDevCertCheck } from './services/debug/devCert/devCertCheck';
 import { registerInlineValues } from './services/debug/inlineValues/inlineValuesProvider';
@@ -60,7 +60,7 @@ import { STARTUP_PREBUILD_NO_DEBUG } from './services/debug/launch/x64Debug';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
-import { applyUnloadedToLanguageServer, rememberLanguageServerStart, syncHostSolution } from './services/shared/languageServerSolutionVsCode';
+import { applyUnloadedToLanguageServer, rememberLanguageServerStart, registerHostWorkspace, syncHostSolution } from './services/shared/languageServerSolutionVsCode';
 import { registerHttpClient } from './features/httpClient/entry';
 import { registerEndpointsExplorer } from './features/endpoints/entry';
 import * as features from './features/loaders';
@@ -149,6 +149,8 @@ export function activate(context: vscode.ExtensionContext) {
         solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
     // The host (vscode-roslyn-host) as the C# backend loads the solution the Solution Explorer has open, without its unloaded projects
+    // ...and its server's first load waits for that solution (registerHost opensWorkspace), in a .NET window
+    context.subscriptions.push(whenDotnet(() => void registerHostWorkspace().then(registration => registration && context.subscriptions.push(registration))));
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => void syncHostSolution(SolutionService.getActiveSolution())));
     // A solution opened: say when its folder has no usable .NET SDK (none in PATH, or not the one its global.json asks for)
     let sdkCheckedFor: string | undefined;

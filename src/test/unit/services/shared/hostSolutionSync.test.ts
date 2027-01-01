@@ -41,3 +41,14 @@ describe('syncHostSolution', () => {
         expect(state.opened).toEqual([]);
     });
 });
+
+describe('expectedSolutions (what the host waits for with opensWorkspace)', () => {
+    it('is the remembered solution, else the ones directly in a workspace folder; none for solutions in subfolders only', async () => {
+        const { expectedSolutions } = await import('../../../../services/shared/languageServerSolutionVsCode');
+        const list = (folder: string) => folder === '/w' ? ['A.slnx', 'B.sln', 'src', 'x.csproj'] : [];
+        expect(expectedSolutions(['/w'], undefined, list)).toEqual([path.join('/w', 'A.slnx'), path.join('/w', 'B.sln')]);
+        expect(expectedSolutions(['/empty'], undefined, list)).toEqual([]);
+        // a remembered file that is gone counts as none remembered
+        expect(expectedSolutions(['/w'], '/gone/Old.slnx', list)).toHaveLength(2);
+    });
+});

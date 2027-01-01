@@ -40,6 +40,10 @@ export interface RoslynHostApi {
     readonly apiVersion: number;
     openSolution(solutionFile: string): Promise<void>;
     openProjects(projectFiles: readonly string[]): Promise<void>;
+    awaitSolutionChoice?(candidates: readonly string[]): Promise<void>;
+    closeSolution?(): Promise<void>;
+    /** Plugs in a host's hooks; `opensWorkspace`: the server's first load waits (at most 30 s) for our openSolution (host 527f003) */
+    registerHost?(host: { readonly opensWorkspace?: boolean }): vscode.Disposable;
     sendServerRequest<R>(method: string, params: unknown, token?: vscode.CancellationToken): Promise<R>;
     sendServerNotification?(method: string, params: unknown): Promise<void>;
     addServerExtensions?(assemblyPaths: readonly string[]): Promise<vscode.Disposable>;
