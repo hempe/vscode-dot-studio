@@ -11,7 +11,7 @@
 // - a folder with projects and no solution: "Contoso (not saved)", F5 starts it; a folder with nothing .NET: the Solution Explorer
 //   offers Create New Project... and Open Solution...
 // The untrusted HTTPS development certificate is check-dev-cert.mjs.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, check, part, toasts, waitForToast, waitForNotification, modal, editorTabs, terminalBuffer, terminalText, startFeed, rowByName,
@@ -97,6 +97,22 @@ async function f5Modal(win) {
     return seen;
 }
 
+/** The extension log's lines of the builds' waits for the C# extension ("Build waited ... (load, restore, reload ... ms)"), for the output */
+function buildWaits(ws) {
+    const lines = [];
+    const walk = dir => {
+        let entries = [];
+        try { entries = readdirSync(dir); } catch { return; }
+        for (const entry of entries) {
+            const full = join(dir, entry);
+            if (statSync(full).isDirectory()) walk(full);
+            else if (entry.endsWith('.NET Studio.log')) lines.push(...readFileSync(full, 'utf8').split(/\r?\n/).filter(line => /Build (waited|did not wait)/.test(line)));
+        }
+    };
+    walk(join(ws.work, 'profile', 'logs'));
+    return lines.join('; ') || 'none logged';
+}
+
 async function withVsCode(ws, options, body) {
     const { app, win } = await launch(ws, options);
     try {
@@ -154,6 +170,8 @@ await part('global.json asks for an SDK that is not installed', async () => {
             dialog: await win.locator('.monaco-dialog-box').isVisible().catch(() => false),
             started: await debugging(win) || /Executing task: dotnet build/.test(await terminalText(win).catch(() => '')),
         }), state => state.started && !state.dialog, { timeout: 60000 });
+        // how long F5 waited for the C# extension, and for what (its load, restore, reload: at most 30 s apart from a restore)
+        console.log(`      builds' waits: ${buildWaits(ws)}`);
         await win.keyboard.press('Shift+F5');
     });
 });

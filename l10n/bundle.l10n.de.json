@@ -1946,6 +1946,7 @@
   "Vulnerable": "Sicherheitsrisiko",
   "WCF Web Service": "WCF-Webdienst",
   "Waiting for the C# extension": "Warten auf die C#-Erweiterung",
+  "Waiting for the C# extension to load the projects again…": "Warten, bis die C#-Erweiterung die Projekte neu geladen hat…",
   "Waiting for the C# extension to load the solution…": "Warten, bis die C#-Erweiterung die Projektmappe geladen hat…",
   "Waiting for the C# extension's restore…": "Warten auf die Wiederherstellung der C#-Erweiterung…",
   "Waiting for the C# language server to load '{0}' at its new place...": "Warten, bis der C#-Sprachserver '{0}' am neuen Ort geladen hat...",

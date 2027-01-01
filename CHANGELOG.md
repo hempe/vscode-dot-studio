@@ -3,6 +3,7 @@
 ## 2.0.0
 Unreleased.
 ### Fixed
+- **F5 waiting over a minute for the C# extension** (for example right after fixing a `global.json` that asked for a missing SDK): apart from the C# extension's restore, a build now waits at most 30 seconds in all for its load and reloads, and the status bar says which one it waits for (*…to load the projects again…* for a reload).
 - **Build right after the C# extension reloads a project:** the build waits until the language server has been quiet for a moment (at most 20 s), so it no longer collides with the server's own build over files in `obj` (on Windows a locked static web assets cache failed the build).
 - **Windows: project file edits while the C# extension reads the file** (Include In Project, Exclude From Project, references, compile order and others) are tried again instead of failing with "resource busy or locked".
 - **NuGet: a package installed while the C# extension reloads the project could still be missing in the next build** (CS0246): the language server's background build could leave a package cache from before the restore, which the .NET SDK then kept using. After each restore the extension now checks the projects it restored and makes the SDK read the package list again when that cache is stale.

@@ -1946,6 +1946,7 @@
   "Vulnerable": "Vulnerable",
   "WCF Web Service": "Servicio web WCF",
   "Waiting for the C# extension": "Esperando a la extensión de C#",
+  "Waiting for the C# extension to load the projects again…": "Esperando a que la extensión de C# vuelva a cargar los proyectos…",
   "Waiting for the C# extension to load the solution…": "Esperando a que la extensión de C# cargue la solución…",
   "Waiting for the C# extension's restore…": "Esperando a la restauración de la extensión de C#…",
   "Waiting for the C# language server to load '{0}' at its new place...": "Esperando a que el servidor de lenguaje de C# cargue '{0}' en su nueva ubicación...",

@@ -4,7 +4,7 @@ vi.mock('../../../../services/shared/dotnetPresence', () => ({ whenDotnet: () =>
 
 import { describe, expect, test, vi } from "vitest";
 
-import { DEFAULT_WAIT, isRestoreCommand, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
+import { DEFAULT_WAIT, isRestoreCommand, newWaitSpent, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
 
 /** A fake server and clock: `timeline(now)` says what runs at a time (ms since the start) */
 function fakeServer(timeline: (now: number) => { loading?: boolean; restoring?: boolean; logAge?: number }, options: { pid?: number; logAge?: number } = {}) {
@@ -59,7 +59,7 @@ describe('waitForServerRestore', () => {
         const server = fakeServer(now => ({ restoring: now < 40_000, logAge: now < 44_000 ? 0 : now - 44_000 }));
         const { shown, show } = phases();
         expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
-        expect(shown).toEqual(['restoring', 'loading']);
+        expect(shown).toEqual(['restoring', 'reloading']);
         expect(server.now).toBe(44_000 + DEFAULT_WAIT.settleQuietMs);
     });
 
@@ -69,7 +69,7 @@ describe('waitForServerRestore', () => {
         const server = fakeServer(now => ({ logAge: now < 4000 ? 0 : now - 4000 }));
         const { shown, show } = phases();
         expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
-        expect(shown).toEqual(['loading']);
+        expect(shown).toEqual(['reloading']);
         expect(server.now).toBe(4000 + DEFAULT_WAIT.settleQuietMs);
     });
 
@@ -77,7 +77,7 @@ describe('waitForServerRestore', () => {
         const server = fakeServer(now => ({ logAge: 2000 + now }));
         const { shown, show } = phases();
         expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
-        expect(shown).toEqual(['loading']);
+        expect(shown).toEqual(['reloading']);
         expect(server.now).toBe(DEFAULT_WAIT.settleQuietMs - 2000);
     });
 
@@ -143,6 +143,49 @@ describe('waitForServerRestore', () => {
         const { show } = phases();
         expect(await waitForServerRestore(server.deps, show, () => server.now >= 3000)).toBe('cancelled');
         expect(server.now).toBe(3000);
+    });
+
+    // check-first-run on Windows (run 53151807555): F5 right after global.json was fixed sat over 60 s on "Waiting for the C# extension
+    // to load the solution…". Visual Studio starts the build at once; apart from a restore (a build beside it fails) the waits share one budget
+    test('a server that never ends its load holds the build only otherMaxMs', async () => {
+        const server = fakeServer(() => ({ loading: true }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading']);
+        expect(server.now).toBe(DEFAULT_WAIT.otherMaxMs);
+    });
+
+    test('a load, then a log that keeps being written: the load and the reload share otherMaxMs', async () => {
+        const server = fakeServer(now => ({ loading: now < 20_000, logAge: 0 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading', 'reloading']);
+        expect(server.now).toBe(DEFAULT_WAIT.otherMaxMs);
+    });
+
+    test('a load, a restore and a busy log after it: the restore does not count, the rest at most otherMaxMs', async () => {
+        const server = fakeServer(now => ({ loading: now < 25_000, restoring: now >= 25_000 && now < 65_000, logAge: 0 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading', 'restoring', 'reloading']);
+        expect(server.now).toBe(40_000 + DEFAULT_WAIT.otherMaxMs);
+    });
+
+    test('a restore still holds the build when the budget is spent (the protection stays)', async () => {
+        const server = fakeServer(now => ({ loading: now < 60_000, restoring: now >= DEFAULT_WAIT.otherMaxMs && now < 90_000 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading', 'restoring']);
+        expect(server.now).toBe(90_000);
+    });
+
+    test('says how long each part took', async () => {
+        const server = fakeServer(now => ({ loading: now < 5000, restoring: now >= 6000 && now < 30_000,
+            logAge: now < 30_000 ? 10_000 : now < 33_000 ? 0 : now - 33_000 }));
+        const { show } = phases();
+        const spent = newWaitSpent();
+        await waitForServerRestore(server.deps, show, () => false, DEFAULT_WAIT, spent);
+        expect(spent).toEqual({ loading: 5000, restoring: 24_000, reloading: 6000, other: 1000 });
     });
 
     test('a process list that fails counts as no restore', async () => {
