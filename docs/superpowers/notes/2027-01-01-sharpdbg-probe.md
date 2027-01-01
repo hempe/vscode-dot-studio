@@ -28,7 +28,7 @@ All runs: Code - OSS 1.138, `muhammad-sammy.csharp` 11.10.5, our extension from 
 | Chain chapter 6 up to 6.29 (Debug Test: MTP from the gutter, VSTest theory, Solution Explorer Debug Tests on project, folder, file, solution) | 152 passed, 0 failed (401 s) | 149 passed, 3 failed (1,597 s): VSTest works; **MTP stops at the breakpoint, but after Continue the session never ends** (6.21, 6.27; the `terminate` bug, fix 3). **With fixes 2+3: 152 passed, 0 failed (454 s)** | 152 passed, 0 failed (398 s) |
 | S-sharpdbg-probe (the #165 gaps in the editor) | 16 passed, 9 failed: no `[DebuggerDisplay]`/`[DebuggerTypeProxy]`, `text.Length`, `maybe.Value`, LINQ fail; hit count ignored | 23 passed, 2 failed (the tour's REPL read-out of `$"..."` and its logpoint typing) | 22 passed, 3 failed (same two + the LINQ read-out, which works over DAP) |
 | S-exceptions-netcoredbg (Exception Settings window, filters, conditions; its netcoredbg expectations kept, labels adapted) | (its own lane) | fixed build (2+3+4): 51 passed, 4 failed, all expected differences: User-Unhandled is on by default (2 in .2, 1 in .10: the tour expects netcoredbg's off) and Edit Condition... is offered (.10, fix 4 working) | 51 passed, 4 failed, the same four (clrdbg also defaults User-Unhandled on and offers Edit Condition...) |
-| S-debug-console-open-vsx (where the console goes) | (its own lane) | CON-S | CON-C |
+| S-debug-console-open-vsx (where the console goes; netcoredbg expectations) | (its own lane) | fixed build (2+3+4): 43 passed, 7 failed, all expected differences: `integratedTerminal` and `externalTerminal` honoured (the app in a VS Code terminal / the external terminal, not redirected) where the tour expects netcoredbg's Debug Console. Before fix 2's refinement: 37/13, `externalTerminal` never started the app (.3) | 43 passed, 7 failed, the same seven expected differences |
 | Unpatched clrdbg 18.3.0 | | | **F5 never stops** (S-sharpdbg-probe: 3 passed, 28 failed): it reads the C# extension's `pipeTransport` as its own relay mode |
 
 
@@ -69,12 +69,22 @@ clrdbg = `546ecd1` (+ the one-line `pipeTransport` patch for the VS Code runs, s
 | Debug Test (VSTest: test host waits, we attach; MTP: launch) | works | **partly** (fix 3) | works | chapter 6 (6.21-6.28) in VS Code. SharpDbg: VSTest works; MTP stops at the breakpoint but the session never ends after Continue (the `terminate` bug) |
 | Stop (`terminate` → `terminated`) | works | **no** (fix 3) | works | SharpDbg never sends `terminated` after `terminate`: VS Code's first Stop does nothing visible, a Debug Test session (ended by one `stopDebugging`) never ends. Upstream fix 3 below |
 | Ctrl+F5 (`noDebug`) | no | no | no | all three attach anyway (ATTACHED would be True); ours is unaffected: our `dotnet-run` adapter takes `noDebug` before any of them |
-| `console: integratedTerminal` (`runInTerminal`) | **no** | **no** (hangs in VS Code; fix 2) | works | netcoredbg ignores it (output in the Debug Console, known). SharpDbg needs the app's process id in the `runInTerminal` response, which VS Code never sends (only `shellProcessId`): the app waits forever for ResumeStartup (VS Code, chapter 7.15: Start New Instance on Shop.Api; `launch.json` has `integratedTerminal` by our default `shinobi.debug.console`). Over DAP with a client that returns the pid it works. clrdbg runs its own small host in the terminal: works (VS Code: 7.15 passed with clrdbg in `integratedTerminal`) |
+| `console: integratedTerminal` (`runInTerminal`) | **no** | **no** (hangs in VS Code; fix 2) | works | netcoredbg ignores it (output in the Debug Console, known). SharpDbg needs the app's process id in the `runInTerminal` response, which VS Code never sends (only `shellProcessId`): the app waits forever for ResumeStartup (VS Code, chapter 7.15: Start New Instance on Shop.Api; `launch.json` has `integratedTerminal` by our default `shinobi.debug.console`). Over DAP with a client that returns the pid it works. clrdbg runs its own small host in the terminal: works (VS Code: 7.15 passed with clrdbg in `integratedTerminal`; S-debug-console-open-vsx: the app in the VS Code terminal and in the external terminal) |
 | .NET 11 app (Microsoft's runtime 11.0.1) | works | works | works | the distro's source-built runtime 11: no stop with netcoredbg or SharpDbg (local gap) |
 | Launch to first stop (adapter start → stopped, DAP, 10 runs) | 74-97 ms | 288-392 ms | 228-336 ms | in VS Code F5 → paused (already built): 0.3 s netcoredbg, 0.5 s SharpDbg, 0.5 s clrdbg |
 | Adapter memory at the first stop | 42-48 MB | 82-93 MB | 77-90 MB | |
 | Stability | works | works | works | 30 sessions each (start/step/breakpoint kinds) + the full list on two frameworks: no crash, no hang, no app left behind |
 
+
+## Platforms, size, licences
+
+| | netcoredbg 3.2.0 | SharpDbg (c4a7c53 / NuGet 0.1.22) | clrdbg 18.3.0 |
+|---|---|---|---|
+| Binaries published | linux-x64, linux-arm64, osx-arm64, win-x64 (GitHub release). No osx-x64 since 3.2.0, no win-arm64, no musl | none: a NuGet tool (framework-dependent **net11.0**, `RollForward Major`); needs a .NET 11 runtime. Self-contained builds are ours to make (built here for linux-x64: 99 MB, 43 MB zipped, works) | self-contained zips for linux-x64/arm64, osx-x64/arm64, win-x64/arm64 (40-43 MB each, SHA-256 digests on the release), plus `universal` (6 MB, framework-dependent net10.0, `rollForward: major`: any machine with .NET 10+, including musl and linux-arm; dbgshim for 11 RIDs inside) |
+| What the machine needs | nothing | .NET 11 runtime (or our self-contained build) | nothing (self-contained) or .NET 10+ (universal) |
+| Debuggee runtimes seen working | .NET 10, 11 (Microsoft's runtime) | .NET 10, 11 | .NET 10, 11 |
+| Licence | MIT (Samsung) | MIT (Matt Parker); bundles Roslyn + its expression compiler (MIT, repackaged as `MP.Microsoft.CodeAnalysis...ExpressionCompiler`), ICSharpCode.Decompiler (MIT), dbgshim and Microsoft.Diagnostics.NETCore.Client (MIT), ZLinq, NeoSmart.AsyncLock, Ardalis.GuardClauses (MIT); DAP schema (MIT/CC-BY docs) | MIT (Nikita Romanov; "based on SharpDbg", ATTRIBUTION.md); Roslyn expression compiler rebuilt from source (MIT), dbgshim (MIT), Microsoft.DiaSymReader (MIT), NLog (BSD-3-Clause), the .NET runtime in the self-contained zips (MIT) |
+| Project | Samsung, no GitHub merges since 2019 | 1,028 commits, 131 since November, 374 stars, merges outside PRs (9 from 7 people) | 88 commits, 4 stars, releases every few weeks, merges outside PRs (4); DotRush's debugger |
 
 ## Integration route
 
@@ -171,7 +181,10 @@ extension installed, and it races the C# extension for `coreclr`.
 Drafts only, nothing posted (AGENTS.md: upstream posts wait until 2.0 ships). Each fix is a branch in the local clone
 (`~/.cache/shinobi-agents/sharpdbg/src/<repo>`) and a `git format-patch` file on the probe branch under
 `scripts/probes/sharpdbg/upstream/<repo>/`. Repro: `scripts/probes/sharpdbg/check.mjs <adapter> net10.0 <scenario>` (the
-adapter names `sharpdbg`, `sharpdbg-fix`, `clrdbg`, `clrdbg-patched` point at the builds in the work folder).
+adapter names `sharpdbg` (c4a7c53), `sharpdbg-fix` (all three SharpDbg fixes, branch `probe/both-fixes` `db93ccc`), `clrdbg`
+(546ecd1), `clrdbg-patched` (fix 1) point at the builds in the work folder). SharpDbg's tests ran on Microsoft's .NET 11.0.1 runtime
+(`DOTNET_ROOT=<work>/dotnet-ms <work>/src/sharpdbg/artifacts/bin/SharpDbg.Cli.Tests/debug/SharpDbg.Cli.Tests --filter-class ...`),
+clrdbg's with `dotnet test --filter FullyQualifiedName~PipeTransportTests`.
 
 ### 1. clrdbg: a `pipeTransport` without `pipeProgram` is taken for the relay mode
 
@@ -334,7 +347,7 @@ window's per-type choices are the only way to use them.
 `ConditionDescription` on both. Test: `CapabilitiesTests.Initialize_ExceptionFiltersAnnounceConditions`.
 
 **Proof.** The new test fails without the fix, passes with it; `ExceptionTests` unchanged (19/20, the 20th is main's local
-failure). DAP `caps`: `all(cond)`, `user-unhandled(cond)`. Chain S-exceptions-netcoredbg with the fixed build: EXCFIX.
+failure). DAP `caps`: `all(cond)`, `user-unhandled(cond)`. Chain S-exceptions-netcoredbg with the fixed build: Edit Condition... is offered on the filters (S-exceptions-netcoredbg.10 reads `{"listed":true,"disabled":false}`; unpatched SharpDbg greys it out like netcoredbg).
 
 **Issue text (draft).**
 > **Exception filters: announce `supportsCondition`**
@@ -366,11 +379,19 @@ failure). DAP `caps`: `all(cond)`, `user-unhandled(cond)`. Chain S-exceptions-ne
   way VS Code does (same request shapes: `hitCondition` as typed, `logMessage`, `filterOptions` with conditions, Run to Cursor as VS
   Code's workbench does it: a temporary line breakpoint + continue). Apps: `scripts/probes/sharpdbg/Probe` (a console app with
   markers), the Contoso sample's Shop.Web (Razor Pages, `Pages/Index.cshtml`), a `dotnet new blazor --interactivity Server` app
-  (`Components/Pages/Weather.razor`); each built for **net10.0 and net11.0**.
+  (`Components/Pages/Weather.razor`), the Contoso xunit v3 project (MTP); each built for **net10.0 and net11.0**. Scenarios: `caps first
+  locals step bpkinds runto exceptions crash attach nodebug pipefield console console-vscode mtp mtp-server terminate razor blazor`;
+  results per run in `results/<adapter>-<tfm>.json`, the logs in `logs/`. Stability: 10 rounds of `first step bpkinds` per adapter.
+- **Chain helpers on the probe branch:** `scripts/probes/sharpdbg/run-chain.sh <label> <CHAPTERS> <adapter>` (one chain run on `:85`
+  with that adapter), the probe side tour `src/test/e2e/chain/side/sharpdbg-probe.mjs`, `S-exceptions-netcoredbg`'s filter labels
+  for the other adapters (`helpers/p8-exceptions.mjs`).
 - **In VS Code** (Code - OSS 1.138 + `muhammad-sammy.csharp` 11.10.5, the chain on `:85`): the adapter swapped through the probe
   setting `shinobi.probe.debugAdapter` (see "Integration"), `PW_DEBUG_ADAPTER` for the chain runs.
 - **net11.0 note:** on this machine the distro's source-built .NET 11 runtime can't be debugged by netcoredbg or SharpDbg (the app runs,
   `configurationDone` never leads to a stop). With Microsoft's .NET 11.0.1 runtime (dotnet-install into the work folder,
-  `DEBUGGEE_DOTNET`) all three debug net11.0 apps. That is a local gap (like #132), not an adapter finding; the net11.0 rows below are
-  with Microsoft's runtime.
+  `DEBUGGEE_DOTNET`) all three debug net11.0 apps. That is a local gap (like #132), not an adapter finding; the net11.0 results are
+  with Microsoft's runtime. SharpDbg's own test suite runs there too (`DOTNET_ROOT` to it).
+- **Not run:** Windows, macOS; Microsoft's VS Code; the chain's SDK-11 apps (`appFramework()` took net10.0 with the Open VSX
+  extension). Two S-sharpdbg-probe checks are tour problems, not adapter results: its logpoint step does not get the message typed
+  into VS Code's box, and its Debug Console read-outs of `$"..."` (and LINQ for clrdbg) come back empty; the DAP checklist covers both.
 
