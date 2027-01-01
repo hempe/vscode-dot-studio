@@ -410,3 +410,23 @@ describe('Sync with Active Document loads what it opens', () => {
         expect(await SolutionExpansionService.revealPath('/ws/Web/Program.cs', tree(), makeContext() as never)).toBeUndefined();
     });
 });
+
+describe('a tree rebuilt while a node loads its children', () => {
+    it('keeps that node open: it is remembered open before its children load (check-emit-generated: Analyzers closed again on Linux CI)', async () => {
+        const context = makeContext([ids.solution]);
+        const nodes = tree();
+        await SolutionExpansionService.handleExpandNode(ids.project, nodes, async () => undefined, context as never);
+        // Dependencies' children come slowly (the analyzers ask MSBuild); meanwhile a file change rebuilds the tree from the open rows
+        let release: (() => void) | undefined;
+        mockAnalyzerChildren.mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(undefined); }));
+        const opening = SolutionExpansionService.handleExpandNode(ids.dependencies, nodes, async () => undefined, context as never);
+        await vi.waitFor(() => expect(release).toBeDefined());
+        const rebuilt = tree();
+        await SolutionExpansionService.restoreExpansionStates(rebuilt, context as never);
+        release!();
+        await opening;
+
+        expect(find(rebuilt, ids.dependencies)?.expanded).toBe(true);
+        expect(names(find(rebuilt, ids.dependencies)?.children)).toEqual(['Packages']);
+    });
+});
