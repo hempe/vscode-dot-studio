@@ -20,7 +20,7 @@ All runs: Code - OSS 1.138, `muhammad-sammy.csharp` 11.10.5, our extension from 
 | Run | netcoredbg | SharpDbg | clrdbg (patched, see Integration) |
 |---|---|---|---|
 | Chain chapter 7 (F5 web with launch profile, Start New Instance, Attach to Process, startup profiles, Exception Settings window; 150 assertions) | 139 passed, 0 failed | 133 passed, 3 failed: 7.15 hang (`integratedTerminal`, below), 7.32 a follow-on of it (the build terminal of 7.15 still on screen), 7.21 a toast in a capture | 139 passed, 0 failed |
-| Chain chapter 6 up to 6.29 (Debug Test: MTP from the gutter, VSTest theory, Solution Explorer Debug Tests on project, folder, file, solution) | CH6-N | VSTest works; **MTP stops at the breakpoint, but after Continue the session never ends** (6.21, 6.27: tests passed, debugger still attached after 400 s) | CH6-C |
+| Chain chapter 6 up to 6.29 (Debug Test: MTP from the gutter, VSTest theory, Solution Explorer Debug Tests on project, folder, file, solution) | 152 passed, 0 failed (401 s) | 149 passed, 3 failed (1,597 s): VSTest works; **MTP stops at the breakpoint, but after Continue the session never ends** (6.21, 6.27: tests passed, debugger still attached; 6.28 waited on it) | 152 passed, 0 failed (398 s) |
 | S-sharpdbg-probe (the #165 gaps in the editor) | 16 passed, 9 failed: no `[DebuggerDisplay]`/`[DebuggerTypeProxy]`, `text.Length`, `maybe.Value`, LINQ fail; hit count ignored | 23 passed, 2 failed (the tour's REPL read-out of `$"..."` and its logpoint typing) | 22 passed, 3 failed (same two + the LINQ read-out, which works over DAP) |
 | S-exceptions-netcoredbg (Exception Settings window, filters, conditions) | (its own lane) | EXC-S | EXC-C |
 | S-debug-console-open-vsx (where the console goes) | (its own lane) | CON-S | CON-C |
@@ -81,7 +81,7 @@ clrdbg = `546ecd1` (+ the one-line `pipeTransport` patch for the VS Code runs, s
 | Exception message (`exceptionInfo`, exception widget) | works | works | works | all three fill `details.message`; VS Code (S-sharpdbg-probe.4, the "all" filter ticked, Continue): the exception widget showed "IOE-MARK caught in user code" at the throw with all three |
 | Unhandled exception: stop + message | works | works | works | |
 | Attach to a running process (pause, frames, Disconnect leaves it running) | works | works | works | VS Code (our picker, 7.70-7.76: apphost and `dotnet Shop.Web.dll`, breakpoint stops a request, Disconnect leaves it running): all three |
-| Debug Test (VSTest: test host waits, we attach; MTP: launch) | DEBUGTEST-N | **partly** | DEBUGTEST-C | chapter 6 (6.21-6.28) in VS Code. SharpDbg: VSTest works; MTP stops at the breakpoint but the session never ends after Continue |
+| Debug Test (VSTest: test host waits, we attach; MTP: launch) | works | **partly** | works | chapter 6 (6.21-6.28) in VS Code. SharpDbg: VSTest works; MTP stops at the breakpoint but the session never ends after Continue |
 | Ctrl+F5 (`noDebug`) | no | no | no | all three attach anyway (ATTACHED would be True); ours is unaffected: our `dotnet-run` adapter takes `noDebug` before any of them |
 | `console: integratedTerminal` (`runInTerminal`) | **no** | **no** (hangs in VS Code) | works | netcoredbg ignores it (output in the Debug Console, known). SharpDbg needs the app's process id in the `runInTerminal` response, which VS Code never sends (only `shellProcessId`): the app waits forever for ResumeStartup (VS Code, chapter 7.15: Start New Instance on Shop.Api; `launch.json` has `integratedTerminal` by our default `shinobi.debug.console`). Over DAP with a client that returns the pid it works. clrdbg runs its own small host in the terminal: works (VS Code: 7.15 passed with clrdbg in `integratedTerminal`) |
 | .NET 11 app (Microsoft's runtime 11.0.1) | works | works | works | the distro's source-built runtime 11: no stop with netcoredbg or SharpDbg (local gap) |
@@ -89,6 +89,187 @@ clrdbg = `546ecd1` (+ the one-line `pipeTransport` patch for the VS Code runs, s
 | Adapter memory at the first stop | 42-48 MB | 82-93 MB | 77-90 MB | |
 | Stability | works | works | works | 30 sessions each (start/step/breakpoint kinds) + the full list on two frameworks: no crash, no hang, no app left behind |
 
+
+## Upstream: issue + PR
+
+Drafts only, nothing posted (AGENTS.md: upstream posts wait until 2.0 ships). Each fix is a branch in the local clone
+(`~/.cache/shinobi-agents/sharpdbg/src/<repo>`) and a `git format-patch` file on the probe branch under
+`scripts/probes/sharpdbg/upstream/<repo>/`. Repro: `scripts/probes/sharpdbg/check.mjs <adapter> net10.0 <scenario>` (the
+adapter names `sharpdbg`, `sharpdbg-fix`, `clrdbg`, `clrdbg-patched` point at the builds in the work folder).
+
+### 1. clrdbg: a `pipeTransport` without `pipeProgram` is taken for the relay mode
+
+**Repro (DAP, `pipefield`).** `initialize`, then `launch` with the usual arguments plus
+`"pipeTransport": { "debuggerPath": "/some/adapter", "debuggerArgs": [] }` (what the Open VSX C# extension sends when it started
+clrdbg through its `pipeTransport` setting), `setBreakpoints`, `configurationDone`. clrdbg 18.3.0 (`546ecd1`): the launch fails,
+"Cannot start process because a file name has not been provided", no stop. SharpDbg and netcoredbg ignore the field and stop.
+In VS Code: F5 never stops (S-sharpdbg-probe with unpatched clrdbg: 3 passed, 28 failed).
+
+**Cause.** `DotNet.Debugging.Adapter/Configuration/LaunchConfiguration.cs:53` (`CreateDebugAgent`) and `:65`
+(`VerifyMissingProperties`), `AttachConfiguration.cs:23`: `if (PipeTransport != null)` chooses `PipeTransportDebugAgent`, which
+starts `PipeTransport.Program` (null).
+
+**Fix.** Branch `fix/pipetransport-without-pipeprogram` (commit `0b0e4e4`, patch
+`upstream/clrdbg/0001-Debug-here-when-pipeTransport-has-no-pipeProgram.patch`): `PipeTransport?.Program != null` in the three
+places. Tests in `DotNet.Debugging.Tests/Handlers/PipeTransportTests.cs`: `LaunchWithPipeTransportWithoutPipeProgramIsDebuggedHereTest`,
+`AttachWithPipeTransportWithoutPipeProgramIsDebuggedHereTest`.
+
+**Proof.** `dotnet test --filter PipeTransportTests`: without the fix 2 failed / 5 passed (the two new ones: "Cannot start process
+because a file name has not been provided"); with it 7/7. DAP `pipefield`: no → works. Chain chapter 7 with the fixed build:
+139 passed, 0 failed (as netcoredbg); chapter 6: 152 passed, 0 failed; S-sharpdbg-probe: F5 stops (22 passed; its 3 failures are the
+tour's own read-outs).
+
+**Issue text (draft).**
+> **Launch and attach fail when the configuration has a `pipeTransport` without `pipeProgram`**
+>
+> The Open VSX C# extension (`muhammad-sammy.csharp`) can start another debug adapter instead of netcoredbg: a `coreclr`
+> configuration with `"pipeTransport": { "debuggerPath": "<clrdbg>", "debuggerArgs": [] }`. It then passes the whole configuration,
+> `pipeTransport` included, in `launch`/`attach`. clrdbg takes any `pipeTransport` for its relay mode and tries to start
+> `pipeProgram`, which is missing: "Cannot start process because a file name has not been provided".
+>
+> Repro: `launch` with `{ "program": "<app.dll>", "pipeTransport": { "debuggerPath": "/x", "debuggerArgs": [] } }`.
+> Expected: debugged here, as without `pipeTransport`. Seen with 18.3.0 on Linux x64.
+
+**PR text (draft).**
+> **Debug here when pipeTransport has no pipeProgram**
+>
+> Relay through the pipe only when there is a program to relay to. A client that started clrdbg through its own `pipeTransport`
+> setting (the Open VSX C# extension: `debuggerPath`/`debuggerArgs`) passes that object on, and launch and attach failed.
+> Two tests in `PipeTransportTests` (launch and attach with `{ debuggerPath, debuggerArgs }` only); the existing pipe tests pass.
+
+### 2. SharpDbg: `console: integratedTerminal` in VS Code leaves the program suspended
+
+**Repro (DAP, `console-vscode`).** `launch` with `"console": "integratedTerminal"`; answer the adapter's `runInTerminal` as VS
+Code does: run the command through a shell (`bash -c '<args>; true'`, the program is the shell's child) and reply
+`{ "shellProcessId": <shell pid> }` without `processId` (VS Code's `debugSession.ts` never sets `processId`,
+microsoft/vscode#61640). SharpDbg `c4a7c53`: `configurationDone` fails ("RunInTerminalRequest did not return a process ID ... Use
+internalConsole instead"), no stop; the program stays suspended in the terminal ("The runtime has been configured to pause during
+startup and is awaiting a Diagnostics IPC ResumeStartup command"). A client that does send `processId` (`console` scenario)
+works, which is why SharpDbg's own tests never saw it. In VS Code: chain 7.15 (Start New Instance on Shop.Api, `launch.json`
+with our default `integratedTerminal`) hung.
+
+**Cause.** `src/SharpDbg.Application/DebugAdapter.cs:335` throws when `RunInTerminalResponse.ProcessId` is null, after the client
+already started the program with `DOTNET_DefaultDiagnosticPortSuspend=1` (`:324`); `ManagedDebugger_RequestHandlers.cs:183-185`
+needs that id for `StartAttach` and `DiagnosticClientResumeRuntime`.
+
+**Fix.** Branch `fix/runinterminal-without-process-id` (commit `d3ef7b8`, patch
+`upstream/sharpdbg/0001-Find-the-runInTerminal-debuggee-by-a-startup-diagnos.patch`): a new `StartupDiagnosticPort`
+(`src/SharpDbg.Infrastructure/StartupDiagnosticPort.cs`, a `ReversedDiagnosticsServer` on a socket/pipe of its own; the
+`Microsoft.Diagnostics.NETCore.Client` internals it needs are publicized, as SharpDbg already does for Roslyn). The program gets
+`DOTNET_DiagnosticPorts=<port>,connect,suspend` instead of `DOTNET_DefaultDiagnosticPortSuspend=1`; its runtime connects as it
+starts and reports its process id; SharpDbg attaches to that process and resumes it over the same connection. A reported
+`processId` that differs is logged. Test: `LaunchTests.IntegratedTerminal_ClientReportsOnlyTheShellProcessId_StopsAtEntry`, with a
+test client (`Helpers/VsCodeTerminal.cs`) that answers `runInTerminal` like VS Code; `DebugProtocolHost` takes an optional
+reverse-request handler.
+
+**Proof.** LaunchTests: without the fix 4 passed, 1 failed (the new test: "RunInTerminalRequest did not return a process ID");
+with it 5/5. Whole suite: 163/166 with the fix, 162/165 on `main`; the same three fail on `main` here (local, unrelated:
+`EvaluationWaitsOnAnotherThread`, `AllExceptionsWithJmcDisabled_BreaksWhenHandledInExternalCode`,
+`StepIntoModuleWithoutSymbols_Decompiles`). DAP `console-vscode`: no → works. Chain 7.15 with the fixed build: CH7-FIX.
+(Tests run on Microsoft's .NET 11.0.1 runtime: the distro's source-built runtime 11 can't be debugged here.)
+
+**Issue text (draft).**
+> **`console: integratedTerminal` hangs in VS Code: the program waits for ResumeStartup forever**
+>
+> VS Code answers `runInTerminal` with `shellProcessId` only, never `processId` (microsoft/vscode#61640). SharpDbg then fails
+> `configurationDone` ("RunInTerminalRequest did not return a process ID"), but the terminal has already started the program with
+> `DOTNET_DefaultDiagnosticPortSuspend=1`, so it stays paused at startup and the session shows nothing. The error message suggests
+> `internalConsole`, but `integratedTerminal` is the default in many launch.json files (and the only way to type into a console
+> app).
+>
+> Repro: a client that runs the `runInTerminal` args through a shell and replies `{ shellProcessId }`. Seen with `c4a7c53` on
+> Linux x64 in VS Code 1.138 and over DAP.
+
+**PR text (draft).**
+> **Find the runInTerminal debuggee by a startup diagnostic port, not by the client's process id**
+>
+> Instead of relying on the process id in the `runInTerminal` response, SharpDbg listens on a diagnostic port of its own
+> (`ReversedDiagnosticsServer`) and passes it to the program (`DOTNET_DiagnosticPorts=<port>,connect,suspend`). The runtime
+> connects at startup and identifies itself; SharpDbg attaches (dbgshim startup registration, as before) and resumes it over that
+> connection. Works with VS Code (no `processId`), with clients that send one, and for `externalTerminal`. Windows uses a named
+> pipe, elsewhere a socket in the temp folder (short name: macOS limits socket paths to 104 bytes).
+> New test `IntegratedTerminal_ClientReportsOnlyTheShellProcessId_StopsAtEntry` with a VS Code-like test client; the rest of the
+> suite is unchanged (the three failures seen locally fail on `main` too).
+> Not covered: Windows and macOS runs (Linux x64 only here).
+
+### 3. SharpDbg: no `terminated` after `terminate` (Debug Test of an MTP project never ends; Stop needs two clicks)
+
+**What the chain showed.** Chapter 6.21 and 6.27 (Debug Test of the xunit v3 project, Microsoft.Testing.Platform): the debugger
+stops at the breakpoint, Continue, the test passes, but the session stays (toolbar with Pause) until the step's 400 s run out.
+VSTest debugging (attach) ends normally.
+
+**The cause is not MTP: SharpDbg never sends `terminated` after a `terminate` request.** Our test runner ends a Debug Test with one
+`vscode.debug.stopDebugging` (`src/services/testing/testExplorer.ts`, `startInDebugger().kill`). VS Code's first Stop sends
+`terminate` when the adapter announces `supportsTerminateRequest` and keeps the session until `terminated` arrives; only a second
+Stop sends `disconnect`. SharpDbg's engine log of 6.21 (`--engineLogging`): `Continue`, the test run ends, `Terminate`, "Error
+terminating process: Process was terminated (0x80131301)", then nothing. A user sees the same with the Stop button: the first click
+does nothing visible.
+
+**Repro (DAP, `terminate`).** Launch the probe app (`wait`: it keeps running), `terminate`: SharpDbg answers but sends no
+`terminated` within 10 s; the same when the app is already exiting. netcoredbg and clrdbg send it after 10-30 ms. (The
+`mtp-server` scenario, which drives the test app in server mode like our runner but lets it exit by itself, works with all three:
+the process exit is reported when no `terminate` comes first.)
+
+**Cause in the code.** `src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs:707` `Terminate()` calls
+`CorProcess.Terminate(0)` and then `Dispose()` (`ManagedDebugger.cs:756`), which unsubscribes from the runtime callbacks and drops
+the queued events, the debuggee's `ExitProcess` among them; `HandleProcessExited` (`ManagedDebugger_EventHandlers.cs:27`), the only
+place that raises `OnTerminated`, never runs. `DebugAdapter.cs:849` `HandleTerminateAsync` sends nothing itself.
+
+**Fix.** Branch `fix/terminated-after-terminate` (commit `8bbebe6`, patch
+`upstream/sharpdbg/0001-Send-terminated-after-a-terminate-request.patch`): `HandleTerminateAsync` sends `TerminatedEvent` once its
+response is out (`DapRequestContext.OnResponseSent`). Test: `TerminateTests.Terminate_RunningDebuggee_SendsTerminatedEvent`.
+
+**Proof.** The new test: without the fix "Timed out waiting for TerminatedEvent", with it passes. Whole suite 163/166 (main's
+three local failures). DAP `terminate`: no → works (11-12 ms). Chain chapter 6 with the fixed build: CH6-FIX.
+
+**Issue text (draft).**
+> **No `terminated` event after a `terminate` request: VS Code's Stop needs two clicks**
+>
+> With `supportsTerminateRequest`, VS Code's Stop sends `terminate` and waits for `terminated` before it ends the session; only a
+> second Stop sends `disconnect`. SharpDbg answers `terminate` but never sends `terminated`: `Terminate()` disposes the session,
+> which drops the debuggee's ExitProcess callback, the only source of the event. Seen as a Debug Test session (ended by one
+> `stopDebugging` call) that never ends, and as a Stop button that does nothing the first time.
+> Repro: launch any app that keeps running, send `terminate`, wait for `terminated` (none in 10 s). c4a7c53, Linux x64.
+
+**PR text (draft).**
+> **Send terminated after a terminate request**
+>
+> `Terminate` ends the debugger's session before the runtime reports the exit, so nothing told the client the debuggee is gone.
+> The terminate handler now sends `terminated` after its response. New test `TerminateTests`; the rest of the suite unchanged.
+
+### 4. SharpDbg: the exception filters take conditions but don't say so
+
+**Repro (DAP, `caps`).** `initialize`: `exceptionBreakpointFilters` = `all`, `user-unhandled` without `supportsCondition`, while
+`setExceptionBreakpoints` with `filterOptions: [{ filterId: "all", condition: "System.ArgumentException" }]` stops only at that
+type (checklist `exceptions.type (condition)`: works). VS Code greys out Edit Condition... on both filters, so our Exception Settings
+window's per-type choices are the only way to use them.
+
+**Cause.** `src/SharpDbg.Application/DebugAdapter.cs:374-375`: the filters are declared without `SupportsCondition`.
+
+**Fix.** Branch `fix/exception-filter-conditions` (commit `26832a7`, patch
+`upstream/sharpdbg/0001-Announce-conditions-on-the-exception-filters.patch`): `SupportsCondition = true` and a
+`ConditionDescription` on both. Test: `CapabilitiesTests.Initialize_ExceptionFiltersAnnounceConditions`.
+
+**Proof.** The new test fails without the fix, passes with it; `ExceptionTests` unchanged (19/20, the 20th is main's local
+failure). DAP `caps`: `all(cond)`, `user-unhandled(cond)`. Chain S-exceptions-netcoredbg with the fixed build: EXCFIX.
+
+**Issue text (draft).**
+> **Exception filters: announce `supportsCondition`**
+>
+> `all` and `user-unhandled` accept a condition in `filterOptions` (types, comma separated, `!` to exclude; `ExceptionTests` covers
+> it) but the initialize response doesn't set `supportsCondition`, so VS Code greys out Edit Condition... on them.
+
+**PR text (draft).**
+> **Announce conditions on the exception filters**
+>
+> `supportsCondition` and a `conditionDescription` on both filters, and a test for the initialize response.
+
+### Not bugs, noted for the upstream lists
+
+- clrdbg refuses Set Value on strings ("Setting values of type 'STRING' is not supported"); SharpDbg and netcoredbg can. A missing
+  feature, not filed as a bug here.
+- All three ignore `noDebug` (Ctrl+F5 attaches anyway); our `dotnet-run` adapter handles Ctrl+F5 before them, so no user sees it.
+- SharpDbg has `user-unhandled` on by default (`Default = true`, like vsdbg), clrdbg and netcoredbg off.
 
 ## Integration route
 
