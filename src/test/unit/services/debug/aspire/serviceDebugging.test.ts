@@ -313,5 +313,20 @@ describe('Aspire service debugging (the VS Code side)', () => {
         expect((await send(address, 'GET', '/info')).status).toBe(200);
         startSession(appHostSession);
         expect((await runSession(api)).status).toBe(201);
+        // A later Stop of the restarted AppHost ends it for good
+        endSession(appHostSession);
+        await expect(send(address, 'GET', '/info')).rejects.toThrow();
+    });
+
+    it('a restart of the AppHost that VS Code does not report as an end (only its adapter exits) still stops its services', async () => {
+        await runSession(api);
+        clientSends(appHostSession, { type: 'request', command: 'terminate', arguments: { restart: true } });
+        live.get(appHostSession)?.onExit?.(0, undefined);
+        expect(env.stopped.map(s => s.name)).toEqual(['Shop.Api']);
+        // The new adapter: the endpoint serves the restarted AppHost, and its end is the end
+        live.set(appHostSession, env.trackerFactories.get('coreclr')!.createDebugAdapterTracker(appHostSession));
+        expect((await runSession(api)).status).toBe(201);
+        endSession(appHostSession);
+        await expect(send(address, 'GET', '/info')).rejects.toThrow();
     });
 });

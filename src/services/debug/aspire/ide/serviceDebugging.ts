@@ -254,6 +254,12 @@ class Tracker implements vscode.DebugAdapterTracker {
         log.debug(`${this.session.name} (${this.session.id}): adapter exited with ${code}`);
         if (this.session.configuration[SERVICE_RUN_KEY]) {
             endLeftover(this.session.name, this.pid);
+        } else {
+            const appHost = appHostOf(this.session);
+            if (appHost?.restarting) {
+                // Restart of the AppHost: its services end with it (the new AppHost asks for them again, with the same endpoint)
+                appHost.stopServices();
+            }
         }
         const service = serviceOf(this.session);
         if (!service) {
@@ -319,7 +325,16 @@ function register(): void {
     registered = true;
     // Not disposed: the chunk lives as long as the extension host
     for (const type of SERVICE_SESSION_TYPES) {
-        vscode.debug.registerDebugAdapterTrackerFactory(type, { createDebugAdapterTracker: session => new Tracker(session) });
+        vscode.debug.registerDebugAdapterTrackerFactory(type, {
+            createDebugAdapterTracker: session => {
+                const appHost = session.configuration[SERVICE_RUN_KEY] ? undefined : appHostOf(session);
+                if (appHost) {
+                    // A new adapter for the AppHost's session (its start, or a restart's): not restarting any more
+                    appHost.restarting = false;
+                }
+                return new Tracker(session);
+            },
+        });
     }
     const describe = (session: vscode.DebugSession) =>
         `${session.id} "${session.name}" ${session.type} run=${session.configuration[SERVICE_RUN_KEY]} endpoint=${session.configuration[APPHOST_ENDPOINT_KEY]} parent=${session.parentSession?.id}`;
