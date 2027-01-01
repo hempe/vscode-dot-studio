@@ -411,6 +411,10 @@ async function linkedFiles(ctx) {
         check('delete-buttons', buttons.includes('Remove Link') && buttons.includes('Delete'), json(buttons));
         if (ask) await ask.press('Remove Link');
         check('remove-link-in-the-question', await until(() => !readFileSync(coreProj, 'utf8').includes('Shared.cs')) && existsSync(shared));
+        // the row leaves first, as in the part before: relinked while the tree still showed the old row, relink() took that row for the
+        // new link, and the Delete key could come after the evaluation without the link (or a failed one of the relinked file) but
+        // before the one with it: the question then rightly asks about a plain file
+        await until(async () => !await ctx.L.rowInfo(tree, 'Shared.cs'));
 
         check('link-back', await relink());
         await ctx.L.expandPath(win, tree, ['Linked']);
