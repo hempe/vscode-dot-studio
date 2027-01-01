@@ -225,26 +225,30 @@ export async function quickItems(win, seconds = 15) {
         .map(selector => row.querySelector(selector)?.textContent?.trim() ?? '').filter(Boolean).join(' ') || row.textContent.trim()));
 }
 
-/** Picks the quick pick row whose text ("label description detail", as quickItems gives it) matches, waiting for it; clicked.
- *  A click that does not land within 5 s (the list re-rendered, a hover over the row) is tried again with the rows as they are then; a
- *  quick pick that closed meanwhile (a webview took the focus: Linux CI 51841314562, S-microsoft-csharp.4 waited 30 s on a hidden row)
- *  throws at once */
+/** Picks the quick pick row whose text ("label description detail", as quickItems gives it) matches, waiting for it, at most `seconds` in
+ *  all; clicked. A click that does not land within 5 s (the list re-rendered, a hover over the row) is tried again with the rows as they
+ *  are then. A quick pick that closed meanwhile (a webview took the focus: Linux CI 51841314562, S-microsoft-csharp.4 waited 30 s on a
+ *  hidden row) and does not open again within 2 s (the next pick of a command replacing this one) throws, so the caller can open it again:
+ *  the rows were read with quickItems' own wait of 15 s for a pick to open, each turn, and S-editorconfig.1 sat 118 s on a Quick Open
+ *  closed by the Solution Explorer's start (Linux CI 53180295297) until its budget ran out, instead of quickOpen's next try */
 export async function pickQuick(win, pattern, seconds = 15) {
     const widget = await quickInput(win, seconds);
     if (!widget) throw new Error(`no quick pick to pick ${pattern}`);
-    for (let i = 0; i < seconds * 4; i++) {
-        const items = await quickItems(win);
+    const deadline = Date.now() + seconds * 1000;
+    let items = [];
+    for (;;) {
+        if (!await quickInput(win, 2)) throw new Error(`the quick pick closed before ${pattern} was picked`);
+        items = await quickItems(win, 0);
         const index = items.findIndex(item => pattern.test(item));
         if (index >= 0) {
             const clicked = await widget.locator('.quick-input-list .monaco-list-row').nth(index).click({ timeout: 5000 }).then(() => true, () => false);
             if (clicked) return;
-            if (!await widget.isVisible().catch(() => false)) throw new Error(`the quick pick closed before ${pattern} was picked`);
             await win.mouse.move(1, 1);
-            continue;
         }
-        await win.waitForTimeout(250);
+        if (Date.now() >= deadline) break;
+        if (index < 0) await win.waitForTimeout(250);
     }
-    throw new Error(`no quick pick row matches ${pattern}: ${JSON.stringify(await quickItems(win))}`);
+    throw new Error(`no quick pick row matches ${pattern}: ${JSON.stringify(items)}`);
 }
 
 /** Types into the open quick input (input box, file dialog) and presses Enter */
@@ -278,7 +282,8 @@ export async function waitForInputPrompt(win, pattern, seconds = 15) {
 /** Answers the simple open dialog (files.simpleDialog.enable) with a path; waits for the dialog first (its ".." row), or the path goes into
  *  the quick pick before it and the dialog then opens on its folder */
 export async function answerFileDialog(win, file, seconds = 15) {
-    for (let i = 0; i < seconds * 4 && !(await quickItems(win)).includes('..'); i++) await win.waitForTimeout(250);
+    // looked at once each turn (quickItems' default waits 15 s for a pick to open: the loop ran up to 15 s x 4 x seconds)
+    for (let i = 0; i < seconds * 4 && !(await quickItems(win, 0)).includes('..'); i++) await win.waitForTimeout(250);
     await answerInput(win, file);
 }
 
