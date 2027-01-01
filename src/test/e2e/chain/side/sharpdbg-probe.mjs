@@ -20,12 +20,17 @@ function tools(ctx) {
     const paused = async () => await win.locator('.monaco-editor .debug-top-stack-frame-line').count() > 0;
     const statusLine = async () => Number((await win.locator('.statusbar').innerText().catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
     const editor = () => win.locator('.editor-group-container.active .monaco-editor').first();
+    /** The cursor to a line of the active editor: Quick Open's ":<line>" (Ctrl+G's box lost its keys to the Debug Console's input) */
     const goto = async line => {
-        await editor().locator('.view-lines').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
-        await win.keyboard.press('Control+g');
-        await win.keyboard.type(String(line));
-        await win.keyboard.press('Enter');
-        await waitFor(async () => await statusLine() === line, 3);
+        for (let attempt = 0; attempt < 3 && await statusLine() !== line; attempt++) {
+            await L.runCommand(win, 'View: Focus Active Editor Group');
+            await win.keyboard.press('Control+p');
+            await win.locator('.quick-input-widget input').first().waitFor({ timeout: 5000 }).catch(() => {});
+            await win.keyboard.type(`:${line}`);
+            await win.keyboard.press('Enter');
+            await waitFor(async () => await statusLine() === line, 3);
+        }
+        return await statusLine() === line;
     };
     const variables = async () => (await win.locator('.debug-variables .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim());
     const expandLocals = () => waitFor(async () => {
@@ -126,7 +131,7 @@ export default {
                 await win.locator('.breakpoint-widget').first().waitFor({ timeout: 5000 }).catch(() => {});
                 await win.keyboard.type('LOGPOINT i={i}');
                 await win.keyboard.press('Enter');
-                await t.goto(LINES.cursor);
+                ctx.note(`cursor moved: ${await t.goto(LINES.cursor)}`);
                 const before = Date.now();
                 await L.runCommand(win, 'Debug: Run to Cursor');
                 const reached = await t.waitFor(async () => await t.paused() && await t.statusLine() === LINES.cursor, 20);
@@ -152,7 +157,7 @@ export default {
                 ctx.record('filters-shown', await row.count() > 0, json(rows));
                 await row.locator('input[type=checkbox], .monaco-checkbox, [role=checkbox]').first().click().catch(() => {});
                 await win.waitForTimeout(500); // deliberate: VS Code sends setExceptionBreakpoints on the tick
-                await win.locator('.debug-toolbar .codicon-debug-continue').first().click();
+                await L.runCommand(win, 'Debug: Continue');
                 const widget = await t.waitFor(async () => /MARK/.test(await win.locator('.exception-widget').allInnerTexts().then(x => x.join(' ')).catch(() => '')), 20);
                 const text = (await win.locator('.exception-widget').allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ');
                 ctx.record('exception-widget-message', widget && /IOE-MARK caught in user code/.test(text), text.slice(0, 300));
@@ -167,6 +172,8 @@ export default {
             run: async ctx => {
                 const { win, L } = ctx;
                 const t = tools(ctx);
+                await stopDebugging(ctx);
+                await L.runCommand(win, 'Debug: Remove All Breakpoints');
                 await L.runCommand(win, 'View: Focus Active Editor Group');
                 await t.goto(LINES.loop);
                 await L.runCommand(win, 'Debug: Add Conditional Breakpoint...');
