@@ -1224,7 +1224,7 @@ const OPEN_OTHER = {
         // Other.slnx is below the folder (the list has the solutions at the top): Browse... and the simple file dialog
         await L.pickQuick(win, /^Browse/, 20);
         await L.answerFileDialog(win, ctx.at('Other', 'Other.slnx'));
-        ctx.record('open-solution-switched-to-other', await until(win, async () => { tree = await ctx.tree(); return (await L.rows(tree))[0]?.name === 'Other'; }, 60), JSON.stringify((await L.rows(await ctx.tree())).slice(0, 3).map(r => r.name)));
+        ctx.record('open-solution-switched-to-other', await until(win, async () => { tree = await ctx.tree(); return (await L.treeRows(tree))[0]?.name === 'Other'; }, 60), JSON.stringify((await L.treeRows(await ctx.tree())).slice(0, 3).map(r => r.name)));
         tree = await ctx.tree();
         await L.settle(win, tree);
         ctx.record('other-s-project-is-evaluated', await until(win, async () => log().some(l => isEvaluation(l) && /Lib\.csproj/.test(l)), 60));
@@ -1245,7 +1245,7 @@ const OPEN_OTHER = {
         ctx.record('an-edit-of-the-first-s-2', !after.some(l => isEvaluation(l) && namesFirst(l)), after.filter(isEvaluation).join('\n'));
         const sinceEdits = log().slice(edits);
         ctx.record('no-log-line-names-the-first', !sinceEdits.some(namesFirst), sinceEdits.filter(namesFirst).join('\n'));
-        ctx.record('the-solution-explorer-still-shows-other', (await L.rows(tree))[0]?.name === 'Other', JSON.stringify((await L.rows(tree)).slice(0, 3).map(r => r.name)));
+        ctx.record('the-solution-explorer-still-shows-other', (await L.treeRows(tree))[0]?.name === 'Other', JSON.stringify((await L.treeRows(tree)).slice(0, 3).map(r => r.name)));
     },
     expect: recorded(['the-first-solution-s-projects-are', 'while-the-first-solution-is-open', 'open-solution-switched-to-other', 'other-s-project-is-evaluated', 'an-edit-of-the-first-s', 'an-edit-of-the-first-s-2', 'no-log-line-names-the-first', 'the-solution-explorer-still-shows-other']),
 };

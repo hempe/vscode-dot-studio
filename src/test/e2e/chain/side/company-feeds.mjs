@@ -219,9 +219,10 @@ const FEEDS_WORKSPACE = {
         await writeWhenFree(ctx, NUGET_CONFIG, config(''));
         setPlugin(ctx, { FAKE_PLUGIN_MODE: 'none' });
         const tree = await reload(ctx);
-        ctx.state.rows = (await ctx.L.rows(tree)).map(r => r.name);
+        // Feeds is shown in this window for the first time: it opens expanded, with App listed (docs/solution-explorer.md)
+        ctx.state.rows = (await ctx.L.treeRows(tree)).map(r => r.name);
     },
-    expect: [{ id: 'S-company-feeds.2/feeds', check: async ctx => ({ ok: ctx.state.rows?.[0] === 'Feeds' && !existsSync(ctx.at('Contoso.slnx')), detail: JSON.stringify(ctx.state.rows) }) }],
+    expect: [{ id: 'S-company-feeds.2/feeds', check: async ctx => ({ ok: ctx.state.rows?.[0] === 'Feeds' && ctx.state.rows.includes('App') && !existsSync(ctx.at('Contoso.slnx')), detail: JSON.stringify(ctx.state.rows) }) }],
 };
 
 // ---- check-nuget-feeds.mjs: token ----
