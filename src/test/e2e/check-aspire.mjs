@@ -431,6 +431,18 @@ try {
             }, 60);
             console.log(`      ApiService process: ${api?.pid} ${api?.cmd.slice(0, 200)}; ports: ${JSON.stringify(api ? portsOf(api.pid) : [])}`);
             console.log(`      ApiService URL: ${apiUrl}`);
+            if (!withAspireExtension) {
+                // As in Visual Studio, each service is a session of its own: the Call Stack lists ApiService's and Web's beside the AppHost's.
+                // Web starts once ApiService is healthy (WaitFor in AppHost.cs) and is built first
+                await showRunAndDebug();
+                let sessions = [];
+                const both = await waitFor(async () => {
+                    sessions = await texts(win.locator('.debug-call-stack .monaco-list-row .session'));
+                    return ['AspireShop.ApiService', 'AspireShop.Web'].every(name => sessions.some(session => session.includes(name)));
+                }, 120);
+                console.log(`      Call Stack sessions: ${JSON.stringify(sessions)}`);
+                check('the Call Stack has a session for each service (AspireShop.ApiService, AspireShop.Web) beside the AppHost\'s', both && sessions.some(session => session.startsWith('Startup')), JSON.stringify(sessions));
+            }
         });
 
         await part('breakpoint in ApiService', async () => {
@@ -442,12 +454,6 @@ try {
             // Microsoft's Aspire extension, or our IDE session endpoint with the coreclr launch (the services start in debug sessions of their own)
             check('the debugger stops at the breakpoint in ApiService (a service the AppHost starts)', stopped && state.file === 'Program.cs', JSON.stringify(state));
             if (!withAspireExtension) {
-                // As in Visual Studio, each service is a session of its own: the Call Stack lists ApiService's and Web's beside the AppHost's
-                await showRunAndDebug();
-                const sessions = await texts(win.locator('.debug-call-stack .monaco-list-row .session'));
-                console.log(`      Call Stack sessions: ${JSON.stringify(sessions)}`);
-                check('the Call Stack has a session for each service (AspireShop.ApiService, AspireShop.Web)',
-                    ['AspireShop.ApiService', 'AspireShop.Web'].every(name => sessions.some(session => session.includes(name))), JSON.stringify(sessions));
                 if (!windows) {
                     const api = named(processes(), 'AspireShop.ApiService')[0];
                     const parent = api ? execSync(`ps -o args= -p $(ps -o ppid= -p ${api.pid})`, { encoding: 'utf8', timeout: 30000 }).trim() : '';
