@@ -201,6 +201,8 @@ export async function runSyncNamespaces(node: { kind: 'project' | 'folder'; path
         (progress, token) => {
             let last = 0;
             return syncNamespaces(files, createDeps(node.kind === 'project' ? node.path : undefined), token, (index, total, file) => {
+                // also in the log: the last message shows only a moment before the summary replaces it
+                log.info(`Sync Namespaces progress: ${index} of ${total}: ${path.relative(root, file)}`);
                 progress.report({ message: t('{0} of {1}: {2}', index, total, path.relative(root, file)), increment: (index - last) * 100 / total });
                 last = index;
             });
