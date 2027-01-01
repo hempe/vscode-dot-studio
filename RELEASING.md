@@ -119,10 +119,15 @@ The website in `site/` is deployed by `.github/workflows/pages.yml` in two cases
 - **On master:** when a change to `site/` reaches `master` (through the release pull request). A pre-release merged into master deploys its site changes too.
 - **By hand:** Actions > Pages > Run workflow.
 
-**The page's numbers.** The numbers (tests, checks, assertions, the macOS set, the chain) and the list of languages are counted from the repository, not typed. On release day, on the release branch before the pull request into master:
+**The page's numbers.** The test numbers on the page ("How it is tested") come from the release pull request's CI runs and count only what ran and passed; the list of languages is counted from the repository. Nothing is typed by hand. On release day, once the release pull request's runs are green:
 
-1. Run `node scripts/site-numbers.mjs`. It rewrites the values between the `<!--n:KEY-->` markers of `site/index.html` and prints them; `--check` exits 1 when the page is behind, `--print` only prints.
-2. Commit the page with the changelog.
+1. Take the IDs of its two runs: `gh pr checks <pr>` or the Actions tab, the **CI** run (ci.yml) and **The chain** run (chain.yml) of the same commit.
+2. Run `node scripts/site-numbers.mjs --dry-run --ci <CI run id> --chain <chain run id>` and read what it would write.
+3. Run it without `--dry-run`. It writes the numbers and the run links between the `<!--n:KEY-->` markers of `site/index.html`. It refuses a run that is not green (still running, cancelled, a failure).
+4. `node scripts/site-numbers.mjs --check` exits 1 when a placeholder is left or the page's numbers are not those of the runs it links to.
+5. Commit the page with the changelog.
+
+What it counts, per system: the unit tests Vitest reports as passed (the shards summed), the C# tests dotnet test reports as passed, and in the chain run the chain's passed assertions (each once, XFAIL not counted) and the checks not in the chain that passed (a check that skipped itself not counted). The script's header says how.
 
 A language counts once both its `package.nls.<lang>.json` and `l10n/bundle.l10n.<lang>.json` are in the branch.
 
