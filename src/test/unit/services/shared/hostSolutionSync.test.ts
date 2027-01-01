@@ -2,7 +2,8 @@
 // (no dotnet.defaultSolution tells it about unloaded projects), without the unloaded projects, once per change
 const state = { backend: 'host' as string | undefined, unloaded: new Set<string>(), opened: [] as [string, readonly string[] | undefined][] };
 vi.mock('vscode', () => ({ workspace: { workspaceFolders: [], getConfiguration: () => ({ get: () => undefined }) }, window: {}, commands: {} }));
-vi.mock('../../../../services/shared/csharpBackend', () => ({ csharpBackendKind: () => state.backend }));
+const openProjects = vi.fn(async (_projects: readonly string[]) => undefined);
+vi.mock('../../../../services/shared/csharpBackend', () => ({ csharpBackendKind: () => state.backend, roslynHostApi: async () => ({ openProjects }) }));
 vi.mock('../../../../services/refactoring/csharpServer', () => ({
     openInLanguageServer: async (target: string, projects?: readonly string[]) => { state.opened.push([target, projects]); return true; },
 }));
@@ -38,8 +39,15 @@ describe('syncHostSolution', () => {
             expect(state.opened).toEqual([[filter, [a]]]);
             expect(JSON.parse(fs.readFileSync(filter, 'utf8')).solution.projects).toEqual(['a\\a.csproj']); // Visual Studio's spelling
             expect(fs.readFileSync(path.join(dir, '.vs', 'B', '.gitignore'), 'utf8')).toBe('*\n');
+            // another project unloaded: the same filter file with new content, which the host would not load again: its projects instead
+            const c = path.join(dir, 'c', 'c.csproj');
+            state.unloaded.delete(b);
+            state.unloaded.add(c);
+            await syncHostSolution(solution(sln, [a, b, c]));
+            expect(openProjects).toHaveBeenCalledWith([a, b]);
+            expect(state.opened).toHaveLength(1);
             state.unloaded.clear();
-            await syncHostSolution(solution(sln, [a, b]));
+            await syncHostSolution(solution(sln, [a, b, c]));
             expect(state.opened[1][0]).toBe(sln);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });

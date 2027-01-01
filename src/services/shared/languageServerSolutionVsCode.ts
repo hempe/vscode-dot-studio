@@ -81,8 +81,10 @@ export async function writeDefaultSolution(folder: string, relative: string | un
     await vscode.workspace.getConfiguration('dotnet').update('defaultSolution', value, vscode.ConfigurationTarget.Workspace);
 }
 
-/** What the host was last told to load (see openInHost), so a second call for the same does not restart its server */
+/** What the host was last told to load (see loadInHost), so a second call for the same does not restart its server */
 let hostLoads: string | undefined;
+/** The file the host was last told to open (a solution, or our filter of the loaded projects) */
+let hostOpened: string | undefined;
 
 /**
  * The host (vscode-roslyn-host) as the C# backend: its server loads what the Solution Explorer has open, as Visual Studio has one solution
@@ -109,8 +111,28 @@ async function loadInHost(solutionPath: string, projectPaths: readonly string[])
         await fs.promises.writeFile(path.join(path.dirname(open), '.gitignore'), '*\n');
         await fs.promises.writeFile(open, solutionFilterContent(solutionPath, loaded));
     }
-    if (!await openInLanguageServer(open, loaded)) {
+    // The host reloads for another file, not for new content of the file it has open (5f7ecb1): our filter keeps its path while the
+    // unloaded projects change, so a second filter goes to it as its projects
+    const opened = filtered && hostOpened === open ? await openProjectsInHost(loaded) : await openInLanguageServer(open, loaded);
+    if (opened) {
+        hostOpened = open;
+    } else {
         hostLoads = undefined;
+    }
+}
+
+/** The host's openProjects, false when it refused or is not there */
+async function openProjectsInHost(projects: readonly string[]): Promise<boolean> {
+    try {
+        const api = await roslynHostApi();
+        if (!api) {
+            return false;
+        }
+        await api.openProjects(projects);
+        return true;
+    } catch (error) {
+        log.warn('The host did not open the projects:', error);
+        return false;
     }
 }
 
@@ -166,7 +188,7 @@ export async function registerHostWorkspace(): Promise<vscode.Disposable | undef
         }
         const registration = api.registerHost({ opensWorkspace: true });
         if (expected.length === 1 && !isSolutionFilter(expected[0]) && UnloadedProjects.list(expected[0]).length === 0) {
-            hostLoads = expected[0];
+            hostLoads = hostOpened = expected[0];
             void api.openSolution(expected[0]).catch(error => { hostLoads = undefined; log.warn('The host did not open the solution:', error); });
         } else if (expected.length > 1 && api.awaitSolutionChoice) {
             void api.awaitSolutionChoice(expected).catch(error => log.warn('The host did not wait for the solution:', error));
