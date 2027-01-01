@@ -172,7 +172,8 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
     it('F5 starts the blazorwasm entry', async () => {
         await DebugConfigService.updateStartupConfiguration(standalone());
         await DebugConfigService.startStartupProject(false);
-        expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: false } }]);
+        expect(env.started).toEqual([{ config: startup(), options: { noDebug: false } }]);
+        expect(env.started[0].config).toMatchObject({ name: 'Startup', type: 'blazorwasm' });
     });
 
     it('with the Open VSX C# extension, its vsdbg way of debugging WebAssembly is turned off in the workspace', async () => {
