@@ -105,6 +105,8 @@ Ctrl+. still offers the server's own refactorings and the rest of the extension 
 
 Use Microsoft's SDK, a `global.json` that pins SDK 10, or `<RollForward>LatestMajor</RollForward>` in the project; details in [Run & Debug](run-and-debug.md#hot-reload).
 
+**CS8795 in the editor for a `[LoggerMessage]` method in a .NET 11 project, while the build is fine** ([#221](https://github.com/hempe/vscode-dot-studio/issues/221)). The same kind of SDK: a source-built SDK 11 (some Linux distributions' packages) builds .NET 11's source generators against libraries the C# language server, which runs on .NET 10, can't load. Microsoft's SDK 11 builds them so it can. Use Microsoft's SDK, or ignore the editor's error: building and running are not affected.
+
 ## Using with ReSharper for VS Code
 
 JetBrains' [ReSharper for VS Code](https://marketplace.visualstudio.com/items?itemName=JetBrains.ReSharper-code) (`JetBrains.resharper-code`) brings its own language server, debugger, Solution Explorer and test runner. This section says how this extension works next to it.

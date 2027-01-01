@@ -1,33 +1,31 @@
-# Roslyn language server on .NET 10 does not run .NET 11's source generators
+# Source-built SDK 11: .NET 11's source generators don't load in the C# language server
 
-Seen with muhammad-sammy.csharp 11.10.5 (Roslyn 5.14) and SDK 11.0.101, found by the chain on `net11.0`, 2026-12-25 ([#221](https://github.com/hempe/vscode-dot-studio/issues/221)). Microsoft's C# extension ships the same server and runtimeconfig. Not posted (until 2.0 ships).
+For dotnet/source-build (or the distributions' packagers), not for Roslyn or the C# extensions. Found 2026-12-25 by our chain on `net11.0` ([#221](https://github.com/hempe/vscode-dot-studio/issues/221)), re-checked 2027-01-01. Not posted (until 2.0 ships).
 
 ## What happens
 
-In a `net11.0` project the editor (and VS Code's Problems) shows diagnostics the build doesn't have. For a `[LoggerMessage]` method on a `partial` method:
+With a source-built .NET SDK 11 (Arch/Manjaro `dotnet-sdk 11.0.1.sdk101-1`), a `net11.0` project with a `[LoggerMessage]` partial method shows CS8795 (and CS9113) in the editor: the C# language server, running on .NET 10 (runtimeconfig net10.0, rollForward Major), can't load the targeting pack's source generators. `dotnet build` is clean.
 
-- `CS8795` (error): Partial method '...' must have an implementation part
-- `CS9113` (warning): Parameter 'logger' is unread
+## Why
 
-`dotnet build` reports neither.
+The generators in `packs/Microsoft.NETCore.App.Ref/11.0.1/analyzers/dotnet/cs/` are built differently:
+
+| | Microsoft SDK 11.0.101 | Source-built SDK 11.0.101 |
+|---|---|---|
+| Logging, System.Text.Json, Options generators | Roslyn 4.4.0.0, System.Collections.Immutable 6.0.0.0 | Roslyn 5.12.0.0, System.Collections.Immutable 11.0.0.0 |
+| Regex, LibraryImport, ComInterface, JSImport, Interop.SourceGeneration | Roslyn 5.0.0.0, System.Collections.Immutable 9.0.0.0 | the same as the row above |
+| Assembly version | 11.0.15.7004 | 42.42.42.42 |
+
+Microsoft's builds pin old references so a .NET 10 host can load them; the source build compiles them against the live 11.0 libraries.
 
 ## Repro
 
-1. Install SDK 11 and the C# extension (Open VSX or Microsoft's).
-2. Open a `net11.0` project with a `[LoggerMessage]` partial method (the chain's Contoso Shop.Worker on `PW_TFM=net11.0`, chapter 3, steps 3.23, 3.25, 3.27).
-3. The editor shows CS8795; `dotnet build` is clean of it.
-
-## Cause
-
-- The server's `Microsoft.CodeAnalysis.LanguageServer.runtimeconfig.json` is net10.0 with rollForward Major, so it runs on .NET 10 whenever a 10 runtime is installed.
-- The .NET 11 targeting pack's generators (`packs/Microsoft.NETCore.App.Ref/11.0.1/analyzers/dotnet/cs/Microsoft.Extensions.Logging.Generators.dll`) reference `System.Collections.Immutable 11.0.0.0`.
-- A .NET 10 process can't load that version (`Assembly.Load("System.Collections.Immutable, Version=11.0.0.0")` on 10.0.16 throws FileNotFoundException), so the generator doesn't run in the editor.
-- Likely the same for the other in-box generators (Regex, System.Text.Json, LibraryImport).
+A headless run of the Roslyn language server from the C# extension (`.roslyn/Microsoft.CodeAnalysis.LanguageServer.dll`) over stdio against a net11.0 Worker project with a `[LoggerMessage]` method: no diagnostics with Microsoft's SDK 11 and runtime 10; CS8795/CS9113 with the source-built SDK and runtime 10; none with the source-built SDK when the server is forced onto runtime 11 (`dotnet exec --fx-version 11.0.1`).
 
 ## Fix to propose
 
-Run the server on the newest installed runtime when a project targets a newer framework than the server's own (or ship it for the newest runtime), or load generators whose dependencies the server's runtime lacks with a clear diagnostic instead of silently dropping them.
+Build the targeting pack's source generators against the same pinned Roslyn and System.Collections.Immutable references as Microsoft's build.
 
-## Our workaround
+## Workaround
 
-None in the extension. The chain marks 3.23, 3.25 and 3.27 as known issue on .NET 11 projects.
+Microsoft's SDK.
