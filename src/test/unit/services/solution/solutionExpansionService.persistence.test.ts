@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 
@@ -16,8 +16,8 @@ describe('SolutionExpansionService Dependencies Persistence Fix', () => {
             const saved: string[][] = [];
             const context = {
                 workspaceState: {
-                    get: (key: string, fallback?: unknown) => key === 'solutionTreeExpandedBySolution' ? { '/workspace/S.sln': [projectId, temporaryId] } : fallback,
-                    update: (key: string, value: Record<string, string[]>) => { if (key === 'solutionTreeExpandedBySolution') { saved.push(value['/workspace/S.sln']); } return Promise.resolve(); },
+                    get: (key: string, fallback?: unknown) => key === 'solutionTreeExpandedBySolution' ? { [expansionStateKey('/workspace/S.sln')]: [projectId, temporaryId] } : fallback,
+                    update: (key: string, value: Record<string, string[]>) => { if (key === 'solutionTreeExpandedBySolution') { saved.push(value[expansionStateKey('/workspace/S.sln')]); } return Promise.resolve(); },
                 },
             } as any;
             const tree: ProjectNode[] = [{ type: 'solution', name: 'S', nodeId: NodeIdService.generateSolutionId('/workspace/S.sln'), expanded: true,

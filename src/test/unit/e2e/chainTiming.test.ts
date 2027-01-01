@@ -75,13 +75,15 @@ describe('chain timing', () => {
 
     it('names the call site of a wait: the first e2e frame and the chapter line that led to it', async () => {
         const root = resolve(__dirname, '../../e2e');
-        const r = await run(`return T.callSite([
+        // The stack goes into the evaluated code as JSON: a Windows root's backslashes (D:\a\...) would be escapes in a quoted literal
+        const stack = [
             'Error',
-            '    at Timing.phase (${root}/chain/runner/timing.mjs:60:20)',
-            '    at Page.waitForTimeout (${root}/chain/runner/timing.mjs:150:10)',
-            '    at settle (${root}/lib/tree.mjs:281:19)',
-            '    at async Object.run (${root}/chain/side/find.mjs:120:21)',
-        ].join('\\n'), ${JSON.stringify(root)});`);
+            `    at Timing.phase (${root}/chain/runner/timing.mjs:60:20)`,
+            `    at Page.waitForTimeout (${root}/chain/runner/timing.mjs:150:10)`,
+            `    at settle (${root}/lib/tree.mjs:281:19)`,
+            `    at async Object.run (${root}/chain/side/find.mjs:120:21)`,
+        ].join('\n');
+        const r = await run(`return T.callSite(${JSON.stringify(stack)}, ${JSON.stringify(root)});`);
         expect(r).toEqual({ caller: 'lib/tree.mjs:281', origin: 'chain/side/find.mjs:120' });
     });
 

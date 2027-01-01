@@ -3,7 +3,7 @@
 // The open rows are remembered per solution (Visual Studio's .suo): another solution in the same workspace has its own.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { NodeIdString } from '../../../../types/nodeId';
 import { ProjectNode } from '../../../../types';
@@ -58,7 +58,7 @@ beforeEach(() => {
 
 /** The open rows stored for a solution or filter file */
 const storedFor = (state: ReturnType<typeof memento>, file: string) =>
-    (state.store.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]> | undefined)?.[file];
+    (state.store.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]> | undefined)?.[expansionStateKey(file)];
 
 describe('a solution shown for the first time', () => {
 

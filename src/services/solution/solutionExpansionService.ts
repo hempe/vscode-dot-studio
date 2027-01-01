@@ -24,7 +24,8 @@ const LEGACY_EXPANDED_KEY = 'solutionTreeExpanded';
 const LEGACY_SHOWN_KEY = 'solutionTreeShown';
 
 /** The key of a solution or filter file in the stored map: case does not count where the file system ignores it */
-const solutionKey = (file: string) => pathKey(path.normalize(file));
+export const expansionStateKey = (file: string) => pathKey(path.normalize(file));
+const solutionKey = expansionStateKey;
 
 /** What the expansion state needs of the extension context */
 type StateContext = Pick<vscode.ExtensionContext, 'workspaceState'>;

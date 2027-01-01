@@ -63,7 +63,7 @@ import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { solutionDropNode } from '../../../../services/solution/solutionDropNodes';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
 import { SolutionTreeService } from '../../../../services/solution/solutionTreeService';
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { ProjectNode } from '../../../../types';
 import { withDotnet } from '../../testSupport/dotnet';
 
@@ -274,7 +274,7 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
 
             const toolsAfter = all(after).find(node => node.nodeId === tools.nodeId)!;
             expect(toolsAfter.expanded).toBe(true);
-            expect((stored.get('solutionTreeExpandedBySolution') as Record<string, string[]>)[slnx.solutionPath]).toContain(tools.nodeId);
+            expect((stored.get('solutionTreeExpandedBySolution') as Record<string, string[]>)[expansionStateKey(slnx.solutionPath)]).toContain(tools.nodeId);
             expect(revealed).toEqual([child(toolsAfter, 'StandaloneProject').nodeId, child(toolsAfter, 'Shared').nodeId]);
             // The folder's id comes from its path in a .slnx without Id attributes
             expect(revealed[1]).not.toBe(shared.nodeId);

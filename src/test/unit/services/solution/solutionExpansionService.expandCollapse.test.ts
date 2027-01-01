@@ -11,7 +11,7 @@ vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProje
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { registerTreeNodeContributor } from '../../../../services/solution/treeNodeContributors';
 
 // The features' nodes, asked in the order the activation registers them: analyzers, packages, gRPC references
@@ -69,9 +69,9 @@ let project: ReturnType<typeof makeProject>;
 
 /** The open rows of the solution, stored as for a solution shown before (a workspace that has used the tree) */
 const makeContext = (saved: NodeIdString[] = []) => {
-    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { [solutionPath]: saved }]]);
+    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { [expansionStateKey(solutionPath)]: saved }]]);
     return {
-        saved: () => (values.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]>)[solutionPath],
+        saved: () => (values.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]>)[expansionStateKey(solutionPath)],
         workspaceState: {
             get: (key: string, fallback: unknown) => values.has(key) ? values.get(key) : fallback,
             update: vi.fn((key: string, value: unknown) => { values.set(key, value); return Promise.resolve(); }),
