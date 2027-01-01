@@ -432,37 +432,22 @@ try {
             console.log(`      ApiService process: ${api?.pid} ${api?.cmd.slice(0, 200)}; ports: ${JSON.stringify(api ? portsOf(api.pid) : [])}`);
             console.log(`      ApiService URL: ${apiUrl}`);
             if (!withAspireExtension) {
-                // As in Visual Studio, each service is a session of its own: the Call Stack lists ApiService's and Web's beside the AppHost's.
+                // As in Visual Studio, each service is a session of its own, beside the AppHost's.
                 // Web starts once ApiService is healthy (WaitFor in AppHost.cs) and is built first
                 await showRunAndDebug();
-                // The Call Stack's rows are drawn only as far as they are on screen (the AppHost's threads come first): the sessions are
-                // collected while paging through the list
-                const sessionRows = async () => {
-                    const found = new Set();
-                    const list = win.locator('.debug-call-stack .monaco-list').first();
-                    await list.locator('.monaco-list-row').first().click().catch(() => {});
-                    await win.keyboard.press('Home');
-                    for (let page = 0; page < 20; page++) {
-                        // The services' sessions are children of the AppHost's: open a session row that is closed
-                        for (const row of await win.locator('.debug-call-stack .monaco-list-row[aria-expanded="false"]:has(.session)').all()) {
-                            await row.locator('.monaco-tl-twistie').click().catch(() => {});
-                        }
-                        const before = found.size;
-                        (await texts(win.locator('.debug-call-stack .monaco-list-row .session'))).forEach(text => found.add(text));
-                        const last = await win.locator('.debug-call-stack .monaco-list-row').last().getAttribute('data-index').catch(() => null);
-                        await win.keyboard.press('PageDown');
-                        const after = await win.locator('.debug-call-stack .monaco-list-row').last().getAttribute('data-index').catch(() => null);
-                        if (after === last && found.size === before) break;
-                    }
-                    return [...found];
-                };
+                // The sessions as the Debug Console's session picker lists them (each session has a console of its own; the Call Stack
+                // draws only the rows on screen, where the AppHost's threads come first)
+                await runCommand(win, 'Debug Console: Focus on Debug Console View').catch(() => {});
+                const sessionRows = () => win.locator('select.monaco-select-box').evaluateAll(selects => selects
+                    .map(select => [...select.options].map(option => option.textContent?.trim() ?? ''))
+                    .find(options => options.some(option => option.startsWith('Startup'))) ?? []).catch(() => []);
                 let sessions = [];
                 const both = await waitFor(async () => {
                     sessions = await sessionRows();
                     return ['AspireShop.ApiService', 'AspireShop.Web'].every(name => sessions.some(session => session.includes(name)));
                 }, 120);
-                console.log(`      Call Stack sessions: ${JSON.stringify(sessions)}`);
-                check('the Call Stack has a session for each service (AspireShop.ApiService, AspireShop.Web) beside the AppHost\'s', both && sessions.some(session => session.startsWith('Startup')), JSON.stringify(sessions));
+                console.log(`      debug sessions: ${JSON.stringify(sessions)}`);
+                check('each service has a debug session of its own (AspireShop.ApiService, AspireShop.Web) beside the AppHost\'s', both && sessions.some(session => session.startsWith('Startup')), JSON.stringify(sessions));
             }
         });
 
@@ -485,6 +470,41 @@ try {
             if (stopped) await win.keyboard.press('F5');
             console.log(`      GET /weatherforecast -> ${await pending}`);
         });
+
+        if (!withAspireExtension) {
+            await part('Restart on the AppHost', async () => {
+                const before = named(processes(), 'AspireShop.ApiService/bin').map(p => p.pid);
+                // The AppHost's session in focus (its row in the Call Stack), then Restart: the AppHost starts again with the same IDE
+                // session endpoint, the old services end, and the new AppHost's services are debugged again
+                await showRunAndDebug();
+                await win.locator('.debug-call-stack .monaco-list-row:has(.session)').filter({ hasText: /^\s*Startup/ }).first().click().catch(() => {});
+                await runCommand(win, 'Debug: Restart');
+                let state;
+                const atAppHost = await waitFor(async () => { state = await pausedState(); return state.paused && state.file === 'AppHost.cs'; }, 180);
+                console.log(`      after Restart: ${JSON.stringify(state)}`);
+                if (atAppHost) await win.keyboard.press('F5');
+                let api;
+                const again = await waitFor(async () => {
+                    api = named(processes(), 'AspireShop.ApiService/bin').find(p => !before.includes(p.pid));
+                    return !!api && !before.some(pid => named(processes(), 'AspireShop.ApiService/bin').some(p => p.pid === pid));
+                }, 180);
+                check('Restart on the AppHost: the old ApiService ends and a new one starts', again, JSON.stringify({ before, now: named(processes(), 'AspireShop.ApiService/bin').map(p => p.pid) }));
+                let url;
+                await waitFor(async () => {
+                    for (const port of api ? portsOf(api.pid) : []) {
+                        if (typeof await get(`http://localhost:${port}/health`, 3000) === 'number') { url = `http://localhost:${port}`; return true; }
+                    }
+                    return false;
+                }, 60);
+                if (!url) throw new Error('no URL of the restarted ApiService');
+                const pending = get(`${url}/weatherforecast`, 60000);
+                const stopped = await waitFor(async () => { state = await pausedState(); return state.paused && state.file === 'Program.cs'; }, 30);
+                console.log(`      after GET /weatherforecast: ${JSON.stringify(state)}`);
+                check('after the restart the debugger stops at the breakpoint in ApiService again', stopped, JSON.stringify(state));
+                if (stopped) await win.keyboard.press('F5');
+                console.log(`      GET /weatherforecast -> ${await pending}`);
+            });
+        }
 
         await part('Stop', () => stopAndCheckGone('F5'));
 
