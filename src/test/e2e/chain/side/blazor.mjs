@@ -126,8 +126,16 @@ function debugging(ctx, run) {
         await win.keyboard.press('F9');
         ctx.record('a-breakpoint-in-at-line', await waitFor(async () => await glyphs() > before, 5), `${file}:${line}`);
     };
-    /** The slug of the breakpoint already set, recorded as not needed when every breakpoint was new (the old check's case) */
-    const breakpointsDone = () => { if (/^not recorded/.test(ctx.recorded('a-breakpoint-in-at-line-already').detail ?? '')) ctx.notApplicable('a-breakpoint-in-at-line-already', 'no breakpoint was set before'); };
+    /**
+     * The breakpoint slug the step's files never needed, recorded as not applicable: "already" when every breakpoint was new (the old
+     * check's case), the new one when every file had its breakpoint already (S-blazor.8 after .7 set Counter.razor's on .NET 11's
+     * template, run 52831485440)
+     */
+    const breakpointsDone = () => {
+        const unset = slug => /^not recorded/.test(ctx.recorded(slug).detail ?? '');
+        if (unset('a-breakpoint-in-at-line-already')) ctx.notApplicable('a-breakpoint-in-at-line-already', 'no breakpoint was set before');
+        else if (unset('a-breakpoint-in-at-line')) ctx.notApplicable('a-breakpoint-in-at-line', 'every breakpoint was set already');
+    };
     const continueButton = win.locator('.debug-toolbar .codicon-debug-continue');
     const toolbar = win.locator('.debug-toolbar');
     const state = async () => ({

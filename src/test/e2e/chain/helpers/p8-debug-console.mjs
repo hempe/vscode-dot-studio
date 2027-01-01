@@ -65,12 +65,18 @@ function tools(ctx, kind) {
     const breakpointGlyphs = () => editor().locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count();
     const variables = async () => (await win.locator('.debug-variables .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim());
     const startedInfo = () => { try { return JSON.parse(readFileSync(at('started.json'), 'utf8')); } catch { return undefined; } };
-    /** Every terminal's text: each terminal tab in turn (the DOM renders the active one) */
-    const allTerminalText = async () => {
+    /**
+     * Every terminal's text: each terminal tab in turn (the DOM renders the active one); with `until`, it stops at the first terminal
+     * that has it. A tab that takes no click is skipped after 2 s: Playwright's default 30 s per tab made a 20 s wait for the marker run
+     * out while the marker was in the first terminal (S-debug-console.2, Linux and Windows, run 52835764172)
+     */
+    const allTerminalText = async until => {
         let text = await L.terminalText(win);
+        if (until && text.includes(until)) return text;
         const tabs = win.locator('.terminal-tabs-entry, .tabs-list .monaco-list-row');
         for (let i = 0; i < await tabs.count().catch(() => 0); i++) {
-            await tabs.nth(i).click().catch(() => {});
+            if (until && text.includes(until)) break;
+            if (!await tabs.nth(i).click({ timeout: 2000 }).then(() => true, () => false)) continue;
             await win.waitForTimeout(300); // deliberate: the terminal tab's text is drawn after the click (a pause of this loop)
             text += `\n${await L.terminalText(win)}`;
         }
@@ -191,7 +197,7 @@ export function debugConsoleTour(kind) {
                     const t = tools(ctx, kind);
                     const info = await t.startAndStop('integratedTerminal');
                     if (info && honoursConsole) {
-                        const inTerminal = await t.waitFor(async () => (await t.allTerminalText()).includes('HELLO-CONSOLE-MARKER'), 20);
+                        const inTerminal = await t.waitFor(async () => (await t.allTerminalText('HELLO-CONSOLE-MARKER')).includes('HELLO-CONSOLE-MARKER'), 20);
                         ctx.record('integratedterminal-the-app-s-output-is', inTerminal, (await t.allTerminalText()).slice(-1500));
                         ctx.record('integratedterminal-the-app-has-a-terminal', info.outputRedirected === false, json(info));
                     } else if (info) {

@@ -543,12 +543,17 @@ export function exceptionTour(kind) {
                             const stop = await t.nextStop(15);
                             if (!stop) break;
                             // vsdbg's first stop of a session with a condition can come without the exception widget (measured: stopped at
-                            // Program.cs line 14, the InvalidOperationException's throw, widget empty for 10 s): the type from the stopped line
+                            // Program.cs line 14, the InvalidOperationException's throw, widget empty for 10 s): the type from the stopped line,
+                            // the first frame in Program.cs (on .NET 11 the top row is "[External Code]", the throw's frame below it: run
+                            // 52825558389, Linux and Windows)
                             if (stop.type.startsWith('?')) {
                                 await ctx.L.runCommand(ctx.win, 'Debug: Focus on Call Stack View').catch(() => {});
-                                const top = (await ctx.win.locator('.debug-call-stack .monaco-list-row').first().innerText({ timeout: 5000 }).catch(() => '')).replace(/\s+/g, ' ');
+                                const rows = ctx.win.locator('.debug-call-stack .monaco-list-row');
+                                await ctx.waitFor(async () => await rows.count() > 0, 5, 250);
+                                const frames = (await rows.allInnerTexts().catch(() => [])).map(text => text.replace(/\s+/g, ' '));
+                                const top = frames.find(text => /Program\.cs \d+:/.test(text)) ?? frames[0] ?? '';
                                 const line = /Program\.cs (\d+):/.exec(top)?.[1];
-                                ctx.note(`a stop without the exception widget: ${top}`);
+                                ctx.note(`a stop without the exception widget: ${frames.slice(0, 4).join(' | ')}`);
                                 if (THROW_LINES[line]) stop.type = THROW_LINES[line];
                             }
                             seen.push(stop.type);
