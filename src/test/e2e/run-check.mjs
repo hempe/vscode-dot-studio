@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { logResources } from './resources.mjs';
+import { ancestorsOf, descendantsOf, isChildOf, kill as killAll } from './chain/runner/processes.mjs';
 
 const file = process.argv[2] ?? 'spike.mjs';
 const name = basename(file);
@@ -85,9 +86,9 @@ function processes() {
         }
         if (process.platform === 'win32') {
             const json = execFileSync('powershell.exe', ['-NoProfile', '-Command',
-                '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress'],
+                '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,@{n=\'Created\';e={if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }}} | ConvertTo-Json -Compress'],
             { encoding: 'utf8', timeout: LIST_MS, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
-            return JSON.parse(json).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, cmd: p.CommandLine ?? '', cwd: '', marked: false }));
+            return JSON.parse(json).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, created: Number(p.Created) || 0, name: p.Name ?? '', cmd: p.CommandLine ?? '', cwd: '', marked: false }));
         }
         return execFileSync('ps', ['-e', '-o', 'pid=,ppid=,args='], { encoding: 'utf8', timeout: LIST_MS }).split('\n').filter(l => l.trim()).map(line => {
             const [, pid, ppid, cmd] = line.match(/^\s*(\d+)\s+(\d+)\s?(.*)$/) ?? [];
@@ -99,17 +100,9 @@ function processes() {
     }
 }
 
-/** The processes below pid (VS Code, its extension host, dotnet, terminals: a terminal's shell is in its own session, but still a child) */
-function descendants(pid, list) {
-    const children = new Map();
-    for (const { pid: p, ppid: pp } of list ?? []) {
-        if (p && p !== pp) children.set(pp, [...(children.get(pp) ?? []), p]);
-    }
-    const found = [];
-    const walk = parent => { for (const p of children.get(parent) ?? []) { found.push(p); walk(p); } };
-    walk(pid);
-    return found;
-}
+/** The processes below pid (VS Code, its extension host, dotnet, terminals: a terminal's shell is in its own session, but still a child);
+ *  on Windows only real children (started after their parent: a parent id can be another process's by now, processes.mjs isChildOf) */
+const descendants = (pid, list) => descendantsOf(list ?? [], pid);
 
 /** Whether text names the folder (followed by a separator, a quote, a space or the end: not a longer name that starts the same) */
 const names = (text, folder) => {
@@ -124,7 +117,8 @@ const names = (text, folder) => {
 
 /** The processes of the check's run that are no longer below it (DCP and what it started) and what they started; not this script */
 function runProcesses(list) {
-    const found = (list ?? []).filter(p => p.pid !== process.pid
+    const protect = ancestorsOf(list ?? [], process.pid);
+    const found = (list ?? []).filter(p => !protect.has(p.pid)
         && (p.marked || [...workFolders].some(folder => names(p.cmd, folder) || names(p.cwd, folder))))
         .map(p => p.pid);
     return [...new Set(found.flatMap(pid => [pid, ...descendants(pid, list)]))];
@@ -136,16 +130,10 @@ function everything() {
     return [...new Set([...descendants(child.pid, list), ...runProcesses(list)])].filter(pid => pid !== process.pid);
 }
 
+/** Windows: taskkill without /T (its tree follows parent ids that may be another process's by now), the list is the whole tree already */
 function kill(pids) {
-    if (process.platform === 'win32') {
-        // One taskkill for all of them, with a limit (it fails when one is gone already: the others are killed all the same)
-        try { execFileSync('taskkill', ['/F', '/T', ...pids.flatMap(pid => ['/PID', String(pid)])], { stdio: 'ignore', timeout: KILL_MS, windowsHide: true }); } catch { /* gone already, or over the limit */ }
-        try { child.kill('SIGKILL'); } catch { /* gone already */ }
-        return;
-    }
-    for (const pid of pids) {
-        try { process.kill(pid, 'SIGKILL'); } catch { /* gone already */ }
-    }
+    killAll(pids);
+    if (process.platform === 'win32') try { child.kill('SIGKILL'); } catch { /* gone already */ }
 }
 
 /** Running, not a zombie waiting for its parent */
@@ -161,6 +149,15 @@ function alive(pid) {
     } catch {
         return false;
     }
+}
+
+// With PW_RESOURCES on Windows: the processes whose parent id leads to no parent, or to one started after them (the id is another
+// process's now; processes.mjs isChildOf). A walk by parent ids took them in below VS Code and killed them; said once, to know which
+if (resourceSeconds > 0 && process.platform === 'win32') {
+    const list = processes() ?? [];
+    const byPid = new Map(list.map(p => [p.pid, p]));
+    const orphans = list.filter(p => p.ppid && p.pid !== p.ppid && !isChildOf(p, byPid.get(p.ppid)));
+    console.log(`ORPHANS ${orphans.length} processes whose parent id is no (older) process: ${orphans.map(p => `${p.pid}<-${p.ppid}${byPid.has(p.ppid) ? '(newer)' : ''} ${p.name || '?'}`).join('; ')}`);
 }
 
 const exited = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));

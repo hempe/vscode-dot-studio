@@ -20,6 +20,7 @@
 // with File: Open Folder... and the window goes back to the real folder at the end of step 11. A HOME of its own (`ownHome`, as
 // shell-quoting's isolateHome); the C# extension for Attach to Process (shell-quoting, linked-folder and watchers-paths ran without it).
 import { spawn } from 'node:child_process';
+import { killTree } from '../runner/processes.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { csharpSettled, fresh, homeEnv, json, recorded } from '../steps-lib.mjs';
@@ -567,7 +568,7 @@ export default {
                     await win.keyboard.press('Escape');
                 } finally {
                     for (const child of started) {
-                        if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F']).on('error', () => {});
+                        if (process.platform === 'win32') killTree(child.pid);
                         else try { process.kill(-child.pid); } catch { child.kill(); }
                     }
                 }

@@ -18,6 +18,7 @@
 // CHAIN_DOTNET_ROOT (as chapter 7): Microsoft's SDK first for VS Code and its terminals (dotnet watch of a source-built SDK 11 crashes a
 // net10 app, #132). Without it on a source-built SDK 11, the steps that run Shop.Web under dotnet watch are XFAIL #132 (WATCH_SOURCE_BUILT).
 import { execFileSync, spawn } from 'node:child_process';
+import { killTree } from '../runner/processes.mjs';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -77,7 +78,7 @@ function processes(folder) {
 const watchProcesses = folder => processes(folder).filter(p => /\bwatch\b/.test(p.cmd) && /--non-interactive/.test(p.cmd) && !/^\/bin\/sh -c /.test(p.cmd));
 const killAll = folder => {
     for (const p of processes(folder)) {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
+        try { if (windows) killTree(p.pid); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
     }
 };
 /** Runs a program for up to `seconds`; its exit code (or "still running") and all its output (a diagnostic) */
@@ -87,7 +88,7 @@ const runFor = (command, args, cwd, seconds) => new Promise(resolve => {
     child.stdout.on('data', data => { output += data; });
     child.stderr.on('data', data => { output += data; });
     const timer = setTimeout(() => {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ }
+        try { if (windows) killTree(child.pid); else process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ }
         resolve({ code: `still running after ${seconds} s`, output });
     }, seconds * 1000);
     child.on('error', error => { clearTimeout(timer); resolve({ code: String(error), output }); });

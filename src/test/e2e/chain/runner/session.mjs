@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { extensionWithoutRefactorings } from '../../lib-refactor.mjs';
 import { emulateLinuxWindow, fitWindow, LINUX_SIDEBAR_WIDTH, sidebarWidth, sizeWindow } from './capture.mjs';
-import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
+import { descendantsOf, kill, processTable, strangersBelow, toKill } from './processes.mjs';
 import { ownHomeEnv } from './fixtures.mjs';
 import { instrumentPlaywright } from './timing.mjs';
 
@@ -198,8 +198,9 @@ export class Session {
     killStartedSince(before) {
         if (!this.pid) return [];
         const table = processTable();
+        sayStrangers(table, this.pid);
         const pids = toKill(table, this.pid, before);
-        kill(pids);
+        kill(pids, table);
         return pids.map(pid => `${pid} ${table.find(p => p.pid === pid)?.cmd.slice(0, 100) ?? ''}`);
     }
 
@@ -286,14 +287,21 @@ export class Session {
     /** Ends VS Code: close, and kill what is left of its tree (a hung window does not close) */
     async stop() {
         const pid = this.pid;
-        const tree = pid ? descendantsOf(processTable(), pid) : [];
+        const table = pid ? processTable() : [];
+        if (pid) sayStrangers(table, pid);
+        const tree = pid ? descendantsOf(table, pid) : [];
         if (this.app && !this.closed) await within(this.app.close(), 20000, undefined);
-        kill([...tree, ...(pid ? [pid] : [])].filter(p => { try { process.kill(p, 0); return true; } catch { return false; } }));
+        kill([...tree, ...(pid ? [pid] : [])].filter(p => { try { process.kill(p, 0); return true; } catch { return false; } }), table);
         this.closed = true;
         this.app = undefined;
         this.win = undefined;
         this.pid = undefined;
     }
+}
+
+/** Says the old processes whose parent id is now that of a process below VS Code (processes.mjs isChildOf): they are not killed */
+function sayStrangers(table, pid) {
+    for (const p of strangersBelow(table, pid)) console.log(`NOTE  not killed: ${p.pid} ${p.cmd.slice(0, 120)} (its parent id ${p.ppid} is now another process's, below VS Code)`);
 }
 
 export { firstLine, within };
