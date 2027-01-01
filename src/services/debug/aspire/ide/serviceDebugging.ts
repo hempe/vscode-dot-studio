@@ -197,7 +197,7 @@ class Tracker implements vscode.DebugAdapterTracker {
 
     onWillReceiveMessage(message: DapMessage): void {
         if (message.type === 'request' && ['disconnect', 'terminate', 'restart'].includes(message.command ?? '')) {
-            log.info(`${this.session.name} (${this.session.id}) gets ${message.command} ${JSON.stringify(message.arguments ?? {})}`);
+            log.debug(`${this.session.name} (${this.session.id}) gets ${message.command} ${JSON.stringify(message.arguments ?? {})}`);
         }
         if (message.type !== 'request' || (message.command !== 'disconnect' && message.command !== 'terminate')) {
             return;
@@ -225,7 +225,7 @@ class Tracker implements vscode.DebugAdapterTracker {
             return;
         }
         if (message.event === 'process' || message.event === 'exited' || message.event === 'terminated') {
-            log.info(`${this.session.name} (${this.session.id}) says ${message.event} ${JSON.stringify(message.body ?? {})}`);
+            log.debug(`${this.session.name} (${this.session.id}) says ${message.event} ${JSON.stringify(message.body ?? {})}`);
         }
         const service = serviceOf(this.session);
         if (!service) {
@@ -247,11 +247,11 @@ class Tracker implements vscode.DebugAdapterTracker {
     }
 
     onError(error: Error): void {
-        log.info(`${this.session.name} (${this.session.id}): adapter error ${error.message}`);
+        log.debug(`${this.session.name} (${this.session.id}): adapter error ${error.message}`);
     }
 
     onExit(code: number | undefined): void {
-        log.info(`${this.session.name} (${this.session.id}): adapter exited with ${code}`);
+        log.debug(`${this.session.name} (${this.session.id}): adapter exited with ${code}`);
         if (this.session.configuration[SERVICE_RUN_KEY]) {
             endLeftover(this.session.name, this.pid);
         }

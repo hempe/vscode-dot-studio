@@ -140,8 +140,9 @@
         "aspire:the debugger stops at the breakpoint in AppHost.cs",
         "aspire:the browser gets the dashboard logged in (its login URL with the token)",
         "aspire:ApiService runs",
+        "aspire:the Call Stack has a session for each service (AspireShop.ApiService, AspireShop.Web) beside the AppHost's",
         "aspire:the debugger stops at the breakpoint in ApiService (a service the AppHost starts)",
-        "aspire:as documented, the services run without the debugger (coreclr launch)",
+        "aspire:ApiService was started by the debugger (netcoredbg), not by DCP",
         "aspire:Ctrl+F5: the browser gets the dashboard logged in",
         "aspire:Ctrl+F5: ApiService runs"
       ]
