@@ -17,6 +17,12 @@ The tree has these kinds of nodes:
 
 A solution opened for the first time shows expanded, as in Visual Studio: its projects and solution folders are listed, each of them closed. After that the tree opens as you left it, also with the solution row closed.
 
+Each solution remembers its own open rows, as Visual Studio keeps them per solution:
+
+- Another solution in the same folder (Open Solution..., a second `.slnx` next to the first) opens with its own rows, not the ones open in the solution before.
+- A [solution filter](#solution-filters) has its own rows too, apart from its solution's; opened for the first time it shows expanded.
+- A renamed solution keeps its rows.
+
 ### Adding solution items
 
 **Solution items** are added as in Visual Studio. Right-click the solution or a solution folder > **Add** > **New Item...** (Ctrl+Shift+A) creates a file next to the solution. You can create:
