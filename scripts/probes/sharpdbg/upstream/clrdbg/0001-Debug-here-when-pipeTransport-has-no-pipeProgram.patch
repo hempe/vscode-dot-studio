@@ -1,0 +1,96 @@
+From 0b0e4e46beb328ab44750fd1b5a556aebf5cac1c Mon Sep 17 00:00:00 2001
+From: probe <probe@localhost>
+Date: Fri, 1 Jan 2027 19:28:35 +0100
+Subject: [PATCH] Debug here when pipeTransport has no pipeProgram
+
+The C# extension of Open VSX (muhammad-sammy.csharp) starts another debug adapter when a coreclr configuration has
+pipeTransport.debuggerPath (and debuggerArgs), and sends the whole configuration, pipeTransport included, in launch
+and attach. clrdbg took any pipeTransport as its relay mode, so such a launch failed (no pipeProgram to start).
+Relay only when there is a pipeProgram.
+---
+ .../Configuration/AttachConfiguration.cs      |  2 +-
+ .../Configuration/LaunchConfiguration.cs      |  4 +--
+ .../Handlers/PipeTransportTests.cs            | 32 +++++++++++++++++++
+ 3 files changed, 35 insertions(+), 3 deletions(-)
+
+diff --git a/DotNet.Debugging.Adapter/Configuration/AttachConfiguration.cs b/DotNet.Debugging.Adapter/Configuration/AttachConfiguration.cs
+index bdcd626..e56fb51 100644
+--- a/DotNet.Debugging.Adapter/Configuration/AttachConfiguration.cs
++++ b/DotNet.Debugging.Adapter/Configuration/AttachConfiguration.cs
+@@ -20,7 +20,7 @@ public class AttachConfiguration : BaseConfiguration {
+     }
+ 
+     public override IDebugAgent CreateDebugAgent(DebugSession debugSession) {
+-        if (PipeTransport != null)
++        if (PipeTransport?.Program != null)
+             return new PipeTransportDebugAgent(this, debugSession);
+         if (UnityOptions != null)
+             return new UnityDebugAgent(this, debugSession);
+diff --git a/DotNet.Debugging.Adapter/Configuration/LaunchConfiguration.cs b/DotNet.Debugging.Adapter/Configuration/LaunchConfiguration.cs
+index a1c97e5..cb7d023 100644
+--- a/DotNet.Debugging.Adapter/Configuration/LaunchConfiguration.cs
++++ b/DotNet.Debugging.Adapter/Configuration/LaunchConfiguration.cs
+@@ -50,7 +50,7 @@ public class LaunchConfiguration : BaseConfiguration {
+     }
+ 
+     public override IDebugAgent CreateDebugAgent(DebugSession debugSession) {
+-        if (PipeTransport != null)
++        if (PipeTransport?.Program != null)
+             return new PipeTransportDebugAgent(this, debugSession);
+         if (MobileOptions != null)
+             return new MobileDebugAgent(this, debugSession);
+@@ -62,7 +62,7 @@ public class LaunchConfiguration : BaseConfiguration {
+         return Path.GetFileNameWithoutExtension(Program).Replace("-Signed", string.Empty);
+     }
+     public override void VerifyMissingProperties() {
+-        if (PipeTransport != null)
++        if (PipeTransport?.Program != null)
+             return; // will be validated later on host
+ 
+         if (string.IsNullOrEmpty(Program) || (!File.Exists(Program) && !Directory.Exists(Program)))
+diff --git a/DotNet.Debugging.Tests/Handlers/PipeTransportTests.cs b/DotNet.Debugging.Tests/Handlers/PipeTransportTests.cs
+index 1ead1a7..9ab2dc7 100644
+--- a/DotNet.Debugging.Tests/Handlers/PipeTransportTests.cs
++++ b/DotNet.Debugging.Tests/Handlers/PipeTransportTests.cs
+@@ -79,6 +79,38 @@ public class PipeTransportTests : BaseDebugTestFixture {
+         Assert.That(SetBreakpoints(GetMarkerLine("marker:tick")), Has.Count.EqualTo(1));
+     }
+ 
++    // A client that started this adapter through its own pipeTransport setting passes that setting on: the C# extension
++    // of Open VSX (muhammad-sammy.csharp) starts `pipeTransport.debuggerPath` with `debuggerArgs` and sends the whole
++    // configuration in 'launch' and 'attach'. Without a pipeProgram there is nothing to relay to: debug here.
++    [Test]
++    public void LaunchWithPipeTransportWithoutPipeProgramIsDebuggedHereTest() {
++        var threadId = LaunchToMarker("marker:tick", properties: new JsonObject {
++            ["pipeTransport"] = CreateDebuggerPathOnlyPipeTransport(),
++        });
++
++        Assert.That(GetTopStackFrame(threadId).Line, Is.EqualTo(GetMarkerLine("marker:tick")));
++        Assert.That(Evaluate("origin", threadId).Result, Is.EqualTo("\"none\""));
++    }
++
++    [Test]
++    public void AttachWithPipeTransportWithoutPipeProgramIsDebuggedHereTest() {
++        using var debuggee = StartDebuggee();
++
++        Host.SendRequestSync(CreateAttachArguments(debuggee.Id, CreateDebuggerPathOnlyPipeTransport()));
++        SetBreakpoints(GetMarkerLine("marker:tick"));
++        ConfigurationDone();
++
++        var stopped = WaitForStopped(StoppedReason.Breakpoint);
++        Assert.That(GetTopStackFrame(stopped.ThreadId!.Value).Line, Is.EqualTo(GetMarkerLine("marker:tick")));
++    }
++
++    private static JsonObject CreateDebuggerPathOnlyPipeTransport() {
++        return new JsonObject {
++            ["debuggerPath"] = typeof(DebugSession).Assembly.Location,
++            ["debuggerArgs"] = new JsonArray(),
++        };
++    }
++
+     // The adapter next to the tests has no runtime of its own: the pipe program runs it on the runtime of the tests
+     private static JsonObject CreatePipeTransport(string pipeProgram, string? debuggerPath = null) {
+         var testAssemblyPath = typeof(PipeTransportTests).Assembly.Location;
+-- 
+2.56.1
+
