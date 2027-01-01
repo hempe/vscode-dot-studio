@@ -124,6 +124,8 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
         // a Release Notes tab (a profile that has not seen this version) takes the editor a check works in
         'update.showReleaseNotes': false,
         ...userSettings,
+        // PROBE (probe/2.1-sharpdbg): the debug adapter the Open VSX C# extension starts instead of netcoredbg (pipeTransportProbe.ts)
+        ...(process.env.PW_DEBUG_ADAPTER ? { 'shinobi.probe.debugAdapter': JSON.parse(process.env.PW_DEBUG_ADAPTER) } : {}),
     }, null, 2));
     // A link the check clicks (a docs link in a webview: Electron's openExternal runs xdg-open) must not open the browser of the
     // desktop session the check was started from (2026-12-20: docs/resx-editor.md opened on the user's screen). A stand-in xdg-open

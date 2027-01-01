@@ -51,6 +51,7 @@ import { registerStartupStatusBar } from './services/debug/startupStatusBar';
 import { startupState } from './services/debug/startupState';
 import { registerOpenWithoutFolder } from './services/solution/openWithoutFolder';
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
+import { PipeTransportProbe } from './services/debug/ownDebugger/pipeTransportProbe';
 import { NotStartableStartupProvider } from './services/debug/notStartable';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
 import { ClrArchitectureTrackerFactory, ClrStartupProvider } from './services/debug/clrArchitecture';
@@ -326,6 +327,8 @@ export function activate(context: vscode.ExtensionContext) {
             }
         }),
         // Start without debugging where the debugger would attach anyway (netcoredbg of the Open VSX C# extension)
+        // PROBE (probe/2.1-sharpdbg): another debug adapter through the Open VSX C# extension's pipeTransport
+        vscode.debug.registerDebugConfigurationProvider('coreclr', new PipeTransportProbe()),
         vscode.debug.registerDebugConfigurationProvider('coreclr', new RunWithoutDebuggerProvider()),
         // F5 runs the launch configuration directly: the HTTPS development certificate is checked when it is resolved
         vscode.debug.registerDebugConfigurationProvider('coreclr', new DevCertDebugConfigurationProvider()),

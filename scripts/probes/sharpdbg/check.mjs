@@ -214,12 +214,14 @@ await scenario('locals', async set => {
 await scenario('step', async set => {
     const d = set(await start({ breakpoints: [{ line: LINES.stepin }, { line: LINES.inasync }] }));
     let s = await d.stopped(60000);
-    const tid = s.body.threadId;
+    let tid = s.body.threadId;
     const at = async () => { const f = (await d.frames(tid))[0]; return `${f?.name?.replace(/^.*\./, '')}:${f?.line}`; };
     const step = async (cmd, label) => {
         const t = Date.now();
         await d.req(cmd, { threadId: tid });
+        // an await may resume on another thread: follow the thread of the stop
         s = await d.stopped(20000);
+        if (s) tid = s.body.threadId;
         return `${label}->${s ? await at() : 'NO STOP'} (${Date.now() - t}ms)`;
     };
     const log = [await at()];
@@ -233,6 +235,7 @@ await scenario('step', async set => {
     record('step.in/over/out', inAdd && outOk && overOk ? 'works' : 'partly', log.join(' '));
     await d.req('continue', { threadId: tid });
     s = await d.stopped(20000);
+    if (s) tid = s.body.threadId;
     const alog = [s ? await at() : 'no stop at L:inasync'];
     if (s) { alog.push(await step('next', 'over')); alog.push(await step('next', 'over await Task.Yield')); alog.push(await step('stepOut', 'out of async')); }
     record('step.async', alog.some(x => x.includes(`:${LINES.afteryield}`)) && /Main|MoveNext/.test(alog.at(-1)) ? 'works' : 'partly', alog.join(' '));
@@ -273,7 +276,7 @@ await scenario('bpkinds', async set => {
         const f = s && (await d.frames(s.body.threadId))[0];
         await new Promise(r => setTimeout(r, 300));
         const logs = d.output.split('\n').filter(l => /LOGPOINT/.test(l));
-        record('bp.logpoint', f?.line === LINES.aftertotal && logs.length === 10 && /i=9 text=hello/.test(logs.at(-1)) ? 'works' : (logs.length ? 'partly' : 'no'),
+        record('bp.logpoint', f?.line === LINES.aftertotal && logs.length === 10 && /i=9 text="?hello"?/.test(logs.at(-1)) ? 'works' : (logs.length ? 'partly' : 'no'),
             `first stop at line ${f?.line} (loop ${LINES.loop}, after ${LINES.aftertotal}); ${logs.length} log lines; last: ${JSON.stringify(logs.at(-1) ?? '')}`);
         return d;
     }
@@ -306,7 +309,7 @@ await scenario('runto', async set => {
 async function exceptionRun(label, exceptions, expectMarks, args = []) {
     const d = await start({ launch: base({ args }), exceptions });
     const seen = [];
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 8; k++) {
         const s = await d.stopOrEnd(20000);
         if (!s || s.event === 'end') break;
         const ei = d.caps.supportsExceptionInfoRequest ? await d.req('exceptionInfo', { threadId: s.body.threadId }) : undefined;
@@ -326,14 +329,14 @@ await scenario('exceptions', async () => {
     const filters = (caps.exceptionBreakpointFilters ?? []).map(f => f.filter);
     const all = filters.find(f => /^all$|thrown|all/i.test(f)) ?? 'all';
     const unh = filters.find(f => /user-unhandled|userunhandled/i.test(f)) ?? 'user-unhandled';
-    const seen = await exceptionRun('exceptions.all', { filters: [all] }, ['IOE-MARK', 'ARG-MARK', 'ORDER-MARK']);
+    const seen = await exceptionRun('exceptions.all', { filters: [all] }, ['IOE-MARK', 'ARG-MARK', 'ORDER-MARK', 'ORDER-MARK']); // ORDER twice: thrown in the lambda, thrown again by the await (vsdbg stops twice too)
     const withMsg = seen.filter(x => x.info?.message && /MARK/.test(x.info.message) || x.info?.description && /MARK/.test(x.info.description));
-    record('exception.message', seen.length && withMsg.length === seen.length ? 'works' : (withMsg.length ? 'partly' : 'no'), JSON.stringify(seen[0] ?? {}).slice(0, 400));
+    record('exception.message', seen.length && withMsg.length === seen.length ? 'works' : (withMsg.length ? 'partly' : 'no'), JSON.stringify(seen.find(x => x.mark === 'IOE-MARK') ?? seen[0] ?? {}).slice(0, 600));
     await exceptionRun('exceptions.userUnhandled', { filters: [unh] }, ['ORDER-MARK']);
     const typeArgs = caps.supportsExceptionFilterOptions ? { filters: [], filterOptions: [{ filterId: all, condition: 'System.ArgumentException' }] } : { filters: [all], filterOptions: [{ filterId: all, condition: 'System.ArgumentException' }] };
     await exceptionRun('exceptions.type (condition)', typeArgs, ['ARG-MARK']);
     const notArgs = { filters: [], filterOptions: [{ filterId: all, condition: '!System.InvalidOperationException, System.ArgumentException' }] };
-    await exceptionRun('exceptions.!type (condition)', notArgs, ['ORDER-MARK']);
+    await exceptionRun('exceptions.!type (condition)', notArgs, ['ORDER-MARK', 'ORDER-MARK']);
     const exOpts = caps.supportsExceptionOptions ? { filters: [], exceptionOptions: [{ path: [{ names: ['CLR'] }, { names: ['System.ArgumentException'] }], breakMode: 'always' }] } : undefined;
     if (exOpts) await exceptionRun('exceptions.type (exceptionOptions)', exOpts, ['ARG-MARK']);
     return undefined;
@@ -397,7 +400,7 @@ async function webRun(label, { dll, cwd, url, file, line, env }) {
 await scenario('razor', async () => {
     const web = join(ROOT, 'work/Contoso/src/Shop.Web');
     await webRun('aspnet.razorPages (.cshtml)', { dll: join(web, `bin/Debug/${tfm}/Shop.Web.dll`), cwd: web, url: 'http://127.0.0.1:5391', file: join(web, 'Pages/Index.cshtml'), line: 4 });
-    await webRun('aspnet.pageModel (.cs)', { dll: join(web, `bin/Debug/${tfm}/Shop.Web.dll`), cwd: web, url: 'http://127.0.0.1:5392', file: join(web, 'Pages/Index.cshtml.cs'), line: Number(execFileSync('grep', ['-n', 'OnGet', join(web, 'Pages/Index.cshtml.cs')]).toString().split(':')[0]) + 2 });
+    await webRun('aspnet.pageModel (.cs)', { dll: join(web, `bin/Debug/${tfm}/Shop.Web.dll`), cwd: web, url: 'http://127.0.0.1:5392', file: join(web, 'Pages/Index.cshtml.cs'), line: Number(execFileSync('grep', ['-n', 'OnGet', join(web, 'Pages/Index.cshtml.cs')]).toString().split(':')[0]) + 3 }); // the closing brace of the empty OnGet
     return undefined;
 });
 
