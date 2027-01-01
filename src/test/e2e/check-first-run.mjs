@@ -150,9 +150,13 @@ await part('global.json asks for an SDK that is not installed', async () => {
         // Fixed (the file removed): F5 starts the build without a reload
         rmSync(join(ws.folder, 'global.json'));
         await win.keyboard.press('F5');
+        // Started: the build runs, the debugger is there, or the build waits for the C# extension (its status bar item shows only for a
+        // build that started; the server reloads the solution once the SDK resolves, and a build waits for that since 2.0: Windows CI,
+        // run 53151807555, was still waiting after 60 s)
         await checkEventually('global.json fixed: F5 starts (the build runs or the debugger is there), no dialog', async () => ({
             dialog: await win.locator('.monaco-dialog-box').isVisible().catch(() => false),
-            started: await debugging(win) || /Executing task: dotnet build/.test(await terminalText(win).catch(() => '')),
+            started: await debugging(win) || /Executing task: dotnet build/.test(await terminalText(win).catch(() => ''))
+                || /Waiting for the C# extension/.test(await win.locator('.part.statusbar').innerText({ timeout: 1000 }).catch(() => '')),
         }), state => state.started && !state.dialog, { timeout: 60000 });
         await win.keyboard.press('Shift+F5');
     });

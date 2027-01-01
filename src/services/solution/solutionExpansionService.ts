@@ -85,6 +85,13 @@ export class SolutionExpansionService {
 
             // First, set loading state and send updated tree
             await this._updateNodeExpansionState(nodeId, true, undefined, cachedSolutionData, true);
+            // Remembered open at once, not only once its children are there: a tree rebuilt meanwhile (a file change, a build's output)
+            // restores the open rows from what is remembered, and showed this one closed again (the analyzers ask MSBuild, seconds)
+            const openNow = this.getExpansionState(context);
+            if (!openNow.has(nodeId)) {
+                openNow.add(nodeId);
+                this.saveExpansionState(openNow, context);
+            }
             await updateWebviewCallback();
 
             let children: ProjectNode[] = [];
@@ -223,6 +230,10 @@ export class SolutionExpansionService {
             log.error('Error expanding node:', error);
             // Reset loading state on error
             await this._updateNodeExpansionState(nodeId, false, undefined, cachedSolutionData, false);
+            const open = this.getExpansionState(context);
+            if (open.delete(nodeId)) {
+                this.saveExpansionState(open, context);
+            }
             await updateWebviewCallback();
         }
     }
