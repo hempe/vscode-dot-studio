@@ -1,90 +1,36 @@
 #!/usr/bin/env node
-// Counts the numbers the website (site/index.html) states about the tests and the languages, from the repository itself, and
-// writes them into the page between markers: <!--n:KEY-->value<!--/n-->. Re-run on release day, before the release pull request
-// (RELEASING.md); `--check` exits 1 when the page's numbers are not the repository's, `--print` prints them as JSON and changes nothing.
+// Writes the website's test numbers (site/index.html, "How it is tested") from two named CI runs, and its list of languages from the
+// repository, between the page's markers: <!--n:KEY-->value<!--/n-->. Run on release day, once the release pull request's runs are green
+// (RELEASING.md, "The page's numbers"):
 //
-// What is counted, and how (no estimates, no CI logs):
-// - unitTests / unitTestFiles: the `it(...)` and `test(...)` declarations (also `.each`, `.concurrent`, `.failing`; not `.skip` or
-//   `.todo`) in the files Vitest runs (vitest.config.mts: *.test.ts(x), *.spec.ts(x) below src/, without src/test/e2e).
-//   A declaration is counted once: an `it.each` table and a test declared in a loop run more often than that, so Vitest runs more tests than this.
-// - csharpTests: the [Fact] and [Theory] methods of the refactorings' C# tests (server-extension/*Tests*), a theory counted once.
-// - checks: the Playwright checks, src/test/e2e/check-*.mjs, each a run of the real VS Code; macosChecks: those listed in
-//   src/test/e2e/macos-checks.txt, the set that runs on macOS.
-// - checkAssertions: the assertions of those checks and the helpers they share, from the assertion inventory
-//   (src/test/e2e/chain/assertions.json, `npm run generate:assertions`; e2eAssertionCoverage.test.ts fails when it is stale), entries of deleted checks left out.
-// - chainChapters / chainSteps / chainAssertions: the chain (src/test/e2e/chain): its chapters (main and side tours), their steps and the
-//   assertions the steps declare (`expect`; the runner's own per-step ones, run/pose/capture, not counted). Without CHAIN_SELFTEST.
+//   node scripts/site-numbers.mjs --ci <run-id> --chain <run-id>   fills the markers (refuses runs not finished or with failures)
+//   node scripts/site-numbers.mjs --dry-run --ci <id> --chain <id> prints the counts and what it would write; changes nothing, accepts any run
+//   node scripts/site-numbers.mjs --check [--ci <id> --chain <id>] exit 1 when a placeholder is left or the page's numbers are not the runs'
+//                                                                  (without IDs: the runs the page links to)
+//
+// Only what ran and passed is counted, per system (Linux, Windows, macOS), read with `gh api` (needs a logged-in gh):
+// - unitTests: the pull request's ci.yml run, its "Tests i/n (<os>)" jobs: Vitest's summary line ("Tests  N passed | M skipped"),
+//   the passed ones summed over the shards. Skipped tests are not counted.
+// - csharpTests: the same run, its "Build (<os>)" jobs: dotnet test's result line of the refactorings' C# tests ("Passed: N").
+// - realVsCode: the pull request's chain.yml run. The chain: each lane's summary.json (artifacts chain-<os>-<lane>), the assertions that
+//   passed, each counted once per system and not when it failed in any lane; XFAIL (known issues) and the runner's own per-step ones
+//   (<step>/run, <step>/pose) not counted. The checks not in the chain: the "Kept checks" jobs' "RESULT <check> passed" lines; a check that
+//   passed without a single PASS line skipped itself (no server, not this system) and is not counted.
 // - languages: English and every language with both its manifest (package.nls.<lang>.json) and its texts (l10n/bundle.l10n.<lang>.json).
-// - version / countedOn: the CHANGELOG's newest version heading and today's date (SITE_NUMBERS_DATE=YYYY-MM-DD to set it).
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+// The parsing is in site-numbers-lib.mjs (src/test/unit/build/siteNumbers.test.ts).
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as lib from './site-numbers-lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const page = join(root, 'site', 'index.html');
-
-/** Every file below `dir` (relative to the repository, with /), without node_modules, bin, obj and dot folders */
-function files(dir) {
-    const out = [];
-    const walk = d => {
-        for (const name of readdirSync(d)) {
-            if (name === 'node_modules' || name === 'bin' || name === 'obj' || name.startsWith('.')) continue;
-            const full = join(d, name);
-            if (statSync(full).isDirectory()) walk(full);
-            else out.push(relative(root, full).split(sep).join('/'));
-        }
-    };
-    if (existsSync(dir)) walk(dir);
-    return out.sort();
-}
-
-const TEST_DECLARATION = /^\s*(?:it|test)(?:\.(?:each|concurrent|failing|only))*\s*[(`]/;
-
-function unitTests() {
-    const testFiles = files(join(root, 'src'))
-        .filter(f => !f.startsWith('src/test/e2e/'))
-        .filter(f => /\.(spec|test)\.tsx?$/.test(f) || (/(^|\/)__tests__\//.test(f) && /\.tsx?$/.test(f)));
-    let tests = 0;
-    let withTests = 0;
-    for (const f of testFiles) {
-        const n = readFileSync(join(root, f), 'utf8').split('\n').filter(line => TEST_DECLARATION.test(line)).length;
-        tests += n;
-        if (n) withTests++;
-    }
-    return { unitTests: tests, unitTestFiles: withTests };
-}
-
-function csharpTests() {
-    let n = 0;
-    for (const f of files(join(root, 'server-extension')).filter(f => /Tests?\//.test(f) && f.endsWith('.cs'))) {
-        n += (readFileSync(join(root, f), 'utf8').match(/^\s*\[(?:Fact|Theory)\b/gm) ?? []).length;
-    }
-    return { csharpTests: n };
-}
-
-function checks() {
-    const e2e = join(root, 'src', 'test', 'e2e');
-    const checkFiles = readdirSync(e2e).filter(n => /^check-.+\.mjs$/.test(n));
-    const inventory = JSON.parse(readFileSync(join(e2e, 'chain', 'assertions.json'), 'utf8'));
-    const checkAssertions = Object.values(inventory.checks)
-        .filter(entry => existsSync(join(root, entry.file)))
-        .reduce((sum, entry) => sum + entry.ids.length, 0);
-    const macosChecks = readFileSync(join(e2e, 'macos-checks.txt'), 'utf8').split('\n').filter(l => /^check-.+\.mjs\s*$/.test(l.trim())).length;
-    return { checks: checkFiles.length, checkAssertions, macosChecks };
-}
-
-async function chain() {
-    delete process.env.CHAIN_SELFTEST;
-    const chainDir = join(root, 'src', 'test', 'e2e', 'chain');
-    const { loadScenario } = await import(pathToFileURL(join(chainDir, 'runner', 'scenario.mjs')).href);
-    const chapters = await loadScenario(chainDir);
-    const steps = chapters.flatMap(c => c.steps);
-    return {
-        chainChapters: chapters.length,
-        chainSteps: steps.length,
-        chainAssertions: steps.reduce((sum, s) => sum + (s.expect?.length ?? 0), 0),
-    };
-}
+const args = process.argv.slice(2);
+const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const dryRun = args.includes('--dry-run');
+const check = args.includes('--check');
 
 const LANGUAGE_NAMES = { 'zh-cn': 'Simplified Chinese', 'zh-tw': 'Traditional Chinese', de: 'German', es: 'Spanish', 'pt-br': 'Brazilian Portuguese', fr: 'French', it: 'Italian', ja: 'Japanese', ko: 'Korean', ru: 'Russian' };
 
@@ -94,44 +40,86 @@ function languages() {
         .filter(code => code && existsSync(join(root, `package.nls.${code}.json`)))
         .sort();
     const names = ['English', ...codes.map(c => LANGUAGE_NAMES[c] ?? c)];
-    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    return { languages: list, languageCount: names.length };
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-function version() {
-    const heading = /^## (\d+\.\d+\.\d+)/m.exec(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'));
-    const date = process.env.SITE_NUMBERS_DATE ?? new Date().toISOString().slice(0, 10);
-    return { version: heading?.[1] ?? '?', countedOn: date };
+const gh = (path, extra = []) => execFileSync('gh', ['api', ...extra, `repos/${lib.REPO}/${path}`], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+const run = id => JSON.parse(gh(`actions/runs/${id}`));
+const jobs = id => JSON.parse(gh(`actions/runs/${id}/jobs?per_page=100`, ['--paginate', '--slurp'])).flatMap(p => p.jobs);
+const jobLog = id => gh(`actions/jobs/${id}/logs`, ['--allow-escape-sequences']);
+// Jobs that ran (a job still running has no conclusion yet and no full log)
+const ran = j => j.conclusion && j.conclusion !== 'skipped' && j.conclusion !== 'cancelled';
+
+function ciCounts(id) {
+    const all = jobs(id).filter(ran);
+    const read = pattern => all.filter(j => pattern.test(j.name)).map(j => ({ name: j.name, log: jobLog(j.id) }));
+    return {
+        id,
+        status: run(id).status,
+        unit: lib.sumPerSystem(read(/^Tests \d+\/\d+ /).map(j => ({ name: j.name, counts: lib.vitestCounts(j.log) }))),
+        csharp: lib.sumPerSystem(read(/^Build /).map(j => ({ name: j.name, counts: lib.dotnetTestCounts(j.log) }))),
+    };
 }
 
-const format = value => (typeof value === 'number' ? value.toLocaleString('en-US') : String(value));
-
-const numbers = { ...unitTests(), ...csharpTests(), ...checks(), ...(await chain()), ...languages(), ...version() };
-
-if (process.argv.includes('--print')) {
-    process.stdout.write(`${JSON.stringify(numbers, null, 2)}\n`);
-    process.exit(0);
+function chainCounts(id) {
+    const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'site-numbers-'));
+    try {
+        // Every lane's artifact (gh unpacks each into <dir>/<artifact name>/); only summary.json is read
+        execFileSync('gh', ['run', 'download', String(id), '--repo', lib.REPO, '--pattern', 'chain-*', '--dir', dir], { stdio: ['ignore', 'ignore', 'inherit'] });
+        const summaries = Object.fromEntries(readdirSync(dir).map(name => {
+            const file = join(dir, name, 'summary.json');
+            return [name, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined];
+        }));
+        const kept = jobs(id).filter(j => ran(j) && /^Kept checks /.test(j.name)).map(j => ({ name: j.name, log: jobLog(j.id) }));
+        return { id, status: run(id).status, chain: lib.chainCounts(summaries), kept: lib.keptCounts(kept) };
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 }
 
 const html = readFileSync(page, 'utf8');
-// --check compares the counts, not the day they were taken
-if (process.argv.includes('--check')) numbers.countedOn = /<!--n:countedOn-->([\s\S]*?)<!--\/n-->/.exec(html)?.[1] ?? numbers.countedOn;
-const unknown = new Set();
-const marker = /<!--n:([A-Za-z]+)-->[\s\S]*?<!--\/n-->/g;
-const updated = html.replace(marker, (whole, key) => {
-    if (!(key in numbers)) { unknown.add(key); return whole; }
-    return `<!--n:${key}-->${format(numbers[key])}<!--/n-->`;
-});
-if (unknown.size) {
-    process.stderr.write(`site-numbers: unknown markers in site/index.html: ${[...unknown].join(', ')}\n`);
+const linked = lib.linkedRuns(html);
+const ciId = option('--ci') ?? (check ? linked.ci : undefined);
+const chainId = option('--chain') ?? (check ? linked.chain : undefined);
+
+if (check) {
+    const left = lib.placeholders(html);
+    if (left.length) {
+        process.stderr.write(`site-numbers: placeholders left in site/index.html: ${left.join(', ')}; run node scripts/site-numbers.mjs --ci <run-id> --chain <run-id>\n`);
+        process.exit(1);
+    }
+}
+if (!ciId || !chainId) {
+    process.stderr.write('usage: node scripts/site-numbers.mjs [--dry-run | --check] --ci <ci.yml run id> --chain <chain.yml run id>\n');
     process.exit(2);
 }
-if (process.argv.includes('--check')) {
+
+const ci = ciCounts(ciId);
+const chain = chainCounts(chainId);
+const values = { ...lib.render(ci, chain), languages: languages() };
+const trouble = lib.problems(ci, chain);
+const { html: updated, unknown } = lib.fill(html, values);
+
+if (dryRun) {
+    process.stdout.write(`counts: ${JSON.stringify({ unit: ci.unit, csharp: ci.csharp, chain: chain.chain, kept: chain.kept }, null, 2)}\n`);
+    for (const p of trouble) process.stdout.write(`would refuse: ${p}\n`);
+    for (const [key, value] of Object.entries(values)) process.stdout.write(`<!--n:${key}-->${value}<!--/n-->\n`);
+    process.exit(0);
+}
+if (unknown.length) {
+    process.stderr.write(`site-numbers: unknown markers in site/index.html: ${unknown.join(', ')}\n`);
+    process.exit(2);
+}
+if (trouble.length) {
+    process.stderr.write(`site-numbers: the runs are not green, no numbers from them:\n${trouble.map(p => `- ${p}\n`).join('')}`);
+    process.exit(1);
+}
+if (check) {
     if (updated !== html) {
-        process.stderr.write('site-numbers: site/index.html has other numbers than the repository; run node scripts/site-numbers.mjs\n');
+        process.stderr.write(`site-numbers: site/index.html has other numbers than CI run ${ciId} and chain run ${chainId}\n`);
         process.exit(1);
     }
     process.exit(0);
 }
 if (updated !== html) writeFileSync(page, updated);
-for (const [key, value] of Object.entries(numbers)) process.stdout.write(`${key}: ${format(value)}\n`);
+for (const [key, value] of Object.entries(values)) process.stdout.write(`${key}: ${value}\n`);
