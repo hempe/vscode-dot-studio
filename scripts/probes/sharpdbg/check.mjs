@@ -13,6 +13,7 @@ const ADAPTERS = {
     netcoredbg: () => [join(ROOT, 'bin/netcoredbg/netcoredbg'), ['--interpreter=vscode']],
     sharpdbg: () => ['dotnet', [join(ROOT, 'bin/sharpdbg/SharpDbg.Cli.dll'), '--interpreter=vscode']],
     'sharpdbg-fix': () => ['dotnet', [join(ROOT, 'bin/sharpdbg-fix/SharpDbg.Cli.dll'), '--interpreter=vscode']],
+    'sharpdbg-fix3': () => ['dotnet', [join(ROOT, 'bin/sharpdbg-fix3/SharpDbg.Cli.dll'), '--interpreter=vscode']],
     'sharpdbg-sc': () => [join(ROOT, 'bin/sharpdbg-sc/SharpDbg.Cli'), ['--interpreter=vscode']],
     clrdbg: () => ['dotnet', [join(ROOT, 'bin/clrdbg/clrdbg.dll')]],
     // clrdbg with clrdbg-pipetransport.patch: a pipeTransport without pipeProgram is not its relay mode

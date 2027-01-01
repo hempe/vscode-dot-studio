@@ -1,0 +1,71 @@
+From 26832a7724313ffa2fb4d685b4a2a95d5467bf7a Mon Sep 17 00:00:00 2001
+From: probe <probe@localhost>
+Date: Fri, 1 Jan 2027 19:59:35 +0100
+Subject: [PATCH] Announce conditions on the exception filters
+
+Both filters already take a condition in setExceptionBreakpoints' filterOptions (exception types, ! to exclude; see
+ExceptionTests), but the initialize response did not say so, so VS Code greyed out Edit Condition... on them.
+Set supportsCondition and a conditionDescription. Test: CapabilitiesTests.Initialize_ExceptionFiltersAnnounceConditions.
+---
+ src/SharpDbg.Application/DebugAdapter.cs      |  8 ++++--
+ tests/SharpDbg.Cli.Tests/CapabilitiesTests.cs | 25 +++++++++++++++++++
+ 2 files changed, 31 insertions(+), 2 deletions(-)
+ create mode 100644 tests/SharpDbg.Cli.Tests/CapabilitiesTests.cs
+
+diff --git a/src/SharpDbg.Application/DebugAdapter.cs b/src/SharpDbg.Application/DebugAdapter.cs
+index 2422f5c..9afb775 100644
+--- a/src/SharpDbg.Application/DebugAdapter.cs
++++ b/src/SharpDbg.Application/DebugAdapter.cs
+@@ -371,12 +371,16 @@ public class DebugAdapter : IDapRequestHandler
+ 			SupportsModulesRequest = true,
+ 			ExceptionBreakpointFilters =
+ 			[
+-				new ExceptionBreakpointsFilter { Filter = "all", Label = "All Exceptions", Default = false },
+-				new ExceptionBreakpointsFilter { Filter = "user-unhandled", Label = "User-Unhandled Exceptions", Default = true }
++				// Both take a condition in setExceptionBreakpoints' filterOptions (HandleSetExceptionBreakpointsAsync): saying so lets VS Code
++				// offer Edit Condition... on them
++				new ExceptionBreakpointsFilter { Filter = "all", Label = "All Exceptions", Default = false, SupportsCondition = true, ConditionDescription = ExceptionConditionDescription },
++				new ExceptionBreakpointsFilter { Filter = "user-unhandled", Label = "User-Unhandled Exceptions", Default = true, SupportsCondition = true, ConditionDescription = ExceptionConditionDescription }
+ 			]
+ 		};
+ 	}
+ 
++	private const string ExceptionConditionDescription = "Exception types, separated by commas (System.InvalidOperationException, MyApp.MyException); ! before the list for all but these";
++
+ 	private ValueTask<DapResult<LaunchResponse>> HandleLaunchAsync(LaunchArguments arguments)
+ 	{
+ 		return RunLocked<LaunchResponse>("Failed to launch", () =>
+diff --git a/tests/SharpDbg.Cli.Tests/CapabilitiesTests.cs b/tests/SharpDbg.Cli.Tests/CapabilitiesTests.cs
+new file mode 100644
+index 0000000..69fa0c1
+--- /dev/null
++++ b/tests/SharpDbg.Cli.Tests/CapabilitiesTests.cs
+@@ -0,0 +1,25 @@
++using AwesomeAssertions;
++using SharpDbg.Cli.Tests.Helpers;
++
++namespace SharpDbg.Cli.Tests;
++
++public class CapabilitiesTests(ITestOutputHelper testOutputHelper)
++{
++	// The exception filters take conditions (ExceptionTests.ExceptionFilters_*Condition*): a client offers Edit Condition... only when told
++	[Fact]
++	public void Initialize_ExceptionFiltersAnnounceConditions()
++	{
++		var (host, adapter) = TestHelper.GetLaunchDebugProtocolHostInProc(testOutputHelper);
++		using var _ = adapter;
++		using var __ = host;
++
++		var capabilities = host.SendRequestSync(DebugAdapterProcessHelper.GetInitializeRequest());
++
++		capabilities.ExceptionBreakpointFilters.Should().NotBeNullOrEmpty();
++		capabilities.ExceptionBreakpointFilters!.Should().AllSatisfy(filter =>
++		{
++			filter.SupportsCondition.Should().BeTrue($"the filter '{filter.Filter}' takes a condition");
++			filter.ConditionDescription.Should().NotBeNullOrWhiteSpace();
++		});
++	}
++}
+-- 
+2.56.1
+
