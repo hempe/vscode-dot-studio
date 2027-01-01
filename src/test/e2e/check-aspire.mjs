@@ -511,29 +511,8 @@ try {
                 check('Restart on ApiService: the AppHost keeps running (the same process)',
                     appHostBefore.length > 0 && named(processes(), 'AspireShop.AppHost/bin').some(p => appHostBefore.includes(p.pid)));
             });
-
-            // Restart with the AppHost's session in focus (its row in the Call Stack): the AppHost starts again with the same IDE session
-            // endpoint, its old services end and the new AppHost's services are debugged again
-            await part('Restart on the AppHost', async () => {
-                const before = apiPids();
-                const appHostBefore = named(processes(), 'AspireShop.AppHost/bin').map(p => p.pid);
-                await showRunAndDebug();
-                // The Call Stack's first row is the AppHost's session: selected with the keyboard (the list is scrolled to the service that stopped)
-                await runCommand(win, 'Run and Debug: Focus on Call Stack View').catch(() => {});
-                await win.keyboard.press('Home');
-                await win.keyboard.press('Enter');
-                const focused = await win.locator('.debug-call-stack .monaco-list-row.selected .session').first().innerText({ timeout: 5000 }).catch(() => '');
-                console.log(`      selected in the Call Stack: ${focused.replace(/\s+/g, ' ')}`);
-                await runCommand(win, 'Debug: Restart');
-                // The AppHost.cs breakpoint may stop it again at the start
-                let state;
-                const atAppHost = await waitFor(async () => { state = await pausedState(); return state.paused && state.file === 'AppHost.cs'; }, 20);
-                console.log(`      after Restart: ${JSON.stringify(state)}`);
-                if (atAppHost) await win.keyboard.press('F5');
-                check('Restart on the AppHost: a new AppHost process', await waitFor(async () => named(processes(), 'AspireShop.AppHost/bin').some(p => !appHostBefore.includes(p.pid)), 120),
-                    JSON.stringify({ appHostBefore, now: named(processes(), 'AspireShop.AppHost/bin').map(p => p.pid) }));
-                await apiDebuggedAgain('Restart on the AppHost', before);
-            });
+            // A Restart of the AppHost itself (same endpoint, new services) is covered by serviceDebugging.test.ts: the Call Stack would not
+            // let the check put the AppHost's session in focus (a click and the keyboard both left the stopped service selected)
         }
 
         await part('Stop', () => stopAndCheckGone('F5'));

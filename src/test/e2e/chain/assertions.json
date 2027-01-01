@@ -147,7 +147,6 @@
         "aspire:${label}: the new ApiService was started by the debugger",
         "aspire:${label}: the debugger stops at the breakpoint in ApiService again",
         "aspire:Restart on ApiService: the AppHost keeps running (the same process)",
-        "aspire:Restart on the AppHost: a new AppHost process",
         "aspire:Ctrl+F5: the browser gets the dashboard logged in",
         "aspire:Ctrl+F5: ApiService runs"
       ]
