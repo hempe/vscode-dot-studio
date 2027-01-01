@@ -90,7 +90,15 @@ vi.mock('../../../../services/build/dotnetTaskProvider', () => ({
     DOTNET_TASK_TYPE: 'dotnet',
     createDotnetTask: (definition: unknown) => definition,
 }));
-vi.mock('../../../../services/build/runTask', () => ({ runTask: (task: unknown) => { mockTasks.push(task); return mockRunTask(task); } }));
+/** What MSBuild writes into the task's error log (-flp9:LogFile=...;ErrorsOnly) */
+let mockErrorLog = '';
+vi.mock('../../../../services/build/runTask', () => ({
+    runTask: async ({ errorLog, ...task }: { errorLog?: string }) => {
+        mockTasks.push(task);
+        if (errorLog) require('fs').writeFileSync(errorLog, mockErrorLog);
+        return mockRunTask(task);
+    },
+}));
 /** The open solution's file (the solution's folder bounds what Delete existing files may empty) */
 let mockSolutionPath: string | undefined;
 /** The open solution's projects (the tab closes when its project leaves them) */
@@ -138,6 +146,7 @@ const open = async () => {
 
 beforeAll(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 beforeEach(() => {
+    mockErrorLog = '';
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-panel-'));
     project = path.join(root, 'App', 'App.csproj');
     fs.mkdirSync(path.dirname(project), { recursive: true });
@@ -369,6 +378,17 @@ describe('Publish tab', () => {
             expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'localhost_5000', succeeded: true });
         });
 
+        it('a push that logged an error fails even when VS Code reports exit code 0 (Windows: CONTAINER1013, the tab said Pushed)', async () => {
+            fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk.Web" />');
+            writeContainer('localhost_5000', containerProfileXml(container, 'app'));
+            mockRunTask.mockResolvedValue(0);
+            mockErrorLog = 'C:\\sdk\\Containers\\build\\Microsoft.NET.Build.Containers.targets(255,5): error CONTAINER1013: Failed to push to the output registry: No connection could be made [C:\\src\\App\\App.csproj]\r\n';
+            await open();
+            await panel().receive({ type: 'publish', profile: 'localhost_5000' });
+            expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'localhost_5000', succeeded: false });
+            expect(stateStore['shinobi.publish.lastPublished']).toBeUndefined();
+        });
+
         it('a console project: offers to add EnableSdkContainerSupport first, and publishes nothing when declined', async () => {
             fs.writeFileSync(project, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n</Project>\n');
             writeContainer('ContainerProfile', containerProfileXml(defaultContainerSettings('x64'), 'app', true));
@@ -563,6 +583,17 @@ describe('Publish tab', () => {
             expect(mockHttp.mock.calls.map(call => call[0]).filter((url: string) => url.includes('management.azure.com'))).toEqual([]);
             expect(panel().posted[panel().posted.length - 1]).toMatchObject({ succeeded: true, siteUrl: 'https://shop.azurewebsites.net' });
             expect(mockOpenExternal).not.toHaveBeenCalled();
+        });
+
+        it('does not deploy a build that logged an error, even with exit code 0 (Windows reports 0 for some failed processes)', async () => {
+            writeAzure();
+            signedInWithCli();
+            mockRunTask.mockResolvedValue(0);
+            mockErrorLog = 'App.csproj : error NU1101: Unable to find package Nope\n';
+            await open();
+            await panel().receive({ type: 'publish', profile: 'shop - Zip Deploy' });
+            expect(uploads).toHaveLength(0);
+            expect(panel().posted[panel().posted.length - 1]).toEqual({ type: 'published', profile: 'shop - Zip Deploy', succeeded: false });
         });
 
         it('does not deploy when the build fails', async () => {

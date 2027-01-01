@@ -102,6 +102,13 @@ describe('createDotnetTask mapping', () => {
         expect(task.execution.args).toContain('-consoleLoggerParameters:NoSummary;ForceNoAlign');
     });
 
+    test('a task with an error log: MSBuild also writes its errors there, by a logger of its own (9), after the rest', () => {
+        const task = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: '/repo/Web/Web.csproj', profile: 'P', container: true, errorLog: '/tmp/x/errors.log' }) as any;
+        expect(task.execution.args[task.execution.args.length - 1]).toBe('-flp9:LogFile=/tmp/x/errors.log;ErrorsOnly');
+        const plain = createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: '/repo/Web/Web.csproj', profile: 'P' }) as any;
+        expect(plain.execution.args.join(' ')).not.toContain('-flp');
+    });
+
     test('a solution opened through a linked folder builds by its real path (#190: MSBuild would restore projects under both spellings)', () => {
         // native: on Windows the long name of a short (8.3) temp folder such as RUNNER~1, as the product resolves it
         const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shinobi-link-')));
