@@ -10,6 +10,7 @@ node_modules
 
 # Logs
 *.log
+!src/__fixtures__/site-numbers/*.log
 
 # Runtime data
 pids
