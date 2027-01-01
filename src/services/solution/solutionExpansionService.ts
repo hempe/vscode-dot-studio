@@ -662,8 +662,8 @@ export class SolutionExpansionService {
      */
     static async restoreExpansionStates(
         treeData: ProjectNode[],
-        context: vscode.ExtensionContext
-    ): Promise<void> {
+        context: StateContext
+    ): Promise<Set<NodeIdString>> {
 
         try {
 
@@ -681,7 +681,7 @@ export class SolutionExpansionService {
             const expansionPaths = this.getExpansionState(context);
 
             if (!expansionPaths || expansionPaths.size === 0) {
-                return;
+                return new Set();
             }
 
 
@@ -727,44 +727,74 @@ export class SolutionExpansionService {
                 this.saveExpansionState(validExpansionPaths, context);
             }
 
-            // Restore expansion states and load children for valid nodes
-            // Parents before their children: a folder is found in the tree only once the node around it has loaded its children.
-            // The path does not tell the order (a project's .csproj path is longer than the paths of its folders), so a node
-            // that is not in the tree yet waits for the next pass, which comes when another one has loaded its children
-            let pending = [...validExpansionPaths].sort((a, b) => (NodeIdService.parse(a).path?.length ?? 0) - (NodeIdService.parse(b).path?.length ?? 0));
-            while (pending.length > 0) {
-                const waiting: NodeIdString[] = [];
-                for (const expandedId of pending) {
-                    const nodeType = NodeIdService.parse(expandedId).type;
-                    if (!nodeType) {
-                        continue;
-                    }
-                    log.debug(`Restoring expansion for: ${expandedId} (${nodeType})`);
-
-                    // Set expanded = true in the tree
-                    if (!SolutionTreeService.updateNodeInTree(treeData, expandedId, { expanded: true })) {
-                        waiting.push(expandedId);
-                        continue;
-                    }
-
-                    // Load children for the expanded node
-                    await this._loadChildrenForNode(expandedId, nodeType, treeData);
-
-                    log.debug(`Successfully restored and loaded children for: ${expandedId}`);
-                }
-                // None was found: they are gone (a folder that was deleted or moved, expected after a rebuild or a delete: no error on every refresh)
-                if (waiting.length === pending.length) {
-                    waiting.forEach(id => log.debug(`Failed to update expansion state for node: ${id}`));
-                    break;
-                }
-                pending = waiting;
-            }
-
+            await this._open(validExpansionPaths, treeData);
             // Log final tree structure after restoration
             logTreeStructure(treeData);
-
+            return validExpansionPaths;
         } catch (error) {
             log.error('Error restoring expansion states:', error);
+            return new Set();
+        }
+    }
+
+    /**
+     * Rows opened or closed while the tree was rebuilt: restoreExpansionStates read the open rows before the user changed them (a
+     * Collapse All, a row opened while a file change rebuilt the tree), so the rebuilt tree is brought to what is remembered now. Call it
+     * right before the tree becomes the shown one: after its last check it returns without waiting for anything.
+     */
+    static async followChangesSince(applied: Set<NodeIdString>, treeData: ProjectNode[], context: StateContext): Promise<void> {
+        let done = applied;
+        // a few rounds: each may load children, and the user may go on meanwhile
+        for (let round = 0; round < 5; round++) {
+            const now = this.getExpansionState(context);
+            const opened = [...now].filter(id => !done.has(id));
+            const closed = [...done].filter(id => !now.has(id));
+            if (opened.length === 0 && closed.length === 0) {
+                return;
+            }
+            for (const id of closed) {
+                SolutionTreeService.updateNodeInTree(treeData, id, { expanded: false });
+            }
+            done = now;
+            if (opened.length > 0) {
+                await this._open(new Set(opened), treeData);
+            }
+        }
+    }
+
+    /** Opens the rows `ids` in the tree and loads their children */
+    private static async _open(ids: Set<NodeIdString>, treeData: ProjectNode[]): Promise<void> {
+        // Restore expansion states and load children for valid nodes
+        // Parents before their children: a folder is found in the tree only once the node around it has loaded its children.
+        // The path does not tell the order (a project's .csproj path is longer than the paths of its folders), so a node
+        // that is not in the tree yet waits for the next pass, which comes when another one has loaded its children
+        let pending = [...ids].sort((a, b) => (NodeIdService.parse(a).path?.length ?? 0) - (NodeIdService.parse(b).path?.length ?? 0));
+        while (pending.length > 0) {
+            const waiting: NodeIdString[] = [];
+            for (const expandedId of pending) {
+                const nodeType = NodeIdService.parse(expandedId).type;
+                if (!nodeType) {
+                    continue;
+                }
+                log.debug(`Restoring expansion for: ${expandedId} (${nodeType})`);
+
+                // Set expanded = true in the tree
+                if (!SolutionTreeService.updateNodeInTree(treeData, expandedId, { expanded: true })) {
+                    waiting.push(expandedId);
+                    continue;
+                }
+
+                // Load children for the expanded node
+                await this._loadChildrenForNode(expandedId, nodeType, treeData);
+
+                log.debug(`Successfully restored and loaded children for: ${expandedId}`);
+            }
+            // None was found: they are gone (a folder that was deleted or moved, expected after a rebuild or a delete: no error on every refresh)
+            if (waiting.length === pending.length) {
+                waiting.forEach(id => log.debug(`Failed to update expansion state for node: ${id}`));
+                break;
+            }
+            pending = waiting;
         }
     }
 

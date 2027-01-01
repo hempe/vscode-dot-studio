@@ -234,8 +234,8 @@ Without the command, open an issue at [github.com/hempe/vscode-dot-studio/issues
 
 What the extension does not do, or does only in part.
 
-- Encrypted NuGet passwords (Windows DPAPI) can be read on Windows only, by the user who saved them (NuGet itself can't read them elsewhere either); the NuGet manager stores a new token as clear text.
-- Publish: Folder and container registry profiles publish; Azure App Service, FTP and IIS profiles, and container profiles built from a Dockerfile, are listed but published from Visual Studio ([Publish](publish.md)).
+- Encrypted NuGet passwords (Windows DPAPI) can be read on Windows only, by the user who saved them (NuGet itself can't read them elsewhere either). A token you enter in VS Code goes to VS Code's Secret Storage, not into a file ([NuGet: tokens in Secret Storage](nuget.md#tokens-in-vs-codes-secret-storage)).
+- Publish: Folder, container registry and Azure App Service profiles publish; FTP and IIS (Web Deploy) profiles, container profiles built from a Dockerfile, and container profiles that deploy to Azure after the push are listed but published from Visual Studio ([Publish](publish.md)).
 - .NET Framework 4.x: SDK-style projects that target it (`net48`, or `net48;net10.0`) show in the tree, build and use the NuGet manager like any other, on Linux too (the SDK supplies the reference assemblies). On Linux and macOS they run and debug with Mono and the Mono Debug extension ([Run & Debug](run-and-debug.md#net-framework-projects-on-linux-and-macos)); on Windows, and for ASP.NET on .NET Framework, use Visual Studio.
 - Old-style (non-SDK) project files and `packages.config` aren't supported.
 

@@ -96,7 +96,11 @@ export default {
                     cpSync(join(chainNuGetPackages(), name), join(packages.NUGET_PACKAGES, name), { recursive: true });
                 }
                 const without = await restore(ctx, { ...packages, ...proxyEnv(proxyUrl(PORT, false)) }, ['--force-evaluate', '--no-cache']);
-                ctx.record('dotnet-restore-without-the-proxy-s', without.code !== 0 && /error/i.test(without.out) && !proxy.log.slice(before).some(r => r.ok), without.out.slice(0, 600));
+                // dotnet's requests only (NuGet's user agent): VS Code's own (the gallery, its CDN: code-oss/Electron) go through the
+                // proxy with the credentials of http.proxy too, at any time after the reload of S-proxy.1 (Linux CI 53159071402: one fell
+                // into this restore)
+                const byDotnet = proxy.log.slice(before).filter(r => r.ok && /NuGet/i.test(r.agent));
+                ctx.record('dotnet-restore-without-the-proxy-s', without.code !== 0 && /error/i.test(without.out) && !byDotnet.length, `exit ${without.code}; dotnet's requests with the credentials: ${JSON.stringify(byDotnet.slice(0, 5))} | ${without.out.slice(0, 600)}`);
                 const withCredentials = await restore(ctx, { ...packages, ...proxyEnv(proxyUrl(PORT)) }, ['--force-evaluate', '--no-cache']);
                 ctx.record('dotnet-restore-with-them-in-http', withCredentials.code === 0 && /Restored/i.test(withCredentials.out) && !/error/i.test(withCredentials.out), withCredentials.out.slice(0, 600));
                 ctx.record('and-went-through-the-proxy', proxy.log.slice(before).some(r => r.ok && /NuGet/i.test(r.agent)), JSON.stringify(proxy.log.slice(-3)));

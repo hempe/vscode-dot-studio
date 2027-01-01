@@ -96,7 +96,8 @@ vi.mock('../../../../services/solution/solutionActionService', () => ({
 }));
 
 const mockExpansion: Record<string, Mock> = {
-    restoreExpansionStates: vi.fn(async () => undefined),
+    restoreExpansionStates: vi.fn(async () => new Set()),
+    followChangesSince: vi.fn(async () => undefined),
     openSolutionFolders: vi.fn(() => true),
     openSolutionFolderPaths: vi.fn(() => []),
     solutionFolderPath: vi.fn(() => undefined),

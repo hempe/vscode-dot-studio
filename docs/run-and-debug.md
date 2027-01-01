@@ -197,9 +197,13 @@ Visual Studio does not build while it restores, and neither does the extension (
 
 - **What waits:** F5 and Ctrl+F5, Ctrl+Shift+B, **Build**, **Rebuild** and **Restore** in the Solution Explorer, **Debug > Start New Instance** and **Start Without Debugging**.
 - **Right after the window opens:** the C# extension takes a moment to find the solution before it loads it. A build started then waits too (at most 15 seconds when it finds none).
-- **What you see:** *Waiting for the C# extension to load the solution…*, then *Waiting for the C# extension's restore…* in the status bar.
-- **When the build starts:** when the restore is done and the C# extension has loaded the projects again after it (a few seconds; at most a minute). That reload writes files in the `obj` folders, and on Windows a build running at the same time can fail.
-- **After a project file changes:** the C# extension loads that project again, which also writes files in `obj`. A build started while it does (for example right after a change on the **Properties** tab) waits until that reload is done (at most 20 seconds), with *Waiting for the C# extension to load the solution…*.
+- **What you see:** the status bar says what the build waits for:
+  - *Waiting for the C# extension to load the solution…*
+  - *Waiting for the C# extension's restore…*
+  - *Waiting for the C# extension to load the projects again…* (the reload after the restore, or after a project file changed)
+- **When the build starts:** when the restore is done and the C# extension has loaded the projects again after it (a few seconds; at most 20 seconds). That reload writes files in the `obj` folders, and on Windows a build running at the same time can fail.
+- **After a project file changes:** the C# extension loads that project again, which also writes files in `obj`. A build started while it does (for example right after a change on the **Properties** tab) waits until that reload is done (at most 20 seconds).
+- **At most 30 seconds in all**, apart from a restore: the load and the reloads together. A restore that runs holds the build until it ends.
 - **Not waiting:** click the status bar item and the build starts at once. After 5 minutes the build starts anyway.
 - **Nothing running:** the build starts right away; there is no wait.
 
