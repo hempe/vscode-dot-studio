@@ -30,7 +30,9 @@ const ON_NAME = { x: 170, y: 8 };
 /** The line of each throw in the fixture's App/Program.cs (a stop the exception widget does not name) */
 const THROW_LINES = { 14: IOE, 16: ORDER, 17: NSE };
 /** The Breakpoints section's exception filters as each debugger names them */
-const FILTERS = { microsoft: { all: 'All Exceptions', unhandled: 'User-Unhandled Exceptions' }, 'open-vsx': { all: 'all', unhandled: 'user-unhandled' } };
+const FILTERS = { microsoft: { all: 'All Exceptions', unhandled: 'User-Unhandled Exceptions' }, 'open-vsx': process.env.PW_DEBUG_ADAPTER
+    // PROBE (probe/2.1-sharpdbg): SharpDbg and clrdbg name the filters as vsdbg does (the ids are netcoredbg's: all, user-unhandled)
+    ? { all: 'All Exceptions', unhandled: 'User-Unhandled Exceptions' } : { all: 'all', unhandled: 'user-unhandled' } };
 const FIXTURE = { folder: 'Demo', settings: { 'files.readonlyInclude': { '**/*.cs': true } } };
 
 /** The attribute resume() puts on the exception widget of the stop it continues from */

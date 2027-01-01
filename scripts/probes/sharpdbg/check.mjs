@@ -23,13 +23,19 @@ const probeSrc = join(probeDir, 'Program.cs');
 const LINES = Object.fromEntries(readFileSync(probeSrc, 'utf8').split('\n').flatMap((l, i) => { const m = /\/\/ L:(\w+)/.exec(l); return m ? [[m[1], i + 1]] : []; }));
 
 const results = {};
+/** the apps the adapters started (DAP process events): killed at the end when an adapter left one behind */
+const debuggees = new Set();
 const record = (key, status, detail) => { results[key] = { status, detail }; console.log(`${which} ${tfm} ${key.padEnd(28)} ${status.padEnd(7)} ${detail}`); };
 
 class Dap {
     constructor() {
         const [cmd, args] = ADAPTERS[which]();
         this.t0 = Date.now();
-        this.proc = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, DOTNET_NOLOGO: '1' } });
+        // DEBUGGEE_DOTNET: another dotnet folder first on PATH (and DOTNET_ROOT) for the adapter and the app it starts (Microsoft's runtime
+        // instead of the distro's source-built one)
+        const alt = process.env.DEBUGGEE_DOTNET;
+        const env = alt ? { ...process.env, PATH: `${alt}:${process.env.PATH}`, DOTNET_ROOT: alt } : process.env;
+        this.proc = spawn(cmd === 'dotnet' && alt ? join(alt, 'dotnet') : cmd, args, { stdio: ['pipe', 'pipe', 'pipe'], env: { ...env, DOTNET_NOLOGO: '1' } });
         this.stderr = '';
         this.proc.stderr.on('data', d => { this.stderr += d; if (process.env.VERBOSE) process.stderr.write(`[stderr] ${d}`); });
         this.exited = new Promise(r => this.proc.on('exit', code => r(code)));
@@ -46,6 +52,7 @@ class Dap {
             const msg = JSON.parse(this.buf.slice(head + 4, head + 4 + len).toString());
             this.buf = this.buf.slice(head + 4 + len);
             if (process.env.VERBOSE) console.log('<<', JSON.stringify(msg).slice(0, 400));
+            if (msg.type === 'event' && msg.event === 'process' && msg.body?.systemProcessId) debuggees.add(msg.body.systemProcessId);
             if (msg.type === 'response') { this.pending.get(msg.request_seq)?.(msg); this.pending.delete(msg.request_seq); }
             else if (msg.type === 'event') {
                 if (msg.event === 'output') this.output += msg.body.output;
@@ -349,7 +356,7 @@ await scenario('crash', async () => {
 });
 
 await scenario('attach', async set => {
-    const child = spawn('dotnet', [probeDll, 'wait'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const child = spawn(process.env.DEBUGGEE_DOTNET ? join(process.env.DEBUGGEE_DOTNET, 'dotnet') : 'dotnet', [probeDll, 'wait'], { stdio: ['ignore', 'pipe', 'ignore'] });
     let out = ''; child.stdout.on('data', x => (out += x));
     for (let k = 0; k < 40 && !/total=/.test(out); k++) await new Promise(r => setTimeout(r, 250));
     const d = set(new Dap()); await d.init();
@@ -410,6 +417,7 @@ await scenario('blazor', async () => {
     return undefined;
 });
 
+for (const pid of debuggees) { try { if (!readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(join(ROOT, 'work'))) continue; process.kill(pid, 'SIGKILL'); console.log(`${which} ${tfm} leftover app ${pid} killed`); } catch { /* gone */ } }
 mkdirSync(join(ROOT, 'results'), { recursive: true });
-writeFileSync(join(ROOT, 'results', `${which}-${tfm}${wanted.length ? '-' + wanted.join('+') : ''}.json`), JSON.stringify(results, null, 1));
+writeFileSync(join(ROOT, 'results', `${which}-${tfm}${process.env.DEBUGGEE_DOTNET ? '-msruntime' : ''}${wanted.length ? '-' + wanted.join('+') : ''}.json`), JSON.stringify(results, null, 1));
 process.exit(0);
