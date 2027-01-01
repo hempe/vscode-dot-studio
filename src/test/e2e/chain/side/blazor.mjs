@@ -21,6 +21,8 @@ import { join } from 'node:path';
 import { json, recorded } from '../steps-lib.mjs';
 import { answers, portFree } from '../helpers/p8.mjs';
 import { keepOwnWindow } from '../helpers/p1-find.mjs';
+// PW_CSHARP_HOST: the Open VSX steps run with vscode-roslyn-host instead (lib/launch.mjs links only the host): its Blazor debugger
+import { HOST } from '../helpers/host-loads.mjs';
 
 /** The apps (made once by the first step) and the VS Codes of the steps */
 let SRC;
@@ -448,8 +450,13 @@ export default {
                     await L.contextMenu(OVSX.win, explorer, 'WasmApp', [OVSX.gateway ? 'Set Launch Profile...' : 'Set as Startup Project']);
                     await L.pickQuick(OVSX.win, /^http\b/);
                     await d.waitFor(async () => { try { return d.startup()?.type === 'blazorwasm'; } catch { return false; } }, 60);
-                    const settings = await d.waitFor(async () => /"csharp\.wasm\.debug\.useVSDbg":\s*false/.test(readFileSync(join(OVSX.ws.folder, '.vscode/settings.json'), 'utf8')), 30);
-                    ctx.record('csharp-wasm-debug-usevsdbg-is-off', settings, readFileSync(join(OVSX.ws.folder, '.vscode/settings.json'), 'utf8'));
+                    if (HOST) {
+                        // vscode-roslyn-host's Blazor debugger brings its own proxy: nothing of the Open VSX extension's is turned off
+                        ctx.record('no-usevsdbg-setting', !/useVSDbg/.test(readFileSync(join(OVSX.ws.folder, '.vscode/settings.json'), 'utf8')), readFileSync(join(OVSX.ws.folder, '.vscode/settings.json'), 'utf8'));
+                    } else {
+                        const settings = await d.waitFor(async () => /"csharp\.wasm\.debug\.useVSDbg":\s*false/.test(readFileSync(join(OVSX.ws.folder, '.vscode/settings.json'), 'utf8')), 30);
+                        ctx.record('csharp-wasm-debug-usevsdbg-is-off', settings, readFileSync(join(OVSX.ws.folder, '.vscode/settings.json'), 'utf8'));
+                    }
                     await d.setBreakpoint('WasmApp/Pages/Counter.razor', LINES.counter);
                     d.breakpointsDone();
                     await L.runCommand(OVSX.win, 'View: Show Run and Debug');
@@ -461,7 +468,7 @@ export default {
                     OVSX = undefined;
                 }
             },
-            expect: recorded(['csharp-wasm-debug-usevsdbg-is-off', ...BREAKPOINT_SLUGS, ...STOP_SLUGS]),
+            expect: recorded([HOST ? 'no-usevsdbg-setting' : 'csharp-wasm-debug-usevsdbg-is-off', ...BREAKPOINT_SLUGS, ...STOP_SLUGS]),
         },
     ],
 };
