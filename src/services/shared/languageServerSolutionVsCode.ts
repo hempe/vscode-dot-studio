@@ -102,6 +102,23 @@ async function loadInHost(solutionPath: string, projectPaths: readonly string[])
     }
 }
 
+/**
+ * The host as the C# backend: the solution the Solution Explorer has open, with its unloaded projects left out, at every change of the
+ * active solution (the window's first one too: the host loads what it finds by itself at its start, and no setting tells it about
+ * unloaded projects as `dotnet.defaultSolution` tells the C# extensions). A solution whose projects are not read yet is read from its file.
+ */
+export async function syncHostSolution(solution: { solutionPath: string; projects: ReadonlyMap<string, unknown> } | undefined): Promise<void> {
+    if (!solution || csharpBackendKind() !== 'host') {
+        return;
+    }
+    try {
+        const projects = solution.projects.size > 0 ? [...solution.projects.keys()] : await projectsOfSolutionFile(solution.solutionPath) ?? [];
+        await loadInHost(solution.solutionPath, projects);
+    } catch (error) {
+        log.warn('Could not hand the solution to the host:', error);
+    }
+}
+
 /** After the Solution Explorer switched to another solution: offer to load it in the C# language server too */
 export async function offerLanguageServerSolution(solutionPath: string, projectPaths: readonly string[]): Promise<void> {
     if (csharpBackendKind() === 'host') {

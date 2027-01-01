@@ -60,7 +60,7 @@ import { STARTUP_PREBUILD_NO_DEBUG } from './services/debug/launch/x64Debug';
 import { Settings } from './services/shared/settings';
 import { ProjectItemsService } from './services/project/items/projectItemsService';
 import { RatingPrompt } from './services/shared/ratingPromptVsCode';
-import { applyUnloadedToLanguageServer, rememberLanguageServerStart } from './services/shared/languageServerSolutionVsCode';
+import { applyUnloadedToLanguageServer, rememberLanguageServerStart, syncHostSolution } from './services/shared/languageServerSolutionVsCode';
 import { registerHttpClient } from './features/httpClient/entry';
 import { registerEndpointsExplorer } from './features/endpoints/entry';
 import * as features from './features/loaders';
@@ -148,6 +148,8 @@ export function activate(context: vscode.ExtensionContext) {
         solutionParseListener?.dispose();
         solutionParseListener = SolutionService.getActiveSolution()?.onDidParse(() => testExplorer?.solutionChanged());
     }), { dispose: () => solutionParseListener?.dispose() });
+    // The host (vscode-roslyn-host) as the C# backend loads the solution the Solution Explorer has open, without its unloaded projects
+    context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => void syncHostSolution(SolutionService.getActiveSolution())));
     // A solution opened: say when its folder has no usable .NET SDK (none in PATH, or not the one its global.json asks for)
     let sdkCheckedFor: string | undefined;
     context.subscriptions.push(SolutionService.onDidChangeActiveSolution(() => {
