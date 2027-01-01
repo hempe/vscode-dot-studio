@@ -58,6 +58,20 @@ function tools(ctx) {
         const rows = await win.locator('.repl .monaco-list-row').allInnerTexts().catch(() => []);
         return rows.slice(before).join(' | ').replace(/\s+/g, ' ');
     };
+    const breakpointRows = async () => {
+        await L.runCommand(win, 'Debug: Focus on Breakpoints View');
+        return (await win.locator('.debug-breakpoints .monaco-list-row').allInnerTexts().catch(() => [])).map(x => x.replace(/\s+/g, ' ').trim());
+    };
+    /** Remove All Breakpoints through the Breakpoints view's own title button (the palette entry left breakpoints behind) */
+    const removeAll = async () => {
+        await L.runCommand(win, 'Debug: Focus on Breakpoints View');
+        const pane = win.locator('.pane').filter({ has: win.locator('.debug-breakpoints') }).first();
+        await pane.hover().catch(() => {});
+        const button = pane.locator('.pane-header .codicon-close-all, .pane-header [aria-label="Remove All Breakpoints"]').first();
+        if (await button.count()) await button.click().catch(() => {});
+        else await L.runCommand(win, 'Debug: Remove All Breakpoints');
+        await waitFor(async () => !(await breakpointRows()).some(r => /Program\.cs/.test(r)), 5);
+    };
     const f5 = async () => {
         await L.runCommand(win, 'Debug: Start Debugging');
         const t = Date.now();
@@ -67,14 +81,14 @@ function tools(ctx) {
     /** Each step on its own (a failed step resets the workspace and stops debugging): Program.cs open, only a breakpoint on `line`, F5 */
     const fresh = async line => {
         await stopDebugging(ctx);
+        await removeAll();
         await quickOpen(ctx, 'Hello/Program.cs');
-        await L.runCommand(win, 'Debug: Remove All Breakpoints');
         await goto(line);
         await L.runCommand(win, 'View: Focus Active Editor Group');
         await win.keyboard.press('F9');
         return f5();
     };
-    return { waitFor, toolbar, paused, statusLine, editor, goto, variables, expandLocals, expandVariable, repl, f5, fresh };
+    return { waitFor, toolbar, paused, statusLine, editor, goto, variables, expandLocals, expandVariable, repl, f5, fresh, removeAll, breakpointRows };
 }
 
 export default {
@@ -140,12 +154,15 @@ export default {
                 const t = tools(ctx);
                 const start = await t.fresh(LINES.first);
                 ctx.note(`start: ${json(start)}`);
-                await L.runCommand(win, 'Debug: Remove All Breakpoints');
+                await t.removeAll();
+                await quickOpen(ctx, 'Hello/Program.cs');
                 await t.goto(LINES.loop);
                 await L.runCommand(win, 'Debug: Add Logpoint...');
                 await win.locator('.breakpoint-widget').first().waitFor({ timeout: 5000 }).catch(() => {});
                 await win.keyboard.type('LOGPOINT i={i}');
                 await win.keyboard.press('Enter');
+                ctx.note(`breakpoints with the logpoint: ${json(await t.breakpointRows())}`);
+                await quickOpen(ctx, 'Hello/Program.cs');
                 ctx.note(`cursor moved: ${await t.goto(LINES.cursor)}`);
                 const before = Date.now();
                 await L.runCommand(win, 'Debug: Run to Cursor');
@@ -165,7 +182,7 @@ export default {
                 const { win, L } = ctx;
                 const t = tools(ctx);
                 ctx.note(`start: ${json(await t.fresh(LINES.first))}`);
-                await L.runCommand(win, 'Debug: Remove All Breakpoints');
+                await t.removeAll();
                 await L.runCommand(win, 'Debug: Focus on Breakpoints View');
                 const row = win.locator('.debug-breakpoints .monaco-list-row').filter({ hasText: new RegExp(`^\\s*${FILTER_ALL}`) }).first();
                 await row.waitFor({ timeout: 10000 }).catch(() => {});
@@ -189,8 +206,8 @@ export default {
                 const { win, L } = ctx;
                 const t = tools(ctx);
                 await stopDebugging(ctx);
+                await t.removeAll();
                 await quickOpen(ctx, 'Hello/Program.cs');
-                await L.runCommand(win, 'Debug: Remove All Breakpoints');
                 await t.goto(LINES.loop);
                 await L.runCommand(win, 'Debug: Add Conditional Breakpoint...');
                 const widget = win.locator('.breakpoint-widget').first();
@@ -203,10 +220,11 @@ export default {
                 await widget.locator('.inputContainer, .monaco-editor').first().click().catch(() => {});
                 await win.keyboard.type('3');
                 await win.keyboard.press('Enter');
+                ctx.note(`breakpoints: ${json(await t.breakpointRows())}`);
                 const r = await t.f5();
                 const out = r.stopped ? await t.repl('i') : '';
                 ctx.record('hit-count-stops-at-the-third-hit', r.stopped && r.line === LINES.loop && /\b2\b/.test(out.replace(/^i\b/, '')), `${json(r)} i: ${out}`);
-                await L.runCommand(win, 'Debug: Remove All Breakpoints');
+                await t.removeAll();
                 ctx.record('stop', await stopDebugging(ctx));
             },
             expect: recorded(['hit-count-stops-at-the-third-hit', 'stop']),

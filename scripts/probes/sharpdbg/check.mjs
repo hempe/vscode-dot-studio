@@ -14,7 +14,7 @@ const ADAPTERS = {
     clrdbg: () => ['dotnet', [join(ROOT, 'bin/clrdbg/clrdbg.dll')]],
 };
 const [, , which, tfm = 'net10.0', ...wanted] = process.argv;
-const ALL = ['caps', 'first', 'locals', 'step', 'bpkinds', 'runto', 'exceptions', 'crash', 'attach', 'nodebug', 'razor', 'blazor'];
+const ALL = ['caps', 'first', 'locals', 'step', 'bpkinds', 'runto', 'exceptions', 'crash', 'attach', 'nodebug', 'console', 'razor', 'blazor'];
 const scenarios = wanted.length ? wanted : ALL;
 
 const probeDir = join(ROOT, 'work/Probe');
@@ -384,6 +384,17 @@ await scenario('nodebug', async set => {
     await new Promise(res => setTimeout(res, 300));
     const attached = /ATTACHED=(\w+)/.exec(d.output)?.[1];
     record('noDebug', r?.event === 'end' && attached === 'False' ? 'works' : 'no', `${r?.event === 'end' ? 'ran to the end' : `stopped (${r?.body?.reason})`}; ATTACHED=${attached}`);
+    return d;
+});
+
+await scenario('console', async set => {
+    // console: integratedTerminal: VS Code gets a runInTerminal request (this driver starts the command itself) and the app's output
+    // goes there, not into output events
+    const d = set(await start({ launch: base({ console: 'integratedTerminal' }), breakpoints: [{ line: LINES.locals }] }));
+    const s = await d.stopped(30000);
+    const f = s && (await d.frames(s.body.threadId))[0];
+    record('console.integratedTerminal', d.reverse.includes('runInTerminal') && f?.line === LINES.locals ? 'works' : (f ? 'no' : 'no'),
+        `reverse requests [${d.reverse.join(', ')}]; stop at ${f?.line ?? 'none (hang?)'}; ATTACHED line in output events: ${/ATTACHED/.test(d.output)}`);
     return d;
 });
 
