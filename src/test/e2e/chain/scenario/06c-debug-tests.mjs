@@ -78,7 +78,7 @@ export default {
                 doc: 'docs/tests.md',
             },
             run: async ctx => {
-                writeFiles(ctx, {
+                await writeFiles(ctx, {
                     'tests/Shop.Core.XUnit2Tests/Extra/ExtraTests.cs': extraTests('Extra', 'ExtraAdds', 'ExtraSubtracts'),
                     'tests/Shop.Core.XUnit2Tests/More/MoreTests.cs': extraTests('More', 'MoreAdds', 'MoreSubtracts'),
                 });

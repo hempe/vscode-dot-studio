@@ -35,11 +35,11 @@ async function walkAll(ctx, t) {
 }
 
 /** The workspace's own setting (a detour takes it back): .vscode/settings.json with `values` on top */
-function workspaceSettings(ctx, values) {
+async function workspaceSettings(ctx, values) {
     const file = ctx.at('.vscode', 'settings.json');
     let settings = {};
     try { settings = JSON.parse(readFileSync(file, 'utf8')); } catch { /* none yet */ }
-    writeFiles(ctx, { '.vscode/settings.json': `${JSON.stringify({ ...settings, ...values }, null, 4)}\n` });
+    await writeFiles(ctx, { '.vscode/settings.json': `${JSON.stringify({ ...settings, ...values }, null, 4)}\n` });
 }
 
 /**
@@ -214,7 +214,7 @@ export default {
                 doc: 'docs/tests.md',
             },
             run: async ctx => {
-                writeFiles(ctx, {
+                await writeFiles(ctx, {
                     'tests/Rows.Tests/Rows.Tests.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${tfm()}</TargetFramework>\n    <OutputType>Exe</OutputType>\n    <ImplicitUsings>enable</ImplicitUsings>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="xunit.v3" Version="3.2.2" />\n    <Using Include="Xunit" />\n  </ItemGroup>\n</Project>\n`,
                     'tests/Rows.Tests/RowTests.cs': THEORIES,
                 });
@@ -265,7 +265,7 @@ export default {
                 const { win } = ctx;
                 const t = await testing(ctx);
                 await t.show();
-                writeFiles(ctx, { 'tests/Shop.Core.Tests/Broken.cs': 'namespace Shop.Core.Tests;\n\npublic class Broken { void M( { } }\n' });
+                await writeFiles(ctx, { 'tests/Shop.Core.Tests/Broken.cs': 'namespace Shop.Core.Tests;\n\npublic class Broken { void M( { } }\n' });
                 await ctx.L.runCommand(win, 'Test: Run All Tests');
                 const stateOf = () => t.rows.filter({ hasText: /^Shop\.Core\.Tests/ }).first().evaluate(e => ({ state: [...e.querySelectorAll('.codicon')].map(c => c.className).join(' ').match(/testing-(passed|failed|error|errored|queued|running|unset)-icon/)?.[1], text: e.innerText.replace(/\s+/g, ' ') }));
                 let now = {};
@@ -374,7 +374,7 @@ export default {
             run: async ctx => {
                 const t = await testing(ctx);
                 await t.show();
-                workspaceSettings(ctx, { 'shinobi.tests.discoverAfterBuild': true });
+                await workspaceSettings(ctx, { 'shinobi.tests.discoverAfterBuild': true });
                 await unbuild(ctx);
                 ctx.record('not-built-yet', await ctx.waitFor(async () => await t.notBuilt() === 3, 60), json(await t.rowTexts()));
                 await ctx.L.runCommand(ctx.win, 'View: Focus Active Editor Group').catch(() => {});
@@ -395,7 +395,7 @@ export default {
             run: async ctx => {
                 const t = await testing(ctx);
                 await t.show();
-                workspaceSettings(ctx, { 'shinobi.tests.discoverAfterBuild': false });
+                await workspaceSettings(ctx, { 'shinobi.tests.discoverAfterBuild': false });
                 await unbuild(ctx);
                 ctx.record('not-built-yet', await ctx.waitFor(async () => await t.notBuilt() === 3, 60), json(await t.rowTexts()));
                 await ctx.L.runCommand(ctx.win, 'View: Focus Active Editor Group').catch(() => {});

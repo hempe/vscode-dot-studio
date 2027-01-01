@@ -49,7 +49,7 @@ export default {
                 const { win, L } = ctx;
                 const started = ctx.at('started.json');
                 ctx.record('not-installed', !monoDebugFolder(ctx), monoDebugFolder(ctx));
-                writeFiles(ctx, { 'Legacy.App/Program.cs': PROGRAM(started) });
+                await writeFiles(ctx, { 'Legacy.App/Program.cs': PROGRAM(started) });
                 const restored = await runIn(ctx, 'dotnet', ['restore', 'NetFramework.slnx', '--disable-build-servers'], { seconds: 300 });
                 if (restored.code !== 0) ctx.note(`dotnet restore: ${restored.out.slice(-600)}`);
                 await startupLegacyApp(ctx);

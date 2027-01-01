@@ -276,7 +276,7 @@ export default {
                 await fresh(ctx);
                 const { win, L } = ctx;
                 // as `dotnet new console -o .` writes it, next to the solution
-                writeFiles(ctx, {
+                await writeFiles(ctx, {
                     'Side.csproj': `<Project Sdk="Microsoft.NET.Sdk">\n\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>${tfm()}</TargetFramework>\n  </PropertyGroup>\n\n</Project>\n`,
                     'Program.cs': 'Console.WriteLine("Hello, World!");\n',
                     'Lib/Lib.csproj': library(),
@@ -340,7 +340,7 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
-                writeFiles(ctx, {
+                await writeFiles(ctx, {
                     [APP]: appProject(), 'src/Core/Core.csproj': library(), 'src/MyCore/MyCore.csproj': library(),
                     'src/Core/CoreThing.cs': 'namespace Core;\n\npublic class CoreThing { }\n',
                     // folders the tree skips unless the project compiles files from them
@@ -518,7 +518,7 @@ export default {
                 const tree = await ctx.tree();
                 await L.expandPath(win, tree, ['Contoso', 'src', 'Shop.Core', 'Orders']);
                 await L.settle(win, tree);
-                writeFiles(ctx, { 'src/Added/Added.csproj': library(), 'src/Added/AddedThing.cs': 'namespace Added;\n\npublic class AddedThing { }\n' });
+                await writeFiles(ctx, { 'src/Added/Added.csproj': library(), 'src/Added/AddedThing.cs': 'namespace Added;\n\npublic class AddedThing { }\n' });
                 const added = await L.sh(ctx.ws, 'dotnet sln Contoso.slnx add --solution-folder src src/Added/Added.csproj');
                 ctx.record('sln-add-wrote-it', (await ctx.file('Contoso.slnx', /Added\.csproj/, 30)).ok, added);
                 ctx.record('tree-shows-new-project', await ctx.waitFor(async () => !!await L.rowInfo(tree, 'Added'), 30), json(await tree.locator('.tree-node').allTextContents()));
