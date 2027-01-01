@@ -20,7 +20,7 @@ All runs: Code - OSS 1.138, `muhammad-sammy.csharp` 11.10.5, our extension from 
 | Run | netcoredbg | SharpDbg | clrdbg (patched, see Integration) |
 |---|---|---|---|
 | Chain chapter 7 (F5 web with launch profile, Start New Instance, Attach to Process, startup profiles, Exception Settings window; 150 assertions) | 139 passed, 0 failed | 133 passed, 3 failed: 7.15 hang (`integratedTerminal`, fix 2), 7.32 a follow-on of it, 7.21 a toast in a capture. **With fixes 2+3: 140 passed, 1 failed** (7.72, an unrelated process of another agent in the Attach picker) | 139 passed, 0 failed |
-| Chain chapter 6 up to 6.29 (Debug Test: MTP from the gutter, VSTest theory, Solution Explorer Debug Tests on project, folder, file, solution) | 152 passed, 0 failed (401 s) | 149 passed, 3 failed (1,597 s): VSTest works; **MTP stops at the breakpoint, but after Continue the session never ends** (6.21, 6.27: tests passed, debugger still attached; 6.28 waited on it) | 152 passed, 0 failed (398 s) |
+| Chain chapter 6 up to 6.29 (Debug Test: MTP from the gutter, VSTest theory, Solution Explorer Debug Tests on project, folder, file, solution) | 152 passed, 0 failed (401 s) | 149 passed, 3 failed (1,597 s): VSTest works; **MTP stops at the breakpoint, but after Continue the session never ends** (6.21, 6.27; the `terminate` bug, fix 3). **With fixes 2+3: 152 passed, 0 failed (454 s)** | 152 passed, 0 failed (398 s) |
 | S-sharpdbg-probe (the #165 gaps in the editor) | 16 passed, 9 failed: no `[DebuggerDisplay]`/`[DebuggerTypeProxy]`, `text.Length`, `maybe.Value`, LINQ fail; hit count ignored | 23 passed, 2 failed (the tour's REPL read-out of `$"..."` and its logpoint typing) | 22 passed, 3 failed (same two + the LINQ read-out, which works over DAP) |
 | S-exceptions-netcoredbg (Exception Settings window, filters, conditions) | (its own lane) | EXC-S | EXC-C |
 | S-debug-console-open-vsx (where the console goes) | (its own lane) | CON-S | CON-C |
@@ -221,7 +221,7 @@ place that raises `OnTerminated`, never runs. `DebugAdapter.cs:849` `HandleTermi
 response is out (`DapRequestContext.OnResponseSent`). Test: `TerminateTests.Terminate_RunningDebuggee_SendsTerminatedEvent`.
 
 **Proof.** The new test: without the fix "Timed out waiting for TerminatedEvent", with it passes. Whole suite 163/166 (main's
-three local failures). DAP `terminate`: no → works (11-12 ms). Chain chapter 6 with the fixed build: CH6-FIX.
+three local failures). DAP `terminate`: no → works (11-12 ms). Chain chapter 6 up to 6.29 with the fixed build (fixes 2+3): 152 passed, 0 failed in 454 s (6.21 and 6.27 end after Continue), against 149/3 in 1,597 s without it.
 
 **Issue text (draft).**
 > **No `terminated` event after a `terminate` request: VS Code's Stop needs two clicks**
