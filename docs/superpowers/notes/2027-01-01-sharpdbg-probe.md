@@ -10,7 +10,12 @@ members, `Nullable<T>` members, `[DebuggerDisplay]`, `[DebuggerTypeProxy]`, lamb
 clean "all exceptions" stop list), keep what netcoredbg already does (breakpoints in `.cs`, `.cshtml` and `.razor`, stepping, conditional
 breakpoints, exception filters with conditions, exception message, Attach), and ran without a crash or hang here. The Open VSX C#
 extension already starts another adapter when a `coreclr` configuration has `pipeTransport.debuggerPath`: no debug type of our own is
-needed. **Recommendation: clrdbg** (details at the end).
+needed. **Recommendation: clrdbg** (details below).
+
+Four adapter bugs turned up and each has a fix with a test and a before/after proof (section "Upstream: issue + PR"): clrdbg reads the
+C# extension's `pipeTransport` as its own relay mode (F5 hangs; one line), and SharpDbg hangs a program started in VS Code's terminal,
+sends no `terminated` after `terminate` (Stop needs two clicks, an MTP Debug Test never ends) and hides that its exception filters take
+conditions. With clrdbg's one-line fix our chain's debug chapters pass as with netcoredbg; with SharpDbg's fixes they do too.
 
 ## In VS Code, in short
 
@@ -22,30 +27,10 @@ All runs: Code - OSS 1.138, `muhammad-sammy.csharp` 11.10.5, our extension from 
 | Chain chapter 7 (F5 web with launch profile, Start New Instance, Attach to Process, startup profiles, Exception Settings window; 150 assertions) | 139 passed, 0 failed | 133 passed, 3 failed: 7.15 hang (`integratedTerminal`, fix 2), 7.32 a follow-on of it, 7.21 a toast in a capture. **With fixes 2+3: 140 passed, 1 failed** (7.72, an unrelated process of another agent in the Attach picker) | 139 passed, 0 failed |
 | Chain chapter 6 up to 6.29 (Debug Test: MTP from the gutter, VSTest theory, Solution Explorer Debug Tests on project, folder, file, solution) | 152 passed, 0 failed (401 s) | 149 passed, 3 failed (1,597 s): VSTest works; **MTP stops at the breakpoint, but after Continue the session never ends** (6.21, 6.27; the `terminate` bug, fix 3). **With fixes 2+3: 152 passed, 0 failed (454 s)** | 152 passed, 0 failed (398 s) |
 | S-sharpdbg-probe (the #165 gaps in the editor) | 16 passed, 9 failed: no `[DebuggerDisplay]`/`[DebuggerTypeProxy]`, `text.Length`, `maybe.Value`, LINQ fail; hit count ignored | 23 passed, 2 failed (the tour's REPL read-out of `$"..."` and its logpoint typing) | 22 passed, 3 failed (same two + the LINQ read-out, which works over DAP) |
-| S-exceptions-netcoredbg (Exception Settings window, filters, conditions) | (its own lane) | EXC-S | EXC-C |
+| S-exceptions-netcoredbg (Exception Settings window, filters, conditions; its netcoredbg expectations kept, labels adapted) | (its own lane) | fixed build (2+3+4): 51 passed, 4 failed, all expected differences: User-Unhandled is on by default (2 in .2, 1 in .10: the tour expects netcoredbg's off) and Edit Condition... is offered (.10, fix 4 working) | 51 passed, 4 failed, the same four (clrdbg also defaults User-Unhandled on and offers Edit Condition...) |
 | S-debug-console-open-vsx (where the console goes) | (its own lane) | CON-S | CON-C |
 | Unpatched clrdbg 18.3.0 | | | **F5 never stops** (S-sharpdbg-probe: 3 passed, 28 failed): it reads the C# extension's `pipeTransport` as its own relay mode |
 
-
-## How it was run
-
-- **Adapters, built from source** with the local SDK 11.0.101 in an isolated HOME/NuGet folder (sources read first: no build-time
-  scripts besides clrdbg's version check; packages from nuget.org only):
-  - SharpDbg `c4a7c53` (2026-12-16; NuGet tool 0.1.22), `dotnet SharpDbg.Cli.dll --interpreter=vscode`, framework-dependent **net11.0**.
-  - clrdbg `546ecd1` (2026-12-29; release 18.3.0), `dotnet clrdbg.dll` (the "universal" build: framework-dependent net10.0,
-    `rollForward: major`); the release also has self-contained builds per platform (`clrdbg`, no argument).
-  - netcoredbg 3.2.0-1 (the build `muhammad-sammy.csharp` 11.10.5 ships), `netcoredbg --interpreter=vscode`.
-- **DAP checklist without an editor:** `scripts/probes/sharpdbg/check.mjs <adapter> <tfm>` drives each adapter over stdin/stdout the
-  way VS Code does (same request shapes: `hitCondition` as typed, `logMessage`, `filterOptions` with conditions, Run to Cursor as VS
-  Code's workbench does it: a temporary line breakpoint + continue). Apps: `scripts/probes/sharpdbg/Probe` (a console app with
-  markers), the Contoso sample's Shop.Web (Razor Pages, `Pages/Index.cshtml`), a `dotnet new blazor --interactivity Server` app
-  (`Components/Pages/Weather.razor`); each built for **net10.0 and net11.0**.
-- **In VS Code** (Code - OSS 1.138 + `muhammad-sammy.csharp` 11.10.5, the chain on `:85`): the adapter swapped through the probe
-  setting `shinobi.probe.debugAdapter` (see "Integration"), `PW_DEBUG_ADAPTER` for the chain runs.
-- **net11.0 note:** on this machine the distro's source-built .NET 11 runtime can't be debugged by netcoredbg or SharpDbg (the app runs,
-  `configurationDone` never leads to a stop). With Microsoft's .NET 11.0.1 runtime (dotnet-install into the work folder,
-  `DEBUGGEE_DOTNET`) all three debug net11.0 apps. That is a local gap (like #132), not an adapter finding; the net11.0 rows below are
-  with Microsoft's runtime.
 
 ## Feature table
 
@@ -90,6 +75,96 @@ clrdbg = `546ecd1` (+ the one-line `pipeTransport` patch for the VS Code runs, s
 | Adapter memory at the first stop | 42-48 MB | 82-93 MB | 77-90 MB | |
 | Stability | works | works | works | 30 sessions each (start/step/breakpoint kinds) + the full list on two frameworks: no crash, no hang, no app left behind |
 
+
+## Integration route
+
+**Least effort: the Open VSX C# extension's `pipeTransport`.** Its debug adapter factory (dist/extension.js) does, for a `coreclr`
+session:
+
+```js
+typeof pipeTransport == "object"
+  ? (debuggerPath = pipeTransport.debuggerPath ?? <its netcoredbg>, debuggerArgs = pipeTransport.debuggerArgs ?? ["--interpreter=vscode", "--"], ...pipeProgram/pipeArgs)
+  : <its netcoredbg> --interpreter=vscode
+```
+
+So a `coreclr` configuration with
+`"pipeTransport": { "debuggerPath": "/path/dotnet", "debuggerArgs": ["/path/clrdbg.dll"] }` (no `pipeProgram`) starts that adapter
+locally over stdin/stdout. A user can do this in launch.json today, by hand; our extension can add it to every `coreclr` start:
+`src/services/debug/ownDebugger/pipeTransportProbe.ts` on the probe branch (a `resolveDebugConfiguration` provider, 35 lines) adds it
+when the undeclared user setting `shinobi.probe.debugAdapter` is a command line and the Open VSX extension is the `coreclr` debugger.
+The type stays `coreclr`, so F5 / the Solution Explorer's starts, launch profiles, Attach to Process and Debug Test (VSTest and MTP)
+go through the C# extension exactly as before; only the adapter process differs.
+
+Side effects of `pipeTransport` in that extension (all handled or harmless):
+- it no longer defaults `cwd` (the provider sets it);
+- an attach without `processId` would list a *remote* machine's processes (the provider leaves those alone; our Attach to Process
+  always passes `processId`);
+- its dev-cert check is skipped (ours runs anyway, `DevCertDebugConfigurationProvider`);
+- the `pipeTransport` object is passed on to the adapter in `launch`/`attach`; SharpDbg and clrdbg ignore it.
+
+Not for Microsoft's C# extension: there `pipeTransport` means "vsdbg on a remote machine"; the provider only acts when the Open VSX
+extension provides `coreclr` (`debuggerIsNetcoredbg()`), so vsdbg users are never switched.
+
+**Alternative: our own debug type** (the 2026-12-19 probe, `probe/own-debugger`: `shinobi-dotnet`, a `coreclr` redirect, a DAP proxy).
+Needed only if we want debugging with *no* C# extension at all or a DAP proxy of our own (message patches); more code (M), and it
+races the C# extension for `coreclr`. Not needed for this question.
+
+## What it would take to ship (clrdbg)
+
+| Part | Size |
+|---|---|
+| **The switch.** A setting (e.g. `shinobi.debug.engine`: `auto` / `netcoredbg` / `clrdbg`), only where the Open VSX C# extension provides `coreclr`; `auto` = clrdbg. The probe's `PipeTransportProbe` (35 lines) becomes the product: it adds `pipeTransport { debuggerPath, debuggerArgs }` to every `coreclr` start; vsdbg users are never touched. Docs (run-and-debug.md, settings.md), all languages, unit tests | S |
+| **clrdbg and `pipeTransport`.** clrdbg reads `pipeTransport` in the launch/attach arguments as its own relay mode (`PipeTransportDebugAgent`) and F5 hangs (seen in VS Code: no stop in 180 s; DAP: no stop). One line each in `LaunchConfiguration.cs`/`AttachConfiguration.cs` (`PipeTransport?.Program != null`; upstream fix 1 below, with tests) fixes it. Either upstream (clrdbg merges outside PRs: nevse's four) or we ship a patched build, or a 50-line stdio proxy of ours as `debuggerPath` that drops the field. SharpDbg and netcoredbg ignore the field | S (upstream) / S-M (proxy) |
+| **Getting the adapter.** Download on first use into the extension's global storage: clrdbg's GitHub release zips carry SHA-256 digests (18.3.0: linux-x64/arm64, osx-x64/arm64, win-x64/arm64, 40-43 MB each self-contained; `universal` 6 MB needs a .NET 10+ runtime, `rollForward: major`). Pin version + digest per platform (we have the code for netcoredbg's download, `globalStorage/.../netcoredbg/3.1.2-1054`). Universal when `dotnet --list-runtimes` has 10+, else the self-contained zip. Progress, offline message, fallback to netcoredbg when the download fails | M |
+| **Our netcoredbg special cases** become per adapter: `debuggerIsNetcoredbg()` (Ctrl+F5 redirect, launch profile application, Blazor WASM), the Exception Settings store (`'netcoredbg'` is anything without `supportsExceptionOptions`: with SharpDbg/clrdbg the note says netcoredbg, and the window assumes User-Unhandled off while both default it on, so "every type continuing when user-unhandled" still stopped at the first user-unhandled throw in S-exceptions-netcoredbg.2; read the filters' `default` from `initialize` instead), the #192 executable check | S |
+| **Checks.** The existing debug chain parts run with `PW_DEBUG_ADAPTER` already (chapter 7, 6c, S-exceptions-*, S-debug-console-open-vsx); an `open-vsx-clrdbg` lane on Linux and Windows; S-sharpdbg-probe as the gap tour (its logpoint step does not get the message typed into VS Code's box yet, and its Debug Console read-outs of `$"..."` and LINQ come back empty: tour work, the DAP checklist shows both work) | M |
+| **THIRD-PARTY-NOTICES**: clrdbg (MIT), SharpDbg (MIT, clrdbg's base), Roslyn (MIT), dbgshim/ClrMD bits (MIT), NLog (BSD-3), the .NET runtime in the self-contained zips (MIT) | S |
+| Windows and macOS runs (none here) | M |
+
+Total: **M** (about a week with the checks on two systems), if the clrdbg fix goes upstream. Hot Reload / Edit and Continue with the
+debugger attached is not part of it (no open adapter applies deltas over DAP; SharpDbg #10 open).
+
+## Risks
+
+- **One maintainer each.** clrdbg: Nikita Romanov (JaneySprings, DotRush's author), 88 commits, 4 stars, releases 18.0 → 18.3 in
+  ten weeks; it is DotRush's debugger, so it is used in VS Code-like editors every day. SharpDbg: Matt Parker, 1,028 commits (131 since
+  November), 374 stars, no binary releases (NuGet tool only). Both MIT, both merge outside PRs. If clrdbg stalls, SharpDbg is the
+  same engine family and drops in through the same setting.
+- **SharpDbg as it is today** hangs `integratedTerminal` starts in VS Code and needs two Stops (fixes 2 and 3 below; our default
+  `shinobi.debug.console` is `integratedTerminal`).
+- **clrdbg's relay mode** collides with the C# extension's `pipeTransport` (above): the route depends on that one-line fix or a proxy.
+- **SharpDbg needs .NET 11** (framework-dependent net11.0); most of our users have 8/10. A self-contained build works (built here:
+  99 MB unpacked, 43 MB zipped, linux-x64) but then we build, sign and host the binaries per platform ourselves.
+- **Breakpoints report "not verified" at first** in all three (pending until the module loads); VS Code shows them hollow until the
+  `breakpoint` event. Not a change for users (netcoredbg does the same).
+- **Adapter bugs become our reports.** SharpDbg's open issues (shared code in clrdbg): a breakpoint on a statement with a lambda stops in
+  the lambda once per element (#76), stepIn enters `[DebuggerStepThrough]`/`[DebuggerHidden]` (#52), user-unhandled misses a catch in
+  `[DebuggerNonUserCode]` user code (#49), symlinked source paths don't bind (#77, macOS `/var`).
+- **Size.** 6 MB (universal) or ~40 MB (self-contained) per platform, downloaded, vs netcoredbg's 3.4 MB already inside the C# extension.
+- **Framework code**: none of the three steps into framework/decompiled sources like vsdbg (SharpDbg decompiles only through a custom
+  request). Unchanged from today.
+- Not verified: Windows, macOS, Microsoft's VS Code with the Open VSX extension, Blazor WebAssembly (browser side is VS Code's JS
+  debugger, unaffected), Aspire, .NET Framework (none of the three).
+
+## Recommendation
+
+**Ship clrdbg as the debugger for Open VSX C# extension users (2.1), through `pipeTransport`, with netcoredbg as the fallback and a
+setting to choose.** It closes every adapter gap of #165 (hit counts, logpoints, string and `Nullable<T>` members, `[DebuggerDisplay]`,
+`[DebuggerTypeProxy]`, LINQ in Watch, Set Next Statement, exception conditions with Edit Condition..., `integratedTerminal`), it has
+release binaries for six platforms with SHA-256 digests (no .NET 11 needed), it announces `supportsCondition` on the exception filters, and it is
+the one debugger of the three that VSCodium users already run daily (DotRush). #165's DAP-layer emulation (SharpLsp's TypeScript)
+is then not needed; drop it from the plan.
+
+First steps, in order:
+1. Propose the one-line `pipeTransport` fix to clrdbg (after 2.0 ships, per AGENTS.md; draft: "ignore `pipeTransport` without
+   `pipeProgram`: the Open VSX C# extension passes `{ debuggerPath, debuggerArgs }` when it starts another adapter"). Until then, a
+   proxy or a patched build.
+2. The setting + `PipeTransportProbe` as product code, the download, the per-adapter special cases; the debug chain lanes with clrdbg.
+3. Keep SharpDbg as the second choice (same engine, faster-moving upstream; needs .NET 11 or our own self-contained builds) and
+   offer it fixes 2-4 below: with them it passes our debug chapters too.
+
+Not recommended: our own debug type (`shinobi-dotnet`, the 2026-12-19 probe) for this. It is only worth it to debug with **no** C#
+extension installed, and it races the C# extension for `coreclr`.
 
 ## Upstream: issue + PR
 
@@ -153,20 +228,25 @@ with our default `integratedTerminal`) hung.
 already started the program with `DOTNET_DefaultDiagnosticPortSuspend=1` (`:324`); `ManagedDebugger_RequestHandlers.cs:183-185`
 needs that id for `StartAttach` and `DiagnosticClientResumeRuntime`.
 
-**Fix.** Branch `fix/runinterminal-without-process-id` (commit `d3ef7b8`, patch
+**Fix.** Branch `fix/runinterminal-without-process-id` (commit `b9b6e15`, patch
 `upstream/sharpdbg/0001-Find-the-runInTerminal-debuggee-by-a-startup-diagnos.patch`): a new `StartupDiagnosticPort`
 (`src/SharpDbg.Infrastructure/StartupDiagnosticPort.cs`, a `ReversedDiagnosticsServer` on a socket/pipe of its own; the
 `Microsoft.Diagnostics.NETCore.Client` internals it needs are publicized, as SharpDbg already does for Roslyn). The program gets
 `DOTNET_DiagnosticPorts=<port>,connect,suspend` instead of `DOTNET_DefaultDiagnosticPortSuspend=1`; its runtime connects as it
 starts and reports its process id; SharpDbg attaches to that process and resumes it over the same connection. A reported
-`processId` that differs is logged. Test: `LaunchTests.IntegratedTerminal_ClientReportsOnlyTheShellProcessId_StopsAtEntry`, with a
-test client (`Helpers/VsCodeTerminal.cs`) that answers `runInTerminal` like VS Code; `DebugProtocolHost` takes an optional
-reverse-request handler.
+`processId` that differs is logged. It also no longer waits for the `runInTerminal` response before the runtime connects: VS Code
+answers an external terminal's request only when the terminal program ends (Linux, an xterm-like terminal runs as long as the program),
+so waiting first deadlocked `externalTerminal` (seen in the chain's S-debug-console-open-vsx.3: the app never started its work, no
+timeout). Tests: `LaunchTests.IntegratedTerminal_ClientReportsOnlyTheShellProcessId_StopsAtEntry` and
+`LaunchTests.ExternalTerminal_ClientAnswersWhenTheTerminalCloses_StopsAtEntry`, with a test client (`Helpers/VsCodeTerminal.cs`) that
+answers `runInTerminal` like VS Code (shell id only; for the external case only after the shell ended); `DebugProtocolHost` takes an
+optional reverse-request handler.
 
-**Proof.** LaunchTests: without the fix 4 passed, 1 failed (the new test: "RunInTerminalRequest did not return a process ID");
-with it 5/5. Whole suite: 163/166 with the fix, 162/165 on `main`; the same three fail on `main` here (local, unrelated:
-`EvaluationWaitsOnAnotherThread`, `AllExceptionsWithJmcDisabled_BreaksWhenHandledInExternalCode`,
-`StepIntoModuleWithoutSymbols_Decompiles`). DAP `console-vscode`: no → works. Chain chapter 7 with the fixed build (fixes 2+3): 7.15 passed (stopped in `Quote.For`, inline values), 140 passed, 1 failed (7.72: another agent's `dotnet` process on this machine showed in the Attach picker, not the adapter); 7.32 and 7.21 passed too.
+**Proof.** LaunchTests on `main` with the two new tests: the integrated one fails ("RunInTerminalRequest did not return a process
+ID"), the external one never finishes (killed after 400 s; its program sat suspended under the shell); with the fix 6/6. Whole
+suite with all three SharpDbg fixes (`probe/both-fixes`, `db93ccc`): 167/169; `main`: 162/165. The failures are local and the same
+on `main` (`AllExceptionsWithJmcDisabled_BreaksWhenHandledInExternalCode`, `StepIntoModuleWithoutSymbols_Decompiles`, and on some
+runs `EvaluationWaitsOnAnotherThread_IsRejectedWithoutTimingOut`, upstream's #78). DAP `console-vscode`: no → works. Chain chapter 7 with the fixed build (fixes 2+3): 7.15 passed (stopped in `Quote.For`, inline values), 140 passed, 1 failed (7.72: another agent's `dotnet` process on this machine showed in the Attach picker, not the adapter); 7.32 and 7.21 passed too.
 (Tests run on Microsoft's .NET 11.0.1 runtime: the distro's source-built runtime 11 can't be debugged here.)
 
 **Issue text (draft).**
@@ -187,10 +267,12 @@ with it 5/5. Whole suite: 163/166 with the fix, 162/165 on `main`; the same thre
 > Instead of relying on the process id in the `runInTerminal` response, SharpDbg listens on a diagnostic port of its own
 > (`ReversedDiagnosticsServer`) and passes it to the program (`DOTNET_DiagnosticPorts=<port>,connect,suspend`). The runtime
 > connects at startup and identifies itself; SharpDbg attaches (dbgshim startup registration, as before) and resumes it over that
-> connection. Works with VS Code (no `processId`), with clients that send one, and for `externalTerminal`. Windows uses a named
+> connection. It does not wait for the `runInTerminal` response first (VS Code answers an external terminal's request only when
+> that terminal closes). Works with VS Code (no `processId`), with clients that send one, and for `externalTerminal`. Windows uses a named
 > pipe, elsewhere a socket in the temp folder (short name: macOS limits socket paths to 104 bytes).
-> New test `IntegratedTerminal_ClientReportsOnlyTheShellProcessId_StopsAtEntry` with a VS Code-like test client; the rest of the
-> suite is unchanged (the three failures seen locally fail on `main` too).
+> New tests `IntegratedTerminal_ClientReportsOnlyTheShellProcessId_StopsAtEntry` and
+> `ExternalTerminal_ClientAnswersWhenTheTerminalCloses_StopsAtEntry` with a VS Code-like test client; the rest of the suite is
+> unchanged (the failures seen locally fail on `main` too).
 > Not covered: Windows and macOS runs (Linux x64 only here).
 
 ### 3. SharpDbg: no `terminated` after `terminate` (Debug Test of an MTP project never ends; Stop needs two clicks)
@@ -270,91 +352,25 @@ failure). DAP `caps`: `all(cond)`, `user-unhandled(cond)`. Chain S-exceptions-ne
 - clrdbg refuses Set Value on strings ("Setting values of type 'STRING' is not supported"); SharpDbg and netcoredbg can. A missing
   feature, not filed as a bug here.
 - All three ignore `noDebug` (Ctrl+F5 attaches anyway); our `dotnet-run` adapter handles Ctrl+F5 before them, so no user sees it.
-- SharpDbg has `user-unhandled` on by default (`Default = true`, like vsdbg), clrdbg and netcoredbg off.
+- SharpDbg and clrdbg have `user-unhandled` on by default (`Default = true`, like vsdbg); netcoredbg off.
 
-## Integration route
+## How it was run
 
-**Least effort: the Open VSX C# extension's `pipeTransport`.** Its debug adapter factory (dist/extension.js) does, for a `coreclr`
-session:
+- **Adapters, built from source** with the local SDK 11.0.101 in an isolated HOME/NuGet folder (sources read first: no build-time
+  scripts besides clrdbg's version check; packages from nuget.org only):
+  - SharpDbg `c4a7c53` (2026-12-16; NuGet tool 0.1.22), `dotnet SharpDbg.Cli.dll --interpreter=vscode`, framework-dependent **net11.0**.
+  - clrdbg `546ecd1` (2026-12-29; release 18.3.0), `dotnet clrdbg.dll` (the "universal" build: framework-dependent net10.0,
+    `rollForward: major`); the release also has self-contained builds per platform (`clrdbg`, no argument).
+  - netcoredbg 3.2.0-1 (the build `muhammad-sammy.csharp` 11.10.5 ships), `netcoredbg --interpreter=vscode`.
+- **DAP checklist without an editor:** `scripts/probes/sharpdbg/check.mjs <adapter> <tfm>` drives each adapter over stdin/stdout the
+  way VS Code does (same request shapes: `hitCondition` as typed, `logMessage`, `filterOptions` with conditions, Run to Cursor as VS
+  Code's workbench does it: a temporary line breakpoint + continue). Apps: `scripts/probes/sharpdbg/Probe` (a console app with
+  markers), the Contoso sample's Shop.Web (Razor Pages, `Pages/Index.cshtml`), a `dotnet new blazor --interactivity Server` app
+  (`Components/Pages/Weather.razor`); each built for **net10.0 and net11.0**.
+- **In VS Code** (Code - OSS 1.138 + `muhammad-sammy.csharp` 11.10.5, the chain on `:85`): the adapter swapped through the probe
+  setting `shinobi.probe.debugAdapter` (see "Integration"), `PW_DEBUG_ADAPTER` for the chain runs.
+- **net11.0 note:** on this machine the distro's source-built .NET 11 runtime can't be debugged by netcoredbg or SharpDbg (the app runs,
+  `configurationDone` never leads to a stop). With Microsoft's .NET 11.0.1 runtime (dotnet-install into the work folder,
+  `DEBUGGEE_DOTNET`) all three debug net11.0 apps. That is a local gap (like #132), not an adapter finding; the net11.0 rows below are
+  with Microsoft's runtime.
 
-```js
-typeof pipeTransport == "object"
-  ? (debuggerPath = pipeTransport.debuggerPath ?? <its netcoredbg>, debuggerArgs = pipeTransport.debuggerArgs ?? ["--interpreter=vscode", "--"], ...pipeProgram/pipeArgs)
-  : <its netcoredbg> --interpreter=vscode
-```
-
-So a `coreclr` configuration with
-`"pipeTransport": { "debuggerPath": "/path/dotnet", "debuggerArgs": ["/path/clrdbg.dll"] }` (no `pipeProgram`) starts that adapter
-locally over stdin/stdout. A user can do this in launch.json today, by hand; our extension can add it to every `coreclr` start:
-`src/services/debug/ownDebugger/pipeTransportProbe.ts` on the probe branch (a `resolveDebugConfiguration` provider, 35 lines) adds it
-when the undeclared user setting `shinobi.probe.debugAdapter` is a command line and the Open VSX extension is the `coreclr` debugger.
-The type stays `coreclr`, so F5 / the Solution Explorer's starts, launch profiles, Attach to Process and Debug Test (VSTest and MTP)
-go through the C# extension exactly as before; only the adapter process differs.
-
-Side effects of `pipeTransport` in that extension (all handled or harmless):
-- it no longer defaults `cwd` (the provider sets it);
-- an attach without `processId` would list a *remote* machine's processes (the provider leaves those alone; our Attach to Process
-  always passes `processId`);
-- its dev-cert check is skipped (ours runs anyway, `DevCertDebugConfigurationProvider`);
-- the `pipeTransport` object is passed on to the adapter in `launch`/`attach`; SharpDbg and clrdbg ignore it.
-
-Not for Microsoft's C# extension: there `pipeTransport` means "vsdbg on a remote machine"; the provider only acts when the Open VSX
-extension provides `coreclr` (`debuggerIsNetcoredbg()`), so vsdbg users are never switched.
-
-**Alternative: our own debug type** (the 2026-12-19 probe, `probe/own-debugger`: `shinobi-dotnet`, a `coreclr` redirect, a DAP proxy).
-Needed only if we want debugging with *no* C# extension at all or a DAP proxy of our own (message patches); more code (M), and it
-races the C# extension for `coreclr`. Not needed for this question.
-
-## What it would take to ship (clrdbg)
-
-| Part | Size |
-|---|---|
-| **The switch.** A setting (e.g. `shinobi.debug.engine`: `auto` / `netcoredbg` / `clrdbg`), only where the Open VSX C# extension provides `coreclr`; `auto` = clrdbg. The probe's `PipeTransportProbe` (35 lines) becomes the product: it adds `pipeTransport { debuggerPath, debuggerArgs }` to every `coreclr` start; vsdbg users are never touched. Docs (run-and-debug.md, settings.md), all languages, unit tests | S |
-| **clrdbg and `pipeTransport`.** clrdbg reads `pipeTransport` in the launch/attach arguments as its own relay mode (`PipeTransportDebugAgent`) and F5 hangs (seen in VS Code: no stop in 180 s; DAP: no stop). One line each in `LaunchConfiguration.cs`/`AttachConfiguration.cs` (`PipeTransport?.Program != null`; `scripts/probes/sharpdbg/clrdbg-pipetransport.patch`) fixes it. Either upstream (clrdbg merges outside PRs: nevse's four) or we ship a patched build, or a 50-line stdio proxy of ours as `debuggerPath` that drops the field. SharpDbg and netcoredbg ignore the field | S (upstream) / S-M (proxy) |
-| **Getting the adapter.** Download on first use into the extension's global storage: clrdbg's GitHub release zips carry SHA-256 digests (18.3.0: linux-x64/arm64, osx-x64/arm64, win-x64/arm64, 40-43 MB each self-contained; `universal` 6 MB needs a .NET 10+ runtime, `rollForward: major`). Pin version + digest per platform (we have the code for netcoredbg's download, `globalStorage/.../netcoredbg/3.1.2-1054`). Universal when `dotnet --list-runtimes` has 10+, else the self-contained zip. Progress, offline message, fallback to netcoredbg when the download fails | M |
-| **Our netcoredbg special cases** become per adapter: `debuggerIsNetcoredbg()` (Ctrl+F5 redirect, launch profile application, Blazor WASM), the Exception Settings store (`'netcoredbg'` is anything without `supportsExceptionOptions`: with SharpDbg/clrdbg the note says netcoredbg), the #192 executable check | S |
-| **Checks.** The existing debug chain parts run with `PW_DEBUG_ADAPTER` already (chapter 7, 6c, S-exceptions-*, S-debug-console-open-vsx); an `open-vsx-clrdbg` lane on Linux and Windows; S-sharpdbg-probe as the gap tour (its steps 3 and 5 still need work, see below) | M |
-| **THIRD-PARTY-NOTICES**: clrdbg (MIT), SharpDbg (MIT, clrdbg's base), Roslyn (MIT), dbgshim/ClrMD bits (MIT), NLog (BSD-3), the .NET runtime in the self-contained zips (MIT) | S |
-| Windows and macOS runs (none here) | M |
-
-Total: **M** (about a week with the checks on two systems), if the clrdbg fix goes upstream. Hot Reload / Edit and Continue with the
-debugger attached is not part of it (no open adapter applies deltas over DAP; SharpDbg #10 open).
-
-## Risks
-
-- **One maintainer each.** clrdbg: Nikita Romanov (JaneySprings, DotRush's author), 88 commits, 4 stars, releases 18.0 → 18.3 in
-  ten weeks; it is DotRush's debugger, so it is used in VS Code-like editors every day. SharpDbg: Matt Parker, 1,028 commits (131 since
-  November), 374 stars, no binary releases (NuGet tool only). Both MIT, both merge outside PRs. If clrdbg stalls, SharpDbg is the
-  same engine family and drops in through the same setting.
-- **clrdbg's relay mode** collides with the C# extension's `pipeTransport` (above): the route depends on that one-line fix or a proxy.
-- **SharpDbg needs .NET 11** (framework-dependent net11.0); most of our users have 8/10. A self-contained build works (built here:
-  99 MB unpacked, 43 MB zipped, linux-x64) but then we build, sign and host the binaries per platform ourselves.
-- **Breakpoints report "not verified" at first** in all three (pending until the module loads); VS Code shows them hollow until the
-  `breakpoint` event. Not a change for users (netcoredbg does the same).
-- **Adapter bugs become our reports.** SharpDbg's open issues (shared code in clrdbg): a breakpoint on a statement with a lambda stops in
-  the lambda once per element (#76), stepIn enters `[DebuggerStepThrough]`/`[DebuggerHidden]` (#52), user-unhandled misses a catch in
-  `[DebuggerNonUserCode]` user code (#49), symlinked source paths don't bind (#77, macOS `/var`).
-- **Size.** 6 MB (universal) or ~40 MB (self-contained) per platform, downloaded, vs netcoredbg's 3.4 MB already inside the C# extension.
-- **Framework code**: none of the three steps into framework/decompiled sources like vsdbg (SharpDbg decompiles only through a custom
-  request). Unchanged from today.
-- Not verified: Windows, macOS, Microsoft's VS Code with the Open VSX extension, Blazor WebAssembly (browser side is VS Code's JS
-  debugger, unaffected), Aspire, .NET Framework (none of the three).
-
-## Recommendation
-
-**Ship clrdbg as the debugger for Open VSX C# extension users (2.1), through `pipeTransport`, with netcoredbg as the fallback and a
-setting to choose.** It closes every adapter gap of #165 (hit counts, logpoints, string and `Nullable<T>` members, `[DebuggerDisplay]`,
-`[DebuggerTypeProxy]`, LINQ in Watch, Set Next Statement, exception conditions with Edit Condition..., `integratedTerminal`), it has
-release binaries for six platforms with SHA-256 digests (no .NET 11 needed), it announces `supportsCondition` on the exception filters, and it is
-the one debugger of the three that VSCodium users already run daily (DotRush). #165's DAP-layer emulation (SharpLsp's TypeScript)
-is then not needed; drop it from the plan.
-
-First steps, in order:
-1. Propose the one-line `pipeTransport` fix to clrdbg (after 2.0 ships, per AGENTS.md; draft: "ignore `pipeTransport` without
-   `pipeProgram`: the Open VSX C# extension passes `{ debuggerPath, debuggerArgs }` when it starts another adapter"). Until then, a
-   proxy or a patched build.
-2. The setting + `PipeTransportProbe` as product code, the download, the per-adapter special cases; the debug chain lanes with clrdbg.
-3. Keep SharpDbg as the second choice (same engine, faster-moving upstream; needs .NET 11 or our own self-contained builds).
-
-Not recommended: our own debug type (`shinobi-dotnet`, the 2026-12-19 probe) for this. It is only worth it to debug with **no** C#
-extension installed, and it races the C# extension for `coreclr`.

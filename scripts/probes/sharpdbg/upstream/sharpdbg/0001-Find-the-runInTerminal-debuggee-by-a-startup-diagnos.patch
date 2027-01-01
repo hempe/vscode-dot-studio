@@ -1,4 +1,4 @@
-From d3ef7b86b0edde10422f01270c2826c0e9bb926e Mon Sep 17 00:00:00 2001
+From b9b6e151fa053329533dd2ecd21d7641416b3e4b Mon Sep 17 00:00:00 2001
 From: probe <probe@localhost>
 Date: Fri, 1 Jan 2027 19:40:42 +0100
 Subject: [PATCH] Find the runInTerminal debuggee by a startup diagnostic port,
@@ -16,15 +16,15 @@ VS Code.
 ---
  src/SharpDbg.Application/DebugAdapter.cs      | 13 ++--
  .../Debugger/ManagedDebugger.cs               |  3 +-
- .../ManagedDebugger_RequestHandlers.cs        | 16 ++++-
+ .../ManagedDebugger_RequestHandlers.cs        | 20 +++++-
  .../SharpDbg.Infrastructure.csproj            |  1 +
  .../StartupDiagnosticPort.cs                  | 66 +++++++++++++++++++
  .../Helpers/DebugAdapterProcessHelper.cs      |  8 +--
  .../Helpers/DebugProtocolHost.cs              |  5 +-
- .../Helpers/VsCodeTerminal.cs                 | 48 ++++++++++++++
- tests/SharpDbg.Cli.Tests/LaunchTests.cs       | 21 ++++++
+ .../Helpers/VsCodeTerminal.cs                 | 57 ++++++++++++++++
+ tests/SharpDbg.Cli.Tests/LaunchTests.cs       | 43 ++++++++++++
  tests/SharpDbg.Cli.Tests/TestHelper.cs        |  8 +--
- 10 files changed, 167 insertions(+), 22 deletions(-)
+ 10 files changed, 202 insertions(+), 22 deletions(-)
  create mode 100644 src/SharpDbg.Infrastructure/StartupDiagnosticPort.cs
  create mode 100644 tests/SharpDbg.Cli.Tests/Helpers/VsCodeTerminal.cs
 
@@ -74,7 +74,7 @@ index 73d4a79..f57da20 100644
  	public EvalStatus EvalStatus { get; }
  
 diff --git a/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs b/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs
-index ae3268a..a0110d1 100644
+index ae3268a..68eb3e4 100644
 --- a/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs
 +++ b/src/SharpDbg.Infrastructure/Debugger/ManagedDebugger_RequestHandlers.cs
 @@ -172,6 +172,8 @@ public partial class ManagedDebugger
@@ -86,7 +86,7 @@ index ae3268a..a0110d1 100644
  	public async Task ConfigurationDone()
  	{
  		//System.Diagnostics.Debugger.Launch();
-@@ -180,10 +182,18 @@ public partial class ManagedDebugger
+@@ -180,10 +182,22 @@ public partial class ManagedDebugger
  		switch (_session)
  		{
  			case SessionState.LaunchRequested { LaunchInfo: { LaunchRequestConsoleType: LaunchRequestConsoleType.ExternalTerminal or LaunchRequestConsoleType.IntegratedTerminal } launchInfo }:
@@ -98,9 +98,13 @@ index ae3268a..a0110d1 100644
 +				// terminal's shell and holds it before any user code runs, whatever process id the client reports
 +				await using var startupPort = StartupDiagnosticPort.Create();
 +				startupPort.AddTo(launchInfo.Env);
-+				var reportedProcessId = await Task.Run(() => SendRunInTerminalRequest.Invoke(launchInfo)); // get off the dispatcher thread
-+				var runtime = await startupPort.WaitForRuntime(TerminalStartupTimeout);
-+				if (reportedProcessId is { } reported && reported != runtime.ProcessId) _logger?.Invoke($"The client reported process {reported}, the runtime that connected is process {runtime.ProcessId}");
++				var response = Task.Run(() => SendRunInTerminalRequest.Invoke(launchInfo)); // get off the dispatcher thread
++				var connection = startupPort.WaitForRuntime(TerminalStartupTimeout);
++				// Don't wait for the response first: VS Code answers an external terminal's runInTerminal only once the terminal program has
++				// ended (Linux: an xterm-like terminal runs until the program ends), and the program waits for us. A failed request throws here
++				if (await Task.WhenAny(response, connection) == response) await response;
++				var runtime = await connection;
++				if (response is { IsCompletedSuccessfully: true, Result: { } reported } && reported != runtime.ProcessId) _logger?.Invoke($"The client reported process {reported}, the runtime that connected is process {runtime.ProcessId}");
 +				StartAttach(runtime.ProcessId);
 +				runtime.ResumeRuntime();
  				break;
@@ -248,10 +252,10 @@ index c938f5d..cab64d6 100644
  		RecordEvents<InitializedEvent>();
 diff --git a/tests/SharpDbg.Cli.Tests/Helpers/VsCodeTerminal.cs b/tests/SharpDbg.Cli.Tests/Helpers/VsCodeTerminal.cs
 new file mode 100644
-index 0000000..fbe0d77
+index 0000000..b38eaef
 --- /dev/null
 +++ b/tests/SharpDbg.Cli.Tests/Helpers/VsCodeTerminal.cs
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,57 @@
 +using System.Diagnostics;
 +using SharpDbg.DapProtocol;
 +
@@ -260,14 +264,23 @@ index 0000000..fbe0d77
 +/// <summary>
 +/// Answers runInTerminal as VS Code does: it runs the command in a terminal's shell and reports only that shell's process id
 +/// (https://github.com/microsoft/vscode/issues/61640). The program is a child of the shell, so the reported id is not the debuggee's.
++/// With <paramref name="answerWhenTheTerminalCloses"/> it answers only once the shell has ended, as VS Code does for an external terminal on
++/// Linux (it waits for the terminal program to exit).
 +/// </summary>
-+public sealed class VsCodeTerminal : IDapRequestHandler, IDisposable
++public sealed class VsCodeTerminal(bool answerWhenTheTerminalCloses = false) : IDapRequestHandler, IDisposable
 +{
 +	private readonly List<Process> _shells = [];
 +
 +	public ValueTask<DapResponse> HandleRequestAsync(IDapRequest request, DapRequestContext context)
 +	{
 +		if (request is not RunInTerminalArguments arguments) return DapResponse.NotSupported(request);
++		var process = Start(arguments);
++		if (answerWhenTheTerminalCloses is false) return ValueTask.FromResult(DapResponse.Success(new RunInTerminalResponse { ShellProcessId = process.Id }));
++		return new ValueTask<DapResponse>(process.WaitForExitAsync().ContinueWith(_ => DapResponse.Success(new RunInTerminalResponse())));
++	}
++
++	private Process Start(RunInTerminalArguments arguments)
++	{
 +		var command = string.Join(' ', arguments.Args.Select(Quote));
 +		var shell = new ProcessStartInfo(OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/sh")
 +		{
@@ -286,7 +299,7 @@ index 0000000..fbe0d77
 +		process.BeginOutputReadLine();
 +		process.BeginErrorReadLine();
 +		_shells.Add(process);
-+		return ValueTask.FromResult(DapResponse.Success(new RunInTerminalResponse { ShellProcessId = process.Id }));
++		return process;
 +	}
 +
 +	private static string Quote(string argument) => OperatingSystem.IsWindows() ? $"\"{argument}\"" : $"'{argument.Replace("'", "'\\''")}'";
@@ -301,10 +314,10 @@ index 0000000..fbe0d77
 +	}
 +}
 diff --git a/tests/SharpDbg.Cli.Tests/LaunchTests.cs b/tests/SharpDbg.Cli.Tests/LaunchTests.cs
-index d6c0cac..3de1fab 100644
+index d6c0cac..133c7ed 100644
 --- a/tests/SharpDbg.Cli.Tests/LaunchTests.cs
 +++ b/tests/SharpDbg.Cli.Tests/LaunchTests.cs
-@@ -28,6 +28,27 @@ public class LaunchTests(ITestOutputHelper testOutputHelper)
+@@ -28,6 +28,49 @@ public class LaunchTests(ITestOutputHelper testOutputHelper)
  		topFrame.Source?.Path.Should().EndWith("Program.cs");
  	}
  
@@ -327,6 +340,28 @@ index d6c0cac..3de1fab 100644
 +		var stoppedEvent = await host.WaitForStoppedEvent();
 +		stoppedEvent.Reason.Should().Be(StoppedEvent.ReasonValue.Entry);
 +		host.GetTopStackFrame(stoppedEvent.ThreadId!.Value).Name.Should().Contain("Main");
++	}
++
++	// VS Code answers an external terminal's runInTerminal only when the terminal closes (Linux), which is after the program ended
++	[Fact]
++	public async Task ExternalTerminal_ClientAnswersWhenTheTerminalCloses_StopsAtEntry()
++	{
++		using var terminal = new VsCodeTerminal(answerWhenTheTerminalCloses: true);
++		var (host, adapter) = TestHelper.GetLaunchDebugProtocolHostInProc(testOutputHelper, terminal);
++		using var _ = adapter;
++		using var __ = host;
++		var program = Path.JoinFromGitRoot("artifacts", "bin", "DebuggableConsoleApp", "debug", "DebuggableConsoleApp.dll");
++
++		await host
++			.WithInitializeRequest()
++			.WithLaunchRequest(program, stopAtEntry: true, justMyCode: true, console: "externalTerminal")
++			.WaitForInitializedEvent();
++		// not the synchronous request: a debugger that waits for the runInTerminal response would never answer it
++		var configurationDone = host.Connection.SendRequestAsync(new ConfigurationDoneArguments());
++
++		var stoppedEvent = await host.WaitForStoppedEvent();
++		stoppedEvent.Reason.Should().Be(StoppedEvent.ReasonValue.Entry);
++		(await configurationDone).Should().NotBeOfType<DapError>();
 +	}
 +
  	[Fact]
