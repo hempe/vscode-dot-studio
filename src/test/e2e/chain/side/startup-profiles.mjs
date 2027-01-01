@@ -553,7 +553,12 @@ export default {
                 ctx.record('set-as-startup-project-on-shop', await s.waitFor(async () => !(await s.header()).includes(PROFILE), 20), await s.header());
                 ctx.record('launch-json-starts-shop-cli', await s.waitFor(async () => /Shop\.Cli\.dll/.test(s.launchJson()) && !/"compounds"[\s\S]*"Startup"/.test(s.launchJson()), 20), s.launchJson());
                 await s.selectProfile(new RegExp(`^${PROFILE}`));
-                ctx.record('the-profile-once-more', await s.waitFor(async () => (await s.header()).includes(PROFILE), 20), await s.header());
+                // the view title names the profile at once, launch.json gets its compound about 1.5 s later (the frameworks are looked up):
+                // deleted before that, the single Shop.Cli entry of Set as Startup Project still on disk passed the wait below, the compound
+                // came after it and the deletion's rewrite after Ctrl+F5 had started it ("Could not find launch configuration", S-startup-profiles.6,
+                // Linux CI on .NET 11)
+                const profileWritten = await s.waitFor(async () => (await s.header()).includes(PROFILE) && /"compounds"[\s\S]*"Startup"/.test(s.launchJson()), 20);
+                ctx.record('the-profile-once-more', profileWritten, `${await s.header()} ${s.launchJson().replace(/\s+/g, ' ').slice(0, 400)}`);
                 rmSync(join(ws.folder, 'Contoso.slnLaunch'));
                 ctx.record('the-slnlaunch-deleted-shop-cli-the', await s.waitFor(async () => /Shop\.Cli\.dll/.test(s.launchJson()) && !/"compounds"[\s\S]*"Startup"/.test(s.launchJson()), 30), s.launchJson());
                 ctx.record('and-the-view-title-has-no', await s.waitFor(async () => !(await s.header()).includes(PROFILE), 20), await s.header());
@@ -787,7 +792,9 @@ export default {
                 await s.selectProfile(new RegExp(`^${PROFILE}`));
                 await s.waitFor(async () => s.launchJson().includes('"hidden": true'), 20);
                 let after;
-                await s.waitFor(async () => (after = await s.runAndDebug()).selected === 'Startup', 20);
+                // Startup is selected before VS Code has read the rewritten launch.json (the 0.1.1 file had a Startup compound too): the
+                // entries are hidden once it has (Linux CI on .NET 11: still listed right after the selection)
+                await s.waitFor(async () => { after = await s.runAndDebug(); return after.selected === 'Startup' && !after.options.some(o => o.startsWith(`${PROFILE}:`)); }, 20);
                 ctx.record('selecting-the-profile-again-switches-the', after?.selected === 'Startup', JSON.stringify(after));
                 ctx.record('and-hides-shop-web', !after?.options.some(o => o.startsWith(`${PROFILE}:`)), JSON.stringify(after?.options));
             },
