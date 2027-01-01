@@ -165,7 +165,7 @@ Start and debug projects as in Visual Studio:
 - **Open Launch Settings** creates `launchSettings.json` when there is none.
 - **F5, Ctrl+F5, Debug > Start New Instance, Debug/Release.** The browser opens when the web app is ready.
 
-**.NET Aspire:** F5 on the AppHost opens the dashboard logged in. With Microsoft's Aspire extension next to Microsoft's C# extension, breakpoints hit in every service the AppHost starts. An AppHost that needs the Aspire CLI says so, with the install command. Right-click a web or worker project > Add > .NET Aspire Orchestrator Support... creates the AppHost and ServiceDefaults and wires the project in, as in Visual Studio.
+**.NET Aspire:** F5 on the AppHost opens the dashboard logged in, and breakpoints hit in every service the AppHost starts, each in a debug session of its own, with either C# extension and without Microsoft's Aspire extension. An AppHost that needs the Aspire CLI says so, with the install command. Right-click a web or worker project > Add > .NET Aspire Orchestrator Support... creates the AppHost and ServiceDefaults and wires the project in, as in Visual Studio.
 
 **Several startup projects** work like Visual Studio's "Multiple startup projects":
 

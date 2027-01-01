@@ -70,7 +70,9 @@ describe('the adapter of a run without a debugger', () => {
         expect(starts[0]).toMatchObject({ command: 'dotnet', args: ['/r/App.dll'], options: { cwd: '/r', detached: true } });
         expect(starts[0].options.env.A).toBe('1');
         expect(sent.filter(m => m.type === 'response').every(m => m.success)).toBe(true);
-        expect(events(sent)).toEqual(['initialized']);
+        expect(events(sent)).toEqual(['initialized', 'process']);
+        // The process ID, as a debugger reports it (an Aspire AppHost's dashboard shows it for a service run without debugging)
+        expect(sent.find(m => m.event === 'process')?.body).toMatchObject({ systemProcessId: child.pid, startMethod: 'launch' });
     });
 
     it('shows the output in the Debug Console and ends the session when the program exits', () => {

@@ -619,15 +619,28 @@ Its folder (`~/.dotnet/tools`, `%USERPROFILE%\.dotnet\tools` on Windows) then go
 
 **The `http` profile.** The templates' `http` profile does not start as it is: the AppHost refuses an `http://` `applicationUrl` unless the profile's `environmentVariables` have `"ASPIRE_ALLOW_UNSECURED_TRANSPORT": "true"`. Visual Studio shows the same error. Use `https`, or add the variable.
 
-**Breakpoints in the services.** The AppHost starts the services as processes of its own. Which of them the debugger stops in depends on the C# extension:
+**Breakpoints in the services.** F5 on the AppHost debugs the services too, as in Visual Studio: a breakpoint in any project the AppHost starts (`AddProject`, `AddDotnetProject`) stops. This works with either C# extension, the Open VSX one (`muhammad-sammy.csharp`) included, and needs neither Microsoft's Aspire extension nor C# Dev Kit.
 
-| Installed | F5 on the AppHost | Breakpoints |
-|---|---|---|
-| Microsoft's C# extension and Microsoft's [Aspire extension](https://marketplace.visualstudio.com/items?itemName=microsoft-aspire.aspire-vscode) (`microsoft-aspire.aspire-vscode`) | the `Startup` configuration is the Aspire extension's (`"type": "aspire"`): it runs the AppHost through the Aspire CLI and starts every service in a debug session of its own | AppHost and services |
-| Microsoft's C# extension only | `coreclr`: the AppHost in the debugger, the services without it. A notification suggests the Aspire extension (**Install**, **Not Now**, **Don't Ask Again**) | AppHost only |
-| The Open VSX C# extension (`muhammad-sammy.csharp`) | `coreclr`, as above. The Aspire extension does not help here: it debugs .NET only with Microsoft's C# extension (it looks for the ID `ms-dotnettools.csharp`), and with the Open VSX one it runs everything without a debugger | AppHost only |
+- **Each service is a debug session of its own**, named after its project, under the AppHost's `Startup` in the Call Stack.
+- **Each service is built before it starts** (`dotnet build`, one project at a time). When a build fails, a notification shows the errors and that service does not start; the AppHost's log says so too.
+- **Output:** a service's output is in its Debug Console and in the dashboard's logs.
+- **Stop** (Shift+F5) stops the AppHost and all its services, also while a service is the one in focus, as Visual Studio's Stop Debugging does.
+- **The dashboard's Stop and Restart** of a service end its debug session; Restart starts a new one.
+- **Start Without Debugging** (Ctrl+F5) runs the services without the debugger, as Visual Studio does.
+- **Launch profile of a service:** the one the AppHost names for it, else the one named like the AppHost's own profile. Its environment variables and arguments apply under the AppHost's. Its `applicationUrl` does not: the AppHost gives each service its addresses.
 
-C# Dev Kit is not needed for any of it. Installing or removing the Aspire extension rewrites the `Startup` configuration with the same launch profile; the profile picker, the status bar and the `StartupPreBuild` build stay as they are.
+How it works: the AppHost's orchestrator (DCP) asks the editor to start each project, through Aspire's "IDE execution" protocol. The extension answers on a local port, with a token only the AppHost gets, and starts each project with the debugger F5 uses (`coreclr`).
+
+- The protocol versions 2024-03-03, 2024-04-23 and 2025-10-01 are supported (Aspire 9 and later).
+- Only .NET projects are started this way; other resources (containers, Python, Node) run as the AppHost starts them.
+
+**Microsoft's Aspire extension** ([`microsoft-aspire.aspire-vscode`](https://marketplace.visualstudio.com/items?itemName=microsoft-aspire.aspire-vscode)) is used instead when it is installed next to Microsoft's C# extension:
+
+- the `Startup` configuration is then the Aspire extension's (`"type": "aspire"`): it runs the AppHost through the Aspire CLI and starts the services itself;
+- with Microsoft's C# extension and without the Aspire extension, a notification suggests it (**Install**, **Not Now**, **Don't Ask Again**);
+- with the Open VSX C# extension the Aspire extension does not debug anything (it looks for the ID `ms-dotnettools.csharp`), so it is not suggested.
+
+Installing or removing the Aspire extension rewrites the `Startup` configuration with the same launch profile; the profile picker, the status bar and the `StartupPreBuild` build stay as they are.
 
 With the Aspire extension the dashboard opens in the default browser when the profile has `launchBrowser`; otherwise its setting `aspire.dashboardBrowser` decides. Its own view (resources, logs, restart) is there too.
 

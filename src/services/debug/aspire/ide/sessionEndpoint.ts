@@ -28,6 +28,7 @@ export interface EndpointOptions {
 }
 
 const MAX_BODY = 16 * 1024 * 1024;
+const MAX_PENDING = 10000;
 
 export class IdeSessionEndpoint {
     /** The runs started and not ended */
@@ -92,7 +93,11 @@ export class IdeSessionEndpoint {
     notify(notification: RunSessionNotification): void {
         const open = [...this.sockets].filter(([socket]) => socket.isOpen);
         if (open.length === 0) {
-            this.pending.push(notification);
+            if (!this.disposed) {
+                // A service's output while DCP is away is kept up to a limit (the oldest go first)
+                this.pending.push(notification);
+                this.pending.splice(0, this.pending.length - MAX_PENDING);
+            }
             return;
         }
         for (const [socket, version] of open) {
