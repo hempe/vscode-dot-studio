@@ -625,6 +625,7 @@ Its folder (`~/.dotnet/tools`, `%USERPROFILE%\.dotnet\tools` on Windows) then go
 - **Each service is built before it starts** (`dotnet build`, one project at a time). When a build fails, a notification shows the errors and that service does not start; the AppHost's log says so too.
 - **Output:** a service's output is in its Debug Console and in the dashboard's logs.
 - **Stop** (Shift+F5) stops the AppHost and all its services, also while a service is the one in focus, as Visual Studio's Stop Debugging does.
+- **Restart** (Ctrl+Shift+F5) on the AppHost starts it again, and its services are debugged again. On a service's session it restarts that service only.
 - **The dashboard's Stop and Restart** of a service end its debug session; Restart starts a new one.
 - **Start Without Debugging** (Ctrl+F5) runs the services without the debugger, as Visual Studio does.
 - **Launch profile of a service:** the one the AppHost names for it, else the one named like the AppHost's own profile. Its environment variables and arguments apply under the AppHost's. Its `applicationUrl` does not: the AppHost gives each service its addresses.
