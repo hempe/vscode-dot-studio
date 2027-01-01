@@ -3,6 +3,7 @@
 ## 2.0.0
 Unreleased.
 ### Fixed
+- **The Solution Explorer's loading bar moves again** while a solution loads (its animation was missing from the view), and the NuGet manager's bar no longer sticks out past the page.
 - **Project Properties: the keyboard focus stays at the field** when MSBuild's answer or a written override takes away the focused **Edit anyway** or **Override here** button (it fell back to the page, and Tab started over from the top).
 - **Solution Explorer: rows opened or closed while the tree refreshes no longer snap back** to how they were before the refresh.
 - **Publish on Windows could say Pushed after a failed publish:** a publish now counts as a success only when it ends with exit code 0 and MSBuild logged no error, and an Azure deploy no longer follows a build that logged errors.
