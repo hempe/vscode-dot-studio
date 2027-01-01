@@ -52,8 +52,21 @@ The extension runs on top of an editor, the .NET SDK and a C# extension:
 - A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium and other Open VSX editors (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio).
   - It provides C# editing (IntelliSense, live errors, navigation, refactorings) and the debugger; this extension provides the Visual Studio parts around them.
   - C# Dev Kit is not needed.
+- Or, instead of a C# extension (from 2.1, not published yet): **vscode-roslyn-host** (`csharp-language-server`), the same Roslyn language server and the netcoredbg debugger as a small extension with no Microsoft C# tooling. See [With vscode-roslyn-host](#with-vscode-roslyn-host).
 
 When one of these is missing, the extension says so when the solution opens, and F5 says it again instead of failing in its build: no .NET SDK, a `global.json` that asks for an SDK that is not installed (with the version and its download page), no C# extension or a turned-off one. See [Troubleshooting](troubleshooting.md#a-new-machine-whats-missing).
+
+#### With vscode-roslyn-host
+
+The extension uses it when no C# extension is turned on. With Microsoft's C# extension or the Open VSX one turned on, the host keeps its own server off, and that C# extension is used as before.
+
+What changes with it:
+
+- **F5, Debug Test, Attach to Process** use its debugger (netcoredbg). `launch.json` keeps `"type": "coreclr"`, so the same file works for a team that also uses the C# extensions.
+- **The solution** the Solution Explorer opens is loaded in its language server without a question. Unloaded projects are left out.
+- **Our refactorings** load into its language server.
+- **Blazor WebAssembly**: the app starts, but its browser code is not debugged yet (breakpoints there don't hit). The extension says so once.
+- **.NET Framework** tests and apps: as without a C# extension (the `clr` debugger is Microsoft's).
 
 ### The walkthrough
 On the first install VS Code opens the extension's walkthrough on its Welcome page (in the background when you are typing in an editor). Five steps, each with a button that does it: open a solution in the Solution Explorer, set the startup project and press F5, manage NuGet packages, run tests in the Test Explorer, and Visual Studio's keys. Open it again with **.NET: Getting Started** or **Welcome: Open Walkthrough...** in the command palette, or the **Getting started** link of the Solution Explorer while no solution is open. VS Code ticks a step once you have done it (opened the view, run the command); the setting `workbench.welcomePage.walkthroughs.openOnInstall` turns the opening on install off for every extension.
