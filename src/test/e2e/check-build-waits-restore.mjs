@@ -5,7 +5,7 @@
 // sample without obj folders and with an empty package folder of its own (NUGET_PACKAGES), so the server's restore downloads and takes a while:
 // - Ctrl+Shift+B while the server restores: the status bar says "Waiting for the C# extension's restore…", the build starts only once the
 //   server's restore is complete (our log's "Build waited" comes after the C# log's "Restore complete"), and it succeeds
-// - Ctrl+Shift+B again (nothing restores): no wait, no status bar item
+// - Ctrl+Shift+B again (nothing restores, the server idle: its reload after the first build is over): no wait, no status bar item
 // - F5 while the server restores (a second window on a fresh copy): the same wait before the Startup configuration's build, which succeeds
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +22,7 @@ async function coldWindow() {
     const ws = prepareWorkspace({ 'dotnet.server.useOmnisharp': false });
     const packages = join(ws.work, 'packages');
     mkdirSync(packages, { recursive: true });
-    const logs = pattern => {
+    const logFiles = pattern => {
         const found = [];
         const walk = dir => {
             let entries = [];
@@ -30,12 +30,13 @@ async function coldWindow() {
             for (const entry of entries) {
                 const full = join(dir, entry);
                 if (statSync(full).isDirectory()) walk(full);
-                else if (pattern.test(full)) found.push(readFileSync(full, 'utf8'));
+                else if (pattern.test(full)) found.push(full);
             }
         };
         walk(join(ws.work, 'profile', 'logs'));
-        return found.join('\n');
+        return found;
     };
+    const logs = pattern => logFiles(pattern).map(file => readFileSync(file, 'utf8')).join('\n');
     const { app, win } = await launch(ws, {
         csharp: true, args: ['--password-store=basic'],
         // For VS Code and what it starts (the language server's restore, the build)
@@ -45,6 +46,8 @@ async function coldWindow() {
         ws, app, win,
         ourLog: () => logs(/[\\/]exthost[\\/]shinobi\.dotnet-studio[\\/]/i),
         csharpLog: () => logs(/[\\/]C#\.log$/),
+        /** How long ago the C# extension last wrote its log (what the build's wait looks at to see the server reload a project) */
+        csharpLogAge: () => Math.min(...logFiles(/[\\/]C#\.log$/).map(file => Date.now() - statSync(file).mtimeMs)),
         statusBar: () => win.locator('.statusbar').innerText({ timeout: 1000 }).catch(() => ''),
     };
 }
@@ -121,6 +124,11 @@ const pressBuild = async win => {
         await part('Ctrl+Shift+B with nothing restoring builds at once', async () => {
             const waitsBefore = count(w.ourLog(), WAITED);
             const endsBefore = count(w.ourLog(), /Build of Contoso\.slnx ended/g);
+            // Nothing restoring means the server is idle too: after the first build it reloads the projects whose obj and bin changed
+            // (design-time builds), and a build started while its log is busy waits for that reload (languageServerRestore.ts,
+            // reloadMaxMs). Its log quiet for 5 s (the wait's own limit is 3 s) is the moment a build has nothing to wait for.
+            await checkEventually('the C# extension\'s server is idle (its log quiet for 5 s)', async () => w.csharpLogAge(), age => age > 5000,
+                { timeout: 120000 });
             await pressBuild(w.win);
             let shown = false;
             await checkEventually('the build ran', async () => {
