@@ -30,7 +30,8 @@ export function addNotApplicable(records, slug, reason) {
  */
 export function addKnownIssue(records, slug, issue, why) {
     const r = records.get(slug) ?? { ok: true, details: [], count: 0 };
-    r.known = { issue: Number(issue), why: String(why ?? '') };
+    // a GitHub issue of ours (a number), or a gap of a tool under us with no issue here (`host: <gap>`, vscode-roslyn-host's)
+    r.known = { issue: /^\d+$/.test(String(issue)) ? Number(issue) : String(issue), why: String(why ?? '') };
     records.set(slug, r);
 }
 
@@ -43,8 +44,9 @@ export function recordOf(records, slug) {
     if (!r || (!r.count && !r.notApplicable?.length)) return { ok: false, detail: `not recorded: the step's run never called ctx.record('${slug}', ...)` };
     if (!r.count) return { ok: true, notApplicable: true, detail: r.notApplicable.join('; ') };
     const detail = r.details.join('; ') || undefined;
-    if (r.known && !r.ok) return { ok: true, knownIssue: r.known.issue, detail: `#${r.known.issue} ${r.known.why}${detail ? `: ${detail}` : ''}` };
-    if (r.known) return { ok: true, detail: `${detail ? `${detail} ` : ''}(known issue #${r.known.issue} did not show)` };
+    const tag = typeof r.known?.issue === 'number' ? `#${r.known.issue}` : r.known?.issue;
+    if (r.known && !r.ok) return { ok: true, knownIssue: r.known.issue, detail: `${tag} ${r.known.why}${detail ? `: ${detail}` : ''}` };
+    if (r.known) return { ok: true, detail: `${detail ? `${detail} ` : ''}(known issue ${tag} did not show)` };
     return { ok: r.ok, detail };
 }
 

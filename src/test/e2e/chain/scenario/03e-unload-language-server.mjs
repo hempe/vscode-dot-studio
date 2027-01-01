@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fresh, json, quickOpen, recorded, rowNames } from '../steps-lib.mjs';
+import { HOST, completedLoads, loadedExactly, loadsAfter } from '../helpers/host-loads.mjs';
 
 const settingsPath = ctx => ctx.at('.vscode', 'settings.json');
 const settings = ctx => { try { return JSON.parse(readFileSync(settingsPath(ctx), 'utf8') || '{}'); } catch { return {}; } };
@@ -40,6 +41,40 @@ async function reloadWindow(ctx, viaToast) {
     await ctx.waitFor(async () => (await ctx.L.rows(await ctx.tree())).length > 0, 60, 1000);
 }
 
+/** The other eight projects of Contoso, without Shop.Core.Tests (3.52 with the host) */
+const OTHER_EIGHT = ['Shop.Api', 'Shop.Core', 'Shop.Core.NUnitTests', 'Shop.Core.XUnit2Tests', 'Shop.Generators', 'Shop.Storefront', 'Shop.Web', 'Shop.Worker']
+    .map(name => `${name}.csproj`);
+
+/** 3.52 with the host: the server restarts with the eight other projects, nothing is written for it, nothing offered */
+async function unloadWithHost(ctx) {
+    await fresh(ctx);
+    ctx.state.unloadSettings = existsSync(settingsPath(ctx)) ? readFileSync(settingsPath(ctx), 'utf8') : undefined;
+    const tree = await ctx.tree();
+    await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'tests']);
+    if (!await ctx.waitFor(() => completedLoads(csharpLog(ctx)) > 0, 180, 1000)) ctx.note('the host\'s server did not report a loaded solution');
+    const before = completedLoads(csharpLog(ctx));
+    await ctx.L.clearToasts(ctx.win);
+    await ctx.L.contextMenu(ctx.win, tree, 'Shop.Core.Tests', ['Unload Project']);
+    ctx.record('server-loads-the-others', await ctx.waitFor(() => loadedExactly(loadsAfter(csharpLog(ctx), before), OTHER_EIGHT), 120, 1000), json(loadsAfter(csharpLog(ctx), before)));
+    ctx.record('no-default-solution', !('dotnet.defaultSolution' in settings(ctx)), json(settings(ctx)));
+    // nothing to offer: the host restarted its server with the projects (the C# extensions' notice comes within a second or two of the
+    // server's open; none within 5 s)
+    const offered = await ctx.waitFor(async () => (await ctx.L.toasts(ctx.win)).some(text => /until the window reloads/.test(text)), 5, 250);
+    ctx.record('nothing-offered', !offered, json(await ctx.L.toasts(ctx.win)));
+    const beforeReload = completedLoads(csharpLog(ctx));
+    await reloadWindow(ctx);
+    // the new server's first load: the other eight (no load of all nine before it: the host waits for our projects, opensWorkspace)
+    const again = await ctx.waitFor(() => completedLoads(csharpLog(ctx)) > beforeReload, 180, 1000);
+    const afterReload = loadsAfter(csharpLog(ctx), beforeReload);
+    ctx.record('after-reload-without-unloaded', again && loadedExactly(afterReload.slice(0, 1), OTHER_EIGHT), json(afterReload));
+    // Roslyn loads the project of an opened file that no loaded project has (on demand): the host's gap, being fixed (gaps2)
+    ctx.knownIssue('file-in-no-project', 'host: on-demand load', 'vscode-roslyn-host\'s server loads a left-out project when one of its files opens');
+    await quickOpen(ctx, 'tests/Shop.Core.Tests/PriceCalculatorTests.cs');
+    let context = '';
+    await ctx.waitFor(async () => /\S/.test(context = await projectContext(ctx)), 20, 2000);
+    ctx.record('file-in-no-project', /\S/.test(context) && !/Shop\.Core\.Tests \(net/.test(context), context);
+}
+
 export default {
     id: 3, title: 'Building', from: 'checkpoint-2',
     leaves: 'Contoso built (Debug), as the sample: no broken file, no x64, no solution filter, every project loaded',
@@ -51,7 +86,7 @@ export default {
                 expect: 'dotnet.defaultSolution names .vs/Contoso/Contoso.slnf (the eight other projects, a .gitignore of * next to it); the running server opens it and Reload Window is offered; the new server loads the filter without Shop.Core.Tests, and PriceCalculatorTests.cs is in no project of it.',
                 doc: 'docs/solution-explorer.md',
             },
-            run: async ctx => {
+            run: HOST ? unloadWithHost : async ctx => {
                 await fresh(ctx);
                 ctx.state.unloadSettings = existsSync(settingsPath(ctx)) ? readFileSync(settingsPath(ctx), 'utf8') : undefined;
                 const tree = await ctx.tree();
@@ -84,7 +119,9 @@ export default {
                 await ctx.waitFor(async () => /\S/.test(context = await projectContext(ctx)), 20, 2000);
                 ctx.record('file-in-no-project', /\S/.test(context) && !/Shop\.Core\.Tests \(net/.test(context), context);
             },
-            expect: recorded(['default-solution', 'filter-projects', 'gitignore', 'server-opens-filter', 'reload-offered', 'new-server-loads-filter', 'without-unloaded', 'file-in-no-project']),
+            expect: recorded(HOST
+                ? ['server-loads-the-others', 'no-default-solution', 'nothing-offered', 'after-reload-without-unloaded', 'file-in-no-project']
+                : ['default-solution', 'filter-projects', 'gitignore', 'server-opens-filter', 'reload-offered', 'new-server-loads-filter', 'without-unloaded', 'file-in-no-project']),
         },
         {
             id: '3.53', title: 'C#: Reload Project takes the setting out; the server opens Contoso.slnx again, nothing offered', budget: 120,

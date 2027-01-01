@@ -8,6 +8,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fresh, json, quickOpen, recorded, removeWhenFree, rowNames, sampleText } from '../steps-lib.mjs';
+import { HOST, completedLoads, loadedExactly, loadsAfter } from '../helpers/host-loads.mjs';
 
 const SHOP_SLNF = JSON.stringify({ solution: { path: 'Contoso.slnx', projects: ['src\\Shop.Web\\Shop.Web.csproj', 'src\\Shop.Core\\Shop.Core.csproj'] } }, null, 2) + '\n';
 // The C# steps' Shop.slnf: the same two projects in another order. The session of a filter (what was loaded or unloaded since it opened)
@@ -63,6 +64,66 @@ function csharpFiles(ctx) {
 }
 const serverFilter = ctx => ctx.at('.vs', 'Contoso', 'Contoso.slnf');
 const settingsPath = ctx => ctx.at('.vscode', 'settings.json');
+
+/** The server's project system lines of the C# logs (the C# extensions' and vscode-roslyn-host's "C# Language Server.log") */
+const projectLog = ctx => logText(ctx, 'C#').split('\n').filter(line => line.includes('LanguageServerProjectSystem')).join('\n');
+const SHOP_PROJECTS = ['Shop.Core.csproj', 'Shop.Web.csproj'];
+const RELOAD_OFFER = /keeps the projects it has loaded until the window reloads/;
+
+/**
+ * 3.40 with the host (helpers/host-loads.mjs): Shop.slnf opened, the host's server restarts with Shop.Core and Shop.Web, nothing is
+ * written for it (no dotnet.defaultSolution, no .vs filter) and nothing offered; after Reload Window its first load is the two again
+ */
+async function openFilterWithHost(ctx) {
+    await fresh(ctx);
+    for (const [path, text] of Object.entries(CSHARP_FILES)) writeFileSync(ctx.at(path), text);
+    const settings = ctx.state.settings ? JSON.parse(ctx.state.settings) : {};
+    writeFileSync(settingsPath(ctx), json({ ...settings, ...FULL_SOLUTION }));
+    writeFileSync(ctx.at('Shop.slnf'), SHOP_SLNF_CS);
+    const before = completedLoads(projectLog(ctx));
+    await ctx.L.clearToasts(ctx.win);
+    await openSolution(ctx, 'Shop.slnf');
+    ctx.record('shop-opens', await ctx.waitFor(async () => (await solutionText(ctx)).includes(`Shop (2 of ${total(ctx)} projects)`), 30, 250), await solutionText(ctx));
+    ctx.record('server-loads-filter-projects', await ctx.waitFor(() => loadedExactly(loadsAfter(projectLog(ctx), before), SHOP_PROJECTS), 180, 1000), json(loadsAfter(projectLog(ctx), before)));
+    const written = JSON.parse(readFileSync(settingsPath(ctx), 'utf8') || '{}');
+    ctx.record('nothing-written', !('dotnet.defaultSolution' in written) && !existsSync(serverFilter(ctx)), json(written));
+    // the host restarted its server with the two: nothing to offer (the C# extensions' notice comes within seconds of the open; none in 5 s)
+    const offered = await ctx.waitFor(async () => (await ctx.L.toasts(ctx.win)).some(text => RELOAD_OFFER.test(text)), 5, 250);
+    ctx.record('nothing-offered', !offered, json(await ctx.L.toasts(ctx.win)));
+    const beforeReload = completedLoads(projectLog(ctx));
+    await reloadWindow(ctx);
+    ctx.record('after-reload-shop', await ctx.waitFor(async () => (await solutionText(ctx)).includes(`Shop (2 of ${total(ctx)} projects)`), 30, 250), await solutionText(ctx));
+    // the new server's first load: the two (the host waits for our projects, opensWorkspace; no load of all nine first)
+    await ctx.waitFor(() => completedLoads(projectLog(ctx)) > beforeReload, 180, 1000);
+    const afterReload = loadsAfter(projectLog(ctx), beforeReload);
+    ctx.record('new-server-projects', loadedExactly(afterReload.slice(0, 1), SHOP_PROJECTS), json(afterReload));
+}
+
+/** 3.44 with the host: Reload Project of Shop.Worker restarts the server with the three, nothing offered; the same after Reload Window */
+async function reloadWorkerWithHost(ctx) {
+    await fresh(ctx);
+    csharpFiles(ctx);
+    const tree = await ctx.tree();
+    const three = [...SHOP_PROJECTS, 'Shop.Worker.csproj'];
+    await ctx.L.contextMenu(ctx.win, tree, 'Contoso', ['Show Unloaded Projects']);
+    await ctx.L.expandPath(ctx.win, tree, ['Contoso', 'src']);
+    await ctx.waitFor(async () => (await names(ctx)).includes('Shop.Worker (unloaded)'), 15, 250);
+    await ctx.L.clearToasts(ctx.win);
+    const before = completedLoads(projectLog(ctx));
+    await ctx.L.contextMenu(ctx.win, tree, 'Shop.Worker (unloaded)', ['Reload Project']);
+    ctx.record('three-of-n', await ctx.waitFor(async () => (await solutionText(ctx)).includes(`Shop (3 of ${total(ctx)} projects)`), 20, 250), await solutionText(ctx));
+    ctx.record('server-loads-with-worker', await ctx.waitFor(() => loadedExactly(loadsAfter(projectLog(ctx), before), three), 120, 1000), json(loadsAfter(projectLog(ctx), before)));
+    const offered = await ctx.waitFor(async () => (await ctx.L.toasts(ctx.win)).some(text => /until the window reloads/.test(text)), 2, 250);
+    ctx.record('no-reload-offered', !offered, json(await ctx.L.toasts(ctx.win)));
+    const beforeReload = completedLoads(projectLog(ctx));
+    await reloadWindow(ctx);
+    ctx.record('still-three-after-reload', await ctx.waitFor(async () => (await solutionText(ctx)).includes(`Shop (3 of ${total(ctx)} projects)`), 30, 250), await solutionText(ctx));
+    await ctx.waitFor(() => completedLoads(projectLog(ctx)) > beforeReload, 180, 1000);
+    ctx.record('new-server-with-worker', loadedExactly(loadsAfter(projectLog(ctx), beforeReload).slice(0, 1), three), json(loadsAfter(projectLog(ctx), beforeReload)));
+    await ctx.L.expandPath(ctx.win, await ctx.tree(), ['Contoso', 'src']);
+    ctx.record('worker-loaded', await ctx.waitFor(async () => (await names(ctx)).includes('Shop.Worker'), 15, 250), json(await names(ctx)));
+    ctx.record('slnf-unchanged', readFileSync(ctx.at('Shop.slnf'), 'utf8') === SHOP_SLNF_CS, readFileSync(ctx.at('Shop.slnf'), 'utf8'));
+}
 
 export default {
     id: 3, title: 'Building', from: 'checkpoint-2',
@@ -210,7 +271,7 @@ export default {
                 expect: 'The C# server opens .vs/Contoso/Contoso.slnf with Shop.Web and Shop.Core; a notification offers Reload Window (the running server keeps its projects); after it the new server loads Shop.Web and Shop.Core, not Shop.Worker; the row says "Shop (2 of 9 projects)".',
                 doc: 'docs/solution-explorer.md',
             },
-            run: async ctx => {
+            run: HOST ? openFilterWithHost : async ctx => {
                 await fresh(ctx);
                 for (const [path, text] of Object.entries(CSHARP_FILES)) writeFileSync(ctx.at(path), text);
                 const settings = ctx.state.settings ? JSON.parse(ctx.state.settings) : {};
@@ -262,7 +323,9 @@ export default {
                 const loaded = [...since().matchAll(/Successfully completed load of (\S+)/g)].map(m => m[1].replace(/^.*[\\/]/, '')).sort();
                 ctx.record('new-server-projects', loaded.includes('Shop.Core.csproj') && loaded.includes('Shop.Web.csproj') && !loaded.includes('Shop.Worker.csproj'), json(loaded));
             },
-            expect: recorded(['shop-opens', 'server-opens-filter', 'server-filter-projects', 'reload-offered', 'after-reload-shop', 'new-server-loads-filter', 'new-server-projects']),
+            expect: recorded(HOST
+                ? ['shop-opens', 'server-loads-filter-projects', 'nothing-written', 'nothing-offered', 'after-reload-shop', 'new-server-projects']
+                : ['shop-opens', 'server-opens-filter', 'server-filter-projects', 'reload-offered', 'after-reload-shop', 'new-server-loads-filter', 'new-server-projects']),
         },
         {
             id: '3.41', title: 'C#: Ctrl+Shift+B builds a filter of Shop.Core and Shop.Web only', budget: 300,
@@ -324,6 +387,9 @@ export default {
                 };
                 // the server's own entry (the build's names the project file): its full-solution analysis has run
                 const live = rows => rows.some(row => /CS0168/.test(row) && !/\.csproj\]/.test(row));
+                // vscode-roslyn-host reads its own diagnosticsScope, not Microsoft's dotnet.backgroundAnalysis.* names: no full-solution
+                // analysis here (the host's gap, being fixed: gaps2)
+                if (HOST) ctx.knownIssue('core-warning-listed', 'host: diagnostics scope', 'vscode-roslyn-host does not read dotnet.backgroundAnalysis.*DiagnosticsScope');
                 ctx.record('core-warning-listed', await ctx.waitFor(async () => live(await problems('CoreWarning.cs', 'WorkerWarning.cs')), 120, 500), json(await problems('CoreWarning.cs', 'WorkerWarning.cs')));
                 // the server analyses project by project; before #64's Reload Window Shop.Worker's came within a second of Shop.Core's: none
                 // may come within 5 s
@@ -344,7 +410,7 @@ export default {
                 expect: 'The row says "Shop (3 of 9 projects)"; the server opens the filter with Shop.Worker, without the Reload Window notification; after the reload still 3 of 9 with Shop.Worker loaded; Shop.slnf unchanged.',
                 doc: 'docs/solution-explorer.md',
             },
-            run: async ctx => {
+            run: HOST ? reloadWorkerWithHost : async ctx => {
                 await fresh(ctx);
                 csharpFiles(ctx);
                 const tree = await ctx.tree();
@@ -366,7 +432,9 @@ export default {
                 ctx.record('worker-loaded', await ctx.waitFor(async () => (await names(ctx)).includes('Shop.Worker'), 15, 250), json(await names(ctx)));
                 ctx.record('slnf-unchanged', readFileSync(ctx.at('Shop.slnf'), 'utf8') === SHOP_SLNF_CS, readFileSync(ctx.at('Shop.slnf'), 'utf8'));
             },
-            expect: recorded(['three-of-n', 'server-opens-with-worker', 'no-reload-offered', 'still-three-after-reload', 'worker-loaded', 'slnf-unchanged']),
+            expect: recorded(HOST
+                ? ['three-of-n', 'server-loads-with-worker', 'no-reload-offered', 'still-three-after-reload', 'new-server-with-worker', 'worker-loaded', 'slnf-unchanged']
+                : ['three-of-n', 'server-opens-with-worker', 'no-reload-offered', 'still-three-after-reload', 'worker-loaded', 'slnf-unchanged']),
         },
         {
             id: '3.45', title: 'Clean-up: Contoso.slnx open again (Reload Window: the server with every project), the filters and the added files gone', budget: 240, cleanup: '3.34',
