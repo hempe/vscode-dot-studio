@@ -210,18 +210,14 @@ export async function openFileByName(win, name, attempts = 3) {
  */
 export async function goToLine(win, line, seconds = 10) {
     const widget = win.locator('.quick-input-widget');
-    const cursorLine = async () => Number((await win.locator('.statusbar').innerText({ timeout: 1000 }).catch(() => '')).match(/Ln (\d+)/)?.[1] ?? 0);
+    // the status bar's "Ln 11, Col 1" (the cursor's line) once the editor went there
+    const there = win.locator('.statusbar-item', { hasText: new RegExp(`^\\s*Ln ${line},`) });
     for (let attempt = 0; attempt < 2; attempt++) {
         await win.keyboard.press('Control+g');
         if (!await widget.waitFor({ state: 'visible', timeout: seconds * 1000 }).then(() => true, () => false)) continue;
         await win.keyboard.type(String(line));
         await win.keyboard.press('Enter');
-        await widget.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
-        const deadline = Date.now() + seconds * 1000;
-        do {
-            if (await cursorLine() === line) return true;
-            await win.waitForTimeout(250); // deliberate: the pause between two looks at the status bar
-        } while (Date.now() < deadline);
+        if (await there.first().waitFor({ state: 'visible', timeout: seconds * 1000 }).then(() => true, () => false)) return true;
     }
     return false;
 }
