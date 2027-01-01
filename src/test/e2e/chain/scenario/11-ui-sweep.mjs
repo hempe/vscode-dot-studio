@@ -332,7 +332,18 @@ const VIEWS = [
     },
     {
         n: 7, view: 'Project Properties', ready: '#property-OutputType', keys: true,
-        open: async ctx => { await ctx.L.contextMenu(ctx.win, await ctx.tree(), 'Shop.Web', ['Properties']); return frameOf(ctx, /Shop\.Web\s+Configuration: Debug/); },
+        open: async ctx => {
+            await ctx.L.contextMenu(ctx.win, await ctx.tree(), 'Shop.Web', ['Properties']);
+            const f = await frameOf(ctx, /Shop\.Web\s+Configuration: Debug/);
+            // once MSBuild has answered (no "Asking MSBuild", Assembly name editable): until then the values it evaluates are Not
+            // verified, each with an Edit anyway button that goes when the answer comes; the Tab walk counted one that had gone by
+            // the time it got there (reached 8 of 9 on Windows, 2027-01-01)
+            if (f && !await ctx.waitFor(async () => await f.getByText('Asking MSBuild', { exact: false }).count() === 0
+                && await f.locator('#property-AssemblyName').evaluate(e => !e.readOnly, undefined, { timeout: 1000 }).catch(() => false), 90, 250)) {
+                throw new Error(`MSBuild did not answer within 90 s: ${await f.locator('.pp-evaluation').innerText({ timeout: 1000 }).catch(() => 'no status line')}`);
+            }
+            return f;
+        },
         polish: { name: 'Project Properties', pages: tabs('[role=tab]') },
         tour: 'Right-click **Shop.Web** > **Properties**; go through its pages.',
     },
