@@ -600,7 +600,7 @@ export default {
         },
         {
             id: `${ID}.28`, title: 'Open in Solution Explorer on Core.slnx in VS Code\'s Explorer switches the tree to it', budget: 120,
-            tour: { do: 'Add `Core.slnx` with Shop.Core; in the Explorer right-click **Core.slnx** > **Open in Solution Explorer**.', expect: 'The tree shows Core with its one project.', doc: 'docs/solution-explorer.md' },
+            tour: { do: 'Add `Core.slnx` with Shop.Core; in the Explorer right-click **Core.slnx** > **Open in Solution Explorer**.', expect: 'The tree shows Core with its one project, closed (the rows open in Contoso stay Contoso\'s).', doc: 'docs/solution-explorer.md' },
             run: async ctx => {
                 const { win } = ctx;
                 // a second solution with one project (written now: with two at the start, the Solution Explorer would ask which to open)
@@ -624,9 +624,13 @@ export default {
                 await ctx.waitFor(async () => !!(view = await treeFrame()), 30, 500);
                 // Core is open already (a solution shown the first time opens expanded); expandPath leaves an open row alone
                 if (view) await ctx.L.expandPath(win, view, ['Core']);
-                const names = view ? (await ctx.L.treeRows(view)).map(row => row.name) : [];
+                const rows = view ? await ctx.L.treeRows(view) : [];
+                const names = rows.map(row => row.name);
                 ctx.record('switches-to-core', !!view && names.includes('Core') && !names.includes('Contoso'), json(names.slice(0, 3)));
                 ctx.record('core-one-project', names.includes('Shop.Core') && !names.includes('Shop.Web'), json(names));
+                // The open rows are per solution (Visual Studio's .suo): Shop.Core, open in Contoso earlier, is closed in Core, shown
+                // here the first time (its row open, its project listed and closed)
+                ctx.record('core-project-closed', rows.length === 2 && rows[0].expanded && !rows[1].expanded, json(rows));
             },
             expect: recorded(['switches-to-core', 'core-one-project']),
         },
