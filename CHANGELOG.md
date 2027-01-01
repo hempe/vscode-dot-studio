@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0
+Unreleased.
+### Added
+- **Works with vscode-roslyn-host instead of a C# extension:** the Roslyn language server and the netcoredbg debugger as a small extension without Microsoft's C# tooling. With no C# extension turned on, the extension uses it for the language server (the solution the Solution Explorer opens, our refactorings, the Error List, builds waiting for its restore, Select Framework) and for F5, Ctrl+F5, Debug Test and Attach to Process. `launch.json` keeps `coreclr`, so the same file works with Microsoft's C# extension and the Open VSX one, which are used as before while one of them is turned on. Blazor WebAssembly apps start without debugging their browser code for now ([What you need](docs/README.md#with-vscode-roslyn-host)).
+
 ## 2.0.0
 Unreleased.
 ### Fixed
