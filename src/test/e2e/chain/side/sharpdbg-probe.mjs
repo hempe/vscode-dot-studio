@@ -51,7 +51,7 @@ function tools(ctx) {
         await L.runCommand(win, 'Debug: Focus on Debug Console View');
         const before = (await win.locator('.repl .monaco-list-row').allInnerTexts().catch(() => [])).length;
         const input = win.locator('.repl-input-wrapper .monaco-editor textarea, .repl-input-wrapper .native-edit-context').first();
-        await input.click().catch(() => {});
+        await input.click({ timeout: 2000 }).catch(() => {}); // the Focus command already puts the keyboard there
         await win.keyboard.type(expression);
         await win.keyboard.press('Enter');
         await waitFor(async () => (await win.locator('.repl .monaco-list-row').allInnerTexts().catch(() => [])).length >= before + 2, 8);

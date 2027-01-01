@@ -12,9 +12,11 @@ const ADAPTERS = {
     netcoredbg: () => [join(ROOT, 'bin/netcoredbg/netcoredbg'), ['--interpreter=vscode']],
     sharpdbg: () => ['dotnet', [join(ROOT, 'bin/sharpdbg/SharpDbg.Cli.dll'), '--interpreter=vscode']],
     clrdbg: () => ['dotnet', [join(ROOT, 'bin/clrdbg/clrdbg.dll')]],
+    // clrdbg with clrdbg-pipetransport.patch: a pipeTransport without pipeProgram is not its relay mode
+    'clrdbg-patched': () => ['dotnet', [join(ROOT, 'bin/clrdbg-patched/clrdbg.dll')]],
 };
 const [, , which, tfm = 'net10.0', ...wanted] = process.argv;
-const ALL = ['caps', 'first', 'locals', 'step', 'bpkinds', 'runto', 'exceptions', 'crash', 'attach', 'nodebug', 'console', 'razor', 'blazor'];
+const ALL = ['caps', 'first', 'locals', 'step', 'bpkinds', 'runto', 'exceptions', 'crash', 'attach', 'nodebug', 'pipefield', 'console', 'razor', 'blazor'];
 const scenarios = wanted.length ? wanted : ALL;
 
 const probeDir = join(ROOT, 'work/Probe');
@@ -384,6 +386,15 @@ await scenario('nodebug', async set => {
     await new Promise(res => setTimeout(res, 300));
     const attached = /ATTACHED=(\w+)/.exec(d.output)?.[1];
     record('noDebug', r?.event === 'end' && attached === 'False' ? 'works' : 'no', `${r?.event === 'end' ? 'ran to the end' : `stopped (${r?.body?.reason})`}; ATTACHED=${attached}`);
+    return d;
+});
+
+await scenario('pipefield', async set => {
+    // what the Open VSX C# extension sends when pipeTransport picked the adapter: the pipeTransport object stays in the launch arguments
+    const d = set(await start({ launch: base({ pipeTransport: { debuggerPath: '/some/adapter', debuggerArgs: [] } }), breakpoints: [{ line: LINES.first }] }).catch(e => { record('launch with a pipeTransport field', 'no', e.message.slice(0, 200)); return undefined; }));
+    if (!d) return undefined;
+    const s = await d.stopped(20000);
+    record('launch with a pipeTransport field', s ? 'works' : 'no', s ? 'ignored, stopped at the breakpoint' : `no stop; stderr ${d.stderr.slice(-200)}`);
     return d;
 });
 
