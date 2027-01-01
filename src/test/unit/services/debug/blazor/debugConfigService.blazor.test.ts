@@ -159,18 +159,14 @@ describe('DebugConfigService: Blazor WebAssembly apps', () => {
         expect(env.warnings[0]).toContain('No Chromium-based browser');
     });
 
-    it('with the host (vscode-roslyn-host), which has no blazorwasm debug type: the server in its debugger, the browser code not debugged, said once', async () => {
+    it('with the host (vscode-roslyn-host): a blazorwasm entry, also for a .NET 11 app without the debugging proxy (the host brings its own), nothing said', async () => {
         env.backend = 'host';
-        const projectPath = hosted();
-        await DebugConfigService.updateStartupConfiguration(projectPath);
-        // coreclr in launch.json, for the team's other C# extensions; the host's debugger takes it at the start (HostDebugTypeProvider)
-        expect(startup()).toMatchObject({ type: 'coreclr', program: '${workspaceFolder}/WebApp/bin/Debug/net10.0/WebApp.dll', launchSettingsProfile: 'http' });
-        await DebugConfigService.refreshStartupConfiguration();
-        expect(env.warnings).toHaveLength(1);
-        expect(env.warnings[0]).toContain('vscode-roslyn-host');
+        env.netcoredbg = true; // the host's debugger is netcoredbg, but its Blazor type needs no proxy in the app
+        await DebugConfigService.updateStartupConfiguration(standalone('Gateway'));
+        // blazorwasm in launch.json, for the team's other C# extensions; the host's Blazor type takes it at the start (HostDebugTypeProvider)
+        expect(startup()).toMatchObject({ type: 'blazorwasm', cwd: '${workspaceFolder}/WasmApp' });
+        expect(env.warnings).toEqual([]);
         expect(env.settingUpdates).toEqual([]);
-        await DebugConfigService.updateStartupConfiguration(standalone());
-        expect(startup()).toMatchObject({ type: 'dotnet-run', program: 'dotnet', args: ['run', '--no-build', '--launch-profile', 'http'] });
     });
 
     it('a standalone app without a browser runs its development server', async () => {

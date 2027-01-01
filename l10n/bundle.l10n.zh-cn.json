@@ -1633,7 +1633,6 @@
   "The C# extension's debugger is executable now, but on macOS F5 may still start nothing: the Mac debugger of {0} has a second problem that is not found yet. Microsoft's C# extension ({1}) debugs on macOS.": "C# 扩展的调试器现在可以执行了，但在 macOS 上按 F5 可能仍然什么都不启动：{0} 的 Mac 调试器还有第二个问题，尚未查明。Microsoft 的 C# 扩展（{1}）可以在 macOS 上调试。",
   "The C# extension's debugger is executable now. Start debugging again.": "C# 扩展的调试器现在可以执行了。请重新开始调试。",
   "The C# language server did not answer for {0}.": "C# 语言服务器没有就 {0} 作出应答。",
-  "The C# language server extension (vscode-roslyn-host) has no debugger for Blazor WebAssembly code yet. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser's code do not hit. Microsoft's C# extension (ms-dotnettools.csharp) or the Open VSX one (muhammad-sammy.csharp) debug it.": "C# 语言服务器扩展 (vscode-roslyn-host) 还没有 Blazor WebAssembly 代码的调试器。F5 启动 {0}，但不调试其 WebAssembly 代码：浏览器代码中的断点不会命中。Microsoft 的 C# 扩展 (ms-dotnettools.csharp) 或 Open VSX 上的 C# 扩展 (muhammad-sammy.csharp) 可以调试它。",
   "The C# language server has not loaded {0} yet. Try again when it has.": "C# 语言服务器尚未加载 {0}。请在加载后重试。",
   "The C# language server keeps the projects it has loaded until the window reloads: the ones left out still show in IntelliSense and Problems.": "C# 语言服务器会保留已加载的项目，直到重新加载窗口：被排除的项目仍会出现在 IntelliSense 和“问题”中。",
   "The EntityFramework package of {0} has no ef6 for {1} (EF6 6.3 or later has it).": "{0} 的 EntityFramework 包没有适用于 {1} 的 ef6（EF6 6.3 及更高版本才有）。",

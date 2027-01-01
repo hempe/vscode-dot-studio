@@ -28,6 +28,9 @@ export const ROSLYN_HOST_EXTENSION = 'placeholder.csharp-language-server';
 /** The debug type of the host's debugger (netcoredbg), its `csharpLanguageServer.dotnet`; also in its API as `debugType` */
 export const HOST_DEBUG_TYPE = 'csharpLanguageServer.dotnet';
 
+/** The debug type of the host's Blazor WebAssembly debugger, its `csharpLanguageServer.blazorwasm`; in its API as `blazorWasmDebugType` */
+export const HOST_BLAZOR_DEBUG_TYPE = 'csharpLanguageServer.blazorwasm';
+
 /**
  * JetBrains' ReSharper for VS Code. JetBrains advise turning Microsoft's C# extension off next to it; it brings its own language
  * server and a `coreclr` debugger (after its setup and with a licence), but not the Roslyn server our refactorings, namespace updates,

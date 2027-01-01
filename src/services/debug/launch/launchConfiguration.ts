@@ -57,8 +57,6 @@ export interface LaunchInputs {
         netcoredbg: boolean;
         /** The app has the WebAssembly debugging proxy (asked only with netcoredbg) */
         hasProxy: boolean;
-        /** The C# backend has no `blazorwasm` debug type (vscode-roslyn-host): the app starts without debugging its browser code */
-        noWasmDebugger?: boolean;
         /** The client project a hosted server serves */
         clientProject?: string;
     };
@@ -70,11 +68,8 @@ export interface LaunchDecision {
     framework: string | null;
     configuration: string;
     platform: string;
-    /**
-     * A Blazor WebAssembly app: whether F5 debugs its browser code; `noProxy`: not, as netcoredbg has no proxy to go through;
-     * `noWasmDebugger`: not, as the C# backend has no Blazor WebAssembly debugger (the host)
-     */
-    blazor?: { kind: BlazorKind; debugsBrowser: boolean; noProxy?: boolean; noWasmDebugger?: boolean };
+    /** A Blazor WebAssembly app: whether F5 debugs its browser code; `noProxy`: not, as netcoredbg has no proxy to go through */
+    blazor?: { kind: BlazorKind; debugsBrowser: boolean; noProxy?: boolean };
     /** The Open VSX C# extension debugs the browser's code: its vsdbg way has to be turned off (ensureWasmDebuggingWithoutVsdbg) */
     wasmWithoutVsdbg: boolean;
     /** The properties the build before the launch needs (StartupPreBuild, Start New Instance's build): the inputs' buildProperties */
@@ -91,7 +86,7 @@ export function debugTypeFor(framework: string | null, os: NodeJS.Platform): 'cl
 
 /** Whether the Blazor app's browser code is debugged: a browser is there, and netcoredbg has the proxy it goes through */
 export function debugsBrowser(blazor: LaunchInputs['blazor']): boolean {
-    return !!blazor?.browser && !blazor.noWasmDebugger && !(blazor.netcoredbg && !blazor.hasProxy);
+    return !!blazor?.browser && !(blazor.netcoredbg && !blazor.hasProxy);
 }
 
 /** A path below the workspace as `${workspaceFolder}/...`, one outside it as it is */
@@ -242,7 +237,6 @@ export function launchConfigurationFor(inputs: LaunchInputs): LaunchDecision {
             checkForDevCert: false,
         }),
     };
-    const noWasmDebugger = !!blazor?.browser && !!blazor.noWasmDebugger;
-    const noProxy = !noWasmDebugger && !!blazor?.browser && blazor.netcoredbg && !blazor.hasProxy;
-    return { config, ...chosen, blazor: kind && { kind, debugsBrowser: false, noProxy, ...(noWasmDebugger && { noWasmDebugger }) }, wasmWithoutVsdbg: false };
+    const noProxy = !!blazor?.browser && blazor.netcoredbg && !blazor.hasProxy;
+    return { config, ...chosen, blazor: kind && { kind, debugsBrowser: false, noProxy }, wasmWithoutVsdbg: false };
 }

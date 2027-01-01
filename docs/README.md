@@ -65,8 +65,12 @@ What changes with it:
 - **F5, Debug Test, Attach to Process** use its debugger (netcoredbg). `launch.json` keeps `"type": "coreclr"`, so the same file works for a team that also uses the C# extensions.
 - **The solution** the Solution Explorer opens is loaded in its language server without a question. Unloaded projects are left out.
 - **Our refactorings** load into its language server.
-- **Blazor WebAssembly**: the app starts, but its browser code is not debugged yet (breakpoints there don't hit). The extension says so once.
+- **Blazor WebAssembly**: F5 debugs the app and its code in the browser with the host's Blazor debugger. `launch.json` keeps `"type": "blazorwasm"`. The host brings its own debugging proxy, so .NET 11 apps need none in the app.
 - **.NET Framework** tests and apps: as without a C# extension (the `clr` debugger is Microsoft's).
+
+Settings of the host you may want (the rest are in [its README](https://github.com/hempe/vscode-roslyn-host#readme)):
+
+- `csharpLanguageServer.server.diagnosticsScope`: `openFiles` (the default) or `fullSolution`, the server's errors and warnings for the whole solution in the Problems panel and the Error List. It is heavy on big solutions.
 
 ### The walkthrough
 On the first install VS Code opens the extension's walkthrough on its Welcome page (in the background when you are typing in an editor). Five steps, each with a button that does it: open a solution in the Solution Explorer, set the startup project and press F5, manage NuGet packages, run tests in the Test Explorer, and Visual Studio's keys. Open it again with **.NET: Getting Started** or **Welcome: Open Walkthrough...** in the command palette, or the **Getting started** link of the Solution Explorer while no solution is open. VS Code ticks a step once you have done it (opened the view, run the command); the setting `workbench.welcomePage.walkthroughs.openOnInstall` turns the opening on install off for every extension.

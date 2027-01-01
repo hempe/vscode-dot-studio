@@ -183,7 +183,7 @@ export class DebugConfigService {
             const { config: startupConfig, framework: selectedFramework, configuration, platform, blazor, buildProperties } =
                 await this.launchConfiguration(absoluteProjectPath, workspacePath, framework, profile, 'Startup', 'StartupPreBuild', 'debug', true);
             if (blazor && !blazor.debugsBrowser) {
-                this.warnNoBrowser(absoluteProjectPath, blazor.noWasmDebugger ? 'noWasmDebugger' : blazor.noProxy ? 'noProxy' : 'noBrowser');
+                this.warnNoBrowser(absoluteProjectPath, blazor.noProxy);
             }
 
             if (unchanged && !unchanged()) {
@@ -382,11 +382,10 @@ export class DebugConfigService {
         }
         const browser = mode === 'debug' ? findChromiumBrowser() : undefined;
         // The Open VSX C# extension debugs the browser's code only through the app's debugging proxy, which .NET 11's templates dropped (#78)
-        // The host (vscode-roslyn-host) has no blazorwasm debug type: the app starts, its browser code is not debugged
-        const noWasmDebugger = !!browser && csharpBackendKind() === 'host';
-        const netcoredbg = !!browser && !noWasmDebugger && debuggerIsNetcoredbg();
+        // The host (vscode-roslyn-host) runs a debugging proxy of its own for its Blazor WebAssembly type, as Microsoft's does: no app proxy needed
+        const netcoredbg = !!browser && csharpBackendKind() !== 'host' && debuggerIsNetcoredbg();
         const hasProxy = netcoredbg ? hasWasmDebuggingProxy(kind, projectPath) : true;
-        const blazor = { kind, browser, netcoredbg, hasProxy, ...(noWasmDebugger && { noWasmDebugger }) };
+        const blazor = { kind, browser, netcoredbg, hasProxy };
         const clientProject = kind === 'hosted' && debugsBrowser(blazor) ? hostedClientProject(projectPath) : undefined;
         return { ...base, isAppHost, aspireLauncher, targetPath, buildProperties, blazor: { ...blazor, clientProject } };
     }
@@ -408,17 +407,12 @@ export class DebugConfigService {
      * Without a Chromium-based browser, or with the Open VSX C# extension and an app without the debugging proxy (`noProxy`), F5 starts
      * the app without debugging its WebAssembly code: said once per project and session
      */
-    private static warnNoBrowser(projectPath: string, reason: 'noBrowser' | 'noProxy' | 'noWasmDebugger' = 'noBrowser'): void {
+    private static warnNoBrowser(projectPath: string, noProxy = false): void {
         if (this.warnedNoBrowser.has(projectPath)) {
             return;
         }
         this.warnedNoBrowser.add(projectPath);
-        if (reason === 'noWasmDebugger') {
-            void vscode.window.showWarningMessage(t('The C# language server extension (vscode-roslyn-host) has no debugger for Blazor WebAssembly code yet. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser\'s code do not hit. Microsoft\'s C# extension (ms-dotnettools.csharp) or the Open VSX one (muhammad-sammy.csharp) debug it.',
-                path.basename(projectPath, path.extname(projectPath))));
-            return;
-        }
-        if (reason === 'noProxy') {
+        if (noProxy) {
             void vscode.window.showWarningMessage(t('{0} has no debugging proxy for its WebAssembly code (the .NET 11 Blazor templates no longer add one), which the Open VSX C# extension\'s debugger needs. F5 starts {0} without debugging its WebAssembly code: breakpoints in the browser\'s code do not hit. Microsoft\'s C# extension (ms-dotnettools.csharp) debugs it without the proxy.',
                 path.basename(projectPath, path.extname(projectPath))));
             return;
