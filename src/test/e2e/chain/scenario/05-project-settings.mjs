@@ -52,7 +52,16 @@ async function buildPage(ctx) {
     await openToSrc(ctx, tree);
     await typeToFind(ctx, tree, 'Shop.Web');
     await ctx.win.keyboard.press('Alt+Enter');
-    const page = await propertiesPage(ctx);
+    // Alt+Enter is VS Code's key binding, bound while the extension's focusedNodeType says "project": the webview reports the row
+    // type-to-find focused, the extension sets the context key, with nothing on the page to wait for. Pressed before that arrived, the
+    // key did nothing (Linux CI 53159071402, 5.6: the reset before it killed MSBuild runs and the extension host was busy with their
+    // errors). No tab within 5 s: the key came too early, once more (a second Alt+Enter on an open tab only shows it)
+    let page = await ctx.L.findFrame(ctx.win, /Shop\.Web\s+Configuration: Debug/, 5);
+    if (!page) {
+        ctx.note('Alt+Enter opened no Properties tab within 5 s (the focused row had not reached the extension yet); pressed again');
+        await ctx.win.keyboard.press('Alt+Enter');
+        page = await propertiesPage(ctx);
+    }
     if (!page) throw new Error('the Properties tab did not open');
     await page.getByRole('tab', { name: 'Build' }).click();
     ctx.state.page = page;

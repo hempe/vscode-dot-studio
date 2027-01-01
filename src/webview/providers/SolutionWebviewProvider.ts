@@ -113,7 +113,7 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
 
                 const solutionData = await this._getSolutionData();
 
-                await SolutionExpansionService.restoreExpansionStates(solutionData, this._context);
+                const restored = await SolutionExpansionService.restoreExpansionStates(solutionData, this._context);
                 if (this._reopenFolders) {
                     const done = SolutionExpansionService.openSolutionFolders(this._reopenFolders.paths, solutionData, this._context);
                     if (done || Date.now() > this._reopenFolders.until) {
@@ -122,9 +122,11 @@ export class SolutionWebviewProvider implements vscode.WebviewViewProvider {
                 }
                 const dropped = await this._revealDrop(solutionData);
                 const created = await this._findCreated(solutionData);
-                await this._sendSolutionData(solutionData);
-
+                // Rows opened or closed while this tree was built (they went to the tree shown until now) are opened or closed in it
+                // too; it becomes the one expand and collapse work on at once, before anything else can come in between
+                await SolutionExpansionService.followChangesSince(restored, solutionData, this._context);
                 this._cachedSolutionData = solutionData;
+                await this._sendSolutionData(solutionData);
                 if (dropped.length > 0) {
                     sendToSolutionUi(this.webview, { type: 'selectNode', payload: { nodeId: dropped[0], nodeIds: dropped, focus: false, afterDrop: true } });
                 }
