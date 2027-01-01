@@ -123,7 +123,7 @@ The website in `site/` is deployed by `.github/workflows/pages.yml` in two cases
 
 1. Take the IDs of its two runs: `gh pr checks <pr>` or the Actions tab, the **CI** run (ci.yml) and **The chain** run (chain.yml) of the same commit.
 2. Run `node scripts/site-numbers.mjs --dry-run --ci <CI run id> --chain <chain run id>` and read what it would write.
-3. Run it without `--dry-run`. It writes the numbers and the run links between the `<!--n:KEY-->` markers of `site/index.html`. It refuses a run that is not finished or has a failure.
+3. Run it without `--dry-run`. It writes the numbers and the run links between the `<!--n:KEY-->` markers of `site/index.html`. It refuses a run that is not green (still running, cancelled, a failure).
 4. `node scripts/site-numbers.mjs --check` exits 1 when a placeholder is left or the page's numbers are not those of the runs it links to.
 5. Commit the page with the changelog.
 

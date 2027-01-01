@@ -147,8 +147,10 @@ export function render(ci, chain) {
 /** What keeps the counts from going on the page: failures, lanes without a summary, runs not finished; [] when none */
 export function problems(ci, chain) {
     const out = [];
-    if (ci.status && ci.status !== 'completed') out.push(`CI run ${ci.id} is ${ci.status}`);
-    if (chain.status && chain.status !== 'completed') out.push(`chain run ${chain.id} is ${chain.status}`);
+    // A run that is not green (still going, cancelled, failed) may lack a lane or a job that never uploaded anything: not counted at all
+    const state = run => (run.status && run.status !== 'completed' ? run.status : run.conclusion && run.conclusion !== 'success' ? run.conclusion : undefined);
+    if (state(ci)) out.push(`CI run ${ci.id} is ${state(ci)}`);
+    if (state(chain)) out.push(`chain run ${chain.id} is ${state(chain)}`);
     const failed = (what, per) => {
         for (const [s, c] of Object.entries(per)) if (c.failed) out.push(`${what} on ${s}: ${c.failed} failed`);
     };

@@ -3,7 +3,7 @@
 // repository, between the page's markers: <!--n:KEY-->value<!--/n-->. Run on release day, once the release pull request's runs are green
 // (RELEASING.md, "The page's numbers"):
 //
-//   node scripts/site-numbers.mjs --ci <run-id> --chain <run-id>   fills the markers (refuses runs not finished or with failures)
+//   node scripts/site-numbers.mjs --ci <run-id> --chain <run-id>   fills the markers (refuses runs that are not green)
 //   node scripts/site-numbers.mjs --dry-run --ci <id> --chain <id> prints the counts and what it would write; changes nothing, accepts any run
 //   node scripts/site-numbers.mjs --check [--ci <id> --chain <id>] exit 1 when a placeholder is left or the page's numbers are not the runs'
 //                                                                  (without IDs: the runs the page links to)
@@ -44,7 +44,7 @@ function languages() {
 }
 
 const gh = (path, extra = []) => execFileSync('gh', ['api', ...extra, `repos/${lib.REPO}/${path}`], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-const run = id => JSON.parse(gh(`actions/runs/${id}`));
+const run = id => { const r = JSON.parse(gh(`actions/runs/${id}`)); return { status: r.status, conclusion: r.conclusion }; };
 const jobs = id => JSON.parse(gh(`actions/runs/${id}/jobs?per_page=100`, ['--paginate', '--slurp'])).flatMap(p => p.jobs);
 const jobLog = id => gh(`actions/jobs/${id}/logs`, ['--allow-escape-sequences']);
 // Jobs that ran (a job still running has no conclusion yet and no full log)
@@ -55,7 +55,7 @@ function ciCounts(id) {
     const read = pattern => all.filter(j => pattern.test(j.name)).map(j => ({ name: j.name, log: jobLog(j.id) }));
     return {
         id,
-        status: run(id).status,
+        ...run(id),
         unit: lib.sumPerSystem(read(/^Tests \d+\/\d+ /).map(j => ({ name: j.name, counts: lib.vitestCounts(j.log) }))),
         csharp: lib.sumPerSystem(read(/^Build /).map(j => ({ name: j.name, counts: lib.dotnetTestCounts(j.log) }))),
     };
@@ -71,7 +71,7 @@ function chainCounts(id) {
             return [name, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined];
         }));
         const kept = jobs(id).filter(j => ran(j) && /^Kept checks /.test(j.name)).map(j => ({ name: j.name, log: jobLog(j.id) }));
-        return { id, status: run(id).status, chain: lib.chainCounts(summaries), kept: lib.keptCounts(kept) };
+        return { id, ...run(id), chain: lib.chainCounts(summaries), kept: lib.keptCounts(kept) };
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }

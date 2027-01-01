@@ -248,7 +248,7 @@
         <a class="btn" href="https://open-vsx.org/extension/shinobi/dotnet-studio">Open VSX</a>
         <a class="btn" href="https://github.com/hempe/vscode-dot-studio">GitHub</a>
       </div>
-      <div class="works"><span>This extension sends no telemetry</span><span><b>VS Code</b> and <b>VSCodium</b></span><span><b>Linux · Windows</b>; <b>macOS</b>: <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/README.md#tested-systems">Tested too, but not on every release. Last full run: none yet.</a></span><span><b>.sln · .slnx · .slnf</b></span></div>
+      <div class="works"><span>This extension sends no telemetry</span><span><b>VS Code</b>, <b>VSCodium</b> and <b>Positron</b></span><span><b>Linux · Windows</b>; <b>macOS</b>: <a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/README.md#tested-systems">Tested too, but not on every release. Last full run: none yet.</a></span><span><b>.sln · .slnx · .slnf</b></span></div>
     </div>
     <div class="shot img" data-shot="hero"><img src="assets/images/hero.png" width="1130" height="964" alt="The Solution Explorer with the Contoso sample open, the context menu of the web project Shop.Web, and Order.cs in the editor"></div>
   </div>
@@ -291,7 +291,7 @@
     "ms-dotnettools.csharp"
   ]
 }</code></pre></li>
-      <li><b>Requirements:</b> VS Code 1.106 or later, or VSCodium (<a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/README.md#tested-systems">which editors and C# extensions are tested</a>); the .NET SDK 8 or later (9.0.200 or later for <code>.slnx</code>); Linux, Windows or macOS (macOS: Tested too, but not on every release. Last full run: none yet.)</li>
+      <li><b>Requirements:</b> VS Code 1.106 or later, or VSCodium or Positron (<a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/README.md#tested-systems">which editors and C# extensions are tested</a>); the .NET SDK 8 or later (9.0.200 or later for <code>.slnx</code>); Linux, Windows or macOS (macOS: Tested too, but not on every release. Last full run: none yet.)</li>
       <li><b>Rolling back:</b> Extensions view › Shinobi .NET Studio › Install Specific Version…, or a <code>.vsix</code> from <a href="https://github.com/hempe/vscode-dot-studio/releases">GitHub Releases</a>. Uninstalling leaves only the files in <a href="#writes">What it writes</a>.</li>
       <li><b>Support:</b> <a href="https://github.com/hempe/vscode-dot-studio/issues">GitHub issues</a>; questions in <a href="https://github.com/hempe/vscode-dot-studio/discussions">Discussions</a>. <b>.NET: Report Issue...</b> puts the versions (editor, extension, C# extension, .NET SDKs) and the log into a new issue's text, shows it to you in an editor first, and sends nothing itself (<a href="https://github.com/hempe/vscode-dot-studio/blob/master/docs/troubleshooting.md#report-issue">Report Issue</a>).</li>
     </ul>
@@ -414,27 +414,27 @@
 <section id="compare" class="dark block rule">
   <div class="wrap">
     <div class="lead"><h2>Compared with C# Dev Kit and ReSharper for VS Code</h2>
-      <p>As of December 2026. If something here is wrong or out of date, <a href="https://github.com/hempe/vscode-dot-studio/issues">open an issue</a>.</p>
+      <p>As of January 2027: checked on 1 January 2027 against each extension's Marketplace or Open VSX page, licence and changelog (C# Dev Kit 11.12, ReSharper for VS Code 2026.3.3). If something here is wrong or out of date, <a href="https://github.com/hempe/vscode-dot-studio/issues">open an issue</a>.</p>
     </div>
     <p class="scroll-hint">Scroll sideways for C# Dev Kit and ReSharper.</p>
     <div class="compare-wrap">
     <table class="compare">
       <colgroup><col style="width:16%"><col style="width:28%"><col style="width:28%"><col style="width:28%"></colgroup>
-      <caption class="sr-only">Shinobi .NET Studio with the C# extension compared with C# Dev Kit and ReSharper for VS Code, as of December 2026</caption>
+      <caption class="sr-only">Shinobi .NET Studio with the C# extension compared with C# Dev Kit and ReSharper for VS Code, as of January 2027</caption>
       <thead><tr><th scope="col">Feature</th><th scope="col" class="us"><img src="assets/icon.png" alt="">Shinobi (+ C# extension)</th><th scope="col">C# Dev Kit (+ C# extension)</th><th scope="col">ReSharper for VS Code</th></tr></thead>
       <tbody>
         <tr><th scope="row">Licence</th><td class="us">MIT</td><td>Free for individuals, open source and education; other organizations: up to 5 users, unless they have more than 250 PCs or users or USD 1 million revenue, then a Visual Studio Professional or Enterprise subscription</td><td>Free for non-commercial use; commercial use needs a ReSharper, dotUltimate or All Products Pack subscription</td></tr>
         <tr><th scope="row">Backed by</th><td class="us">An independent open-source project (MIT); source on GitHub</td><td>Microsoft</td><td>JetBrains</td></tr>
-        <tr><th scope="row">Editors</th><td class="us">VS Code, VSCodium</td><td>Microsoft's VS Code, vscode.dev and Codespaces only</td><td>VS Code and Open VSX editors</td></tr>
+        <tr><th scope="row">Editors</th><td class="us">VS Code, VSCodium, Positron (Positron tested on our machines, not on CI; other Open VSX editors not tested)</td><td>Microsoft's VS Code, vscode.dev and Codespaces only</td><td>VS Code and Open VSX editors</td></tr>
         <tr><th scope="row">Solution Explorer</th><td class="us">.sln, .slnx, .slnf; tree, context menus and keys modelled on Visual Studio's; Unload / Reload Project</td><td>Its own view (C# Project Details): add project, file and reference, build, rebuild, clean, publish; opens .slnf; no Unload Project</td><td>.sln, .slnx, .slnf, a folder of .csproj; Unload / Reload Project</td></tr>
-        <tr><th scope="row">NuGet</th><td class="us">Browse, Installed, Updates, Consolidate; updates by patch, minor or major; CPM; private feeds, local folders, credential providers, tokens in Secret Storage</td><td>Add, update and remove commands; no manager UI</td><td>Install, update and uninstall from the tree; no manager UI</td></tr>
+        <tr><th scope="row">NuGet</th><td class="us">Browse, Installed, Updates, Consolidate; updates by patch, minor or major; CPM; private feeds, local folders, credential providers, tokens in Secret Storage</td><td>Add, update and remove commands; version CodeLens in the project file; no manager UI</td><td>Install, update and uninstall from the tree; no manager UI</td></tr>
         <tr><th scope="row">Project Properties</th><td class="us">Application, Build, Package and Debug pages</td><td>No property pages; selecting a project opens its project file</td><td>No property pages</td></tr>
         <tr><th scope="row">Refactorings</th><td class="us">Roslyn's plus Change Signature, Extract Class, Pull Members Up…; Paste JSON / XML As Classes</td><td>Roslyn's</td><td>Rename, Extract Method, Introduce Variable, context actions</td></tr>
         <tr><th scope="row">Code analysis</th><td class="us">Roslyn and your analyzers, in an Error List</td><td>Roslyn and your analyzers</td><td>Its own inspections and quick-fixes</td></tr>
         <tr><th scope="row">Tests &amp; coverage</th><td class="us">Test Explorer (xUnit, NUnit, MSTest and TUnit; Microsoft.Testing.Platform and VSTest), Run with Coverage</td><td>Test Explorer (xUnit, NUnit, MSTest; TUnit on Microsoft.Testing.Platform, per TUnit's docs), Run with Coverage</td><td>Test runner (xUnit, NUnit, MSTest, Microsoft.Testing.Platform), no coverage</td></tr>
         <tr><th scope="row">Hot Reload</th><td class="us"><code>dotnet watch</code>, without the debugger</td><td>With or without the debugger; experimental, off by default (<code>csharp.experimental.debug.hotReload</code>)</td><td>No Hot Reload command or setting</td></tr>
         <tr><th scope="row">Debugger</th><td class="us">The C# extension's (netcoredbg with its open-source fork in Open VSX editors)</td><td>The C# extension's</td><td>Its own (Rider's engine), also in Open VSX editors</td></tr>
-        <tr><th scope="row">Telemetry</th><td class="us">None from this extension (the C# extension and the dotnet CLI have their own)</td><td>Yes; follows VS Code's <code>telemetry.telemetryLevel</code></td><td>Yes; with the free non-commercial licence, usage data cannot be turned off (only code data can)</td></tr>
+        <tr><th scope="row">Telemetry</th><td class="us">None from this extension (the C# extension and the dotnet CLI have their own)</td><td>Yes; follows VS Code's <code>telemetry.telemetryLevel</code></td><td>Usage data: off by default with a paid licence, always on with the free non-commercial one; no code collected (per JetBrains' docs)</td></tr>
       </tbody>
     </table>
     </div>
@@ -561,7 +561,7 @@
   <div class="wrap">
     <div class="shrine"><svg viewBox="0 0 120 100" aria-hidden="true"><defs><radialGradient id="shrine-light" gradientUnits="userSpaceOnUse" cx="60" cy="83" r="95"><stop offset="0" stop-color="#f70303"/><stop offset="0.3" stop-color="#f70303"/><stop offset="1" stop-color="#f70303" stop-opacity="0.1"/></radialGradient></defs><use href="#torii" fill="url(#shrine-light)"/></svg><img src="assets/icon.png" alt="" width="72" height="72"></div>
     <h2>Install</h2>
-    <p class="req">Requires VS Code 1.106+ or VSCodium, the .NET SDK 8+ (9.0.200+ for <code>.slnx</code>), and the C# extension (<code>ms-dotnettools.csharp</code>, or <code>muhammad-sammy.csharp</code> in Open VSX editors).</p>
+    <p class="req">Requires VS Code 1.106+, VSCodium or Positron, the .NET SDK 8+ (9.0.200+ for <code>.slnx</code>), and the C# extension (<code>ms-dotnettools.csharp</code>, or <code>muhammad-sammy.csharp</code> in Open VSX editors).</p>
     <p>Search for “Shinobi” in the Extensions view, or run:</p>
     <div class="cmds"><code>code --install-extension shinobi.dotnet-studio</code><code>codium --install-extension shinobi.dotnet-studio</code></div>
     <div class="links">

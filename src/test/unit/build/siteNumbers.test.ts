@@ -94,8 +94,8 @@ describe('site numbers from CI runs (scripts/site-numbers-lib.mjs)', () => {
         });
     });
 
-    const ci = { id: 111, status: 'completed', unit: { Windows: { passed: 2550, failed: 0 }, Linux: { passed: 3034, failed: 0 } }, csharp: { Linux: { passed: 209, failed: 0 }, Windows: { passed: 209, failed: 0 } } };
-    const chain = { id: 222, status: 'completed', chain: { Linux: { passed: 4543, failed: 0, missing: 0 }, Windows: { passed: 4088, failed: 0, missing: 0 } }, kept: { Linux: { passed: 47, failed: 0 }, Windows: { passed: 43, failed: 0 } } };
+    const ci = { id: 111, status: 'completed', conclusion: 'success', unit: { Windows: { passed: 2550, failed: 0 }, Linux: { passed: 3034, failed: 0 } }, csharp: { Linux: { passed: 209, failed: 0 }, Windows: { passed: 209, failed: 0 } } };
+    const chain = { id: 222, status: 'completed', conclusion: 'success', chain: { Linux: { passed: 4543, failed: 0, missing: 0 }, Windows: { passed: 4088, failed: 0, missing: 0 } }, kept: { Linux: { passed: 47, failed: 0 }, Windows: { passed: 43, failed: 0 } } };
 
     it('writes the numbers per system with a link to the run', async () => {
         expect(await run('return lib.render(input.ci, input.chain);', { ci, chain })).toEqual({
@@ -105,7 +105,7 @@ describe('site numbers from CI runs (scripts/site-numbers-lib.mjs)', () => {
         });
     });
 
-    it('names what keeps a run off the page: not finished, failures, lanes without a summary', async () => {
+    it('names what keeps a run off the page: not finished or not green, failures, lanes without a summary', async () => {
         expect(await run('return lib.problems(input.ci, input.chain);', { ci, chain })).toEqual([]);
         const red = { ...chain, status: 'in_progress', chain: { Linux: { passed: 1, failed: 2, missing: 1 } } };
         expect(await run('return lib.problems(input.ci, input.chain);', { ci, chain: red })).toEqual([
@@ -113,6 +113,8 @@ describe('site numbers from CI runs (scripts/site-numbers-lib.mjs)', () => {
             'chain assertions on Linux: 2 failed',
             'chain on Linux: 1 lane(s) without summary.json',
         ]);
+        // Cancelled: a lane that never uploaded its summary is not in the counts at all
+        expect(await run('return lib.problems(input.ci, input.chain);', { ci, chain: { ...chain, conclusion: 'cancelled' } })).toEqual(['chain run 222 is cancelled']);
     });
 
     it('fills the markers, finds placeholders left and the runs the page links to', async () => {
