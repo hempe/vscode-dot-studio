@@ -1,10 +1,18 @@
 vi.mock('vscode', () => ({}));
-vi.mock('../../../../services/shared/csharpExtensionCheck', () => ({ startCSharpExtension: () => Promise.resolve(undefined) }));
+vi.mock('../../../../services/shared/csharpExtensionCheck', () => ({
+    startCSharpExtension: () => Promise.resolve(undefined), csharpExtensionInUse: () => undefined,
+    CSHARP_EXTENSIONS: { microsoft: 'ms-dotnettools.csharp', openSource: 'muhammad-sammy.csharp' },
+    ROSLYN_HOST_EXTENSION: 'placeholder.csharp-language-server', HOST_DEBUG_TYPE: 'csharpLanguageServer.dotnet',
+}));
 vi.mock('../../../../services/shared/dotnetPresence', () => ({ whenDotnet: () => ({ dispose: () => undefined }) }));
 
 import { describe, expect, test, vi } from "vitest";
 
-import { DEFAULT_WAIT, isRestoreCommand, newWaitSpent, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
+import {
+    DEFAULT_WAIT, hostLoading, hostRestoring, hostWaitDeps, isRestoreCommand, newWaitSpent, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS,
+    waitForServerRestore, WaitPhase,
+} from '../../../../services/build/languageServerRestore';
+import type { HostServerStatus } from '../../../../services/shared/csharpBackend';
 
 /** A fake server and clock: `timeline(now)` says what runs at a time (ms since the start) */
 function fakeServer(timeline: (now: number) => { loading?: boolean; restoring?: boolean; logAge?: number }, options: { pid?: number; logAge?: number } = {}) {
@@ -289,5 +297,45 @@ describe('isRestoreCommand', () => {
         ['', false],
     ])('%s: %s', (commandLine, expected) => {
         expect(isRestoreCommand(commandLine)).toBe(expected);
+    });
+});
+
+// The host (vscode-roslyn-host) as the C# backend: no server process id and no log in its API; its status says what the server does
+describe('the restore wait with the host', () => {
+    const status = (phase: HostServerStatus['phase'], activity?: string): HostServerStatus => ({ phase, activity });
+
+    test('counts a start, a restart and a solution or project load as loading, and "Restoring packages…" as the restore', () => {
+        expect(hostLoading(status('starting', 'Starting server…'))).toBe(true);
+        expect(hostLoading(status('restarting', 'Restarting…'))).toBe(true);
+        expect(hostLoading(status('running', 'Loading solution…'))).toBe(true);
+        expect(hostLoading(status('running', 'Initializing projects…'))).toBe(true);
+        expect(hostLoading(status('running'))).toBe(false);
+        // a first start downloads the server (about 55 MB): a build does not wait for that
+        expect(hostLoading(status('downloading', 'Downloading server…'))).toBe(false);
+        expect(hostLoading(status('msExtConflict'))).toBe(false);
+        expect(hostRestoring(status('running', 'Restoring packages…'))).toBe(true);
+        expect(hostRestoring(status('running', 'Loading solution…'))).toBe(false);
+        expect(hostLoading(undefined) || hostRestoring(undefined)).toBe(false);
+    });
+
+    test('a build waits for the host\'s restore however long it takes, and asks the system for no processes', async () => {
+        let now = 0;
+        let current = status('running', 'Restoring packages…');
+        const query = vi.fn(async () => [] as string[]);
+        const deps: RestoreWaitDeps = { ...hostWaitDeps({ get status() { return current; }, onDidChangeStatus: () => ({ dispose: () => undefined }) } as never, query),
+            now: () => now, sleep: async ms => { now += ms; if (now >= 90_000) { current = status('running'); } } };
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['restoring']);
+        // longer than the 30 s the load and reloads may take together: a build beside a restore fails
+        expect(now).toBeGreaterThanOrEqual(90_000);
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    test('a build right away when the host\'s server is idle, or has no API', async () => {
+        const idle = { status: status('running'), onDidChangeStatus: () => ({ dispose: () => undefined }) } as never;
+        const { show } = phases();
+        expect(await waitForServerRestore({ ...hostWaitDeps(idle), sleep: async () => undefined }, show, () => false)).toBe('none');
+        expect(await waitForServerRestore({ ...hostWaitDeps(undefined), sleep: async () => undefined }, show, () => false)).toBe('none');
     });
 });

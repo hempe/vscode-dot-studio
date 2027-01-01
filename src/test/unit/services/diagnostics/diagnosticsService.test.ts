@@ -223,5 +223,9 @@ describe('hasLanguageServer', () => {
         expect(hasLanguageServer('/repo/Api/Api.csproj')).toBe(false);
         installed();
         expect(hasLanguageServer('/repo/Api/A.cs')).toBe(false);
+        // vscode-roslyn-host: the Roslyn server without a C# extension
+        installed('placeholder.csharp-language-server');
+        expect(hasLanguageServer('/repo/Api/A.cs')).toBe(true);
+        expect(hasLanguageServer('/repo/Lib/Lib.fs')).toBe(false);
     });
 });

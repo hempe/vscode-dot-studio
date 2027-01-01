@@ -79,6 +79,16 @@ describe('checkCSharpExtension', () => {
         expect(subscriptions).toHaveLength(1);
     });
 
+    test('says nothing when the host (vscode-roslyn-host) is the C# provider: no C# extension is needed then', async () => {
+        env.installed = ['placeholder.csharp-language-server'];
+        await checkCSharpExtension(context());
+        expect(env.warnings).toEqual([]);
+        // with ReSharper too: the host brings the Roslyn server our refactorings and the Error List use
+        env.installed.push('JetBrains.resharper-code');
+        await checkCSharpExtension(context());
+        expect(env.warnings).toEqual([]);
+    });
+
     describe('a C# extension installed but turned off', () => {
         /**
          * An extensions folder as VS Code keeps it: extensions.json listing `ids` (lowercase ids, each with its folder), the folders, an

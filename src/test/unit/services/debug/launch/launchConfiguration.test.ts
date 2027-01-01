@@ -204,6 +204,17 @@ describe('launchConfigurationFor: Blazor WebAssembly', () => {
         expect(hosted.blazor).toEqual({ kind: 'hosted', debugsBrowser: false, noProxy: true });
     });
 
+    it('with the host (vscode-roslyn-host), which has no blazorwasm type: the app without the browser debugger, noWasmDebugger said', () => {
+        const standalone = launchConfigurationFor(inputs({ projectPath: wasm, blazor: { kind: 'standalone', browser: brave, netcoredbg: false, hasProxy: true, noWasmDebugger: true } }));
+        expect(standalone.config.type).toBe('dotnet-run');
+        expect(standalone.blazor).toEqual({ kind: 'standalone', debugsBrowser: false, noProxy: false, noWasmDebugger: true });
+        const hosted = launchConfigurationFor(inputs({ projectPath: server, blazor: { kind: 'hosted', browser: brave, netcoredbg: false, hasProxy: true, noWasmDebugger: true } }));
+        // coreclr in launch.json: the host's debugger takes it at the start (HostDebugTypeProvider)
+        expect(hosted.config.type).toBe('coreclr');
+        expect(hosted.blazor).toEqual({ kind: 'hosted', debugsBrowser: false, noProxy: false, noWasmDebugger: true });
+        expect(debugsBrowser({ kind: 'hosted', browser: brave, netcoredbg: false, hasProxy: true, noWasmDebugger: true })).toBe(false);
+    });
+
     it('debugsBrowser: a browser, and a proxy wherever netcoredbg needs one', () => {
         expect(debugsBrowser(undefined)).toBe(false);
         expect(debugsBrowser({ kind: 'standalone', netcoredbg: false, hasProxy: true })).toBe(false);
