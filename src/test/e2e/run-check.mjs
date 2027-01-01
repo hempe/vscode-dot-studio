@@ -173,7 +173,9 @@ const timer = setTimeout(async () => {
     // own cleanup (onBudget, 40 s at most: check-aspire.mjs ends DCP, which is not below the check), then exits; a check without
     // lib.mjs does not answer
     const answered = new Promise(resolve => child.on('message', message => message?.type === 'budget-taken' && resolve()));
-    try { child.send({ type: 'budget', minutes }); } catch { /* channel gone */ }
+    // a channel that closed meanwhile: its EPIPE goes to the callback (without one it was an unhandled 'error' event that crashed this
+    // script before the kill, Windows CI 53151807555)
+    try { child.send({ type: 'budget', minutes }, () => {}); } catch { /* channel gone */ }
     if (await Promise.race([answered.then(() => true), exited, new Promise(resolve => setTimeout(resolve, 3000))]) === true) {
         await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 65000))]);
     }
