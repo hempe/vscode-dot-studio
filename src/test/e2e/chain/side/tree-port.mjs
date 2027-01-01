@@ -614,15 +614,17 @@ export default {
                 // the Solution Explorer comes back to the front with a new webview: the frame whose rows start with Core
                 const treeFrame = async () => {
                     for (const frame of win.frames().filter(f => f.url().includes('fake.html'))) {
-                        const first = await frame.locator('[data-vscode-context]').first().innerText({ timeout: 500 }).catch(() => '');
+                        // the first row (not the tree's element, whose text is every row's: Core opens expanded, shown here the first time)
+                        const first = await frame.locator('.tree-node[data-vscode-context] .node-name').first().innerText({ timeout: 500 }).catch(() => '');
                         if (first.trim() === 'Core') return frame;
                     }
                     return undefined;
                 };
                 let view;
                 await ctx.waitFor(async () => !!(view = await treeFrame()), 30, 500);
+                // Core is open already (a solution shown the first time opens expanded); expandPath leaves an open row alone
                 if (view) await ctx.L.expandPath(win, view, ['Core']);
-                const names = view ? (await ctx.L.rows(view)).map(row => row.name) : [];
+                const names = view ? (await ctx.L.treeRows(view)).map(row => row.name) : [];
                 ctx.record('switches-to-core', !!view && names.includes('Core') && !names.includes('Contoso'), json(names.slice(0, 3)));
                 ctx.record('core-one-project', names.includes('Shop.Core') && !names.includes('Shop.Web'), json(names));
             },

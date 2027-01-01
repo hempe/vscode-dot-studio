@@ -276,6 +276,18 @@ export async function rows(frame) {
     })));
 }
 
+/**
+ * The tree's rows only ({ name, depth, expanded }), without the tree itself: `rows` lists the tree's element first (it carries a
+ * `data-vscode-context` too), whose text is every row's. A solution shown for the first time opens expanded, so its row is not the tree's text.
+ */
+export async function treeRows(frame) {
+    return frame.locator('.tree-node[data-vscode-context]').evaluateAll(list => list.map(e => ({
+        name: (e.querySelector('.node-name')?.textContent ?? '').replace(/[\ue000-\uf8ff]/g, '').replace(/\s+/g, ' ').trim(),
+        depth: Math.round(parseFloat(getComputedStyle(e).paddingLeft) || 0),
+        expanded: e.getAttribute('aria-expanded') === 'true',
+    })));
+}
+
 /** Focus the first row and expand the whole tree with the keyboard: Right, Down for every row. */
 export async function expandAll(win, frame, steps = 120) {
     await frame.locator('[data-vscode-context]').first().click();
