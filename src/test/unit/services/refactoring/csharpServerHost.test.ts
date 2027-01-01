@@ -66,13 +66,20 @@ describe('CSharpServer with the host', () => {
 describe('openInLanguageServer with the host', () => {
     beforeEach(() => { host.exports = undefined; });
 
-    it('opens a solution through openSolution, and a solution filter as its projects (openSolution takes .sln and .slnx only)', async () => {
+    it('opens a solution and a solution filter through openSolution (host 5f7ecb1 takes .slnf)', async () => {
         const api = fakeHostApi();
         expect(await openInLanguageServer('/w/Shop.slnx')).toBe(true);
-        expect(api.openSolution).toHaveBeenCalledWith('/w/Shop.slnx');
+        expect(await openInLanguageServer('/w/.vs/Shop/Shop.slnf', ['/w/A/A.csproj'])).toBe(true);
+        expect(api.openSolution.mock.calls).toEqual([['/w/Shop.slnx'], ['/w/.vs/Shop/Shop.slnf']]);
+        expect(api.openProjects).not.toHaveBeenCalled();
+        expect(api.sendServerRequest).not.toHaveBeenCalled();
+    });
+
+    it('opens a filter\'s projects when the host refuses the filter (a host before 5f7ecb1)', async () => {
+        const api = fakeHostApi();
+        api.openSolution.mockRejectedValueOnce(new Error('not a .sln or .slnx'));
         expect(await openInLanguageServer('/w/.vs/Shop/Shop.slnf', ['/w/A/A.csproj'])).toBe(true);
         expect(api.openProjects).toHaveBeenCalledWith(['/w/A/A.csproj']);
-        expect(api.sendServerRequest).not.toHaveBeenCalled();
     });
 
     it('is false when the host refuses (a loadMode that never loads a solution)', async () => {

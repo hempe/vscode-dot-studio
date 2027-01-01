@@ -71,8 +71,8 @@ const SHOP_PROJECTS = ['Shop.Core.csproj', 'Shop.Web.csproj'];
 const RELOAD_OFFER = /keeps the projects it has loaded until the window reloads/;
 
 /**
- * 3.40 with the host (helpers/host-loads.mjs): Shop.slnf opened, the host's server restarts with Shop.Core and Shop.Web, nothing is
- * written for it (no dotnet.defaultSolution, no .vs filter) and nothing offered; after Reload Window its first load is the two again
+ * 3.40 with the host (helpers/host-loads.mjs): Shop.slnf opened, the host's server restarts with Shop.Core and Shop.Web (through the
+ * .vs filter of the loaded projects, openSolution), no dotnet.defaultSolution, nothing offered; after Reload Window its first load is the two
  */
 async function openFilterWithHost(ctx) {
     await fresh(ctx);
@@ -86,7 +86,7 @@ async function openFilterWithHost(ctx) {
     ctx.record('shop-opens', await ctx.waitFor(async () => (await solutionText(ctx)).includes(`Shop (2 of ${total(ctx)} projects)`), 30, 250), await solutionText(ctx));
     ctx.record('server-loads-filter-projects', await ctx.waitFor(() => loadedExactly(loadsAfter(projectLog(ctx), before), SHOP_PROJECTS), 180, 1000), json(loadsAfter(projectLog(ctx), before)));
     const written = JSON.parse(readFileSync(settingsPath(ctx), 'utf8') || '{}');
-    ctx.record('nothing-written', !('dotnet.defaultSolution' in written) && !existsSync(serverFilter(ctx)), json(written));
+    ctx.record('no-default-solution', !('dotnet.defaultSolution' in written), json(written));
     // the host restarted its server with the two: nothing to offer (the C# extensions' notice comes within seconds of the open; none in 5 s)
     const offered = await ctx.waitFor(async () => (await ctx.L.toasts(ctx.win)).some(text => RELOAD_OFFER.test(text)), 5, 250);
     ctx.record('nothing-offered', !offered, json(await ctx.L.toasts(ctx.win)));
@@ -324,7 +324,7 @@ export default {
                 ctx.record('new-server-projects', loaded.includes('Shop.Core.csproj') && loaded.includes('Shop.Web.csproj') && !loaded.includes('Shop.Worker.csproj'), json(loaded));
             },
             expect: recorded(HOST
-                ? ['shop-opens', 'server-loads-filter-projects', 'nothing-written', 'nothing-offered', 'after-reload-shop', 'new-server-projects']
+                ? ['shop-opens', 'server-loads-filter-projects', 'no-default-solution', 'nothing-offered', 'after-reload-shop', 'new-server-projects']
                 : ['shop-opens', 'server-opens-filter', 'server-filter-projects', 'reload-offered', 'after-reload-shop', 'new-server-loads-filter', 'new-server-projects']),
         },
         {
@@ -387,9 +387,6 @@ export default {
                 };
                 // the server's own entry (the build's names the project file): its full-solution analysis has run
                 const live = rows => rows.some(row => /CS0168/.test(row) && !/\.csproj\]/.test(row));
-                // vscode-roslyn-host reads its own diagnosticsScope, not Microsoft's dotnet.backgroundAnalysis.* names: no full-solution
-                // analysis here (the host's gap, being fixed: gaps2)
-                if (HOST) ctx.knownIssue('core-warning-listed', 'host: diagnostics scope', 'vscode-roslyn-host does not read dotnet.backgroundAnalysis.*DiagnosticsScope');
                 ctx.record('core-warning-listed', await ctx.waitFor(async () => live(await problems('CoreWarning.cs', 'WorkerWarning.cs')), 120, 500), json(await problems('CoreWarning.cs', 'WorkerWarning.cs')));
                 // the server analyses project by project; before #64's Reload Window Shop.Worker's came within a second of Shop.Core's: none
                 // may come within 5 s

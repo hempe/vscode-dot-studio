@@ -26,6 +26,8 @@ export interface HostServerStatus {
     projects?: string[];
     /** What it does now, in English: "Loading solution…", "Initializing projects…", "Restoring packages…" (undefined when idle) */
     activity?: string;
+    /** Set while the server runs `dotnet restore` by itself: the files it restores (empty until it names one; absent otherwise; host 5f7ecb1) */
+    restoring?: string[];
     conflictWith?: { id: string; name: string };
     detail?: string;
     /** The extension assemblies the running server was started with (API addServerExtensions and manifests' csharpExtensionLoadPaths) */
@@ -50,6 +52,8 @@ export interface RoslynHostApi {
     readonly status: HostServerStatus;
     readonly onDidChangeStatus: vscode.Event<HostServerStatus>;
     readonly debugType: string;
+    /** The debugger's state; `name`: "sharpdbg" or "netcoredbg" (host 5f7ecb1) */
+    readonly debuggerStatus?: { phase: string; name?: string };
     acquireDebugger?(): Promise<void>;
 }
 
@@ -82,8 +86,27 @@ export function csharpBackendExtension(): vscode.Extension<unknown> | undefined 
     return kind === 'host' ? vscode.extensions.getExtension(ROSLYN_HOST_EXTENSION) : kind ? csharpExtensionInUse() : undefined;
 }
 
-/** Whether the backend's debugger is netcoredbg, which ignores `noDebug` and `launchSettingsProfile` (the Open VSX fork and the host) */
+/**
+ * Whether the backend's debugger engine is netcoredbg: the Open VSX fork's always; the host's when its status names it (`debuggerStatus.name`,
+ * host 5f7ecb1: SharpDbg by default, netcoredbg by the setting `csharpLanguageServer.debug.debugger`), before the host runs by that setting.
+ * For what is netcoredbg's own (its exception filters, the Blazor proxy it needs); SharpDbg does hit counts and logpoints itself.
+ */
 export function backendDebuggerIsNetcoredbg(): boolean {
+    const kind = csharpBackendKind();
+    if (kind !== 'host') {
+        return kind === 'openSource';
+    }
+    const name = runningRoslynHostApi()?.debuggerStatus?.name
+        ?? vscode.workspace.getConfiguration('csharpLanguageServer.debug').get<string>('debugger');
+    return name === 'netcoredbg';
+}
+
+/**
+ * Whether the backend's .NET debug type leaves Ctrl+F5 and the launch profile to us: it ignores `noDebug` (attaches anyway) and
+ * `launchSettingsProfile` (starts the app on ASP.NET Core's defaults). The Open VSX fork (netcoredbg), and the host's type whatever its
+ * engine (it takes program, args, cwd, env and stopAtEntry; noDebug is not handled, 5f7ecb1). Microsoft's vsdbg does both itself.
+ */
+export function backendLeavesRunAndProfileToUs(): boolean {
     const kind = csharpBackendKind();
     return kind === 'openSource' || kind === 'host';
 }

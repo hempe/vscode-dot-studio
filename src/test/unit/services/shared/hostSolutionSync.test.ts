@@ -12,6 +12,8 @@ vi.mock('../../../../services/solution/unloadedProjects', () => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as path from 'path';
+import * as fs from 'fs';
+import * as os from 'os';
 import { syncHostSolution } from '../../../../services/shared/languageServerSolutionVsCode';
 
 const solution = (solutionPath: string, projects: string[]) => ({ solutionPath, projects: new Map(projects.map(p => [p, {}])) });
@@ -25,13 +27,23 @@ describe('syncHostSolution', () => {
         expect(state.opened).toEqual([['/w/A.slnx', ['/w/a/a.csproj', '/w/b/b.csproj']]]);
     });
 
-    it('opens only the loaded projects while some are unloaded (as a filter of the host\'s own), and the solution again after the reload', async () => {
-        state.unloaded.add('/w/b/b.csproj');
-        await syncHostSolution(solution('/w/B.slnx', ['/w/a/a.csproj', '/w/b/b.csproj']));
-        expect(state.opened).toEqual([[path.join('/w', '.vs', 'B', 'B.slnf'), ['/w/a/a.csproj']]]);
-        state.unloaded.clear();
-        await syncHostSolution(solution('/w/B.slnx', ['/w/a/a.csproj', '/w/b/b.csproj']));
-        expect(state.opened[1][0]).toBe('/w/B.slnx');
+    it('opens a solution filter of the loaded projects while some are unloaded (.vs/<name>/<name>.slnf, ignored by git), and the solution again after the reload', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-sync-'));
+        try {
+            const sln = path.join(dir, 'B.slnx');
+            const [a, b] = [path.join(dir, 'a', 'a.csproj'), path.join(dir, 'b', 'b.csproj')];
+            state.unloaded.add(b);
+            await syncHostSolution(solution(sln, [a, b]));
+            const filter = path.join(dir, '.vs', 'B', 'B.slnf');
+            expect(state.opened).toEqual([[filter, [a]]]);
+            expect(JSON.parse(fs.readFileSync(filter, 'utf8')).solution.projects).toEqual(['a\\a.csproj']); // Visual Studio's spelling
+            expect(fs.readFileSync(path.join(dir, '.vs', 'B', '.gitignore'), 'utf8')).toBe('*\n');
+            state.unloaded.clear();
+            await syncHostSolution(solution(sln, [a, b]));
+            expect(state.opened[1][0]).toBe(sln);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it('does nothing with a C# extension as the backend, or without a solution', async () => {

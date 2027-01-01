@@ -315,6 +315,9 @@ describe('the restore wait with the host', () => {
         expect(hostLoading(status('msExtConflict'))).toBe(false);
         expect(hostRestoring(status('running', 'Restoring packages…'))).toBe(true);
         expect(hostRestoring(status('running', 'Loading solution…'))).toBe(false);
+        // the server's own restore of a never-restored project (status.restoring; empty until it names the first file)
+        expect(hostRestoring({ ...status('running'), restoring: [] })).toBe(true);
+        expect(hostRestoring({ ...status('running'), restoring: ['/w/App/App.csproj'] })).toBe(true);
         expect(hostLoading(undefined) || hostRestoring(undefined)).toBe(false);
     });
 

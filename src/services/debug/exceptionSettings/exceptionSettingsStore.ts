@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { DEFAULT_SETTINGS, EditorFilters, ExceptionSettings, NO_TYPES, ALL_TYPES } from '../../../types/exceptionFilters';
-import { csharpBackendKind } from '../../shared/csharpBackend';
+import { backendDebuggerIsNetcoredbg, csharpBackendKind } from '../../shared/csharpBackend';
 
 const SETTINGS_KEY = 'shinobi.exceptionSettings';
 const EDITOR_KEY = 'shinobi.exceptionSettings.editorFilters';
@@ -48,7 +48,7 @@ export class ExceptionSettingsStore {
         const backend = csharpBackendKind();
         return {
             filters: { thrown: NO_TYPES, userUnhandled: backend === 'microsoft' ? ALL_TYPES : NO_TYPES },
-            debugger: backend === 'microsoft' ? 'vsdbg' : backend ? 'netcoredbg' : 'unknown',
+            debugger: backend === 'microsoft' ? 'vsdbg' : backendDebuggerIsNetcoredbg() ? 'netcoredbg' : 'unknown',
         };
     }
 

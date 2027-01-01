@@ -87,18 +87,29 @@ let hostLoads: string | undefined;
 /**
  * The host (vscode-roslyn-host) as the C# backend: its server loads what the Solution Explorer has open, as Visual Studio has one solution
  * for everything. No question and no setting: the host takes the solution through its API (and restarts its server for another one, so
- * nothing of the last one stays loaded, #64). While projects are unloaded it loads the others (its openSolution takes no solution filter).
+ * nothing of the last one stays loaded, #64). While projects are unloaded it gets a solution filter of the others, the same file as the
+ * C# extensions get (`.vs/<solution>/<solution>.slnf`, a `.gitignore` of `*` next to it); its server reads it (host 5f7ecb1).
  */
 async function loadInHost(solutionPath: string, projectPaths: readonly string[]): Promise<void> {
     const loaded = projectPaths.filter(project => !UnloadedProjects.isUnloaded(solutionPath, project));
-    const filter = loaded.length < projectPaths.length && loaded.length > 0;
-    const target = filter ? JSON.stringify(loaded) : solutionPath;
+    const filtered = loaded.length < projectPaths.length && loaded.length > 0;
+    const target = filtered ? JSON.stringify(loaded) : solutionPath;
     if (hostLoads === target) {
         return;
     }
     hostLoads = target;
-    const opened = await openInLanguageServer(filter ? languageServerFilterPath(path.dirname(solutionPath), solutionPath) : solutionPath, loaded);
-    if (!opened) {
+    let open = solutionPath;
+    if (filtered) {
+        const folder = (vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath).find(candidate => {
+            const relative = path.relative(candidate, solutionPath);
+            return !!relative && !relative.startsWith('..') && !path.isAbsolute(relative);
+        }) ?? path.dirname(solutionPath);
+        open = languageServerFilterPath(folder, solutionPath);
+        await fs.promises.mkdir(path.dirname(open), { recursive: true });
+        await fs.promises.writeFile(path.join(path.dirname(open), '.gitignore'), '*\n');
+        await fs.promises.writeFile(open, solutionFilterContent(solutionPath, loaded));
+    }
+    if (!await openInLanguageServer(open, loaded)) {
         hostLoads = undefined;
     }
 }

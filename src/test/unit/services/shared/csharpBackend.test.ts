@@ -3,10 +3,11 @@
 type FakeExtension = { id: string; isActive: boolean; exports?: unknown; activate?: () => Promise<unknown>; packageJSON?: { version?: string } };
 const installed: Record<string, FakeExtension> = {};
 const editor = { uriScheme: 'vscode' };
+const settings: Record<string, unknown> = {};
 
 vi.mock('vscode', () => ({
     extensions: { getExtension: (id: string) => installed[id] },
-    workspace: { getConfiguration: () => ({ get: () => undefined }) },
+    workspace: { getConfiguration: (section: string) => ({ get: (key: string) => settings[`${section}.${key}`] }) },
     window: {},
     env: { get uriScheme() { return editor.uriScheme; } },
     CancellationTokenSource: class { token = { fake: true }; },
@@ -14,7 +15,7 @@ vi.mock('vscode', () => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    backendCommand, backendDebugType, backendDebuggerIsNetcoredbg, csharpBackendDescription, csharpBackendKind, csharpDebugType,
+    backendCommand, backendDebugType, backendDebuggerIsNetcoredbg, backendLeavesRunAndProfileToUs, csharpBackendDescription, csharpBackendKind, csharpDebugType,
     DOTNET_DEBUG_TYPES, runningServerRequestSender, serverRequestSender,
 } from '../../../../services/shared/csharpBackend';
 import { hasCSharpExtension } from '../../../../services/shared/csharpExtensionCheck';
@@ -82,14 +83,27 @@ describe('debug types and commands', () => {
         fakeCSharp(MICROSOFT);
         expect(csharpDebugType()).toBe('coreclr');
         expect(backendDebuggerIsNetcoredbg()).toBe(false);
+        expect(backendLeavesRunAndProfileToUs()).toBe(false);
         delete installed[MICROSOFT];
         fakeCSharp(OPEN_VSX);
         expect(csharpDebugType()).toBe('coreclr');
         expect(backendDebuggerIsNetcoredbg()).toBe(true);
+        expect(backendLeavesRunAndProfileToUs()).toBe(true);
         delete installed[OPEN_VSX];
-        fakeHost();
+        const host = fakeHost();
         expect(csharpDebugType()).toBe('csharpLanguageServer.dotnet');
+        // the host's type leaves Ctrl+F5 and the launch profile to us whatever its engine; the engine is SharpDbg by default (5f7ecb1)
+        expect(backendLeavesRunAndProfileToUs()).toBe(true);
+        (host as { debuggerStatus?: unknown }).debuggerStatus = { phase: 'ready', name: 'sharpdbg' };
+        expect(backendDebuggerIsNetcoredbg()).toBe(false);
+        (host as { debuggerStatus?: unknown }).debuggerStatus = { phase: 'ready', name: 'netcoredbg' };
         expect(backendDebuggerIsNetcoredbg()).toBe(true);
+        // before the host runs: its setting
+        installed[HOST].isActive = false;
+        settings['csharpLanguageServer.debug.debugger'] = 'netcoredbg';
+        expect(backendDebuggerIsNetcoredbg()).toBe(true);
+        settings['csharpLanguageServer.debug.debugger'] = 'auto';
+        expect(backendDebuggerIsNetcoredbg()).toBe(false);
         expect(DOTNET_DEBUG_TYPES).toEqual(['coreclr', 'csharpLanguageServer.dotnet']);
     });
 

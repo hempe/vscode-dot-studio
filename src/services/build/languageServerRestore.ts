@@ -281,9 +281,13 @@ export function hostLoading(status: HostServerStatus | undefined): boolean {
     return !!status && (status.phase === 'starting' || status.phase === 'restarting' || /^(Loading|Initializing)/i.test(status.activity ?? ''));
 }
 
-/** The host's server restores packages ("Restoring packages…"; the host restores before it loads and when the server asks) */
+/**
+ * The host's server restores packages: the host's own restore ("Restoring packages…": before it loads, and when the server asks), or the
+ * one the server runs by itself right after its load (`status.restoring`, host 5f7ecb1: a project never restored; it can begin some 40 ms
+ * after the load's activity went away, which the wait's grace time after a load covers)
+ */
 export function hostRestoring(status: HostServerStatus | undefined): boolean {
-    return !!status && /^Restoring/i.test(status.activity ?? '');
+    return !!status && (status.restoring !== undefined || /^Restoring/i.test(status.activity ?? ''));
 }
 
 /** The wait's view of the host's server (no process id and no log: its status says what it does) */

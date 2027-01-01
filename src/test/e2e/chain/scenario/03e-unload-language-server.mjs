@@ -67,8 +67,6 @@ async function unloadWithHost(ctx) {
     const again = await ctx.waitFor(() => completedLoads(csharpLog(ctx)) > beforeReload, 180, 1000);
     const afterReload = loadsAfter(csharpLog(ctx), beforeReload);
     ctx.record('after-reload-without-unloaded', again && loadedExactly(afterReload.slice(0, 1), OTHER_EIGHT), json(afterReload));
-    // Roslyn loads the project of an opened file that no loaded project has (on demand): the host's gap, being fixed (gaps2)
-    ctx.knownIssue('file-in-no-project', 'host: on-demand load', 'vscode-roslyn-host\'s server loads a left-out project when one of its files opens');
     await quickOpen(ctx, 'tests/Shop.Core.Tests/PriceCalculatorTests.cs');
     let context = '';
     await ctx.waitFor(async () => /\S/.test(context = await projectContext(ctx)), 20, 2000);

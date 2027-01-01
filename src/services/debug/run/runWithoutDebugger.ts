@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { ChildProcess, spawn } from 'child_process';
 import { splitArguments } from '../monoDebug';
 import { readLaunchProfiles } from '../launch/launchProfiles';
-import { backendDebuggerIsNetcoredbg } from '../../shared/csharpBackend';
+import { backendDebuggerIsNetcoredbg, backendLeavesRunAndProfileToUs } from '../../shared/csharpBackend';
 
 /**
  * "Start without debugging" for the Open VSX C# extension: its debugger (netcoredbg) ignores `noDebug` and starts the program under
@@ -71,12 +71,12 @@ export function debuggerIsNetcoredbg(): boolean {
 }
 
 /**
- * Where netcoredbg is the debugger: turns a `noDebug` launch into a run without a debugger (it would attach anyway), and gives a launch
+ * Where the debug type ignores them (netcoredbg of the Open VSX extension, the host's type with either engine): turns a `noDebug` launch into a run without a debugger (it would attach anyway), and gives a launch
  * with `launchSettingsProfile` the profile's arguments, URLs and environment, which netcoredbg would not apply
  */
 export class RunWithoutDebuggerProvider implements vscode.DebugConfigurationProvider {
     resolveDebugConfigurationWithSubstitutedVariables(_folder: vscode.WorkspaceFolder | undefined, config: vscode.DebugConfiguration): vscode.DebugConfiguration {
-        if (config.request !== 'launch' || !debuggerIsNetcoredbg()) {
+        if (config.request !== 'launch' || !backendLeavesRunAndProfileToUs()) {
             return config;
         }
         if (config.noDebug) {

@@ -41,9 +41,9 @@ const isNoHandler = (error: unknown, handler: string): boolean => NO_HANDLER.tes
 /**
  * Has the C# language server open a solution or solution filter now. The C# extensions send `solution/open` as a notification and
  * read `dotnet.defaultSolution` only at their first start (a restart reopens what it had), and their API only sends requests: the server
- * dispatches by method name, so the request reaches the same handler. The host opens a solution through its API (restarting its server
- * when it had loaded another: no projects are kept, #64); a solution filter goes to it as the filter's projects (`projects`), as its
- * openSolution takes only .sln and .slnx. False when there is no server or it refused.
+ * dispatches by method name, so the request reaches the same handler. The host opens a solution or solution filter through its API
+ * (restarting its server when it had loaded another: no projects are kept, #64); `projects`: the filter's, for a host that takes no
+ * filter. False when there is no server or it refused.
  */
 export async function openInLanguageServer(solutionPath: string, projects?: readonly string[]): Promise<boolean> {
     if (csharpBackendKind() === 'host') {
@@ -64,20 +64,24 @@ export async function openInLanguageServer(solutionPath: string, projects?: read
     }
 }
 
-/** openInLanguageServer for the host: its openSolution, or openProjects for a solution filter */
+/**
+ * openInLanguageServer for the host: its openSolution, a solution filter too (host 5f7ecb1). A host before that refuses a filter: then
+ * the filter's projects (`projects`) through openProjects
+ */
 async function openInHost(solutionPath: string, projects: readonly string[] | undefined): Promise<boolean> {
     try {
         const api = await roslynHostApi();
         if (!api) {
             return false;
         }
-        if (isSolutionFilter(solutionPath)) {
-            if (!projects?.length) {
-                return false;
-            }
-            await api.openProjects(projects);
-        } else {
+        try {
             await api.openSolution(solutionPath);
+        } catch (error) {
+            if (!isSolutionFilter(solutionPath) || !projects?.length) {
+                throw error;
+            }
+            log.debug(`The host did not open the filter ${solutionPath} (${messageOf(error)}): its projects instead`);
+            await api.openProjects(projects);
         }
         return true;
     } catch (error) {
