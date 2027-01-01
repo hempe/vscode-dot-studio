@@ -16,7 +16,7 @@ import { setProperty as setProjectProperty, isRefusal } from '../../parsers/proj
 import { BuildConfiguration } from '../../services/build/buildConfiguration';
 import { extractTargetFrameworks } from '../../services/debug/launch/targetFramework';
 import { createDotnetTask, DOTNET_TASK_TYPE } from '../../services/build/dotnetTaskProvider';
-import { runTask } from '../../services/build/runTask';
+import { runCheckedTask } from '../../services/build/checkedTask';
 import { t } from '../../core/i18n';
 import { assertNever } from '../../core/assertNever';
 import { applyAzureBuildSettings, azureProfileName, azureProfileXml } from '../../services/build/publish/azureProfiles';
@@ -278,10 +278,9 @@ export class PublishPanel {
                 if (deleteFolder && !await clearPublishFolder(deleteFolder, this.projectPath)) {
                     void vscode.window.showWarningMessage(t('{0} holds the project, or is the root or home folder: its files are not deleted before publishing.', deleteFolder));
                 }
-                const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(profile.target === 'Container' ? { container: true } : {}), ...(configuration ? { configuration } : {}) }));
-                const succeeded = exitCode === 0;
-                // what the tab's result rests on (twice on Windows CI the tab said Pushed after error CONTAINER1013, the terminal printed no exit code)
-                log.info(`Publish of ${path.basename(this.projectPath)} (${profile.name}) ended with exit code ${exitCode}`);
+                // exit code and MSBuild's errors: on Windows VS Code reported exit code 0 after error CONTAINER1013, and the tab said Pushed (runCheckedTask)
+                const { exitCode, errors, succeeded } = await runCheckedTask(errorLog => createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, ...(publishDir ? { publishDir } : {}), ...(profile.target === 'Container' ? { container: true } : {}), ...(configuration ? { configuration } : {}), errorLog }));
+                log.info(`Publish of ${path.basename(this.projectPath)} (${profile.name}) ended with exit code ${exitCode}, ${errors.length} error(s) logged`);
                 if (succeeded) {
                     await this.state.update(LAST_PUBLISHED_KEY, { ...this.lastPublished(), [profile.path]: new Date().toISOString() });
                 }
@@ -509,8 +508,8 @@ export class PublishPanel {
             await step(t('Building...'));
             const xml = await fs.promises.readFile(profile.path, 'utf8');
             const configuration = publishConfiguration(xml);
-            const exitCode = await runTask(createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, publishDir: folder, azure: true, ...(configuration ? { configuration } : {}) }));
-            if (exitCode !== 0) {
+            const built = await runCheckedTask(errorLog => createDotnetTask({ type: DOTNET_TASK_TYPE, action: 'publish', target: this.projectPath, profile: profile.name, publishDir: folder, azure: true, ...(configuration ? { configuration } : {}), errorLog }));
+            if (!built.succeeded) {
                 await fail();
                 return;
             }

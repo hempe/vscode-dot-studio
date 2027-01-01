@@ -39,6 +39,12 @@ export interface DotnetTaskDefinition extends vscode.TaskDefinition {
      * step needs msdeploy.exe (Windows) and its Zip Deploy step the basic-auth password, so the profile publishes as FileSystem
      */
     readonly azure?: boolean;
+    /**
+     * A file MSBuild writes its errors to (`-flp9:LogFile=...;ErrorsOnly`): on Windows VS Code can report exit code 0 for a failed
+     * process (node-pty's ConPTY exit code arrives after the pipe closed: undefined, which VS Code's terminal turns into 0), so a
+     * caller that must not take a failure for a success also reads the errors (runCheckedTask)
+     */
+    readonly errorLog?: string;
 }
 
 /**
@@ -67,6 +73,11 @@ export function dotnetTaskArgs(action: DotnetTaskAction, target: string, configu
     }
 }
 
+/** MSBuild's errors into `errorLog` as well (logger 9: a -flp in the user's build options keeps logger 0) */
+export function errorLogArgs(errorLog: string | undefined): string[] {
+    return errorLog ? [`-flp9:LogFile=${errorLog};ErrorsOnly`] : [];
+}
+
 /** Creates the task for a definition; the solution build is the default build task (Ctrl+Shift+B) */
 export function createDotnetTask(
     definition: DotnetTaskDefinition,
@@ -87,7 +98,7 @@ export function createDotnetTask(
         DOTNET_TASK_TYPE,
         // By the real path: through a linked folder MSBuild would see some projects under both spellings (#190); what it reports
         // is spelled back as the folder is open (DiagnosticsService)
-        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, realFilePath(buildTarget), action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true, definition.azure === true), { cwd: path.dirname(realFilePath(target)), env: BUILD_ENV }),
+        new vscode.ProcessExecution('dotnet', dotnetTaskArgs(action, realFilePath(buildTarget), action === 'publish' ? definition.configuration ?? '' : configuration, definition.profile, Settings.emitGeneratedFiles(), platform, definition.publishDir, [...buildOptionArgs(Settings.buildOptions()), ...(definition.properties ?? [])], definition.container === true, definition.azure === true).concat(errorLogArgs(definition.errorLog)), { cwd: path.dirname(realFilePath(target)), env: BUILD_ENV }),
         action === 'restore' ? [] : ['$msCompile']
     );
     if (action !== 'publish' && action !== 'pack') {
