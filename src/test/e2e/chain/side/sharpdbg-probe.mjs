@@ -4,7 +4,7 @@
 // fixture with Hello/Program.cs replaced by the probe app below. Each step records what it saw; a "failed" assertion is a finding.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { json, recorded } from '../steps-lib.mjs';
+import { json, quickOpen, recorded } from '../steps-lib.mjs';
 import { debugConsoleText, runOutside, stopDebugging } from '../helpers/p8.mjs';
 
 const PROGRAM = readFileSync(join(import.meta.dirname, '../../../../../scripts/probes/sharpdbg/Probe/Program.cs'), 'utf8');
@@ -22,6 +22,9 @@ function tools(ctx) {
     const editor = () => win.locator('.editor-group-container.active .monaco-editor').first();
     /** The cursor to a line of the active editor: Quick Open's ":<line>" (Ctrl+G's box lost its keys to the Debug Console's input) */
     const goto = async line => {
+        const marker = Object.entries(LINES).find(([, l]) => l === line)?.[0];
+        const view = editor().locator('.view-line', { hasText: `// L:${marker}` }).first();
+        if (marker && await view.count()) { await view.click({ position: { x: 40, y: 5 } }).catch(() => {}); await waitFor(async () => await statusLine() === line, 2); }
         for (let attempt = 0; attempt < 3 && await statusLine() !== line; attempt++) {
             await L.runCommand(win, 'View: Focus Active Editor Group');
             await win.keyboard.press('Control+p');
@@ -61,7 +64,17 @@ function tools(ctx) {
         const stopped = await waitFor(paused, 180);
         return { stopped, seconds: Math.round((Date.now() - t) / 100) / 10, line: await statusLine() };
     };
-    return { waitFor, toolbar, paused, statusLine, editor, goto, variables, expandLocals, expandVariable, repl, f5 };
+    /** Each step on its own (a failed step resets the workspace and stops debugging): Program.cs open, only a breakpoint on `line`, F5 */
+    const fresh = async line => {
+        await stopDebugging(ctx);
+        await quickOpen(ctx, 'Hello/Program.cs');
+        await L.runCommand(win, 'Debug: Remove All Breakpoints');
+        await goto(line);
+        await L.runCommand(win, 'View: Focus Active Editor Group');
+        await win.keyboard.press('F9');
+        return f5();
+    };
+    return { waitFor, toolbar, paused, statusLine, editor, goto, variables, expandLocals, expandVariable, repl, f5, fresh };
 }
 
 export default {
@@ -125,7 +138,9 @@ export default {
             run: async ctx => {
                 const { win, L } = ctx;
                 const t = tools(ctx);
-                await L.runCommand(win, 'View: Focus Active Editor Group');
+                const start = await t.fresh(LINES.first);
+                ctx.note(`start: ${json(start)}`);
+                await L.runCommand(win, 'Debug: Remove All Breakpoints');
                 await t.goto(LINES.loop);
                 await L.runCommand(win, 'Debug: Add Logpoint...');
                 await win.locator('.breakpoint-widget').first().waitFor({ timeout: 5000 }).catch(() => {});
@@ -149,6 +164,7 @@ export default {
             run: async ctx => {
                 const { win, L } = ctx;
                 const t = tools(ctx);
+                ctx.note(`start: ${json(await t.fresh(LINES.first))}`);
                 await L.runCommand(win, 'Debug: Remove All Breakpoints');
                 await L.runCommand(win, 'Debug: Focus on Breakpoints View');
                 const row = win.locator('.debug-breakpoints .monaco-list-row').filter({ hasText: new RegExp(`^\\s*${FILTER_ALL}`) }).first();
@@ -173,8 +189,8 @@ export default {
                 const { win, L } = ctx;
                 const t = tools(ctx);
                 await stopDebugging(ctx);
+                await quickOpen(ctx, 'Hello/Program.cs');
                 await L.runCommand(win, 'Debug: Remove All Breakpoints');
-                await L.runCommand(win, 'View: Focus Active Editor Group');
                 await t.goto(LINES.loop);
                 await L.runCommand(win, 'Debug: Add Conditional Breakpoint...');
                 const widget = win.locator('.breakpoint-widget').first();
