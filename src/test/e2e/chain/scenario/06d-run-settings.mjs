@@ -120,7 +120,7 @@ export default {
             },
             run: async ctx => {
                 const log = sleepLog(ctx);
-                writeFiles(ctx, {
+                await writeFiles(ctx, {
                     'RunSettings/Directory.Build.props': '<Project><PropertyGroup><RunSettingsFilePath>$(MSBuildThisFileDirectory)team.runsettings</RunSettingsFilePath></PropertyGroup></Project>\n',
                     'RunSettings/team.runsettings': `<?xml version="1.0" encoding="utf-8"?>
 <RunSettings>

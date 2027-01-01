@@ -386,7 +386,7 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
-                writeFiles(ctx, SYNC_FILES);
+                await writeFiles(ctx, SYNC_FILES);
                 // Shop.Core.csproj written again (the same text): the C# server reloads the project and takes the new files in. On Windows it
                 // never noticed the two new files by itself (CI 51688738663: Shipment.cs stayed a miscellaneous file of the server's
                 // FileBasedProgramsProjectSystem for 4 minutes, Shop.Core was not reloaded, so neither IDE0130 nor its fix came); a change of

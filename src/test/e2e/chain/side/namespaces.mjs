@@ -20,6 +20,8 @@
 // new files only by a change of the project file (chapter 2's 2.12). The old checks' 20 s wait for the server is csharpSettled.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { writeFileWhenFree } from '../../files.mjs';
+import { writeFiles as writeAll } from '../helpers/p7.mjs';
 import { git } from '../runner/checkpoints.mjs';
 import { collapseAll, csharpSettled, fresh, json, recorded, runIn } from '../steps-lib.mjs';
 
@@ -73,14 +75,11 @@ const flat = text => String(text ?? '').replace(/\s+/g, ' ').trim();
  * Writes the files (path in the workspace -> text), then the project files of the projects they are in again with the same text: the C#
  * server takes new files in at a change of the project file (on Windows it did not notice them otherwise, chapter 2's 2.12)
  */
-function writeFiles(ctx, files) {
-    for (const [path, text] of Object.entries(files)) {
-        mkdirSync(dirname(ctx.at(path)), { recursive: true });
-        writeFileSync(ctx.at(path), text);
-    }
+async function writeFiles(ctx, files) {
+    await writeAll(ctx, files);
     for (const project of [CORE_PROJECT, WORKER_PROJECT]) {
         const dir = dirname(project);
-        if (Object.keys(files).some(path => path.startsWith(`${dir}/`))) writeFileSync(ctx.at(project), readFileSync(ctx.at(project), 'utf8'));
+        if (Object.keys(files).some(path => path.startsWith(`${dir}/`))) await writeFileWhenFree(ctx.at(project), readFileSync(ctx.at(project), 'utf8'), { seconds: 60 });
     }
 }
 
@@ -282,7 +281,7 @@ const moveSteps = [
             doc: DOC,
         },
         run: async ctx => {
-            writeFiles(ctx, { ...USES, ...SUGGESTION });
+            await writeFiles(ctx, { ...USES, ...SUGGESTION });
             addSettings(ctx, FULL_SOLUTION);
             const tree = await start(ctx, MOVE_PATH);
             await clipboard(ctx, tree, 'Inventory', 'Orders');
@@ -305,7 +304,7 @@ const moveSteps = [
             doc: DOC,
         },
         run: async ctx => {
-            writeFiles(ctx, SUGGESTION);
+            await writeFiles(ctx, SUGGESTION);
             addSettings(ctx, FULL_SOLUTION);
             const tree = await start(ctx, MOVE_PATH);
             await clipboard(ctx, tree, 'Inventory', 'Orders');
@@ -339,7 +338,7 @@ const moveSteps = [
             doc: DOC,
         },
         run: async ctx => {
-            writeFiles(ctx, SUGGESTION);
+            await writeFiles(ctx, SUGGESTION);
             addSettings(ctx, FULL_SOLUTION);
             const tree = await start(ctx, [...MOVE_PATH, 'Single']);
             await clipboard(ctx, tree, 'S.cs', 'Catalog');
@@ -365,7 +364,7 @@ const moveSteps = [
             doc: DOC,
         },
         run: async ctx => {
-            writeFiles(ctx, { 'src/Shop.Core/Match/M.cs': cs('Shop.Core.Matched', 'MItem'), ...SUGGESTION });
+            await writeFiles(ctx, { 'src/Shop.Core/Match/M.cs': cs('Shop.Core.Matched', 'MItem'), ...SUGGESTION });
             addSettings(ctx, FULL_SOLUTION);
             const tree = await start(ctx, MOVE_PATH);
             await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Match').count() > 0, 30);
@@ -404,7 +403,7 @@ const moveSteps = [
         },
         run: async ctx => {
             const { win, L } = ctx;
-            writeFiles(ctx, { ...USES_BOTH, ...IDE0130 });
+            await writeFiles(ctx, { ...USES_BOTH, ...IDE0130 });
             const tree = await start(ctx, MOVE_PATH);
             const settled = await csharpSettled(ctx, 300);
             const log = csharpLog(ctx);
@@ -453,7 +452,7 @@ const syncOnSteps = [
         run: async ctx => {
             const { win, L } = ctx;
             ctx.state.syncBase = git(ctx.ws.folder, ['rev-parse', 'HEAD']).trim();
-            writeFiles(ctx, { ...IDE0130, ...BILLING, ...WORKER, ...BULK });
+            await writeFiles(ctx, { ...IDE0130, ...BILLING, ...WORKER, ...BULK });
             const tree = await start(ctx, MOVE_PATH);
             await csharpSettled(ctx, 300);
             const fineBefore = statSync(ctx.at('src/Shop.Core/Billing/Fine.cs')).mtimeMs;
@@ -568,7 +567,7 @@ const syncOffStep = {
     },
     run: async ctx => {
         const { win, L } = ctx;
-        writeFiles(ctx, { ...NO_IDE0130, ...BILLING });
+        await writeFiles(ctx, { ...NO_IDE0130, ...BILLING });
         const tree = await start(ctx, MOVE_PATH);
         await csharpSettled(ctx, 300);
         await ctx.waitFor(async () => await L.rowByName(tree, 'Probe').count() > 0, 30);
@@ -610,7 +609,7 @@ export function withoutCSharpSteps([moveId, syncId]) {
             },
             run: async ctx => {
                 const { win, L } = ctx;
-                writeFiles(ctx, { ...SHARED, ...USES_BOTH, ...IDE0130 });
+                await writeFiles(ctx, { ...SHARED, ...USES_BOTH, ...IDE0130 });
                 const tree = await start(ctx, MOVE_PATH);
                 await ctx.waitFor(async () => await L.rowByName(tree, 'Inventory').count() > 0, 30);
                 await clipboard(ctx, tree, 'Inventory', 'Orders');
@@ -627,7 +626,7 @@ export function withoutCSharpSteps([moveId, syncId]) {
             id: syncId, title: 'Without a C# extension Sync Namespaces asks to install one', budget: 120, detour: true,
             tour: { do: 'Without a C# extension: right-click **Billing** of Shop.Core > **Sync Namespaces**.', expect: '"Sync Namespaces needs a C# extension. Install..."', doc: SYNC_DOC },
             run: async ctx => {
-                writeFiles(ctx, { ...IDE0130, ...BILLING });
+                await writeFiles(ctx, { ...IDE0130, ...BILLING });
                 const tree = await start(ctx, MOVE_PATH);
                 await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Billing').count() > 0, 30);
                 await ctx.L.contextMenu(ctx.win, tree, 'Billing', ['Sync Namespaces']);
@@ -652,7 +651,7 @@ export default {
                 doc: DOC,
             },
             run: async ctx => {
-                writeFiles(ctx, SHARED);
+                await writeFiles(ctx, SHARED);
                 await start(ctx, ['Contoso', 'src', 'Shop.Core']);
                 await csharpSettled(ctx, 300);
             },

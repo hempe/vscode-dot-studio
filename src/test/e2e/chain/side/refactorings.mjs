@@ -6,10 +6,11 @@
 // another project, the build afterwards). The second part of check-refactor-real-solution (Use Base Type on Contoso) is not here: it
 // needs Contoso. A HOME of its own (`ownHome`): the C# server's restore and the builds never read the user's NuGet.Config. The extension
 // logs at debug (`--log`): Extract Interface's step reads which of our assemblies answered.
-import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { csharpSettled, fresh, json, recorded, runIn } from '../steps-lib.mjs';
 import { R, backToStart, escAndCancel, escAndCancelSlugs } from '../helpers/p12.mjs';
+import { writeFiles } from '../helpers/p7.mjs';
 import { git } from '../runner/checkpoints.mjs';
 
 const DOC = 'docs/enhanced-refactorings.md';
@@ -110,14 +111,6 @@ const realSolutionFiles = ctx => ({
         converter('PlainConverter : JsonConverter'), '', converter('TaggedConverter : JsonConverter, ITagged'), ''].join('\n'),
 });
 
-/** Writes files into the workspace (paths with /) */
-function writeFiles(ctx, files) {
-    for (const [path, text] of Object.entries(files)) {
-        mkdirSync(dirname(ctx.at(path)), { recursive: true });
-        writeFileSync(ctx.at(path), text);
-    }
-}
-
 /** How often this start's C# log says the server (re)loaded the projects */
 const loads = async ctx => ((await R()).logText(ctx.ws, 'C#', { latest: true }).match(/Completed \(re\)load|项目的\(重新\)加载/g) ?? []).length;
 
@@ -134,7 +127,7 @@ function freshCopy(id, check, files) {
             // the files that differ from the start (tracked and new): none, and no files of the check's own, leaves the server nothing to read
             const differ = `${git(ctx.ws.folder, ['diff', '--name-only', 'refs/tags/start'])}${git(ctx.ws.folder, ['ls-files', '--others', '--exclude-standard'])}`.trim();
             backToStart(ctx);
-            if (files) writeFiles(ctx, files(ctx));
+            if (files) await writeFiles(ctx, files(ctx));
             // (the pause was on each of the six, also when the step before changed nothing: 30 s, 2026-12-30)
             if (differ || files) await ctx.win.waitForTimeout(5000); // deliberate: nothing shows that the C# server has read the changed files again
         },
@@ -902,7 +895,7 @@ export default {
                 // after the server's load: no stale cache.
                 if (!await csharpSettled(ctx, 240)) ctx.note('the C# server was still busy before the package was added');
                 const loadsBefore = await loads(ctx);
-                writeFiles(ctx, realSolutionFiles(ctx));
+                await writeFiles(ctx, realSolutionFiles(ctx));
                 const reloaded = await ctx.waitFor(async () => await loads(ctx) > loadsBefore, 240, 1000);
                 if (!await csharpSettled(ctx, 240)) ctx.note('the C# server did not finish its restore');
                 const restore = await runIn(ctx, 'dotnet', ['restore', 'Refactor.slnx', '-nologo', '-v', 'q'], { seconds: 300 });
