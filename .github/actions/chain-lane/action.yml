@@ -136,7 +136,7 @@ runs:
           if [ -n "$winpid" ]; then
             ( sleep "$(( (limit + 1) * 60 ))"
               echo "::error::the chain still runs a minute after its limit of $limit min: its process tree is killed"
-              taskkill //F //T //PID "$winpid" ) >> "$log" 2>&1 &
+              timeout 120 node "$GITHUB_WORKSPACE/src/test/e2e/lib/process-tree.mjs" kill "$winpid" || taskkill //F //PID "$winpid" ) >> "$log" 2>&1 &
             watchdog=$!
           fi
         fi

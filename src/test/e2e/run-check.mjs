@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { logResources } from './resources.mjs';
-import { ancestorsOf, descendantsOf, isChildOf, kill as killAll } from './chain/runner/processes.mjs';
+import { ancestorsOf, descendantsOf, isChildOf, kill as killAll } from './lib/process-tree.mjs';
 
 const file = process.argv[2] ?? 'spike.mjs';
 const name = basename(file);
@@ -101,7 +101,7 @@ function processes() {
 }
 
 /** The processes below pid (VS Code, its extension host, dotnet, terminals: a terminal's shell is in its own session, but still a child);
- *  on Windows only real children (started after their parent: a parent id can be another process's by now, processes.mjs isChildOf) */
+ *  on Windows only real children (started after their parent: a parent id can be another process's by now, lib/process-tree.mjs isChildOf) */
 const descendants = (pid, list) => descendantsOf(list ?? [], pid);
 
 /** Whether text names the folder (followed by a separator, a quote, a space or the end: not a longer name that starts the same) */
@@ -152,7 +152,7 @@ function alive(pid) {
 }
 
 // With PW_RESOURCES on Windows: the processes whose parent id leads to no parent, or to one started after them (the id is another
-// process's now; processes.mjs isChildOf). A walk by parent ids took them in below VS Code and killed them; said once, to know which
+// process's now; lib/process-tree.mjs isChildOf). A walk by parent ids took them in below VS Code and killed them; said once, to know which
 if (resourceSeconds > 0 && process.platform === 'win32') {
     const list = processes() ?? [];
     const byPid = new Map(list.map(p => [p.pid, p]));

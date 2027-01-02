@@ -20,6 +20,7 @@
 //   unset WAYLAND_DISPLAY; TMPDIR=... HEAVY_TIMEOUT=20m ~/.heavy.sh xvfb-run -n 98 -s '-screen 0 1600x1000x24' node check-aspire.mjs
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFile, execFileSync, execSync } from 'node:child_process';
+import { killTree } from './lib/process-tree.mjs';
 import { promisify } from 'node:util';
 import { request } from 'node:https';
 import { delimiter, join } from 'node:path';
@@ -146,11 +147,11 @@ const endLeftovers = async () => {
         : parsePs((await exec('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', timeout: 30000 })).stdout);
     const left = ours(list);
     console.log(`      ending what this run left: ${left.length ? left.map(p => `${p.pid} ${p.cmd.slice(0, 100)}`).join('; ') : 'nothing'}`);
-    await Promise.all(left.map(async p => {
-        try {
-            if (windows) await exec('taskkill', ['/pid', String(p.pid), '/T', '/F'], { timeout: 10000, windowsHide: true }); else process.kill(p.pid, 'SIGKILL');
-        } catch { /* gone */ }
-    }));
+    // Windows: the real trees only (lib/process-tree.mjs: no taskkill /T, which followed reused parent ids to old processes)
+    if (windows) { killTree(left.map(p => p.pid)); return; }
+    for (const p of left) {
+        try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
+    }
 };
 onBudget(endLeftovers);
 /** The processes whose command line names `name` (slashes either way), without builds and MSBuild evaluations of the project (DCP and the

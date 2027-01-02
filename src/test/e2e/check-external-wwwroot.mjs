@@ -17,6 +17,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
+import { killTree } from './lib/process-tree.mjs';
 import { prepareWorkspace, launch, extensionsHome, openSolutionExplorer, expandPath, settle, check, part, runCommand, contextMenu, clearToasts, screenshotFailure, terminalBuffer, terminalText, solutionToolbar, appFramework } from './lib.mjs';
 import { treeMatchesDisk, openErrorList, startBuild } from './lib-external-changes.mjs';
 import { checkEventually } from './expect.mjs';
@@ -133,8 +134,10 @@ function processes() {
         && !/\bmsbuild\b.*-getProperty:/i.test(p.cmd) && !/MSBuild\.dll|VBCSCompiler|nodeReuse/i.test(p.cmd));
 }
 const killAll = () => {
-    for (const p of processes()) {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore', timeout: 30000 }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
+    const left = processes();
+    if (windows) { killTree(left.map(p => p.pid)); return; }
+    for (const p of left) {
+        try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
     }
 };
 
@@ -232,7 +235,7 @@ try {
             await rounds('dotnet run', { showAllFiles: false });
             check('[dotnet run] dotnet run still runs', run.exitCode === null, `exit code ${run.exitCode}`);
         } finally {
-            try { if (windows) execFileSync('taskkill', ['/pid', String(run.pid), '/T', '/F'], { stdio: 'ignore', timeout: 30000 }); else process.kill(-run.pid, 'SIGKILL'); } catch { /* gone */ }
+            try { if (windows) killTree(run.pid); else process.kill(-run.pid, 'SIGKILL'); } catch { /* gone */ }
             killAll();
             await until(() => portFree(port), 30);
         }

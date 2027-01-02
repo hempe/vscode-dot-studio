@@ -31,6 +31,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, st
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
+import { killTree } from './lib/process-tree.mjs';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, quickItems,
     terminalBuffer, terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath, appFramework,
@@ -163,8 +164,10 @@ function processes(folder) {
 // command line holds dotnet watch's; Windows: PowerShell with -EncodedCommand, whose command line does not), #66; processes() lists both
 const watchProcesses = folder => processes(folder).filter(p => /\bwatch\b/.test(p.cmd) && /--non-interactive/.test(p.cmd) && !/^\/bin\/sh -c /.test(p.cmd));
 const killAll = folder => {
-    for (const p of processes(folder)) {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
+    const left = processes(folder);
+    if (windows) { killTree(left.map(p => p.pid)); return; }
+    for (const p of left) {
+        try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
     }
 };
 
@@ -187,7 +190,7 @@ const runFor = (command, args, cwd, seconds) => new Promise(resolve => {
     child.stdout.on('data', data => { output += data; });
     child.stderr.on('data', data => { output += data; });
     const timer = setTimeout(() => {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ }
+        try { if (windows) killTree(child.pid); else process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ }
         resolve({ code: `still running after ${seconds} s`, output });
     }, seconds * 1000);
     child.on('error', error => { clearTimeout(timer); resolve({ code: String(error), output }); });

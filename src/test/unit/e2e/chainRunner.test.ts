@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { execFile, execFileSync } from 'child_process';
-import { mkdtempSync } from 'fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
@@ -523,6 +523,24 @@ describe('chain runner: what a reset kills', () => {
         expect(r.ancestors).toEqual([1000, 1100, 1200, 1300, 900]);
         // this process and those above it are never below a root, even when their parent ids lead there
         expect(r.guarded).toEqual([7000, 7001]);
+    });
+
+    it('no check, chain file or CI step kills a tree with taskkill /T: every tree kill goes through lib/process-tree.mjs', () => {
+        const repo = resolve(__dirname, '../../../..');
+        const files: string[] = [];
+        const walk = (dir: string) => {
+            for (const name of readdirSync(dir)) {
+                if (name === 'node_modules' || name.startsWith('.') && name !== '.github') continue;
+                const path = join(dir, name);
+                if (statSync(path).isDirectory()) walk(path);
+                else if (/\.(mjs|js|sh|ya?ml)$/.test(name)) files.push(path);
+            }
+        };
+        walk(join(repo, 'src/test/e2e'));
+        walk(join(repo, '.github'));
+        const offenders = files.filter(f => readFileSync(f, 'utf8').split('\n')
+            .some(line => /taskkill/i.test(line) && /['"\s]\/{1,2}T\b/.test(line) && !/^\s*(\/\/|\/?\*|#)/.test(line)));
+        expect(offenders.map(f => f.slice(repo.length + 1))).toEqual([]);
     });
 
     it('a list without start times (Linux, macOS) walks by parent ids alone', async () => {

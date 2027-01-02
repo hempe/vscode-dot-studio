@@ -12,6 +12,7 @@
 //   Continue answers it, Disconnect leaves the app running
 // - the Solution Explorer toolbar's Start arrow > Attach to Process... opens the same picker
 import { execFile, spawn } from 'node:child_process';
+import { killTree } from './lib/process-tree.mjs';
 import { copyFileSync, cpSync, existsSync, readdirSync, renameSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -46,7 +47,7 @@ const start = (file, args, port, cwd = tempRoot) => {
 };
 const stopAll = () => {
     for (const { child } of started) {
-        if (windows) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F']);
+        if (windows) killTree(child.pid);
         else try { process.kill(-child.pid); } catch { child.kill(); }
     }
 };
