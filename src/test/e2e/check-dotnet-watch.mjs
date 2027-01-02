@@ -31,10 +31,9 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, st
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { killTree } from './lib/process-tree.mjs';
 import {
     prepareWorkspace, prepareFixture, launch, openSolutionExplorer, settle, check, part, runCommand, contextMenu, quickItems,
-    terminalBuffer, terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath, appFramework,
+    terminalBuffer, terminalText, waitForToast, clearToasts, toasts, screenshotFailure, expandPath, appFramework, killTree,
 } from './lib.mjs';
 import { expectedFailure } from './lib-refactor.mjs';
 

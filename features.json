@@ -17,6 +17,7 @@
       "vitest.config.mts",
       "src/test/e2e/lib.mjs",
       "src/test/e2e/run-check.mjs",
+      "src/test/e2e/resources.mjs",
       "src/test/e2e/run.sh",
       "src/test/e2e/files.mjs",
       "src/test/e2e/browserStandIn.mjs",

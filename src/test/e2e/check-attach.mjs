@@ -12,13 +12,12 @@
 //   Continue answers it, Disconnect leaves the app running
 // - the Solution Explorer toolbar's Start arrow > Attach to Process... opens the same picker
 import { execFile, spawn } from 'node:child_process';
-import { killTree } from './lib/process-tree.mjs';
 import { copyFileSync, cpSync, existsSync, readdirSync, renameSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { prepareWorkspace, appFramework, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickInput, pickQuick, toasts, waitForToast,
-    clearToasts, screenshotFailure, solutionToolbar } from './lib.mjs';
+    clearToasts, screenshotFailure, solutionToolbar, killTree } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const windows = process.platform === 'win32';

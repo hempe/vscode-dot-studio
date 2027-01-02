@@ -20,11 +20,10 @@
 //   unset WAYLAND_DISPLAY; TMPDIR=... HEAVY_TIMEOUT=20m ~/.heavy.sh xvfb-run -n 98 -s '-screen 0 1600x1000x24' node check-aspire.mjs
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFile, execFileSync, execSync } from 'node:child_process';
-import { killTree } from './lib/process-tree.mjs';
 import { promisify } from 'node:util';
 import { request } from 'node:https';
 import { delimiter, join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal, templateFramework, onBudget } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal, templateFramework, onBudget, killTree } from './lib.mjs';
 
 const VARIANT = process.env.VARIANT ?? 'open-vsx';
 const EXT_DIR = process.env.EXT_DIR;
