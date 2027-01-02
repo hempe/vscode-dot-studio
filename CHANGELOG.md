@@ -3,7 +3,7 @@
 ## 2.0.0
 Unreleased.
 ### Fixed
-- **Blazor WebAssembly: F5 right after opening the folder works.** It ended at once with "Couldn't find a debug adapter descriptor for debug type 'blazorwasm'" while Microsoft's C# extension was still starting; F5 now waits for it.
+- **Blazor WebAssembly: F5 right after opening the folder works.** While the C# extension was still starting or loading the solution, F5 ended at once with "Couldn't find a debug adapter descriptor for debug type 'blazorwasm'", or the app's debugging ended a few seconds after it started. F5 now waits for the C# extension, as a build does.
 - **Blazor WebAssembly: when the app's debugging ends by itself, the browser's debugging ends too.** The browser stayed open and its debugger kept saying "Browser connection failed, will retry" until you stopped it.
 - **F5 on Windows: the check whether the C# server is restoring packages no longer fails** when the server has no child process. It logged "Could not list the language server's processes" on every build before F5.
 - **The Solution Explorer's loading bar moves again** while a solution loads (its animation was missing from the view), and the NuGet manager's bar no longer sticks out past the page.

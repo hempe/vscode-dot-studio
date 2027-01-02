@@ -269,7 +269,7 @@ The `Startup` entry in `launch.json` uses the C# extension's `blazorwasm` debug 
 
 **Stop** ends the app, as in Visual Studio. On Linux and macOS, a standalone .NET 11 app's development server (the Gateway) outlives the debugging that Microsoft's C# extension stops; the extension stops it then, so the next F5 gets the port.
 
-**F5 right after opening the folder** waits until the C# extension has started its C# server (up to two minutes): Microsoft's C# extension handles the `blazorwasm` debug type only from then on. Before, F5 ended at once with "Couldn't find a debug adapter descriptor for debug type 'blazorwasm'".
+**F5 right after opening the folder** waits until the C# extension has started and loaded the solution (up to two minutes; the status bar says so, and a click on it goes on at once). Before, F5 ended at once with "Couldn't find a debug adapter descriptor for debug type 'blazorwasm'", or the app's debugging ended a few seconds after it started.
 
 When the app's debugging ends by itself (the app exits or crashes), the browser's debugging ends with it. Before, the browser stayed open and its debugger kept saying "Browser connection failed, will retry" until you stopped it.
 
